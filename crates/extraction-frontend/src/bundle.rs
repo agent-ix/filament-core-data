@@ -21,8 +21,10 @@ use std::path::{Path, PathBuf};
 
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::{Declaration, Shape};
+use ix_trace_rs::implements;
 use quire_rs::corpus::walk::load_repo;
 use quire_rs::loader::manifest::{parse_manifest, Manifest};
+use quire_rs::parser::{parse_document, parse_header};
 use quire_rs::semantic::{BundleIndex, SemanticModule};
 use quire_rs::CompiledArchetype;
 use quire_rs::{LoadedDocument, Registry};
@@ -198,6 +200,18 @@ pub struct Bundle {
     index: BundleIndex,
 }
 
+/// One caller-selected artifact in an in-memory inventory.
+///
+/// `path` is the artifact's source path as supplied by the caller. The
+/// frontend preserves it for diagnostics and does not open or normalize it.
+#[derive(Debug, Clone, Copy)]
+pub struct ArtifactInput<'a> {
+    /// Caller-supplied artifact path used in source locations.
+    pub path: &'a str,
+    /// Original UTF-8 Markdown bytes of the artifact.
+    pub bytes: &'a [u8],
+}
+
 impl Bundle {
     /// Load the bundle at `root` under the modules at `module_roots`.
     ///
@@ -207,9 +221,10 @@ impl Bundle {
     /// the message), `MODULE_WITHOUT_SEMANTIC_BLOCK`, `DUPLICATE_ARTIFACT_ID`
     /// (at the second document in path order) and `BUNDLE_UNIDENTIFIED` again
     /// for an object-typed document without an `id`.
+    #[implements("FR-091-AC-1")]
     pub fn load(root: &Path, module_roots: &[&Path]) -> Result<Self, Refusal> {
         let repo = load_repo(root);
-        let mut documents: Vec<Document> = repo
+        let documents: Vec<Document> = repo
             .documents
             .into_iter()
             .map(|loaded| Document {
@@ -218,6 +233,62 @@ impl Bundle {
                 composed: false,
             })
             .collect();
+        Self::from_documents(root.to_path_buf(), documents, module_roots)
+    }
+
+    /// Build a bundle from the exact artifact paths and bytes supplied by the
+    /// caller, with modules selected by their explicit `module_roots`.
+    ///
+    /// Artifact paths are metadata only: this entry point does not open them,
+    /// walk a directory, consult environment variables, or discover modules.
+    /// The module roots are explicit inputs and are loaded with the engine's
+    /// closed-set loader. Documents retain inventory order.
+    #[implements("FSpec-FR-355-AC-9")]
+    pub fn from_inventory(
+        root: &Path,
+        inventory: &[ArtifactInput<'_>],
+        module_roots: &[&Path],
+    ) -> Result<Self, Refusal> {
+        let mut documents = Vec::with_capacity(inventory.len());
+        for artifact in inventory {
+            let text = std::str::from_utf8(artifact.bytes).map_err(|error| {
+                Refusal::new(Diagnostic::frontend(
+                    Code::BundleUnidentified,
+                    format!("inventory artifact {} is not UTF-8: {error}", artifact.path),
+                    Some(Locus::head("ix://local/bundle/spec", artifact.path)),
+                ))
+            })?;
+            let header = parse_header(text).ok_or_else(|| {
+                Refusal::new(Diagnostic::frontend(
+                    Code::BundleUnidentified,
+                    format!(
+                        "inventory artifact {} has no parseable frontmatter",
+                        artifact.path
+                    ),
+                    Some(Locus::head("ix://local/bundle/spec", artifact.path)),
+                ))
+            })?;
+            let loaded = LoadedDocument::from_parsed(
+                PathBuf::from(artifact.path),
+                header.id,
+                header.uuid,
+                parse_document(text),
+            );
+            documents.push(Document {
+                path: artifact.path.to_string(),
+                loaded,
+                composed: false,
+            });
+        }
+        Self::from_documents(root.to_path_buf(), documents, module_roots)
+    }
+
+    #[implements("FR-091-AC-1")]
+    fn from_documents(
+        root: PathBuf,
+        mut documents: Vec<Document>,
+        module_roots: &[&Path],
+    ) -> Result<Self, Refusal> {
         let package = identify(&documents)?;
         let source_identity = package.source_identity();
 
@@ -286,7 +357,7 @@ impl Bundle {
         }
 
         Ok(Self {
-            root: root.to_path_buf(),
+            root,
             package,
             documents,
             registry,
