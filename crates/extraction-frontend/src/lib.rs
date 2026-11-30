@@ -48,7 +48,7 @@ pub mod scalars;
 pub mod validate;
 pub mod write;
 
-pub use bundle::{Bundle, Document, ObjectType, Package, Refusal};
+pub use bundle::{ArtifactInput, Bundle, Document, ObjectType, Package, Refusal};
 pub use canonical::{canonical_bytes, reader_json, sort_node_lists};
 pub use clauses::{lower_clauses, lower_operations, Clause, Operation, Returns, SourceSpan};
 pub use diagnostics::{

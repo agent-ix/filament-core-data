@@ -30,15 +30,15 @@ name = "extraction-frontend"
 path = "src/main.rs"
 
 [dependencies]
-quire-rs = { git = "https://github.com/agent-ix/quire-rs", rev = "71a1f970bebc8d7267424dda26cf4c665bcc5ae5", default-features = false, features = ["resolve-file"] }
 agent-ix-semantic-ir = { path = "../semantic-ir" }
+clap = { version = "=4.6.6", features = ["derive"] }
+ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
+quire-rs = { git = "https://github.com/agent-ix/quire-rs", rev = "71a1f970bebc8d7267424dda26cf4c665bcc5ae5", default-features = false, features = ["resolve-file"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-clap = { version = "=4.6.6", features = ["derive"] }
 
 [dev-dependencies]
 sha2 = "=0.10.9"
-ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
 tempfile = "=3.27.0"
 proptest = "=1.11.0"
 

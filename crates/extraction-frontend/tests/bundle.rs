@@ -13,7 +13,7 @@ use std::sync::Mutex;
 mod common;
 
 use agent_ix_extraction_frontend::diagnostics::{Code, Diagnostic, Severity, WireCode};
-use agent_ix_extraction_frontend::{extract, Bundle, Extractions, Refusal};
+use agent_ix_extraction_frontend::{extract, ArtifactInput, Bundle, Extractions, Refusal};
 use ix_trace_rs::trace;
 use quire_rs::semantic::{AvailabilityState, SemanticDiagnostic, SemanticSeverity};
 use serde_json::{json, Value};
@@ -42,6 +42,45 @@ fn load(bundle: &str, modules: &[&Path]) -> Result<Bundle, Refusal> {
 
 fn load_ok(bundle: &str) -> Bundle {
     load(bundle, &[&business_module()]).unwrap_or_else(|r| panic!("{bundle} refused: {r}"))
+}
+
+#[trace("TC-1200", "FR-091-AC-1", "FSpec-TC-901", "FSpec-FR-355-AC-9")]
+#[test]
+fn inventory_bundle_uses_only_supplied_artifact_bytes() {
+    let source = fixture("snapshot-table");
+    let paths = [
+        "spec/functional/FR-005-snapshot-group-entity.md",
+        "spec/functional/FR-006-snapshot-entity.md",
+        "spec/spec.md",
+    ];
+    let contents: Vec<Vec<u8>> = paths
+        .iter()
+        .map(|path| fs::read(source.join(path)).expect("read fixture artifact"))
+        .collect();
+    let inventory: Vec<ArtifactInput<'_>> = paths
+        .iter()
+        .zip(&contents)
+        .map(|(path, bytes)| ArtifactInput { path, bytes })
+        .collect();
+    let absent_root = tempfile::tempdir()
+        .expect("temporary parent")
+        .path()
+        .join("absent");
+    let module = business_module();
+
+    let from_disk = Bundle::load(&source, &[&module]).expect("load fixture bundle");
+    let from_inventory = Bundle::from_inventory(&absent_root, &inventory, &[&module])
+        .expect("load explicit inventory");
+
+    assert_eq!(
+        lift_bytes(&extract(&from_inventory)),
+        lift_bytes(&extract(&from_disk)),
+        "the in-memory inventory produces the same extraction without opening the artifact root"
+    );
+    assert!(
+        !absent_root.exists(),
+        "the in-memory bundle entry point leaves its source root unopened"
+    );
 }
 
 /// The observable lift of this task: every extraction keyed by id plus the
