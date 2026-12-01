@@ -344,6 +344,25 @@ fn value_type(scalar: &str, constraints: &[String]) -> String {
     )
 }
 
+fn value_type_with_target(scalar: &str, constraints: &[String], target: &str) -> String {
+    value_type(scalar, constraints).replace(
+        &format!(r#""scalar":"{scalar}"}}"#),
+        &format!(r#""scalar":"{scalar}","target":"{target}"}}"#),
+    )
+}
+
+fn construct_kind(name: &str, meaning: &str) -> String {
+    VALUE_TYPE_CONSTRUCT
+        .replace("filament.meaning.model.value-type/v1", meaning)
+        .replace("value_type", name)
+}
+
+fn construct_type_with_target(name: &str, target: &str) -> String {
+    format!(
+        r#"{{"identity":"ix://acme/pkg/{name}","displayName":"{name}","kind":{{"module":"acme/pkg","name":"{name}"}},"roles":[],"origin":{GENERATED},"constraints":[],"extensions":[],"unknownPolicy":"reject","target":"{target}"}}"#
+    )
+}
+
 const V: &str = "ix://acme/pkg/V";
 
 /// Trace: FR-141
@@ -370,6 +389,70 @@ fn an_integer_value_type_takes_the_integer_constraints_applied_to_itself() {
     assert_eq!(
         diagnostics(VALUE_TYPE_CONSTRUCT, &[value_type("integer", &constraints)]),
         vec![]
+    );
+}
+
+/// Trace: FR-142-AC-17.
+#[test]
+fn only_the_value_type_meaning_admits_an_optional_native_target() {
+    let target = "ix://filament/native/Integer";
+    let min = constraint("min", "min", r#"{"value":"0"}"#, V);
+
+    assert_eq!(
+        diagnostics(
+            VALUE_TYPE_CONSTRUCT,
+            &[value_type_with_target("integer", &[], target)]
+        ),
+        vec![],
+        "the recognized value type admits a target without constraints"
+    );
+    assert_eq!(
+        diagnostics(
+            VALUE_TYPE_CONSTRUCT,
+            &[value_type_with_target("integer", &[min], target)]
+        ),
+        vec![],
+        "the recognized value type admits a target with constraints"
+    );
+    assert_eq!(
+        diagnostics(VALUE_TYPE_CONSTRUCT, &[value_type("integer", &[])]),
+        vec![],
+        "the target remains optional"
+    );
+
+    for (name, meaning) in [
+        (
+            "record_value_type",
+            "filament.meaning.model.record-value-type/v1",
+        ),
+        ("other", "acme.meaning.other/v1"),
+    ] {
+        assert_eq!(
+            diagnostics(
+                &construct_kind(name, meaning),
+                &[construct_type_with_target(name, target)],
+            ),
+            vec![("/ir/types/0/target".to_string(), SCHEMA_VIOLATION,)],
+            "{name} must not inherit the value type target exception"
+        );
+    }
+
+    let alias = format!(
+        r#"{{"identity":"ix://acme/pkg/A","displayName":"A","kind":"alias","roles":[],"origin":{GENERATED},"constraints":[],"extensions":[],"unknownPolicy":"reject","target":"{target}"}}"#
+    );
+    assert_eq!(
+        diagnostics("", &[alias]),
+        vec![],
+        "the existing core alias target remains admitted"
+    );
+
+    let alias_shape = VALUE_TYPE_CONSTRUCT
+        .replace("\"shape\":\"record\"", "\"shape\":\"alias\"")
+        .replace("\"members\":{}", "\"members\":{\"target\":\"required\"}");
+    assert_eq!(
+        diagnostics(&alias_shape, &[value_type("integer", &[])]),
+        vec![("/ir/types/0".to_string(), SCHEMA_VIOLATION)],
+        "the value-type meaning exception does not weaken alias target requirements"
     );
 }
 

@@ -347,6 +347,9 @@ pub struct DeclarationError {
     pub message: String,
 }
 
+/// The meaning whose non-alias construct types may carry an optional target.
+pub(crate) const VALUE_TYPE_MEANING: &str = "filament.meaning.model.value-type/v1";
+
 fn error(pointer: impl Into<String>, message: impl Into<String>) -> DeclarationError {
     DeclarationError {
         pointer: pointer.into(),
@@ -614,6 +617,8 @@ impl Declaration {
         Ok(out)
     }
 
+    /// Trace: FR-142-AC-17.
+    ///
     /// The member presence the identity, the shape and every selected rule
     /// require is declared, and every constrained reference is to a member
     /// the declaration admits.
@@ -661,10 +666,16 @@ impl Declaration {
                 ));
             }
         }
-        if self.shape != Shape::Alias && self.presence(Member::Target) != Presence::Forbidden {
+        let value_type_target_optional = self.shape != Shape::Alias
+            && self.meaning == VALUE_TYPE_MEANING
+            && self.presence(Member::Target) == Presence::Optional;
+        if self.shape != Shape::Alias
+            && self.presence(Member::Target) != Presence::Forbidden
+            && !value_type_target_optional
+        {
             return Err(error(
                 "/members/target",
-                "only an alias construct may admit target",
+                "only an alias construct or a value-type construct may admit target",
             ));
         }
         Ok(())
@@ -992,14 +1003,27 @@ mod tests {
     }
 
     #[test]
-    fn tc_1827_only_alias_construct_declarations_may_admit_target() {
+    fn tc_1827_only_alias_and_value_type_constructs_may_admit_target() {
         for presence in ["optional", "required"] {
             let text = format!(
                 r#"{{"identity":"none","shape":"record","members":{{"target":"{presence}"}},"references":{{}},"rules":[],"meaning":"m"}}"#
             );
-            let error = declaration(&text).expect_err("record construct cannot opt into target");
+            let error =
+                declaration(&text).expect_err("other record constructs cannot opt into target");
             assert_eq!(error.pointer, "/members/target");
         }
+
+        let required = declaration(
+            r#"{"identity":"none","shape":"record","members":{"target":"required"},"references":{},"rules":[],"meaning":"filament.meaning.model.value-type/v1"}"#,
+        )
+        .expect_err("a value-type target is optional, not required");
+        assert_eq!(required.pointer, "/members/target");
+
+        let value_type = declaration(
+            r#"{"identity":"none","shape":"record","members":{"target":"optional"},"references":{},"rules":[],"meaning":"filament.meaning.model.value-type/v1"}"#,
+        )
+        .expect("a value-type construct may admit an optional target");
+        assert_eq!(value_type.presence(Member::Target), Presence::Optional);
 
         let alias = declaration(
             r#"{"identity":"none","shape":"alias","members":{"target":"required"},"references":{},"rules":[],"meaning":"m"}"#,

@@ -16,13 +16,12 @@
 
 use crate::diag::{child, index, is_semantic_identity, Located, Severity};
 use crate::json::Json;
-use crate::vocabulary::{Declaration, Member, Presence, Shape};
+use crate::vocabulary::{Declaration, Member, Presence, Shape, VALUE_TYPE_MEANING};
 
 /// The code every schema-layer defect carries.
 pub const SCHEMA_VIOLATION: &str = "agent-ix.semantic-ir.SCHEMA_VIOLATION";
 /// The code a value that is not an input bundle at all carries.
 pub const INVALID_DOCUMENT: &str = "agent-ix.semantic-ir.INVALID_DOCUMENT";
-
 /// A schema-layer defect: where it is, and prose about it.
 pub struct Finding {
     pointer: String,
@@ -1370,6 +1369,8 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
     }
 }
 
+/// Trace: FR-142-AC-17.
+///
 /// The requirements a type's construct declaration places on it: each
 /// member's presence, and the cardinality each `nonEmpty` rule states.
 fn construct_schema(
@@ -1379,7 +1380,8 @@ fn construct_schema(
     declaration: &Declaration,
     f: &mut Findings,
 ) {
-    if declaration.shape == Shape::Alias {
+    let value_type = declaration.shape != Shape::Alias && declaration.meaning == VALUE_TYPE_MEANING;
+    if declaration.shape == Shape::Alias || value_type {
         expect_shape(
             definition.get("target"),
             &child(at, "target"),
@@ -1390,7 +1392,12 @@ fn construct_schema(
     }
     for member in Member::ALL {
         let name = member.name();
-        match declaration.presence(*member) {
+        let presence = if *member == Member::Target && value_type {
+            Presence::Optional
+        } else {
+            declaration.presence(*member)
+        };
+        match presence {
             Presence::Required if !definition.has(name) => {
                 f.push(at, format!("a {kind} construct requires {name}"));
             }
