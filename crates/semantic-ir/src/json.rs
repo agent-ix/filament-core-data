@@ -439,6 +439,36 @@ pub fn parse(input: &str) -> Result<Json, JsonError> {
 /// of any nesting depth reads on any thread; a depth limit applies only when
 /// `limits` carries one.
 pub fn parse_with(input: &str, limits: ReadLimits) -> Result<Json, JsonError> {
+    parse_with_mode(input, limits, false)
+}
+
+/// Reads one JSON document under the default [`ReadLimits`], refusing repeated
+/// object member names.
+///
+/// A duplicate refusal uses [`JsonErrorKind::Malformed`] and points to the
+/// opening quote of the later member name. The returned [`Json`] retains
+/// source order and number lexemes. Unlike [`parse`], this function never
+/// returns a value containing duplicate members.
+pub fn parse_rejecting_duplicates(input: &str) -> Result<Json, JsonError> {
+    parse_rejecting_duplicates_with(input, ReadLimits::default())
+}
+
+/// Reads one JSON document under `limits`, refusing repeated object member
+/// names.
+///
+/// Malformed syntax, non-finite numbers, byte limits, and depth limits retain
+/// the same kinds and offsets as [`parse_with`]. A duplicate uses
+/// [`JsonErrorKind::Malformed`] and points to the opening quote of the later
+/// member name. Member order and number lexemes are retained exactly.
+pub fn parse_rejecting_duplicates_with(input: &str, limits: ReadLimits) -> Result<Json, JsonError> {
+    parse_with_mode(input, limits, true)
+}
+
+fn parse_with_mode(
+    input: &str,
+    limits: ReadLimits,
+    reject_duplicate_members: bool,
+) -> Result<Json, JsonError> {
     if input.len() > limits.max_bytes {
         return Err(JsonError {
             message: "the document is larger than the configured input limit".to_string(),
@@ -449,7 +479,11 @@ pub fn parse_with(input: &str, limits: ReadLimits) -> Result<Json, JsonError> {
         });
     }
     let bytes = input.as_bytes();
-    let mut reader = Reader { bytes, pos: 0 };
+    let mut reader = Reader {
+        bytes,
+        pos: 0,
+        reject_duplicate_members,
+    };
     let value = reader.document(limits.max_depth)?;
     reader.skip_whitespace();
     if reader.pos != bytes.len() {
@@ -461,13 +495,14 @@ pub fn parse_with(input: &str, limits: ReadLimits) -> Result<Json, JsonError> {
 /// An array or object the reader has opened and not yet closed.
 enum Open {
     Array(Vec<Json>),
-    /// The members read so far, and the name of the member being read.
-    Object(Vec<(String, Json)>, String),
+    /// The members and current name, with strict-mode name offsets in order.
+    Object(Vec<(String, Json)>, String, Option<Vec<usize>>),
 }
 
 struct Reader<'a> {
     bytes: &'a [u8],
     pos: usize,
+    reject_duplicate_members: bool,
 }
 
 impl<'a> Reader<'a> {
@@ -504,18 +539,19 @@ impl<'a> Reader<'a> {
 
     /// Reads one object member's name and its `:`, leaving the position at
     /// the member's value.
-    fn member_name(&mut self) -> Result<String, JsonError> {
+    fn member_name(&mut self) -> Result<(String, usize), JsonError> {
         self.skip_whitespace();
         if self.peek() != Some(b'"') {
             return self.err("an object member name is not a string");
         }
+        let offset = self.pos;
         let name = self.string()?;
         self.skip_whitespace();
         if self.peek() != Some(b':') {
             return self.err("an object member name is not followed by :");
         }
         self.pos += 1;
-        Ok(name)
+        Ok((name, offset))
     }
 
     /// Reads one document, keeping each array and object it opens on `open`.
@@ -556,8 +592,9 @@ impl<'a> Reader<'a> {
                         self.pos += 1;
                         Json::Object(Vec::new())
                     } else {
-                        let name = self.member_name()?;
-                        open.push(Open::Object(Vec::new(), name));
+                        let (name, offset) = self.member_name()?;
+                        let offsets = self.reject_duplicate_members.then(|| vec![offset]);
+                        open.push(Open::Object(Vec::new(), name, offsets));
                         continue 'value;
                     }
                 }
@@ -587,14 +624,17 @@ impl<'a> Reader<'a> {
                             _ => return self.err("an array member is followed by neither , nor ]"),
                         }
                     }
-                    Some(Open::Object(members, name)) => {
+                    Some(Open::Object(members, name, _offsets)) => {
                         members.push((std::mem::take(name), value));
                         self.skip_whitespace();
                         match self.peek() {
                             Some(b',') => {
                                 self.pos += 1;
-                                let next = self.member_name()?;
-                                if let Some(Open::Object(_, name)) = open.last_mut() {
+                                let (next, offset) = self.member_name()?;
+                                if let Some(Open::Object(_, name, offsets)) = open.last_mut() {
+                                    if let Some(offsets) = offsets {
+                                        offsets.push(offset);
+                                    }
                                     *name = next;
                                 }
                                 continue 'value;
@@ -602,7 +642,20 @@ impl<'a> Reader<'a> {
                             Some(b'}') => {
                                 self.pos += 1;
                                 value = match open.pop() {
-                                    Some(Open::Object(members, _)) => Json::Object(members),
+                                    Some(Open::Object(members, _, Some(offsets))) => {
+                                        if let Some(offset) =
+                                            duplicate_member_offset(&members, &offsets)
+                                        {
+                                            return Err(JsonError {
+                                                message: "a duplicate object member name"
+                                                    .to_string(),
+                                                offset,
+                                                kind: JsonErrorKind::Malformed,
+                                            });
+                                        }
+                                        Json::Object(members)
+                                    }
+                                    Some(Open::Object(members, _, None)) => Json::Object(members),
                                     _ => return self.err("an object closed out of order"),
                                 };
                             }
@@ -759,6 +812,27 @@ impl<'a> Reader<'a> {
         self.pos = end;
         Ok(value)
     }
+}
+
+/// Finds the duplicate member with the lexically earliest name and returns
+/// that name's later byte offset.
+fn duplicate_member_offset(members: &[(String, Json)], offsets: &[usize]) -> Option<usize> {
+    if members.len() < 2 {
+        return None;
+    }
+    let mut positions = (0..members.len()).collect::<Vec<_>>();
+    positions.sort_unstable_by(|left, right| {
+        members[*left]
+            .0
+            .cmp(&members[*right].0)
+            .then_with(|| offsets[*left].cmp(&offsets[*right]))
+    });
+    positions.windows(2).find_map(|pair| {
+        let [left, right] = pair else {
+            return None;
+        };
+        (members[*left].0 == members[*right].0).then_some(offsets[*right])
+    })
 }
 
 /// Escapes `text` exactly as `JSON.stringify` escapes a string, quotes included.
@@ -938,6 +1012,96 @@ mod tests {
         assert_eq!(members[0].0, "b");
         assert_eq!(members[0].1, Json::Number("1.50".to_string()));
         assert_eq!(value.get("b"), Some(&Json::Number("4".to_string())));
+    }
+
+    /// Trace: FR-059-AC-18. Provenance: PLAT-2130.
+    #[test]
+    fn rejecting_parser_reports_the_later_duplicate_name_byte_offset() {
+        let input = r#"{"é":0,"a":1,"a":2}"#;
+        let expected_offset = input.find(r#""a":2"#).expect("later duplicate key");
+        let refusal = parse_rejecting_duplicates(input).expect_err("duplicate member names refuse");
+
+        assert_eq!(refusal.kind, JsonErrorKind::Malformed);
+        assert_eq!(refusal.offset, expected_offset);
+        assert!(refusal.message.contains("duplicate object member name"));
+
+        let escaped = r#"{"outer":{"a":1,"\u0061":2}}"#;
+        let expected_offset = escaped.find(r#""\u0061""#).expect("escaped duplicate key");
+        let refusal = parse_rejecting_duplicates(escaped)
+            .expect_err("equivalent escaped member names refuse");
+        assert_eq!(refusal.kind, JsonErrorKind::Malformed);
+        assert_eq!(refusal.offset, expected_offset);
+
+        let distinct_scopes = r#"{"left":{"a":1},"right":{"a":2}}"#;
+        assert!(parse_rejecting_duplicates(distinct_scopes).is_ok());
+
+        let repeated_names = r#"{"z":0,"a":1,"z":2,"a":3}"#;
+        let expected_offset = repeated_names
+            .find(r#""a":3"#)
+            .expect("later occurrence of lexically earlier duplicate");
+        let refusal = parse_rejecting_duplicates(repeated_names)
+            .expect_err("the object contains two repeated names");
+        assert_eq!(refusal.offset, expected_offset);
+    }
+
+    /// Provenance: PLAT-2130.
+    #[test]
+    fn rejecting_parser_preserves_order_and_number_lexemes() {
+        let input = r#"{"z":1.50,"a":[-0,5e-324],"c":1e+21}"#;
+        let parsed = parse_rejecting_duplicates(input).expect("unique object members parse");
+        let ordinary = parse(input).expect("the existing parser accepts the same input");
+
+        assert_eq!(parsed, ordinary);
+        let members = parsed.as_object().expect("the root is an object");
+        assert_eq!(
+            members
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .collect::<Vec<_>>(),
+            ["z", "a", "c"]
+        );
+        assert_eq!(members[0].1, Json::Number("1.50".to_string()));
+        assert_eq!(
+            members[1].1.as_array().expect("array value"),
+            &[
+                Json::Number("-0".to_string()),
+                Json::Number("5e-324".to_string()),
+            ]
+        );
+        assert_eq!(members[2].1, Json::Number("1e+21".to_string()));
+    }
+
+    /// Trace: FR-059-AC-18. Provenance: PLAT-2130.
+    #[test]
+    fn rejecting_parser_preserves_existing_syntax_and_limit_refusals() {
+        for input in ["", "{", "[1,", "01", r#"{"a":}"#, r#"{"a":1e400}"#] {
+            let existing = parse(input).expect_err("invalid input refuses");
+            let strict = parse_rejecting_duplicates(input).expect_err("invalid input refuses");
+            assert_eq!(strict.kind, existing.kind, "{input:?}");
+            assert_eq!(strict.offset, existing.offset, "{input:?}");
+            assert_eq!(strict.message, existing.message, "{input:?}");
+        }
+
+        let input = "[[0]]";
+        let limits = ReadLimits {
+            max_bytes: input.len(),
+            max_depth: Some(1),
+        };
+        let existing = parse_with(input, limits).expect_err("configured depth limit refuses");
+        let strict = parse_rejecting_duplicates_with(input, limits)
+            .expect_err("configured depth limit refuses");
+        assert_eq!(strict.kind, existing.kind);
+        assert_eq!(strict.offset, existing.offset);
+
+        let limits = ReadLimits {
+            max_bytes: 1,
+            max_depth: None,
+        };
+        let existing = parse_with("[]", limits).expect_err("configured byte limit refuses");
+        let strict = parse_rejecting_duplicates_with("[]", limits)
+            .expect_err("configured byte limit refuses");
+        assert_eq!(strict.kind, existing.kind);
+        assert_eq!(strict.offset, existing.offset);
     }
 
     #[test]
