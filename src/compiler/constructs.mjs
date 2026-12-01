@@ -31,7 +31,7 @@ function deepFreeze(value) {
 }
 
 /** The meaning whose non-alias construct types may carry an optional `target` (FR-142-AC-17). */
-const VALUE_TYPE_MEANING = "filament.meaning.model.value-type/v1";
+export const VALUE_TYPE_MEANING = "filament.meaning.model.value-type/v1";
 
 const list = (value) => (Array.isArray(value) ? value : []);
 const isObject = (value) =>

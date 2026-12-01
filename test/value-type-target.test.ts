@@ -99,6 +99,30 @@ describe("FR-142-AC-17 value-type target parity", () => {
 	});
 
 	/** Traces: TC-1909; FR-142-AC-17. */
+	it("TC-1909 admits a value type with target whatever its declaration lists, as Rust does", () => {
+		for (const members of [{}, { target: "forbidden" }]) {
+			const doc = document(
+				[declaration(VALUE_TYPE, members)],
+				[construct({ target: TARGET })],
+			);
+			expect(validateIrDocument(doc)).toEqual([]);
+			expect([...readContractIr(doc)]).toEqual([]);
+		}
+	});
+
+	/** Traces: TC-1909; FR-142-AC-17. */
+	it("TC-1909 leaves the type-to-declaration refusal to the readers, not the schema", () => {
+		const doc = document(
+			[declaration("filament.meaning.model.record-value-type/v1")],
+			[construct({ target: TARGET })],
+		);
+		expect(validateIrDocument(doc)).toEqual([]);
+		expect(
+			atTarget([...readContractIr(doc)].map((one: Json) => String(one.message))),
+		).not.toEqual([]);
+	});
+
+	/** Traces: TC-1909; FR-142-AC-17. */
 	it("TC-1909 refuses a target on a record value type and any other non-core construct at /types/0/target", () => {
 		for (const meaning of [
 			"filament.meaning.model.record-value-type/v1",

@@ -23,6 +23,7 @@ import {
 	isConstructKind,
 	isValueType,
 	kindLabel,
+	VALUE_TYPE_MEANING,
 	presenceOf,
 	readDeclaration,
 	ruleOf,
@@ -146,6 +147,14 @@ function checkConstructs(document, definitions, raise, locusOf) {
 		for (const { name: member } of CONSTRUCT_VOCABULARY.members) {
 			const presence = presenceOf(declaration, member);
 			const present = Object.hasOwn(definition, member);
+			// A non-alias value-type construct's type may carry target whatever
+			// its declaration lists, as the Rust reader admits it (FR-142-AC-17).
+			if (
+				member === "target" &&
+				declaration.shape !== "alias" &&
+				declaration.meaning === VALUE_TYPE_MEANING
+			)
+				continue;
 			if (presence === "required" && !present)
 				invalid(at, `a ${name} construct requires ${member}`, definition);
 			if (presence === "forbidden" && present)
