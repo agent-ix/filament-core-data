@@ -1974,7 +1974,10 @@
 					"if": {
 						"type": "object",
 						"properties": {
-							"shape": { "not": { "const": "alias" } }
+							"shape": { "not": { "const": "alias" } },
+							"meaning": {
+								"not": { "const": "filament.meaning.model.value-type/v1" }
+							}
 						},
 						"required": ["shape"]
 					},
@@ -1985,6 +1988,29 @@
 								"type": "object",
 								"properties": {
 									"target": { "const": "forbidden" }
+								}
+							}
+						}
+					}
+				},
+				{
+					"if": {
+						"type": "object",
+						"properties": {
+							"shape": { "not": { "const": "alias" } },
+							"meaning": {
+								"const": "filament.meaning.model.value-type/v1"
+							}
+						},
+						"required": ["shape", "meaning"]
+					},
+					"then": {
+						"type": "object",
+						"properties": {
+							"members": {
+								"type": "object",
+								"properties": {
+									"target": { "enum": ["optional", "forbidden"] }
 								}
 							}
 						}

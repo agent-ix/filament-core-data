@@ -52,6 +52,8 @@ export declare function rolesOf(
 	declaration: ConstructDeclaration,
 	member: string,
 ): readonly string[] | undefined;
+export declare function isValueType(node: unknown): boolean;
+export declare const VALUE_TYPE_MEANING: string;
 export declare function constructOnlyMembers(): string[];
 export declare function referenceEntries(
 	type: unknown,
