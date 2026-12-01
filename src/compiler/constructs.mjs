@@ -30,6 +30,9 @@ function deepFreeze(value) {
 	return value;
 }
 
+/** The meaning whose non-alias construct types may carry an optional `target` (FR-142-AC-17). */
+const VALUE_TYPE_MEANING = "filament.meaning.model.value-type/v1";
+
 const list = (value) => (Array.isArray(value) ? value : []);
 const isObject = (value) =>
 	value !== null && typeof value === "object" && !Array.isArray(value);
@@ -289,6 +292,19 @@ export function readDeclaration(value) {
 				);
 		}
 	}
+	// Only an alias, or a value-type meaning that leaves it optional, admits target.
+	if (
+		value.shape !== "alias" &&
+		presenceOf(declaration, "target") !== "forbidden" &&
+		!(
+			value.meaning === VALUE_TYPE_MEANING &&
+			presenceOf(declaration, "target") === "optional"
+		)
+	)
+		return refuse(
+			"/members/target",
+			"only an alias construct or a value-type construct may admit target",
+		);
 	for (const [position, rule] of rules.entries()) {
 		const { member, presence } = RULES.get(rule);
 		if (presenceOf(declaration, member) !== presence)
@@ -391,6 +407,11 @@ export function bindConstructs(ir) {
 		if (declaration !== undefined) DECLARATIONS.set(type, declaration);
 	}
 	return table;
+}
+
+/** Whether `node` is a construct type of the value-type meaning. */
+export function isValueType(node) {
+	return declarationOf(node)?.meaning === VALUE_TYPE_MEANING;
 }
 
 /** The declaration `node` is bound to, or `undefined` for a core kind. */

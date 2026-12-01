@@ -21,6 +21,7 @@ import {
 	constructOnlyMembers,
 	isAliasShaped,
 	isConstructKind,
+	isValueType,
 	kindLabel,
 	presenceOf,
 	readDeclaration,
@@ -256,6 +257,10 @@ export function resolveKind(
 	if (!definition) return undefined;
 	if (isAliasShaped(definition))
 		return resolveKind(types, fields, definition.target, seen, allowField);
+	// A value type resolves to the scalar it is over, constrained or not and
+	// with or without a `target` (FR-142-AC-17).
+	if (isValueType(definition) && typeof definition.scalar === "string")
+		return { kind: "scalar", scalar: definition.scalar };
 	return {
 		kind: String(definition.kind),
 		scalar:
