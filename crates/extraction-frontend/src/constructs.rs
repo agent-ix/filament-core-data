@@ -770,8 +770,13 @@ fn unlowered_model_feature(
         connection,
         allocation,
         feature_order,
+        stages,
+        stage_capability_bindings,
+        dimension,
+        terms,
+        unit,
     } = model;
-    let declared: [(bool, &'static str, bool); 16] = [
+    let declared: [(bool, &'static str, bool); 21] = [
         (
             supertypes.is_some(),
             "a `specializes` supertype",
@@ -841,6 +846,11 @@ fn unlowered_model_feature(
             "a `Features` table",
             admits(Member::FeatureOrder),
         ),
+        (stages.is_some(), "value-stream stages", false),
+        (stage_capability_bindings.is_some(), "stage capability bindings", false),
+        (dimension.is_some(), "a physical dimension", false),
+        (terms.is_some(), "physical dimension terms", false),
+        (unit.is_some(), "a physical unit", false),
     ];
     declared
         .into_iter()

@@ -765,6 +765,7 @@ fn tc_1331_duplicate_id_refuses_at_the_second_path_and_a_line_zero_diagnostic_ha
         column: None,
         reason: Some("unknown-token".to_string()),
         source_span: None,
+        target_span: None,
         section: None,
     };
     let path = "spec/functional/FR-006-snapshot-entity.md";

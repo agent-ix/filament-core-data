@@ -57,6 +57,7 @@ fn engine(
         column: Some(3),
         reason: reason.map(str::to_string),
         source_span: None,
+        target_span: None,
         section: None,
     }
 }
