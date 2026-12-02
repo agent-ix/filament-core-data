@@ -934,7 +934,7 @@ fn document_features<'a>(document: &Document<'a>) -> Vec<&'a Json> {
 /// The advisory `CLAUSE_LANGUAGE_UNCHECKED` at every inline `pre` or `post`
 /// clause whose language is not `filament`: the clause is carried, and
 /// no reader checks or re-reads its text.
-// Criterion reference: FR-141-AC-6.
+/// Implements: FR-141-AC-6
 fn inline_clauses(definition: &Json, type_at: &str, sink: &mut Sink<'_>) {
     let operations_at = child(type_at, "operations");
     for (position, operation) in items(definition, "operations").iter().enumerate() {

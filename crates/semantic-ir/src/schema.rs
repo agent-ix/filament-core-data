@@ -193,7 +193,7 @@ fn is_namespaced_name(text: &str) -> bool {
     namespace_ok && name_ok
 }
 
-// Criterion reference: FR-028-AC-5, FR-028-AC-6.
+/// Implements: FR-028-AC-5, FR-028-AC-6
 fn is_clause_language(text: &str) -> bool {
     matches!(text, "filament" | "ocl" | "sysml" | "fretish") || is_namespaced_name(text)
 }
