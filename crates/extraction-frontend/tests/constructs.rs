@@ -2138,7 +2138,7 @@ fn newer_engine_model_members_without_a_lowering_rule_refuse_the_artifact() {
                 .and_then(|artifact| artifact.extraction.model.as_mut())
                 .expect("state machine model");
             let mut record = serde_json::to_value(&*model).expect("engine model serializes");
-            record[member] = value;
+            record[member] = value.clone();
             *model = serde_json::from_value(record).expect("typed engine member");
         });
         assert_refused(&lowered, "SM_001", rule);
