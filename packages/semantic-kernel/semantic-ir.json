@@ -31,7 +31,26 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/ClauseLanguage/constraint/pattern",
+					"appliesTo": "ix://agent-ix/semantic-core/ClauseLanguage",
+					"keyword": "pattern",
+					"operands": {
+						"regex": "^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$",
+						"dialect": "ecma-262"
+					},
+					"diagnosticCode": "agent-ix.semantic-core.PATTERN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/ClauseLanguage.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"
@@ -936,7 +955,26 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/EnumValueName/constraint/pattern",
+					"appliesTo": "ix://agent-ix/semantic-core/EnumValueName",
+					"keyword": "pattern",
+					"operands": {
+						"regex": "^[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*$",
+						"dialect": "ecma-262"
+					},
+					"diagnosticCode": "agent-ix.semantic-core.PATTERN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/EnumValueName.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"
@@ -1829,7 +1867,26 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/FormatConstraintName/constraint/pattern",
+					"appliesTo": "ix://agent-ix/semantic-core/FormatConstraintName",
+					"keyword": "pattern",
+					"operands": {
+						"regex": "^[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*$",
+						"dialect": "ecma-262"
+					},
+					"diagnosticCode": "agent-ix.semantic-core.PATTERN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/FormatConstraint.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"
@@ -1847,7 +1904,26 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/Identifier/constraint/pattern",
+					"appliesTo": "ix://agent-ix/semantic-core/Identifier",
+					"keyword": "pattern",
+					"operands": {
+						"regex": "^[A-Za-z_][A-Za-z0-9_]*$",
+						"dialect": "ecma-262"
+					},
+					"diagnosticCode": "agent-ix.semantic-core.PATTERN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/Identifier.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"
@@ -3223,7 +3299,25 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/PatternConstraintRegex/constraint/minLength",
+					"appliesTo": "ix://agent-ix/semantic-core/PatternConstraintRegex",
+					"keyword": "minLength",
+					"operands": {
+						"value": 1
+					},
+					"diagnosticCode": "agent-ix.semantic-core.MINLENGTH",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/PatternConstraint.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"
@@ -3419,7 +3513,26 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/SemanticId/constraint/pattern",
+					"appliesTo": "ix://agent-ix/semantic-core/SemanticId",
+					"keyword": "pattern",
+					"operands": {
+						"regex": "^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$",
+						"dialect": "ecma-262"
+					},
+					"diagnosticCode": "agent-ix.semantic-core.PATTERN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/SemanticId.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"
@@ -3588,7 +3701,25 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/SourceLocusPath/constraint/minLength",
+					"appliesTo": "ix://agent-ix/semantic-core/SourceLocusPath",
+					"keyword": "minLength",
+					"operands": {
+						"value": 1
+					},
+					"diagnosticCode": "agent-ix.semantic-core.MINLENGTH",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/SourceLocus.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"
@@ -4042,7 +4173,26 @@
 					"startColumn": 1
 				}
 			},
-			"constraints": [],
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern",
+					"appliesTo": "ix://agent-ix/semantic-core/UnitSymbol",
+					"keyword": "pattern",
+					"operands": {
+						"regex": "^[!-~]+$",
+						"dialect": "ecma-262"
+					},
+					"diagnosticCode": "agent-ix.semantic-core.PATTERN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/UnitSymbol.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			],
 			"extensions": [],
 			"unknownPolicy": "reject",
 			"scalar": "string"

@@ -8,6 +8,18 @@
 
 use serde::{Deserialize, Serialize};
 
+/// The pattern of ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern, lowered to a matcher program.
+const UNIT_SYMBOL_PATTERN_0: &[crate::support::MatcherInst] = &[
+    crate::support::MatcherInst::Bol,
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(33, 126)],
+    },
+    crate::support::MatcherInst::Split(1, 3),
+    crate::support::MatcherInst::Eol,
+    crate::support::MatcherInst::Match,
+];
+
 /// UnitSymbol
 ///
 /// Semantic identity: ix://agent-ix/semantic-core/UnitSymbol.
@@ -20,6 +32,19 @@ impl UnitSymbol {
     /// on it. Deserialization routes through this constructor, so a value
     /// that violates a constraint cannot arrive from the wire either.
     pub fn try_new(value: String) -> Result<Self, crate::support::ValidationError> {
+        {
+            if crate::support::matches_pattern(UNIT_SYMBOL_PATTERN_0, value.as_str())
+                != crate::support::MatchOutcome::Matched
+            {
+                return Err(crate::support::ValidationError::with_input(
+                    "ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern",
+                    "pattern",
+                    "",
+                    "^[!-~]+$",
+                    value.as_str(),
+                ));
+            }
+        }
         Ok(Self(value))
     }
 

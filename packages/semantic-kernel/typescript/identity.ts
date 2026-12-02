@@ -1667,7 +1667,19 @@ export const TYPE_VARIANTS = {
 
 /** The constraints each type carries, including their semantic identities. */
 export const TYPE_CONSTRAINTS = {
-	ClauseLanguage: [],
+	ClauseLanguage: [
+		{
+			identity: "ix://agent-ix/semantic-core/ClauseLanguage/constraint/pattern",
+			keyword: "pattern",
+			appliesTo: "ix://agent-ix/semantic-core/ClauseLanguage",
+			diagnosticCode: "agent-ix.semantic-core.PATTERN",
+			operands: {
+				dialect: "ecma-262",
+				regex:
+					"^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$",
+			},
+		},
+	],
 	ClauseRef: [],
 	ConstraintDecl: [],
 	ConstraintKeyword: [],
@@ -1720,7 +1732,18 @@ export const TYPE_CONSTRAINTS = {
 	EdgeCategory: [],
 	EnumValue: [],
 	EnumValueDoc: [],
-	EnumValueName: [],
+	EnumValueName: [
+		{
+			identity: "ix://agent-ix/semantic-core/EnumValueName/constraint/pattern",
+			keyword: "pattern",
+			appliesTo: "ix://agent-ix/semantic-core/EnumValueName",
+			diagnosticCode: "agent-ix.semantic-core.PATTERN",
+			operands: {
+				dialect: "ecma-262",
+				regex: "^[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*$",
+			},
+		},
+	],
 	EnumValuesConstraint: [],
 	EnumValuesConstraintKeyword: [],
 	EnumValuesConstraintValues: [],
@@ -1743,8 +1766,31 @@ export const TYPE_CONSTRAINTS = {
 	FieldDeclNullable: [],
 	FormatConstraint: [],
 	FormatConstraintKeyword: [],
-	FormatConstraintName: [],
-	Identifier: [],
+	FormatConstraintName: [
+		{
+			identity:
+				"ix://agent-ix/semantic-core/FormatConstraintName/constraint/pattern",
+			keyword: "pattern",
+			appliesTo: "ix://agent-ix/semantic-core/FormatConstraintName",
+			diagnosticCode: "agent-ix.semantic-core.PATTERN",
+			operands: {
+				dialect: "ecma-262",
+				regex: "^[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*$",
+			},
+		},
+	],
+	Identifier: [
+		{
+			identity: "ix://agent-ix/semantic-core/Identifier/constraint/pattern",
+			keyword: "pattern",
+			appliesTo: "ix://agent-ix/semantic-core/Identifier",
+			diagnosticCode: "agent-ix.semantic-core.PATTERN",
+			operands: {
+				dialect: "ecma-262",
+				regex: "^[A-Za-z_][A-Za-z0-9_]*$",
+			},
+		},
+	],
 	KernelScalar: [],
 	MaxConstraint: [],
 	MaxConstraintKeyword: [],
@@ -1853,10 +1899,32 @@ export const TYPE_CONSTRAINTS = {
 	PatternConstraint: [],
 	PatternConstraintDialect: [],
 	PatternConstraintKeyword: [],
-	PatternConstraintRegex: [],
+	PatternConstraintRegex: [
+		{
+			identity:
+				"ix://agent-ix/semantic-core/PatternConstraintRegex/constraint/minLength",
+			keyword: "minLength",
+			appliesTo: "ix://agent-ix/semantic-core/PatternConstraintRegex",
+			diagnosticCode: "agent-ix.semantic-core.MINLENGTH",
+			operands: {
+				value: 1,
+			},
+		},
+	],
 	RelationDecl: [],
 	RelationDeclComposite: [],
-	SemanticId: [],
+	SemanticId: [
+		{
+			identity: "ix://agent-ix/semantic-core/SemanticId/constraint/pattern",
+			keyword: "pattern",
+			appliesTo: "ix://agent-ix/semantic-core/SemanticId",
+			diagnosticCode: "agent-ix.semantic-core.PATTERN",
+			operands: {
+				dialect: "ecma-262",
+				regex: "^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$",
+			},
+		},
+	],
 	SourceLocus: [],
 	SourceLocusEndColumn: [
 		{
@@ -1900,7 +1968,18 @@ export const TYPE_CONSTRAINTS = {
 			},
 		},
 	],
-	SourceLocusPath: [],
+	SourceLocusPath: [
+		{
+			identity:
+				"ix://agent-ix/semantic-core/SourceLocusPath/constraint/minLength",
+			keyword: "minLength",
+			appliesTo: "ix://agent-ix/semantic-core/SourceLocusPath",
+			diagnosticCode: "agent-ix.semantic-core.MINLENGTH",
+			operands: {
+				value: 1,
+			},
+		},
+	],
 	SourceLocusStartColumn: [
 		{
 			identity:
@@ -1949,7 +2028,18 @@ export const TYPE_CONSTRAINTS = {
 	TypeRefTarget: [],
 	UniqueConstraint: [],
 	UniqueConstraintKeyword: [],
-	UnitSymbol: [],
+	UnitSymbol: [
+		{
+			identity: "ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern",
+			keyword: "pattern",
+			appliesTo: "ix://agent-ix/semantic-core/UnitSymbol",
+			diagnosticCode: "agent-ix.semantic-core.PATTERN",
+			operands: {
+				dialect: "ecma-262",
+				regex: "^[!-~]+$",
+			},
+		},
+	],
 } as const satisfies Record<ExportedTypeName, readonly ConstraintDescriptor[]>;
 
 /**

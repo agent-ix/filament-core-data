@@ -202,13 +202,14 @@ function misplacedOneOf(schema) {
  * which type a violated constraint belongs to, and `diagnosticCode` is what a
  * generated package reports when it refuses a value. A constraint without them
  * can be checked but not explained.
+ * Criterion references: FR-082-AC-1, FR-082-AC-5.
  */
-function constraintOf(owner, keyword, value, file) {
+function constraintOf(owner, keyword, operands, file) {
 	return {
 		identity: `${identityOf(owner)}/constraint/${keyword}`,
 		appliesTo: identityOf(owner),
 		keyword,
-		operands: { value },
+		operands,
 		diagnosticCode: `agent-ix.semantic-core.${keyword.toUpperCase()}`,
 		origin: {
 			source: {
@@ -219,6 +220,27 @@ function constraintOf(owner, keyword, value, file) {
 			},
 		},
 	};
+}
+
+/** Preserve the supported string facets at both named and minted scalar positions.
+ * Criterion references: FR-082-AC-1, FR-082-AC-5.
+ */
+function stringConstraints(owner, schema, file) {
+	const constraints = [];
+	if (schema.minLength !== undefined)
+		constraints.push(
+			constraintOf(owner, "minLength", { value: schema.minLength }, file),
+		);
+	if (schema.pattern !== undefined)
+		constraints.push(
+			constraintOf(
+				owner,
+				"pattern",
+				{ regex: schema.pattern, dialect: "ecma-262" },
+				file,
+			),
+		);
+	return constraints;
 }
 
 /** A source locus for a construct read out of `file`. */
@@ -298,6 +320,7 @@ export function multiplicityOf(schema, isRequired) {
  * `field.typeRef` is a single identity, so no field may carry an inline shape:
  * an anonymous construct has to become its own named type or it cannot be
  * referenced at all.
+ * Criterion references: FR-082-AC-1, FR-082-AC-5.
  */
 function lowerProperty(owner, property, schema, isRequired, out, minted, file) {
 	const at = `/properties/${property}`;
@@ -433,9 +456,13 @@ function lowerProperty(owner, property, schema, isRequired, out, minted, file) {
 		const name = mintName(owner, property);
 		const constraints = [];
 		if (typeof schema.minimum === "number")
-			constraints.push(constraintOf(name, "min", String(schema.minimum), file));
+			constraints.push(
+				constraintOf(name, "min", { value: String(schema.minimum) }, file),
+			);
 		if (typeof schema.maximum === "number")
-			constraints.push(constraintOf(name, "max", String(schema.maximum), file));
+			constraints.push(
+				constraintOf(name, "max", { value: String(schema.maximum) }, file),
+			);
 		typeRef = mint({ kind: "scalar", scalar: "integer", constraints });
 	} else if (schema && schema.type === "array") {
 		const items = schema.items;
@@ -504,12 +531,11 @@ function lowerProperty(owner, property, schema, isRequired, out, minted, file) {
 	} else if (barePrimitive(schema) && schema.type !== "string") {
 		typeRef = mint({ kind: "scalar", scalar: SCALAR_OF[schema.type] });
 	} else if (schema && schema.type === "string") {
-		// `pattern` and `minLength` are recognised keywords but are not members
-		// of the IR constraint keyword enum, which is min/max/exclusiveMin/
-		// exclusiveMax. Emitting them in a shape the schema refuses would make
-		// the document invalid; emitting them silently as something else would
-		// misreport the constraint. They are carried as a declared gap instead.
-		typeRef = mint({ kind: "scalar", scalar: "string", constraints: [] });
+		typeRef = mint({
+			kind: "scalar",
+			scalar: "string",
+			constraints: stringConstraints(mintName(owner, property), schema, file),
+		});
 	} else {
 		out.push(
 			diag(
@@ -595,6 +621,7 @@ function bundleSource(documents) {
 	};
 }
 
+/** Criterion references: FR-082-AC-1, FR-082-AC-5. */
 export function lowerBundle(documents, options = {}) {
 	/** @type {{ code: string, message: string, locus: string }[]} */
 	const out = [];
@@ -746,7 +773,7 @@ export function lowerBundle(documents, options = {}) {
 						identity: identityOf(name),
 						kind: "scalar",
 						scalar: "string",
-						constraints: [],
+						constraints: stringConstraints(name, schema, file),
 					},
 					file,
 				),
