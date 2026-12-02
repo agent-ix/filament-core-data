@@ -847,7 +847,11 @@ fn unlowered_model_feature(
             admits(Member::FeatureOrder),
         ),
         (stages.is_some(), "value-stream stages", false),
-        (stage_capability_bindings.is_some(), "stage capability bindings", false),
+        (
+            stage_capability_bindings.is_some(),
+            "stage capability bindings",
+            false,
+        ),
         (dimension.is_some(), "a physical dimension", false),
         (terms.is_some(), "physical dimension terms", false),
         (unit.is_some(), "a physical unit", false),

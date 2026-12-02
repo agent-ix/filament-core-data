@@ -2101,17 +2101,40 @@ fn newer_engine_model_members_without_a_lowering_rule_refuse_the_artifact() {
         "startLine": 1,
         "startColumn": 1
     });
-    let dimension = json!({"target": {"kind": "SemanticId", "value": "ix://agent-ix/orders/Length"}});
+    let dimension =
+        json!({"target": {"kind": "SemanticId", "value": "ix://agent-ix/orders/Length"}});
     let cases = [
-        ("stages", json!([{"id":"S1", "name":"Stage", "order":1, "value":"Delivered", "outcomes":[], "sourceSpan":span}]), "value-stream stages"),
-        ("stageCapabilityBindings", json!([{"stageId":"S1", "capability":"C1", "process":"P1", "sourceSpan":span}]), "stage capability bindings"),
-        ("dimension", json!({"base":true, "sourceSpan":span}), "a physical dimension"),
-        ("terms", json!([{"dimension":dimension, "exponent":1, "sourceSpan":span}]), "physical dimension terms"),
-        ("unit", json!({"dimension":dimension, "scale":"1", "offset":"0", "sourceSpan":span}), "a physical unit"),
+        (
+            "stages",
+            json!([{"id":"S1", "name":"Stage", "order":1, "value":"Delivered", "outcomes":[], "sourceSpan":span}]),
+            "value-stream stages",
+        ),
+        (
+            "stageCapabilityBindings",
+            json!([{"stageId":"S1", "capability":"C1", "process":"P1", "sourceSpan":span}]),
+            "stage capability bindings",
+        ),
+        (
+            "dimension",
+            json!({"base":true, "sourceSpan":span}),
+            "a physical dimension",
+        ),
+        (
+            "terms",
+            json!([{"dimension":dimension, "exponent":1, "sourceSpan":span}]),
+            "physical dimension terms",
+        ),
+        (
+            "unit",
+            json!({"dimension":dimension, "scale":"1", "offset":"0", "sourceSpan":span}),
+            "a physical unit",
+        ),
     ];
     for (member, value, rule) in cases {
         let lowered = lower_mutated(|extractions| {
-            let model = extractions.artifacts.get_mut("SM_001")
+            let model = extractions
+                .artifacts
+                .get_mut("SM_001")
                 .and_then(|artifact| artifact.extraction.model.as_mut())
                 .expect("state machine model");
             let mut record = serde_json::to_value(&*model).expect("engine model serializes");
