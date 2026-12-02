@@ -12,54 +12,6 @@
 	],
 	"adjudication": [
 		{
-			"cause": "ir-drops-string-scalar-constraints::rust::decision",
-			"wrongSide": "rust",
-			"property": "decision",
-			"issue": "agent-ix/filament-core-data#127",
-			"documents": [
-				"PAR-0025",
-				"PAR-0039",
-				"PAR-0053",
-				"PAR-0063",
-				"PAR-0071",
-				"PAR-0074",
-				"PAR-0078",
-				"PAR-0097",
-				"PAR-0098",
-				"PAR-0100",
-				"PAR-0101",
-				"PAR-0104",
-				"PAR-0105",
-				"PAR-0110",
-				"PAR-0111"
-			],
-			"why": "A string scalar's `pattern` and `minLength` never reach the IR: every string scalar in semantic-ir.json carries `constraints: []` while every integer scalar carries its `min`/`max`. The package renders the IR faithfully; the lowering under #11 lost the constraint, so the package accepts invalid semantic identities, identifiers, clause languages, format names and locus paths the published JSON Schema refuses."
-		},
-		{
-			"cause": "ir-drops-string-scalar-constraints::typescript::decision",
-			"wrongSide": "typescript",
-			"property": "decision",
-			"issue": "agent-ix/filament-core-data#127",
-			"documents": [
-				"PAR-0025",
-				"PAR-0039",
-				"PAR-0053",
-				"PAR-0063",
-				"PAR-0071",
-				"PAR-0074",
-				"PAR-0078",
-				"PAR-0097",
-				"PAR-0098",
-				"PAR-0100",
-				"PAR-0101",
-				"PAR-0104",
-				"PAR-0105",
-				"PAR-0110",
-				"PAR-0111"
-			],
-			"why": "A string scalar's `pattern` and `minLength` never reach the IR: every string scalar in semantic-ir.json carries `constraints: []` while every integer scalar carries its `min`/`max`. The package renders the IR faithfully; the lowering under #11 lost the constraint, so the package accepts invalid semantic identities, identifiers, clause languages, format names and locus paths the published JSON Schema refuses."
-		},
-		{
 			"cause": "ir-unconstrained-value::rust::decision",
 			"wrongSide": "rust",
 			"property": "decision",
