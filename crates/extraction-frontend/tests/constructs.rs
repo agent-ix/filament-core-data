@@ -2145,6 +2145,24 @@ fn newer_engine_model_members_without_a_lowering_rule_refuse_the_artifact() {
     }
 }
 
+#[trace("FR-143-AC-5")]
+#[test]
+fn vocabulary_descriptions_preserve_empty_and_nonempty_engine_cells() {
+    for description in [Some("An authored description"), None] {
+        let lowered = lower_mutated(|extractions| {
+            let terms = extractions.artifacts.get_mut("DM_001")
+                .and_then(|artifact| artifact.extraction.model.as_mut())
+                .and_then(|model| model.vocabulary.as_mut())
+                .expect("domain vocabulary");
+            terms[0].doc = description.map(str::to_string);
+        });
+        let domain = lowered.types.iter().find(|definition| definition.identity == type_ref("DM_001"))
+            .expect("domain lowered");
+        let value = serde_json::to_value(domain).expect("domain serializes");
+        assert_eq!(value["vocabulary"][0]["doc"], description.unwrap_or_default());
+    }
+}
+
 /// FR-143-AC-10: `supertypes` and `abstract` lower the same way for every
 /// construct shape, including `enumeration` (`EN_001` below), whose
 /// artifacts reach the frontend's `enumeration::lower_enum` rather than

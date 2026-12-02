@@ -1144,7 +1144,7 @@ fn lift_vocabulary(decls: &[TermDecl], ctx: &ArtifactContext<'_>) -> Vec<Term> {
         .iter()
         .map(|decl| Term {
             term: decl.term.clone(),
-            doc: decl.doc.clone(),
+            doc: decl.doc.clone().unwrap_or_default(),
             origin: origin(ctx, &decl.source_span),
         })
         .collect()
