@@ -1139,6 +1139,7 @@ fn lift_steps(
 }
 
 /// One `term` per `Ubiquitous Language` row, in row order.
+#[implements("FR-143-AC-5")]
 fn lift_vocabulary(decls: &[TermDecl], ctx: &ArtifactContext<'_>) -> Vec<Term> {
     decls
         .iter()
