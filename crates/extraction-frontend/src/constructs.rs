@@ -34,6 +34,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use agent_ix_semantic_ir::vocabulary::{Declaration, Member, Presence, Rule, Shape};
+use ix_trace_rs::implements;
 use quire_rs::semantic::{
     AvailabilityState, ConnectionDirection, EnumValueDecl, FeatureKind, FeatureOrderDecl,
     ModelDeclarations, Multiplicity, PortDirection, SemanticExtraction, StepDecl, SupertypeDecl,
@@ -740,6 +741,7 @@ pub(crate) fn unlowered_declaration(
 /// The first FR-075 feature of `model` the construct `declaration` does not
 /// lower: `values` lower on an enumeration shape only, and a model table
 /// lowers where the declaration does not forbid its member.
+#[implements("FR-143-AC-6")]
 fn unlowered_model_feature(
     declaration: Option<&Declaration>,
     model: &ModelDeclarations,
