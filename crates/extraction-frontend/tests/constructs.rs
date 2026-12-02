@@ -205,7 +205,7 @@ fn tc_1740_and_tc_1745_every_model_member_and_construct_kind_reads_clean_in_rust
         .flat_map(|o| o["pre"].as_array().into_iter().flatten())
         .filter_map(|c| c["language"].as_str())
         .collect();
-    assert!(languages.contains(&"quire"), "{languages:?}");
+    assert!(languages.contains(&"filament"), "{languages:?}");
     // FR-141-CON-2: a clause language outside the closed set is refused.
     let mut unknown = positive();
     let sm = type_mut(&mut unknown, "SM-001");
@@ -2090,6 +2090,85 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
         "VO_001",
         "it declares relationship rows (quire-rs FR-076) the engine did not extract (no-relation-vocabulary)",
     );
+}
+
+#[trace("FR-143-AC-6")]
+#[test]
+fn newer_engine_model_members_without_a_lowering_rule_refuse_the_artifact() {
+    let span = json!({
+        "sourceIdentity": "ix://agent-ix/orders/spec",
+        "path": "spec/functional/SM_001-order-lifecycle.md",
+        "startLine": 1,
+        "startColumn": 1
+    });
+    let dimension =
+        json!({"target": {"kind": "SemanticId", "value": "ix://agent-ix/orders/Length"}});
+    let cases = [
+        (
+            "stages",
+            json!([{"id":"S1", "name":"Stage", "order":1, "value":"Delivered", "outcomes":[], "sourceSpan":span}]),
+            "value-stream stages",
+        ),
+        (
+            "stageCapabilityBindings",
+            json!([{"stageId":"S1", "capability":"C1", "process":"P1", "sourceSpan":span}]),
+            "stage capability bindings",
+        ),
+        (
+            "dimension",
+            json!({"base":true, "sourceSpan":span}),
+            "a physical dimension",
+        ),
+        (
+            "terms",
+            json!([{"dimension":dimension, "exponent":1, "sourceSpan":span}]),
+            "physical dimension terms",
+        ),
+        (
+            "unit",
+            json!({"dimension":dimension, "scale":"1", "offset":"0", "sourceSpan":span}),
+            "a physical unit",
+        ),
+    ];
+    for (member, value, rule) in cases {
+        let lowered = lower_mutated(|extractions| {
+            let model = extractions
+                .artifacts
+                .get_mut("SM_001")
+                .and_then(|artifact| artifact.extraction.model.as_mut())
+                .expect("state machine model");
+            let mut record = serde_json::to_value(&*model).expect("engine model serializes");
+            record[member] = value.clone();
+            *model = serde_json::from_value(record).expect("typed engine member");
+        });
+        assert_refused(&lowered, "SM_001", rule);
+    }
+}
+
+#[trace("FR-143-AC-5")]
+#[test]
+fn vocabulary_descriptions_preserve_empty_and_nonempty_engine_cells() {
+    for description in [Some("An authored description"), None] {
+        let lowered = lower_mutated(|extractions| {
+            let terms = extractions
+                .artifacts
+                .get_mut("DM_001")
+                .and_then(|artifact| artifact.extraction.model.as_mut())
+                .and_then(|model| model.vocabulary.as_mut())
+                .expect("domain vocabulary");
+            terms[0].doc = description.map(str::to_string);
+        });
+        let domain = lowered
+            .types
+            .iter()
+            .find(|definition| definition.identity == type_ref("DM_001"))
+            .expect("domain lowered");
+        let value = serde_json::to_value(domain).expect("domain serializes");
+        assert_eq!(
+            value["vocabulary"][0]["doc"],
+            description.unwrap_or_default()
+        );
+    }
 }
 
 /// FR-143-AC-10: `supertypes` and `abstract` lower the same way for every

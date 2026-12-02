@@ -34,6 +34,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use agent_ix_semantic_ir::vocabulary::{Declaration, Member, Presence, Rule, Shape};
+use ix_trace_rs::implements;
 use quire_rs::semantic::{
     AvailabilityState, ConnectionDirection, EnumValueDecl, FeatureKind, FeatureOrderDecl,
     ModelDeclarations, Multiplicity, PortDirection, SemanticExtraction, StepDecl, SupertypeDecl,
@@ -682,6 +683,7 @@ const fn has_source_table(member: Member, model: &ModelDeclarations) -> Option<b
 /// `Post:` that is not a clause id): the engine carries it opaquely in a
 /// sibling key no construct member lowers, and dropping it would change the
 /// meaning of the lifted type.
+#[implements("FR-143-AC-6")]
 pub(crate) fn unlowered_declaration(
     declaration: Option<&Declaration>,
     extraction: &SemanticExtraction,
@@ -740,6 +742,7 @@ pub(crate) fn unlowered_declaration(
 /// The first FR-075 feature of `model` the construct `declaration` does not
 /// lower: `values` lower on an enumeration shape only, and a model table
 /// lowers where the declaration does not forbid its member.
+#[implements("FR-143-AC-6")]
 fn unlowered_model_feature(
     declaration: Option<&Declaration>,
     model: &ModelDeclarations,
@@ -770,8 +773,13 @@ fn unlowered_model_feature(
         connection,
         allocation,
         feature_order,
+        stages,
+        stage_capability_bindings,
+        dimension,
+        terms,
+        unit,
     } = model;
-    let declared: [(bool, &'static str, bool); 16] = [
+    let declared: [(bool, &'static str, bool); 21] = [
         (
             supertypes.is_some(),
             "a `specializes` supertype",
@@ -841,6 +849,15 @@ fn unlowered_model_feature(
             "a `Features` table",
             admits(Member::FeatureOrder),
         ),
+        (stages.is_some(), "value-stream stages", false),
+        (
+            stage_capability_bindings.is_some(),
+            "stage capability bindings",
+            false,
+        ),
+        (dimension.is_some(), "a physical dimension", false),
+        (terms.is_some(), "physical dimension terms", false),
+        (unit.is_some(), "a physical unit", false),
     ];
     declared
         .into_iter()
@@ -1123,12 +1140,13 @@ fn lift_steps(
 }
 
 /// One `term` per `Ubiquitous Language` row, in row order.
+#[implements("FR-143-AC-5")]
 fn lift_vocabulary(decls: &[TermDecl], ctx: &ArtifactContext<'_>) -> Vec<Term> {
     decls
         .iter()
         .map(|decl| Term {
             term: decl.term.clone(),
-            doc: decl.doc.clone(),
+            doc: decl.doc.clone().unwrap_or_default(),
             origin: origin(ctx, &decl.source_span),
         })
         .collect()

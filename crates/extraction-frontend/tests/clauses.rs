@@ -136,6 +136,80 @@ const FR_006: &str = "spec/functional/FR-006-snapshot-entity.md";
 const FR_001: &str = "spec/functional/FR-001-order.md";
 const OPERATIONS: &str = "spec/functional/operations.md";
 
+#[trace("FR-094-AC-17", "FR-094-CON-3")]
+#[test]
+fn filament_fence_lowers_verbatim_and_old_quire_fences_block_the_public_lift() {
+    use agent_ix_extraction_frontend::{lift as lift_request, LiftOutcome, LiftRequest};
+
+    let original =
+        std::fs::read_to_string(fixture("snapshot-table").join(FR_006)).expect("original artifact");
+    let body = "  self.versionNumber = self.versionNumber\n\tand self.hash = self.hash\n";
+    let head = original.split("```ocl").next().expect("invariant heading");
+    for (language, mixed) in [("filament", false), ("quire", false), ("quire", true)] {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let root = dir.path().join("bundle");
+        common::copy_tree(&fixture("snapshot-table"), &root);
+        let fences = if mixed {
+            format!("```filament\n{body}```\n\n### obsolete\n\n```{language}\n{body}```\n")
+        } else {
+            format!("```{language}\n{body}```\n")
+        };
+        std::fs::write(root.join(FR_006), format!("{head}{fences}")).expect("write invariant");
+        let out = dir.path().join("out.json");
+        let request = LiftRequest {
+            bundle_root: root.clone(),
+            module_roots: vec![business_module(), edge_vocabulary()],
+            out: out.clone(),
+            diagnostics: None,
+        };
+        let outcome = lift_request(&request);
+        if language == "filament" {
+            assert!(
+                matches!(&outcome, LiftOutcome::Written { .. }),
+                "{outcome:?}"
+            );
+            let lifted = lift_at(&root, &[&business_module(), &edge_vocabulary()]);
+            let types = types_json(&lifted);
+            let clause = &list(type_named(&types, "Snapshot"), "clauses")[0];
+            assert_eq!(clause["language"], "filament");
+            assert_eq!(clause["clauseId"], "immutable");
+            assert_eq!(
+                clause["identity"],
+                "ix://agent-ix/docs-service/FR-006/immutable"
+            );
+            assert_eq!(clause["text"], body.trim_end_matches('\n'));
+            let raw = document(&lifted, FR_006).raw();
+            let open = line_starting_with(raw, "```filament");
+            assert_eq!(
+                clause["sourceSpan"]["sourceIdentity"],
+                "ix://agent-ix/docs-service/spec"
+            );
+            assert_eq!(clause["sourceSpan"]["path"], FR_006);
+            assert_eq!(clause["sourceSpan"]["startLine"], open);
+            assert_eq!(clause["sourceSpan"]["endLine"], open + 3);
+            assert_eq!(
+                clause["origin"],
+                json!({"source": locus(&lifted, FR_006, open, 1)})
+            );
+        } else {
+            let LiftOutcome::Blocked { diagnostics, .. } = outcome else {
+                panic!("obsolete {language}, mixed={mixed}: {outcome:?}");
+            };
+            assert!(
+                diagnostics
+                    .iter()
+                    .any(|d| d.blocking
+                        && d.message.starts_with("semantic.clause-language-invalid:")),
+                "{diagnostics:?}"
+            );
+            assert!(
+                !out.exists(),
+                "obsolete clause emitted a successful document"
+            );
+        }
+    }
+}
+
 #[trace("TC-1239", "FR-094-AC-9")]
 #[test]
 fn tc_1239_the_immutable_ocl_fence_lowers_to_one_clause_with_the_engine_span_and_origin_at_its_start(

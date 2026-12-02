@@ -108,7 +108,7 @@ fn tc_1295_lift_writes_two_files_and_the_sidecar_options_rename_them() {
     );
     // IR v1.2 represents this fixture without a representability loss: the
     // one line is the engine's advisory that FR-006's `ocl` clause is carried
-    // unchecked (quire-rs FR-071; `quire` is the only checked language).
+    // unchecked (quire-rs FR-071; `filament` is the only checked language).
     let lines: Vec<&str> = output
         .stderr
         .split(|b| *b == b'\n')
