@@ -37,8 +37,8 @@ prose. The members are:
 | scalar `any` | `typeDefinition` | An unconstrained JSON value (FR-139) |
 | `identity` | `typeDefinition` | The node identity; a spec-bundle lift mints it from the artifact id (FR-143) |
 
-Clauses are Filament. A clause language is one of `quire`, `ocl`, `sysml`,
-`fretish` or a registered `namespace:name`. `quire` is the one checked language;
+Clauses are Filament. A clause language is one of `filament`, `ocl`, `sysml`,
+`fretish` or a registered `namespace:name`. `filament` is the one checked language;
 a clause in any other admitted language is carried as authored, unchecked, with
 an advisory, and a reader never re-reads its text in another language.
 
@@ -75,13 +75,13 @@ either question until FSpec decides it.
 - The Node, Python and Rust readers SHALL agree on the schema verdict of every document.
 - The TypeSpec frontend SHALL lower a member of the intrinsic type `unknown` to the kernel scalar `any`, named `JsonObject` as a spec bundle names it, never to a record.
 - Each item of an operation's `pre` or `post` SHALL be either a clause id or an inline clause; a reader SHALL resolve only the id items against the owning type's clauses and SHALL carry each inline item's language and text unchanged, and each backend SHALL carry the inline items as clause text.
-- If an inline `pre` or `post` clause declares an admitted language other than `quire`, then each reader SHALL accept the document and raise the advisory `agent-ix.semantic-ir.CLAUSE_LANGUAGE_UNCHECKED` (severity `info`, non-blocking) at that clause's `language`: the IR reader form of the engine's `semantic.clause-language-unchecked`.
+- If an inline `pre` or `post` clause declares an admitted language other than `filament`, then each reader SHALL accept the document and raise the advisory `agent-ix.semantic-ir.CLAUSE_LANGUAGE_UNCHECKED` (severity `info`, non-blocking) at that clause's `language`: the IR reader form of the engine's `semantic.clause-language-unchecked`.
 
 ## Constraints
 
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
-| FR-141-CON-2 | A reader SHALL NOT approximate a clause language: a language outside the admitted set is refused by the schema, and an admitted language other than `quire` is carried unchecked with `CLAUSE_LANGUAGE_UNCHECKED`, never read as `quire`. `agent-ix.semantic-ir.CLAUSE_LANGUAGE_UNCHECKED` is the IR reader's spelling of the Quire engine's `semantic.clause-language-unchecked`: the two name one condition, a clause whose language the reader carries without checking it as Quire. | Integrity | Test |
+| FR-141-CON-2 | A reader SHALL NOT approximate a clause language: a language outside the admitted set is refused by the schema, and an admitted language other than `filament` is carried unchecked with `CLAUSE_LANGUAGE_UNCHECKED`, never read as `filament`. `agent-ix.semantic-ir.CLAUSE_LANGUAGE_UNCHECKED` is the IR reader's spelling of the Quire engine's `semantic.clause-language-unchecked`: the two name one condition, a clause whose language the reader carries without checking it as Filament. | Integrity | Test |
 
 ## Acceptance Criteria
 
@@ -91,7 +91,7 @@ either question until FSpec decides it.
 | FR-141-AC-2 | A supertype naming no type, a supertype of another kind and a two-type generalization cycle raise `UNRESOLVED_CONSTRUCT_REF`, `CONSTRUCT_TARGET_KIND` and `SUPERTYPE_CYCLE` at the `supertypes` pointer. | Test (TC-1741) |
 | FR-141-AC-3 | A `subsets` entry naming a field of its owning type is admitted with the target field before or after the subsetting field, and an entry naming a field of a transitive supertype is admitted. A `subsets` entry naming an unknown field, a field of an unrelated type or a non-field declaration raises `UNRESOLVED_FEATURE_REF` at that entry. A `redefines` naming a field of the owning type raises `UNRESOLVED_FEATURE_REF` at `redefines`, while a `redefines` naming a field of a transitive supertype is admitted and one widening the redefined upper bound raises `INVALID_REDEFINITION` at `redefines`. | Test |
 | FR-141-AC-4 | A `modifies` entry naming no field or relationship the document declares, or a `creates`/`deletes` entry naming no declared type, raises `UNRESOLVED_FRAME_PATH`; a `modifies` entry naming a field or relationship of a type other than the operation's own, or one of its supertypes, resolves; and a population member naming no type raises `UNRESOLVED_TYPE_REF`. | Test (TC-1743) |
-| FR-141-AC-6 | A `2.0.0` document whose inline `pre` clause declares `ocl`, or whose inline `post` clause declares `acme:tla`, is accepted by the Rust, Node and Python readers with exactly one non-blocking `CLAUSE_LANGUAGE_UNCHECKED` at that clause's `language`; the same clause in `quire` raises nothing. | Test (TC-1759) |
+| FR-141-AC-6 | A `2.0.0` document whose inline `pre` clause declares `ocl`, or whose inline `post` clause declares `acme:tla`, is accepted by the Rust, Node and Python readers with exactly one non-blocking `CLAUSE_LANGUAGE_UNCHECKED` at that clause's `language`; the same clause in `filament` raises nothing. | Test (TC-1759) |
 | FR-141-AC-7 | A TypeSpec model member of type `unknown` compiles without a blocking diagnostic to a field whose `typeRef` resolves to a `scalar` definition of scalar `any` whose identity ends `/JsonObject`, the identity a spec bundle mints for the same scalar, and no zero-field record is emitted for it. | Test (TC-1761) |
 | FR-141-AC-8 | A `2.0.0` operation whose `pre` lists a clause id and an inline clause is accepted by the Rust, Node and Python readers; a dangling id item raises `DANGLING_CLAUSE_REF` at that item and no inline item is resolved as an id. | Test (TC-1795) |
 | FR-141-AC-9 | For the same operation, the Rust, TypeScript and JSON Schema backends each carry the id item as a clause reference, and those three and the Python backend each carry every inline item's language and text in their output. | Test (TC-1796) |

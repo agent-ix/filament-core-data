@@ -128,6 +128,18 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
     },
 ];
 
+/// The pattern of ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern, lowered to a matcher program.
+const TYPE_REF_UNIT_PATTERN_0: &[crate::support::MatcherInst] = &[
+    crate::support::MatcherInst::Bol,
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(33, 126)],
+    },
+    crate::support::MatcherInst::Split(1, 3),
+    crate::support::MatcherInst::Eol,
+    crate::support::MatcherInst::Match,
+];
+
 /// TypeRef
 ///
 /// Semantic identity: ix://agent-ix/semantic-core/TypeRef.
@@ -181,6 +193,19 @@ impl TypeRef {
         unit: Option<crate::UnitSymbol>,
         decimal: Option<crate::DecimalPolicy>,
     ) -> Result<Self, crate::support::ValidationError> {
+        if let Some(value) = &unit {
+            if crate::support::matches_pattern(TYPE_REF_UNIT_PATTERN_0, (*value).get().as_str())
+                != crate::support::MatchOutcome::Matched
+            {
+                return Err(crate::support::ValidationError::with_input(
+                    "ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern",
+                    "pattern",
+                    "",
+                    "^[!-~]+$",
+                    (*value).get().as_str(),
+                ));
+            }
+        }
         Ok(Self {
             target,
             multiplicity,

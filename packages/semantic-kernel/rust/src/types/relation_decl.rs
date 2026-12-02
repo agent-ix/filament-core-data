@@ -158,6 +158,56 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
     },
 ];
 
+/// The pattern of ix://agent-ix/semantic-core/Identifier/constraint/pattern, lowered to a matcher program.
+const RELATION_DECL_VERB_PATTERN_0: &[crate::support::MatcherInst] = &[
+    crate::support::MatcherInst::Bol,
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(65, 90), (95, 95), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(3, 5),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (65, 90), (95, 95), (97, 122)],
+    },
+    crate::support::MatcherInst::Jump(2),
+    crate::support::MatcherInst::Eol,
+    crate::support::MatcherInst::Match,
+];
+
+/// The pattern of ix://agent-ix/semantic-core/SemanticId/constraint/pattern, lowered to a matcher program.
+const RELATION_DECL_TARGET_PATTERN_0: &[crate::support::MatcherInst] = &[
+    crate::support::MatcherInst::Bol,
+    crate::support::MatcherInst::Char(105),
+    crate::support::MatcherInst::Char(120),
+    crate::support::MatcherInst::Char(58),
+    crate::support::MatcherInst::Char(47),
+    crate::support::MatcherInst::Char(47),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(8, 10),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(45, 46), (48, 57), (95, 95), (97, 122)],
+    },
+    crate::support::MatcherInst::Jump(7),
+    crate::support::MatcherInst::Char(47),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (65, 90), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(13, 15),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(45, 58), (65, 90), (95, 95), (97, 122), (126, 126)],
+    },
+    crate::support::MatcherInst::Jump(12),
+    crate::support::MatcherInst::Eol,
+    crate::support::MatcherInst::Match,
+];
+
 /// RelationDecl
 ///
 /// Semantic identity: ix://agent-ix/semantic-core/RelationDecl.
@@ -215,6 +265,28 @@ impl RelationDecl {
         target: crate::SemanticId,
         multiplicity: Option<crate::Multiplicity>,
     ) -> Result<Self, crate::support::ValidationError> {
+        if crate::support::matches_pattern(RELATION_DECL_VERB_PATTERN_0, (verb).get().as_str())
+            != crate::support::MatchOutcome::Matched
+        {
+            return Err(crate::support::ValidationError::with_input(
+                "ix://agent-ix/semantic-core/Identifier/constraint/pattern",
+                "pattern",
+                "",
+                "^[A-Za-z_][A-Za-z0-9_]*$",
+                (verb).get().as_str(),
+            ));
+        }
+        if crate::support::matches_pattern(RELATION_DECL_TARGET_PATTERN_0, (target).get().as_str())
+            != crate::support::MatchOutcome::Matched
+        {
+            return Err(crate::support::ValidationError::with_input(
+                "ix://agent-ix/semantic-core/SemanticId/constraint/pattern",
+                "pattern",
+                "",
+                "^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$",
+                (target).get().as_str(),
+            ));
+        }
         Ok(Self {
             verb,
             category,

@@ -396,7 +396,7 @@ class TestContract20:
         operation["pre"] = ["can_ship", 7]
         assert not validator.is_valid(document)
 
-    def test_an_inline_clause_outside_quire_is_carried_with_an_advisory(
+    def test_an_inline_clause_outside_filament_is_carried_with_an_advisory(
         self, validator
     ) -> None:
         """Criteria: FR-141-AC-6, FR-141-CON-2 (TC-1759)."""
@@ -407,7 +407,7 @@ class TestContract20:
             if t["identity"].endswith("/SM-001")
         )
         operation = document["types"][machine]["operations"][0]
-        assert operation["pre"][1]["language"] == "quire"
+        assert operation["pre"][1]["language"] == "filament"
         assert read_semantic_ir(document) == []
         operation["post"][0]["language"] = "ocl"
         assert validator.is_valid(document)

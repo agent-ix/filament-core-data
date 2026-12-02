@@ -487,16 +487,22 @@ fn tc_1756_a_ported_fixture_validates_and_a_deleted_contract_document_is_refused
 #[trace("TC-1759", "FR-141-AC-6")]
 #[trace("TC-1759", "FR-141-CON-2")]
 #[test]
-fn tc_1759_an_inline_clause_outside_quire_is_carried_with_one_advisory_in_rust_and_node() {
+fn tc_1759_an_inline_clause_outside_filament_is_carried_with_one_advisory_in_rust_and_node() {
     let clean = positive();
     let machine = position(&clean, &type_ref("SM-001"));
     assert_eq!(
         clean["types"][machine]["operations"][0]["pre"][1]["language"],
-        "quire"
+        "filament"
     );
     assert!(rust_codes(&clean).is_empty(), "{:?}", rust_codes(&clean));
+    assert!(node_codes(&clean).is_empty(), "{:?}", node_codes(&clean));
 
-    for (member, slot, language) in [("pre", 1, "ocl"), ("post", 0, "acme:tla")] {
+    for (member, slot, language) in [
+        ("pre", 1, "ocl"),
+        ("pre", 1, "sysml"),
+        ("pre", 1, "fretish"),
+        ("post", 0, "acme:tla"),
+    ] {
         let mut document = positive();
         document["types"][machine]["operations"][0][member][slot]["language"] = json!(language);
         let text = serde_json::to_string(&json!({ "ir": document })).expect("serialises");
@@ -520,6 +526,36 @@ fn tc_1759_an_inline_clause_outside_quire_is_carried_with_one_advisory_in_rust_a
         );
         let node = node_codes(&document);
         assert_eq!(node, ["CLAUSE_LANGUAGE_UNCHECKED"], "{member}: node reader");
+    }
+}
+
+#[trace("FR-028-AC-6")]
+#[test]
+fn clause_language_hard_break_refuses_old_and_unapproved_bare_languages() {
+    let clean = positive();
+    let machine = position(&clean, &type_ref("SM-001"));
+    for language in ["quire", "fsl", "Filament", "QUIRE", "", "tla"] {
+        for (path, pointer) in [
+            (
+                format!("/types/{machine}/clauses/0/language"),
+                format!("/ir/types/{machine}/clauses/0/language"),
+            ),
+            (
+                format!("/types/{machine}/operations/0/pre/1/language"),
+                format!("/ir/types/{machine}/operations/0/pre/1/language"),
+            ),
+        ] {
+            let mut document = clean.clone();
+            *document
+                .pointer_mut(&path)
+                .expect("existing language member") = json!(language);
+            assert_eq!(
+                rust_codes(&document),
+                [format!("SCHEMA_VIOLATION at {pointer}")],
+                "{language:?} at {path}"
+            );
+            assert_refused_by_schema(&format!("{language:?} at {path}"), &document);
+        }
     }
 }
 

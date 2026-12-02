@@ -99,7 +99,7 @@ A record type definition carries first-class `relationships[]` (category,
 [Relationships](#contract-200-issues-93-146-and-172) below),
 `operations[]` (params as field nodes, bounded `returns`, `pre[]`/`post[]`
 bound by `clauseId`), and any type definition carries `clauses[]`
-(`language` of `quire`, `ocl`, `sysml`, `fretish`, or `<ns>:<name>`; `clauseId` unique
+(`language` of `filament`, `ocl`, `sysml`, `fretish`, or `<ns>:<name>`; `clauseId` unique
 per type; opaque `text`; `sourceSpan` when source-originated). The IR never
 parses clause text. Relationship targets resolve to a document type or a selected package graph
 export; composite relationship graphs are acyclic. The same rule governs a
@@ -321,9 +321,13 @@ frontend to skip its own half of the check.
 | `pre`, `post` items | operation | A `pre` or `post` item is a clause id or an inline clause `{language, text}` | `DANGLING_CLAUSE_REF` for an id item |
 | `populations` | document | Named instance extents, bound by `kind` (`{module, name}`); a flat set of unique member type references; one `extent` (`closed` or `open`) for the whole population; an optional Boolean `symmetric`, absent meaning false | `UNRESOLVED_TYPE_REF` |
 
-Clauses are Filament: a clause `language` is `ocl`, `sysml`, `fretish`, `quire`
+Clauses are Filament: a clause `language` is `ocl`, `sysml`, `fretish`, `filament`
 or a registered `namespace:name`. No reader translates a clause between
 languages, and an unsupported meaning is refused, never approximated.
+The bare language `quire` is removed with no alias or acceptance period;
+`fsl`, `Filament`, `QUIRE`, an empty language and other unknown bare values
+are invalid as well. Schema admission refuses them for both a type's clauses
+and inline operation clauses. Other admitted languages remain unchecked.
 
 **Construct kinds.** A type's `kind` is one of the eight core kinds (`scalar`,
 `record`, `enum`, `union`, `alias`, `sequence`, `map`, `reference`) or a module

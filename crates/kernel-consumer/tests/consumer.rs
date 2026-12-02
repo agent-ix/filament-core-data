@@ -1,13 +1,61 @@
 //! Runtime evidence that an ordinary Rust crate can consume the packaged kernel.
 
 use agent_ix_semantic_kernel::{
-    ClauseRef, ConstraintDecl, FieldDecl, Identifier, KernelScalar, Multiplicity,
-    MultiplicityLower, MultiplicityOrdered, MultiplicityUnique, MultiplicityUpper, OperationDecl,
-    RelationDecl, TypeRef, TypeRefTarget,
+    ClauseLanguage, ClauseRef, ConstraintDecl, EnumValueName, FieldDecl, FormatConstraintName,
+    Identifier, KernelScalar, Multiplicity, MultiplicityLower, MultiplicityOrdered,
+    MultiplicityUnique, MultiplicityUpper, OperationDecl, PatternConstraintRegex, RelationDecl,
+    SemanticCoreSourceLocusPath, SemanticId, TypeRef, TypeRefTarget, UnitSymbol,
 };
 
 const MULTIPLICITY_GOLDEN: &str = include_str!("../fixtures/PAR-0001.json");
 const CONSTRAINT_GOLDEN: &str = include_str!("../fixtures/PAR-0027.json");
+
+/// Trace: FR-057-AC-1, FR-028-AC-6
+#[test]
+fn checked_clause_language_enforces_the_pattern_in_construction_and_deserialization() {
+    for language in ["filament", "ocl", "sysml", "fretish", "acme:tla"] {
+        let constructed = ClauseLanguage::try_new(language.to_owned()).expect("admitted language");
+        assert_eq!(constructed.get(), language);
+        let decoded: ClauseLanguage =
+            serde_json::from_value(serde_json::json!(language)).expect("admitted language on wire");
+        assert_eq!(decoded, constructed);
+    }
+    for language in ["quire", "fsl", "Filament", "QUIRE", "", "tla"] {
+        let error = ClauseLanguage::try_new(language.to_owned()).expect_err("invalid language");
+        assert_eq!(error.keyword(), "pattern", "{language:?}");
+        assert_eq!(error.path(), "", "{language:?}");
+        assert_eq!(
+            error.constraint(),
+            "ix://agent-ix/semantic-core/ClauseLanguage/constraint/pattern",
+            "{language:?}"
+        );
+        let error = serde_json::from_value::<ClauseLanguage>(serde_json::json!(language))
+            .expect_err("invalid language on wire");
+        assert!(
+            error.to_string().contains("keyword pattern"),
+            "{language:?}: {error}"
+        );
+    }
+}
+
+/// Trace: FR-057-AC-1
+#[test]
+fn lowered_string_facets_reach_the_related_public_kernel_types() {
+    assert!(Identifier::try_new("9bad".to_owned()).is_err());
+    assert!(Identifier::try_new("Good".to_owned()).is_ok());
+    assert!(EnumValueName::try_new("9bad".to_owned()).is_err());
+    assert!(EnumValueName::try_new("Good".to_owned()).is_ok());
+    assert!(SemanticId::try_new("not-an-id".to_owned()).is_err());
+    assert!(SemanticId::try_new("ix://acme/pkg/Type".to_owned()).is_ok());
+    assert!(UnitSymbol::try_new("".to_owned()).is_err());
+    assert!(UnitSymbol::try_new("m/s".to_owned()).is_ok());
+    assert!(FormatConstraintName::try_new("bare".to_owned()).is_err());
+    assert!(FormatConstraintName::try_new("iso:date".to_owned()).is_ok());
+    assert!(PatternConstraintRegex::try_new("".to_owned()).is_err());
+    assert!(PatternConstraintRegex::try_new("a".to_owned()).is_ok());
+    assert!(SemanticCoreSourceLocusPath::try_new("".to_owned()).is_err());
+    assert!(SemanticCoreSourceLocusPath::try_new("file.md".to_owned()).is_ok());
+}
 
 fn constructed_field() -> FieldDecl {
     let multiplicity = Multiplicity::try_new(

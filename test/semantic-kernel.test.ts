@@ -15,10 +15,18 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 import {
+	validateClauseLanguage,
 	validateClauseRef,
+	validateEnumValueName,
 	validateFieldDecl,
+	validateFormatConstraintName,
+	validateIdentifier,
 	validateMultiplicity,
+	validatePatternConstraintRegex,
+	validateSemanticId,
+	validateSourceLocusPath,
 	validateTypeRefTarget,
+	validateUnitSymbol,
 } from "../packages/semantic-kernel/typescript/validators.js";
 
 /** Traces: IR-994; FR-054-AC-5, FR-100-AC-17. */
@@ -70,6 +78,8 @@ import {
 	KERNEL_LOSSES,
 } from "../src/compiler/frontend/json-schema/representability.mjs";
 import { createHost } from "../src/compiler/host.mjs";
+import { lowerBundle } from "../src/compiler/frontend/json-schema/lower.mjs";
+import { readContractIr } from "../src/compiler/ir/reader.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const read = (p: string) =>
@@ -162,6 +172,86 @@ describe("TC-1000..1008 the kernel bundle declaration (FR-081)", () => {
 });
 
 describe("TC-1009..1030 minted names and the closed keyword set (FR-082, FR-083)", () => {
+	/** Trace: FR-082-AC-1, FR-082-AC-5 */
+	it.each([
+		"named",
+		"property",
+	] as const)("preserves string pattern and minLength operands in the %s lowering position", (position) => {
+		const name = position === "named" ? "Probe" : "Owner";
+		const scalarName = position === "named" ? "Probe" : "OwnerValue";
+		const facets = { type: "string", pattern: "^[A-Z]+$", minLength: 2 };
+		const schema = {
+			$id: `https://schemas.agent-ix.org/semantic-core/0.4.4/${name}.json`,
+			"x-agent-ix-semantic-id": `ix://agent-ix/semantic-core/${name}`,
+			...(position === "named"
+				? facets
+				: {
+						type: "object",
+						properties: { value: facets },
+						required: ["value"],
+						unevaluatedProperties: { not: {} },
+					}),
+		};
+		const lowered = lowerBundle([[`${name}.json`, schema]]);
+		if (!lowered.document) throw new Error(JSON.stringify(lowered.diagnostics));
+		const validate = ajv.getSchema(
+			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
+		);
+		if (!validate) throw new Error("semantic IR schema is registered");
+		expect(validate(lowered.document), JSON.stringify(validate.errors)).toBe(
+			true,
+		);
+		expect([...readContractIr(lowered.document as never)]).toEqual([]);
+		const scalar = (lowered.document.types as Record<string, unknown>[]).find(
+			(type) => type.displayName === scalarName,
+		);
+		expect(scalar?.constraints).toEqual([
+			...(["minLength", "pattern"] as const).map((keyword) => ({
+				identity: `ix://agent-ix/semantic-core/${scalarName}/constraint/${keyword}`,
+				appliesTo: `ix://agent-ix/semantic-core/${scalarName}`,
+				keyword,
+				operands:
+					keyword === "pattern"
+						? { regex: "^[A-Z]+$", dialect: "ecma-262" }
+						: { value: 2 },
+				diagnosticCode: `agent-ix.semantic-core.${keyword.toUpperCase()}`,
+				origin: {
+					source: {
+						sourceIdentity: "ix://agent-ix/semantic-core",
+						path: `packages/semantic-core/generated/json-schema/${name}.json`,
+						startLine: 1,
+						startColumn: 1,
+					},
+				},
+			})),
+		]);
+	});
+
+	/** Trace: FR-082-AC-3 */
+	it.each([
+		"format",
+		"maxLength",
+	])("still refuses the unrecognized string facet %s", (keyword) => {
+		const result = lowerBundle([
+			[
+				"Probe.json",
+				{
+					$id: "https://schemas.agent-ix.org/semantic-core/0.4.4/Probe.json",
+					"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/Probe",
+					type: "string",
+					[keyword]: keyword === "format" ? "uuid" : 9,
+				},
+			],
+		]);
+		expect(result.document).toBeUndefined();
+		expect(result.diagnostics).toEqual([
+			expect.objectContaining({
+				code: DIAGNOSTIC_CODES.UNSUPPORTED_SCHEMA_KEYWORD.code,
+				locus: `Probe.json/${keyword}`,
+			}),
+		]);
+	});
+
 	// TC-1009 — every mint FR-083 names, checked against the requirement.
 	it("mints exactly the names the requirement declares", () => {
 		expect(mintName("TypeRef", "target")).toBe("TypeRefTarget");
@@ -288,6 +378,77 @@ describe("TC-1031..1045 the closed loss register (FR-084)", () => {
 });
 
 describe("TC-1046..1060 the generated language trees (FR-085, FR-086)", () => {
+	/** Trace: FR-066-AC-5 */
+	it.each([
+		["Identifier", validateIdentifier, "Good", "9bad", "PATTERN"],
+		["EnumValueName", validateEnumValueName, "Good", "9bad", "PATTERN"],
+		[
+			"SemanticId",
+			validateSemanticId,
+			"ix://acme/pkg/Type",
+			"not-an-id",
+			"PATTERN",
+		],
+		["UnitSymbol", validateUnitSymbol, "m/s", "", "PATTERN"],
+		[
+			"FormatConstraintName",
+			validateFormatConstraintName,
+			"iso:date",
+			"bare",
+			"PATTERN",
+		],
+		[
+			"PatternConstraintRegex",
+			validatePatternConstraintRegex,
+			"a",
+			"",
+			"MINLENGTH",
+		],
+		["SourceLocusPath", validateSourceLocusPath, "file.md", "", "MINLENGTH"],
+	] as const)("enforces lowered string facets through the public %s validator", (_name, validate, good, bad, code) => {
+		expect(validate(good)).toEqual({ ok: true, value: good, surfaced: [] });
+		const result = validate(bad);
+		expect(result.ok).toBe(false);
+		if (result.ok) throw new Error("a violating string was admitted");
+		expect(result.errors).toEqual([
+			expect.objectContaining({
+				pointer: "",
+				code: `agent-ix.semantic-core.${code}`,
+			}),
+		]);
+	});
+
+	/** Trace: FR-028-AC-6, FR-066-AC-5 */
+	it("enforces the checked clause-language pattern through the public TypeScript kernel validator", () => {
+		for (const language of [
+			"filament",
+			"ocl",
+			"sysml",
+			"fretish",
+			"acme:tla",
+		]) {
+			expect(validateClauseLanguage(language)).toEqual({
+				ok: true,
+				value: language,
+				surfaced: [],
+			});
+		}
+		for (const language of ["quire", "fsl", "Filament", "QUIRE", "", "tla"]) {
+			const result = validateClauseLanguage(language);
+			expect(result.ok, JSON.stringify(language)).toBe(false);
+			if (result.ok)
+				throw new Error(
+					`unexpected admitted language ${JSON.stringify(language)}`,
+				);
+			expect(result.errors).toEqual([
+				expect.objectContaining({
+					pointer: "",
+					code: "agent-ix.semantic-core.PATTERN",
+				}),
+			]);
+		}
+	});
+
 	/**
 	 * `read()` returns `Record<string, unknown>`, so spreading it into an
 	 * object literal cannot carry named properties like `contractVersion`,

@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.4/ClauseLanguage.json",
 	"type": "string",
-	"pattern": "^(quire|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$",
-	"description": "`quire` (checked by Filament), `ocl`, `sysml`, `fretish`, or a namespaced `<ns>:<name>` language (FR-028).",
+	"pattern": "^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$",
+	"description": "`filament` (checked by Filament), `ocl`, `sysml`, `fretish`, or a namespaced `<ns>:<name>` language (FR-028).",
 	"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/ClauseLanguage"
 }

@@ -45,7 +45,7 @@ codes! {
 
 /// The one clause language a reader checks; every other admitted language is
 /// carried unchecked (FR-141).
-const CHECKED_CLAUSE_LANGUAGE: &str = "quire";
+const CHECKED_CLAUSE_LANGUAGE: &str = "filament";
 
 fn strings(value: Option<&Json>) -> Vec<(usize, &str)> {
     value
@@ -932,8 +932,9 @@ fn document_features<'a>(document: &Document<'a>) -> Vec<&'a Json> {
 }
 
 /// The advisory `CLAUSE_LANGUAGE_UNCHECKED` at every inline `pre` or `post`
-/// clause whose language is not `quire`: the clause is carried, and
+/// clause whose language is not `filament`: the clause is carried, and
 /// no reader checks or re-reads its text.
+/// Implements: FR-141-AC-6
 fn inline_clauses(definition: &Json, type_at: &str, sink: &mut Sink<'_>) {
     let operations_at = child(type_at, "operations");
     for (position, operation) in items(definition, "operations").iter().enumerate() {

@@ -29,7 +29,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "(`language` of `quire`, `ocl`, `sysml`, `fretish`, or `<ns>:<name>`; `clauseId` unique"
+			"quote": "(`language` of `filament`, `ocl`, `sysml`, `fretish`, or `<ns>:<name>`; `clauseId` unique"
 		}
 	],
 	"provenance": {

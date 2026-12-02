@@ -22,6 +22,7 @@
 import {
 	VALIDATION_CODES as CODES,
 	MAX_VALIDATION_DEPTH,
+	codePointLength,
 	copyAccessor,
 	fail,
 	isPlainObject,
@@ -140,6 +141,18 @@ function checkClauseLanguage(
 	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
+	}
+	if (
+		!new RegExp(
+			"^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$",
+		).test(candidate)
+	) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.PATTERN",
+			"the pattern constraint ix://agent-ix/semantic-core/ClauseLanguage/constraint/pattern is not satisfied",
+		);
 	}
 	return errors.length === before;
 }
@@ -1703,6 +1716,16 @@ function checkEnumValueName(
 	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
+	}
+	if (
+		!new RegExp("^[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*$").test(candidate)
+	) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.PATTERN",
+			"the pattern constraint ix://agent-ix/semantic-core/EnumValueName/constraint/pattern is not satisfied",
+		);
 	}
 	return errors.length === before;
 }
@@ -3953,6 +3976,18 @@ function checkFormatConstraintName(
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
+	if (
+		!new RegExp("^[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*$").test(
+			candidate,
+		)
+	) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.PATTERN",
+			"the pattern constraint ix://agent-ix/semantic-core/FormatConstraintName/constraint/pattern is not satisfied",
+		);
+	}
 	return errors.length === before;
 }
 
@@ -3994,6 +4029,14 @@ function checkIdentifier(
 	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
+	}
+	if (!new RegExp("^[A-Za-z_][A-Za-z0-9_]*$").test(candidate)) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.PATTERN",
+			"the pattern constraint ix://agent-ix/semantic-core/Identifier/constraint/pattern is not satisfied",
+		);
 	}
 	return errors.length === before;
 }
@@ -6843,6 +6886,14 @@ function checkPatternConstraintRegex(
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
+	if (!(codePointLength(candidate) >= 1)) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.MINLENGTH",
+			"the minLength constraint ix://agent-ix/semantic-core/PatternConstraintRegex/constraint/minLength is not satisfied",
+		);
+	}
 	return errors.length === before;
 }
 
@@ -7215,6 +7266,18 @@ function checkSemanticId(
 	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
+	}
+	if (
+		!new RegExp(
+			"^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$",
+		).test(candidate)
+	) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.PATTERN",
+			"the pattern constraint ix://agent-ix/semantic-core/SemanticId/constraint/pattern is not satisfied",
+		);
 	}
 	return errors.length === before;
 }
@@ -7749,6 +7812,14 @@ function checkSourceLocusPath(
 	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
+	}
+	if (!(codePointLength(candidate) >= 1)) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.MINLENGTH",
+			"the minLength constraint ix://agent-ix/semantic-core/SourceLocusPath/constraint/minLength is not satisfied",
+		);
 	}
 	return errors.length === before;
 }
@@ -8486,6 +8557,14 @@ function checkUnitSymbol(
 	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
+	}
+	if (!new RegExp("^[!-~]+$").test(candidate)) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.semantic-core.PATTERN",
+			"the pattern constraint ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern is not satisfied",
+		);
 	}
 	return errors.length === before;
 }

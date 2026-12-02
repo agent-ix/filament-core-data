@@ -468,7 +468,7 @@ class Clause(Struct):
     language: Annotated[
         str,
         Meta(
-            pattern='^(quire|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$'
+            pattern='^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$'
         ),
     ]
     origin: common_schema.Origin
@@ -575,7 +575,7 @@ class InlineClause(Struct):
     language: Annotated[
         str,
         Meta(
-            pattern='^(quire|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$'
+            pattern='^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$'
         ),
     ]
     origin: common_schema.Origin

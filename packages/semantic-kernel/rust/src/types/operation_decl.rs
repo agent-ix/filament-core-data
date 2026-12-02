@@ -158,6 +158,23 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
     },
 ];
 
+/// The pattern of ix://agent-ix/semantic-core/Identifier/constraint/pattern, lowered to a matcher program.
+const OPERATION_DECL_NAME_PATTERN_0: &[crate::support::MatcherInst] = &[
+    crate::support::MatcherInst::Bol,
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(65, 90), (95, 95), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(3, 5),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (65, 90), (95, 95), (97, 122)],
+    },
+    crate::support::MatcherInst::Jump(2),
+    crate::support::MatcherInst::Eol,
+    crate::support::MatcherInst::Match,
+];
+
 /// OperationDecl
 ///
 /// Semantic identity: ix://agent-ix/semantic-core/OperationDecl.
@@ -219,6 +236,17 @@ impl OperationDecl {
         pre: Option<Vec<crate::ClauseRef>>,
         post: Option<Vec<crate::ClauseRef>>,
     ) -> Result<Self, crate::support::ValidationError> {
+        if crate::support::matches_pattern(OPERATION_DECL_NAME_PATTERN_0, (name).get().as_str())
+            != crate::support::MatchOutcome::Matched
+        {
+            return Err(crate::support::ValidationError::with_input(
+                "ix://agent-ix/semantic-core/Identifier/constraint/pattern",
+                "pattern",
+                "",
+                "^[A-Za-z_][A-Za-z0-9_]*$",
+                (name).get().as_str(),
+            ));
+        }
         Ok(Self {
             name,
             params,

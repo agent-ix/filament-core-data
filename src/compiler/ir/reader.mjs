@@ -1213,11 +1213,11 @@ export function readContractIr(document, options = {}) {
 				checkCompositeDecimalRef(operation.returns.typeRef, operation.returns);
 				checkMultiplicity(operation.returns.multiplicity, operation);
 			}
-			// FR-141: `quire` is the one checked clause language; an inline
+			// FR-141: `filament` is the one checked clause language; an inline
 			// clause in any other admitted language is carried unchecked.
 			for (const side of ["pre", "post"]) {
 				for (const clause of asArray(operation[side])) {
-					if (!isObject(clause) || clause.language === "quire") continue;
+					if (!isObject(clause) || clause.language === "filament") continue;
 					raise(
 						DIAGNOSTIC_CODES.CLAUSE_LANGUAGE_UNCHECKED,
 						`${side} clause language ${fragment(clause.language)} is carried unchecked`,

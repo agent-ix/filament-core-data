@@ -68,6 +68,34 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
     },
 ];
 
+/// The pattern of ix://agent-ix/semantic-core/FormatConstraintName/constraint/pattern, lowered to a matcher program.
+const FORMAT_CONSTRAINT_NAME_PATTERN_0: &[crate::support::MatcherInst] = &[
+    crate::support::MatcherInst::Bol,
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(3, 5),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(45, 46), (48, 57), (97, 122)],
+    },
+    crate::support::MatcherInst::Jump(2),
+    crate::support::MatcherInst::Char(58),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (65, 90), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(8, 10),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(45, 46), (48, 57), (65, 90), (95, 95), (97, 122)],
+    },
+    crate::support::MatcherInst::Jump(7),
+    crate::support::MatcherInst::Eol,
+    crate::support::MatcherInst::Match,
+];
+
 /// FormatConstraint
 ///
 /// Semantic identity: ix://agent-ix/semantic-core/FormatConstraint.
@@ -103,6 +131,17 @@ impl FormatConstraint {
         keyword: crate::FormatConstraintKeyword,
         name: crate::FormatConstraintName,
     ) -> Result<Self, crate::support::ValidationError> {
+        if crate::support::matches_pattern(FORMAT_CONSTRAINT_NAME_PATTERN_0, (name).get().as_str())
+            != crate::support::MatchOutcome::Matched
+        {
+            return Err(crate::support::ValidationError::with_input(
+                "ix://agent-ix/semantic-core/FormatConstraintName/constraint/pattern",
+                "pattern",
+                "",
+                "^[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*$",
+                (name).get().as_str(),
+            ));
+        }
         Ok(Self { keyword, name })
     }
 

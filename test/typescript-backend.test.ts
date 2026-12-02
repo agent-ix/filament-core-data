@@ -937,8 +937,8 @@ describe("TC-1773 every construct kind and model member rendered by the TypeScri
 					deletes: [],
 					modifies: ["ix://agent-ix/orders/SM-001/current"],
 				},
-				post: [{ language: "quire", text: "current = to" }],
-				pre: [{ language: "quire", text: "to <> current" }],
+				post: [{ language: "filament", text: "current = to" }],
+				pre: [{ language: "filament", text: "to <> current" }],
 			});
 			// Traces: TC-1796; FR-141-AC-9. The operation descriptor keeps the
 			// clause ids of the same mixed list.

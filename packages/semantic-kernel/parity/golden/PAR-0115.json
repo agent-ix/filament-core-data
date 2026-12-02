@@ -1,0 +1,23 @@
+{
+	"id": "PAR-0115",
+	"title": "`ClauseLanguage` refuses the removed bare `quire` language",
+	"declaration": "ClauseLanguage",
+	"class": "negative",
+	"properties": ["serialized-member-names"],
+	"unknownPolicy": "not-applicable",
+	"instance": "quire",
+	"expected": {
+		"resultState": "invalid"
+	},
+	"derivedFrom": [
+		{
+			"artifact": "packages/semantic-core/generated/json-schema/ClauseLanguage.json",
+			"locator": "#/pattern",
+			"quote": "\"pattern\": \"^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$\","
+		}
+	],
+	"provenance": {
+		"authoredFor": "FR-028-AC-6",
+		"blessedFromRun": false
+	}
+}

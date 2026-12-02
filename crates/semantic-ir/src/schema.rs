@@ -193,8 +193,9 @@ fn is_namespaced_name(text: &str) -> bool {
     namespace_ok && name_ok
 }
 
+/// Implements: FR-028-AC-5, FR-028-AC-6
 fn is_clause_language(text: &str) -> bool {
-    matches!(text, "quire" | "ocl" | "sysml" | "fretish") || is_namespaced_name(text)
+    matches!(text, "filament" | "ocl" | "sysml" | "fretish") || is_namespaced_name(text)
 }
 
 fn is_unit(text: &str) -> bool {
@@ -3525,21 +3526,26 @@ fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
 mod tests {
     use super::is_clause_language;
 
+    /// Trace: FR-028-AC-5
     #[test]
     fn tc_214_accepts_the_core_clause_languages() {
-        for language in ["quire", "ocl", "sysml", "fretish"] {
+        for language in ["filament", "ocl", "sysml", "fretish"] {
             assert!(is_clause_language(language), "{language}");
         }
     }
 
+    /// Trace: FR-028-AC-6
     #[test]
     fn tc_215_accepts_a_namespaced_clause_language() {
         assert!(is_clause_language("acme:tla"));
     }
 
+    /// Trace: FR-028-AC-6
     #[test]
     fn tc_215_refuses_a_bare_unknown_an_uppercase_and_an_empty_name() {
-        for language in ["tla", "OCL", "acme:"] {
+        for language in [
+            "quire", "fsl", "Filament", "QUIRE", "", "tla", "OCL", "acme:",
+        ] {
             assert!(!is_clause_language(language), "{language}");
         }
     }

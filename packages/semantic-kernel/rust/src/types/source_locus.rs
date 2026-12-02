@@ -188,6 +188,39 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
     },
 ];
 
+/// The pattern of ix://agent-ix/semantic-core/SemanticId/constraint/pattern, lowered to a matcher program.
+const SOURCE_LOCUS_SOURCE_IDENTITY_PATTERN_0: &[crate::support::MatcherInst] = &[
+    crate::support::MatcherInst::Bol,
+    crate::support::MatcherInst::Char(105),
+    crate::support::MatcherInst::Char(120),
+    crate::support::MatcherInst::Char(58),
+    crate::support::MatcherInst::Char(47),
+    crate::support::MatcherInst::Char(47),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(8, 10),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(45, 46), (48, 57), (95, 95), (97, 122)],
+    },
+    crate::support::MatcherInst::Jump(7),
+    crate::support::MatcherInst::Char(47),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(48, 57), (65, 90), (97, 122)],
+    },
+    crate::support::MatcherInst::Split(13, 15),
+    crate::support::MatcherInst::Class {
+        negated: false,
+        ranges: &[(45, 58), (65, 90), (95, 95), (97, 122), (126, 126)],
+    },
+    crate::support::MatcherInst::Jump(12),
+    crate::support::MatcherInst::Eol,
+    crate::support::MatcherInst::Match,
+];
+
 /// SourceLocus
 ///
 /// Semantic identity: ix://agent-ix/semantic-core/SourceLocus.
@@ -257,6 +290,26 @@ impl SourceLocus {
         end_line: Option<crate::SourceLocusEndLine>,
         end_column: Option<crate::SourceLocusEndColumn>,
     ) -> Result<Self, crate::support::ValidationError> {
+        if crate::support::matches_pattern(SOURCE_LOCUS_SOURCE_IDENTITY_PATTERN_0, (source_identity).get().as_str())
+            != crate::support::MatchOutcome::Matched
+        {
+            return Err(crate::support::ValidationError::with_input(
+                "ix://agent-ix/semantic-core/SemanticId/constraint/pattern",
+                "pattern",
+                "",
+                "^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$",
+                (source_identity).get().as_str(),
+            ));
+        }
+        if (path).get().chars().count() < 1usize {
+            return Err(crate::support::ValidationError::with_input(
+                "ix://agent-ix/semantic-core/SourceLocusPath/constraint/minLength",
+                "minLength",
+                "",
+                "1",
+                (path).get().as_str(),
+            ));
+        }
         if *(start_line).get() < 1i64 {
             return Err(crate::support::ValidationError::new(
                 "ix://agent-ix/semantic-core/SourceLocusStartLine/constraint/min",

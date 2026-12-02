@@ -139,6 +139,15 @@ impl PatternConstraint {
         regex: crate::PatternConstraintRegex,
         dialect: crate::PatternConstraintDialect,
     ) -> Result<Self, crate::support::ValidationError> {
+        if (regex).get().chars().count() < 1usize {
+            return Err(crate::support::ValidationError::with_input(
+                "ix://agent-ix/semantic-core/PatternConstraintRegex/constraint/minLength",
+                "minLength",
+                "",
+                "1",
+                (regex).get().as_str(),
+            ));
+        }
         Ok(Self {
             keyword,
             regex,
