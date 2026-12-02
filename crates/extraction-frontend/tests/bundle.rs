@@ -527,7 +527,7 @@ fn tc_1206_bundle_index_names_every_object_by_id_and_title_and_a_title_cell_reso
     assert_eq!(parent.name, "parent");
     assert_eq!(
         parent.type_ref.target.as_str(),
-        "ix://agent-ix/docs-service/type/Snapshot"
+        "ix://agent-ix/docs-service/type/FR-006"
     );
 
     // A Type cell naming a sibling by its title.
@@ -555,7 +555,7 @@ fn tc_1206_bundle_index_names_every_object_by_id_and_title_and_a_title_cell_reso
         .fields
         .as_deref()
         .expect("fields")[1];
-    assert_eq!(item.type_ref.target.as_str(), "ix://acme/shop/type/Widget");
+    assert_eq!(item.type_ref.target.as_str(), "ix://acme/shop/type/FR-001");
     assert!(
         engine_codes(&out.diagnostics).is_empty(),
         "no unresolved-type advisory: {:?}",
