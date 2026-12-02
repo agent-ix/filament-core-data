@@ -37,7 +37,7 @@ CATEGORIES = {
     "governance",
     "traceability",
 }
-CORE_LANGUAGES = {"quire", "ocl", "sysml", "fretish"}
+CORE_LANGUAGES = {"filament", "ocl", "sysml", "fretish"}
 NAMESPACED = re.compile(r"^[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*$")
 BOUNDS = {"min", "max", "exclusiveMin", "exclusiveMax"}
 TEMPORAL = {"date", "datetime", "duration"}
@@ -816,12 +816,12 @@ def _check_type(
                 f"{path}.operations.{index}.returns.multiplicity",
                 out,
             )
-        # FR-141: `quire` is the one checked clause language; an inline clause
+        # FR-141: `filament` is the one checked clause language; an inline clause
         # in any other admitted language is carried unchecked (an advisory).
         for side in ("pre", "post"):
             bound = operation.get(side) if isinstance(operation.get(side), list) else []
             for clause_index, clause in enumerate(bound):
-                if isinstance(clause, dict) and clause.get("language") != "quire":
+                if isinstance(clause, dict) and clause.get("language") != "filament":
                     out.append(
                         _diag(
                             "agent-ix.semantic-ir.CLAUSE_LANGUAGE_UNCHECKED",

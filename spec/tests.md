@@ -235,7 +235,7 @@ computed by `quire matrix` from those trace tags.
 | TC-211 | An unknown relationship `category` fails at the relationship locus | Unit | P0 | FR-028-AC-2 |
 | TC-212 | An operation with params, bounded return, and present pre/post clauses validates | Unit | P0 | FR-028-AC-3 |
 | TC-213 | An operation whose `post[]` names an absent clause fails at the operation locus | Unit | P0 | FR-028-AC-4 |
-| TC-214 | An `ocl` clause with `text` and `sourceSpan` validates, a `quire` clause validates and its `text` round-trips byte-identical with no parsed-content property, and the schema declares no parsed-content property | Static | P0 | FR-028-AC-5, FR-028-CON-2, US-006-EX-3 |
+| TC-214 | An `ocl` clause with `text` and `sourceSpan` validates, a `filament` clause validates and its `text` round-trips byte-identical with no parsed-content property, and the schema declares no parsed-content property | Static | P0 | FR-028-AC-5, FR-028-CON-2, US-006-EX-3 |
 | TC-215 | A namespaced clause language validates and a bare unknown language fails | Unit | P0 | FR-028-AC-6 |
 | TC-216 | `relationships[]` or `operations[]` on a non-record type definition fails | Unit | P0 | FR-028-AC-7 |
 | TC-217 | Absent `relationships[]`, `operations[]`, and `clauses[]` read as empty on a type definition | Unit | P0 | FR-028-CON-1 |
@@ -1248,7 +1248,7 @@ computed by `quire matrix` from those trace tags.
 | TC-1581 | No matrix row or review disposition cites a removed measurement as its evidence | Manual | P1 | NFR-043-AC-4 |
 | TC-1582 | No surviving permitted-path list gains an entry as part of the retirement | Static | P0 | NFR-043-AC-5 |
 | TC-1583 | The zero-publication and unchanged-surface properties are each still verified by at least one case | Integration | P0 | NFR-043-AC-6 |
-| TC-1740 | A `2.0.0` document carrying `supertypes`, `abstract`, `subsets`, `redefines`, `frame`, inline `pre` and `post` clauses, `populations` and a `quire` clause is accepted by the Rust, Node and Python readers | Unit | P0 | FR-141-AC-1 |
+| TC-1740 | A `2.0.0` document carrying `supertypes`, `abstract`, `subsets`, `redefines`, `frame`, inline `pre` and `post` clauses, `populations` and a `filament` clause is accepted by the Rust, Node and Python readers | Unit | P0 | FR-141-AC-1 |
 | TC-1741 | An unresolved supertype, a supertype of another kind and a generalization cycle raise `UNRESOLVED_CONSTRUCT_REF`, `CONSTRUCT_TARGET_KIND` and `SUPERTYPE_CYCLE` | Unit | P0 | FR-141-AC-2 |
 | TC-1742 | An unresolved `subsets` entry raises `UNRESOLVED_FEATURE_REF` and a widening `redefines` raises `INVALID_REDEFINITION` | Unit | P0 | FR-141-AC-3 |
 | TC-1743 | An unresolved `modifies`, `creates` or `deletes` entry each raise `UNRESOLVED_FRAME_PATH`, an unresolved population member raises `UNRESOLVED_TYPE_REF`, a `modifies` entry naming a relationship together with a `creates` entry naming a declared type both resolve, and a `modifies` entry naming a field of a type other than the operation's own or its supertypes also resolves, because resolution ranges over the whole document | Unit | P0 | FR-141-AC-4 |
@@ -1267,7 +1267,7 @@ computed by `quire matrix` from those trace tags.
 | TC-1756 | A document still declaring the deleted contract `1.0.0` or `1.1.0` is refused with `SCHEMA_VIOLATION` at `contractVersion` | Integration | P0 | NFR-044-AC-1 |
 | TC-1757 | A `1.1.0` to `2.0.0` contract-version move over a document declaring types classifies conditional, and so does the reverse move | Unit | P0 | NFR-044-AC-2 |
 | TC-1758 | An artifact with id _ and one with a non-ASCII-only id each raise one blocking UNSLUGGABLE_NAME at the frontmatter and lower to no definition, with no panic; an artifact with id UUID in a bundle using UUID raises DUPLICATE_TYPE_NAME naming type/UUID | Unit | P1 | FR-095-AC-17 |
-| TC-1759 | An inline pre clause in ocl and an inline post clause in acme:tla are each accepted by the Rust, Node and Python readers with exactly one non-blocking info CLAUSE_LANGUAGE_UNCHECKED at the clause language; a quire clause raises nothing | Unit | P0 | FR-141-AC-6, FR-141-CON-2 |
+| TC-1759 | An inline pre clause in ocl and an inline post clause in acme:tla are each accepted by the Rust, Node and Python readers with exactly one non-blocking info CLAUSE_LANGUAGE_UNCHECKED at the clause language; a filament clause raises nothing | Unit | P0 | FR-141-AC-6, FR-141-CON-2 |
 | TC-1761 | A TypeSpec member of type `unknown` lowers to a field whose type is the kernel scalar `any`, identified `type/JsonObject` as the spec bundles identify it, with no blocking diagnostic and no zero-field record | Unit | P0 | FR-141-AC-7 |
 | TC-1762 | A `2.0.0` entity selects the Rust `kind:entity` row: its struct renders as a record's and its module declares `IDENTITY_FIELDS` naming the identity fields in declared order, while a record declares none | Unit | P0 | FR-054-AC-16, FR-058-AC-13 |
 | TC-1763 | A `2.0.0` entity renders as a TypeScript interface with a record validator that compiles under `tsc`, `TYPE_KIND` records `entity`, and `TYPE_IDENTITY_FIELDS` names its identity fields while a record has no entry | Unit | P0 | FR-064-AC-23, FR-067-AC-19 |
@@ -1445,7 +1445,7 @@ computed by `quire matrix` from those trace tags.
 | TC-171, TC-172 | module known/unknown | dynamic/static consumer | preserve/reject/surface policy | Same identity graph, policy-specific handling |
 | TC-203..205 | field multiplicity | `0..1` / `1..1` / `0..*` / `1..*` | nullable true/false, default none/semantic | Presence and multiplicity are each authored, never derived from one another; nullable and default stay independent |
 | TC-204, TC-216 | collection flags | `ordered` / `unique` | upper absent or > 1 vs upper ≤ 1 | Flags allowed only on collections |
-| TC-214, TC-215 | clause language | `quire` / `ocl` / `sysml` / `fretish` / `ns:name` | bare unknown token | Closed core set plus namespaced extension; bare unknown fails |
+| TC-214, TC-215 | clause language | `filament` / `ocl` / `sysml` / `fretish` / `ns:name` | bare unknown token | Closed core set plus namespaced extension; bare unknown fails |
 | TC-227, TC-228 | IR source dialect | `typespec` / `spec-bundle` | v1 JSON Schema URI constant | Frontend identity accepted; stale constant rejected with ADR-0005 citation |
 | TC-256, TC-271 | `TypeRef.target` | `KernelScalar` member / `SemanticId` | with or without `decimal` policy | `Decimal` requires `decimal`; any other target forbids it; both lower without loss |
 | TC-277 | `TypeRef.unit` | unit-allowed scalar / other scalar / `SemanticId` / `returns` | present or absent | Allowed only on `Integer`, `Decimal`, `Timestamp`, `Duration` fields |

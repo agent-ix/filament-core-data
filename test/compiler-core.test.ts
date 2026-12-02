@@ -3620,7 +3620,7 @@ describe("IR validation, reader, and normalization (FR-050)", () => {
 	});
 
 	/** Traces: TC-1759; FR-141-AC-6, FR-141-CON-2. */
-	it("carries an inline clause outside quire with one non-blocking advisory", () => {
+	it("carries an inline clause outside filament with one non-blocking advisory", () => {
 		const document = readJson(
 			resolve(
 				root,

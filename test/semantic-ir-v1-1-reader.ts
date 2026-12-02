@@ -35,7 +35,7 @@ const CATEGORIES = new Set([
 	"traceability",
 ]);
 
-const CORE_LANGUAGES = new Set(["quire", "ocl", "sysml", "fretish"]);
+const CORE_LANGUAGES = new Set(["filament", "ocl", "sysml", "fretish"]);
 
 /**
  * A native value type reference (gap 1 of FCD #199/#200):
@@ -1194,14 +1194,14 @@ function checkTypeDefinition(
 				diagnostics,
 			);
 		}
-		// FR-141: `quire` is the one checked clause language; an inline clause
+		// FR-141: `filament` is the one checked clause language; an inline clause
 		// in any other admitted language is carried unchecked (an advisory).
 		for (const side of ["pre", "post"] as const) {
 			for (const [clauseIndex, clause] of (Array.isArray(operation[side])
 				? operation[side]
 				: []
 			).entries()) {
-				if (isObject(clause) && clause.language !== "quire") {
+				if (isObject(clause) && clause.language !== "filament") {
 					diagnostics.push({
 						code: "agent-ix.semantic-ir.CLAUSE_LANGUAGE_UNCHECKED",
 						path: `${path}.operations.${index}.${side}.${clauseIndex}.language`,

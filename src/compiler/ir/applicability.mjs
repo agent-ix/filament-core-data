@@ -124,7 +124,7 @@ export const EDGE_CATEGORIES = Object.freeze([
 
 /** The core clause languages; anything else must be `<ns>:<name>`. */
 export const CORE_CLAUSE_LANGUAGES = Object.freeze([
-	"quire",
+	"filament",
 	"ocl",
 	"sysml",
 	"fretish",
