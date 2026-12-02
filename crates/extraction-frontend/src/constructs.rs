@@ -683,6 +683,7 @@ const fn has_source_table(member: Member, model: &ModelDeclarations) -> Option<b
 /// `Post:` that is not a clause id): the engine carries it opaquely in a
 /// sibling key no construct member lowers, and dropping it would change the
 /// meaning of the lifted type.
+#[implements("FR-143-AC-6")]
 pub(crate) fn unlowered_declaration(
     declaration: Option<&Declaration>,
     extraction: &SemanticExtraction,
