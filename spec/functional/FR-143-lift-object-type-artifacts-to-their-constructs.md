@@ -70,6 +70,7 @@ declaration raw as the engine loaded it; nothing else reads the key.
 - The frontend SHALL set `occurrenceField` to the artifact's one field resolving to the `Timestamp` kernel scalar.
 - The frontend SHALL set `persists` to the targets of the artifact's `persists` edges.
 - The frontend SHALL fill `states` and `transitions`, `steps` and `vocabulary` from the engine's `model` extraction of the artifact, in table row order, and SHALL NOT re-parse any diagram, table or prose.
+- The engine represents an empty vocabulary `Description` cell by an absent `TermDecl.doc`; the frontend SHALL carry that authored empty cell as `doc: ""` in the IR's required string member, preserving a non-empty description byte for byte.
 - The frontend SHALL lower an artifact whose construct's shape is `enumeration` through its `Values` table.
 - A state SHALL be minted `state/<artifact id>-<state>`, a transition `transition/<artifact id>-<from>-<to>-<trigger>`, and a step `step/<artifact id>-<step>` (FR-095).
 - A transition's `from` and `to` SHALL be the identities of the states it names, its `trigger` the identity of the artifact's operation it names, and its `guard` the clause id it names.
