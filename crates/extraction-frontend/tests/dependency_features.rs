@@ -24,17 +24,30 @@ fn checked(command: &mut Command) -> Vec<u8> {
     output.stdout
 }
 
-fn consumer_graph(frontend: &Path, consumer: &Path, lock: &Path) -> Value {
+fn consumer_graph(frontend: &Path, consumer: &Path, lock: &Path, cli: bool) -> Value {
     fs::create_dir_all(consumer.join("src")).expect("consumer directories");
     // JSON string quoting is also TOML basic-string quoting for these paths.
     let path =
         serde_json::to_string(frontend.to_str().expect("UTF-8 path")).expect("quote frontend path");
+    let semantic_schema = frontend
+        .parent()
+        .expect("crate parent")
+        .join("semantic-schema");
+    let semantic_schema = serde_json::to_string(
+        semantic_schema
+            .to_str()
+            .expect("UTF-8 semantic schema path"),
+    )
+    .expect("quote semantic schema path");
     fs::write(
         consumer.join("Cargo.toml"),
         format!(
             "[package]\nname = \"lift-graph-consumer\"\nversion = \"0.0.0\"\n\
              edition = \"2021\"\n[workspace]\nresolver = \"2\"\n\
-             [dependencies]\nagent-ix-extraction-frontend = {{ path = {path} }}\n"
+             [dependencies]\nagent-ix-extraction-frontend = {{ path = {path}{features} }}\n\
+             [patch.\"https://github.com/agent-ix/filament-core-data\"]\n\
+             agent-ix-semantic-schema = {{ path = {semantic_schema} }}\n",
+            features = if cli { ", features = [\"cli\"]" } else { "" },
         ),
     )
     .expect("consumer manifest");
@@ -52,6 +65,51 @@ fn consumer_graph(frontend: &Path, consumer: &Path, lock: &Path) -> Value {
             .current_dir(workspace_dir()),
     );
     serde_json::from_slice(&bytes).expect("resolved consumer graph")
+}
+
+fn reachable_package_names(graph: &Value) -> BTreeSet<String> {
+    let packages: BTreeMap<&str, &str> = graph["packages"]
+        .as_array()
+        .expect("packages")
+        .iter()
+        .map(|package| {
+            (
+                package["id"].as_str().expect("package id"),
+                package["name"].as_str().expect("package name"),
+            )
+        })
+        .collect();
+    let nodes: BTreeMap<&str, &Value> = graph["resolve"]["nodes"]
+        .as_array()
+        .expect("resolved nodes")
+        .iter()
+        .map(|node| (node["id"].as_str().expect("node id"), node))
+        .collect();
+    let root = graph["resolve"]["root"].as_str().expect("consumer root");
+    let mut pending = VecDeque::from([root]);
+    let mut visited = BTreeSet::new();
+    let mut names = BTreeSet::new();
+    while let Some(id) = pending.pop_front() {
+        if !visited.insert(id) {
+            continue;
+        }
+        names.insert(packages[id].to_string());
+        for dependency in nodes[id]["deps"]
+            .as_array()
+            .expect("activated dependencies")
+        {
+            if !dependency["dep_kinds"]
+                .as_array()
+                .expect("dependency kinds")
+                .iter()
+                .any(|kind| kind["kind"].is_null() || kind["kind"] == "build")
+            {
+                continue;
+            }
+            pending.push_back(dependency["pkg"].as_str().expect("dependency package"));
+        }
+    }
+    names
 }
 
 /// Return every excluded package reachable through activated normal/build edges.
@@ -126,6 +184,7 @@ fn tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rej
         &crate_dir(),
         &temp.path().join("candidate-consumer"),
         &root.join("Cargo.lock"),
+        false,
     );
     assert!(
         parser_paths(&graph).is_empty(),
@@ -174,6 +233,7 @@ fn tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rej
         &frontend,
         &temp.path().join("default-consumer"),
         &owner.join("Cargo.lock"),
+        false,
     );
     let rejected = parser_paths(&control);
     for parser in ["quire-code-extraction", "quire-code-parse", "tree-sitter"] {
@@ -194,5 +254,33 @@ fn tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rej
         fs::read(crate_dir().join("Cargo.toml")).expect("owner edge after control"),
         original,
         "scratch control changed the working owner"
+    );
+}
+
+/// Provenance: PLAT-1131
+#[test]
+fn cli_feature_is_opt_in_for_library_consumers() {
+    let temp = tempfile::tempdir().expect("graph fixture");
+    let root = workspace_dir();
+    let default_graph = consumer_graph(
+        &crate_dir(),
+        &temp.path().join("default-consumer"),
+        &root.join("Cargo.lock"),
+        false,
+    );
+    assert!(
+        !reachable_package_names(&default_graph).contains("clap"),
+        "a library consumer must not activate clap"
+    );
+
+    let cli_graph = consumer_graph(
+        &crate_dir(),
+        &temp.path().join("cli-consumer"),
+        &root.join("Cargo.lock"),
+        true,
+    );
+    assert!(
+        reachable_package_names(&cli_graph).contains("clap"),
+        "an explicit cli consumer must activate clap"
     );
 }

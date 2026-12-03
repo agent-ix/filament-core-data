@@ -83,12 +83,12 @@ evidence produced by the named targets, not by `cargo test`.
 
 ### Make targets
 
-- `extraction-frontend-build` SHALL run `cargo build --locked -p agent-ix-extraction-frontend` and `cargo fmt -p agent-ix-extraction-frontend -- --check`.
-- `extraction-frontend-test` SHALL run `cargo test --locked -p agent-ix-extraction-frontend` and `cargo clippy --locked -p agent-ix-extraction-frontend --no-deps --all-targets -- -D warnings` (`--no-deps` because the other workspace members' lints are the workspace `rust-clippy` gate's).
+- `extraction-frontend-build` SHALL run `cargo build --locked -p agent-ix-extraction-frontend --features cli` and `cargo fmt -p agent-ix-extraction-frontend -- --check`.
+- `extraction-frontend-test` SHALL run `cargo test --locked -p agent-ix-extraction-frontend --features cli` and `cargo clippy --locked -p agent-ix-extraction-frontend --features cli --no-deps --all-targets -- -D warnings` (`--no-deps` because the other workspace members' lints are the workspace `rust-clippy` gate's).
 - `extraction-frontend-lift` SHALL run `lift` with `BUNDLE`, `MODULES` (space-separated, each becoming one `--module`; the fixtures need both `fixtures/modules/fixture-domain` and `fixtures/modules/fixture-edges`), and `OUT`.
 - `extraction-frontend-goldens` SHALL run `lift --write-goldens --fixtures crates/extraction-frontend/fixtures --staging <dir>` with `<dir>` a scratch directory under `CARGO_TARGET_DIR`.
 - `extraction-frontend-check` SHALL run `lift --write-goldens --fixtures crates/extraction-frontend/fixtures --into <dir>` with `<dir>` a scratch directory under `CARGO_TARGET_DIR`, regenerating every fixture whose root holds a `spec/spec.md` there, and `diff -ru` each regenerated `expected/` against the committed `expected/` beside that `spec/spec.md`.
-- `extraction-frontend-evidence` SHALL run `cargo test -p agent-ix-extraction-frontend --locked --offline --no-fail-fast -- --ignored`, the crate's `#[ignore]`d static-evidence tests (the Make, change-set, audit and toolchain rehearsals), skipping by name only the tests `#[ignore]`d as blocked on an open issue (TC-1292), so the `Static` rows they bind have a named producer (CR-036-9).
+- `extraction-frontend-evidence` SHALL run `cargo test -p agent-ix-extraction-frontend --features cli --locked --offline --no-fail-fast -- --ignored`, the crate's `#[ignore]`d static-evidence tests (the Make, change-set, audit and toolchain rehearsals), skipping by name only the tests `#[ignore]`d as blocked on an open issue (TC-1292), so the `Static` rows they bind have a named producer (CR-036-9).
 - `extraction-frontend-check` SHALL NOT regenerate or diff the `expected/diagnostics.json` of a constructed negative; TC-1288 asserts those files.
 - `extraction-frontend-check` SHALL NOT write under `fixtures/`.
 - `extraction-frontend-deny` SHALL run `cargo deny --manifest-path crates/extraction-frontend/Cargo.toml check`.
