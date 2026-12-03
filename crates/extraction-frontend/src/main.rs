@@ -49,7 +49,7 @@ const EXIT_REFUSED: u8 = 2;
 #[derive(Parser)]
 #[command(
     name = "extraction-frontend",
-    about = "Lifts a quire spec bundle into the Filament semantic IR",
+    about = env!("CARGO_PKG_DESCRIPTION"),
     disable_help_subcommand = true
 )]
 struct Cli {
