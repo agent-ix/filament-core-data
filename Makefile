@@ -450,13 +450,13 @@ EXTRACTION_CRATE := agent-ix-extraction-frontend
 
 .PHONY: extraction-frontend-build
 extraction-frontend-build: rust-toolchain-check
-	cargo build --locked -p $(EXTRACTION_CRATE)
+	cargo build --locked -p $(EXTRACTION_CRATE) --features cli
 	cargo fmt -p $(EXTRACTION_CRATE) -- --check
 
 .PHONY: extraction-frontend-test
 extraction-frontend-test: rust-toolchain-check
-	cargo test --locked -p $(EXTRACTION_CRATE)
-	cargo clippy --locked -p $(EXTRACTION_CRATE) --no-deps --all-targets -- -D warnings
+	cargo test --locked -p $(EXTRACTION_CRATE) --features cli
+	cargo clippy --locked -p $(EXTRACTION_CRATE) --features cli --no-deps --all-targets -- -D warnings
 
 # `extraction-frontend-evidence` runs the crate's `#[ignore]`d static-evidence
 # tests (the Make, change-set, audit and toolchain rehearsals, which nest
@@ -471,14 +471,14 @@ extraction-frontend-test: rust-toolchain-check
 EXTRACTION_BLOCKED_TESTS :=
 .PHONY: extraction-frontend-evidence
 extraction-frontend-evidence: rust-toolchain-check
-	cargo test -p $(EXTRACTION_CRATE) --locked --offline --no-fail-fast -- --ignored $(foreach test,$(EXTRACTION_BLOCKED_TESTS),--skip $(test))
+	cargo test -p $(EXTRACTION_CRATE) --features cli --locked --offline --no-fail-fast -- --ignored $(foreach test,$(EXTRACTION_BLOCKED_TESTS),--skip $(test))
 
 EXTRACTION_FIXTURES ?= crates/extraction-frontend/fixtures
 EXTRACTION_MANIFEST ?= crates/extraction-frontend/Cargo.toml
 EXTRACTION_LOCKFILE ?= Cargo.lock
 EXTRACTION_GOLDEN_STAGING := $(CARGO_TARGET_DIR)/extraction-frontend-goldens
 EXTRACTION_CHECK_SCRATCH := $(CARGO_TARGET_DIR)/extraction-frontend-check
-EXTRACTION_RUN := cargo run --locked -p $(EXTRACTION_CRATE) --bin extraction-frontend --
+EXTRACTION_RUN := cargo run --locked -p $(EXTRACTION_CRATE) --features cli --bin extraction-frontend --
 MODULES ?= $(EXTRACTION_FIXTURES)/modules/fixture-domain $(EXTRACTION_FIXTURES)/modules/fixture-edges
 
 .PHONY: extraction-frontend-lift
