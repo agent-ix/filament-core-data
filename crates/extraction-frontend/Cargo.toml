@@ -14,7 +14,7 @@
 # canonical bytes come from `agent-ix-semantic-ir` (FR-097).
 [package]
 name = "agent-ix-extraction-frontend"
-version = "0.2.1"
+version = "0.2.2"
 description = "Lifts a Filament Specification Language bundle into the Filament semantic IR."
 edition = "2021"
 rust-version.workspace = true
