@@ -168,6 +168,7 @@ surface did not grow" is a checked fact rather than a review opinion.
 | FR-071-AC-18 | A generation whose formatter exits non-zero writes no file and reports a blocking diagnostic naming the formatter. | Unit |
 | FR-071-AC-19 | The root `tsconfig.json` differs from the base endpoint of this change's history-pinned range by exactly one added `exclude` entry, and every generated fixture path is outside the program `make lint` runs. | Analysis |
 | FR-071-AC-20 | Typechecking every generated package of a corpus run completes as one compiler program, and the suite's added wall-clock time is recorded in the run's own output rather than estimated. | Integration |
+| FR-071-AC-21 | Native TypeScript generation formats TypeScript and JSON through the repository-pinned Biome process, retains the license bytes, and writes no files if formatting fails. A second formatter pass over successful output preserves its bytes. | Test |
 
 ## Dependencies
 
