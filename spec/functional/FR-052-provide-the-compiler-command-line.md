@@ -102,6 +102,7 @@ code by the same three verbs.
 | FR-052-AC-14 | A compile with every environment variable cleared but `PATH` produces identical output. | Integration |
 | FR-052-AC-15 | `compilePackage` runs its five phases in the declared order and stops at the first blocking phase, asserted by an instrumented phase recorder; `compiler-request.schema.json` has no `lockFingerprint` required or property member and refuses a request carrying it. | Unit |
 | FR-052-AC-16 | Every path the CLI creates during a fixture compile is a caller-named path or its `.tmp` sibling. | Integration |
+| FR-052-AC-17 | Native inspect reports a schema-invalid document with a located diagnostic and exit 1. Unreadable or malformed JSON input reports the named file and exits 2. Successful text and canonical JSON inspections include every diagnostic suppression the reader reports. | Test |
 
 ## PLAT-1205 retirement
 
