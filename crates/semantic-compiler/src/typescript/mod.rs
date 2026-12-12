@@ -18,6 +18,7 @@ pub use adapter::conformance_answer;
 
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
 
 use crate::{
     json_schema::advisories,
@@ -45,6 +46,7 @@ impl Projection {
     }
 }
 
+#[implements("FR-068-AC-23", "FR-068-AC-27", "FR-068-AC-32")]
 pub(crate) fn generate(
     bundle: &Json,
     limits: IrLimits,

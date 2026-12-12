@@ -1,6 +1,7 @@
 use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
 
 use super::{
     constraints, constraints_with_unique, emit_constraints, guard, js_value, literal,
@@ -367,6 +368,7 @@ fn check_field<'a>(
     Ok(())
 }
 
+#[implements("FR-066-AC-36")]
 fn check_atom<'a>(
     output: &mut String,
     field: &Member<'a>,

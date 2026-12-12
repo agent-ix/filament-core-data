@@ -408,6 +408,7 @@ pub fn generate_with_producer(
     Ok(result(target, State::Success, vec![file], findings))
 }
 
+#[implements("FR-068-AC-32")]
 fn generate_typescript(
     ir: &Json,
     limits: IrLimits,
