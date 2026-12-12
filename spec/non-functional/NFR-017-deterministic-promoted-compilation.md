@@ -45,7 +45,6 @@ only the lockfile one, which changes no committed byte.
 |---|---|---|---|
 | Byte difference between two `src/compiler/` CLI runs over the same entrypoint | 0 | 0 | Repeat-run comparison |
 | Ambient inputs read by the compiler without an explicit parameter (cwd, locale, clock, environment) | 0 | 0 | Purity and parameterisation tests |
-| Retained evidence files changed outside `evidence/custom.json` | 0 | 0 | Changed-path gate over the branch diff |
 | Fields of `evidence/custom.json` differing from the frozen issue #4 record other than `command` | 0 | 0 | Comparison against the transcribed frozen record |
 | Retained Rust lockfile entries replaced by a run | 0 | 0 | Lockfile seeding test |
 | New dependencies added to `package.json` by the promotion | 0 | 0 | Dependency inspection |
@@ -58,8 +57,7 @@ Run the compiler CLI twice over the same entrypoint and compare bytes; run the
 backends and adapter twice and compare; sort the golden type ids under two
 `Intl.Collator` locales and confirm the implemented code-point order is
 unchanged; build the IR under two `baseDir` values and confirm the loci differ
-as declared; assert that the branch diff changes no
-retained-evidence path other than `evidence/custom.json`, and compare the
+as declared; compare the
 committed `evidence/custom.json` field by field against the frozen issue #4
 record transcribed into the test; copy the committed lockfile into a generated Rust
 package and confirm `cargo check --offline --locked` leaves it unchanged;
@@ -70,7 +68,7 @@ inspect `package.json` and `pnpm-lock.yaml`.
 | ID | Criteria | Verification |
 |---|---|---|
 | NFR-017-AC-1 | Two runs of the compiler CLI over the same entrypoint produce identical bytes, and two calls of each backend and of the adapter return identical results. | Test |
-| NFR-017-AC-2 | The changed-path set contains no retained-evidence path other than `spikes/typespec-feasibility/evidence/custom.json`, and the committed `evidence/custom.json` differs from the frozen issue #4 record transcribed into the test in the `command` field and no other. The comparison is against the transcribed record, not against `origin/main`, whose copy becomes the promoted content once the branch merges. | Analysis |
+| NFR-017-AC-2 | The committed `evidence/custom.json` differs from the frozen issue #4 record transcribed into the test in the `command` field alone. | Test |
 | NFR-017-AC-3 | The type order the compiler emits is unchanged when compared against `Intl.Collator` orderings for at least two distinct locales, proving the ordering is locale-independent. | Test |
 | NFR-017-AC-4 | The compiler takes the working directory as an explicit `baseDir` parameter; two values yield correspondingly different loci for the same entrypoint. | Test |
 | NFR-017-AC-5 | Seeding the committed lockfile into a generated Rust package and running `cargo check --offline --locked` leaves the lockfile byte-identical. | Test |

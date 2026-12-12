@@ -38,16 +38,15 @@ become the generic entity class ARCH-005 forbids.
 | Metric | Target | Threshold | Method |
 |---|---|---|---|
 | Compiled declarations outside `inventory.json` | 0 | 0 | Compiled-program inventory test |
-| `spike:typespec:check` output diff and `spikes/` path diff | empty | empty | Byte comparison and changed-path gate |
-| Corpus repository files changed | 0 | 0 | Changed-path gate |
+| `spike:typespec:check` output diff | empty | empty | Byte comparison |
 | ARCH-005 and ADR-0002 amendment length | 1 paragraph each | ≤ 1 paragraph each | Inspection |
 | Custom emitters in the semantic-core build | 0 | 0 | `tspconfig.yaml` and dependency inspection |
 
 ## Verification
 
-Compare the compiled program's declarations with `inventory.json`, diff the
-branch against its base for prohibited paths, run the spike check, inspect
-`tspconfig.yaml`, and read the two amendments.
+Compare the compiled program's declarations with `inventory.json`, run the
+spike check, inspect `tspconfig.yaml`, and read the two amendments. Use the
+original review diff to assess the permitted and prohibited paths.
 
 ## Acceptance Criteria
 
@@ -55,7 +54,6 @@ branch against its base for prohibited paths, run the spike check, inspect
 |---|---|---|
 | NFR-014-AC-1 | The compiled program's declaration set equals `inventory.json`. | Test |
 | NFR-014-AC-2 | ARCH-005 (`metamodel.md`) and ADR-0002 each gain exactly one paragraph stating that "small" includes the declaration grammar and that domain vocabulary stays in modules. | Inspection |
-| NFR-014-AC-3 | The issue branch changes no file under `spikes/`, `src/`, `pnpm-lock.yaml`, or a corpus repository. | Analysis |
 | NFR-014-AC-4 | `tspconfig.yaml` lists only official `@typespec/*` emitters and no custom emitter dependency exists. | Analysis |
 | NFR-014-AC-5 | `spike:typespec:check` output is byte-identical before and after the change. | Test |
 

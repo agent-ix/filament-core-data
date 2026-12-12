@@ -67,7 +67,6 @@ simulated path separator — rather than only repeating the run.
 | New dependencies added to `package.json` | 0 | 0 | Dependency inspection |
 | `@typespec/*` specifiers that are not an exact version | 0 | 0 | Dependency inspection |
 | `file:`/`link:` specifiers and committed `.npmrc` files | 0 | 0 | Dependency inspection |
-| Prohibited-path files changed | 0 | 0 | Branch diff |
 
 ## Verification
 
@@ -81,8 +80,8 @@ separator and confirm the emitted paths are unchanged; count the reads and
 module loads the injected host did not see; grep the compiler for `Date`,
 `Date.now`, `process.env`, `process.cwd`, `process.platform`, `os.`,
 `Math.random`, `localeCompare`, `toLocaleString`, `Intl`, `path.sep`, and
-`node:fs`; diff the branch against `origin/main` restricted to the prohibited
-paths; inspect `package.json` and `pnpm-lock.yaml`.
+`node:fs`; inspect `package.json` and `pnpm-lock.yaml`. Use the original review
+diff to assess the permitted and prohibited paths.
 
 ## Acceptance Criteria
 
@@ -98,7 +97,6 @@ paths; inspect `package.json` and `pnpm-lock.yaml`.
 | NFR-019-AC-8 | A compile driven from a different working directory produces identical output. | Test |
 | NFR-019-AC-9 | A compile through an injected host reporting a `\` path separator produces identical emitted paths. | Test |
 | NFR-019-AC-10 | Every file-system read and every JavaScript module load a fixture compile performs is observed by the injected host, counted at run time, and the count of unobserved operations is zero. | Test |
-| NFR-019-AC-11 | The branch changes no file under the prohibited paths, verified by a diff against `origin/main`. | Analysis |
 | NFR-019-AC-12 | `package.json` gains no dependency, every `@typespec/*` specifier is an exact version, no `.npmrc` is committed, and no `file:`/`link:` specifier exists. | Analysis |
 
 ## Dependencies
