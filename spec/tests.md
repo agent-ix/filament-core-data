@@ -1418,6 +1418,10 @@ active test cases for those criteria.
 | TC-1906 | `plain_language_profiles` and `clause_sets` are accepted and an undeclared profile member, a zero limit and a non-list `clause_sets` are refused. | Unit | P0 | FR-149-AC-9 |
 | TC-1907 | A required relation accepts `where: {field, values}` and refuses an extra `where` member, a missing `field` or `values`, an empty `values`, a blank `field` and a blank `values` entry. | Unit | P0 | FR-149-AC-10 |
 | TC-1908 | Entries of `artifact_types`, `object_types` and `archetypes` accept `record_validation: {schema, locate_absence_at}` and each refuses a missing or empty `schema`, a missing or empty `locate_absence_at` and an unknown member. | Unit | P0 | FR-149-AC-11 |
+| TC-1922 | Check the open record, required type, optional strings, UUID and date formats under Draft 2020-12. | Unit | P0 | FR-150-AC-1 |
+| TC-1923 | Check edge targets, omitted and supplied verbs, malformed entries and extension keys. | Unit | P0 | FR-150-AC-2 |
+| TC-1924 | Validate optional module pins, exact versions and profile ownership and values. | Unit | P0 | FR-150-AC-3 |
+| TC-1925 | Pack the module, compare generated and embedded bytes, and refuse release drift. | Integration | P0 | FR-150-AC-4 |
 | TC-1819 | A `@relationship` whose decorator `category` disagrees with the loaded edge vocabulary's declared `category` for that verb is refused `EDGE_CATEGORY_MISMATCH` | Unit | P1 | FR-094-AC-16 |
 
 ## Option Permutation Matrix
