@@ -394,7 +394,7 @@
 			],
 			"relationships": [
 				{
-					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-contained_by-ConfigOverlay",
+					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-contained-by-ConfigOverlay",
 					"category": "structural",
 					"composite": false,
 					"direction": "source-to-target",
@@ -426,7 +426,7 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-derives_from-ConfigVersion",
+					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-derives-from-ConfigVersion",
 					"category": "traceability",
 					"composite": false,
 					"direction": "source-to-target",

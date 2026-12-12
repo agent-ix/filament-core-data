@@ -243,7 +243,7 @@
 				],
 				"relationships": [
 					{
-						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained_by-Text",
+						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained-by-Text",
 						"category": "structural",
 						"composite": false,
 						"direction": "source-to-target",
@@ -574,7 +574,7 @@
 				],
 				"relationships": [
 					{
-						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained_by-Text",
+						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained-by-Text",
 						"category": "structural",
 						"composite": false,
 						"direction": "source-to-target",

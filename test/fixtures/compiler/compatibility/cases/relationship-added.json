@@ -243,7 +243,7 @@
 				],
 				"relationships": [
 					{
-						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained_by-Text",
+						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained-by-Text",
 						"category": "structural",
 						"composite": false,
 						"direction": "source-to-target",
@@ -574,7 +574,7 @@
 				],
 				"relationships": [
 					{
-						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained_by-Text",
+						"identity": "ix://agent-ix/assurance/relationship/Artifact-contained-by-Text",
 						"category": "structural",
 						"composite": false,
 						"direction": "source-to-target",
@@ -606,7 +606,7 @@
 						}
 					},
 					{
-						"identity": "ix://agent-ix/assurance/relationship/Artifact-derives_from-Artifact",
+						"identity": "ix://agent-ix/assurance/relationship/Artifact-derives-from-Artifact",
 						"category": "traceability",
 						"composite": false,
 						"direction": "source-to-target",

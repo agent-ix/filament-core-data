@@ -15,6 +15,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mintIdentity } from "../src/compiler/frontend/typespec/identity.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outputDir = resolve(root, "test/fixtures/compiler/compatibility/cases");
@@ -173,7 +174,11 @@ function base() {
 				],
 				relationships: [
 					{
-						identity: `ix://${PKG}/relationship/Artifact-contained_by-Text`,
+						identity: mintIdentity(PKG, "relationship", [
+							"Artifact",
+							"contained_by",
+							"Text",
+						]),
 						category: "structural",
 						composite: false,
 						...relationshipEnds(
@@ -631,7 +636,11 @@ const BUILDERS = {
 	"relationship-added": () => {
 		const next = clone(base());
 		typeOf(next, "Artifact").relationships.push({
-			identity: `ix://${PKG}/relationship/Artifact-derives_from-Artifact`,
+			identity: mintIdentity(PKG, "relationship", [
+				"Artifact",
+				"derives_from",
+				"Artifact",
+			]),
 			category: "traceability",
 			composite: false,
 			...relationshipEnds(

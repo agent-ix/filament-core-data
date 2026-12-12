@@ -4,6 +4,8 @@
  * frontend itself. Imported by tests only.
  */
 
+import { slug } from "../src/compiler/frontend/typespec/identity.mjs";
+
 export type JsonObject = Record<string, unknown>;
 
 type Locus = JsonObject;
@@ -226,7 +228,7 @@ export function lower(instance: Instance): JsonObject {
 				? { ordered: false, unique: false, ...relation.multiplicity }
 				: { lower: 0, upper: 1, ordered: false, unique: false };
 			return {
-				identity: `${base}/relationship/${owner}-${verb}-${targetName}`,
+				identity: `${base}/relationship/${owner}-${slug(verb)}-${targetName}`,
 				category: String(relation.category),
 				composite: relation.composite === true,
 				// Gap 3 of FCD #199/#200: the two-end shape. `sourceEnd` is
