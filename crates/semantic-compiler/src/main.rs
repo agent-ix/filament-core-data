@@ -33,6 +33,7 @@ enum Command {
     Diff(diff_cli::DiffArgs),
     Compile(compile_cli::CompileArgs),
     Conformance(PathBuf),
+    ConformanceTypeScript(PathBuf),
     KernelIr(kernel_cli::KernelArgs),
 }
 
@@ -51,6 +52,18 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
                 return Err("conformance takes one materialized input directory".to_owned());
             }
             Ok(Command::Conformance(directory.into()))
+        }
+        Some("conformance-typescript") => {
+            let directory = value(
+                &mut args,
+                "materialized TypeScript conformance input directory",
+            )?;
+            if args.next().is_some() {
+                return Err(
+                    "conformance-typescript takes one materialized input directory".to_owned(),
+                );
+            }
+            Ok(Command::ConformanceTypeScript(directory.into()))
         }
         _ => Err(format!("unknown command: {}", command.to_string_lossy())),
     }
@@ -179,6 +192,10 @@ fn main() -> ExitCode {
         Command::Conformance(directory) => {
             command_exit(corpus_cli::run(&directory, &mut io::stdout().lock()))
         }
+        Command::ConformanceTypeScript(directory) => command_exit(corpus_cli::run_typescript(
+            &directory,
+            &mut io::stdout().lock(),
+        )),
         Command::KernelIr(arguments) => {
             command_exit(kernel_cli::run(&arguments, &mut io::stdout().lock()))
         }

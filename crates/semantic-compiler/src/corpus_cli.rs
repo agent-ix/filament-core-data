@@ -20,6 +20,25 @@ fn input_file(files: &PackageFiles, path: &str) -> Result<Json, String> {
 }
 
 pub(crate) fn run(directory: &Path, output: &mut impl Write) -> Result<u8, (u8, String)> {
+    run_with(directory, output, answer)
+}
+
+pub(crate) fn run_typescript(
+    directory: &Path,
+    output: &mut impl Write,
+) -> Result<u8, (u8, String)> {
+    run_with(
+        directory,
+        output,
+        agent_ix_semantic_compiler::typescript::conformance_answer,
+    )
+}
+
+fn run_with(
+    directory: &Path,
+    output: &mut impl Write,
+    answer: fn(&str, &Json, &mut String) -> Result<(), String>,
+) -> Result<u8, (u8, String)> {
     let files =
         PackageFiles::new(directory, MAX_IR_BYTES).map_err(|error| (1, format!("{error:?}")))?;
     let index = input_file(&files, "index.json").map_err(|error| (1, error))?;

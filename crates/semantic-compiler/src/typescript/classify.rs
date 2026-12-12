@@ -32,6 +32,7 @@ impl Classification {
 #[derive(Clone, Copy)]
 pub(super) enum VariantPolicy {
     Corpus,
+    #[cfg(test)]
     Contract,
 }
 
@@ -97,6 +98,7 @@ pub(super) fn classify(
         Classification::Conditional
     };
     let variant = match (variants, accepts_unknown) {
+        #[cfg(test)]
         (VariantPolicy::Contract, false) => Classification::Breaking,
         _ => optional,
     };

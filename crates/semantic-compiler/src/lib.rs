@@ -2,8 +2,8 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-mod embedded_schema;
 pub mod compatibility;
+mod embedded_schema;
 pub mod frontend;
 pub mod inspect;
 pub mod json_schema;
@@ -16,8 +16,7 @@ pub mod rust_serde;
 pub mod sysml;
 pub mod targets;
 
-#[cfg(test)]
-mod typescript;
+pub mod typescript;
 
 pub use agent_ix_semantic_ir::{ImportedExports, Suppression};
 
