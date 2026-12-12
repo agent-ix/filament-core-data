@@ -12,8 +12,12 @@ it("accepts emitted kernel and config domain SysML packages in the pinned pilot"
 		[resolve(root, "scripts/check-sysml-pilot.mjs")],
 		{ cwd: root, encoding: "utf8", timeout: 180_000 },
 	);
-	expect(output).toContain("FR-138-AC-3 pilot accepted kernel-0.sysml");
-	expect(output).toContain("FR-138-AC-3 pilot accepted config-domain-0.sysml");
+	expect(output).toMatch(
+		/^FR-138-AC-3 pilot accepted all [1-9]\d* emitted package\(s\) from kernel$/m,
+	);
+	expect(output).toMatch(
+		/^FR-138-AC-3 pilot accepted all [1-9]\d* emitted package\(s\) from config-domain$/m,
+	);
 }, 180_000);
 
 /** Trace: FR-138-AC-3. The pilot says shell status ok even on parser errors. */

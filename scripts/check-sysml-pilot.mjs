@@ -1,8 +1,9 @@
 /** FR-138-AC-3: emit kernel and domain packages for the pinned pilot. */
+
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
 
 const root = resolve(import.meta.dirname, "..");
 const seed = JSON.parse(
@@ -80,7 +81,7 @@ const cargo = [
 ];
 const scratch = mkdtempSync(join(tmpdir(), "sysml-pilot-check-"));
 try {
-	const paths = [];
+	const projections = [];
 	for (const [name, ir] of [
 		["kernel", kernel],
 		["config-domain", domain],
@@ -109,8 +110,12 @@ try {
 				`${name} projection refused: ${JSON.stringify(manifest.diagnostics)}`,
 			);
 		}
-		paths.push(...manifest.files.map((file) => join(output, file.path)));
+		projections.push({
+			name,
+			paths: manifest.files.map((file) => join(output, file.path)),
+		});
 	}
+	const paths = projections.flatMap((projection) => projection.paths);
 	const python = process.env.SYSML_PILOT_PYTHON ?? "poetry";
 	const args = process.env.SYSML_PILOT_PYTHON
 		? [resolve(root, "scripts/check-sysml-pilot.py"), ...paths]
@@ -126,7 +131,15 @@ try {
 		env: process.env,
 	});
 	if (check.error) throw check.error;
-	if (check.status !== 0) process.exitCode = check.status ?? 1;
+	if (check.status !== 0) {
+		process.exitCode = check.status ?? 1;
+	} else {
+		for (const { name, paths } of projections) {
+			console.log(
+				`FR-138-AC-3 pilot accepted all ${paths.length} emitted package(s) from ${name}`,
+			);
+		}
+	}
 } finally {
 	rmSync(scratch, { recursive: true, force: true });
 }
