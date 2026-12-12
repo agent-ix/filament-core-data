@@ -130,6 +130,7 @@ no semantic value is inferred from a declaration's spelling.
 | FR-053-AC-15 | Every added manifest declares `AGPL-3.0-or-later`, and `package.json` gains no dependency and no `file:`/`link:` specifier. | Analysis |
 | FR-053-AC-16 | A model with properties `created_at` and `created__at` and an operation `reset_all` with parameter `created_at` mints `<Name>/created_at`, `<Name>/created__at`, `<Name>/reset_all` and `<Name>/reset_all/created_at` with no diagnostic; a property `_tmp` raises one `agent-ix.compiler.UNSLUGGABLE_NAME` at its locus and emits no identity for it. | Test (TC-1851) |
 | FR-053-AC-17 | Native TypeSpec identity planning refuses an empty raw slug and a collision between distinct authored names before emission. A named scalar `NoteRevision` and a generated width alias of `Note.revision: int32` produce `DUPLICATE_IDENTITY`, with the later source locus primary and the earlier source locus related regardless of declaration order. | Test |
+| FR-053-AC-18 | Direct integer-width TypeSpec union payloads and integer or string indexer values reference package-local aliases named for their value sites. Each alias carries both exact bound operands and targets the package-local `Integer`. A generated alias colliding with an authored declaration is refused before emission, with the later source locus primary and the earlier claimant related. | Test |
 
 ## Dependencies
 
