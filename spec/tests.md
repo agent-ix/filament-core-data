@@ -313,7 +313,7 @@ active test cases for those criteria.
 | TC-289 | Case ids are unique, match the declared pattern, and sit in the directory their `family` names | Unit | P0 | FR-035-AC-10, FR-035-CON-2, FR-035-CON-3 |
 | TC-290 | The oracle's verdict equals every case's authored `expected` block, including codes, order, pointers, severities, and loci | Unit | P0 | FR-036-AC-1 |
 | TC-291 | Two oracle runs over the corpus are byte-identical and the diagnostic order is unchanged under `LC_ALL=tr_TR.UTF-8` | Property | P0 | FR-036-AC-2, FR-036-CON-2 |
-| TC-292 | A self-referential alias and a mutual alias pair each yield one `ALIAS_CYCLE`; a 257-link acyclic chain yields `DEPTH_LIMIT_EXCEEDED` | Unit | P0 | FR-036-AC-3 |
+| TC-292 | Self-referential and mutual aliases report `ALIAS_CYCLE`. The oracle resolves a chain at the corpus bound and reports `DEPTH_LIMIT_EXCEEDED` above it. The oracle and TypeScript and Python admissions declare the corpus bound. The Node compiler's JSON nesting limit applies independently of alias hops. | Unit | P0 | FR-036-AC-3, FR-068-AC-22, NFR-020-AC-2 |
 | TC-293 | Duplicate identity, alias cycle, unresolved occurrence definition, unresolved union payload, and unresolved sequence or map element are five distinct codes | Unit | P0 | FR-036-AC-4 |
 | TC-294 | The oracle and harness import no judged implementation, read no clock, network, or environment, and add no dependency | Static | P0 | FR-036-AC-5, FR-036-CON-1 |
 | TC-295 | For every `2.0.0` document whose `nullable` members are all already booleans, `normalized` is byte-identical to the corpus canonical form of the input and adds no member; for any other `2.0.0` document, `normalized` differs only in materializing each such `nullable` as `=== true` | Property | P0 | FR-036-AC-6 |

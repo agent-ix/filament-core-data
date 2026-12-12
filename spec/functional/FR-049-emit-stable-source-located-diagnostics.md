@@ -63,6 +63,7 @@ to the line without searching.
 - `DIAGNOSTIC_LIMIT_REACHED` SHALL be a non-blocking `warning`, so a compile whose surviving diagnostics are all warnings still writes its document.
 - The four size limits — `maxInputBytes`, `maxDepth`, `maxNodes`, and `maxCollectionItems` — SHALL each raise a distinct blocking diagnostic naming the limit and its value, and analysis SHALL stop when one is raised.
 - `DEFAULT_LIMITS` SHALL be `{ maxInputBytes: 16777216, maxDepth: 128, maxNodes: 100000, maxCollectionItems: 10000, maxDiagnostics: 1000 }`, and the published registry document SHALL carry those values.
+- For the compiler's reader and canonicalizer, `maxDepth` SHALL measure JSON nesting. The alias-expansion limit used for conformance comparison is the separate `depthLimit` defined by [FR-036](./FR-036-implement-the-independent-semantic-oracle.md).
 - A compile whose diagnostics include any `blocking` diagnostic SHALL write no IR file.
 - A compile whose diagnostics include any `blocking` diagnostic SHALL exit non-zero.
 
