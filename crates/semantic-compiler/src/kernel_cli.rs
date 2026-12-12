@@ -3,6 +3,7 @@ use agent_ix_semantic_compiler::{
     IrLimits,
 };
 use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
 use std::{
     ffi::OsString,
     io::Write,
@@ -78,6 +79,7 @@ fn format_diagnostic(diagnostic: Diagnostic) -> String {
     )
 }
 
+#[implements("FR-081-AC-3", "FR-082-AC-1", "FR-082-AC-26")]
 pub(crate) fn run(arguments: &KernelArgs, output: &mut impl Write) -> Result<u8, (u8, String)> {
     let bundle = read_wire_flag(&arguments.bundle, "--bundle")?;
     let inventory = read_wire_flag(&arguments.inventory, "--inventory")?;
