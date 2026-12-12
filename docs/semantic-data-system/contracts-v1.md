@@ -110,7 +110,17 @@ none of the three is refused (ADR-0009).
 The constraint `keyword` is a closed set (`min`, `max`, `exclusiveMin`,
 `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `nonEmpty`,
 `unique`, `format`) with typed operands per keyword and an applicability table
-over the resolved kind. `source.dialect` is `typespec` or `spec-bundle`.
+over the resolved kind.
+
+`source.dialect` identifies the frontend that produced the IR. Direct lowering
+through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle
+or the semantic-core package's committed JSON Schema bundle uses
+`spec-bundle`. TypeSpec remains the authored structural source of that JSON
+Schema bundle. Its IR `source.identity` names the semantic-core package, and
+`source.version` follows the version in the bundle's schema IDs. The IR 2.0.0
+source block has no digest. [FR-030](../../spec/functional/FR-030-bind-source-dialect-and-manifest-targets.md) ·
+[FR-082](../../spec/functional/FR-082-lower-json-schema-to-semantic-ir.md) ·
+[FR-084](../../spec/functional/FR-084-record-provenance-and-refuse-unrepresentable-constructs.md)
 
 The numeric scalars are `integer`, `decimal`, `float32` and `float64`; there
 is no `number` scalar ([FR-144](../../spec/functional/FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md),

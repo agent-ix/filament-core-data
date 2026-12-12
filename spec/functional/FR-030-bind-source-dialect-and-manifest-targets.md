@@ -38,10 +38,10 @@ representation.
 - An IR document SHALL carry `contractVersion: "2.0.0"`, the only version.
 - A request naming any other `contractVersion` SHALL be refused before target emission (FR-019-CON-2), named by `agent-ix.compiler.UNKNOWN_CONTRACT_VERSION` ([FR-063](./FR-063-declare-the-generation-backend-seam.md)-AC-10).
 - The `source.dialect` value SHALL be one of `typespec` or `spec-bundle`.
-- The `source.dialect` value SHALL be `typespec` for documents produced by the TypeSpec frontend.
-- The `source.dialect` value SHALL admit `spec-bundle` for documents produced by the spec-bundle extraction frontend defined in issue #36, so that the frontend identity is declared before that frontend exists.
+- The `source.dialect` value SHALL be `typespec` for documents produced directly by the TypeSpec frontend (FR-046).
+- The `source.dialect` value SHALL be `spec-bundle` for documents produced by spec artifact extraction (FR-095) or from the semantic-core package's committed JSON Schema bundle (FR-082). The authored structural source of that JSON Schema bundle remains TypeSpec under ADR-0005.
 - If a document carries the v1 constant `https://json-schema.org/draft/2020-12/schema` as its dialect, then IR validation SHALL fail at `source.dialect` with a diagnostic naming ADR-0005.
-- The published fixtures SHALL include one hand-authored golden document with `source.dialect: spec-bundle`, because no frontend emits it until issue #36 lands.
+- The published fixtures SHALL include one hand-authored golden document with `source.dialect: spec-bundle`.
 - The `package-manifest.targets[]` items and each `profiles[].targets[]` item SHALL validate against the declared registry: the `target-contract.target` enumeration (`json-schema`, `rust`, `typescript`, `python-pydantic-v2`, `python-dataclass`) or the `representation.format` enumeration (`markdown`, `json`, `postgresql`, `protobuf`, `avro`, `arrow`, `parquet`, `csv`, `tsv`), because the v1 manifest fixture already selects `markdown` as a target.
 - If a manifest names a target outside that enumeration, then manifest validation SHALL fail at the offending entry with its locus.
 - The common schema SHALL define the generated-target and representation-format enumerations once.
