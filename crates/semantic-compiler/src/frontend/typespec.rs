@@ -522,3 +522,49 @@ mod tests {
         }
     }
 }
+fn member_shape<'a>(packet: &'a Packet, field: &Node) -> Option<(&'a Node, bool, bool)> {
+    let mut target = packet.nodes.get(field.type_ref?)?;
+    let mut nullable = false;
+    if target.kind == "Union" && target.name.is_none() {
+        let mut nonnull = None;
+        for id in &target.members {
+            let variant = packet.nodes.get(*id)?;
+            let item = packet.nodes.get(variant.type_ref?)?;
+            if item.kind == "Intrinsic" && item.name.as_deref() == Some("null") {
+                nullable = true;
+            } else if nonnull.replace(item).is_some() {
+                return None;
+            }
+        }
+        target = nonnull?;
+    }
+    let collection =
+        target.standard && target.kind == "Model" && target.name.as_deref() == Some("Array");
+    if collection {
+        target = packet.nodes.get(target.indexer.as_ref()?.value)?;
+    }
+    Some((target, nullable, collection))
+}
+
+fn integer_width(node: &Node) -> Option<(i128, i128)> {
+    if !node.standard || node.kind != "Scalar" {
+        return None;
+    }
+    let (signed, bits) = match node.name.as_deref()? {
+        "int8" => (true, 8),
+        "int16" => (true, 16),
+        "int32" => (true, 32),
+        "int64" => (true, 64),
+        "uint8" => (false, 8),
+        "uint16" => (false, 16),
+        "uint32" => (false, 32),
+        "uint64" => (false, 64),
+        _ => return None,
+    };
+    if signed {
+        let bound = 1_i128 << (bits - 1);
+        Some((-bound, bound - 1))
+    } else {
+        Some((0, (1_i128 << bits) - 1))
+    }
+}

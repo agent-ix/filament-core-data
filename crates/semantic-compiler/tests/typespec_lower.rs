@@ -11,7 +11,7 @@ const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
 #[trace("FR-046-AC-21")]
 #[test]
-fn native_typespec_lowering_matches_existing_checked_record_fixtures() {
+fn native_typespec_lowering_matches_existing_checked_fixtures() {
     for (name, expected) in [
         (
             "records-and-scalars",
@@ -20,6 +20,14 @@ fn native_typespec_lowering_matches_existing_checked_record_fixtures() {
         (
             "scalars-and-records",
             include_bytes!("fixtures/typespec/scalars-and-records.json").as_slice(),
+        ),
+        (
+            "collections-and-units",
+            include_bytes!("fixtures/typespec/collections-and-units.json").as_slice(),
+        ),
+        (
+            "enums-and-unions",
+            include_bytes!("fixtures/typespec/enums-and-unions.json").as_slice(),
         ),
     ] {
         let root = Path::new(ROOT)

@@ -1,6 +1,6 @@
 //! Located TypeSpec identity claims before Semantic IR emission.
 
-use super::{Node, NodeId, Packet, Span};
+use super::{integer_width, member_shape, Node, NodeId, Packet, Span};
 use agent_ix_extraction_frontend::{slug, PackageIdentity, Unsluggable};
 use ix_trace_rs::implements;
 use std::collections::BTreeMap;
@@ -162,7 +162,9 @@ pub fn plan_identities(
                 continue;
             };
             plan.fields.insert((node.id, field.id), identity);
-            if has_direct_width(packet, field) {
+            if member_shape(packet, field)
+                .is_some_and(|(target, _, _)| integer_width(target).is_some())
+            {
                 if let Some(alias) =
                     claims.collect(package.alias_identity(&slugged, name), span, None)
                 {
@@ -188,40 +190,4 @@ fn owned_type(node: &Node) -> bool {
                     .strip_prefix(NAMESPACE)
                     .is_some_and(|tail| tail.starts_with('.'))
         })
-}
-
-fn has_direct_width(packet: &Packet, field: &Node) -> bool {
-    // A nullable or inline array field still uses the checked item type. A
-    // separately declared model is a normal type reference.
-    let Some(mut target) = field.type_ref.and_then(|id| packet.nodes.get(id)) else {
-        return false;
-    };
-    if target.kind == "Union" && target.name.is_none() {
-        let mut items = target
-            .members
-            .iter()
-            .filter_map(|id| packet.nodes.get(*id))
-            .filter_map(|variant| variant.type_ref.and_then(|id| packet.nodes.get(id)))
-            .filter(|node| node.kind != "Intrinsic" || node.name.as_deref() != Some("null"));
-        let Some(item) = items.next().filter(|_| items.next().is_none()) else {
-            return false;
-        };
-        target = item;
-    }
-    if target.standard && target.kind == "Model" && target.name.as_deref() == Some("Array") {
-        let Some(item) = target
-            .indexer
-            .as_ref()
-            .and_then(|indexer| packet.nodes.get(indexer.value))
-        else {
-            return false;
-        };
-        target = item;
-    }
-    target.standard
-        && target.kind == "Scalar"
-        && matches!(
-            target.name.as_deref(),
-            Some("int8" | "int16" | "int32" | "int64" | "uint8" | "uint16" | "uint32" | "uint64")
-        )
 }

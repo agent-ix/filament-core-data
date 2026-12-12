@@ -3,8 +3,8 @@
 use super::{
     check,
     identity::{plan_identities, IdentityFinding, IdentityPlan},
-    CheckedValue, CheckerDiagnostic, CheckerError, CheckerLimits, CheckerRequest, Decorator, Node,
-    Packet, Severity, Span,
+    integer_width, member_shape, CheckedValue, CheckerDiagnostic, CheckerError, CheckerLimits,
+    CheckerRequest, Decorator, Node, Packet, Severity, Span,
 };
 use crate::{
     package_files::PackageFileError,
@@ -125,10 +125,17 @@ fn lower(
         source: format!("ix://{}/source/typespec", root.identity),
         plan,
         package,
+        generated: BTreeMap::new(),
         diagnostics: Vec::new(),
     };
     let mut types = Vec::new();
-    for node in packet.roots.iter().filter_map(|id| packet.nodes.get(*id)) {
+    let mut declarations: Vec<_> = packet
+        .roots
+        .iter()
+        .filter_map(|id| packet.nodes.get(*id))
+        .collect();
+    declarations.sort_by(|left, right| left.name.cmp(&right.name));
+    for node in declarations {
         if let Some(identity) = lower.plan.types.get(&node.id).cloned() {
             if let Some(definition) = lower.definition(node, &identity) {
                 types.push(definition);
@@ -157,6 +164,7 @@ fn lower(
         });
         return Err(CompileError::Lowering(lower.diagnostics));
     }
+    types.extend(lower.generated.into_values());
     sort_identities(&mut types);
     let profile_versions: Vec<_> = profile
         .into_iter()
@@ -195,6 +203,7 @@ struct Lowerer<'a> {
     package: PackageIdentity,
     source: String,
     plan: IdentityPlan,
+    generated: BTreeMap<String, Value>,
     diagnostics: Vec<Finding>,
 }
 
@@ -205,6 +214,7 @@ impl Lowerer<'_> {
         let allowed = [
             "@role",
             "@unknownPolicy",
+            "@semanticReference",
             "@doc",
             "@minValue",
             "@maxValue",
@@ -243,6 +253,25 @@ impl Lowerer<'_> {
             "constraints": [], "extensions": extensions(node), "unknownPolicy": policy
         });
         match node.kind.as_str() {
+            "Model" if uses.contains_key("@semanticReference") => {
+                let application = uses["@semanticReference"][0];
+                if !node.members.is_empty() || node.indexer.is_some() || node.base.is_some() {
+                    self.refuse(
+                        application.span.as_ref(),
+                        UNSUPPORTED,
+                        "@semanticReference requires an empty model",
+                    );
+                    return None;
+                }
+                let target = self.string_argument(application, 0)?;
+                result["kind"] = "reference".into();
+                result["target"] = target.into();
+            }
+            "Model" if node.indexer.is_some() => {
+                let (kind, member, target) = self.indexed_type(node)?;
+                result["kind"] = kind.into();
+                result[member] = target.into();
+            }
             "Model" if node.indexer.is_none() && node.base.is_none() => {
                 let mut fields: Vec<_> = node
                     .members
@@ -255,7 +284,14 @@ impl Lowerer<'_> {
                 result["fields"] = fields.into();
             }
             "Scalar" => {
-                let base = node.base.and_then(|id| self.packet.nodes.get(id))?;
+                let Some(base) = node.base.and_then(|id| self.packet.nodes.get(id)) else {
+                    self.refuse(
+                        node.span.as_ref(),
+                        "agent-ix.compiler.UNSUPPORTED_SCALAR_BASE",
+                        "the checked scalar has no admitted base",
+                    );
+                    return None;
+                };
                 if let Some(target) = self.plan.types.get(&base.id) {
                     result["kind"] = "alias".into();
                     result["target"] = target.as_str().into();
@@ -270,6 +306,18 @@ impl Lowerer<'_> {
                     );
                     return None;
                 }
+            }
+            "Enum" | "Union" => {
+                let union = node.kind == "Union";
+                let mut variants: Vec<_> = node
+                    .members
+                    .iter()
+                    .filter_map(|id| self.packet.nodes.get(*id))
+                    .filter_map(|variant| self.variant(node, variant, union))
+                    .collect();
+                sort_identities(&mut variants);
+                result["kind"] = if union { "union" } else { "enum" }.into();
+                result["variants"] = variants.into();
             }
             _ => {
                 self.refuse(
@@ -290,19 +338,126 @@ impl Lowerer<'_> {
         Some(result)
     }
 
-    fn field(&mut self, owner: &Node, field: &Node) -> Option<Value> {
-        let span = field.span.as_ref()?;
-        let identity = self.plan.fields.get(&(owner.id, field.id))?.clone();
-        let name = field.name.as_deref()?;
-        let owner_name = owner.name.as_deref()?;
-        if self.plan.width_aliases.contains_key(&(owner.id, field.id)) {
+    fn indexed_type(&mut self, node: &Node) -> Option<(&'static str, &'static str, String)> {
+        let indexer = node.indexer.as_ref()?;
+        let key = self.packet.nodes.get(indexer.key)?;
+        let target = self.packet.nodes.get(indexer.value)?;
+        if !key.standard {
             self.refuse(
-                Some(span),
+                node.span.as_ref(),
                 UNSUPPORTED,
-                format!("the native width alias for {name} has no lowering"),
+                "an indexer requires a TypeSpec built-in key",
             );
             return None;
         }
+        let (kind, member) = match key.name.as_deref() {
+            Some("integer") => ("sequence", "items"),
+            Some("string") => ("map", "values"),
+            _ => {
+                self.refuse(
+                    node.span.as_ref(),
+                    UNSUPPORTED,
+                    "the checked indexer key has no native lowering",
+                );
+                return None;
+            }
+        };
+        if integer_width(target).is_some() {
+            self.refuse(
+                node.span.as_ref(),
+                UNSUPPORTED,
+                "the checked indexer needs a native width alias",
+            );
+            return None;
+        }
+        Some((kind, member, self.reference(target, node.span.as_ref())?))
+    }
+
+    fn variant(&mut self, owner: &Node, variant: &Node, union: bool) -> Option<Value> {
+        let span = variant.span.as_ref().or(owner.span.as_ref());
+        if !union && variant.value.is_some() {
+            self.refuse(
+                span,
+                "agent-ix.compiler.UNSUPPORTED_LOSS",
+                "an enum member with an assigned value cannot be lowered",
+            );
+            return None;
+        }
+        self.decorators(variant, &[]);
+        let Some(name) = variant.name.as_deref() else {
+            self.refuse(span, UNSUPPORTED, "an unnamed variant cannot be lowered");
+            return None;
+        };
+        let owner_name = slug(owner.name.as_deref()?).ok()?;
+        let identity = match self.package.variant_identity(&owner_name, name) {
+            Ok(identity) => identity,
+            Err(error) => {
+                self.refuse(
+                    span,
+                    "agent-ix.compiler.UNSLUGGABLE_NAME",
+                    error.to_string(),
+                );
+                return None;
+            }
+        };
+        let origin = if union { owner.span.as_ref() } else { span }?;
+        let mut result = json!({"identity": identity, "name": name, "origin": self.origin(origin)});
+        if union {
+            let target = variant.type_ref.and_then(|id| self.packet.nodes.get(id))?;
+            if integer_width(target).is_some() {
+                self.refuse(
+                    span,
+                    UNSUPPORTED,
+                    "the checked union variant needs a native width alias",
+                );
+                return None;
+            }
+            result["payloadType"] = self.reference(target, span)?.into();
+        }
+        Some(result)
+    }
+
+    fn reference(&mut self, target: &Node, span: Option<&Span>) -> Option<String> {
+        if let Some(identity) = self.plan.types.get(&target.id) {
+            return Some(identity.clone());
+        }
+        if let Some((scalar, kernel)) = standard_scalar(target) {
+            if scalar == "date" {
+                self.refuse(
+                    span,
+                    "agent-ix.compiler.UNSUPPORTED_SCALAR_BASE",
+                    "date has no native kernel scalar",
+                );
+                return None;
+            }
+            return Some(format!("ix://filament/native/{kernel}"));
+        }
+        if target.kind == "Intrinsic" && target.name.as_deref() == Some("unknown") {
+            return Some("ix://filament/native/JsonObject".to_owned());
+        }
+        self.refuse(
+            span,
+            "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+            "the checked type has no native or selected declaration",
+        );
+        None
+    }
+
+    fn field(&mut self, owner: &Node, field: &Node) -> Option<Value> {
+        let (Some(span), Some(identity)) = (
+            field.span.as_ref(),
+            self.plan.fields.get(&(owner.id, field.id)),
+        ) else {
+            self.refuse(
+                owner.span.as_ref(),
+                "agent-ix.compiler.SOURCE_OUTSIDE_PACKAGE",
+                "the checked field has no source identity claim",
+            );
+            return None;
+        };
+        let identity = identity.clone();
+        let name = field.name.as_deref()?;
+        let owner_name = owner.name.as_deref()?;
         let allowed = [
             "@doc",
             "@identityField",
@@ -311,6 +466,7 @@ impl Lowerer<'_> {
             "@multiplicity",
             "@collection",
             "@defaultKind",
+            "@decimal",
             "@minValue",
             "@maxValue",
             "@minValueExclusive",
@@ -331,20 +487,14 @@ impl Lowerer<'_> {
             );
             return None;
         };
-        let type_ref = if let Some(identity) = self.plan.types.get(&target.id) {
-            identity.clone()
-        } else if let Some((_, kernel)) = standard_scalar(target) {
-            format!("ix://filament/native/{kernel}")
-        } else if target.kind == "Intrinsic" && target.name.as_deref() == Some("unknown") {
-            "ix://filament/native/JsonObject".to_owned()
-        } else {
-            self.refuse(
-                Some(span),
-                "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-                format!("the checked type of {name} has no native or selected declaration"),
-            );
-            return None;
-        };
+        let type_ref =
+            if let Some(alias) = self.plan.width_aliases.get(&(owner.id, field.id)).cloned() {
+                let bounds = integer_width(target)?;
+                self.width_alias(owner_name, name, span, &alias, bounds, &uses)?;
+                alias
+            } else {
+                self.reference(target, Some(span))?
+            };
         let optional = field.optional.unwrap_or(false);
         let explicit_presence = uses
             .get("@presence")
@@ -402,6 +552,38 @@ impl Lowerer<'_> {
         if uses.contains_key("@identityField") {
             extensions.push(extension("identity", false, json!({"identity": true})));
         }
+        let decimal = uses
+            .get("@decimal")
+            .map(|items| {
+                let application = items[0];
+                let precision = self
+                    .number_argument(application, 0)
+                    .and_then(|text| text.parse::<u8>().ok());
+                let scale = self
+                    .number_argument(application, 1)
+                    .and_then(|text| text.parse::<u8>().ok());
+                match (precision, scale) {
+                    (Some(precision), Some(scale))
+                        if (1..=38).contains(&precision)
+                            && scale <= precision
+                            && self.scalar(target) == Some("decimal") =>
+                    {
+                        Some(json!({"precision": precision, "scale": scale}))
+                    }
+                    _ => {
+                        self.refuse(
+                            application.span.as_ref(),
+                            INVALID_ARGUMENT,
+                            "@decimal needs a decimal field with a valid precision and scale",
+                        );
+                        None
+                    }
+                }
+            })
+            .flatten();
+        if let Some(policy) = &decimal {
+            extensions.push(extension("decimal", true, policy.clone()));
+        }
         sort_identities(&mut extensions);
         let default_kind = uses
             .get("@defaultKind")
@@ -412,6 +594,9 @@ impl Lowerer<'_> {
             "defaultKind": default_kind.unwrap_or(if field.default.is_some() { "semantic" } else { "none" }),
             "multiplicity": multiplicity, "origin": self.origin(span), "extensions": extensions
         });
+        if let Some(policy) = decimal {
+            result["decimal"] = policy;
+        }
         if let Some(default) = &field.default {
             if let Some(value) = lower_value(self.packet, default, self.scalar(target)) {
                 result["defaultValue"] = value;
@@ -446,6 +631,75 @@ impl Lowerer<'_> {
             result["constraints"] = constraints.into();
         }
         Some(result)
+    }
+
+    fn width_alias(
+        &mut self,
+        owner_name: &str,
+        field: &str,
+        span: &Span,
+        identity: &str,
+        bounds: (i128, i128),
+        uses: &Applications<'_>,
+    ) -> Option<()> {
+        let integer = self.package.type_identity("Integer").ok()?;
+        let origin = self.origin(span);
+        if let Some((authored, _)) = self
+            .plan
+            .types
+            .iter()
+            .find(|(_, identity)| **identity == integer)
+        {
+            if self
+                .packet
+                .nodes
+                .get(*authored)
+                .and_then(|node| self.scalar(node))
+                != Some("integer")
+            {
+                self.refuse(
+                    Some(span),
+                    "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+                    "the width alias needs the package's unbounded Integer scalar",
+                );
+                return None;
+            }
+        } else {
+            self.generated.entry(integer.clone()).or_insert_with(|| json!({
+                "identity": integer, "displayName": "Integer", "kind": "scalar", "scalar": "integer",
+                "constraints": [], "extensions": [], "roles": [], "unknownPolicy": "reject", "origin": origin
+            }));
+        }
+        let mut constraints = Vec::new();
+        for (name, keyword, value) in [
+            ("@minValue", "min", bounds.0),
+            ("@maxValue", "max", bounds.1),
+        ] {
+            if uses.contains_key(name) {
+                continue;
+            }
+            let owner_id = slug(owner_name).ok()?;
+            let constraint_identity = self
+                .package
+                .constraint_identity(&owner_id, field, keyword)
+                .ok()?;
+            constraints.push(json!({
+                "identity": constraint_identity, "keyword": keyword, "operands": {"value": value.to_string()},
+                "appliesTo": identity, "diagnosticCode": diagnostic_code(&self.package, owner_name, field, keyword), "origin": origin
+            }));
+        }
+        sort_identities(&mut constraints);
+        let mut chars = field.chars();
+        let name = format!(
+            "{owner_name}{}{}",
+            chars.next()?.to_ascii_uppercase(),
+            chars.as_str()
+        );
+        self.generated.insert(identity.to_owned(), json!({
+            "identity": identity, "displayName": name, "kind": "alias", "target": integer,
+            "constraints": constraints, "extensions": [], "roles": [], "unknownPolicy": "reject", "origin": origin
+        }));
+        Some(())
     }
 
     fn scalar(&self, node: &Node) -> Option<&'static str> {
@@ -529,14 +783,18 @@ impl Lowerer<'_> {
                 continue;
             };
             let operand_key = match keyword {
-                "format" => "format",
+                "format" => "name",
                 "pattern" => "regex",
                 _ => "value",
             };
             let diagnostic =
                 diagnostic_code(&self.package, owner, field.unwrap_or_default(), keyword);
+            let mut operands = json!({(operand_key): operand});
+            if keyword == "pattern" {
+                operands["dialect"] = "ecma-262".into();
+            }
             constraints.push(json!({
-                "identity": identity, "keyword": keyword, "operands": {(operand_key): operand},
+                "identity": identity, "keyword": keyword, "operands": operands,
                 "appliesTo": target, "diagnosticCode": diagnostic, "origin": self.origin(span)
             }));
         }
@@ -650,30 +908,6 @@ fn inhabits_package(node: &Node) -> bool {
                     .strip_prefix(NAMESPACE)
                     .is_some_and(|tail| tail.starts_with('.'))
         })
-}
-
-fn member_shape<'a>(packet: &'a Packet, field: &Node) -> Option<(&'a Node, bool, bool)> {
-    let mut target = packet.nodes.get(field.type_ref?)?;
-    let mut nullable = false;
-    if target.kind == "Union" && target.name.is_none() {
-        let mut nonnull = None;
-        for id in &target.members {
-            let variant = packet.nodes.get(*id)?;
-            let item = packet.nodes.get(variant.type_ref?)?;
-            if item.kind == "Intrinsic" && item.name.as_deref() == Some("null") {
-                nullable = true;
-            } else if nonnull.replace(item).is_some() {
-                return None;
-            }
-        }
-        target = nonnull?;
-    }
-    let collection =
-        target.standard && target.kind == "Model" && target.name.as_deref() == Some("Array");
-    if collection {
-        target = packet.nodes.get(target.indexer.as_ref()?.value)?;
-    }
-    Some((target, nullable, collection))
 }
 
 fn standard_scalar(node: &Node) -> Option<(&'static str, &'static str)> {
