@@ -17,29 +17,9 @@ jobs:
         with:
           npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
       - uses: ./.github/actions/warm-test-cargo-cache
-      - name: Install the ISO module used by the relationship vocabulary test
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/iso-module" "$HOME/.ix/filament/modules/spec-artifacts-iso"
-          npm pack @agent-ix/spec-artifacts-iso --silent --pack-destination "$RUNNER_TEMP/iso-module"
-          tar -xzf "$RUNNER_TEMP/iso-module/"*.tgz --strip-components=1 -C "$HOME/.ix/filament/modules/spec-artifacts-iso"
-          test -f "$HOME/.ix/filament/modules/spec-artifacts-iso/manifest.yaml"
-      - name: Provision the checksum-pinned SysML pilot and Java runtime
-        run: |
-          cache="$HOME/.cache/filament-core-data/sysml-pilot"
-          mkdir -p "$cache"
-          cd "$cache"
-          curl --fail --location --retry 3 \
-            "https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/releases/download/2025-04/jupyter-sysml-kernel-0.49.0.zip" \
-            --output jupyter-sysml-kernel-0.49.0.zip
-          curl --fail --location --retry 3 \
-            "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jre_x64_linux_hotspot_17.0.20.1_1.tar.gz" \
-            --output OpenJDK17U-jre_x64_linux_hotspot_17.0.20.1_1.tar.gz
-          sha256sum --check <<'CHECKSUMS'
-          ae4a6c5348a50394df86ce55523e3cd5434d50113c6c13ec4f071a6cb8bd5c27  jupyter-sysml-kernel-0.49.0.zip
-          0b2b640e3046b64c8ec504de0ab9d91bb5610182bda21fad454681ce54d45a62  OpenJDK17U-jre_x64_linux_hotspot_17.0.20.1_1.tar.gz
-          CHECKSUMS
+      - uses: ./.github/actions/provision-node-test-inputs
+        with:
+          npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
       - run: make test
         env:
           NODE_OPTIONS: --max-old-space-size=8192
