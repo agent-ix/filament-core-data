@@ -264,6 +264,46 @@ async function generatedValidators(ir: string, directory: string) {
 	) as Promise<Record<string, unknown>>;
 }
 
+/** Trace: FR-106-AC-1, FR-106-AC-2, FR-106-AC-3. */
+it("generated validators use independent collection presence and minimum item counts", async () => {
+	const { lowerBundle } = await import(
+		"../src/compiler/frontend/json-schema/lower.mjs"
+	);
+	const projected = lowerBundle([
+		[
+			"PresenceProbe.json",
+			{
+				$id: "https://schemas.agent-ix.org/semantic-core/0.4.4/PresenceProbe.json",
+				"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/PresenceProbe",
+				type: "object",
+				properties: {
+					items: { type: "array", items: { type: "string" } },
+					tags: { type: "array", items: { type: "string" }, minItems: 1 },
+				},
+				required: ["items"],
+				unevaluatedProperties: { not: {} },
+			},
+		],
+	]);
+	if (!projected.document)
+		throw new Error(JSON.stringify(projected.diagnostics));
+	const scratch = mkdtempSync(resolve(tmpdir(), "fcd-ts-presence-"));
+	try {
+		const ir = resolve(scratch, "semantic-ir.json");
+		writeFileSync(ir, JSON.stringify(projected.document));
+		const validators = await generatedValidators(ir, scratch);
+		const validate = validators.validatePresenceProbe as (input: unknown) => {
+			ok: boolean;
+		};
+		expect(validate({ items: [] }).ok).toBe(true);
+		expect(validate({ items: [], tags: ["red"] }).ok).toBe(true);
+		expect(validate({}).ok).toBe(false);
+		expect(validate({ items: [], tags: [] }).ok).toBe(false);
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+});
+
 describe("TC-1355 extension identity admission (FR-068)", () => {
 	/** Traces: TC-1355; FR-068-AC-25. */
 	it("admits repeated kernel-scalar extensions across nodes and rejects a duplicate on one field", () => {
