@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use agent_ix_semantic_ir::diag::{child, index, is_source_locus, Located};
 use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
 
 use super::{finding, finding_from, Limits, INVALID_MULTIPLICITY};
 use crate::array;
@@ -139,6 +140,7 @@ struct Check<'a> {
     findings: Vec<Located>,
 }
 
+#[implements("FR-068-AC-30")]
 pub(super) fn checks(bundle: &Json, ir: &Json, limits: &Limits) -> Vec<Located> {
     let mut check = Check {
         bundle,
