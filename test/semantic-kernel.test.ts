@@ -3,6 +3,7 @@ import {
 	cpSync,
 	existsSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
@@ -52,11 +53,6 @@ it("rejects undeclared members on generated adjacent union branches", () => {
 	}
 });
 
-import {
-	BACKEND as RUST_BACKEND,
-	DEFAULT_LIMITS as RUST_LIMITS,
-	DEFAULT_PROFILE as RUST_PROFILE,
-} from "../src/compiler/backends/rust-serde/cli.mjs";
 import { generateRust } from "../src/compiler/backends/rust-serde/index.mjs";
 import type { GenerationRequest } from "../src/compiler/backends/seam.d.mts";
 import { typescriptBackend } from "../src/compiler/backends/typescript-v1/index.mjs";
@@ -877,41 +873,59 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 		// `output-manifest.schema.json`-valid, carries `state: "success"`, one
 		// `files[]` entry per emitted file and no blocking diagnostic, and the
 		// bytes it describes equal the committed ones.
-		const written = new Map<string, string>();
-		const ir = read("packages/semantic-kernel/semantic-ir.json");
-		const generated = generateRust(
-			{
-				contractVersion: "1.0.0",
-				ir,
-				profile: RUST_PROFILE,
-				mappings: [],
-				backend: RUST_BACKEND,
-				outputRoot: "packages/semantic-kernel/rust",
-				limits: RUST_LIMITS,
-			},
-			{
-				clear() {},
-				write(_outputRoot: string, path: string, text: string) {
-					written.set(path, text);
-				},
-			},
-			{ root },
-		) as {
-			state: string;
-			files: { path: string }[];
-			diagnostics?: { severity?: string }[];
-		};
-		expect(manifestSchema(generated), JSON.stringify(ajv.errors)).toBe(true);
-		expect(generated.state).toBe("success");
-		expect(generated.files).toHaveLength(written.size);
-		expect(generated.diagnostics ?? []).toEqual([]);
-		const committed = treeOf(crate).map(
-			([path, text]) =>
-				[path.slice("packages/semantic-kernel/rust/".length), text] as const,
-		);
-		expect(committed).toHaveLength(written.size);
-		for (const [path, text] of committed)
-			expect(written.get(path), path).toBe(text);
+		const compiler = process.env.SEMANTIC_COMPILER_BIN;
+		const cargo = [
+			"run",
+			"--quiet",
+			"--offline",
+			"--locked",
+			"-j",
+			"4",
+			"-p",
+			"agent-ix-semantic-compiler",
+			"--bin",
+			"semantic-compiler",
+			"--",
+		];
+		const output = mkdtempSync(join(tmpdir(), "fcd-tc1051-"));
+		try {
+			const generated = JSON.parse(
+				execFileSync(
+					compiler ?? "cargo",
+					[
+						...(compiler ? [] : cargo),
+						"generate",
+						"--ir",
+						resolve(root, "packages/semantic-kernel/semantic-ir.json"),
+						"--target",
+						"rust",
+						"--out-root",
+						output,
+					],
+					{ cwd: root, encoding: "utf8" },
+				),
+			) as {
+				state: string;
+				files: { path: string }[];
+				diagnostics?: { severity?: string }[];
+			};
+			expect(manifestSchema(generated), JSON.stringify(ajv.errors)).toBe(true);
+			expect(generated.state).toBe("success");
+			expect(generated.diagnostics ?? []).toEqual([]);
+			const committed = treeOf(crate).map(
+				([path, text]) =>
+					[path.slice("packages/semantic-kernel/rust/".length), text] as const,
+			);
+			expect(generated.files.map(({ path }) => path)).toEqual(
+				committed.map(([path]) => path),
+			);
+			expect(treeOf(output)).toHaveLength(committed.length);
+			for (const [path, text] of committed) {
+				expect(readFileSync(join(output, path), "utf8"), path).toBe(text);
+			}
+		} finally {
+			rmSync(output, { recursive: true, force: true });
+		}
 	});
 
 	/** Traces: TC-1052; FR-086-AC-3, FR-086-AC-4, FR-086-AC-5. */

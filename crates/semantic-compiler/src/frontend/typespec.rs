@@ -504,24 +504,6 @@ fn decode_packet(
     Ok(packet)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ix_trace_rs::trace;
-
-    #[trace("FR-046-AC-20")]
-    #[test]
-    fn checker_rejects_unrecognized_packets_before_semantic_work() {
-        for malformed in [
-            r#"{"version":2,"diagnostics":[],"roots":[],"nodes":[]}"#,
-            r#"{"version":1,"diagnostics":[],"roots":[4],"nodes":[]}"#,
-            r#"{"version":1,"diagnostics":[],"roots":[],"nodes":[],"unexpected":true}"#,
-        ] {
-            let result = decode_packet(malformed.as_bytes(), 1, CheckerLimits::default());
-            assert!(matches!(result, Err(CheckerError::Packet(_))), "{result:?}");
-        }
-    }
-}
 fn member_shape<'a>(packet: &'a Packet, field: &Node) -> Option<(&'a Node, bool, bool)> {
     let mut target = packet.nodes.get(field.type_ref?)?;
     let mut nullable = false;
@@ -566,5 +548,24 @@ fn integer_width(node: &Node) -> Option<(i128, i128)> {
         Some((-bound, bound - 1))
     } else {
         Some((0, (1_i128 << bits) - 1))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    #[trace("FR-046-AC-20")]
+    #[test]
+    fn checker_rejects_unrecognized_packets_before_semantic_work() {
+        for malformed in [
+            r#"{"version":2,"diagnostics":[],"roots":[],"nodes":[]}"#,
+            r#"{"version":1,"diagnostics":[],"roots":[4],"nodes":[]}"#,
+            r#"{"version":1,"diagnostics":[],"roots":[],"nodes":[],"unexpected":true}"#,
+        ] {
+            let result = decode_packet(malformed.as_bytes(), 1, CheckerLimits::default());
+            assert!(matches!(result, Err(CheckerError::Packet(_))), "{result:?}");
+        }
     }
 }

@@ -594,35 +594,32 @@ impl Lowerer<'_> {
         if uses.contains_key("@identityField") {
             extensions.push(extension("identity", false, json!({"identity": true})));
         }
-        let decimal = uses
-            .get("@decimal")
-            .map(|items| {
-                let application = items[0];
-                let precision = self
-                    .number_argument(application, 0)
-                    .and_then(|text| text.parse::<u8>().ok());
-                let scale = self
-                    .number_argument(application, 1)
-                    .and_then(|text| text.parse::<u8>().ok());
-                match (precision, scale) {
-                    (Some(precision), Some(scale))
-                        if (1..=38).contains(&precision)
-                            && scale <= precision
-                            && self.scalar(target) == Some("decimal") =>
-                    {
-                        Some(json!({"precision": precision, "scale": scale}))
-                    }
-                    _ => {
-                        self.refuse(
-                            application.span.as_ref(),
-                            INVALID_ARGUMENT,
-                            "@decimal needs a decimal field with a valid precision and scale",
-                        );
-                        None
-                    }
+        let decimal = uses.get("@decimal").and_then(|items| {
+            let application = items[0];
+            let precision = self
+                .number_argument(application, 0)
+                .and_then(|text| text.parse::<u8>().ok());
+            let scale = self
+                .number_argument(application, 1)
+                .and_then(|text| text.parse::<u8>().ok());
+            match (precision, scale) {
+                (Some(precision), Some(scale))
+                    if (1..=38).contains(&precision)
+                        && scale <= precision
+                        && self.scalar(target) == Some("decimal") =>
+                {
+                    Some(json!({"precision": precision, "scale": scale}))
                 }
-            })
-            .flatten();
+                _ => {
+                    self.refuse(
+                        application.span.as_ref(),
+                        INVALID_ARGUMENT,
+                        "@decimal needs a decimal field with a valid precision and scale",
+                    );
+                    None
+                }
+            }
+        });
         if let Some(policy) = &decimal {
             extensions.push(extension("decimal", true, policy.clone()));
         }
