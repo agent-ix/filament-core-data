@@ -308,8 +308,30 @@ fn private_package_compiles_and_validates_through_its_named_barrel() {
     assert!(!at("index.ts").text.contains("\townMember,"));
     assert!(!at("index.ts").text.contains("export *"));
 
+    execute_package(
+        &files,
+        r#"
+import assert from "node:assert/strict";
+import { NodeRefOf, validateNode } from "./compiled/index.js";
+const valid = { id: "root", elapsed: 3, children: [NodeRefOf("child")], payload: { kind: "count", value: 2 } };
+assert.deepEqual(validateNode(valid), { ok: true, surfaced: [], value: { ...valid, status: "draft" } });
+const invalid = validateNode({ ...valid, elapsed: -1, label: undefined });
+assert.equal(invalid.ok, false);
+assert.deepEqual(invalid.errors.map(({ pointer, code }) => [pointer, code]), [
+  ["/elapsed", "agent-ix.conformance.COUNT_MIN"],
+  ["/label", "agent-ix.typescript-backend.EXPLICIT_UNDEFINED"],
+]);
+const hostile = Object.defineProperty({ ...valid }, "id", { get() { throw new Error("id getter invoked"); } });
+const refused = validateNode(hostile);
+assert.equal(refused.ok, false);
+assert.equal(refused.errors[0].code, "agent-ix.typescript-backend.ACCESSOR_MEMBER");
+"#,
+    );
+}
+
+fn execute_package(files: &[crate::targets::File], script: &str) {
     let scratch = tempfile::tempdir().expect("generated package directory");
-    for file in &files {
+    for file in files {
         fs::write(scratch.path().join(&file.path), &file.text).expect("generated file");
     }
     let compiler = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/.bin/tsc");
@@ -337,27 +359,88 @@ fn private_package_compiles_and_validates_through_its_named_barrel() {
         String::from_utf8_lossy(&compiled.stderr)
     );
 
-    let runtime = Command::new("node").current_dir(scratch.path()).args(["--input-type=module", "--eval", r#"
-import assert from "node:assert/strict";
-import { NodeRefOf, validateNode } from "./compiled/index.js";
-const valid = { id: "root", elapsed: 3, children: [NodeRefOf("child")], payload: { kind: "count", value: 2 } };
-assert.deepEqual(validateNode(valid), { ok: true, surfaced: [], value: { ...valid, status: "draft" } });
-const invalid = validateNode({ ...valid, elapsed: -1, label: undefined });
-assert.equal(invalid.ok, false);
-assert.deepEqual(invalid.errors.map(({ pointer, code }) => [pointer, code]), [
-  ["/elapsed", "agent-ix.conformance.COUNT_MIN"],
-  ["/label", "agent-ix.typescript-backend.EXPLICIT_UNDEFINED"],
-]);
-const hostile = Object.defineProperty({ ...valid }, "id", { get() { throw new Error("id getter invoked"); } });
-const refused = validateNode(hostile);
-assert.equal(refused.ok, false);
-assert.equal(refused.errors[0].code, "agent-ix.typescript-backend.ACCESSOR_MEMBER");
-"#]).output().expect("run generated package with Node");
+    let runtime = Command::new("node")
+        .current_dir(scratch.path())
+        .args(["--input-type=module", "--eval", script])
+        .output()
+        .expect("run generated package with Node");
     assert!(
         runtime.status.success(),
         "{}{}",
         String::from_utf8_lossy(&runtime.stdout),
         String::from_utf8_lossy(&runtime.stderr)
+    );
+}
+
+#[test]
+#[trace("FR-066-AC-36")]
+fn field_local_constraints_run_at_the_field_with_the_effective_wire() {
+    let mut input: Value = serde_json::from_str(INPUT).expect("fixture JSON");
+    let declarations = input["types"].as_array_mut().expect("types");
+    let origin = declarations
+        .iter()
+        .find(|node| node["displayName"] == "Count")
+        .expect("Count")["origin"]
+        .clone();
+    let fields = declarations
+        .iter_mut()
+        .find(|node| node["displayName"] == "Node")
+        .expect("Node")["fields"]
+        .as_array_mut()
+        .expect("fields");
+    for (field, keyword, value, code) in [
+        (
+            "id",
+            "minLength",
+            serde_json::json!(4),
+            "agent-ix.conformance.NODE_ID_MIN_LENGTH",
+        ),
+        (
+            "elapsed",
+            "max",
+            serde_json::json!("9007199254740993"),
+            "agent-ix.conformance.NODE_ELAPSED_MAX",
+        ),
+    ] {
+        let field_row = fields
+            .iter_mut()
+            .find(|row| row["name"] == field)
+            .expect("field");
+        let local = serde_json::json!({
+            "identity": format!("ix://agent-ix/conformance/constraint/node-{field}-local"),
+            "keyword": keyword,
+            "operands": { "value": value },
+            "appliesTo": field_row["identity"],
+            "diagnosticCode": code,
+            "origin": origin,
+        });
+        field_row["constraints"] = vec![local].into();
+    }
+    let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
+    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let files = package::render(&model).unwrap_or_else(|error| panic!("{error}"));
+    let types = &files
+        .iter()
+        .find(|file| file.path == "types.ts")
+        .unwrap()
+        .text;
+    assert!(types.contains("readonly elapsed: string;"));
+    assert!(types.contains("export type Millis = number;"));
+    execute_package(
+        &files,
+        r#"
+import assert from "node:assert/strict";
+import { validateNode, validateMillis } from "./compiled/index.js";
+assert.equal(validateMillis(9).ok, true);
+assert.equal(validateNode({ id: "root", elapsed: "9007199254740993" }).ok, true);
+const invalid = validateNode({ id: "x", elapsed: "9007199254740994" });
+assert.equal(invalid.ok, false);
+assert.deepEqual(invalid.errors.map(({ pointer, code }) => [pointer, code]), [
+  ["/elapsed", "agent-ix.conformance.NODE_ELAPSED_MAX"],
+  ["/id", "agent-ix.conformance.NODE_ID_MIN_LENGTH"],
+]);
+"#,
     );
 }
 

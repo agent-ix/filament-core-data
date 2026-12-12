@@ -3,8 +3,8 @@ use std::fmt::Write;
 use agent_ix_semantic_ir::json::Json;
 
 use super::{
-    constraints, constraints_with_unique, guard, js_value, literal, number_operand, Entry, Subject,
-    Targets, Unsupported,
+    constraints, constraints_with_unique, emit_constraints, guard, js_value, literal,
+    number_operand, ConstraintDomain, Entry, IntegerBounds, Subject, Targets, Unsupported,
 };
 use crate::typescript::model::{text, Member, Variant};
 
@@ -204,17 +204,6 @@ pub(super) fn record<'a>(
     );
     for field in fields {
         let subject = targets.subject(text(field.authored, "typeRef"), field.authored)?;
-        if field
-            .authored
-            .get("constraints")
-            .and_then(Json::as_array)
-            .is_some_and(|entries| !entries.is_empty())
-        {
-            return Err(Unsupported {
-                identity: text(field.authored, "identity"),
-                feature: "field-local constraints",
-            });
-        }
         prepare_field(prepare, field, &subject);
         check_field(check, field, &subject)?;
     }
@@ -286,7 +275,10 @@ fn prepare_field(output: &mut String, field: &Member<'_>, subject: &Subject<'_, 
     if text(field.authored, "defaultKind") == "semantic" {
         let default = field.authored.get("defaultValue").unwrap_or(&crate::NULL);
         let safe = subject.scalar() == Some("integer")
-            && !matches!(subject, Subject::Named(entry) if entry.validation.bounds.as_ref().is_some_and(|bounds| bounds.wide()));
+            && !field.local.as_ref().map_or_else(
+                || matches!(subject, Subject::Named(entry) if entry.validation.wide()),
+                |local| local.rules.wide(),
+            );
         let rendered = if safe {
             match default.as_array() {
                 Some(values) => format!(
@@ -358,18 +350,94 @@ fn check_field<'a>(
             let check = uniqueness(subject);
             writeln!(output, "\t\t\t\tif (!{check}(member.value)) fail(errors, at, CODES.COLLECTION_NOT_UNIQUE, \"two members share a canonical form\");").expect("write into String");
         }
-        let checked = subject.check(
+        output.push_str("\t\t\t\tfor (let index = 0; index < member.value.length; index += 1) {\n");
+        check_atom(
+            output,
+            field,
+            subject,
             "member.value[index]",
             "join(at, String(index))",
-            "errors",
-            "surfaced",
-        );
-        writeln!(output, "\t\t\t\tfor (let index = 0; index < member.value.length; index += 1) {{\n\t\t\t\t\t{checked};\n\t\t\t\t}}\n\t\t\t}}").expect("write into String");
+            "\t\t\t\t\t",
+        )?;
+        output.push_str("\t\t\t\t}\n\t\t\t}\n");
     } else {
-        let checked = subject.check("member.value", "at", "errors", "surfaced");
-        writeln!(output, "\t\t\t{checked};").expect("write into String");
+        check_atom(output, field, subject, "member.value", "at", "\t\t\t")?;
     }
     output.push_str("\t\t}\n\t}\n");
+    Ok(())
+}
+
+fn check_atom<'a>(
+    output: &mut String,
+    field: &Member<'a>,
+    subject: &Subject<'_, '_>,
+    value: &str,
+    pointer: &str,
+    indent: &str,
+) -> Result<(), Unsupported<'a>> {
+    let checked = subject.check(value, pointer, "errors", "surfaced");
+    let Some(local) = field.local.as_ref() else {
+        writeln!(output, "{indent}{checked};").expect("write into String");
+        return Ok(());
+    };
+    let wide = local.rules.wide();
+    let scalar = local.rules.scalar.unwrap_or_default();
+    let domain = ConstraintDomain {
+        kind: local.kind,
+        scalar,
+        wide,
+        uniqueness: uniqueness(subject),
+    };
+    if local.own_wire {
+        let bounds = local
+            .rules
+            .bounds
+            .as_ref()
+            .expect("integer only changes scalar wire");
+        let shape = if wide {
+            "typeof candidate === \"string\" && /^(0|-?[1-9][0-9]*)$/.test(candidate)"
+        } else {
+            "typeof candidate === \"number\" && Number.isSafeInteger(candidate)"
+        };
+        writeln!(output, "{indent}{{\n{indent}\tconst candidate = {value};\n{indent}\tif (!({shape})) {{\n{indent}\t\tfail(errors, {pointer}, CODES.NOT_AN_INTEGER, \"the integer wire value has the wrong type\");\n{indent}\t}} else {{").expect("write into String");
+        if wide {
+            for (implicit, comparison, bound) in [
+                (bounds.lower.is_none(), "<", -IntegerBounds::SAFE),
+                (bounds.upper.is_none(), ">", IntegerBounds::SAFE),
+            ] {
+                if implicit {
+                    writeln!(output, "{indent}\t\tif (BigInt(candidate) {comparison} BigInt(\"{bound}\")) fail(errors, {pointer}, CODES.INTEGER_OUT_OF_SAFE_RANGE, \"the integer is outside its effective range\");").expect("write into String");
+                }
+            }
+        }
+        emit_constraints(
+            output,
+            &local.rules.constraints,
+            domain,
+            &format!("{indent}\t\t"),
+            pointer,
+        )?;
+        writeln!(output, "{indent}\t}}\n{indent}}}").expect("write into String");
+    } else {
+        let narrow = match (local.kind, scalar, wide) {
+            ("sequence", _, _) => "Array.isArray(candidate)",
+            ("map", _, _) => "isPlainObject(candidate)",
+            (_, "integer", true) => "typeof candidate === \"string\"",
+            (_, "integer" | "float32" | "float64", _) => "typeof candidate === \"number\"",
+            (_, "boolean", _) => "typeof candidate === \"boolean\"",
+            (_, "any" | "", _) => "true",
+            _ => "typeof candidate === \"string\"",
+        };
+        writeln!(output, "{indent}if ({checked}) {{\n{indent}\tconst candidate = {value};\n{indent}\tif ({narrow}) {{").expect("write into String");
+        emit_constraints(
+            output,
+            &local.rules.constraints,
+            domain,
+            &format!("{indent}\t\t"),
+            pointer,
+        )?;
+        writeln!(output, "{indent}\t}}\n{indent}}}").expect("write into String");
+    }
     Ok(())
 }
 

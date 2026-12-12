@@ -459,9 +459,42 @@ fn constraints_with_unique<'a>(
     entry: &Entry<'a>,
     uniqueness: &str,
 ) -> Result<(), Unsupported<'a>> {
-    for constraint in &entry.validation.constraints {
+    let kind = match entry.form {
+        Form::Sequence(_) => "sequence",
+        Form::Map(_) => "map",
+        _ => "",
+    };
+    emit_constraints(
+        output,
+        &entry.validation.constraints,
+        ConstraintDomain {
+            kind,
+            scalar: entry.validation.scalar.unwrap_or_default(),
+            wide: entry.validation.wide(),
+            uniqueness,
+        },
+        "\t",
+        "pointer",
+    )
+}
+
+struct ConstraintDomain<'a> {
+    kind: &'a str,
+    scalar: &'a str,
+    wide: bool,
+    uniqueness: &'a str,
+}
+
+fn emit_constraints<'a>(
+    output: &mut String,
+    constraints: &[&'a Json],
+    domain: ConstraintDomain<'_>,
+    indent: &str,
+    pointer: &str,
+) -> Result<(), Unsupported<'a>> {
+    for constraint in constraints {
         let keyword = text(constraint, "keyword");
-        let Some(condition) = condition(entry, keyword, constraint, uniqueness) else {
+        let Some(condition) = condition(&domain, keyword, constraint) else {
             return Err(Unsupported {
                 identity: text(constraint, "identity"),
                 feature: keyword,
@@ -475,26 +508,17 @@ fn constraints_with_unique<'a>(
         ));
         writeln!(
             output,
-            "\tif ({condition}) {{\n\t\tfail(errors, pointer, {code}, {message});\n\t}}"
+            "{indent}if ({condition}) {{\n{indent}\tfail(errors, {pointer}, {code}, {message});\n{indent}}}"
         )
         .expect("write into String");
     }
     Ok(())
 }
 
-fn condition(
-    entry: &Entry<'_>,
-    keyword: &str,
-    constraint: &Json,
-    uniqueness: &str,
-) -> Option<String> {
+fn condition(domain: &ConstraintDomain<'_>, keyword: &str, constraint: &Json) -> Option<String> {
     let operands = constraint.get("operands")?;
-    let scalar = entry.validation.scalar.unwrap_or_default();
-    let wide = entry
-        .validation
-        .bounds
-        .as_ref()
-        .is_some_and(IntegerBounds::wide);
+    let scalar = domain.scalar;
+    let wide = domain.wide;
     if let Some(operator) = order(keyword) {
         let value = operands.get("value")?;
         let literal = js_value(value);
@@ -510,9 +534,9 @@ fn condition(
             _ => format!("candidate {operator} {literal}"),
         });
     }
-    let length = match &entry.form {
-        Form::Sequence(_) => "candidate.length",
-        Form::Map(_) => "ownKeys(candidate).length",
+    let length = match domain.kind {
+        "sequence" => "candidate.length",
+        "map" => "ownKeys(candidate).length",
         _ if scalar == "bytes" => "base64OctetLength(candidate)",
         _ => "codePointLength(candidate)",
     };
@@ -526,7 +550,7 @@ fn condition(
         ),
         "format" => format!("{}.test(candidate)", format_check(text(operands, "name"))?),
         "enumValues" => enum_condition(scalar, wide, operands.get("values")?.as_array()?)?,
-        "unique" => format!("{uniqueness}(candidate)"),
+        "unique" => format!("{}(candidate)", domain.uniqueness),
         _ => return None,
     })
 }

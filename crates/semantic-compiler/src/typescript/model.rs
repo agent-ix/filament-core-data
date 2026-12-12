@@ -66,6 +66,33 @@ impl IntegerBounds {
     pub(super) fn empty(&self) -> bool {
         self.lower.unwrap_or(-Self::SAFE) > self.upper.unwrap_or(Self::SAFE)
     }
+
+    fn read(constraints: &[&Json]) -> Self {
+        let (mut lower, mut upper) = (None::<i128>, None::<i128>);
+        for bound in constraints {
+            let Some(value) = bound
+                .get("operands")
+                .and_then(|object| object.get("value"))
+                .and_then(Json::as_str)
+                .and_then(|text| text.parse::<i128>().ok())
+            else {
+                continue;
+            };
+            let keyword = text(bound, "keyword");
+            match keyword {
+                "min" | "exclusiveMin" => {
+                    let value = value.saturating_add(i128::from(keyword == "exclusiveMin"));
+                    lower = Some(lower.map_or(value, |lower| lower.max(value)));
+                }
+                "max" | "exclusiveMax" => {
+                    let value = value.saturating_sub(i128::from(keyword == "exclusiveMax"));
+                    upper = Some(upper.map_or(value, |upper| upper.min(value)));
+                }
+                _ => {}
+            }
+        }
+        Self { lower, upper }
+    }
 }
 
 pub(super) enum Form<'a> {
@@ -103,6 +130,13 @@ pub(super) struct Member<'a> {
     pub(super) optional: bool,
     pub(super) nullable: bool,
     pub(super) collection: bool,
+    pub(super) local: Option<LocalValidation<'a>>,
+}
+
+pub(super) struct LocalValidation<'a> {
+    pub(super) kind: &'a str,
+    pub(super) rules: Validation<'a>,
+    pub(super) own_wire: bool,
 }
 
 pub(super) struct Operation<'a> {
@@ -342,17 +376,56 @@ impl<'a> Resolver<'a> {
 
     fn member(&self, authored: &'a Json) -> Member<'a> {
         let bounds = authored.get("multiplicity");
+        let target = text(authored, "typeRef");
+        let local = self.local_validation(authored, target);
+        let element = local.as_ref().filter(|local| local.own_wire).map_or_else(
+            || self.element(target),
+            |local| local.rules.primitive("integer").to_owned(),
+        );
         Member {
             authored,
             name: text(authored, "name"),
-            element: self.element(text(authored, "typeRef")),
+            element,
             optional: text(authored, "presence") == "optional",
             nullable: authored.get("nullable").and_then(Json::as_bool) == Some(true),
             collection: bounds
                 .and_then(|bounds| bounds.get("upper"))
                 .and_then(Json::as_i64)
                 .is_none_or(|upper| upper > 1),
+            local,
         }
+    }
+
+    fn local_validation(&self, authored: &'a Json, target: &'a str) -> Option<LocalValidation<'a>> {
+        let constraints = array(authored, "constraints");
+        if constraints.is_empty() {
+            return None;
+        }
+        let mut rules = self.validation(target, authored);
+        let kind = match self.document.resolve(target) {
+            Some(Resolved::Node(node)) => self.kind(node),
+            Some(Resolved::Native(_)) => "scalar",
+            _ => "",
+        };
+        let previous_wire = rules.wide();
+        rules.constraints.extend(constraints);
+        rules
+            .constraints
+            .sort_unstable_by_key(|constraint| text(constraint, "identity"));
+        rules.bounds =
+            (rules.scalar == Some("integer")).then(|| IntegerBounds::read(&rules.constraints));
+        let own_wire = rules.wide() != previous_wire;
+        if !own_wire {
+            rules.constraints = constraints.iter().collect();
+            rules
+                .constraints
+                .sort_unstable_by_key(|constraint| text(constraint, "identity"));
+        }
+        Some(LocalValidation {
+            kind,
+            rules,
+            own_wire,
+        })
     }
 
     fn element(&self, identity: &str) -> String {
@@ -395,33 +468,7 @@ impl<'a> Resolver<'a> {
             identity = text(node, "target");
         }
         constraints.sort_unstable_by_key(|constraint| text(constraint, "identity"));
-        let bounds = (scalar == Some("integer")).then(|| {
-            let (mut lower, mut upper) = (None::<i128>, None::<i128>);
-            for bound in &constraints {
-                let Some(value) = bound
-                    .get("operands")
-                    .and_then(|object| object.get("value"))
-                    .and_then(Json::as_str)
-                    .and_then(|text| text.parse::<i128>().ok())
-                else {
-                    continue;
-                };
-                match text(bound, "keyword") {
-                    "min" | "exclusiveMin" => {
-                        let value = value
-                            .saturating_add(i128::from(text(bound, "keyword") == "exclusiveMin"));
-                        lower = Some(lower.map_or(value, |lower| lower.max(value)));
-                    }
-                    "max" | "exclusiveMax" => {
-                        let value = value
-                            .saturating_sub(i128::from(text(bound, "keyword") == "exclusiveMax"));
-                        upper = Some(upper.map_or(value, |upper| upper.min(value)));
-                    }
-                    _ => {}
-                }
-            }
-            IntegerBounds { lower, upper }
-        });
+        let bounds = (scalar == Some("integer")).then(|| IntegerBounds::read(&constraints));
         Validation {
             scalar,
             constraints,
@@ -437,11 +484,12 @@ fn construct_key(node: &Json) -> Option<(&str, &str)> {
 }
 
 impl Validation<'_> {
+    pub(super) fn wide(&self) -> bool {
+        self.bounds.as_ref().is_some_and(IntegerBounds::wide)
+    }
+
     fn primitive(&self, scalar: &str) -> &'static str {
-        primitive(
-            scalar,
-            self.bounds.as_ref().is_some_and(IntegerBounds::wide),
-        )
+        primitive(scalar, self.wide())
     }
 }
 
