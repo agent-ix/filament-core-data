@@ -165,6 +165,7 @@ that decision requires.
 | FR-065-AC-20 | The generated package's exported name set equals the identity-derived exports plus the declared fixed API surface, and an added export outside both sets fails the export-set test. | Unit |
 | FR-065-AC-21 | The root `tsconfig.json` excludes `test/fixtures/backends/typescript`, and `tsc --noEmit -p tsconfig.json` over this repository reports no diagnostic from a file under that directory. | Static |
 | FR-065-AC-22 | Typechecking every admitted corpus model's generated package completes as one compiler-API program, and the suite records the count of packages that program covered. | Integration |
+| FR-065-AC-23 | Native TypeScript package assembly emits the seven declared paths for the existing backend model fixture. Its manifest has the published export key order and its named barrel exposes only public symbols. Compiling and running the fixture exercises a validator and its generated type constructor through the barrel. | Test |
 
 ## Dependencies
 
