@@ -35,7 +35,7 @@ pub(super) struct Unsupported<'a> {
     pub(super) feature: &'a str,
 }
 
-#[implements("FR-066-AC-33")]
+#[implements("FR-066-AC-33", "FR-066-AC-34")]
 pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     let mut body = String::new();
     let mut names = Vec::new();
