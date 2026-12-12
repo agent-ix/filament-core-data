@@ -68,7 +68,13 @@ fn assembled(name: &str) -> Value {
         "{name} lifts unblocked"
     );
     let envelope = Envelope::new(&bundle, &modules);
-    assemble(&envelope, &lowered.types, &lowered.constructs).expect("assemble")
+    assemble(
+        &envelope,
+        &lowered.types,
+        &lowered.populations,
+        &lowered.constructs,
+    )
+    .expect("assemble")
 }
 
 fn written_bytes(outcome: &LiftOutcome) -> &[u8] {

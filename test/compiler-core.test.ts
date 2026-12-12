@@ -60,10 +60,15 @@ import {
 	mintIdentity,
 	slug,
 } from "../src/compiler/frontend/typespec/identity.mjs";
-import { VOCABULARY } from "../src/compiler/frontend/typespec/lib/lib.mjs";
+import {
+	EDGE_CATEGORIES,
+	EDGE_VOCABULARY,
+	PART_OF,
+	PATTERNS,
+	VOCABULARY,
+} from "../src/compiler/frontend/typespec/lib/lib.mjs";
 import { createHost } from "../src/compiler/host.mjs";
 import { formatInspection, inspectIr } from "../src/compiler/inspect.mjs";
-import { EDGE_VOCABULARY, PART_OF } from "../src/compiler/ir/applicability.mjs";
 import { normalizeIr } from "../src/compiler/ir/normalize.mjs";
 import { readContractIr } from "../src/compiler/ir/reader.mjs";
 import { validateIrDocument } from "../src/compiler/ir/schema.mjs";
@@ -1284,17 +1289,11 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 	});
 
 	/** Traces: TC-1816; FR-094-AC-14. */
-	it("loads the compiler's edge vocabulary data file into every declared verb", () => {
-		const declared = JSON.parse(
-			readFileSync(
-				resolve(root, "src/compiler/ir/edge-vocabulary.json"),
-				"utf8",
-			),
-		) as Record<string, { category: string; inverse?: string }>;
-		expect(Object.keys(EDGE_VOCABULARY).sort()).toEqual(
-			Object.keys(declared).sort(),
-		);
-		expect(Object.keys(declared).length).toBeGreaterThan(10);
+	it("declares valid categories and inverse roles for TypeSpec relationships", () => {
+		for (const { category, inverse } of Object.values(EDGE_VOCABULARY)) {
+			expect(EDGE_CATEGORIES).toContain(category);
+			if (inverse !== undefined) expect(inverse).toMatch(PATTERNS.identifier);
+		}
 		expect(EDGE_VOCABULARY.contains).toEqual({
 			category: "structural",
 			inverse: "part_of",
@@ -1303,20 +1302,14 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 			category: "structural",
 			inverse: "contains",
 		});
-		// A verb with no declared inverse loads with `inverse` `undefined`.
-		expect(EDGE_VOCABULARY.triggers).toEqual({
-			category: "behavioral",
-			inverse: undefined,
-		});
+		expect(EDGE_VOCABULARY.triggers).toEqual({ category: "behavioral" });
+		expect(EDGE_VOCABULARY.triggers.inverse).toBeUndefined();
 		expect(Object.hasOwn(EDGE_VOCABULARY, "belongs_to")).toBe(false);
 	});
 
 	/** Traces: TC-1817; FR-094-AC-14, FR-094-CON-2. */
-	it("derives a relationship's targetEnd.role and composite from the registry, not the decorator", () => {
-		// H4 of the FCD #199/#200 review: `@relationship` no longer takes a
-		// `composite` argument at all (the assurance fixture's two
-		// applications never passed one); both fields come from
-		// `EDGE_VOCABULARY[verb]` at lowering time.
+	it("derives a relationship's targetEnd.role and composite from the registry, not the decorator", async () => {
+		// The decorator resolves the verb and lowering uses the inverse it records.
 		const artifact = (compiled.ir as never as { types: Json[] }).types.find(
 			(type) => type.identity === "ix://agent-ix/assurance/Artifact",
 		);
@@ -1324,6 +1317,7 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 		const byRole = (role: string) =>
 			relationships.find((r) => (r.sourceEnd as Json)?.role === role);
 		const containedBy = byRole("contained_by") as Json;
+		expect(containedBy.category).toBe(EDGE_VOCABULARY.contained_by.category);
 		expect((containedBy.targetEnd as Json).role).toBe(
 			EDGE_VOCABULARY.contained_by.inverse,
 		);
@@ -1331,6 +1325,7 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 			EDGE_VOCABULARY.contained_by.inverse === PART_OF,
 		);
 		const derivesFrom = byRole("derives_from") as Json;
+		expect(derivesFrom.category).toBe(EDGE_VOCABULARY.derives_from.category);
 		expect((derivesFrom.targetEnd as Json).role).toBe(
 			EDGE_VOCABULARY.derives_from.inverse,
 		);
@@ -1342,7 +1337,33 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 		for (const relationship of relationships) {
 			expect((relationship.sourceEnd as Json).role).toBeTruthy();
 		}
-	});
+
+		const lowered = await compileSource(
+			[
+				"using AgentIx.Semantic.Decorators;",
+				"namespace AgentIx.Semantic;",
+				"model Member { id: string; }",
+				'@relationship("contains", "structural", "ix://agent-ix/probe/Member", 0, 1)',
+				'@relationship("triggers", "behavioral", "ix://agent-ix/probe/Member", 0, 1)',
+				"model Owner { id: string; }",
+			].join("\n"),
+		);
+		expect(lowered.diagnostics).toEqual([]);
+		const owner = (lowered.ir as { types: Json[] }).types.find(
+			(type) => type.identity === "ix://agent-ix/probe/Owner",
+		);
+		const ownerRelationships = owner?.relationships as Json[];
+		const contains = ownerRelationships.find(
+			(relationship) => (relationship.sourceEnd as Json).role === "contains",
+		);
+		expect(contains?.composite).toBe(true);
+		expect(contains?.targetEnd).toHaveProperty("role", PART_OF);
+		const triggers = ownerRelationships.find(
+			(relationship) => (relationship.sourceEnd as Json).role === "triggers",
+		);
+		expect(triggers?.composite).toBe(false);
+		expect(triggers?.targetEnd).not.toHaveProperty("role");
+	}, 60000);
 
 	/** Traces: TC-1818; FR-094-AC-14. */
 	it("refuses a relationship verb the loaded edge vocabulary does not declare", async () => {

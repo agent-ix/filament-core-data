@@ -46,7 +46,8 @@ import {
 	nativeTypeRef,
 	slug,
 } from "./identity.mjs";
-import { applies, EDGE_VOCABULARY, PART_OF } from "../../ir/applicability.mjs";
+import { applies } from "../../ir/applicability.mjs";
+import { PART_OF } from "./lib/lib.mjs";
 import {
 	defects as decoratorDefects,
 	read as readState,
@@ -1359,27 +1360,15 @@ export function lowerProgram(options) {
 					else if (item.lower === undefined) targetMultiplicity.upper = 1;
 					targetMultiplicity.ordered = false;
 					targetMultiplicity.unique = false;
-					// H4 of the FCD #199/#200 review: the target end's `role` is
-					// the registry's declared `inverse` for this verb (absent when
-					// it declares none), and `composite` is exactly whether that
-					// `inverse` is `part_of` — never the decorator's own say, and
-					// never a second, hand-typed copy of the vocabulary. `verb`
-					// passed the registry-membership check in `lib/lib.mjs`, so
-					// `EDGE_VOCABULARY[item.verb]` is always defined here.
-					const registryEntry = EDGE_VOCABULARY[item.verb];
-					const inverse = registryEntry.inverse;
+					// The decorator records the edge type's category and inverse.
+					const { category, inverse } = item;
 					return {
 						identity: mintIdentity(packageIdentity, "relationship", [
 							declaration.name,
 							item.verb,
 							targetName,
 						]),
-						// M5 of the FCD #199/#200 round-3 review: `category` is
-						// taken from the registry, not from the decorator's own
-						// argument, which `lib/lib.mjs` has already checked agrees
-						// with the registry (or refused `EDGE_CATEGORY_MISMATCH`) —
-						// this is the registry's data, read from the registry.
-						category: registryEntry.category,
+						category,
 						composite: inverse === PART_OF,
 						direction: "source-to-target",
 						sourceEnd: {

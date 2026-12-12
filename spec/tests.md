@@ -377,7 +377,7 @@ active test cases for those criteria.
 | TC-365 | `RecordString` is localised and carries `additionalProperties` | Unit | P0 | FR-043-AC-4, FR-043-CON-2 |
 | TC-366 | The adapter is pure and leaves its input document unmutated | Property | P0 | FR-043-AC-5 |
 | TC-369 | No module under `src/compiler/` spawns a process | Static | P0 | FR-043-AC-8, FR-043-CON-3 |
-| TC-370 | `spike:typespec:check` exits zero on a host meeting the issue #42 floor | Integration | P0 | FR-044-AC-1 |
+| TC-370 | `spike:typespec:check` matches the retained evidence with the documented locked dependencies | Integration | P0 | FR-044-AC-1 |
 | TC-371 | The committed `evidence/custom.json` differs from the frozen issue #4 record in `command` alone | Static | P0 | FR-044-AC-2, FR-044-CON-1 |
 | TC-372 | The runner seeds the committed `Cargo.lock` before its generate-lockfile branch | Static | P0 | FR-044-AC-3, FR-044-CON-2 |
 | TC-373 | Seeding leaves the lockfile identical after `cargo check --offline --locked` | Integration | P0 | FR-044-AC-3 |
@@ -1327,7 +1327,7 @@ active test cases for those criteria.
 | TC-1813 | A `min` constraint inline on a field's own `constraints` array, naming a `String`-valued field as `appliesTo`, is refused `CONSTRAINT_NOT_APPLICABLE` by the Rust reader, the same as a type-level constraint | Unit | P1 | FR-093-AC-6, FR-093-CON-4 |
 | TC-1814 | The same inline field constraint is refused `CONSTRAINT_NOT_APPLICABLE` by the Python reader | Unit | P1 | FR-093-AC-6, FR-093-CON-4 |
 | TC-1815 | The same inline field constraint is refused `CONSTRAINT_NOT_APPLICABLE` by the v1-1 TS reader | Unit | P1 | FR-093-AC-6, FR-093-CON-4 |
-| TC-1816 | The TypeSpec frontend's edge vocabulary loads every verb of `src/compiler/ir/edge-vocabulary.json`, including a verb with no declared `inverse` and the absence of an undeclared verb | Unit | P1 | FR-094-AC-14 |
+| TC-1816 | The TypeSpec decorator library declares valid edge categories and inverse roles, including an entry with no inverse and the absence of an undeclared verb | Unit | P1 | FR-094-AC-14 |
 | TC-1817 | A relationship's `targetEnd.role` and `composite` derive from the loaded edge vocabulary's `inverse` for the verb, not from a decorator argument | Unit | P1 | FR-094-AC-14, FR-094-CON-2 |
 | TC-1818 | A `@relationship` verb the loaded edge vocabulary does not declare is refused `UNKNOWN_EDGE_VERB` | Unit | P1 | FR-094-AC-4 |
 | TC-1820 | The reader reads, clones, compares, writes, formats and drops a million levels and refuses at a configured limit with a typed error | Unit | P1 | FR-059-AC-17, FR-059-AC-18 |
@@ -2016,7 +2016,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | EC-068 | The Python adapter's forbidden-key list is narrowed to make a schema pass | FR-043 | TC-362, TC-363 | Caller-controlled Python reaches the generated models |
 | EC-044 | The host's ICU data orders type ids differently from the minting host | NFR-017, FR-041 | TC-342, TC-385 | Every downstream golden and the retained bytes flip on a different host |
 | EC-045 | The compiler is invoked from a directory other than the repository root | NFR-017, FR-041 | TC-341, TC-386 | Absolute host paths are written into the IR with every gate green |
-| EC-046 | The retained evidence records the minting host's own tool versions | NFR-017, FR-044 | TC-370, TC-389 | The gate can only ever pass on one workstation (issue #42) |
+| EC-046 | A replay host differs from the minting workstation while using the locked dependencies | NFR-017, FR-044 | TC-370, TC-389 | Replay compares regenerated evidence without comparing the host-version inventory retired after issue #42 |
 | EC-047 | A base-model chain in the IR forms a cycle | FR-042 | TC-354 | The backend recurses until the stack is exhausted |
 | EC-049 | Exactly one frontend is implemented, so cross-dialect agreement cannot be observed | FR-045 | TC-402, TC-601 | Single-dialect runs are reported as cross-frontend equivalence they never demonstrated |
 | EC-050 | A package declares one type and no imports | FR-046 | TC-614 | The resolver's empty-graph path is never exercised |
@@ -2088,3 +2088,4 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1909 | Only the `filament.meaning.model.value-type/v1` construct may add optional `target`; a record value type with `target` is refused while aliases and target-free value types retain their existing admission, in the Rust reader, the Node reader and the published schema | Unit | P0 | FR-142-AC-17 |
 | TC-1910 | The readers and published schema carry bounded and unbounded Rational value types, defer Filament's bound interpretation, and refuse out-of-scope Rational members and invalid constraint envelopes. | Unit | P0 | FR-142-AC-18 |
 | TC-1911 | The public lift preserves authored Boolean and Integer targets and exact Int bounds in a module construct, and refuses missing, duplicate, invalid and unsupported bindings. | Integration | P0 | FR-143-AC-13 |
+| TC-1912 | The public lift emits one population per authored artifact with its single extent, resolved members and module-declared kind, and refuses unresolved or duplicate member references. | Integration | P0 | FR-143-AC-14 |

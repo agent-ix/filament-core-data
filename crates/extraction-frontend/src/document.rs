@@ -12,11 +12,13 @@ use quire_rs::semantic::Multiplicity;
 use serde_json::{Map, Value};
 
 use agent_ix_semantic_ir::json::to_canonical_string;
+use ix_trace_rs::implements;
 
 use crate::bundle::Construct;
 use crate::canonical::sort_node_lists;
 use crate::envelope::Envelope;
 use crate::lower::TypeDefinition;
+use crate::population::Population;
 
 /// Quire 0.47.1 carries `ordered` and `unique` as concrete booleans. The
 /// frontend retains this normalization seam so all callers use the engine's
@@ -28,17 +30,19 @@ pub(crate) fn normalized_multiplicity(multiplicity: Multiplicity) -> Multiplicit
 /// The one `contractVersion` this frontend emits.
 pub const CONTRACT_VERSION: &str = "2.0.0";
 
-/// `{contractVersion, source, package, types, occurrences, extensions,
-/// constructs}` over `envelope`, `types` and the construct kinds they use,
-/// every node list sorted by identity and `constructs` in the given order.
+/// The IR document over `envelope`, the type and population nodes, and the
+/// construct kinds they use. Node lists are sorted by identity and
+/// `constructs` retains the given order.
 ///
 /// # Errors
 ///
 /// A construct declaration whose reader rendering is not JSON `serde_json`
 /// reads back.
+#[implements("FR-143-AC-14")]
 pub fn assemble(
     envelope: &Envelope,
     types: &[TypeDefinition],
+    populations: &[Population],
     constructs: &[Construct],
 ) -> Result<Value, serde_json::Error> {
     let mut members = Map::new();
@@ -54,6 +58,12 @@ pub fn assemble(
     members.insert("package".to_string(), to_value(&envelope.package));
     let types_value = Value::Array(types.iter().map(to_value).collect());
     members.insert("types".to_string(), types_value);
+    if !populations.is_empty() {
+        members.insert(
+            "populations".to_string(),
+            Value::Array(populations.iter().map(to_value).collect()),
+        );
+    }
     members.insert(
         "occurrences".to_string(),
         Value::Array(envelope.occurrences.clone()),

@@ -21,6 +21,7 @@
 
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::normalize::normalized;
+use ix_trace_rs::implements;
 use serde_json::Value;
 
 /// The member of the input bundle the reader decides.
@@ -65,7 +66,9 @@ fn sort_field(field: &mut Value) {
 /// form"): `types`; within each type `variants`, `constraints`,
 /// `relationships`, `operations`, `clauses` and `extensions`; within each
 /// field its `extensions` (the `fields` array itself keeps its order); within each operation each
-/// parameter's `extensions` (the `params` array itself keeps its order); `occurrences`; and the top-level `extensions`.
+/// parameter's `extensions` (the `params` array itself keeps its order);
+/// `populations`, `occurrences`, and the top-level `extensions`.
+#[implements("FR-143-AC-14")]
 pub fn sort_node_lists(document: &mut Value) {
     if let Some(types) = document.get_mut("types") {
         if let Some(definitions) = types.as_array_mut() {
@@ -94,7 +97,7 @@ pub fn sort_node_lists(document: &mut Value) {
         }
         sort_by_identity(types);
     }
-    for list in ["occurrences", "extensions"] {
+    for list in ["populations", "occurrences", "extensions"] {
         if let Some(items) = document.get_mut(list) {
             sort_by_identity(items);
         }

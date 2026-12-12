@@ -128,7 +128,13 @@ fn locus(lift: &Lift, path: &str, line: usize, column: usize) -> Value {
 /// A full IR document over the lift's types, with the lift's envelope.
 fn ir_document(lift: &Lift) -> Value {
     let envelope = Envelope::new(&lift.bundle, &[]);
-    let doc = assemble(&envelope, &lift.lowered.types, &lift.lowered.constructs).expect("assemble");
+    let doc = assemble(
+        &envelope,
+        &lift.lowered.types,
+        &lift.lowered.populations,
+        &lift.lowered.constructs,
+    )
+    .expect("assemble");
     json!({ "ir": doc })
 }
 

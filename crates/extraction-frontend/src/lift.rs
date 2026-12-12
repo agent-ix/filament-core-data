@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use agent_ix_semantic_ir::ResultState;
+use ix_trace_rs::implements;
 use serde_json::Value;
 
 use crate::bundle::{parsed_manifest, Bundle, Refusal};
@@ -98,6 +99,7 @@ fn manifests(bundle: &Bundle, module_roots: &[&Path]) -> Result<Vec<ModuleManife
 }
 
 /// Lift `request` (FR-097, FR-099).
+#[implements("FR-143-AC-14")]
 pub fn lift(request: &LiftRequest) -> LiftOutcome {
     let module_roots: Vec<&Path> = request.module_roots.iter().map(PathBuf::as_path).collect();
     let paths = request.paths();
@@ -138,7 +140,12 @@ pub fn lift(request: &LiftRequest) -> LiftOutcome {
     let mut diagnostics = extractions.diagnostics;
     diagnostics.extend(lowered.diagnostics);
     let envelope = Envelope::new(&bundle, &modules);
-    let document = match assemble(&envelope, &lowered.types, &lowered.constructs) {
+    let document = match assemble(
+        &envelope,
+        &lowered.types,
+        &lowered.populations,
+        &lowered.constructs,
+    ) {
         Ok(document) => document,
         Err(error) => {
             return LiftOutcome::Refused(Refusal::new(Diagnostic::frontend(

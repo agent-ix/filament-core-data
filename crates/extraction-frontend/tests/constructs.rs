@@ -1449,6 +1449,348 @@ fn lower_edited(relative: &str, edit: impl Fn(&str) -> String) -> Lowered {
     lower(&root)
 }
 
+fn population_request(directory: &Path, with_construct: bool) -> LiftRequest {
+    let module = directory.join("fixture-domain");
+    copy_tree(&business_module(), &module);
+    let manifest = module.join("manifest.yaml");
+    let original = fs::read_to_string(&manifest).expect("manifest");
+    let mut text = original.replacen(
+        "        members:\n          from: table_row\n          under_section: Members\n          required: true\n          assert:\n            columns: [Type]",
+        "        population:\n          from: table_row\n          under_section: Members\n          required: true\n          assert:\n            columns: [Type]",
+        1,
+    );
+    assert_ne!(
+        text, original,
+        "fixture declares the old population locator"
+    );
+    if with_construct {
+        text = text.replacen(
+            "- name: population\n",
+            "- name: population\n  construct:\n    identity: none\n    shape: namespace\n    meaning: filament.meaning.model.population/v1\n    members: {}\n",
+            1,
+        );
+    }
+    fs::write(manifest, text).expect("scratch manifest");
+    let root = directory.join("business");
+    copy_tree(&fixture("business"), &root);
+    LiftRequest {
+        bundle_root: root,
+        module_roots: vec![module, edge_vocabulary()],
+        out: directory.join("semantic-ir.json"),
+        diagnostics: None,
+    }
+}
+
+fn write_population(root: &Path, id: &str, name: &str, extent: &str, members: &[&str]) {
+    use std::fmt::Write;
+
+    let mut text = format!(
+        "---\nid: {id}\ntitle: {name}\nobject: population\ntype: population\nname: {name}\nextent: {extent}\n---\n\n# {name}\n\n## Members\n\n| Type |\n|------|\n"
+    );
+    for member in members {
+        writeln!(text, "| {member} |").expect("append population row");
+    }
+    let path = root.join(format!("spec/functional/{id}.md"));
+    fs::write(path, text).expect("write population");
+}
+
+#[trace("TC-1912", "FR-143-AC-14")]
+#[test]
+fn tc_1912_lift_preserves_each_population_and_its_single_extent() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let request = population_request(directory.path(), true);
+    write_population(
+        &request.bundle_root,
+        "PO_002",
+        "ClosedOrders",
+        "closed",
+        &["OrderLine"],
+    );
+    write_population(
+        &request.bundle_root,
+        "PO_001",
+        "OpenOrders",
+        "open",
+        &["OrderLine", "Order"],
+    );
+    let result = lift(&request);
+    let LiftOutcome::Written {
+        document,
+        diagnostics,
+        result_state,
+    } = result
+    else {
+        panic!("populations must lift: {result:?}");
+    };
+    assert_eq!(result_state, ResultState::Success, "{diagnostics:?}");
+    let document: Value = serde_json::from_slice(&document).expect("written IR");
+    let kind = json!({ "module": BUSINESS, "name": "population" });
+    let populations = document["populations"]
+        .as_array()
+        .expect("document populations");
+    assert_eq!(populations.len(), 2);
+    for (node, id, name, extent, members) in [
+        (
+            &populations[0],
+            "PO_001",
+            "OpenOrders",
+            "open",
+            &["FR-001", "VO_001"][..],
+        ),
+        (
+            &populations[1],
+            "PO_002",
+            "ClosedOrders",
+            "closed",
+            &["VO_001"][..],
+        ),
+    ] {
+        assert_eq!(node["identity"], type_ref(id));
+        assert_eq!(node["displayName"], name);
+        assert_eq!(node["kind"], kind);
+        assert_eq!(node["extent"], extent);
+        assert_eq!(
+            node["members"],
+            json!(members.iter().map(|id| type_ref(id)).collect::<Vec<_>>())
+        );
+        assert_eq!(
+            node["origin"]["source"]["path"],
+            format!("spec/functional/{id}.md")
+        );
+        assert_eq!(node["origin"]["source"]["startLine"], 7);
+    }
+    let population_kinds: Vec<_> = document["constructs"]
+        .as_array()
+        .expect("construct declarations")
+        .iter()
+        .filter(|entry| entry["kind"] == kind)
+        .collect();
+    assert_eq!(population_kinds.len(), 1);
+    assert_eq!(
+        population_kinds[0]["construct"]["meaning"],
+        "filament.meaning.model.population/v1"
+    );
+    assert!(document["types"]
+        .as_array()
+        .expect("types")
+        .iter()
+        .all(|node| node["kind"] != kind));
+}
+
+#[trace("TC-1912", "FR-143-AC-14")]
+#[test]
+fn tc_1912_lift_refuses_unresolved_native_and_repeated_population_members() {
+    for (members, line) in [
+        (&["MissingType"][..], 16),
+        (&["Integer"][..], 16),
+        (&["Order", "FR-001"][..], 17),
+    ] {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let request = population_request(directory.path(), true);
+        write_population(
+            &request.bundle_root,
+            "PO_001",
+            "OpenOrders",
+            "open",
+            members,
+        );
+        let result = lift(&request);
+        let LiftOutcome::Blocked { diagnostics } = result else {
+            panic!("population members {members:?} must block: {result:?}");
+        };
+        assert!(
+            diagnostics.iter().any(|diagnostic| {
+                diagnostic.blocking
+                    && diagnostic.locus.as_ref().is_some_and(|locus| {
+                        locus.path == "spec/functional/PO_001.md" && locus.start_line == line
+                    })
+            }),
+            "{members:?}: {diagnostics:?}"
+        );
+        assert!(!request.out.exists());
+    }
+}
+
+#[trace("TC-1912", "FR-143-AC-14")]
+#[test]
+fn tc_1912_lift_refuses_a_population_member_removed_by_construct_rules() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let request = population_request(directory.path(), true);
+    let order = request.bundle_root.join("spec/functional/FR-001-order.md");
+    let original = fs::read_to_string(&order).expect("Order artifact");
+    let edited = original.replace("  - target: NE_001\n    type: contains\n", "");
+    assert_ne!(
+        edited, original,
+        "remove Shipment's only owner relationship"
+    );
+    fs::write(order, edited).expect("remove owner relationship");
+    write_population(
+        &request.bundle_root,
+        "PO_001",
+        "OpenOrders",
+        "open",
+        &["Shipment"],
+    );
+
+    let result = lift(&request);
+    let LiftOutcome::Blocked { diagnostics } = result else {
+        panic!("an unlowered member must block its population: {result:?}");
+    };
+    assert!(
+        diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == WireCode::Registry(Code::ArtifactNotLowered)
+                && diagnostic.message.contains("population member")
+                && diagnostic.locus.as_ref().is_some_and(|locus| {
+                    locus.path == "spec/functional/PO_001.md" && locus.start_line == 16
+                })
+        }),
+        "{diagnostics:?}"
+    );
+    assert!(!request.out.exists());
+}
+
+#[trace("TC-1912", "FR-143-AC-14")]
+#[test]
+fn tc_1912_lift_refuses_unfulfilled_population_construct_obligations() {
+    let population = "    meaning: filament.meaning.model.population/v1\n    members: {}\n";
+    for (declaration, required) in [
+        (
+            "    members: {clauses: required}\n    rules: [min_clauses]\n",
+            "min_clauses",
+        ),
+        ("    members: {fields: required}\n", "fields"),
+    ] {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let request = population_request(directory.path(), true);
+        let manifest = request.module_roots[0].join("manifest.yaml");
+        let text = fs::read_to_string(&manifest).expect("population manifest");
+        let amended = text.replace(
+            population,
+            &format!("    meaning: filament.meaning.model.population/v1\n{declaration}"),
+        );
+        assert_ne!(amended, text, "add a population construct obligation");
+        fs::write(manifest, amended).expect("write amended manifest");
+        write_population(
+            &request.bundle_root,
+            "PO_001",
+            "OpenOrders",
+            "open",
+            &["Order"],
+        );
+
+        let result = lift(&request);
+        let LiftOutcome::Blocked { diagnostics } = result else {
+            panic!(
+                "population obligation {required} must block: {:?}",
+                result.diagnostics()
+            );
+        };
+        let blocking: Vec<_> = diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.blocking)
+            .collect();
+        let [diagnostic] = blocking.as_slice() else {
+            panic!("expected one {required} diagnostic: {diagnostics:?}");
+        };
+        assert_eq!(
+            diagnostic.code,
+            WireCode::Registry(Code::ArtifactNotLowered)
+        );
+        assert!(diagnostic.message.contains(required), "{diagnostic:?}");
+        assert_eq!(
+            diagnostic.locus.as_ref().expect("artifact locus").path,
+            "spec/functional/PO_001.md"
+        );
+        assert!(!request.out.exists());
+    }
+}
+
+#[trace("TC-1912", "FR-143-AC-14", "FR-095-AC-14")]
+#[test]
+fn tc_1912_lift_orders_colliding_population_and_alias_loci_by_source() {
+    const ALIAS_PATH: &str = "spec/functional/FR-001-order.md";
+    for (path, population_first) in [
+        ("spec/functional/AA-earlier-population.md", true),
+        ("spec/functional/ZZ-later-population.md", false),
+    ] {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let request = population_request(directory.path(), true);
+        write_population(
+            &request.bundle_root,
+            "FR-001Total",
+            "OpenOrders",
+            "open",
+            &["Order"],
+        );
+        fs::rename(
+            request.bundle_root.join("spec/functional/FR-001Total.md"),
+            request.bundle_root.join(path),
+        )
+        .expect("set population source order");
+        let order = request.bundle_root.join(ALIAS_PATH);
+        let original = fs::read_to_string(&order).expect("Order artifact");
+        let constrained = original.replace(
+            "| total | Decimal(10,2) [USD] | 1 | |",
+            "| total | Decimal(10,2) [USD] | 1 | min: 0 |",
+        );
+        assert_ne!(
+            constrained, original,
+            "give total an alias-producing constraint"
+        );
+        fs::write(order, &constrained).expect("write constrained Order");
+        let alias_line = constrained
+            .lines()
+            .position(|line| line.starts_with("| total |"))
+            .expect("constrained Decimal field")
+            + 1;
+
+        let result = lift(&request);
+        let LiftOutcome::Blocked { diagnostics } = result else {
+            panic!(
+                "population and alias share an identity: {:?}",
+                result.diagnostics()
+            );
+        };
+        let blocking: Vec<_> = diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.blocking)
+            .collect();
+        let [diagnostic] = blocking.as_slice() else {
+            panic!("expected one identity collision: {diagnostics:?}");
+        };
+        assert_eq!(diagnostic.code, WireCode::Registry(Code::DuplicateIdentity));
+        assert!(diagnostic.message.contains(&type_ref("FR-001Total")));
+        let [related] = diagnostic.related.as_slice() else {
+            panic!("expected one related locus: {diagnostic:?}");
+        };
+        let primary = diagnostic.locus.as_ref().expect("primary collision locus");
+        let population = (path, 7, 1);
+        let alias = (ALIAS_PATH, alias_line, 3);
+        let (earlier, later) = if population_first {
+            (population, alias)
+        } else {
+            (alias, population)
+        };
+        assert_eq!(
+            (
+                primary.path.as_str(),
+                primary.start_line,
+                primary.start_column
+            ),
+            later
+        );
+        assert_eq!(
+            (
+                related.path.as_str(),
+                related.start_line,
+                related.start_column
+            ),
+            earlier
+        );
+        assert!(!request.out.exists());
+    }
+}
+
 /// The business fixture lowered after `mutate` edits the engine's records:
 /// the seam for a record the frontend re-checks but no authored text reaches,
 /// because the engine refuses that text first.
@@ -1922,32 +2264,19 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
         assert_refused(&lower_edited(relative, edit), id, rule);
     }
 
-    // A population artifact: its `Members` table has no construct member.
-    // The engine reads a model table only under the locator key that names
-    // it (quire-rs#449), and the fixture manifest still declares the
-    // population table under `members`, so the key is renamed for
-    // this case (the domain module).
+    // The module without a population construct cannot lower this table.
     let dir = tempfile::tempdir().expect("tempdir");
-    let module = dir.path().join("fixture-domain");
-    copy_tree(&business_module(), &module);
-    let manifest = module.join("manifest.yaml");
-    let text = fs::read_to_string(&manifest).expect("manifest");
-    let keyed = text.replacen(
-        "        members:\n          from: table_row\n          under_section: Members\n          required: true\n          assert:\n            columns: [Type]",
-        "        population:\n          from: table_row\n          under_section: Members\n          required: true\n          assert:\n            columns: [Type]",
-        1,
+    let request = population_request(dir.path(), false);
+    write_population(
+        &request.bundle_root,
+        "PO_001",
+        "OpenOrders",
+        "open",
+        &["Order"],
     );
-    assert_ne!(keyed, text, "the population table is keyed `members`");
-    fs::write(&manifest, keyed).expect("write manifest");
-    let root = dir.path().join("business");
-    copy_tree(&fixture("business"), &root);
-    fs::write(
-        root.join("spec/functional/PO-001-open-orders.md"),
-        "---\nid: PO-001\ntitle: Open Orders\nobject: population\ntype: population\nname: OpenOrders\nextent: open\n---\n\n# PO-001: Open Orders\n\n## Description\n\nThe open orders.\n\n## Members\n\n| Type |\n|------|\n| Order |\n",
-    )
-    .expect("write");
-    let bundle = Bundle::load(&root, &[module.as_path(), edge_vocabulary().as_path()])
-        .unwrap_or_else(|r| panic!("refused: {r}"));
+    let modules: Vec<_> = request.module_roots.iter().map(PathBuf::as_path).collect();
+    let bundle =
+        Bundle::load(&request.bundle_root, &modules).unwrap_or_else(|r| panic!("refused: {r}"));
     let extractions = extract(&bundle);
     let resolutions = resolve(&bundle, &extractions);
     let population = lower_bundle(
@@ -1958,9 +2287,10 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
     );
     assert_refused(
         &population,
-        "PO-001",
+        "PO_001",
         "it declares a population `Members` table, which no member of the construct lowers",
     );
+    assert!(population.populations.is_empty());
 
     // The engine refuses an unknown trigger or a dangling guard itself
     // (quire-rs FR-075), so the frontend's own checks are reached by a record
