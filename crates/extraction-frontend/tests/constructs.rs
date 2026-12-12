@@ -1884,11 +1884,11 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
             Box::new(|t| {
                 t.replace(
                     "| Field | Type | Multiplicity | Constraints |\n|-------|------|--------------|-------------|",
-                    "| Field | Type | Multiplicity | Constraints | Presence |\n|---|---|---|---|---|",
+                    "| Field | Type | Multiplicity | Constraints | Presence | Subsets |\n|---|---|---|---|---|---|",
                 )
                 .replace(
                     "| sku | String | 1 | pattern: /^[A-Z0-9-]+$/ |",
-                    "| sku | String | 1 | pattern: /^[A-Z0-9-]+$/ | required |",
+                    "| sku | String | 1 | pattern: /^[A-Z0-9-]+$/ | required | quantity |",
                 )
             }),
             "it declares Presence, Subsets or Redefines cells, which no member of the construct lowers",

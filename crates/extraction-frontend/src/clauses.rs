@@ -274,7 +274,9 @@ fn lower_params(
                 continue;
             }
         };
-        out.push(lower_field(param, resolved, identity, locus, ctx, sink)?);
+        out.push(lower_field(
+            param, None, resolved, identity, locus, ctx, sink,
+        )?);
     }
     Ok(out)
 }
