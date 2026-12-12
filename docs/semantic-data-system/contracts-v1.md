@@ -629,7 +629,9 @@ reference expansion: it keeps the state of every walk on the heap, so a
 nesting, an alias chain, a composite or package cycle or a supertype hierarchy
 of any depth is read, walked and reported, and a cycle is reported whatever its
 length. A consumer that wants a depth report configures a limit and receives
-`DEPTH_LIMIT_EXCEEDED` at the node that exceeds it. The Node reader and the
+`DEPTH_LIMIT_EXCEEDED` at the node that exceeds it. When configured, graph walks
+have declared finite limits and terminate with source-located diagnostics.
+The Node reader and the
 oracle keep FR-068's declared depth bound (256 for `admitIr`, 128 for the
 reader's `maxDepth`), so for them a ring or chain longer than the bound reports
 `DEPTH_LIMIT_EXCEEDED` where the Rust reader reports the cycle.
