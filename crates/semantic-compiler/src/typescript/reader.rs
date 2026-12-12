@@ -17,6 +17,7 @@ use jsonschema::{error::ValidationErrorKind, ValidationError, Validator};
 use crate::{array, embedded_schema};
 
 mod local;
+mod package;
 
 const BUNDLE: &str = include_str!("../../../../conformance/schema/input-bundle.schema.json");
 const GRAPH: &str = include_str!("../../../../conformance/schema/package-graph.schema.json");
@@ -56,7 +57,14 @@ pub(super) enum MemberAdmission {
         diagnostics: Vec<Located>,
         blocked: bool,
         omitted: usize,
+        suppressions: Vec<Suppression>,
     },
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(super) struct Suppression {
+    pub(super) rule: &'static str,
+    pub(super) missing: String,
 }
 
 #[implements("FR-068-AC-14", "FR-068-AC-29")]
@@ -76,6 +84,7 @@ pub(super) fn check_document_members(
                 "the value is not a conformance input bundle",
             )],
             limits,
+            Vec::new(),
         ));
     };
     if let Some(resource) = budget(ir, limits) {
@@ -83,7 +92,7 @@ pub(super) fn check_document_members(
     }
     let structural = schema(bundle)?;
     if !structural.is_empty() {
-        return Ok(finish(structural, limits));
+        return Ok(finish(structural, limits, Vec::new()));
     }
     let mut diagnostics = local::checks(bundle, ir, limits);
     for (definition_at, definition) in array(ir, "types").iter().enumerate() {
@@ -112,7 +121,8 @@ pub(super) fn check_document_members(
             }
         }
     }
-    Ok(finish(diagnostics, limits))
+    let suppressions = package::checks(bundle, ir, &mut diagnostics);
+    Ok(finish(diagnostics, limits, suppressions))
 }
 
 fn budget(ir: &Json, limits: &Limits) -> Option<ResourceStop> {
@@ -271,7 +281,11 @@ fn finding_from(
     }
 }
 
-fn finish(mut diagnostics: Vec<Located>, limits: &Limits) -> MemberAdmission {
+fn finish(
+    mut diagnostics: Vec<Located>,
+    limits: &Limits,
+    suppressions: Vec<Suppression>,
+) -> MemberAdmission {
     diagnostics.sort_by(|left, right| {
         left.pointer
             .encode_utf16()
@@ -286,6 +300,7 @@ fn finish(mut diagnostics: Vec<Located>, limits: &Limits) -> MemberAdmission {
         diagnostics,
         blocked,
         omitted,
+        suppressions,
     }
 }
 
@@ -305,7 +320,7 @@ mod tests {
         let valid =
             check_document_members(&base, &Limits::default()).expect("published bundle schema");
         assert!(
-            matches!(valid, MemberAdmission::Checked { diagnostics, blocked: false, omitted: 0 } if diagnostics.is_empty())
+            matches!(valid, MemberAdmission::Checked { diagnostics, blocked: false, omitted: 0, .. } if diagnostics.is_empty())
         );
         for (source, end) in [
             (
@@ -326,6 +341,7 @@ mod tests {
                 diagnostics,
                 blocked: true,
                 omitted: 0,
+                ..
             } = answer
             else {
                 panic!("{answer:?}");
@@ -393,6 +409,7 @@ mod tests {
                 diagnostics,
                 blocked: true,
                 omitted: 0,
+                ..
             } = result
             else {
                 panic!("{result:?}");
@@ -437,6 +454,7 @@ mod tests {
             diagnostics,
             blocked: true,
             omitted: 0,
+            ..
         } = outcome
         else {
             panic!("{outcome:?}");
@@ -475,7 +493,110 @@ mod tests {
         )
         .unwrap();
         assert!(
-            matches!(outcome, MemberAdmission::Checked { diagnostics, blocked: true, omitted: 1 } if diagnostics.is_empty())
+            matches!(outcome, MemberAdmission::Checked { diagnostics, blocked: true, omitted: 1, .. } if diagnostics.is_empty())
+        );
+    }
+
+    #[test]
+    #[trace("FR-068-AC-31")]
+    fn independent_constraint_and_package_rules_match_published_decisions() {
+        let core = parse(CORE).expect("published base");
+        let packaged = parse(include_str!(
+            "../../../../conformance/bases/package-2-0.json"
+        ))
+        .expect("published package base");
+        let cases = [
+            (
+                &core,
+                include_str!("../../../../conformance/cases/constraint/CONS-002.json"),
+                "CONSTRAINT_NOT_APPLICABLE",
+                "/ir/types/0/constraints/0",
+            ),
+            (
+                &core,
+                include_str!("../../../../conformance/cases/constraint/CONS-006.json"),
+                "INVALID_OPERAND",
+                "/ir/types/1/constraints/0/operands/value",
+            ),
+            (
+                &core,
+                include_str!("../../../../conformance/cases/constraint/CONS-007.json"),
+                "INVALID_PATTERN",
+                "/ir/types/0/constraints/1/operands/regex",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-002.json"),
+                "UNRESOLVED_IMPORT",
+                "/manifest/imports/0/packageIdentity",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-005.json"),
+                "PACKAGE_CYCLE",
+                "/packageGraph/packages/1/imports",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-007.json"),
+                "UNKNOWN_MAPPING_TARGET",
+                "/mappings/0/sourceType",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-008.json"),
+                "UNDECLARED_LOSS",
+                "/ir/types/8/identity",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/extension/EXT-002.json"),
+                "UNKNOWN_REQUIRED_EXTENSION",
+                "/ir/extensions/1/identity",
+            ),
+        ];
+        for (base, case, code, pointer) in cases {
+            let case = parse(case).expect("published case");
+            let bundle = apply(base, case.get("ops").unwrap().as_array().unwrap())
+                .expect("materialized case");
+            let outcome = check_document_members(&bundle, &Limits::default()).unwrap();
+            let MemberAdmission::Checked {
+                diagnostics,
+                blocked: true,
+                ..
+            } = outcome
+            else {
+                panic!("{outcome:?}");
+            };
+            let [finding] = diagnostics.as_slice() else {
+                panic!("{diagnostics:?}");
+            };
+            assert_eq!(finding.code, format!("agent-ix.semantic-ir.{code}"));
+            assert_eq!(finding.pointer, pointer);
+        }
+        let outcome = check_document_members(&core, &Limits::default()).unwrap();
+        let MemberAdmission::Checked {
+            diagnostics,
+            suppressions,
+            ..
+        } = outcome
+        else {
+            panic!("{outcome:?}");
+        };
+        assert!(diagnostics.is_empty());
+        let suppressed: Vec<_> = suppressions
+            .iter()
+            .map(|suppression| (suppression.rule, suppression.missing.as_str()))
+            .collect();
+        assert_eq!(
+            suppressed,
+            [
+                ("unresolved-import", "manifest"),
+                ("package-cycle", "packageGraph"),
+                ("unknown-mapping-target", "mappings"),
+                ("undeclared-loss", "manifest"),
+                ("unknown-required-extension", "consumerPolicy")
+            ]
         );
     }
 }

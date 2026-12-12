@@ -24,6 +24,8 @@ const UNRESOLVED_RELATIONSHIP_TARGET: &str = "agent-ix.semantic-ir.UNRESOLVED_RE
 const INVALID_RELATIONSHIP_SOURCE: &str = "agent-ix.semantic-ir.INVALID_RELATIONSHIP_SOURCE";
 const COMPOSITE_CYCLE: &str = "agent-ix.semantic-ir.COMPOSITE_CYCLE";
 
+mod operands;
+
 #[derive(Clone, Copy)]
 enum Subject<'a> {
     Defined(&'a Json),
@@ -56,11 +58,7 @@ impl<'a> Symbols<'a> {
         let mut exported = HashSet::new();
         if let Some(graph) = bundle.get("packageGraph") {
             for entry in array(graph, "packages") {
-                exported.extend(
-                    array(entry, "exports")
-                        .iter()
-                        .filter_map(|export| text(export, "typeIdentity")),
-                );
+                exported.extend(array(entry, "exports").iter().filter_map(Json::as_str));
             }
         }
         Self {
@@ -350,7 +348,30 @@ impl<'a> Check<'a> {
 
     fn constraints(&mut self, node: &'a Json, at: &str) {
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
-            self.claim(constraint, &index(&child(at, "constraints"), position));
+            let site = index(&child(at, "constraints"), position);
+            self.claim(constraint, &site);
+            let Some(identity) = text(constraint, "appliesTo") else {
+                continue;
+            };
+            let (subject, hops) = self.symbols.resolve(identity);
+            let (kind, scalar) = if hops > self.limits.max_alias_depth {
+                (None, None)
+            } else {
+                match subject {
+                    Subject::Native(scalar) => (Some("scalar"), Some(scalar)),
+                    Subject::Defined(definition) => {
+                        (text(definition, "kind"), text(definition, "scalar"))
+                    }
+                    _ => (None, None),
+                }
+            };
+            if let Some(defect) = operands::check(constraint, kind, scalar) {
+                let pointer = defect.member.map_or_else(
+                    || site.clone(),
+                    |member| child(&child(&site, "operands"), member),
+                );
+                self.emit(defect.code, pointer, defect.message);
+            }
         }
     }
 
