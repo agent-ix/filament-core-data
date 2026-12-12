@@ -1,5 +1,6 @@
 //! Backend-specific mapping for the Rust/Serde target.
 
+pub mod constraints;
 pub mod envelope;
 pub mod graph;
 pub mod identity;
