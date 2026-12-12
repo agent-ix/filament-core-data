@@ -96,7 +96,7 @@ impl<'a> Lowerer<'a> {
         clauses
     }
 
-    #[implements("FR-053-AC-12", "FR-094-AC-16")]
+    #[implements("FR-053-AC-12", "FR-094-AC-16", "FR-094-AC-20")]
     pub(super) fn relationships(
         &mut self,
         owner: &Node,
@@ -118,7 +118,7 @@ impl<'a> Lowerer<'a> {
             ) else {
                 continue;
             };
-            let Some((declared_category, inverse)) = edge_type(verb) else {
+            let Some((declared_category, inverse, composite)) = edge_type(verb) else {
                 self.refuse(
                     Some(span),
                     "agent-ix.compiler.UNKNOWN_EDGE_VERB",
@@ -158,6 +158,29 @@ impl<'a> Lowerer<'a> {
                 );
                 continue;
             }
+            let mut source_bound = |at| {
+                application
+                    .arguments
+                    .get(at)
+                    .and_then(|_| self.number_argument(application, at))
+                    .and_then(|text| text.parse::<i64>().ok())
+            };
+            let source_lower = source_bound(5).unwrap_or(0);
+            let source_upper = source_bound(6);
+            if source_lower < 0 || source_upper.is_some_and(|upper| upper < source_lower) {
+                let at = if source_lower < 0 { 5 } else { 6 };
+                let location = application
+                    .arguments
+                    .get(at)
+                    .and_then(|argument| argument.span.as_ref())
+                    .unwrap_or(span);
+                self.refuse(
+                    Some(location),
+                    "agent-ix.semantic-ir.INVALID_MULTIPLICITY",
+                    "invalid @relationship source bounds",
+                );
+                continue;
+            }
             let Some(target_name) = target.rsplit('/').next().and_then(|name| slug(name).ok())
             else {
                 self.refuse(
@@ -188,9 +211,9 @@ impl<'a> Lowerer<'a> {
                 target_end["role"] = inverse.into();
             }
             relationships.push(json!({
-                "identity": relationship, "category": category, "composite": inverse == Some(PART_OF),
+                "identity": relationship, "category": category, "composite": composite,
                 "direction": "source-to-target",
-                "sourceEnd": {"type": identity, "role": verb, "multiplicity": multiplicity(0, None)},
+                "sourceEnd": {"type": identity, "role": verb, "multiplicity": multiplicity(source_lower, source_upper)},
                 "targetEnd": target_end, "origin": self.origin(span)
             }));
         }
@@ -314,20 +337,20 @@ fn multiplicity(lower: i64, upper: Option<i64>) -> Value {
     value
 }
 
-fn edge_type(verb: &str) -> Option<(&'static str, Option<&'static str>)> {
+fn edge_type(verb: &str) -> Option<(&'static str, Option<&'static str>, bool)> {
     Some(match verb {
-        "contains" | "aggregates" => ("structural", Some(PART_OF)),
-        "composes" => ("structural", Some("composed_by")),
-        "contained_by" => ("structural", Some("contains")),
-        "calls" => ("behavioral", Some("called_by")),
-        "triggers" => ("behavioral", None),
-        "reads" | "writes" => ("dataflow", None),
-        "publishes" => ("dataflow", Some("consumed_by")),
-        "depends_on" | "persists" => ("dependency", None),
-        "implements" => ("dependency", Some("implemented_by")),
-        "operates_on" => ("realization", None),
-        "references" | "traces_to" | "verifies" => ("traceability", None),
-        "derives_from" => ("traceability", Some("derives_into")),
+        "contains" | "aggregates" => ("structural", Some(PART_OF), true),
+        "composes" => ("structural", Some("composed_by"), false),
+        "contained_by" => ("structural", Some("contains"), false),
+        "calls" => ("behavioral", Some("called_by"), false),
+        "triggers" => ("behavioral", None, false),
+        "reads" | "writes" => ("dataflow", None, false),
+        "publishes" => ("dataflow", Some("consumed_by"), false),
+        "depends_on" | "persists" => ("dependency", None, false),
+        "implements" => ("dependency", Some("implemented_by"), false),
+        "operates_on" => ("realization", None, false),
+        "references" | "traces_to" | "verifies" => ("traceability", None, false),
+        "derives_from" => ("traceability", Some("derives_into"), false),
         _ => return None,
     })
 }

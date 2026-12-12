@@ -142,6 +142,7 @@ under FR-098.
 | FR-094-AC-17 | A `filament` invariant fence is lowered with its authored clause id, byte-identical body, original source identity and span; an otherwise equivalent `quire` fence raises the engine's blocking `semantic.clause-language-invalid`, including when it follows a valid `filament` fence, and no successful document is emitted. | Test |
 | FR-094-AC-18 | On a located module, two rows with distinct names and the same verb and target yield two stable IDs, retain target and authored or defaulted source bounds and the full row spans, and use the registry's composite flag independently of its inverse. A frontmatter edge in the same artifact does not produce a domain relationship. | Test (TC-1920) |
 | FR-094-AC-19 | A located relationship to a declaration that does not yield an IR definition is refused at its authored row. | Test (TC-1921) |
+| FR-094-AC-20 | Native TypeSpec `@relationship` preserves optional `sourceLower` and `sourceUpper`, defaulting the source to `0..*` when both are absent. An inverted source range is refused at its upper argument. The vocabulary assigns composition independently of the inverse name. | Test |
 
 ## Dependencies
 

@@ -66,8 +66,8 @@ extern dec presence(
 
 /**
  * One typed edge out of a record. Repeatable. `verb` must be declared by the
- * loaded edge vocabulary (H4 of the FCD #199/#200 review); `composite` is
- * derived from that verb's registry `inverse` and is not an argument here.
+ * loaded edge vocabulary. The vocabulary declares composition and the inverse.
+ * The source bounds default to zero or more.
  */
 extern dec relationship(
   target: TypeSpec.Reflection.Model,
@@ -75,7 +75,9 @@ extern dec relationship(
   category: valueof string,
   targetIdentity: valueof string,
   lower?: valueof int32,
-  upper?: valueof int32
+  upper?: valueof int32,
+  sourceLower?: valueof int32,
+  sourceUpper?: valueof int32
 );
 
 /** Binds an interface's operations to the record they belong to. */

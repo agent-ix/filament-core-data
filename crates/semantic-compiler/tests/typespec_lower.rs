@@ -9,6 +9,63 @@ use std::{fs, path::Path, process::Command};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
+#[trace("FR-094-AC-20")]
+#[test]
+fn native_typespec_preserves_source_bounds_and_locates_inverted_ranges() {
+    let fixture =
+        Path::new(ROOT).join("../../test/fixtures/compiler/shared/typespec/records-and-scalars");
+    let scratch = tempfile::tempdir().unwrap();
+    fs::create_dir(scratch.path().join("types")).unwrap();
+    fs::copy(
+        fixture.join("package-manifest.json"),
+        scratch.path().join("package-manifest.json"),
+    )
+    .unwrap();
+    let graph = resolve_packages(scratch.path(), &[], ReadLimits::default(), 1000).unwrap();
+    let write_source = |source_bounds: &str| {
+        let source = format!(concat!(
+            "using AgentIx.Semantic.Decorators;\n",
+            "namespace AgentIx.Semantic;\n",
+            "@relationship(\"contains\", \"structural\", \"ix://agent-ix/records-and-scalars/Other\", 0, 1{source_bounds})\n",
+            "model Note {{ title: string; }}\n",
+            "model Other {{ title: string; }}\n",
+        ), source_bounds = source_bounds);
+        fs::write(scratch.path().join("types/main.tsp"), source).unwrap();
+    };
+    let emit = || {
+        compile(
+            &graph,
+            None,
+            Path::new("types/main.tsp"),
+            IrLimits::default(),
+        )
+    };
+    for (arguments, lower, upper) in [("", 0, None), (", 2, 4", 2, Some(4))] {
+        write_source(arguments);
+        let output = emit().unwrap();
+        let emitted: serde_json::Value =
+            serde_json::from_str(&output.normalized().unwrap()).unwrap();
+        let edge = &emitted["types"][0]["relationships"][0];
+        assert_eq!(edge["sourceEnd"]["multiplicity"]["lower"], lower);
+        assert_eq!(edge["sourceEnd"]["multiplicity"]["upper"].as_i64(), upper);
+        assert_eq!(edge["targetEnd"]["multiplicity"]["upper"], 1);
+        assert_eq!(edge["targetEnd"]["role"], "part_of");
+        assert_eq!(edge["composite"], true);
+    }
+    write_source(", 4, 2");
+    let Err(CompileError::Lowering(findings)) = emit() else {
+        panic!("inverted source must refuse");
+    };
+    assert_eq!(
+        findings[0].code,
+        "agent-ix.semantic-ir.INVALID_MULTIPLICITY"
+    );
+    let locus = findings[0].span.as_ref().unwrap();
+    assert_eq!(locus.path, "types/main.tsp");
+    assert_eq!(locus.start_line, 3);
+    assert!(locus.start_column > 80);
+}
+
 #[trace("FR-052-AC-20", "FR-052-AC-2", "FR-052-AC-3")]
 #[test]
 fn native_compile_command_admits_typespec_and_preserves_output_on_refusal() {
