@@ -1184,10 +1184,18 @@ function mapField(field, owner, context, _version) {
 		integerRustType({
 			constraints: [...inheritedFieldConstraints, ...(field.constraints ?? [])],
 		});
-	if (optional && nullable && !wideNativeInteger) {
-		serdeAttributes.push(
-			'deserialize_with = "crate::support::present_or_absent"',
-		);
+	if (nullable && !wideNativeInteger) {
+		if (optional) {
+			serdeAttributes.push(
+				'deserialize_with = "crate::support::present_or_absent"',
+			);
+		} else if (!collection) {
+			// An explicit deserializer keeps Serde from passing its
+			// missing-field sentinel to Nullable's JSON null handling.
+			serdeAttributes.push(
+				'deserialize_with = "serde::Deserialize::deserialize"',
+			);
+		}
 	}
 	if (wideNativeInteger) {
 		const moduleName =
