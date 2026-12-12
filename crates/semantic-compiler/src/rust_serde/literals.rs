@@ -1,0 +1,159 @@
+//! Deterministic Rust literals under the generated crate's formatting rules.
+
+use std::fmt::Write;
+
+const MAX_WIDTH: usize = 100;
+const STRUCT_WIDTH: usize = 18;
+const ARRAY_WIDTH: usize = 60;
+const INDENT: &str = "    ";
+
+pub(super) enum Literal {
+    Atom(String),
+    Struct(String, Vec<(&'static str, Literal)>),
+    Slice(Vec<Literal>),
+}
+
+impl Literal {
+    pub(super) fn atom(value: impl Into<String>) -> Self {
+        Self::Atom(value.into())
+    }
+
+    fn inline(&self) -> String {
+        match self {
+            Self::Atom(value) => value.clone(),
+            Self::Struct(path, fields) if fields.is_empty() => format!("{path} {{}}"),
+            Self::Struct(path, fields) => format!("{path} {{ {} }}", field_body(fields)),
+            Self::Slice(values) => {
+                let body = values
+                    .iter()
+                    .map(Self::inline)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("&[{body}]")
+            }
+        }
+    }
+
+    fn fits_nested(&self) -> bool {
+        match self {
+            Self::Atom(_) => true,
+            Self::Struct(_, fields) => {
+                width(&field_body(fields)) <= STRUCT_WIDTH
+                    && fields.iter().all(|(_, value)| value.fits_nested())
+            }
+            Self::Slice(values) => values.iter().all(Self::fits_nested),
+        }
+    }
+
+    fn lines(&self, depth: usize, column: usize, trail: usize) -> Vec<String> {
+        let pad = INDENT.repeat(depth);
+        match self {
+            Self::Atom(value) => vec![value.clone()],
+            Self::Struct(path, fields) => {
+                let inline = self.inline();
+                if column + width(&inline) + trail <= MAX_WIDTH && self.fits_nested() {
+                    return vec![inline];
+                }
+                let mut rendered = vec![format!("{path} {{")];
+                for (name, literal) in fields {
+                    let field_column = pad.len() + INDENT.len() + width(name) + 2;
+                    let mut inner = match literal {
+                        Self::Atom(text) if field_column + width(text) + 1 > MAX_WIDTH => {
+                            vec![String::new(), format!("{pad}{INDENT}{INDENT}{text}")]
+                        }
+                        _ => literal.lines(depth + 1, field_column, 1),
+                    };
+                    let first = &mut inner[0];
+                    let separator = if first.is_empty() { "" } else { " " };
+                    first.insert_str(0, &format!("{pad}{INDENT}{name}:{separator}"));
+                    if let Some(last) = inner.last_mut() {
+                        last.push(',');
+                    }
+                    rendered.extend(inner);
+                }
+                rendered.push(format!("{pad}}}"));
+                rendered
+            }
+            Self::Slice(values) => {
+                let inline = self.inline();
+                let len = width(&inline);
+                if column + len + trail <= MAX_WIDTH
+                    && self.fits_nested()
+                    && (values.len() < 2 || len - 3 <= ARRAY_WIDTH)
+                {
+                    return vec![inline];
+                }
+                if let [only] = values.as_slice() {
+                    let mut inner = only.lines(depth, column + 2, trail + 1);
+                    inner[0].insert_str(0, "&[");
+                    if let Some(last) = inner.last_mut() {
+                        last.push(']');
+                    }
+                    return inner;
+                }
+                let mut rendered = vec!["&[".to_owned()];
+                for value in values {
+                    let mut inner = value.lines(depth + 1, pad.len() + INDENT.len(), 1);
+                    inner[0].insert_str(0, &format!("{pad}{INDENT}"));
+                    if let Some(last) = inner.last_mut() {
+                        last.push(',');
+                    }
+                    rendered.extend(inner);
+                }
+                rendered.push(format!("{pad}]"));
+                rendered
+            }
+        }
+    }
+}
+
+fn width(value: &str) -> usize {
+    value.encode_utf16().count()
+}
+
+fn field_body(fields: &[(&str, Literal)]) -> String {
+    fields
+        .iter()
+        .map(|(name, value)| format!("{name}: {}", value.inline()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(super) fn const_item(visibility: &str, name: &str, ty: &str, literal: &Literal) -> Vec<String> {
+    let prefix = format!("{visibility}const {name}: {ty} = ");
+    let mut lines = literal.lines(0, width(&prefix), 0);
+    if lines.len() == 1 && width(&prefix) + width(&lines[0]) < MAX_WIDTH {
+        return vec![format!("{prefix}{};", lines[0])];
+    }
+    if lines.len() == 1 || width(&prefix) + width(&lines[0]) > MAX_WIDTH {
+        for line in &mut lines {
+            line.insert_str(0, INDENT);
+        }
+        lines.insert(0, prefix.trim_end().to_owned());
+    } else {
+        lines[0].insert_str(0, &prefix);
+    }
+    if let Some(last) = lines.last_mut() {
+        last.push(';');
+    }
+    lines
+}
+
+pub(super) fn rust_string(text: &str) -> String {
+    let mut output = String::from("\"");
+    for character in text.chars() {
+        match character {
+            '"' => output.push_str("\\\""),
+            '\\' => output.push_str("\\\\"),
+            '\n' => output.push_str("\\n"),
+            '\r' => output.push_str("\\r"),
+            '\t' => output.push_str("\\t"),
+            character if character < '\u{20}' || character == '\u{7f}' => {
+                let _ = write!(output, "\\u{{{:x}}}", u32::from(character));
+            }
+            _ => output.push(character),
+        }
+    }
+    output.push('"');
+    output
+}
