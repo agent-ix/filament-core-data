@@ -9,6 +9,7 @@ const INDENT: &str = "    ";
 
 pub(super) enum Literal {
     Atom(String),
+    Some(Box<Literal>),
     Struct(String, Vec<(&'static str, Literal)>),
     Slice(Vec<Literal>),
 }
@@ -18,9 +19,14 @@ impl Literal {
         Self::Atom(value.into())
     }
 
+    pub(super) fn option(value: Option<Literal>) -> Self {
+        value.map_or_else(|| Self::atom("None"), |value| Self::Some(Box::new(value)))
+    }
+
     fn inline(&self) -> String {
         match self {
             Self::Atom(value) => value.clone(),
+            Self::Some(value) => format!("Some({})", value.inline()),
             Self::Struct(path, fields) if fields.is_empty() => format!("{path} {{}}"),
             Self::Struct(path, fields) => format!("{path} {{ {} }}", field_body(fields)),
             Self::Slice(values) => {
@@ -37,8 +43,10 @@ impl Literal {
     fn fits_nested(&self) -> bool {
         match self {
             Self::Atom(_) => true,
+            Self::Some(value) => value.fits_nested(),
             Self::Struct(_, fields) => {
                 width(&field_body(fields)) <= STRUCT_WIDTH
+                    && width(&self.inline()) <= MAX_WIDTH
                     && fields.iter().all(|(_, value)| value.fits_nested())
             }
             Self::Slice(values) => values.iter().all(Self::fits_nested),
@@ -49,6 +57,20 @@ impl Literal {
         let pad = INDENT.repeat(depth);
         match self {
             Self::Atom(value) => vec![value.clone()],
+            Self::Some(value) => {
+                let mut rendered = value.lines(depth, column + 5, trail + 1);
+                if matches!(value.as_ref(), Self::Slice(_))
+                    && column + width(&self.inline()) + trail <= MAX_WIDTH
+                    && value.fits_nested()
+                {
+                    return vec![self.inline()];
+                }
+                rendered[0].insert_str(0, "Some(");
+                if let Some(last) = rendered.last_mut() {
+                    last.push(')');
+                }
+                rendered
+            }
             Self::Struct(path, fields) => {
                 let inline = self.inline();
                 if column + width(&inline) + trail <= MAX_WIDTH && self.fits_nested() {

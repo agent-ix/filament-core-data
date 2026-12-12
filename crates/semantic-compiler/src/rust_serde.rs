@@ -2,6 +2,7 @@
 
 pub mod envelope;
 pub mod graph;
+pub mod identity;
 mod literals;
 pub mod names;
 pub mod patterns;
