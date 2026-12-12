@@ -27,6 +27,7 @@ import {
 	unenforcedMemberAdvisories,
 } from "../../constructs.mjs";
 import { DIAGNOSTIC_CODES, diagnostic, fragment } from "../../diagnostics.mjs";
+import { admissionDiagnostics } from "../admission-diagnostics.mjs";
 import { SCHEMA_FILES, admitIr } from "./admit.mjs";
 import { LOSS_CODES, refusesGeneration, representability } from "./loss.mjs";
 import { auditRenderedNodes, renderIdentity } from "./metadata.mjs";
@@ -59,25 +60,6 @@ function repositoryReader(host) {
 	return (relativePath) => {
 		const absolute = join(REPO_ROOT, relativePath);
 		return host.readText(absolute);
-	};
-}
-
-/**
- * An admissibility diagnostic, carried into the output manifest.
- *
- * `common.schema.json#/$defs/diagnostic` is `additionalProperties: false` and
- * has no member for an in-document location — that is GAP-003 — so the RFC 6901
- * pointer, which the reader carries beside the diagnostic, is folded into the
- * message rather than dropped. A pointer that reached the manifest as a
- * silently discarded member would be worse than one a reader can see.
- */
-function manifestDiagnostic(located) {
-	return {
-		...located.diagnostic,
-		message:
-			located.pointer.length > 0
-				? `${located.pointer}: ${located.diagnostic.message}`
-				: located.diagnostic.message,
 	};
 }
 
@@ -148,7 +130,10 @@ export const typescriptBackend = Object.freeze({
 		try {
 			admission = admitIr(
 				{ ir: request.ir },
-				{ schemas: SCHEMA_FILES.map((file) => JSON.parse(read(file))) },
+				{
+					schemas: SCHEMA_FILES.map((file) => JSON.parse(read(file))),
+					limits: request.limits,
+				},
 			);
 		} catch (error) {
 			return {
@@ -161,11 +146,14 @@ export const typescriptBackend = Object.freeze({
 				],
 			};
 		}
-		if (admission.resultState === "invalid") {
+		if (
+			admission.resultState === "invalid" ||
+			admission.resultState === "unavailable"
+		) {
 			return {
-				state: "invalid",
+				state: admission.resultState,
 				files: [],
-				diagnostics: admission.diagnostics.map(manifestDiagnostic),
+				diagnostics: admissionDiagnostics(admission),
 			};
 		}
 
@@ -239,7 +227,7 @@ export const typescriptBackend = Object.freeze({
 			// against it twice and written under it twice.
 			files: rendered.files,
 			diagnostics: [
-				...admission.diagnostics.map(manifestDiagnostic),
+				...admissionDiagnostics(admission),
 				...unenforcedMemberAdvisories(request.ir, "TypeScript"),
 			],
 		};

@@ -587,6 +587,7 @@ const TEMPORAL_SCALARS = new Set(["date", "datetime", "duration"]);
  * `options.referencePolicy` is the GAP-011 setting and defaults to the one
  * `loss.mjs` declares.
  */
+/** Implements: FR-068-AC-14. */
 export function admitIr(bundle, options = {}) {
 	const limits = { ...DECLARED_LIMITS, ...(options.limits ?? {}) };
 	const referencePolicy = options.referencePolicy ?? REFERENCE_POLICY;
@@ -624,6 +625,18 @@ export function admitIr(bundle, options = {}) {
 		);
 	}
 
+	const ir = bundle.ir;
+	// Check the document budget before validating the schema or indexing fields.
+	const resourceLimit = checkAdmissionResourceLimit(ir, limits);
+	if (resourceLimit !== undefined) {
+		return {
+			resultState: "unavailable",
+			diagnostics,
+			suppressions,
+			resourceLimit,
+		};
+	}
+
 	const validate = bundleValidator(schemas);
 	if (!validate(bundle)) {
 		for (const row of collapseSchemaErrors(validate.errors, bundle)) {
@@ -634,7 +647,6 @@ export function admitIr(bundle, options = {}) {
 
 	/* -- layer 2: cross-field ----------------------------------------------- */
 
-	const ir = bundle.ir;
 	const types = new Map();
 	// A field, keyed by its own identity: a constraint's `appliesTo` (or
 	// another field's `typeRef`) can name a field directly rather than a type
@@ -674,29 +686,6 @@ export function admitIr(bundle, options = {}) {
 	const emit = (entry, pointer, message, context) => {
 		diagnostics.push(diagnostic(entry, pointer, message, context));
 	};
-
-	/*
-	 * The node and collection bounds.
-	 *
-	 * `contracts-v1.md` requires that "collection sizes, input bytes, and
-	 * diagnostic volume must have declared finite limits and terminate with
-	 * source-located diagnostics", and the register carries a code for the depth
-	 * bound and for none of the others. Minting one would put a code outside the
-	 * closed register, which FR-068 forbids, so a bundle over either bound stops
-	 * the cross-field layer and records a *suppression* naming the bound: the
-	 * rules that did not run are visible rather than reported as rules that
-	 * passed. That the register has no code for these two bounds is a gap in the
-	 * published register, not a licence to invent one.
-	 */
-	if (countNodes(ir, limits.maxNodes) > limits.maxNodes) {
-		suppress("cross-field-rules", "maxNodes");
-		return finish(diagnostics, suppressions, limits);
-	}
-	const widest = widestCollection(ir);
-	if (widest > limits.maxCollectionItems) {
-		suppress("cross-field-rules", "maxCollectionItems");
-		return finish(diagnostics, suppressions, limits);
-	}
 
 	/* identity uniqueness, across every list the document carries */
 	const seenIdentities = new Set();
@@ -1172,6 +1161,20 @@ export function admitIr(bundle, options = {}) {
 	return finish(diagnostics, suppressions, limits);
 }
 
+/** Implements: FR-068-AC-14, FR-068-AC-27. */
+export function checkAdmissionResourceLimit(ir, limits = {}) {
+	const maxNodes = limits.maxNodes ?? DECLARED_LIMITS.maxNodes;
+	if (countNodes(ir, maxNodes) > maxNodes) {
+		return { kind: "maxNodes", limit: maxNodes };
+	}
+	const maxItems =
+		limits.maxCollectionItems ?? DECLARED_LIMITS.maxCollectionItems;
+	if (widestCollection(ir) > maxItems) {
+		return { kind: "maxCollectionItems", limit: maxItems };
+	}
+	return undefined;
+}
+
 /** Nodes in a document, counted no further than `cap`. */
 function countNodes(value, cap) {
 	let seen = 0;
@@ -1180,9 +1183,12 @@ function countNodes(value, cap) {
 		const node = stack.pop();
 		seen += 1;
 		if (Array.isArray(node)) {
+			if (node.length + stack.length > cap - seen) return cap + 1;
 			for (const member of node) stack.push(member);
 		} else if (isObject(node)) {
-			for (const key of Object.keys(node)) stack.push(node[key]);
+			const keys = Object.keys(node);
+			if (keys.length + stack.length > cap - seen) return cap + 1;
+			for (const key of keys) stack.push(node[key]);
 		}
 	}
 	return seen;
@@ -1504,6 +1510,7 @@ export function resultStateOf(diagnostics) {
 		: "lossy";
 }
 
+/** Implements: FR-068-AC-14. */
 function finish(diagnostics, suppressions, limits) {
 	const ordered = [...diagnostics].sort((left, right) => {
 		const byPointer = compareCodeUnits(left.pointer, right.pointer);
@@ -1521,9 +1528,11 @@ function finish(diagnostics, suppressions, limits) {
 		return compareCodeUnits(canonicalize(left), canonicalize(right));
 	});
 	const bounded = ordered.slice(0, limits.maxDiagnostics);
+	const diagnosticsOmitted = diagnostics.length - bounded.length;
 	return {
-		resultState: resultStateOf(bounded),
+		resultState: resultStateOf(diagnostics),
 		diagnostics: bounded,
 		suppressions,
+		...(diagnosticsOmitted > 0 ? { diagnosticsOmitted } : {}),
 	};
 }

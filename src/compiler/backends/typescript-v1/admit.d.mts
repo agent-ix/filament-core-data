@@ -86,10 +86,21 @@ export interface Suppression {
 }
 
 export interface AdmissibilityResult {
-	readonly resultState: "success" | "invalid" | "lossy";
+	readonly resultState: "success" | "invalid" | "lossy" | "unavailable";
 	readonly diagnostics: LocatedDiagnostic[];
 	readonly suppressions: Suppression[];
+	readonly resourceLimit?: {
+		readonly kind: "maxNodes" | "maxCollectionItems";
+		readonly limit: number;
+	};
+	readonly diagnosticsOmitted?: number;
 }
+
+/** Checks the parsed document budget without running schema validation. */
+export declare function checkAdmissionResourceLimit(
+	ir: unknown,
+	limits?: Partial<AdmissibilityLimits>,
+): AdmissibilityResult["resourceLimit"];
 
 export interface AdmitOptions {
 	/** The published schemas, already parsed. */
