@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
+use ix_trace_rs::implements;
+
 const RESERVED: &[&str] = &[
     "any",
     "as",
@@ -96,6 +98,7 @@ const RESERVED: &[&str] = &[
     "DOCUMENT_EXTENSIONS",
 ];
 
+#[implements("FR-064-AC-13", "FR-064-AC-22")]
 pub(super) fn identifier_for(identity: &str, display_name: &str) -> String {
     let identifier_part =
         |character: char| character.is_ascii_alphanumeric() || matches!(character, '_' | '$');
@@ -128,6 +131,7 @@ pub(super) struct Collision<'a> {
     pub(super) owners: Vec<&'a str>,
 }
 
+#[implements("FR-064-AC-14")]
 pub(super) fn reserve<'a>(
     definitions: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) -> Result<HashMap<&'a str, String>, Vec<Collision<'a>>> {
