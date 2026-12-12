@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 
-use agent_ix_extraction_frontend::write::write_atomic;
+use agent_ix_extraction_frontend::write::{stage_output, StagedOutput};
 use agent_ix_semantic_compiler::{
     sysml,
     targets::{generate_with_producer, Producer, State, Target},
@@ -265,7 +265,21 @@ pub(crate) fn run(arguments: GenerateArgs, stdout: &mut impl Write) -> Result<u8
     let manifest = generation
         .manifest_json()
         .map_err(|error| (1, error.to_string()))?;
-    if let Some(path) = arguments.manifest {
+    let blocked = generation.state != State::Success
+        || generation
+            .diagnostics
+            .iter()
+            .any(|finding| finding.blocking);
+    let mut staged = Vec::new();
+    if !blocked && !generation.files.is_empty() {
+        fs::create_dir_all(&arguments.out_root)
+            .map_err(|error| (1, format!("{}: {error}", arguments.out_root.display())))?;
+        for file in generation.files {
+            let path = output_path(&arguments.out_root, Path::new(&file.path))?;
+            staged.push(stage(&path, file.text.as_bytes())?);
+        }
+    }
+    if let Some(path) = &arguments.manifest {
         if let Some(parent) = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -273,29 +287,23 @@ pub(crate) fn run(arguments: GenerateArgs, stdout: &mut impl Write) -> Result<u8
             fs::create_dir_all(parent)
                 .map_err(|error| (1, format!("{}: {error}", parent.display())))?;
         }
-        write_atomic(&path, manifest.as_bytes())
+        staged.push(stage(path, manifest.as_bytes())?);
+    }
+    for (path, output) in staged {
+        output
+            .commit()
             .map_err(|error| (1, format!("{}: {error}", path.display())))?;
-    } else {
+    }
+    if arguments.manifest.is_none() {
         stdout
             .write_all(manifest.as_bytes())
             .map_err(|error| (1, error.to_string()))?;
     }
-    if generation.state != State::Success
-        || generation
-            .diagnostics
-            .iter()
-            .any(|finding| finding.blocking)
-    {
-        return Ok(1);
-    }
-    if !generation.files.is_empty() {
-        fs::create_dir_all(&arguments.out_root)
-            .map_err(|error| (1, format!("{}: {error}", arguments.out_root.display())))?;
-    }
-    for file in generation.files {
-        let path = output_path(&arguments.out_root, Path::new(&file.path))?;
-        write_atomic(&path, file.text.as_bytes())
-            .map_err(|error| (1, format!("{}: {error}", path.display())))?;
-    }
-    Ok(0)
+    Ok(u8::from(blocked))
+}
+
+fn stage(path: &Path, bytes: &[u8]) -> Result<(PathBuf, StagedOutput), (u8, String)> {
+    stage_output(path, bytes)
+        .map(|output| (path.to_owned(), output))
+        .map_err(|error| (1, format!("{}: {error}", path.display())))
 }

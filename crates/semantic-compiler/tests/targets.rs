@@ -109,6 +109,47 @@ fn native_cli_writes_sysml_and_manifest_only_after_admission() {
     assert!(!absent.exists());
 }
 
+#[trace("FR-071-AC-5")]
+#[test]
+fn native_generate_preserves_existing_outputs_when_staging_a_later_file_fails() {
+    use std::{fs, process::Command};
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let output = scratch.path().join("output");
+    fs::create_dir(&output).unwrap();
+    fs::write(
+        &input,
+        include_bytes!("../../../fixtures/semantic/v1/positive/config-version-v2.json"),
+    )
+    .unwrap();
+    fs::write(output.join("ConfigVersion.json"), "existing").unwrap();
+    fs::write(output.join("index.json.tmp"), "other writer").unwrap();
+
+    let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["generate", "--target", "json-schema", "--ir"])
+        .arg(input)
+        .arg("--out-root")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    assert_eq!(
+        fs::read_to_string(output.join("ConfigVersion.json")).unwrap(),
+        "existing"
+    );
+    assert_eq!(
+        fs::read_to_string(output.join("index.json.tmp")).unwrap(),
+        "other writer"
+    );
+    let mut files = fs::read_dir(output)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect::<Vec<_>>();
+    files.sort();
+    assert_eq!(files, ["ConfigVersion.json", "index.json.tmp"]);
+}
+
 fn manifest_validator() -> jsonschema::Validator {
     let common: serde_json::Value = serde_json::from_str(COMMON).expect("common schema");
     let identity = common["$id"].as_str().expect("common id").to_owned();
@@ -159,7 +200,13 @@ fn native_registry_matches_published_target_vocabulary() {
     assert!("spec-bundle".parse::<Target>().is_err());
 }
 
-#[trace("FR-136-AC-2", "FR-136-AC-3", "FR-136-AC-4", "FR-136-AC-6", "FR-063-AC-23")]
+#[trace(
+    "FR-136-AC-2",
+    "FR-136-AC-3",
+    "FR-136-AC-4",
+    "FR-136-AC-6",
+    "FR-063-AC-23"
+)]
 #[test]
 fn python_targets_receive_the_native_schema_bundle_through_one_effect() {
     let request = parse_request(&request());
