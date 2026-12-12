@@ -470,7 +470,17 @@ export const TYPE_CONSTRAINTS = {
 			},
 		},
 	],
-	Millis: [],
+	Millis: [
+		{
+			identity: "ix://agent-ix/conformance/constraint/count-min",
+			keyword: "min",
+			appliesTo: "ix://agent-ix/conformance/Count",
+			diagnosticCode: "agent-ix.conformance.COUNT_MIN",
+			operands: {
+				value: "0",
+			},
+		},
+	],
 	Node: [],
 	NodeRef: [],
 	Payload: [],

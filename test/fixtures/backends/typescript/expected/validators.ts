@@ -124,7 +124,7 @@ function checkMillis(
 	candidate: unknown,
 	pointer: string,
 	errors: ValidationError[],
-	surfaced: ValidationError[],
+	_surfaced: ValidationError[],
 	depth: number,
 ): candidate is Millis {
 	const before = errors.length;
@@ -137,8 +137,43 @@ function checkMillis(
 		);
 		return false;
 	}
-	if (checkCount(candidate, pointer, errors, surfaced, depth + 1)) {
-		// The target declares every constraint.
+	if (typeof candidate !== "number") {
+		fail(
+			errors,
+			pointer,
+			CODES.NOT_AN_INTEGER,
+			"the value is not a safe integer number",
+		);
+		return false;
+	}
+	if (Number.isNaN(candidate)) {
+		fail(errors, pointer, CODES.NOT_A_NUMBER_VALUE, "the value is NaN");
+		return false;
+	}
+	if (!Number.isFinite(candidate)) {
+		fail(errors, pointer, CODES.NOT_FINITE, "the value is not finite");
+		return false;
+	}
+	if (!Number.isInteger(candidate)) {
+		fail(errors, pointer, CODES.NOT_AN_INTEGER, "the value is not an integer");
+		return false;
+	}
+	if (!Number.isSafeInteger(candidate)) {
+		fail(
+			errors,
+			pointer,
+			CODES.INTEGER_OUT_OF_SAFE_RANGE,
+			"the magnitude exceeds Number.MAX_SAFE_INTEGER",
+		);
+		return false;
+	}
+	if (!(candidate >= 0)) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.conformance.COUNT_MIN",
+			"the min constraint ix://agent-ix/conformance/constraint/count-min is not satisfied",
+		);
 	}
 	return errors.length === before;
 }
@@ -678,6 +713,16 @@ function checkPayload(
 	}
 	switch (tag.value) {
 		case "count": {
+			const declared: readonly string[] = ["kind", "value"];
+			for (const key of ownKeys(candidate)) {
+				if (declared.includes(key)) continue;
+				fail(
+					errors,
+					join(pointer, key),
+					CODES.UNKNOWN_MEMBER,
+					"the member is not declared by this union variant",
+				);
+			}
 			const payload = ownMember(candidate, "value");
 			if (payload.state !== "value") {
 				fail(
@@ -698,6 +743,16 @@ function checkPayload(
 			break;
 		}
 		case "text": {
+			const declared: readonly string[] = ["kind", "value"];
+			for (const key of ownKeys(candidate)) {
+				if (declared.includes(key)) continue;
+				fail(
+					errors,
+					join(pointer, key),
+					CODES.UNKNOWN_MEMBER,
+					"the member is not declared by this union variant",
+				);
+			}
 			const payload = ownMember(candidate, "value");
 			if (payload.state !== "value") {
 				fail(

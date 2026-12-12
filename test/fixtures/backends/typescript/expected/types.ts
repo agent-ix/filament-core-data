@@ -12,7 +12,7 @@ export const UNION_DISCRIMINANT = "kind";
 
 export type Count = number;
 
-export type Millis = Count;
+export type Millis = number;
 
 export interface Node {
 	readonly attrs?: TextMap;
