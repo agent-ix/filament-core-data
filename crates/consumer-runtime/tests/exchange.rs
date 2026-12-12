@@ -269,7 +269,7 @@ fn tc_722_duplicate_item_on_unique_collection() {
     let error = rejection!(Node, DUPLICATE_UNIQUE_ITEM);
     assert!(
         error.contains("keyword multiplicity.unique")
-            && error.contains("ix://agent-ix/conformance/field/node-children"),
+            && error.contains("ix://agent-ix/conformance/Node/children"),
         "found {error}"
     );
 }
@@ -280,7 +280,7 @@ fn tc_722_collection_below_multiplicity_lower() {
     let error = rejection!(Bundle, BELOW_MULTIPLICITY_LOWER);
     assert!(
         error.contains("keyword multiplicity.lower")
-            && error.contains("ix://agent-ix/conformance/field/bundle-parts")
+            && error.contains("ix://agent-ix/conformance/Bundle/parts")
             && error.contains("operand 2"),
         "found {error}"
     );
