@@ -15,6 +15,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mintIdentity } from "../src/compiler/frontend/typespec/identity.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outputDir = resolve(root, "test/fixtures/compiler/compatibility/cases");
@@ -29,9 +30,9 @@ function origin(path = "types/main.tsp", line = 1) {
 
 function field(name, overrides = {}) {
 	return {
-		identity: `ix://${PKG}/field/Artifact-${name}`,
+		identity: `ix://${PKG}/Artifact/${name}`,
 		name,
-		typeRef: `ix://${PKG}/type/Text`,
+		typeRef: `ix://${PKG}/Text`,
 		multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
 		presence: "required",
 		nullable: false,
@@ -81,7 +82,7 @@ function base() {
 		},
 		types: [
 			{
-				identity: `ix://${PKG}/type/Text`,
+				identity: `ix://${PKG}/Text`,
 				displayName: "Text",
 				kind: "scalar",
 				roles: [],
@@ -91,7 +92,7 @@ function base() {
 						identity: `ix://${PKG}/constraint/Text-minLength`,
 						keyword: "minLength",
 						operands: { value: 1 },
-						appliesTo: `ix://${PKG}/type/Text`,
+						appliesTo: `ix://${PKG}/Text`,
 						diagnosticCode: "agent-ix.assurance.TEXT_MIN_LENGTH",
 						origin: origin("types/text.tsp", 2),
 					},
@@ -101,7 +102,7 @@ function base() {
 				scalar: "string",
 			},
 			{
-				identity: `ix://${PKG}/type/Seconds`,
+				identity: `ix://${PKG}/Seconds`,
 				displayName: "Seconds",
 				kind: "scalar",
 				roles: [],
@@ -112,7 +113,7 @@ function base() {
 				scalar: "integer",
 			},
 			{
-				identity: `ix://${PKG}/type/Status`,
+				identity: `ix://${PKG}/Status`,
 				displayName: "Status",
 				kind: "enum",
 				roles: [],
@@ -129,7 +130,7 @@ function base() {
 				],
 			},
 			{
-				identity: `ix://${PKG}/type/Payload`,
+				identity: `ix://${PKG}/Payload`,
 				displayName: "Payload",
 				kind: "union",
 				roles: [],
@@ -141,19 +142,19 @@ function base() {
 					{
 						identity: `ix://${PKG}/variant/Payload-text`,
 						name: "text",
-						payloadType: `ix://${PKG}/type/Text`,
+						payloadType: `ix://${PKG}/Text`,
 						origin: origin("types/payload.tsp", 2),
 					},
 					{
 						identity: `ix://${PKG}/variant/Payload-id`,
 						name: "id",
-						payloadType: `ix://${PKG}/type/Text`,
+						payloadType: `ix://${PKG}/Text`,
 						origin: origin("types/payload.tsp", 3),
 					},
 				],
 			},
 			{
-				identity: `ix://${PKG}/type/Artifact`,
+				identity: `ix://${PKG}/Artifact`,
 				displayName: "Artifact",
 				kind: "record",
 				roles: ["agent-ix:entity"],
@@ -164,7 +165,7 @@ function base() {
 				fields: [
 					field("id"),
 					field("duration", {
-						typeRef: `ix://${PKG}/type/Seconds`,
+						typeRef: `ix://${PKG}/Seconds`,
 						unit: "s",
 					}),
 					field("tags", {
@@ -173,13 +174,17 @@ function base() {
 				],
 				relationships: [
 					{
-						identity: `ix://${PKG}/relationship/Artifact-belongs_to-Project`,
+						identity: mintIdentity(PKG, "relationship", [
+							"Artifact",
+							"contained_by",
+							"Text",
+						]),
 						category: "structural",
 						composite: false,
 						...relationshipEnds(
-							"belongs_to",
-							`ix://${PKG}/type/Artifact`,
-							`ix://${PKG}/type/Text`,
+							"contained_by",
+							`ix://${PKG}/Artifact`,
+							`ix://${PKG}/Text`,
 							{ lower: 0, upper: 1 },
 						),
 						origin: origin("types/main.tsp", 5),
@@ -187,13 +192,13 @@ function base() {
 				],
 				operations: [
 					{
-						identity: `ix://${PKG}/operation/Artifact-archive`,
+						identity: `ix://${PKG}/Artifact/archive`,
 						name: "archive",
 						params: [],
 						pre: ["not_archived"],
 						post: [],
 						returns: {
-							typeRef: `ix://${PKG}/type/Status`,
+							typeRef: `ix://${PKG}/Status`,
 							multiplicity: {
 								lower: 1,
 								upper: 1,
@@ -286,11 +291,11 @@ function mapping(overrides) {
 		contractVersion: "1.0.0",
 		identity: `ix://${PKG}/mapping/markdown`,
 		version: "1.0.0",
-		sourceType: `ix://${PKG}/type/Artifact`,
-		targetType: `ix://${PKG}/type/Text`,
+		sourceType: `ix://${PKG}/Artifact`,
+		targetType: `ix://${PKG}/Text`,
 		representation: "markdown",
 		correspondences: [
-			{ sourceIdentity: `ix://${PKG}/type/Artifact`, targetLocus: "body" },
+			{ sourceIdentity: `ix://${PKG}/Artifact`, targetLocus: "body" },
 		],
 		transformation: {
 			kind: "rendering",
@@ -304,7 +309,7 @@ function mapping(overrides) {
 			omittedIdentities:
 				omittedIdentities.length > 0
 					? omittedIdentities
-					: [`ix://${PKG}/type/Artifact`],
+					: [`ix://${PKG}/Artifact`],
 			presentationMediaType: "text/markdown",
 		},
 		...rest,
@@ -383,7 +388,7 @@ const BUILDERS = {
 	"stable-identity-change": () => {
 		const next = clone(base());
 		const artifact = typeOf(next, "Artifact");
-		artifact.identity = `ix://${PKG}/type/ArtifactV2`;
+		artifact.identity = `ix://${PKG}/ArtifactV2`;
 		return { old: base(), new: next };
 	},
 	"type-domain-widening": () => {
@@ -410,8 +415,8 @@ const BUILDERS = {
 		new: base(),
 		request: {
 			generatedNames: {
-				old: { [`ix://${PKG}/type/Artifact`]: "Artifact" },
-				new: { [`ix://${PKG}/type/Artifact`]: "ArtifactModel" },
+				old: { [`ix://${PKG}/Artifact`]: "Artifact" },
+				new: { [`ix://${PKG}/Artifact`]: "ArtifactModel" },
 			},
 		},
 	}),
@@ -465,7 +470,7 @@ const BUILDERS = {
 			profiles: {
 				old: profile({}),
 				new: profile({
-					allowedOmissions: [`ix://${PKG}/field/Artifact-duration`],
+					allowedOmissions: [`ix://${PKG}/Artifact/duration`],
 				}),
 			},
 		},
@@ -485,13 +490,13 @@ const BUILDERS = {
 		new: base(),
 		request: {
 			mappings: {
-				old: [mapping({ omittedIdentities: [`ix://${PKG}/type/Artifact`] })],
-				new: [mapping({ omittedIdentities: [`ix://${PKG}/type/Artifact`] })],
+				old: [mapping({ omittedIdentities: [`ix://${PKG}/Artifact`] })],
+				new: [mapping({ omittedIdentities: [`ix://${PKG}/Artifact`] })],
 			},
 			// What the transformation actually drops is an observation, not a
 			// member of the mapping document.
 			observedLoss: {
-				[`ix://${PKG}/mapping/markdown`]: [`ix://${PKG}/field/Artifact-tags`],
+				[`ix://${PKG}/mapping/markdown`]: [`ix://${PKG}/Artifact/tags`],
 			},
 		},
 	}),
@@ -631,13 +636,17 @@ const BUILDERS = {
 	"relationship-added": () => {
 		const next = clone(base());
 		typeOf(next, "Artifact").relationships.push({
-			identity: `ix://${PKG}/relationship/Artifact-derives_from-Artifact`,
+			identity: mintIdentity(PKG, "relationship", [
+				"Artifact",
+				"derives_from",
+				"Artifact",
+			]),
 			category: "traceability",
 			composite: false,
 			...relationshipEnds(
 				"derives_from",
-				`ix://${PKG}/type/Artifact`,
-				`ix://${PKG}/type/Artifact`,
+				`ix://${PKG}/Artifact`,
+				`ix://${PKG}/Artifact`,
 				{ lower: 0, upper: 1 },
 			),
 			origin: origin("types/main.tsp", 6),
@@ -652,7 +661,7 @@ const BUILDERS = {
 	"relationship-retargeted": () => {
 		const next = clone(base());
 		typeOf(next, "Artifact").relationships[0].targetEnd.type =
-			`ix://${PKG}/type/Status`;
+			`ix://${PKG}/Status`;
 		return { old: base(), new: next };
 	},
 	"relationship-composite-flipped": () => {
@@ -663,7 +672,7 @@ const BUILDERS = {
 	"operation-added": () => {
 		const next = clone(base());
 		typeOf(next, "Artifact").operations.push({
-			identity: `ix://${PKG}/operation/Artifact-restore`,
+			identity: `ix://${PKG}/Artifact/restore`,
 			name: "restore",
 			params: [],
 			pre: [],
@@ -674,8 +683,7 @@ const BUILDERS = {
 	},
 	"operation-returns-changed": () => {
 		const next = clone(base());
-		typeOf(next, "Artifact").operations[0].returns.typeRef =
-			`ix://${PKG}/type/Text`;
+		typeOf(next, "Artifact").operations[0].returns.typeRef = `ix://${PKG}/Text`;
 		return { old: base(), new: next };
 	},
 	"clause-added": () => {

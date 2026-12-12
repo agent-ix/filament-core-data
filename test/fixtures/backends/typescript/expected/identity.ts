@@ -155,16 +155,16 @@ export type ExportedFieldKey =
 
 /** The semantic identity of each exported type. */
 export const TYPE_IDENTITY = {
-	Count: "ix://agent-ix/conformance/type/Count",
-	Millis: "ix://agent-ix/conformance/type/Millis",
-	Node: "ix://agent-ix/conformance/type/Node",
-	NodeRef: "ix://agent-ix/conformance/type/NodeRef",
-	Payload: "ix://agent-ix/conformance/type/Payload",
-	Root: "ix://agent-ix/conformance/type/Root",
-	Status: "ix://agent-ix/conformance/type/Status",
-	Text: "ix://agent-ix/conformance/type/Text",
-	TextList: "ix://agent-ix/conformance/type/TextList",
-	TextMap: "ix://agent-ix/conformance/type/TextMap",
+	Count: "ix://agent-ix/conformance/Count",
+	Millis: "ix://agent-ix/conformance/Millis",
+	Node: "ix://agent-ix/conformance/Node",
+	NodeRef: "ix://agent-ix/conformance/NodeRef",
+	Payload: "ix://agent-ix/conformance/Payload",
+	Root: "ix://agent-ix/conformance/Root",
+	Status: "ix://agent-ix/conformance/Status",
+	Text: "ix://agent-ix/conformance/Text",
+	TextList: "ix://agent-ix/conformance/TextList",
+	TextMap: "ix://agent-ix/conformance/TextMap",
 } as const satisfies Record<ExportedTypeName, string>;
 
 /** The structural kind each exported type was lowered from. */
@@ -247,7 +247,7 @@ export const TYPE_RELATIONSHIPS = {
 			verb: "references",
 			category: "dependency",
 			composite: false,
-			target: "ix://agent-ix/conformance/type/Node",
+			target: "ix://agent-ix/conformance/Node",
 			lower: 0,
 			upper: null,
 		},
@@ -260,7 +260,7 @@ export const TYPE_RELATIONSHIPS = {
 			verb: "contains",
 			category: "structural",
 			composite: true,
-			target: "ix://agent-ix/conformance/type/Node",
+			target: "ix://agent-ix/conformance/Node",
 			lower: 1,
 			upper: null,
 		},
@@ -276,16 +276,16 @@ export const TYPE_RELATIONSHIPS = {
 
 /** The semantic identity of each exported field. */
 export const FIELD_IDENTITY = {
-	"Node.attrs": "ix://agent-ix/conformance/field/node-attrs",
-	"Node.children": "ix://agent-ix/conformance/field/node-children",
-	"Node.elapsed": "ix://agent-ix/conformance/field/node-elapsed",
-	"Node.id": "ix://agent-ix/conformance/field/node-id",
-	"Node.label": "ix://agent-ix/conformance/field/node-label",
-	"Node.payload": "ix://agent-ix/conformance/field/node-payload",
-	"Node.status": "ix://agent-ix/conformance/field/node-status",
-	"Node.tags": "ix://agent-ix/conformance/field/node-tags",
-	"Root.name": "ix://agent-ix/conformance/field/root-name",
-	"Root.node": "ix://agent-ix/conformance/field/root-node",
+	"Node.attrs": "ix://agent-ix/conformance/Node/attrs",
+	"Node.children": "ix://agent-ix/conformance/Node/children",
+	"Node.elapsed": "ix://agent-ix/conformance/Node/elapsed",
+	"Node.id": "ix://agent-ix/conformance/Node/id",
+	"Node.label": "ix://agent-ix/conformance/Node/label",
+	"Node.payload": "ix://agent-ix/conformance/Node/payload",
+	"Node.status": "ix://agent-ix/conformance/Node/status",
+	"Node.tags": "ix://agent-ix/conformance/Node/tags",
+	"Root.name": "ix://agent-ix/conformance/Root/name",
+	"Root.node": "ix://agent-ix/conformance/Root/node",
 } as const satisfies Record<ExportedFieldKey, string>;
 
 /** The extensions each exported field declares. */
@@ -324,11 +324,11 @@ export const DOCUMENT_EXTENSIONS = [
 export const OCCURRENCES = [
 	{
 		identity: "ix://agent-ix/conformance/occurrence/root-1",
-		definition: "ix://agent-ix/conformance/type/Root",
+		definition: "ix://agent-ix/conformance/Root",
 		observedAt: "2026-01-01T00:00:00Z",
 		value: {
 			name: "root",
-			node: "ix://agent-ix/conformance/type/Node",
+			node: "ix://agent-ix/conformance/Node",
 		},
 	},
 ] as const satisfies readonly OccurrenceDescriptor[];
@@ -349,13 +349,13 @@ export const TYPE_OPERATIONS = {
 	Payload: [],
 	Root: [
 		{
-			identity: "ix://agent-ix/conformance/operation/root-resize",
+			identity: "ix://agent-ix/conformance/Root/resize",
 			name: "resize",
 			params: [
 				{
-					identity: "ix://agent-ix/conformance/field/root-resize-size",
+					identity: "ix://agent-ix/conformance/Root/resize/size",
 					name: "size",
-					typeRef: "ix://agent-ix/conformance/type/Count",
+					typeRef: "ix://agent-ix/conformance/Count",
 					optional: false,
 					nullable: false,
 					collection: false,
@@ -364,7 +364,7 @@ export const TYPE_OPERATIONS = {
 				},
 			],
 			returns: {
-				typeRef: "ix://agent-ix/conformance/type/Node",
+				typeRef: "ix://agent-ix/conformance/Node",
 				nullable: false,
 				lower: 1,
 				upper: 1,
@@ -431,12 +431,12 @@ export const TYPE_VARIANTS = {
 		{
 			identity: "ix://agent-ix/conformance/variant/payload-count",
 			name: "count",
-			payloadType: "ix://agent-ix/conformance/type/Count",
+			payloadType: "ix://agent-ix/conformance/Count",
 		},
 		{
 			identity: "ix://agent-ix/conformance/variant/payload-text",
 			name: "text",
-			payloadType: "ix://agent-ix/conformance/type/Text",
+			payloadType: "ix://agent-ix/conformance/Text",
 		},
 	],
 	Root: [],
@@ -463,7 +463,7 @@ export const TYPE_CONSTRAINTS = {
 		{
 			identity: "ix://agent-ix/conformance/constraint/count-min",
 			keyword: "min",
-			appliesTo: "ix://agent-ix/conformance/type/Count",
+			appliesTo: "ix://agent-ix/conformance/Count",
 			diagnosticCode: "agent-ix.conformance.COUNT_MIN",
 			operands: {
 				value: "0",
@@ -480,7 +480,7 @@ export const TYPE_CONSTRAINTS = {
 		{
 			identity: "ix://agent-ix/conformance/constraint/text-min-length",
 			keyword: "minLength",
-			appliesTo: "ix://agent-ix/conformance/type/Text",
+			appliesTo: "ix://agent-ix/conformance/Text",
 			diagnosticCode: "agent-ix.conformance.TEXT_MIN_LENGTH",
 			operands: {
 				value: 1,

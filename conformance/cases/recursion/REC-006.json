@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/NodeName",
+				"identity": "ix://agent-ix/conformance/NodeName",
 				"displayName": "NodeName",
 				"kind": "scalar",
 				"roles": [],
@@ -32,12 +32,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/8/fields/1/typeRef",
-			"value": "ix://agent-ix/conformance/type/Text"
+			"value": "ix://agent-ix/conformance/Text"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/8/fields/1/typeRef",
-			"value": "ix://agent-ix/conformance/type/NodeName"
+			"value": "ix://agent-ix/conformance/NodeName"
 		}
 	],
 	"covers": ["CR-recursion"],

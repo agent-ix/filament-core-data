@@ -1,15 +1,15 @@
 //! Leaf
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/Leaf.
+//! Semantic identity: ix://agent-ix/conformance/Leaf.
 
 use serde::{Deserialize, Serialize};
 
 /// The fields of `Leaf`, in the order the contract declares them.
 pub const FIELDS: &[crate::identity::FieldMeta] = &[crate::identity::FieldMeta {
-    identity: "ix://agent-ix/conformance/field/leaf-id",
+    identity: "ix://agent-ix/conformance/Leaf/id",
     name: "id",
     rust_name: "id",
-    type_ref: "ix://agent-ix/conformance/type/Text",
+    type_ref: "ix://agent-ix/conformance/Text",
     rust_type: "crate::Text",
     row: "field:single/non-null/required",
     presence: "required",
@@ -38,12 +38,12 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[crate::identity::FieldMeta {
 
 /// Leaf
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/Leaf.
+/// Semantic identity: ix://agent-ix/conformance/Leaf.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Leaf {
-    /// leaf-id
+    /// id
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/leaf-id.
+    /// Semantic identity: ix://agent-ix/conformance/Leaf/id.
     pub id: crate::Text,
 }
 

@@ -17,7 +17,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/assurance/type/Text",
+			"identity": "ix://agent-ix/assurance/Text",
 			"displayName": "Text",
 			"kind": "scalar",
 			"roles": [],
@@ -36,7 +36,7 @@
 					"operands": {
 						"value": 0
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Text",
+					"appliesTo": "ix://agent-ix/assurance/Text",
 					"diagnosticCode": "agent-ix.assurance.TEXT_MIN_LENGTH",
 					"origin": {
 						"source": {
@@ -53,7 +53,7 @@
 					"operands": {
 						"value": 4096
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Text",
+					"appliesTo": "ix://agent-ix/assurance/Text",
 					"diagnosticCode": "agent-ix.assurance.TEXT_MAX_LENGTH",
 					"origin": {
 						"source": {
@@ -71,7 +71,7 @@
 						"regex": "^[^\\u0000]*$",
 						"dialect": "ecma-262"
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Text",
+					"appliesTo": "ix://agent-ix/assurance/Text",
 					"diagnosticCode": "agent-ix.assurance.TEXT_PATTERN",
 					"origin": {
 						"source": {
@@ -88,7 +88,7 @@
 					"operands": {
 						"name": "agent-ix:plain-text"
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Text",
+					"appliesTo": "ix://agent-ix/assurance/Text",
 					"diagnosticCode": "agent-ix.assurance.TEXT_FORMAT",
 					"origin": {
 						"source": {
@@ -103,7 +103,7 @@
 					"identity": "ix://agent-ix/assurance/constraint/text-non-empty",
 					"keyword": "nonEmpty",
 					"operands": {},
-					"appliesTo": "ix://agent-ix/assurance/type/Text",
+					"appliesTo": "ix://agent-ix/assurance/Text",
 					"diagnosticCode": "agent-ix.assurance.TEXT_NON_EMPTY",
 					"origin": {
 						"source": {
@@ -120,7 +120,7 @@
 					"operands": {
 						"values": ["draft", "final"]
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Text",
+					"appliesTo": "ix://agent-ix/assurance/Text",
 					"diagnosticCode": "agent-ix.assurance.TEXT_ENUM",
 					"origin": {
 						"source": {
@@ -137,7 +137,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/assurance/type/Seconds",
+			"identity": "ix://agent-ix/assurance/Seconds",
 			"displayName": "Seconds",
 			"kind": "scalar",
 			"roles": [],
@@ -156,7 +156,7 @@
 					"operands": {
 						"value": 0
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Seconds",
+					"appliesTo": "ix://agent-ix/assurance/Seconds",
 					"diagnosticCode": "agent-ix.assurance.SECONDS_MIN",
 					"origin": {
 						"source": {
@@ -173,7 +173,7 @@
 					"operands": {
 						"value": 86400
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Seconds",
+					"appliesTo": "ix://agent-ix/assurance/Seconds",
 					"diagnosticCode": "agent-ix.assurance.SECONDS_MAX",
 					"origin": {
 						"source": {
@@ -190,7 +190,7 @@
 					"operands": {
 						"value": -1
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Seconds",
+					"appliesTo": "ix://agent-ix/assurance/Seconds",
 					"diagnosticCode": "agent-ix.assurance.SECONDS_EXCLUSIVE_MIN",
 					"origin": {
 						"source": {
@@ -207,7 +207,7 @@
 					"operands": {
 						"value": 86401
 					},
-					"appliesTo": "ix://agent-ix/assurance/type/Seconds",
+					"appliesTo": "ix://agent-ix/assurance/Seconds",
 					"diagnosticCode": "agent-ix.assurance.SECONDS_EXCLUSIVE_MAX",
 					"origin": {
 						"source": {
@@ -248,7 +248,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/assurance/type/ArtifactId",
+			"identity": "ix://agent-ix/assurance/ArtifactId",
 			"displayName": "ArtifactId",
 			"kind": "alias",
 			"roles": [],
@@ -263,10 +263,10 @@
 			"constraints": [],
 			"extensions": [],
 			"unknownPolicy": "reject",
-			"target": "ix://agent-ix/assurance/type/Text"
+			"target": "ix://agent-ix/assurance/Text"
 		},
 		{
-			"identity": "ix://agent-ix/assurance/type/Artifact",
+			"identity": "ix://agent-ix/assurance/Artifact",
 			"displayName": "Artifact",
 			"kind": "record",
 			"roles": ["agent-ix:entity"],
@@ -283,9 +283,9 @@
 			"unknownPolicy": "preserve",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/assurance/field/id",
+					"identity": "ix://agent-ix/assurance/Artifact/id",
 					"name": "id",
-					"typeRef": "ix://agent-ix/assurance/type/ArtifactId",
+					"typeRef": "ix://agent-ix/assurance/ArtifactId",
 					"multiplicity": {
 						"lower": 1,
 						"upper": 1,
@@ -306,9 +306,9 @@
 					"extensions": []
 				},
 				{
-					"identity": "ix://agent-ix/assurance/field/summary",
+					"identity": "ix://agent-ix/assurance/Artifact/summary",
 					"name": "summary",
-					"typeRef": "ix://agent-ix/assurance/type/Text",
+					"typeRef": "ix://agent-ix/assurance/Text",
 					"multiplicity": {
 						"lower": 0,
 						"upper": 1,
@@ -329,9 +329,9 @@
 					"extensions": []
 				},
 				{
-					"identity": "ix://agent-ix/assurance/field/note",
+					"identity": "ix://agent-ix/assurance/Artifact/note",
 					"name": "note",
-					"typeRef": "ix://agent-ix/assurance/type/Text",
+					"typeRef": "ix://agent-ix/assurance/Text",
 					"multiplicity": {
 						"lower": 1,
 						"upper": 1,
@@ -352,9 +352,9 @@
 					"extensions": []
 				},
 				{
-					"identity": "ix://agent-ix/assurance/field/duration",
+					"identity": "ix://agent-ix/assurance/Artifact/duration",
 					"name": "duration",
-					"typeRef": "ix://agent-ix/assurance/type/Seconds",
+					"typeRef": "ix://agent-ix/assurance/Seconds",
 					"multiplicity": {
 						"lower": 0,
 						"upper": 1,
@@ -376,9 +376,9 @@
 					"unit": "s"
 				},
 				{
-					"identity": "ix://agent-ix/assurance/field/tags",
+					"identity": "ix://agent-ix/assurance/Artifact/tags",
 					"name": "tags",
-					"typeRef": "ix://agent-ix/assurance/type/Text",
+					"typeRef": "ix://agent-ix/assurance/Text",
 					"multiplicity": {
 						"lower": 1,
 						"ordered": true,
@@ -418,8 +418,8 @@
 							"ordered": false,
 							"unique": false
 						},
-						"role": "belongs_to",
-						"type": "ix://agent-ix/assurance/type/Artifact"
+						"role": "contained_by",
+						"type": "ix://agent-ix/assurance/Artifact"
 					},
 					"targetEnd": {
 						"multiplicity": {
@@ -428,7 +428,7 @@
 							"ordered": false,
 							"unique": false
 						},
-						"type": "ix://agent-ix/assurance/type/Project"
+						"type": "ix://agent-ix/assurance/Project"
 					}
 				},
 				{
@@ -451,7 +451,7 @@
 							"unique": false
 						},
 						"role": "derives_from",
-						"type": "ix://agent-ix/assurance/type/Artifact"
+						"type": "ix://agent-ix/assurance/Artifact"
 					},
 					"targetEnd": {
 						"multiplicity": {
@@ -461,7 +461,7 @@
 							"unique": false
 						},
 						"role": "derives_into",
-						"type": "ix://agent-ix/assurance/type/Artifact"
+						"type": "ix://agent-ix/assurance/Artifact"
 					}
 				}
 			],
@@ -511,7 +511,7 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/assurance/clause/artifact-generated",
+					"identity": "ix://agent-ix/assurance/clause/artifact-generated-invariant",
 					"language": "acme:tla",
 					"clauseId": "generated-invariant",
 					"text": "[](summary # \"deleted\")",
@@ -519,20 +519,20 @@
 						"generated": {
 							"generatorIdentity": "ix://agent-ix/filament-core-data/generator/example",
 							"generatorVersion": "1.0.0",
-							"inputIdentities": ["ix://agent-ix/assurance/type/Artifact"]
+							"inputIdentities": ["ix://agent-ix/assurance/Artifact"]
 						}
 					}
 				}
 			],
 			"operations": [
 				{
-					"identity": "ix://agent-ix/assurance/operation/artifact-archive",
+					"identity": "ix://agent-ix/assurance/Artifact/archive",
 					"name": "archive",
 					"params": [
 						{
-							"identity": "ix://agent-ix/assurance/field/archive-reason",
+							"identity": "ix://agent-ix/assurance/Artifact/archive/reason",
 							"name": "reason",
-							"typeRef": "ix://agent-ix/assurance/type/Text",
+							"typeRef": "ix://agent-ix/assurance/Text",
 							"multiplicity": {
 								"lower": 1,
 								"upper": 1,
@@ -553,9 +553,9 @@
 							"extensions": []
 						},
 						{
-							"identity": "ix://agent-ix/assurance/field/archive-delay",
+							"identity": "ix://agent-ix/assurance/Artifact/archive/delay",
 							"name": "delay",
-							"typeRef": "ix://agent-ix/assurance/type/Seconds",
+							"typeRef": "ix://agent-ix/assurance/Seconds",
 							"multiplicity": {
 								"lower": 0,
 								"upper": 1,
@@ -578,7 +578,7 @@
 						}
 					],
 					"returns": {
-						"typeRef": "ix://agent-ix/assurance/type/Artifact",
+						"typeRef": "ix://agent-ix/assurance/Artifact",
 						"multiplicity": {
 							"lower": 1,
 							"upper": 1,
@@ -601,7 +601,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/assurance/type/Artifacts",
+			"identity": "ix://agent-ix/assurance/Artifacts",
 			"displayName": "Artifacts",
 			"kind": "sequence",
 			"roles": [],
@@ -618,7 +618,7 @@
 					"identity": "ix://agent-ix/assurance/constraint/artifacts-unique",
 					"keyword": "unique",
 					"operands": {},
-					"appliesTo": "ix://agent-ix/assurance/type/Artifacts",
+					"appliesTo": "ix://agent-ix/assurance/Artifacts",
 					"diagnosticCode": "agent-ix.assurance.ARTIFACTS_UNIQUE",
 					"origin": {
 						"source": {
@@ -633,7 +633,7 @@
 					"identity": "ix://agent-ix/assurance/constraint/artifacts-non-empty",
 					"keyword": "nonEmpty",
 					"operands": {},
-					"appliesTo": "ix://agent-ix/assurance/type/Artifacts",
+					"appliesTo": "ix://agent-ix/assurance/Artifacts",
 					"diagnosticCode": "agent-ix.assurance.ARTIFACTS_NON_EMPTY",
 					"origin": {
 						"source": {
@@ -647,10 +647,10 @@
 			],
 			"extensions": [],
 			"unknownPolicy": "reject",
-			"items": "ix://agent-ix/assurance/type/Artifact"
+			"items": "ix://agent-ix/assurance/Artifact"
 		},
 		{
-			"identity": "ix://agent-ix/assurance/type/Project",
+			"identity": "ix://agent-ix/assurance/Project",
 			"displayName": "Project",
 			"kind": "record",
 			"roles": ["agent-ix:entity"],
@@ -667,9 +667,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/assurance/field/project-name",
+					"identity": "ix://agent-ix/assurance/Project/name",
 					"name": "name",
-					"typeRef": "ix://agent-ix/assurance/type/Text",
+					"typeRef": "ix://agent-ix/assurance/Text",
 					"multiplicity": {
 						"lower": 1,
 						"upper": 1,
@@ -711,7 +711,7 @@
 							"unique": false
 						},
 						"role": "contains",
-						"type": "ix://agent-ix/assurance/type/Project"
+						"type": "ix://agent-ix/assurance/Project"
 					},
 					"targetEnd": {
 						"multiplicity": {
@@ -720,7 +720,7 @@
 							"unique": true
 						},
 						"role": "part_of",
-						"type": "ix://agent-ix/assurance/type/Artifact"
+						"type": "ix://agent-ix/assurance/Artifact"
 					}
 				}
 			],

@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Loop",
+				"identity": "ix://agent-ix/conformance/Loop",
 				"displayName": "Loop",
 				"kind": "alias",
 				"roles": [],
@@ -26,7 +26,7 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Loop"
+				"target": "ix://agent-ix/conformance/Loop"
 			}
 		}
 	],
@@ -52,7 +52,7 @@
 					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
 					"severity": "error",
 					"message": "the alias chain closes on itself and resolves to no type",
-					"owner": "ix://agent-ix/conformance/type/Loop",
+					"owner": "ix://agent-ix/conformance/Loop",
 					"blocking": true,
 					"causes": [],
 					"related": [],

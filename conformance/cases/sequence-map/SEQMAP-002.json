@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/4/items",
-			"value": "ix://agent-ix/conformance/type/Text"
+			"value": "ix://agent-ix/conformance/Text"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/4/items",
-			"value": "ix://agent-ix/conformance/type/Absent"
+			"value": "ix://agent-ix/conformance/Absent"
 		}
 	],
 	"covers": ["CR-sequence-map"],
@@ -40,7 +40,7 @@
 					"code": "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE",
 					"severity": "error",
 					"message": "the sequence element type resolves to no declared type",
-					"owner": "ix://agent-ix/conformance/type/TextList",
+					"owner": "ix://agent-ix/conformance/TextList",
 					"blocking": true,
 					"causes": [],
 					"related": [],

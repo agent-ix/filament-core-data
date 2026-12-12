@@ -18,7 +18,7 @@
 		},
 		"types": [
 			{
-				"identity": "ix://agent-ix/conformance/type/Text",
+				"identity": "ix://agent-ix/conformance/Text",
 				"displayName": "Text",
 				"kind": "scalar",
 				"roles": [],
@@ -36,7 +36,7 @@
 				"scalar": "string"
 			},
 			{
-				"identity": "ix://agent-ix/conformance/type/Leaf",
+				"identity": "ix://agent-ix/conformance/Leaf",
 				"displayName": "Leaf",
 				"kind": "record",
 				"roles": [],
@@ -53,9 +53,9 @@
 				"unknownPolicy": "reject",
 				"fields": [
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id",
+						"identity": "ix://agent-ix/conformance/Leaf/id",
 						"name": "id",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",

@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/9/operations/0/identity",
-			"value": "ix://agent-ix/conformance/operation/root-resize"
+			"value": "ix://agent-ix/conformance/Root/resize"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/9/operations/0/identity",
-			"value": "ix://agent-ix/conformance/field/root-name"
+			"value": "ix://agent-ix/conformance/Root/name"
 		}
 	],
 	"covers": ["CR-identity"],
@@ -41,7 +41,7 @@
 					"code": "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
 					"severity": "error",
 					"message": "the second declaration of an identity the document already carries",
-					"owner": "ix://agent-ix/conformance/field/root-name",
+					"owner": "ix://agent-ix/conformance/Root/name",
 					"blocking": true,
 					"causes": [],
 					"related": [],

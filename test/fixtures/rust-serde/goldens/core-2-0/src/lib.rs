@@ -31,49 +31,49 @@ pub use crate::types::text_map::TextMap;
 pub enum SemanticType {
     /// Text
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Text.
+    /// Semantic identity: ix://agent-ix/conformance/Text.
     ///
     /// Roles: agent-ix:value.
     Text,
     /// Count
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Count.
+    /// Semantic identity: ix://agent-ix/conformance/Count.
     Count,
     /// Millis
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Millis.
+    /// Semantic identity: ix://agent-ix/conformance/Millis.
     Millis,
     /// Status
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Status.
+    /// Semantic identity: ix://agent-ix/conformance/Status.
     ///
     /// Roles: agent-ix:state.
     Status,
     /// TextList
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/TextList.
+    /// Semantic identity: ix://agent-ix/conformance/TextList.
     TextList,
     /// TextMap
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/TextMap.
+    /// Semantic identity: ix://agent-ix/conformance/TextMap.
     TextMap,
     /// Payload
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Payload.
+    /// Semantic identity: ix://agent-ix/conformance/Payload.
     Payload,
     /// NodeRef
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/NodeRef.
+    /// Semantic identity: ix://agent-ix/conformance/NodeRef.
     NodeRef,
     /// Node
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Node.
+    /// Semantic identity: ix://agent-ix/conformance/Node.
     ///
     /// Roles: agent-ix:entity.
     Node,
     /// Root
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Root.
+    /// Semantic identity: ix://agent-ix/conformance/Root.
     ///
     /// Roles: agent-ix:entity, agent-ix:aggregate.
     Root,
@@ -83,16 +83,16 @@ impl SemanticType {
     /// The semantic identity of the type the variant names.
     pub fn identity(&self) -> &'static str {
         match self {
-            SemanticType::Text => "ix://agent-ix/conformance/type/Text",
-            SemanticType::Count => "ix://agent-ix/conformance/type/Count",
-            SemanticType::Millis => "ix://agent-ix/conformance/type/Millis",
-            SemanticType::Status => "ix://agent-ix/conformance/type/Status",
-            SemanticType::TextList => "ix://agent-ix/conformance/type/TextList",
-            SemanticType::TextMap => "ix://agent-ix/conformance/type/TextMap",
-            SemanticType::Payload => "ix://agent-ix/conformance/type/Payload",
-            SemanticType::NodeRef => "ix://agent-ix/conformance/type/NodeRef",
-            SemanticType::Node => "ix://agent-ix/conformance/type/Node",
-            SemanticType::Root => "ix://agent-ix/conformance/type/Root",
+            SemanticType::Text => "ix://agent-ix/conformance/Text",
+            SemanticType::Count => "ix://agent-ix/conformance/Count",
+            SemanticType::Millis => "ix://agent-ix/conformance/Millis",
+            SemanticType::Status => "ix://agent-ix/conformance/Status",
+            SemanticType::TextList => "ix://agent-ix/conformance/TextList",
+            SemanticType::TextMap => "ix://agent-ix/conformance/TextMap",
+            SemanticType::Payload => "ix://agent-ix/conformance/Payload",
+            SemanticType::NodeRef => "ix://agent-ix/conformance/NodeRef",
+            SemanticType::Node => "ix://agent-ix/conformance/Node",
+            SemanticType::Root => "ix://agent-ix/conformance/Root",
         }
     }
 }

@@ -17,7 +17,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/assurance/type/Text",
+			"identity": "ix://agent-ix/assurance/Text",
 			"displayName": "Text",
 			"kind": "scalar",
 			"roles": [],

@@ -32,7 +32,7 @@ export interface Node {
 }
 
 /**
- * An opaque reference to `ix://agent-ix/conformance/type/Node`. Construct one with `NodeRefOf`; a plain string is not assignable.
+ * An opaque reference to `ix://agent-ix/conformance/Node`. Construct one with `NodeRefOf`; a plain string is not assignable.
  */
 declare const NodeRefBrand: unique symbol;
 export type NodeRef = string & { readonly [NodeRefBrand]: never };

@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/6/variants/1/payloadType",
-			"value": "ix://agent-ix/conformance/type/Count"
+			"value": "ix://agent-ix/conformance/Count"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/6/variants/1/payloadType",
-			"value": "ix://agent-ix/conformance/type/Absent"
+			"value": "ix://agent-ix/conformance/Absent"
 		}
 	],
 	"covers": ["CR-union"],

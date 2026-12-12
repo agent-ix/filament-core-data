@@ -1,16 +1,16 @@
 //! Node
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/Node.
+//! Semantic identity: ix://agent-ix/conformance/Node.
 
 use serde::{Deserialize, Serialize};
 
 /// The fields of `Node`, in the order the contract declares them.
 pub const FIELDS: &[crate::identity::FieldMeta] = &[
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-id",
+        identity: "ix://agent-ix/conformance/Node/id",
         name: "id",
         rust_name: "id",
-        type_ref: "ix://agent-ix/conformance/type/Text",
+        type_ref: "ix://agent-ix/conformance/Text",
         rust_type: "crate::Text",
         row: "field:single/non-null/required",
         presence: "required",
@@ -37,10 +37,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-label",
+        identity: "ix://agent-ix/conformance/Node/label",
         name: "label",
         rust_name: "label",
-        type_ref: "ix://agent-ix/conformance/type/Text",
+        type_ref: "ix://agent-ix/conformance/Text",
         rust_type: "Option<crate::support::Nullable<crate::Text>>",
         row: "field:single/nullable/optional",
         presence: "optional",
@@ -67,10 +67,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-elapsed",
+        identity: "ix://agent-ix/conformance/Node/elapsed",
         name: "elapsed",
         rust_name: "elapsed",
-        type_ref: "ix://agent-ix/conformance/type/Millis",
+        type_ref: "ix://agent-ix/conformance/Millis",
         rust_type: "crate::Millis",
         row: "field:single/non-null/required",
         presence: "required",
@@ -97,10 +97,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-status",
+        identity: "ix://agent-ix/conformance/Node/status",
         name: "status",
         rust_name: "status",
-        type_ref: "ix://agent-ix/conformance/type/Status",
+        type_ref: "ix://agent-ix/conformance/Status",
         rust_type: "crate::Status",
         row: "field:single/non-null/required",
         presence: "required",
@@ -127,10 +127,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-children",
+        identity: "ix://agent-ix/conformance/Node/children",
         name: "children",
         rust_name: "children",
-        type_ref: "ix://agent-ix/conformance/type/NodeRef",
+        type_ref: "ix://agent-ix/conformance/NodeRef",
         rust_type: "Option<Vec<crate::NodeRef>>",
         row: "field:collection/non-null/optional",
         presence: "optional",
@@ -157,10 +157,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-tags",
+        identity: "ix://agent-ix/conformance/Node/tags",
         name: "tags",
         rust_name: "tags",
-        type_ref: "ix://agent-ix/conformance/type/TextList",
+        type_ref: "ix://agent-ix/conformance/TextList",
         rust_type: "Option<crate::TextList>",
         row: "field:single/non-null/optional",
         presence: "optional",
@@ -187,10 +187,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-attrs",
+        identity: "ix://agent-ix/conformance/Node/attrs",
         name: "attrs",
         rust_name: "attrs",
-        type_ref: "ix://agent-ix/conformance/type/TextMap",
+        type_ref: "ix://agent-ix/conformance/TextMap",
         rust_type: "Option<crate::TextMap>",
         row: "field:single/non-null/optional",
         presence: "optional",
@@ -217,10 +217,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/node-payload",
+        identity: "ix://agent-ix/conformance/Node/payload",
         name: "payload",
         rust_name: "payload",
-        type_ref: "ix://agent-ix/conformance/type/Payload",
+        type_ref: "ix://agent-ix/conformance/Payload",
         rust_type: "Option<crate::Payload>",
         row: "field:single/non-null/optional",
         presence: "optional",
@@ -254,48 +254,48 @@ fn default_status() -> crate::Status {
 
 /// Node
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/Node.
+/// Semantic identity: ix://agent-ix/conformance/Node.
 ///
 /// Roles: agent-ix:entity.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Node {
-    /// node-id
+    /// id
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-id.
+    /// Semantic identity: ix://agent-ix/conformance/Node/id.
     pub id: crate::Text,
-    /// node-label
+    /// label
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-label.
+    /// Semantic identity: ix://agent-ix/conformance/Node/label.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub label: Option<crate::support::Nullable<crate::Text>>,
-    /// node-elapsed
+    /// elapsed
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-elapsed.
+    /// Semantic identity: ix://agent-ix/conformance/Node/elapsed.
     ///
     /// Unit: ms.
     pub elapsed: crate::Millis,
-    /// node-status
+    /// status
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-status.
+    /// Semantic identity: ix://agent-ix/conformance/Node/status.
     pub status: crate::Status,
-    /// node-children
+    /// children
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-children.
+    /// Semantic identity: ix://agent-ix/conformance/Node/children.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<crate::NodeRef>>,
-    /// node-tags
+    /// tags
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-tags.
+    /// Semantic identity: ix://agent-ix/conformance/Node/tags.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<crate::TextList>,
-    /// node-attrs
+    /// attrs
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-attrs.
+    /// Semantic identity: ix://agent-ix/conformance/Node/attrs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub attrs: Option<crate::TextMap>,
-    /// node-payload
+    /// payload
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/node-payload.
+    /// Semantic identity: ix://agent-ix/conformance/Node/payload.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub payload: Option<crate::Payload>,
 }
@@ -374,7 +374,7 @@ impl Node {
                 for right in (left + 1)..items.len() {
                     if items[left] == items[right] {
                         return Err(crate::support::ValidationError::new(
-                            "ix://agent-ix/conformance/field/node-children",
+                            "ix://agent-ix/conformance/Node/children",
                             "multiplicity.unique",
                             "children",
                             "pairwise distinct items",

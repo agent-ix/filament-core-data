@@ -15,7 +15,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/instances/type/Word",
+			"identity": "ix://agent-ix/instances/Word",
 			"displayName": "Word",
 			"kind": "scalar",
 			"roles": [],
@@ -33,7 +33,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Whole",
+			"identity": "ix://agent-ix/instances/Whole",
 			"displayName": "Whole",
 			"kind": "scalar",
 			"roles": [],
@@ -51,7 +51,7 @@
 			"scalar": "integer"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Real",
+			"identity": "ix://agent-ix/instances/Real",
 			"displayName": "Real",
 			"kind": "scalar",
 			"roles": [],
@@ -69,7 +69,7 @@
 			"scalar": "float64"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Flag",
+			"identity": "ix://agent-ix/instances/Flag",
 			"displayName": "Flag",
 			"kind": "scalar",
 			"roles": [],
@@ -87,7 +87,7 @@
 			"scalar": "boolean"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Blob",
+			"identity": "ix://agent-ix/instances/Blob",
 			"displayName": "Blob",
 			"kind": "scalar",
 			"roles": [],
@@ -105,7 +105,7 @@
 			"scalar": "bytes"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Id",
+			"identity": "ix://agent-ix/instances/Id",
 			"displayName": "Id",
 			"kind": "scalar",
 			"roles": [],
@@ -123,7 +123,7 @@
 			"scalar": "uuid"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Day",
+			"identity": "ix://agent-ix/instances/Day",
 			"displayName": "Day",
 			"kind": "scalar",
 			"roles": [],
@@ -141,7 +141,7 @@
 			"scalar": "date"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Moment",
+			"identity": "ix://agent-ix/instances/Moment",
 			"displayName": "Moment",
 			"kind": "scalar",
 			"roles": [],
@@ -159,7 +159,7 @@
 			"scalar": "datetime"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Span",
+			"identity": "ix://agent-ix/instances/Span",
 			"displayName": "Span",
 			"kind": "scalar",
 			"roles": [],
@@ -177,7 +177,7 @@
 			"scalar": "duration"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Scalars",
+			"identity": "ix://agent-ix/instances/Scalars",
 			"displayName": "Scalars",
 			"kind": "record",
 			"roles": [],
@@ -194,9 +194,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-whole",
+					"identity": "ix://agent-ix/instances/Scalars/whole",
 					"name": "whole",
-					"typeRef": "ix://agent-ix/instances/type/Whole",
+					"typeRef": "ix://agent-ix/instances/Whole",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -216,9 +216,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-real",
+					"identity": "ix://agent-ix/instances/Scalars/real",
 					"name": "real",
-					"typeRef": "ix://agent-ix/instances/type/Real",
+					"typeRef": "ix://agent-ix/instances/Real",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -238,9 +238,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-flag",
+					"identity": "ix://agent-ix/instances/Scalars/flag",
 					"name": "flag",
-					"typeRef": "ix://agent-ix/instances/type/Flag",
+					"typeRef": "ix://agent-ix/instances/Flag",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -260,9 +260,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-blob",
+					"identity": "ix://agent-ix/instances/Scalars/blob",
 					"name": "blob",
-					"typeRef": "ix://agent-ix/instances/type/Blob",
+					"typeRef": "ix://agent-ix/instances/Blob",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -282,9 +282,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-id",
+					"identity": "ix://agent-ix/instances/Scalars/id",
 					"name": "id",
-					"typeRef": "ix://agent-ix/instances/type/Id",
+					"typeRef": "ix://agent-ix/instances/Id",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -304,9 +304,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-day",
+					"identity": "ix://agent-ix/instances/Scalars/day",
 					"name": "day",
-					"typeRef": "ix://agent-ix/instances/type/Day",
+					"typeRef": "ix://agent-ix/instances/Day",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -326,9 +326,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-moment",
+					"identity": "ix://agent-ix/instances/Scalars/moment",
 					"name": "moment",
-					"typeRef": "ix://agent-ix/instances/type/Moment",
+					"typeRef": "ix://agent-ix/instances/Moment",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -348,9 +348,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/scalars-span",
+					"identity": "ix://agent-ix/instances/Scalars/span",
 					"name": "span",
-					"typeRef": "ix://agent-ix/instances/type/Span",
+					"typeRef": "ix://agent-ix/instances/Span",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -372,7 +372,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Defaults",
+			"identity": "ix://agent-ix/instances/Defaults",
 			"displayName": "Defaults",
 			"kind": "record",
 			"roles": [],
@@ -389,9 +389,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/defaults-sem",
+					"identity": "ix://agent-ix/instances/Defaults/sem",
 					"name": "sem",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "semantic",
@@ -412,9 +412,9 @@
 					"defaultValue": "fallback"
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/defaults-rep",
+					"identity": "ix://agent-ix/instances/Defaults/rep",
 					"name": "rep",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "representation",
@@ -435,9 +435,9 @@
 					"defaultValue": "not-applied"
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/defaults-mig",
+					"identity": "ix://agent-ix/instances/Defaults/mig",
 					"name": "mig",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "migration",
@@ -458,9 +458,9 @@
 					"defaultValue": "not-applied"
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/defaults-plain",
+					"identity": "ix://agent-ix/instances/Defaults/plain",
 					"name": "plain",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -482,7 +482,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Collections",
+			"identity": "ix://agent-ix/instances/Collections",
 			"displayName": "Collections",
 			"kind": "record",
 			"roles": [],
@@ -499,9 +499,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/collections-unordered",
+					"identity": "ix://agent-ix/instances/Collections/unordered",
 					"name": "unordered",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -520,9 +520,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/collections-distinct",
+					"identity": "ix://agent-ix/instances/Collections/distinct",
 					"name": "distinct",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -541,9 +541,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/collections-bounded",
+					"identity": "ix://agent-ix/instances/Collections/bounded",
 					"name": "bounded",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -565,7 +565,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Hazards",
+			"identity": "ix://agent-ix/instances/Hazards",
 			"displayName": "Hazards",
 			"kind": "record",
 			"roles": [],
@@ -582,9 +582,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/hazards-__proto__",
+					"identity": "ix://agent-ix/instances/Hazards/__proto__",
 					"name": "__proto__",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -604,9 +604,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/hazards-constructor",
+					"identity": "ix://agent-ix/instances/Hazards/constructor",
 					"name": "constructor",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -626,9 +626,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/hazards-prototype",
+					"identity": "ix://agent-ix/instances/Hazards/prototype",
 					"name": "prototype",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",

@@ -10,7 +10,7 @@
 		{
 			"op": "test",
 			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/field/node-label"
+			"value": "ix://agent-ix/conformance/Node/label"
 		},
 		{
 			"op": "add",
@@ -19,7 +19,7 @@
 				{
 					"identity": "ix://agent-ix/conformance/constraint/node-label-min",
 					"keyword": "min",
-					"appliesTo": "ix://agent-ix/conformance/type/Text",
+					"appliesTo": "ix://agent-ix/conformance/Text",
 					"operands": { "value": "0" },
 					"diagnosticCode": "agent-ix.conformance.NODE_LABEL_MIN",
 					"origin": {

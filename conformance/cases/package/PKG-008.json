@@ -12,7 +12,7 @@
 			"path": "/manifest/exports/1",
 			"value": {
 				"name": "Node",
-				"typeIdentity": "ix://agent-ix/conformance/type/Node",
+				"typeIdentity": "ix://agent-ix/conformance/Node",
 				"visibility": "public"
 			}
 		},
@@ -43,7 +43,7 @@
 					"code": "agent-ix.semantic-ir.UNDECLARED_LOSS",
 					"severity": "error",
 					"message": "declared loss lists every omitted identity and undeclared loss fails",
-					"owner": "ix://agent-ix/conformance/type/Node",
+					"owner": "ix://agent-ix/conformance/Node",
 					"blocking": true,
 					"causes": [],
 					"related": [],

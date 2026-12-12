@@ -2,16 +2,16 @@
 	"contractVersion": "1.0.0",
 	"identity": "ix://agent-ix/assurance/mapping/artifact-markdown",
 	"version": "1.0.0",
-	"sourceType": "ix://agent-ix/assurance/type/Artifact",
-	"targetType": "ix://agent-ix/assurance/type/Artifact",
+	"sourceType": "ix://agent-ix/assurance/Artifact",
+	"targetType": "ix://agent-ix/assurance/Artifact",
 	"representation": "markdown",
 	"correspondences": [
 		{
-			"sourceIdentity": "ix://agent-ix/assurance/field/artifact-id",
+			"sourceIdentity": "ix://agent-ix/assurance/Artifact/id",
 			"targetLocus": "frontmatter.id"
 		},
 		{
-			"sourceIdentity": "ix://agent-ix/assurance/field/summary",
+			"sourceIdentity": "ix://agent-ix/assurance/Artifact/summary",
 			"targetLocus": "heading:Summary/body"
 		}
 	],

@@ -1,6 +1,6 @@
 //! TextMap
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/TextMap.
+//! Semantic identity: ix://agent-ix/conformance/TextMap.
 //!
 //! Unknown policy: `preserve`, which is inert for a
 //! `map` — the kind has no unknown member for a policy to govern. The
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// TextMap
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/TextMap.
+/// Semantic identity: ix://agent-ix/conformance/TextMap.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct TextMap(::std::collections::BTreeMap<String, crate::Text>);

@@ -40,7 +40,7 @@
 					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
 					"severity": "error",
 					"message": "a field whose defaultKind is none carries no defaultValue",
-					"owner": "ix://agent-ix/conformance/field/node-status",
+					"owner": "ix://agent-ix/conformance/Node/status",
 					"blocking": true,
 					"causes": [],
 					"related": [],

@@ -10,15 +10,15 @@
 		{
 			"op": "test",
 			"path": "/ir/types/9/operations/0/identity",
-			"value": "ix://agent-ix/conformance/operation/root-resize"
+			"value": "ix://agent-ix/conformance/Root/resize"
 		},
 		{
 			"op": "add",
 			"path": "/ir/types/9/operations/0/params/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/field/root-resize-size2",
+				"identity": "ix://agent-ix/conformance/Root/resize/size2",
 				"name": "size",
-				"typeRef": "ix://agent-ix/conformance/type/Count",
+				"typeRef": "ix://agent-ix/conformance/Count",
 				"presence": "required",
 				"nullable": false,
 				"defaultKind": "none",
@@ -61,7 +61,7 @@
 					"code": "agent-ix.semantic-ir.DUPLICATE_PARAM",
 					"severity": "error",
 					"message": "the second parameter of this operation to carry the name",
-					"owner": "ix://agent-ix/conformance/field/root-resize-size2",
+					"owner": "ix://agent-ix/conformance/Root/resize/size2",
 					"blocking": true,
 					"causes": [],
 					"related": [],

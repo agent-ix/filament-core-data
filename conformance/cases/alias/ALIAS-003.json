@@ -12,7 +12,7 @@
 			"path": "/ir/types/-",
 			"count": 255,
 			"template": {
-				"identity": "ix://agent-ix/conformance/type/Link$i",
+				"identity": "ix://agent-ix/conformance/Link$i",
 				"displayName": "Link$i",
 				"kind": "alias",
 				"roles": [],
@@ -28,14 +28,14 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Link$n"
+				"target": "ix://agent-ix/conformance/Link$n"
 			}
 		},
 		{
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Link255",
+				"identity": "ix://agent-ix/conformance/Link255",
 				"displayName": "Link255",
 				"kind": "alias",
 				"roles": [],
@@ -50,7 +50,7 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Text"
+				"target": "ix://agent-ix/conformance/Text"
 			}
 		}
 	],

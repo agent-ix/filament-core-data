@@ -10,22 +10,22 @@
 		{
 			"op": "test",
 			"path": "/ir/types/2/identity",
-			"value": "ix://agent-ix/conformance/type/Millis"
+			"value": "ix://agent-ix/conformance/Millis"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/2/identity",
-			"value": "ix://agent-ix/conformance/type/Milliseconds"
+			"value": "ix://agent-ix/conformance/Milliseconds"
 		},
 		{
 			"op": "test",
 			"path": "/ir/types/8/fields/2/typeRef",
-			"value": "ix://agent-ix/conformance/type/Millis"
+			"value": "ix://agent-ix/conformance/Millis"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/8/fields/2/typeRef",
-			"value": "ix://agent-ix/conformance/type/Milliseconds"
+			"value": "ix://agent-ix/conformance/Milliseconds"
 		}
 	],
 	"beforeBase": "core-2-0",

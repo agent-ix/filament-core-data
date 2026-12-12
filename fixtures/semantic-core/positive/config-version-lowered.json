@@ -17,7 +17,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/config-service/type/UUID",
+			"identity": "ix://agent-ix/config-service/UUID",
 			"displayName": "UUID",
 			"kind": "scalar",
 			"roles": [],
@@ -25,7 +25,7 @@
 				"generated": {
 					"generatorIdentity": "ix://agent-ix/filament-core-data/generator/semantic-core-lowerer",
 					"generatorVersion": "1.0.0",
-					"inputIdentities": ["ix://agent-ix/config-service/type/ConfigVersion"]
+					"inputIdentities": ["ix://agent-ix/config-service/ConfigVersion"]
 				}
 			},
 			"constraints": [],
@@ -44,7 +44,7 @@
 			"scalar": "uuid"
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/Timestamp",
+			"identity": "ix://agent-ix/config-service/Timestamp",
 			"displayName": "Timestamp",
 			"kind": "scalar",
 			"roles": [],
@@ -52,7 +52,7 @@
 				"generated": {
 					"generatorIdentity": "ix://agent-ix/filament-core-data/generator/semantic-core-lowerer",
 					"generatorVersion": "1.0.0",
-					"inputIdentities": ["ix://agent-ix/config-service/type/ConfigVersion"]
+					"inputIdentities": ["ix://agent-ix/config-service/ConfigVersion"]
 				}
 			},
 			"constraints": [],
@@ -71,7 +71,7 @@
 			"scalar": "datetime"
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/String",
+			"identity": "ix://agent-ix/config-service/String",
 			"displayName": "String",
 			"kind": "scalar",
 			"roles": [],
@@ -79,7 +79,7 @@
 				"generated": {
 					"generatorIdentity": "ix://agent-ix/filament-core-data/generator/semantic-core-lowerer",
 					"generatorVersion": "1.0.0",
-					"inputIdentities": ["ix://agent-ix/config-service/type/ConfigVersion"]
+					"inputIdentities": ["ix://agent-ix/config-service/ConfigVersion"]
 				}
 			},
 			"constraints": [],
@@ -98,7 +98,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/JsonObject",
+			"identity": "ix://agent-ix/config-service/JsonObject",
 			"displayName": "JsonObject",
 			"kind": "record",
 			"roles": [],
@@ -106,7 +106,7 @@
 				"generated": {
 					"generatorIdentity": "ix://agent-ix/filament-core-data/generator/semantic-core-lowerer",
 					"generatorVersion": "1.0.0",
-					"inputIdentities": ["ix://agent-ix/config-service/type/ConfigVersion"]
+					"inputIdentities": ["ix://agent-ix/config-service/ConfigVersion"]
 				}
 			},
 			"constraints": [],
@@ -125,7 +125,7 @@
 			"fields": []
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/Integer",
+			"identity": "ix://agent-ix/config-service/Integer",
 			"displayName": "Integer",
 			"kind": "scalar",
 			"roles": [],
@@ -133,7 +133,7 @@
 				"generated": {
 					"generatorIdentity": "ix://agent-ix/filament-core-data/generator/semantic-core-lowerer",
 					"generatorVersion": "1.0.0",
-					"inputIdentities": ["ix://agent-ix/config-service/type/ConfigVersion"]
+					"inputIdentities": ["ix://agent-ix/config-service/ConfigVersion"]
 				}
 			},
 			"constraints": [],
@@ -152,7 +152,7 @@
 			"scalar": "integer"
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/ConfigVersionVersionNumber",
+			"identity": "ix://agent-ix/config-service/ConfigVersionVersionNumber",
 			"displayName": "ConfigVersionVersionNumber",
 			"kind": "alias",
 			"roles": [],
@@ -171,7 +171,7 @@
 					"operands": {
 						"value": "1"
 					},
-					"appliesTo": "ix://agent-ix/config-service/type/ConfigVersionVersionNumber",
+					"appliesTo": "ix://agent-ix/config-service/ConfigVersionVersionNumber",
 					"diagnosticCode": "agent-ix.config-service.CONFIGVERSION_VERSIONNUMBER_MIN",
 					"origin": {
 						"source": {
@@ -185,10 +185,10 @@
 			],
 			"extensions": [],
 			"unknownPolicy": "reject",
-			"target": "ix://agent-ix/config-service/type/Integer"
+			"target": "ix://agent-ix/config-service/Integer"
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/ConfigVersion",
+			"identity": "ix://agent-ix/config-service/ConfigVersion",
 			"displayName": "ConfigVersion",
 			"kind": "record",
 			"roles": [],
@@ -205,9 +205,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/config-service/field/ConfigVersion-id",
+					"identity": "ix://agent-ix/config-service/ConfigVersion/id",
 					"name": "id",
-					"typeRef": "ix://agent-ix/config-service/type/UUID",
+					"typeRef": "ix://agent-ix/config-service/UUID",
 					"multiplicity": {
 						"ordered": false,
 						"unique": false,
@@ -247,9 +247,9 @@
 					]
 				},
 				{
-					"identity": "ix://agent-ix/config-service/field/ConfigVersion-versionNumber",
+					"identity": "ix://agent-ix/config-service/ConfigVersion/versionNumber",
 					"name": "versionNumber",
-					"typeRef": "ix://agent-ix/config-service/type/ConfigVersionVersionNumber",
+					"typeRef": "ix://agent-ix/config-service/ConfigVersionVersionNumber",
 					"multiplicity": {
 						"ordered": false,
 						"unique": false,
@@ -270,9 +270,9 @@
 					"extensions": []
 				},
 				{
-					"identity": "ix://agent-ix/config-service/field/ConfigVersion-data",
+					"identity": "ix://agent-ix/config-service/ConfigVersion/data",
 					"name": "data",
-					"typeRef": "ix://agent-ix/config-service/type/JsonObject",
+					"typeRef": "ix://agent-ix/config-service/JsonObject",
 					"multiplicity": {
 						"ordered": false,
 						"unique": false,
@@ -303,9 +303,9 @@
 					]
 				},
 				{
-					"identity": "ix://agent-ix/config-service/field/ConfigVersion-hash",
+					"identity": "ix://agent-ix/config-service/ConfigVersion/hash",
 					"name": "hash",
-					"typeRef": "ix://agent-ix/config-service/type/String",
+					"typeRef": "ix://agent-ix/config-service/String",
 					"multiplicity": {
 						"ordered": false,
 						"unique": false,
@@ -336,9 +336,9 @@
 					]
 				},
 				{
-					"identity": "ix://agent-ix/config-service/field/ConfigVersion-createdAt",
+					"identity": "ix://agent-ix/config-service/ConfigVersion/createdAt",
 					"name": "createdAt",
-					"typeRef": "ix://agent-ix/config-service/type/Timestamp",
+					"typeRef": "ix://agent-ix/config-service/Timestamp",
 					"multiplicity": {
 						"ordered": false,
 						"unique": false,
@@ -359,9 +359,9 @@
 					"extensions": []
 				},
 				{
-					"identity": "ix://agent-ix/config-service/field/ConfigVersion-createdBy",
+					"identity": "ix://agent-ix/config-service/ConfigVersion/createdBy",
 					"name": "createdBy",
-					"typeRef": "ix://agent-ix/config-service/type/String",
+					"typeRef": "ix://agent-ix/config-service/String",
 					"multiplicity": {
 						"ordered": false,
 						"unique": false,
@@ -394,18 +394,18 @@
 			],
 			"relationships": [
 				{
-					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-belongs_to-ConfigOverlay",
+					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-contained-by-ConfigOverlay",
 					"category": "structural",
 					"composite": false,
 					"direction": "source-to-target",
 					"sourceEnd": {
-						"role": "belongs_to",
+						"role": "contained_by",
 						"multiplicity": {
 							"lower": 0,
 							"ordered": false,
 							"unique": false
 						},
-						"type": "ix://agent-ix/config-service/type/ConfigVersion"
+						"type": "ix://agent-ix/config-service/ConfigVersion"
 					},
 					"targetEnd": {
 						"multiplicity": {
@@ -414,7 +414,7 @@
 							"lower": 1,
 							"upper": 1
 						},
-						"type": "ix://agent-ix/config-service/type/ConfigOverlay"
+						"type": "ix://agent-ix/config-service/ConfigOverlay"
 					},
 					"origin": {
 						"source": {
@@ -426,7 +426,7 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-derives_from-ConfigVersion",
+					"identity": "ix://agent-ix/config-service/relationship/ConfigVersion-derives-from-ConfigVersion",
 					"category": "traceability",
 					"composite": false,
 					"direction": "source-to-target",
@@ -437,7 +437,7 @@
 							"ordered": false,
 							"unique": false
 						},
-						"type": "ix://agent-ix/config-service/type/ConfigVersion"
+						"type": "ix://agent-ix/config-service/ConfigVersion"
 					},
 					"targetEnd": {
 						"multiplicity": {
@@ -446,7 +446,7 @@
 							"lower": 0,
 							"upper": 1
 						},
-						"type": "ix://agent-ix/config-service/type/ConfigVersion"
+						"type": "ix://agent-ix/config-service/ConfigVersion"
 					},
 					"origin": {
 						"source": {
@@ -461,7 +461,7 @@
 			"operations": [],
 			"clauses": [
 				{
-					"identity": "ix://agent-ix/config-service/clause/ConfigVersion-immutable",
+					"identity": "ix://agent-ix/config-service/ConfigVersion/immutable",
 					"language": "ocl",
 					"clauseId": "immutable",
 					"text": "context ConfigVersion inv immutable: self.versionNumber = self.versionNumber@pre and self.data = self.data@pre and self.hash = self.hash@pre",

@@ -6,7 +6,7 @@
 		{
 			"path": "src/lib.rs",
 			"mediaType": "text/x-rust",
-			"semanticIdentities": ["ix://agent-ix/assurance/type/Artifact"]
+			"semanticIdentities": ["ix://agent-ix/assurance/Artifact"]
 		}
 	],
 	"diagnostics": []

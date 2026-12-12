@@ -1,16 +1,16 @@
 //! Root
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/Root.
+//! Semantic identity: ix://agent-ix/conformance/Root.
 
 use serde::{Deserialize, Serialize};
 
 /// The fields of `Root`, in the order the contract declares them.
 pub const FIELDS: &[crate::identity::FieldMeta] = &[
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/root-name",
+        identity: "ix://agent-ix/conformance/Root/name",
         name: "name",
         rust_name: "name",
-        type_ref: "ix://agent-ix/conformance/type/Text",
+        type_ref: "ix://agent-ix/conformance/Text",
         rust_type: "crate::Text",
         row: "field:single/non-null/required",
         presence: "required",
@@ -37,10 +37,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         },
     },
     crate::identity::FieldMeta {
-        identity: "ix://agent-ix/conformance/field/root-node",
+        identity: "ix://agent-ix/conformance/Root/node",
         name: "node",
         rust_name: "node",
-        type_ref: "ix://agent-ix/conformance/type/NodeRef",
+        type_ref: "ix://agent-ix/conformance/NodeRef",
         rust_type: "crate::NodeRef",
         row: "field:single/non-null/required",
         presence: "required",
@@ -70,18 +70,18 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
 
 /// Root
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/Root.
+/// Semantic identity: ix://agent-ix/conformance/Root.
 ///
 /// Roles: agent-ix:entity, agent-ix:aggregate.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Root {
-    /// root-name
+    /// name
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/root-name.
+    /// Semantic identity: ix://agent-ix/conformance/Root/name.
     pub name: crate::Text,
-    /// root-node
+    /// node
     ///
-    /// Semantic identity: ix://agent-ix/conformance/field/root-node.
+    /// Semantic identity: ix://agent-ix/conformance/Root/node.
     pub node: crate::NodeRef,
 }
 

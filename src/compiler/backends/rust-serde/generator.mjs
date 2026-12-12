@@ -114,7 +114,7 @@ export function generateDocument(seed, index) {
 	const pick = (list) => list[Math.floor(next() * list.length) % list.length];
 	const ns = "ix://agent-ix/generated";
 	const suffix = `${pick(WORDS)}${index}`;
-	const type = (name) => `${ns}/type/${name}`;
+	const type = (name) => `${ns}/${name}`;
 	const types = [];
 	let line = 0;
 	const at = (path) => {
@@ -250,7 +250,7 @@ export function generateDocument(seed, index) {
 		extensions: [],
 		unknownPolicy: pick(POLICIES),
 		fields: AXIS_COMBINATIONS.map((axes, position) => ({
-			identity: `${ns}/field/${axisName}-${position}`,
+			identity: `${type(axisName)}/member${position}`,
 			name: `member${position}`,
 			typeRef: element,
 			presence: axes.optional ? "optional" : "required",
@@ -297,11 +297,11 @@ export function generateDocument(seed, index) {
 		],
 		operations: [
 			{
-				identity: `${ns}/operation/${cycleLeft}-resize`,
+				identity: `${type(cycleLeft)}/resize`,
 				name: "resize",
 				params: [
 					{
-						identity: `${ns}/param/${cycleLeft}-resize-size`,
+						identity: `${type(cycleLeft)}/resize/size`,
 						name: "size",
 						typeRef: type(`Integer${pascal(suffix)}`),
 						presence: "required",
@@ -313,7 +313,7 @@ export function generateDocument(seed, index) {
 					{
 						// Optional and collection-valued and nullable: the one
 						// parameter whose metadata type exercises all three axes.
-						identity: `${ns}/param/${cycleLeft}-resize-hints`,
+						identity: `${type(cycleLeft)}/resize/hints`,
 						name: "hints",
 						typeRef: element,
 						presence: "optional",
@@ -335,7 +335,7 @@ export function generateDocument(seed, index) {
 		],
 		fields: [
 			{
-				identity: `${ns}/field/${cycleLeft}-right`,
+				identity: `${type(cycleLeft)}/right`,
 				name: "right",
 				typeRef: type(cycleRight),
 				presence: "required",
@@ -357,7 +357,7 @@ export function generateDocument(seed, index) {
 		unknownPolicy: "reject",
 		fields: [
 			{
-				identity: `${ns}/field/${cycleRight}-left`,
+				identity: `${type(cycleRight)}/left`,
 				name: "left",
 				typeRef: type(cycleLeft),
 				presence: "optional",
@@ -367,7 +367,7 @@ export function generateDocument(seed, index) {
 				multiplicity: { lower: 0, upper: 1 },
 			},
 			{
-				identity: `${ns}/field/${cycleRight}-tags`,
+				identity: `${type(cycleRight)}/tags`,
 				name: "tags",
 				typeRef: type(sequenceName),
 				presence: "required",
@@ -378,7 +378,7 @@ export function generateDocument(seed, index) {
 				multiplicity: { lower: 1, upper: 1 },
 			},
 			{
-				identity: `${ns}/field/${cycleRight}-kind`,
+				identity: `${type(cycleRight)}/kind`,
 				name: "kind",
 				typeRef: type(enumName),
 				presence: "required",
@@ -389,7 +389,7 @@ export function generateDocument(seed, index) {
 				multiplicity: { lower: 1, upper: 1 },
 			},
 			{
-				identity: `${ns}/field/${cycleRight}-note`,
+				identity: `${type(cycleRight)}/note`,
 				name: "note",
 				typeRef: element,
 				presence: "required",
@@ -400,7 +400,7 @@ export function generateDocument(seed, index) {
 				multiplicity: { lower: 1, upper: 1 },
 			},
 			{
-				identity: `${ns}/field/${cycleRight}-link`,
+				identity: `${type(cycleRight)}/link`,
 				name: "link",
 				typeRef: type(referenceName),
 				presence: "required",
@@ -410,7 +410,7 @@ export function generateDocument(seed, index) {
 				multiplicity: { lower: 1, upper: 1 },
 			},
 			{
-				identity: `${ns}/field/${cycleRight}-alias`,
+				identity: `${type(cycleRight)}/alias`,
 				name: "aliased",
 				typeRef: type(aliasName),
 				presence: "required",
@@ -420,7 +420,7 @@ export function generateDocument(seed, index) {
 				multiplicity: { lower: 1, upper: 1 },
 			},
 			{
-				identity: `${ns}/field/${cycleRight}-payload`,
+				identity: `${type(cycleRight)}/payload`,
 				name: "payload",
 				typeRef: type(unionName),
 				presence: "required",
@@ -430,7 +430,7 @@ export function generateDocument(seed, index) {
 				multiplicity: { lower: 1, upper: 1 },
 			},
 			{
-				identity: `${ns}/field/${cycleRight}-lookup`,
+				identity: `${type(cycleRight)}/lookup`,
 				name: "lookup",
 				typeRef: type(mapName),
 				presence: "required",

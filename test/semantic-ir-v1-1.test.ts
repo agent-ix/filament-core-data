@@ -731,7 +731,7 @@ function typeNamed(document: JsonObject, name: string): JsonObject {
 
 describe("FR-028 relationships, operations, and clauses", () => {
 	/** Traces: TC-210; FR-028-AC-1, FR-020-AC-7, US-006-EX-2. */
-	it("carries a belongs_to structural relationship as a two-end node and round-trips it", () => {
+	it("carries a contained_by structural relationship as a two-end node and round-trips it", () => {
 		const document = goldenV11();
 		const artifact = typeNamed(document, "Artifact");
 		const relationship = object(
@@ -744,12 +744,12 @@ describe("FR-028 relationships, operations, and clauses", () => {
 			direction: "source-to-target",
 			sourceEnd: {
 				multiplicity: { lower: 0, ordered: false, unique: false },
-				role: "belongs_to",
-				type: "ix://agent-ix/assurance/type/Artifact",
+				role: "contained_by",
+				type: "ix://agent-ix/assurance/Artifact",
 			},
 			targetEnd: {
 				multiplicity: { lower: 0, upper: 1, ordered: false, unique: false },
-				type: "ix://agent-ix/assurance/type/Project",
+				type: "ix://agent-ix/assurance/Project",
 			},
 		});
 		expect(relationship.origin).toBeDefined();
@@ -782,7 +782,7 @@ describe("FR-028 relationships, operations, and clauses", () => {
 		);
 		expect(array(operation.params, "params").length).toBe(2);
 		expect(operation.returns).toEqual({
-			typeRef: "ix://agent-ix/assurance/type/Artifact",
+			typeRef: "ix://agent-ix/assurance/Artifact",
 			multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
 			nullable: false,
 		});
@@ -949,7 +949,7 @@ describe("FR-028 relationships, operations, and clauses", () => {
 			"parent",
 		);
 		expect(object(parent.targetEnd, "targetEnd").type).toBe(
-			"ix://agent-ix/assurance/type/Artifact",
+			"ix://agent-ix/assurance/Artifact",
 		);
 		expect(parent.composite).toBe(false);
 	});
@@ -1076,8 +1076,8 @@ describe("FR-006 ConfigVersion worked example (Task-039)", () => {
 				object(relationship.targetEnd, "targetEnd").type,
 			]),
 		).toEqual([
-			["structural", "ix://agent-ix/config-service/type/ConfigOverlay"],
-			["traceability", "ix://agent-ix/config-service/type/ConfigVersion"],
+			["structural", "ix://agent-ix/config-service/ConfigOverlay"],
+			["traceability", "ix://agent-ix/config-service/ConfigVersion"],
 		]);
 		expect(
 			object(relationships[1]?.targetEnd, "targetEnd").multiplicity,

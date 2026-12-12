@@ -10,13 +10,13 @@
 		{
 			"op": "test",
 			"path": "/ir/types/9/identity",
-			"value": "ix://agent-ix/conformance/type/Root"
+			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
 			"op": "add",
 			"path": "/ir/types/9/operations/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/operation/root-touch",
+				"identity": "ix://agent-ix/conformance/Root/touch",
 				"name": "touch",
 				"params": [],
 				"pre": [],

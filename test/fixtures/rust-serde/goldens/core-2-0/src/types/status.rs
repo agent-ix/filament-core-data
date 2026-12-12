@@ -1,12 +1,12 @@
 //! Status
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/Status.
+//! Semantic identity: ix://agent-ix/conformance/Status.
 
 use serde::{Deserialize, Serialize};
 
 /// Status
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/Status.
+/// Semantic identity: ix://agent-ix/conformance/Status.
 ///
 /// Roles: agent-ix:state.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

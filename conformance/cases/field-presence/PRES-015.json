@@ -39,7 +39,7 @@
 					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
 					"severity": "error",
 					"message": "required: must have required property 'nullable' (missingProperty=\"nullable\")",
-					"owner": "ix://agent-ix/conformance/field/node-label",
+					"owner": "ix://agent-ix/conformance/Node/label",
 					"blocking": true,
 					"causes": [],
 					"related": [],

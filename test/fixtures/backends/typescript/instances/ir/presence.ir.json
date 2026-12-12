@@ -15,7 +15,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/instances/type/Word",
+			"identity": "ix://agent-ix/instances/Word",
 			"displayName": "Word",
 			"kind": "scalar",
 			"roles": [],
@@ -33,7 +33,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Combo",
+			"identity": "ix://agent-ix/instances/Combo",
 			"displayName": "Combo",
 			"kind": "record",
 			"roles": [],
@@ -50,9 +50,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/combo-rf",
+					"identity": "ix://agent-ix/instances/Combo/rf",
 					"name": "rf",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -72,9 +72,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/combo-rt",
+					"identity": "ix://agent-ix/instances/Combo/rt",
 					"name": "rt",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "required",
 					"nullable": true,
 					"defaultKind": "none",
@@ -94,9 +94,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/combo-of",
+					"identity": "ix://agent-ix/instances/Combo/of",
 					"name": "of",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -116,9 +116,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/combo-ot",
+					"identity": "ix://agent-ix/instances/Combo/ot",
 					"name": "ot",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": true,
 					"defaultKind": "none",
@@ -140,7 +140,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/ComboCollection",
+			"identity": "ix://agent-ix/instances/ComboCollection",
 			"displayName": "ComboCollection",
 			"kind": "record",
 			"roles": [],
@@ -157,9 +157,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/coll-rows",
+					"identity": "ix://agent-ix/instances/ComboCollection/rows",
 					"name": "rows",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "optional",
 					"nullable": true,
 					"defaultKind": "none",

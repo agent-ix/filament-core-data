@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Ping",
+				"identity": "ix://agent-ix/conformance/Ping",
 				"displayName": "Ping",
 				"kind": "alias",
 				"roles": [],
@@ -26,14 +26,14 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Pong"
+				"target": "ix://agent-ix/conformance/Pong"
 			}
 		},
 		{
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Pong",
+				"identity": "ix://agent-ix/conformance/Pong",
 				"displayName": "Pong",
 				"kind": "alias",
 				"roles": [],
@@ -48,7 +48,7 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Ping"
+				"target": "ix://agent-ix/conformance/Ping"
 			}
 		}
 	],
@@ -74,7 +74,7 @@
 					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
 					"severity": "error",
 					"message": "the alias chain closes on itself",
-					"owner": "ix://agent-ix/conformance/type/Ping",
+					"owner": "ix://agent-ix/conformance/Ping",
 					"blocking": true,
 					"causes": [],
 					"related": [],
@@ -92,7 +92,7 @@
 					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
 					"severity": "error",
 					"message": "the alias chain closes on itself",
-					"owner": "ix://agent-ix/conformance/type/Pong",
+					"owner": "ix://agent-ix/conformance/Pong",
 					"blocking": true,
 					"causes": [],
 					"related": [],

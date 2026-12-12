@@ -45,7 +45,7 @@
 					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
 					"severity": "error",
 					"message": "the unknown policy vocabulary is closed and ignore is not a member",
-					"owner": "ix://agent-ix/conformance/type/Text",
+					"owner": "ix://agent-ix/conformance/Text",
 					"blocking": true,
 					"causes": [],
 					"related": [],

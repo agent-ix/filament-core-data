@@ -16,7 +16,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/config-service/type/String",
+			"identity": "ix://agent-ix/config-service/String",
 			"displayName": "String",
 			"kind": "scalar",
 			"roles": [],
@@ -34,7 +34,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/Integer",
+			"identity": "ix://agent-ix/config-service/Integer",
 			"displayName": "Integer",
 			"kind": "scalar",
 			"roles": [],
@@ -52,7 +52,7 @@
 			"scalar": "integer"
 		},
 		{
-			"identity": "ix://agent-ix/config-service/type/ConfigRevision",
+			"identity": "ix://agent-ix/config-service/ConfigRevision",
 			"displayName": "ConfigRevision",
 			"kind": "record",
 			"roles": [],
@@ -69,9 +69,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/config-service/field/config-revision-key",
+					"identity": "ix://agent-ix/config-service/ConfigRevision/key",
 					"name": "key",
-					"typeRef": "ix://agent-ix/config-service/type/String",
+					"typeRef": "ix://agent-ix/config-service/String",
 					"multiplicity": {
 						"lower": 1,
 						"upper": 1,
@@ -92,9 +92,9 @@
 					"extensions": []
 				},
 				{
-					"identity": "ix://agent-ix/config-service/field/config-revision-revision",
+					"identity": "ix://agent-ix/config-service/ConfigRevision/revision",
 					"name": "revision",
-					"typeRef": "ix://agent-ix/config-service/type/Integer",
+					"typeRef": "ix://agent-ix/config-service/Integer",
 					"multiplicity": {
 						"lower": 1,
 						"upper": 1,

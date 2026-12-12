@@ -953,11 +953,11 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 			"UUID",
 		]);
 		expect(byName.get("ConfigVersion")?.identity).toBe(
-			"ix://agent-ix/config-service/type/ConfigVersion",
+			"ix://agent-ix/config-service/ConfigVersion",
 		);
 		const alias = object(byName.get("ConfigVersionVersionNumber"), "alias");
 		expect(alias.kind).toBe("alias");
-		expect(alias.target).toBe("ix://agent-ix/config-service/type/Integer");
+		expect(alias.target).toBe("ix://agent-ix/config-service/Integer");
 		const constraint = object(
 			array(alias.constraints, "constraints")[0],
 			"constraint",
@@ -980,9 +980,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 		});
 		const entity = object(byName.get("ConfigVersion"), "entity");
 		const id = object(array(entity.fields, "fields")[0], "id");
-		expect(id.identity).toBe(
-			"ix://agent-ix/config-service/field/ConfigVersion-id",
-		);
+		expect(id.identity).toBe("ix://agent-ix/config-service/ConfigVersion/id");
 		expect(
 			array(id.extensions, "ext").map((e) => object(e, "e").identity),
 		).toContain("ix://agent-ix/semantic-core/ext/identity");
@@ -1042,7 +1040,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
 		);
 		expect(validate?.(document), JSON.stringify(validate?.errors)).toBe(true);
-		const exportsFromLock = ["ix://agent-ix/config-service/type/ConfigOverlay"];
+		const exportsFromLock = ["ix://agent-ix/config-service/ConfigOverlay"];
 		expect(readSemanticIr(document, exportsFromLock)).toEqual([]);
 		const python = execFileSync(
 			"poetry",
@@ -1170,7 +1168,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 			),
 			"price",
 		);
-		expect(price.typeRef).toBe("ix://agent-ix/config-service/type/Decimal");
+		expect(price.typeRef).toBe("ix://agent-ix/config-service/Decimal");
 		expect(price.unit).toBe("USD");
 		const decimal = array(price.extensions, "ext")
 			.map((e) => object(e, "e"))
@@ -1180,9 +1178,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 			payload: { precision: 10, scale: 2 },
 		});
 		expect(
-			readSemanticIr(document, [
-				"ix://agent-ix/config-service/type/ConfigOverlay",
-			]),
+			readSemanticIr(document, ["ix://agent-ix/config-service/ConfigOverlay"]),
 		).toEqual([]);
 		expect(
 			lowerRows().find((r) => r.model === "TypeRef" && r.property === "decimal")

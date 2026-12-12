@@ -216,7 +216,7 @@ function serdeProbeDocument(includeStatus) {
 	const types = [scalarType("Text", "string")];
 	if (includeStatus)
 		types.push({
-			identity: `${NS}/type/Status`,
+			identity: `${NS}/Status`,
 			displayName: "Status",
 			kind: "enum",
 			roles: [],
@@ -226,7 +226,7 @@ function serdeProbeDocument(includeStatus) {
 			variants: [{ identity: `${NS}/variant/in-progress`, name: "inProgress" }],
 		});
 	types.push({
-		identity: `${NS}/type/SerdeProbe`,
+		identity: `${NS}/SerdeProbe`,
 		displayName: "SerdeProbe",
 		kind: "record",
 		roles: [],
@@ -235,9 +235,9 @@ function serdeProbeDocument(includeStatus) {
 		unknownPolicy: "reject",
 		fields: [
 			{
-				identity: `${NS}/field/serde-probe-created-at`,
+				identity: `${NS}/SerdeProbe/createdAt`,
 				name: "createdAt",
-				typeRef: `${NS}/type/Text`,
+				typeRef: `${NS}/Text`,
 				presence: "optional",
 				nullable: true,
 				defaultKind: "none",
@@ -250,7 +250,7 @@ function serdeProbeDocument(includeStatus) {
 
 function scalarType(name, scalar, constraints = []) {
 	return {
-		identity: `${NS}/type/${name}`,
+		identity: `${NS}/${name}`,
 		displayName: name,
 		kind: "scalar",
 		roles: [],
@@ -421,19 +421,19 @@ export const DETECTORS = Object.freeze([
 					...documentOf([
 						scalarType("Key", "string"),
 						{
-							identity: `${NS}/type/Account`,
+							identity: `${NS}/Account`,
 							displayName: "Account",
 							kind: keyed,
 							roles: [],
 							constraints: [],
 							extensions: [],
 							unknownPolicy: "reject",
-							identityFields: [`${NS}/field/account-key`],
+							identityFields: [`${NS}/Account/key`],
 							fields: [
 								{
-									identity: `${NS}/field/account-key`,
+									identity: `${NS}/Account/key`,
 									name: "key",
-									typeRef: `${NS}/type/Key`,
+									typeRef: `${NS}/Key`,
 									presence: "required",
 									nullable: false,
 									defaultKind: "none",
@@ -462,7 +462,7 @@ export const DETECTORS = Object.freeze([
 				{},
 			);
 			const account = entity.model?.types.find(
-				(one) => one.identity === `${NS}/type/Account`,
+				(one) => one.identity === `${NS}/Account`,
 			);
 			assert(
 				account?.row === "shape:record" &&
@@ -571,7 +571,7 @@ export const DETECTORS = Object.freeze([
 							...scalarType("Stamp", "datetime"),
 							kind: aliasKind,
 							scalar: undefined,
-							target: `${NS}/type/Instant`,
+							target: `${NS}/Instant`,
 						},
 					]),
 					contractVersion: "2.0.0",
@@ -594,7 +594,7 @@ export const DETECTORS = Object.freeze([
 				{},
 			);
 			const stamp = aliased.model?.types.find(
-				(one) => one.identity === `${NS}/type/Stamp`,
+				(one) => one.identity === `${NS}/Stamp`,
 			);
 			assert(
 				stamp?.row === "shape:alias" && rows.has("shape:alias"),
@@ -770,7 +770,7 @@ export const DETECTORS = Object.freeze([
 				documentOf([
 					scalarType("Text", "string"),
 					{
-						identity: `${NS}/type/Holder`,
+						identity: `${NS}/Holder`,
 						displayName: "Holder",
 						kind: "record",
 						roles: [],
@@ -779,9 +779,9 @@ export const DETECTORS = Object.freeze([
 						unknownPolicy: "reject",
 						fields: [
 							{
-								identity: `${NS}/field/holder-none`,
+								identity: `${NS}/Holder/none`,
 								name: "none",
-								typeRef: `${NS}/type/Text`,
+								typeRef: `${NS}/Text`,
 								presence: "optional",
 								nullable: false,
 								defaultKind: "none",
@@ -931,7 +931,7 @@ export const DETECTORS = Object.freeze([
 				documentOf([
 					scalarType("Count", "integer"),
 					{
-						identity: `${NS}/type/Holder`,
+						identity: `${NS}/Holder`,
 						displayName: "Holder",
 						kind: "record",
 						roles: [],
@@ -940,9 +940,9 @@ export const DETECTORS = Object.freeze([
 						unknownPolicy: "reject",
 						fields: [
 							{
-								identity: `${NS}/field/holder-count`,
+								identity: `${NS}/Holder/count`,
 								name: "count",
-								typeRef: `${NS}/type/Count`,
+								typeRef: `${NS}/Count`,
 								presence: "required",
 								nullable: false,
 								defaultKind: "semantic",
@@ -1031,13 +1031,13 @@ export const DETECTORS = Object.freeze([
 				for (const subject of subjects) {
 					const resolved = resolvedFor(subject, backend.table);
 					const definition = {
-						identity: `${NS}/type/${keyword}-${subject}`,
+						identity: `${NS}/${keyword}-${subject}`,
 						constraints: [
 							{
 								identity: `${NS}/constraint/${keyword}-${subject}`,
 								keyword,
 								operands: operandsFor(keyword, subject),
-								appliesTo: `${NS}/type/${keyword}-${subject}`,
+								appliesTo: `${NS}/${keyword}-${subject}`,
 							},
 						],
 					};
@@ -1075,13 +1075,13 @@ export const DETECTORS = Object.freeze([
 			// refused, so a widened row is a failing case rather than a quiet one.
 			const outside = backend.constraints.lowerConstraints(
 				{
-					identity: `${NS}/type/pattern-on-integer`,
+					identity: `${NS}/pattern-on-integer`,
 					constraints: [
 						{
 							identity: `${NS}/constraint/pattern-on-integer`,
 							keyword: "pattern",
 							operands: { regex: "^[a-z]+$" },
-							appliesTo: `${NS}/type/pattern-on-integer`,
+							appliesTo: `${NS}/pattern-on-integer`,
 						},
 					],
 				},
@@ -1173,7 +1173,7 @@ export const DETECTORS = Object.freeze([
 			"TC-725 every identifier renderer derives from the source the requirement names and refuses a collision",
 		run(backend) {
 			const type = (displayName) => ({
-				identity: `${NS}/type/FR-001`,
+				identity: `${NS}/FR-001`,
 				displayName,
 			});
 			assert(
@@ -1188,14 +1188,14 @@ export const DETECTORS = Object.freeze([
 			);
 			assert(
 				backend.names.constantName({
-					identity: `${NS}/type/Status`,
+					identity: `${NS}/Status`,
 					name: "Status",
 				}).value === "STATUS",
 				"constantName does not derive SCREAMING_SNAKE_CASE",
 			);
 			assert(
 				backend.names.memberName({
-					identity: `${NS}/field/x`,
+					identity: `${NS}/SerdeProbe/createdAt`,
 					name: "createdAt",
 				}).value === "created_at",
 				"memberName does not derive snake_case from the wire name",
@@ -1225,8 +1225,8 @@ export const DETECTORS = Object.freeze([
 			// Each declared scope refuses a collision rather than suffixing it.
 			for (const scope of Object.values(backend.names.SCOPES)) {
 				const collisions = backend.names.collisionsIn(scope, [
-					{ identifier: "Thing", identity: `${NS}/type/thing` },
-					{ identifier: "Thing", identity: `${NS}/type/Thing` },
+					{ identifier: "Thing", identity: `${NS}/thing` },
+					{ identifier: "Thing", identity: `${NS}/Thing` },
 				]);
 				assert(
 					collisions.length === 1,
@@ -1262,13 +1262,13 @@ export const DETECTORS = Object.freeze([
 						identity: `${NS}/constraint/min`,
 						keyword: "min",
 						operands: { value: "3" },
-						appliesTo: `${NS}/type/Bounded`,
+						appliesTo: `${NS}/Bounded`,
 					},
 					{
 						identity: `${NS}/constraint/max`,
 						keyword: "max",
 						operands: { value: "9" },
-						appliesTo: `${NS}/type/Bounded`,
+						appliesTo: `${NS}/Bounded`,
 					},
 				]),
 				scalarType("Named", "string", [
@@ -1276,13 +1276,13 @@ export const DETECTORS = Object.freeze([
 						identity: `${NS}/constraint/minLength`,
 						keyword: "minLength",
 						operands: { value: 2 },
-						appliesTo: `${NS}/type/Named`,
+						appliesTo: `${NS}/Named`,
 					},
 					{
 						identity: `${NS}/constraint/maxLength`,
 						keyword: "maxLength",
 						operands: { value: 8 },
-						appliesTo: `${NS}/type/Named`,
+						appliesTo: `${NS}/Named`,
 					},
 				]),
 			]);
@@ -1312,7 +1312,7 @@ export const DETECTORS = Object.freeze([
 			"TC-725 a record that rejects unknown members denies unknown fields and one that retains them flattens",
 		run(backend) {
 			const record = (name, policy) => ({
-				identity: `${NS}/type/${name}`,
+				identity: `${NS}/${name}`,
 				displayName: name,
 				kind: "record",
 				roles: [],
@@ -1321,9 +1321,9 @@ export const DETECTORS = Object.freeze([
 				unknownPolicy: policy,
 				fields: [
 					{
-						identity: `${NS}/field/${name}-id`,
+						identity: `${NS}/${name}/id`,
 						name: "id",
-						typeRef: `${NS}/type/Text`,
+						typeRef: `${NS}/Text`,
 						presence: "required",
 						nullable: false,
 						defaultKind: "none",
@@ -1384,13 +1384,13 @@ export const DETECTORS = Object.freeze([
 			// that names `unsupported` must name that classification and no other.
 			const expressible = backend.constraints.lowerConstraints(
 				{
-					identity: `${NS}/type/Plain`,
+					identity: `${NS}/Plain`,
 					constraints: [
 						{
 							identity: `${NS}/constraint/plain`,
 							keyword: "pattern",
 							operands: { regex: "^[a-z]+$" },
-							appliesTo: `${NS}/type/Plain`,
+							appliesTo: `${NS}/Plain`,
 						},
 					],
 				},
@@ -1408,13 +1408,13 @@ export const DETECTORS = Object.freeze([
 			);
 			const lowered = backend.constraints.lowerConstraints(
 				{
-					identity: `${NS}/type/Odd`,
+					identity: `${NS}/Odd`,
 					constraints: [
 						{
 							identity: `${NS}/constraint/odd`,
 							keyword: "pattern",
 							operands: { regex: inexpressible },
-							appliesTo: `${NS}/type/Odd`,
+							appliesTo: `${NS}/Odd`,
 						},
 					],
 				},

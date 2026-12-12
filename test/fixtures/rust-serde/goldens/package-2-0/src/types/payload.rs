@@ -1,12 +1,12 @@
 //! Payload
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/Payload.
+//! Semantic identity: ix://agent-ix/conformance/Payload.
 
 use serde::{Deserialize, Serialize};
 
 /// Payload
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/Payload.
+/// Semantic identity: ix://agent-ix/conformance/Payload.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Payload {
     /// payload-text
@@ -130,7 +130,7 @@ impl Payload {
                 "ix://agent-ix/filament-core-data/rust-backend",
                 false,
                 format!(
-                    "the variant {} is not declared by ix://agent-ix/conformance/type/Payload",
+                    "the variant {} is not declared by ix://agent-ix/conformance/Payload",
                     unknown.tag()
                 ),
             )];

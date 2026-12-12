@@ -122,10 +122,10 @@
 	],
 	"relations": [
 		{
-			"verb": "belongs_to",
+			"verb": "contained_by",
 			"category": "structural",
 			"composite": false,
-			"target": "ix://agent-ix/config-service/type/ConfigOverlay",
+			"target": "ix://agent-ix/config-service/ConfigOverlay",
 			"multiplicity": {
 				"lower": 1,
 				"upper": 1,
@@ -137,7 +137,7 @@
 			"verb": "derives_from",
 			"category": "traceability",
 			"composite": false,
-			"target": "ix://agent-ix/config-service/type/ConfigVersion",
+			"target": "ix://agent-ix/config-service/ConfigVersion",
 			"multiplicity": {
 				"lower": 0,
 				"upper": 1,
@@ -216,7 +216,7 @@
 		}
 	},
 	"relationLoci": {
-		"belongs_to": {
+		"contained_by": {
 			"sourceIdentity": "ix://agent-ix/config-service/spec",
 			"path": "spec/functional/FR-006-config-version-entity.md",
 			"startLine": 13,

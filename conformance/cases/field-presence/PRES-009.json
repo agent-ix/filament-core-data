@@ -40,7 +40,7 @@
 					"code": "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME",
 					"severity": "error",
 					"message": "the second field of this record to carry the name",
-					"owner": "ix://agent-ix/conformance/field/node-label",
+					"owner": "ix://agent-ix/conformance/Node/label",
 					"blocking": true,
 					"causes": [],
 					"related": [],

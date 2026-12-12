@@ -11,14 +11,14 @@
 		{
 			"id": "PRES-001",
 			"title": "every field present and conforming is accepted",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": "a", "rt": "b", "of": "c", "ot": "d" },
 			"expect": "accept"
 		},
 		{
 			"id": "PRES-002",
 			"title": "required and non-nullable: absent is rejected",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rt": "b" },
 			"expect": "reject",
 			"pointer": "/rf",
@@ -27,7 +27,7 @@
 		{
 			"id": "PRES-003",
 			"title": "required and non-nullable: null is rejected",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": null, "rt": "b" },
 			"expect": "reject",
 			"pointer": "/rf",
@@ -36,7 +36,7 @@
 		{
 			"id": "PRES-004",
 			"title": "required and nullable: absent is rejected",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": "a" },
 			"expect": "reject",
 			"pointer": "/rt",
@@ -45,21 +45,21 @@
 		{
 			"id": "PRES-005",
 			"title": "required and nullable: null is accepted",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": "a", "rt": null },
 			"expect": "accept"
 		},
 		{
 			"id": "PRES-006",
 			"title": "optional and non-nullable: absent is accepted",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": "a", "rt": "b", "ot": "d" },
 			"expect": "accept"
 		},
 		{
 			"id": "PRES-007",
 			"title": "optional and non-nullable: null is rejected",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": "a", "rt": "b", "of": null },
 			"expect": "reject",
 			"pointer": "/of",
@@ -68,21 +68,21 @@
 		{
 			"id": "PRES-008",
 			"title": "optional and nullable: absent is accepted",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": "a", "rt": "b" },
 			"expect": "accept"
 		},
 		{
 			"id": "PRES-009",
 			"title": "optional and nullable: null is accepted",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": { "rf": "a", "rt": "b", "ot": null },
 			"expect": "accept"
 		},
 		{
 			"id": "PRES-010",
 			"title": "a required property present with the value undefined is rejected",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"construct": "explicitUndefined",
 			"constructArgs": { "base": { "rt": "b" }, "member": "rf" },
 			"expect": "reject",
@@ -94,7 +94,7 @@
 		{
 			"id": "PRES-011",
 			"title": "an optional property present with the value undefined is rejected",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"construct": "explicitUndefined",
 			"constructArgs": {
 				"base": { "rf": "a", "rt": "b" },
@@ -109,7 +109,7 @@
 		{
 			"id": "PRES-012",
 			"title": "an inherited member does not satisfy a declared field",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"construct": "inherited",
 			"constructArgs": { "own": { "rt": "b" }, "inherited": { "rf": "a" } },
 			"expect": "reject",
@@ -121,7 +121,7 @@
 		{
 			"id": "PRES-013",
 			"title": "an accessor member is not read and is reported rather than invoked",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"construct": "throwingGetter",
 			"constructArgs": { "base": { "rt": "b" }, "member": "rf" },
 			"expect": "reject",
@@ -133,7 +133,7 @@
 		{
 			"id": "PRES-014",
 			"title": "an object with a null prototype validates identically",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"construct": "nullPrototype",
 			"constructArgs": { "base": { "rf": "a", "rt": "b" } },
 			"expect": "accept"
@@ -141,7 +141,7 @@
 		{
 			"id": "PRES-015",
 			"title": "a value that is not an object is rejected at the root pointer",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": "not-an-object",
 			"expect": "reject",
 			"pointer": "",
@@ -150,7 +150,7 @@
 		{
 			"id": "PRES-016",
 			"title": "an array is not a record",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": [],
 			"expect": "reject",
 			"pointer": "",
@@ -159,7 +159,7 @@
 		{
 			"id": "PRES-017",
 			"title": "null is not a record",
-			"type": "ix://agent-ix/instances/type/Combo",
+			"type": "ix://agent-ix/instances/Combo",
 			"payload": null,
 			"expect": "reject",
 			"pointer": "",
@@ -168,14 +168,14 @@
 		{
 			"id": "PRES-018",
 			"title": "a nullable collection field accepts null for the collection itself",
-			"type": "ix://agent-ix/instances/type/ComboCollection",
+			"type": "ix://agent-ix/instances/ComboCollection",
 			"payload": { "rows": null },
 			"expect": "accept"
 		},
 		{
 			"id": "PRES-019",
 			"title": "a nullable collection field does not admit a null member",
-			"type": "ix://agent-ix/instances/type/ComboCollection",
+			"type": "ix://agent-ix/instances/ComboCollection",
 			"payload": { "rows": ["a", null] },
 			"expect": "reject",
 			"pointer": "/rows/1",
@@ -184,14 +184,14 @@
 		{
 			"id": "PRES-020",
 			"title": "an absent nullable collection is accepted",
-			"type": "ix://agent-ix/instances/type/ComboCollection",
+			"type": "ix://agent-ix/instances/ComboCollection",
 			"payload": {},
 			"expect": "accept"
 		},
 		{
 			"id": "PRES-021",
 			"title": "a collection member of the wrong type is rejected at its index",
-			"type": "ix://agent-ix/instances/type/ComboCollection",
+			"type": "ix://agent-ix/instances/ComboCollection",
 			"payload": { "rows": ["a", 7] },
 			"expect": "reject",
 			"pointer": "/rows/1",

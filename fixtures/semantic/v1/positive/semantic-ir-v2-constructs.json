@@ -21,7 +21,7 @@
 			"clauses": [
 				{
 					"clauseId": "single_root",
-					"identity": "ix://agent-ix/orders/clause/AR-001-single-root",
+					"identity": "ix://agent-ix/orders/AR-001/single_root",
 					"language": "ocl",
 					"origin": {
 						"source": {
@@ -736,7 +736,7 @@
 			"clauses": [
 				{
 					"clauseId": "capped",
-					"identity": "ix://agent-ix/orders/clause/FR-001-capped",
+					"identity": "ix://agent-ix/orders/FR-001/capped",
 					"language": "ocl",
 					"origin": {
 						"source": {
@@ -758,7 +758,7 @@
 				},
 				{
 					"clauseId": "positive_total",
-					"identity": "ix://agent-ix/orders/clause/FR-001-positive-total",
+					"identity": "ix://agent-ix/orders/FR-001/positive_total",
 					"language": "ocl",
 					"origin": {
 						"source": {
@@ -1416,7 +1416,7 @@
 			"clauses": [
 				{
 					"clauseId": "capped",
-					"identity": "ix://agent-ix/orders/clause/OP-001-capped",
+					"identity": "ix://agent-ix/orders/OP-001/capped",
 					"language": "ocl",
 					"origin": {
 						"source": {
@@ -1438,7 +1438,7 @@
 				},
 				{
 					"clauseId": "non_empty",
-					"identity": "ix://agent-ix/orders/clause/OP-001-non-empty",
+					"identity": "ix://agent-ix/orders/OP-001/non_empty",
 					"language": "ocl",
 					"origin": {
 						"source": {
@@ -1830,7 +1830,7 @@
 			"roles": ["business:measurable", "business:process"],
 			"steps": [
 				{
-					"identity": "ix://agent-ix/orders/step/PR-001-fulfil",
+					"identity": "ix://agent-ix/orders/PR-001/fulfil",
 					"name": "fulfil",
 					"stepKind": "event",
 					"consumes": ["ix://agent-ix/orders/EV-001"],
@@ -1851,7 +1851,7 @@
 			"clauses": [
 				{
 					"clauseId": "known_id",
-					"identity": "ix://agent-ix/orders/clause/RP-001-known-id",
+					"identity": "ix://agent-ix/orders/RP-001/known_id",
 					"language": "ocl",
 					"origin": {
 						"source": {
@@ -2030,7 +2030,7 @@
 			"clauses": [
 				{
 					"clauseId": "can_ship",
-					"identity": "ix://agent-ix/orders/clause/SM-001-can-ship",
+					"identity": "ix://agent-ix/orders/SM-001/can_ship",
 					"language": "ocl",
 					"origin": {
 						"source": {
@@ -2244,7 +2244,7 @@
 			"roles": ["business:state_machine"],
 			"states": [
 				{
-					"identity": "ix://agent-ix/orders/state/SM-001-placed",
+					"identity": "ix://agent-ix/orders/SM-001/placed",
 					"name": "placed",
 					"origin": {
 						"source": {
@@ -2256,7 +2256,7 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/orders/state/SM-001-shipped",
+					"identity": "ix://agent-ix/orders/SM-001/shipped",
 					"name": "shipped",
 					"origin": {
 						"source": {
@@ -2270,9 +2270,9 @@
 			],
 			"transitions": [
 				{
-					"identity": "ix://agent-ix/orders/transition/SM-001-ship",
-					"from": "ix://agent-ix/orders/state/SM-001-placed",
-					"to": "ix://agent-ix/orders/state/SM-001-shipped",
+					"identity": "ix://agent-ix/orders/SM-001/transition0",
+					"from": "ix://agent-ix/orders/SM-001/placed",
+					"to": "ix://agent-ix/orders/SM-001/shipped",
 					"trigger": "ix://agent-ix/orders/SM-001/advance",
 					"guard": "can_ship",
 					"emits": ["ix://agent-ix/orders/EV-001"],

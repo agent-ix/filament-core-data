@@ -3913,7 +3913,7 @@ describe("IR validation, reader, and normalization (FR-050)", () => {
 			resolve(root, "fixtures/semantic/v1/positive/config-version-v2.json"),
 		) as never as { contractVersion: string; types: Json[] };
 		const scalar = JSON.parse(JSON.stringify(record)) as typeof record;
-		const identity = "ix://agent-ix/config-service/type/JsonObject";
+		const identity = "ix://agent-ix/config-service/JsonObject";
 		const at = scalar.types.findIndex((type) => type.identity === identity);
 		const { fields: _fields, ...head } = scalar.types[at];
 		scalar.types[at] = { ...head, kind: "scalar", scalar: "any" };
@@ -4490,7 +4490,7 @@ describe("compatibility (FR-051)", () => {
 		expect([...readContractIr(next as never)]).toEqual([]);
 		return reportOfPair(old, next).changes.find(
 			(change) =>
-				change.identity === "ix://agent-ix/assurance/type/Seconds" &&
+				change.identity === "ix://agent-ix/assurance/Seconds" &&
 				change.family === family,
 		)?.disposition;
 	};
@@ -5131,7 +5131,7 @@ describe("compatibility (FR-051)", () => {
 			}[];
 		};
 		const artifact = base.types.find(
-			(type) => type.identity === "ix://agent-ix/assurance/type/Artifact",
+			(type) => type.identity === "ix://agent-ix/assurance/Artifact",
 		)!;
 		const field = artifact.fields![0];
 
@@ -5143,7 +5143,7 @@ describe("compatibility (FR-051)", () => {
 		const supertyped = structuredClone(base);
 		supertyped.types.find(
 			(type) => type.identity === artifact.identity,
-		)!.supertypes = ["ix://agent-ix/assurance/type/Text"];
+		)!.supertypes = ["ix://agent-ix/assurance/Text"];
 		expect(projectChanges(reportOfPair(base, supertyped))).toStrictEqual([
 			{ identity: artifact.identity, family: "type", disposition: "breaking" },
 		]);
@@ -5168,7 +5168,7 @@ describe("compatibility (FR-051)", () => {
 		// redefines still firing (fcd#193 review, Medium-2).
 		const subsetted = structuredClone(base);
 		subsetted.types.find((type) => type.identity === artifact.identity)!
-			.fields![0].subsets = ["ix://agent-ix/assurance/field/Artifact-tags"];
+			.fields![0].subsets = ["ix://agent-ix/assurance/Artifact/tags"];
 		expect(projectChanges(reportOfPair(base, subsetted))).toStrictEqual([
 			{ identity: field.identity, family: "field", disposition: "breaking" },
 		]);
@@ -5176,7 +5176,7 @@ describe("compatibility (FR-051)", () => {
 		// redefines: added to a field, on its own.
 		const redefined = structuredClone(base);
 		redefined.types.find((type) => type.identity === artifact.identity)!
-			.fields![0].redefines = "ix://agent-ix/assurance/field/Artifact-tags";
+			.fields![0].redefines = "ix://agent-ix/assurance/Artifact/tags";
 		expect(projectChanges(reportOfPair(base, redefined))).toStrictEqual([
 			{ identity: field.identity, family: "field", disposition: "breaking" },
 		]);
@@ -5383,7 +5383,7 @@ describe("compatibility (FR-051)", () => {
 			(type) => type.identity === artifact.identity,
 		)!.operations = [
 			{
-				identity: "ix://agent-ix/assurance/operation/Artifact-archive",
+				identity: "ix://agent-ix/assurance/Artifact/archive",
 				name: "archive",
 				params: [],
 				pre: ["not_archived"],
@@ -5394,7 +5394,7 @@ describe("compatibility (FR-051)", () => {
 					nullable: false,
 				},
 				frame: {
-					modifies: ["ix://agent-ix/assurance/field/Artifact-tags"],
+					modifies: ["ix://agent-ix/assurance/Artifact/tags"],
 					creates: [],
 					deletes: [],
 				},
@@ -5410,7 +5410,7 @@ describe("compatibility (FR-051)", () => {
 		];
 		expect(projectChanges(reportOfPair(base, framed))).toStrictEqual([
 			{
-				identity: "ix://agent-ix/assurance/operation/Artifact-archive",
+				identity: "ix://agent-ix/assurance/Artifact/archive",
 				family: "type",
 				disposition: "breaking",
 			},

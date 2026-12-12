@@ -77,7 +77,7 @@ const VOCABULARY_IR: JsonObject = {
 	},
 	types: [
 		{
-			identity: "ix://agent-ix/assurance/type/Text",
+			identity: "ix://agent-ix/assurance/Text",
 			displayName: "Text",
 			kind: "scalar",
 			roles: [],
@@ -95,7 +95,7 @@ const VOCABULARY_IR: JsonObject = {
 			scalar: "string",
 		},
 		{
-			identity: "ix://agent-ix/assurance/type/Artifact",
+			identity: "ix://agent-ix/assurance/Artifact",
 			displayName: "Artifact",
 			kind: "record",
 			roles: ["agent-ix:entity", "agent-ix:evidence", "agent-ix:report"],
@@ -120,9 +120,9 @@ const VOCABULARY_IR: JsonObject = {
 			unknownPolicy: "preserve",
 			fields: [
 				{
-					identity: "ix://agent-ix/assurance/field/artifact-id",
+					identity: "ix://agent-ix/assurance/Artifact/id",
 					name: "id",
-					typeRef: "ix://agent-ix/assurance/type/ArtifactId",
+					typeRef: "ix://agent-ix/assurance/ArtifactId",
 					multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
 					presence: "required",
 					nullable: false,
@@ -138,9 +138,9 @@ const VOCABULARY_IR: JsonObject = {
 					extensions: [],
 				},
 				{
-					identity: "ix://agent-ix/assurance/field/summary",
+					identity: "ix://agent-ix/assurance/Artifact/summary",
 					name: "summary",
-					typeRef: "ix://agent-ix/assurance/type/Text",
+					typeRef: "ix://agent-ix/assurance/Text",
 					multiplicity: { lower: 0, upper: 1, ordered: false, unique: false },
 					presence: "optional",
 					nullable: false,
@@ -156,9 +156,9 @@ const VOCABULARY_IR: JsonObject = {
 					extensions: [],
 				},
 				{
-					identity: "ix://agent-ix/assurance/field/note",
+					identity: "ix://agent-ix/assurance/Artifact/note",
 					name: "note",
-					typeRef: "ix://agent-ix/assurance/type/Text",
+					typeRef: "ix://agent-ix/assurance/Text",
 					multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
 					presence: "required",
 					nullable: true,
@@ -239,7 +239,7 @@ const VOCABULARY_IR: JsonObject = {
 				{
 					identity: "ix://agent-ix/assurance/variant/result-pass",
 					name: "passed",
-					payloadType: "ix://agent-ix/assurance/type/Artifact",
+					payloadType: "ix://agent-ix/assurance/Artifact",
 					origin: {
 						source: {
 							sourceIdentity: "ix://agent-ix/filament-core-data/source/core",
@@ -252,7 +252,7 @@ const VOCABULARY_IR: JsonObject = {
 				{
 					identity: "ix://agent-ix/assurance/variant/result-fail",
 					name: "failed",
-					payloadType: "ix://agent-ix/assurance/type/Artifact",
+					payloadType: "ix://agent-ix/assurance/Artifact",
 					origin: {
 						source: {
 							sourceIdentity: "ix://agent-ix/filament-core-data/source/core",
@@ -265,7 +265,7 @@ const VOCABULARY_IR: JsonObject = {
 			],
 		},
 		{
-			identity: "ix://agent-ix/assurance/type/ArtifactId",
+			identity: "ix://agent-ix/assurance/ArtifactId",
 			displayName: "ArtifactId",
 			kind: "alias",
 			roles: [],
@@ -280,10 +280,10 @@ const VOCABULARY_IR: JsonObject = {
 			constraints: [],
 			extensions: [],
 			unknownPolicy: "reject",
-			target: "ix://agent-ix/assurance/type/Text",
+			target: "ix://agent-ix/assurance/Text",
 		},
 		{
-			identity: "ix://agent-ix/assurance/type/Artifacts",
+			identity: "ix://agent-ix/assurance/Artifacts",
 			displayName: "Artifacts",
 			kind: "sequence",
 			roles: [],
@@ -298,7 +298,7 @@ const VOCABULARY_IR: JsonObject = {
 			constraints: [],
 			extensions: [],
 			unknownPolicy: "reject",
-			items: "ix://agent-ix/assurance/type/Artifact",
+			items: "ix://agent-ix/assurance/Artifact",
 		},
 		{
 			identity: "ix://agent-ix/assurance/type/ArtifactMap",
@@ -310,13 +310,13 @@ const VOCABULARY_IR: JsonObject = {
 					generatorIdentity:
 						"ix://agent-ix/filament-core-data/generator/example",
 					generatorVersion: "1.0.0",
-					inputIdentities: ["ix://agent-ix/assurance/type/Artifact"],
+					inputIdentities: ["ix://agent-ix/assurance/Artifact"],
 				},
 			},
 			constraints: [],
 			extensions: [],
 			unknownPolicy: "reject",
-			values: "ix://agent-ix/assurance/type/Artifact",
+			values: "ix://agent-ix/assurance/Artifact",
 		},
 		{
 			identity: "ix://agent-ix/assurance/type/RelatedArtifact",
@@ -334,13 +334,13 @@ const VOCABULARY_IR: JsonObject = {
 			constraints: [],
 			extensions: [],
 			unknownPolicy: "reject",
-			target: "ix://agent-ix/assurance/type/Artifact",
+			target: "ix://agent-ix/assurance/Artifact",
 		},
 	],
 	occurrences: [
 		{
 			identity: "ix://agent-ix/assurance/occurrence/example-artifact",
-			definition: "ix://agent-ix/assurance/type/Artifact",
+			definition: "ix://agent-ix/assurance/Artifact",
 			observedAt: "2026-08-30T00:00:00Z",
 			value: { id: "artifact-1", summary: "example", note: null },
 		},

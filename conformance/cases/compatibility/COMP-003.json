@@ -10,15 +10,15 @@
 		{
 			"op": "test",
 			"path": "/ir/types/8/identity",
-			"value": "ix://agent-ix/conformance/type/Node"
+			"value": "ix://agent-ix/conformance/Node"
 		},
 		{
 			"op": "add",
 			"path": "/ir/types/8/fields/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/field/node-note",
+				"identity": "ix://agent-ix/conformance/Node/note",
 				"name": "note",
-				"typeRef": "ix://agent-ix/conformance/type/Text",
+				"typeRef": "ix://agent-ix/conformance/Text",
 				"presence": "optional",
 				"nullable": false,
 				"defaultKind": "none",
@@ -41,15 +41,15 @@
 		{
 			"op": "test",
 			"path": "/ir/types/8/identity",
-			"value": "ix://agent-ix/conformance/type/Node"
+			"value": "ix://agent-ix/conformance/Node"
 		},
 		{
 			"op": "add",
 			"path": "/ir/types/8/fields/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/field/node-owner",
+				"identity": "ix://agent-ix/conformance/Node/owner",
 				"name": "owner",
-				"typeRef": "ix://agent-ix/conformance/type/Text",
+				"typeRef": "ix://agent-ix/conformance/Text",
 				"presence": "required",
 				"nullable": false,
 				"defaultKind": "none",

@@ -6,12 +6,12 @@
 	"exports": [
 		{
 			"name": "Artifact",
-			"typeIdentity": "ix://agent-ix/assurance/type/Artifact",
+			"typeIdentity": "ix://agent-ix/assurance/Artifact",
 			"visibility": "public"
 		},
 		{
 			"name": "InternalNote",
-			"typeIdentity": "ix://agent-ix/assurance/type/InternalNote",
+			"typeIdentity": "ix://agent-ix/assurance/InternalNote",
 			"visibility": "private"
 		}
 	],

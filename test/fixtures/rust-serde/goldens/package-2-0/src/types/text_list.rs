@@ -1,6 +1,6 @@
 //! TextList
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/TextList.
+//! Semantic identity: ix://agent-ix/conformance/TextList.
 //!
 //! Unknown policy: `reject`, which is inert for a
 //! `sequence` — the kind has no unknown member for a policy to govern. The
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// TextList
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/TextList.
+/// Semantic identity: ix://agent-ix/conformance/TextList.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct TextList(Vec<crate::Text>);
