@@ -52,6 +52,8 @@ type's spelling.
 
 ### Compilation host
 
+- The native frontend SHALL obtain checked declarations from the pinned TypeSpec compiler through a versioned, bounded transport. The transport SHALL carry raw declaration names, checker references, source spans, and decorator applications and arguments. It SHALL NOT mint semantic identities or lower Semantic IR.
+- The native checker host SHALL confine file and JavaScript-module reads by canonical path, admit only the declared package roots and pinned toolchain files, and refuse network access and writes. The TypeSpec decorator signatures remain authoritative. Their transport callbacks SHALL perform no Filament validation or lowering.
 - The frontend SHALL compile the entrypoint through `restrictedHost`, which delegates to the injected host and refuses any read whose real path lies outside the package root, the declared search directories, the library root, and the pinned toolchain's own installation.
 - If a read is refused, then the frontend SHALL raise `agent-ix.compiler.PATH_ESCAPE` naming the package-root-relative request.
 - If the program requests a JavaScript module whose real path lies outside the library root and the pinned toolchain's installation, then `restrictedHost` SHALL refuse it and the frontend SHALL raise `agent-ix.compiler.UNTRUSTED_MODULE` at the importing statement's locus.
@@ -145,6 +147,7 @@ type's spelling.
 | FR-046-AC-17 | A package whose entrypoint imports a file outside its root raises `PATH_ESCAPE`, a package shipping a `.mjs` file that its sources import raises `UNTRUSTED_MODULE`, and every emitted `origin.source.path` is relative, `/`-separated, and free of `..`. | Test |
 | FR-046-AC-18 | A declaration reached through an imported package carries a generated origin naming the frontend and that package's source identity, not a `..` path. | Test |
 | FR-046-AC-19 | A lowering that would emit a document failing `semantic-ir.schema.json` returns `ir: null` with the validation diagnostics, proven by a fault-injected lowering. | Test |
+| FR-046-AC-20 | The native checker produces a versioned checked graph for the unchanged assurance fixture. The graph retains raw names, relative source spans, ordered children, resolved references, decorator arguments and checker diagnostics. An unsupported packet version, an out-of-root symlink, an authored JavaScript or URL import, or a request or response exceeding its limit is refused. | Test |
 
 ## Dependencies
 
