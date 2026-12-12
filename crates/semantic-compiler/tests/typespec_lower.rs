@@ -9,6 +9,67 @@ use std::{fs, path::Path, process::Command};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
+#[trace("TC-437", "FR-046-AC-6")]
+#[test]
+fn native_typespec_preserves_presence_independently_of_collection_bounds() {
+    let fixture =
+        Path::new(ROOT).join("../../test/fixtures/compiler/shared/typespec/collections-and-units");
+    let scratch = tempfile::tempdir().unwrap();
+    fs::create_dir(scratch.path().join("types")).unwrap();
+    fs::copy(
+        fixture.join("package-manifest.json"),
+        scratch.path().join("package-manifest.json"),
+    )
+    .unwrap();
+    let input = Path::new("types/main.tsp");
+    fs::write(
+        scratch.path().join(input),
+        r#"using AgentIx.Semantic.Decorators;
+namespace AgentIx.Semantic;
+
+model Basket {
+  @presence("required") @multiplicity(0) authoredRequired?: string[];
+  @presence("optional") @multiplicity(1) authoredOptional: string[];
+  @multiplicity(0) syntaxRequired: string[];
+  @multiplicity(1) syntaxOptional?: string[];
+}
+"#,
+    )
+    .unwrap();
+    let graph = resolve_packages(scratch.path(), &[], ReadLimits::default(), 1000).unwrap();
+    let output = compile(&graph, None, input, IrLimits::default()).unwrap();
+    assert!(
+        output.diagnostics().is_empty(),
+        "{:?}",
+        output.diagnostics()
+    );
+    let ir: serde_json::Value = serde_json::from_str(&output.normalized().unwrap()).unwrap();
+    let basket = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["displayName"] == "Basket")
+        .expect("Basket declaration");
+    let fields = basket["fields"].as_array().expect("Basket fields");
+    for (name, presence, lower) in [
+        ("authoredRequired", "required", 0),
+        ("authoredOptional", "optional", 1),
+        ("syntaxRequired", "required", 0),
+        ("syntaxOptional", "optional", 1),
+    ] {
+        let field = fields
+            .iter()
+            .find(|field| field["name"] == name)
+            .expect(name);
+        assert_eq!(field["presence"], presence, "{name}");
+        assert_eq!(
+            field["multiplicity"],
+            serde_json::json!({"lower": lower, "ordered": false, "unique": false}),
+            "{name}"
+        );
+    }
+}
+
 #[trace("FR-053-AC-19", "FR-053-AC-20")]
 #[test]
 fn native_typespec_preserves_operation_widths_and_explicit_parameter_bounds() {

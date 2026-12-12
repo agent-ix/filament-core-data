@@ -438,7 +438,7 @@ active test cases for those criteria.
 | TC-434 | Every row of the built-in scalar mapping yields the stated IR `scalar` | Unit | P0 | FR-046-AC-3 |
 | TC-435 | A record named `AuditEvent` with no `@role` has `roles: []`, and a record named `Thing` with `@role("agent-ix:event")` has `roles: | Unit | P0 | FR-046-AC-4 |
 | TC-436 | A property typed `Text \| null` is `nullable: true` and a property typed `NullableText` (a declared alias of `Text`) is `nullable: false` | Unit | P0 | FR-046-AC-5 |
-| TC-437 | The four multiplicity derivations (collection/single × optional/required) and the `@multiplicity` override each produce the stated bounds | Unit | P0 | FR-046-AC-6 |
+| TC-437 | The four multiplicity derivations (collection/single × optional/required) and the `@multiplicity` override produce the stated bounds. Required `0..*` and optional `1..*` fields retain both axes with explicit `@presence` or with syntactic optionality. | Unit | P0 | FR-046-AC-6 |
 | TC-438 | `@collection` on a single-valued property clamps `ordered`/`unique` to `false` rather than refusing; `@multiplicity(2, 1)` raises `INVALID_MULTIPLICITY` | Unit | P0 | FR-046-AC-7 |
 | TC-439 | `@unit("s")` on a field resolving through an alias to a scalar is emitted | Unit | P0 | FR-046-AC-8 |
 | TC-440 | A property with a TypeSpec default emits `defaultKind: "semantic"` and that `defaultValue`; `@defaultKind("migration")` overrides the kind | Unit | P0 | FR-046-AC-9 |
