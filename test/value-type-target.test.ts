@@ -163,6 +163,85 @@ describe("FR-142-AC-18 Rational value type parity", () => {
 			]),
 		);
 	});
+
+	/** Traces: TC-1910; FR-142-AC-18. */
+	it("refuses a Rational bound identity reused by another Rational value type", () => {
+		const doc = structuredClone(rationalFixture);
+		const ratio = doc.types[0];
+		const other = structuredClone(ratio);
+		other.identity = "ix://acme/numeric/OtherRatio";
+		other.constraints = other.constraints.map((bound: Json) => ({
+			...bound,
+			identity: `${other.identity}/${bound.keyword}`,
+			appliesTo: other.identity,
+		}));
+		doc.types.push(other);
+		expect(refusals(doc)).toEqual([]);
+
+		other.constraints[0].identity = ratio.constraints[0].identity;
+		expect(validateIrDocument(doc)).toEqual([]);
+		expect([...readContractIr(doc)]).toEqual([
+			expect.objectContaining({
+				code: "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+			}),
+		]);
+	});
+
+	/** Traces: TC-1910; FR-142-AC-18. */
+	it("refuses Rational bound identity collisions with other types and their members in either order", () => {
+		const doc = structuredClone(rationalFixture);
+		const ratio = doc.types[0];
+		const boundIdentity = ratio.constraints[0].identity;
+		const record = {
+			identity: "ix://acme/numeric/Record",
+			displayName: "Record",
+			kind: "record",
+			roles: [],
+			origin,
+			constraints: [],
+			extensions: [],
+			unknownPolicy: "reject",
+			fields: [],
+		};
+		const field = {
+			identity: boundIdentity,
+			name: "value",
+			typeRef: "ix://filament/native/Integer",
+			presence: "required",
+			nullable: false,
+			defaultKind: "none",
+			multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
+			origin,
+		};
+		for (const other of [
+			{ ...record, identity: boundIdentity },
+			{ ...record, fields: [field] },
+		]) {
+			for (const types of [
+				[ratio, other],
+				[other, ratio],
+			]) {
+				const candidate = { ...doc, types };
+				expect(validateIrDocument(candidate)).toEqual([]);
+				expect([...readContractIr(candidate)]).toEqual([
+					expect.objectContaining({
+						code: "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+					}),
+				]);
+			}
+		}
+
+		const unchanged = { ...field, identity: "ix://acme/numeric/sharedMember" };
+		doc.types.push(
+			{ ...record, fields: [unchanged] },
+			{
+				...record,
+				identity: "ix://acme/numeric/OtherRecord",
+				fields: [structuredClone(unchanged)],
+			},
+		);
+		expect(refusals(doc)).toEqual([]);
+	});
 });
 
 describe("FR-142-AC-17 value-type target parity", () => {
