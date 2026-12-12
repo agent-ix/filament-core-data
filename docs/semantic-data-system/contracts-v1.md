@@ -618,6 +618,12 @@ to name semantic rules, including the declared graph-depth rule below. The
 conformance adapter reports an unavailable comparison when validation stops
 or the diagnostic list is incomplete.
 
+The Rust/Serde generation backend reports its own `LIMIT_EXCEEDED`
+diagnostic, naming the exceeded request limit. The Python generation route
+receives its input through the compiler boundary. The Python conformance
+reader reports its configured reference-expansion limit as
+`DEPTH_LIMIT_EXCEEDED`.
+
 The Rust reader (`semantic-ir`) puts no limit on graph depth or
 reference expansion: it keeps the state of every walk on the heap, so a
 nesting, an alias chain, a composite or package cycle or a supertype hierarchy

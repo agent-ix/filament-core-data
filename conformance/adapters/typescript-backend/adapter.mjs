@@ -31,7 +31,7 @@
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	admitIr,
 	SCHEMA_FILES,
@@ -75,13 +75,38 @@ function irOf(bundle) {
  * admits no member for one; carrying it as a diagnostic would invent a
  * disagreement the reader did not make.
  */
-function answer(entry, schemas) {
+/**
+ * Implements: FR-068-AC-27.
+ * @param {Partial<import("../../../src/compiler/backends/typescript-v1/admit.mjs").AdmissibilityLimits>} [limits]
+ */
+export function answer(entry, schemas, limits) {
 	const bundle = buildInput(entry);
-	const admission = admitIr(bundle, { schemas });
-	const result = {
+	const options = { schemas, limits };
+	const admission = admitIr(bundle, options);
+	const identity = {
 		adapter: ADAPTER_ID,
 		adapterVersion: ADAPTER_VERSION,
 		caseId: entry.id,
+	};
+	const incomplete = (result) =>
+		result.resultState === "unavailable" ||
+		result.diagnosticsOmitted !== undefined;
+	if (incomplete(admission)) return { ...identity, support: "unavailable" };
+
+	let classification;
+	if (entry.kind === "compatibility") {
+		const beforeBundle = buildBefore(entry);
+		const beforeAdmission = admitIr(beforeBundle, options);
+		if (incomplete(beforeAdmission))
+			return { ...identity, support: "unavailable" };
+		classification = classifySurface(irOf(beforeBundle), irOf(bundle), {
+			consumerPolicy: bundle.consumerPolicy ?? null,
+			beforeInvalid: beforeAdmission.resultState === "invalid",
+			afterInvalid: admission.resultState === "invalid",
+		}).classification;
+	}
+	return {
+		...identity,
 		support: "supported",
 		resultState: admission.resultState,
 		diagnostics: admission.diagnostics.map((located) => ({
@@ -89,17 +114,8 @@ function answer(entry, schemas) {
 			diagnostic: located.diagnostic,
 		})),
 		normalized: normalizeIrForTarget(irOf(bundle)),
+		...(classification === undefined ? {} : { classification }),
 	};
-	if (entry.kind === "compatibility") {
-		const beforeBundle = buildBefore(entry);
-		const beforeAdmission = admitIr(beforeBundle, { schemas });
-		result.classification = classifySurface(irOf(beforeBundle), irOf(bundle), {
-			consumerPolicy: bundle.consumerPolicy ?? null,
-			beforeInvalid: beforeAdmission.resultState === "invalid",
-			afterInvalid: admission.resultState === "invalid",
-		}).classification;
-	}
-	return result;
 }
 
 function main() {
@@ -111,4 +127,9 @@ function main() {
 	process.stdout.write(`${JSON.stringify(results)}\n`);
 }
 
-main();
+if (
+	process.argv[1] &&
+	import.meta.url === pathToFileURL(process.argv[1]).href
+) {
+	main();
+}

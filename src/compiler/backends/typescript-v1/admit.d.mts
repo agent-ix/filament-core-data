@@ -86,9 +86,14 @@ export interface Suppression {
 }
 
 export interface AdmissibilityResult {
-	readonly resultState: "success" | "invalid" | "lossy";
+	readonly resultState: "success" | "invalid" | "lossy" | "unavailable";
 	readonly diagnostics: LocatedDiagnostic[];
 	readonly suppressions: Suppression[];
+	readonly resourceLimit?: {
+		readonly kind: "maxNodes" | "maxCollectionItems";
+		readonly limit: number;
+	};
+	readonly diagnosticsOmitted?: number;
 }
 
 export interface AdmitOptions {

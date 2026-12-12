@@ -15,6 +15,7 @@ import {
 	unenforcedMemberAdvisories,
 } from "../../constructs.mjs";
 import { DIAGNOSTIC_CODES, diagnostic } from "../../diagnostics.mjs";
+import { admissionDiagnostics } from "../admission-diagnostics.mjs";
 import { admitIr, SCHEMA_FILES } from "../typescript-v1/admit.mjs";
 
 export const identity = "ix://agent-ix/filament-core-data/backend/json-schema";
@@ -873,16 +874,7 @@ function admit(request, host) {
 	const schemas = SCHEMA_FILES.map((relativePath) =>
 		JSON.parse(host.readText(join(REPO_ROOT, relativePath))),
 	);
-	return admitIr({ ir: request.ir }, { schemas });
-}
-function admissionDiagnostic(located) {
-	return {
-		...located.diagnostic,
-		message:
-			located.pointer.length > 0
-				? `${located.pointer}: ${located.diagnostic.message}`
-				: located.diagnostic.message,
-	};
+	return admitIr({ ir: request.ir }, { schemas, limits: request.limits });
 }
 
 export const jsonSchemaBackend = Object.freeze({
@@ -914,9 +906,6 @@ export const jsonSchemaBackend = Object.freeze({
 		"identity-metadata",
 	]),
 	generate(request, options = {}) {
-		// Rendered from the view in which a subtype carries its inherited
-		// fields; admission reads the request's own document.
-		const ir = renderingView(request.ir);
 		let admission;
 		try {
 			admission = admit(request, options.host);
@@ -931,12 +920,17 @@ export const jsonSchemaBackend = Object.freeze({
 				],
 			};
 		}
-		if (admission?.resultState === "invalid")
+		if (
+			admission?.resultState === "invalid" ||
+			admission?.resultState === "unavailable"
+		)
 			return {
-				state: "invalid",
+				state: admission.resultState,
 				files: [],
-				diagnostics: admission.diagnostics.map(admissionDiagnostic),
+				diagnostics: admissionDiagnostics(admission),
 			};
+		// The rendering view adds inherited fields after admission.
+		const ir = renderingView(request.ir);
 		// Two effective fields of one name would render one property and drop
 		// the other; each is refused by name (FR-141).
 		const inherited = inheritedNameCollisions(request.ir);
@@ -1034,7 +1028,12 @@ export const jsonSchemaBackend = Object.freeze({
 		return {
 			state: "success",
 			files,
-			diagnostics: unenforcedMemberAdvisories(request.ir, "JSON Schema"),
+			diagnostics: [
+				...(admission?.diagnosticsOmitted === undefined
+					? []
+					: admissionDiagnostics(admission)),
+				...unenforcedMemberAdvisories(request.ir, "JSON Schema"),
+			],
 		};
 	},
 });
