@@ -9,6 +9,7 @@ use crate::rust_serde::source::{
     render_construct_record, Constraint, ConstructRecord, Record, RecordField,
 };
 use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
 
 struct Mapped<'a> {
     node: &'a Json,
@@ -284,11 +285,11 @@ pub(super) fn render(
     ))
 }
 
+#[implements("FR-054-AC-18", "FR-142-AC-7")]
 fn identifies<'a>(types: &crate::rust_serde::model::Types<'a>, entry: &Entry<'a>) -> bool {
-    entry.kind == "entity"
-        || types.declaration(entry.node).is_some_and(|declaration| {
-            declaration.identity == agent_ix_semantic_ir::vocabulary::Identity::Identified
-        })
+    types.declaration(entry.node).is_some_and(|declaration| {
+        declaration.identity == agent_ix_semantic_ir::vocabulary::Identity::Identified
+    })
 }
 
 fn hash_path<'a>(context: &Context<'a>, reference: &'a str) -> Option<Vec<&'a str>> {

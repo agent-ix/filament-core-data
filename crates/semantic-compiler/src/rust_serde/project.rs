@@ -478,6 +478,7 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<Str
 }
 
 /// Projects all files of a Rust crate or returns diagnostics with an empty file set.
+#[implements("FR-054-AC-18", "FR-142-AC-7")]
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let types = Types::new(ir);
     let mut diagnostics = Vec::new();
@@ -541,7 +542,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             "scalar" | "alias" | "sequence" | "map" | "reference" => {
                 scalar::render(&context, entry)
             }
-            "record" | "entity" => fields::render(&context, entry, &items),
+            "record" => fields::render(&context, entry, &items),
             "enum" | "union" | "enumeration" => enumeration(&context, entry),
             "interface" => constructs::interface(&context, entry, &items),
             "namespace" => Ok(constructs::namespace(entry, &items)),
@@ -579,7 +580,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             declaration: entry.node,
             constant_name: &entry.constant,
             kind: entry.kind,
-            has_fields: matches!(entry.rendering, "record" | "entity"),
+            has_fields: entry.rendering == "record",
         })
         .collect();
     let support = match support::render() {
@@ -638,6 +639,60 @@ mod tests {
             }
         }
         paths
+    }
+
+    #[trace("FR-054-AC-18", "FR-142-AC-7")]
+    #[test]
+    fn construct_declaration_selects_identity_even_for_equal_kind_names() {
+        let mut document: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json"
+        ))
+        .unwrap();
+        let alternate = serde_json::json!({ "module": "agent-ix/values", "name": "entity" });
+        let declarations = document["constructs"].as_array_mut().unwrap();
+        let value_record = declarations
+            .iter_mut()
+            .find(|declaration| declaration["kind"]["name"] == "value_object")
+            .unwrap();
+        value_record["kind"] = alternate.clone();
+        let types = document["types"].as_array_mut().unwrap();
+        let line = types
+            .iter_mut()
+            .find(|node| node["displayName"] == "OrderLine")
+            .unwrap();
+        line["kind"] = alternate;
+
+        let bytes = serde_json::to_vec(&document).unwrap();
+        let admitted = read_ir(&bytes, ImportedExports::Unknown).unwrap();
+        assert!(
+            admitted.diagnostics().iter().all(|entry| !entry.blocking),
+            "{:?}",
+            admitted.diagnostics()
+        );
+        let generated = project(admitted.document(), &[]);
+        assert!(
+            generated.diagnostics.iter().all(|entry| !entry.blocking),
+            "{:?}",
+            generated.diagnostics
+        );
+        let contents = |path| {
+            generated
+                .files
+                .iter()
+                .find(|file| file.path == path)
+                .unwrap()
+                .text
+                .as_str()
+        };
+        let order = contents("src/types/order.rs");
+        assert!(order.contains("pub const IDENTITY_FIELDS"));
+        assert!(order.contains("impl Eq for Order {}"));
+        assert!(order.contains("impl ::std::hash::Hash for Order"));
+        assert!(order.contains("self.id == other.id"));
+        let line = contents("src/types/order_line.rs");
+        assert!(line.contains("PartialEq"));
+        assert!(!line.contains("pub const IDENTITY_FIELDS"));
+        assert!(!line.contains("impl ::std::hash::Hash for OrderLine"));
     }
 
     #[trace("FR-054-AC-9", "FR-054-AC-21", "FR-144-AC-18")]
