@@ -1,17 +1,49 @@
 name: CI
 
-# Shared test/lint/audit gate (no publish). Publishing only ever happens from
-# schema-release.yml (not "release.yml": issue #6/FR-134 permanently retires
-# that exact filename as the old Avro-era release pipeline's path — see
-# test/legacy-avro-retirement.test.ts). Mirrors the agent-ix/nodejs-actions
-# house pattern otherwise.
-
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  ci:
-    uses: agent-ix/nodejs-actions/.github/workflows/build-test.yml@main
-    # npm_registry defaults to https://npm.pkg.github.com (private GitHub Packages).
-    secrets:
-      NPM_REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/install-test-dependencies
+        with:
+          npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
+      - uses: ./.github/actions/warm-test-cargo-cache
+      - uses: ./.github/actions/provision-node-test-inputs
+        with:
+          npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
+      - run: make test
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/install-test-dependencies
+        with:
+          npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
+      - run: make lint
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - uses: agent-ix/nodejs-actions/setup-npmrc@main
+        with:
+          npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --audit-level=high --prod

@@ -1,0 +1,34 @@
+name: Warm the test Cargo cache
+description: Populate the offline cache for workspace and standalone test crates.
+
+runs:
+  using: composite
+  steps:
+    - name: Install the workspace toolchain
+      run: rustup toolchain install --no-update
+      shell: bash
+    - name: Fetch the workspace and parity dependencies without changing their locks
+      env:
+        CARGO_NET_OFFLINE: "false"
+      run: |
+        cargo fetch --locked
+        cargo fetch --locked --manifest-path packages/semantic-kernel/parity/emitters/rust/Cargo.toml
+      shell: bash
+    - name: Fetch generated crate dependencies from scratch copies
+      env:
+        CARGO_NET_OFFLINE: "false"
+      run: |
+        # The kernel tracks no lockfile, and the spike is outside the workspace.
+        mkdir -p "$RUNNER_TEMP/fcd-cargo-fetch"
+        cp -R packages/semantic-kernel/rust "$RUNNER_TEMP/fcd-cargo-fetch/kernel"
+        cp -R spikes/typespec-feasibility/generated/custom/rust "$RUNNER_TEMP/fcd-cargo-fetch/spike"
+        cargo fetch --manifest-path "$RUNNER_TEMP/fcd-cargo-fetch/kernel/Cargo.toml"
+        cargo fetch --locked --manifest-path "$RUNNER_TEMP/fcd-cargo-fetch/spike/Cargo.toml"
+        rm -rf "$RUNNER_TEMP/fcd-cargo-fetch"
+      shell: bash
+    - name: Verify provisioning left the checkout clean
+      run: |
+        git status --porcelain --untracked-files=all > "$RUNNER_TEMP/fcd-provisioning-status"
+        cat "$RUNNER_TEMP/fcd-provisioning-status"
+        test ! -s "$RUNNER_TEMP/fcd-provisioning-status"
+      shell: bash

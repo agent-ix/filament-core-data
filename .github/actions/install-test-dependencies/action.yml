@@ -1,0 +1,29 @@
+name: Install test dependencies
+description: Install the Node and Poetry dependencies used by the Make test gates.
+
+inputs:
+  npm_registry_token:
+    description: Read token for the Agent IX npm registry.
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+        cache: pnpm
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - uses: agent-ix/nodejs-actions/setup-npmrc@main
+      with:
+        npm_registry_token: ${{ inputs.npm_registry_token }}
+    - run: pip install poetry
+      shell: bash
+    - run: make install
+      shell: bash
+    - name: Remove the registry configuration before tree checks
+      run: rm -f .npmrc
+      shell: bash
