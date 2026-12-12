@@ -1,11 +1,10 @@
 //! Maps scalar and transparent declarations to native Rust source models.
 
-use super::{get, native_scalar, text, Context, Entry};
+use super::{get, native_scalar, text, Context, Entry, ProjectionResult};
 use crate::rust_serde::rows::{integer_storage, scalar_base};
 use crate::rust_serde::source::{render_newtype, Newtype};
-use agent_ix_semantic_ir::diag::Located;
 
-pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Located> {
+pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<String> {
     let resolved = context
         .types
         .subject(entry.identity)

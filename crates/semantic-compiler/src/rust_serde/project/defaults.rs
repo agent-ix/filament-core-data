@@ -73,6 +73,12 @@ fn scalar(scalar: &str, value: &Json, representation: &str) -> Option<String> {
     }
 }
 
+pub(super) struct Axes {
+    pub(super) collection: bool,
+    pub(super) nullable: bool,
+    pub(super) optional: bool,
+}
+
 #[implements("FR-054-AC-9")]
 pub(super) fn render(
     context: &Context<'_>,
@@ -80,9 +86,11 @@ pub(super) fn render(
     element: &str,
     element_scalar: Option<&str>,
     primitive: Option<&str>,
-    collection: bool,
-    nullable: bool,
-    optional: bool,
+    Axes {
+        collection,
+        nullable,
+        optional,
+    }: Axes,
 ) -> Option<String> {
     let target = context.entry(text(field, "typeRef"));
     let build = |value: &Json| -> Option<String> {

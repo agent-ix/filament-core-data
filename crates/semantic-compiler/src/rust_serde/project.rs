@@ -15,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const OWNER: &str = "ix://agent-ix/filament-core-data/rust-backend";
 static NULL: Json = Json::Null;
+type ProjectionResult<T> = Result<T, Box<Located>>;
 
 const RESERVED: &[&str] = &[
     "Bytes",
@@ -158,13 +159,13 @@ fn located(
 
 macro_rules! rust_error {
     ($code:literal, $node:expr, $pointer:expr, $message:expr $(,)?) => {
-        $crate::rust_serde::project::located(
+        Box::new($crate::rust_serde::project::located(
             concat!("agent-ix.rust-backend.", $code),
             $node,
             $pointer,
             $message,
             false,
-        )
+        ))
     };
 }
 
@@ -199,7 +200,7 @@ fn limit_fragment(raw: &str) -> String {
     fragment
 }
 
-fn name_error(node: &Json, pointer: String, error: names::NameRefusal) -> Located {
+fn name_error(node: &Json, pointer: String, error: names::NameRefusal) -> Box<Located> {
     let identity = limit_fragment(&error.identity);
     rust_error!(
         "UNRENDERABLE_NAME",
@@ -209,7 +210,7 @@ fn name_error(node: &Json, pointer: String, error: names::NameRefusal) -> Locate
     )
 }
 
-fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> Result<Entry<'a>, Located> {
+fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> ProjectionResult<Entry<'a>> {
     let identity = text(node, "identity");
     let authored = get(node, "displayName")
         .as_str()
@@ -290,27 +291,27 @@ impl<'a> Context<'a> {
         edge: &str,
         position: &str,
         source: &Entry<'_>,
-    ) -> Result<String, Located> {
+    ) -> ProjectionResult<String> {
         if let Some(base) = native_scalar(reference).and_then(super::rows::scalar_base) {
             return Ok(base);
         }
         let owner = limit_fragment(source.identity);
         let identity = limit_fragment(reference);
         if self.omitted.contains(reference) {
-            return Err(located(
+            return Err(Box::new(located(
                 "agent-ix.semantic-ir.UNDECLARED_LOSS", source.node, source.pointer(),
                 format!("the {position} of {owner} names {identity}, which the profile drops while {owner} is retained; the profile does not list {owner} in allowedOmissions"),
                 false,
-            ));
+            )));
         }
         let Some(target) = self.entry(reference) else {
-            return Err(located(
+            return Err(Box::new(located(
                 "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
                 source.node,
                 source.pointer(),
                 format!("the {position} of {owner} names {identity}, which resolves to nothing"),
                 false,
-            ));
+            )));
         };
         if get(target.node, "abstract").as_bool() == Some(true) && position != "reference target" {
             return Err(rust_error!(
@@ -336,7 +337,7 @@ impl<'a> Context<'a> {
         declared: impl IntoIterator<Item = &'a Json>,
         kind: &str,
         scalar: Option<&str>,
-    ) -> Result<Vec<Constraint<'a>>, Located> {
+    ) -> ProjectionResult<Vec<Constraint<'a>>> {
         declared.into_iter().map(|constraint| {
             let identity = text(constraint, "identity");
             let keyword = text(constraint, "keyword");
@@ -357,7 +358,7 @@ impl<'a> Context<'a> {
                     ("CONSTRAINT_NOT_APPLICABLE", true) => "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
                     _ => "agent-ix.semantic-ir.INVALID_OPERAND",
                 };
-                located(code, node, pointer.clone(), format!("the constraint {} {detail}", limit_fragment(identity)), false)
+                Box::new(located(code, node, pointer.clone(), format!("the constraint {} {detail}", limit_fragment(identity)), false))
             })?;
             Ok(Constraint { identity, keyword, check })
         }).collect()
@@ -373,7 +374,7 @@ fn check_namespace(
     for entry in entries.iter().filter(|entry| entry.support.is_none()) {
         let name = key(entry);
         if let Some(first) = claimed.get(name) {
-            diagnostics.push(rust_error!(
+            diagnostics.push(*rust_error!(
                 "NAME_COLLISION",
                 entry.node,
                 entry.pointer(),
@@ -399,7 +400,7 @@ fn check_state_names<'a>(types: &Types<'a>, entries: &[Entry<'a>], diagnostics: 
             continue;
         };
         if let Some(previous) = names.insert(name.clone(), entry.identity) {
-            diagnostics.push(rust_error!(
+            diagnostics.push(*rust_error!(
                 "NAME_COLLISION",
                 entry.node,
                 entry.pointer(),
@@ -412,7 +413,7 @@ fn check_state_names<'a>(types: &Types<'a>, entries: &[Entry<'a>], diagnostics: 
     }
 }
 
-fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Located> {
+fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<String> {
     let union = entry.rendering == "union";
     let policy = text(entry.node, "unknownPolicy");
     let variants = list(entry.node, "variants");
@@ -432,7 +433,7 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Locat
             context.reference(reference, &format!("{identity}#payloadType"), "variant payloadType", entry)
         }).transpose()?;
         Ok((identity, derived, wire, payload, docs(variant, identity, None)))
-    }).collect::<Result<_, _>>()?;
+    }).collect::<ProjectionResult<_>>()?;
 
     let mut claimed: Vec<_> = mapped
         .iter()
@@ -493,7 +494,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         }
         match named(node, index, &types) {
             Ok(entry) => entries.push(entry),
-            Err(diagnostic) => diagnostics.push(diagnostic),
+            Err(diagnostic) => diagnostics.push(*diagnostic),
         }
     }
     check_namespace(&entries, |entry| &entry.name, &mut diagnostics);
@@ -504,7 +505,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let package_id = format!("ix://{package_name}");
     let package_files =
         envelope::package_files(package_name, text(package, "version")).map_err(|error| {
-            diagnostics.push(name_error(package, "/ir/package".to_owned(), error));
+            diagnostics.push(*name_error(package, "/ir/package".to_owned(), error));
         });
     let Ok(package_files) = package_files else {
         return Projection {
@@ -533,7 +534,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         let mut items = constructs::items(&context.types, entry);
         match constructs::states(&context.types, entry) {
             Ok(states) => items.extend(states),
-            Err(diagnostic) => diagnostics.push(diagnostic),
+            Err(diagnostic) => diagnostics.push(*diagnostic),
         }
         construct_members |= !items.is_empty();
         let rendered = match entry.rendering {
@@ -560,7 +561,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
                 text,
                 identity: entry.identity.to_owned(),
             }),
-            Err(diagnostic) => diagnostics.push(diagnostic),
+            Err(diagnostic) => diagnostics.push(*diagnostic),
         }
     }
     if diagnostics.iter().any(|entry| entry.blocking) {
@@ -584,7 +585,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let support = match support::render() {
         Ok(support) => support,
         Err(error) => {
-            diagnostics.push(rust_error!(
+            diagnostics.push(*rust_error!(
                 "UNSUPPORTED_CONSTRUCT",
                 ir,
                 "/ir".to_owned(),

@@ -417,13 +417,7 @@ fn write_constant(
 }
 
 fn write_type_constants(output: &mut String, ty: &TypeMetadata<'_>, names: &BTreeMap<&str, &str>) {
-    let groups: [(&str, &str, fn(&Json) -> Literal); 3] = [
-        ("relationships", "RelationshipMeta", relationship),
-        ("clauses", "ClauseMeta", clause),
-        ("extensions", "ExtensionMeta", extension),
-    ];
-    let write_group = |output: &mut String,
-                       (key, kind, map): (&str, &str, fn(&Json) -> Literal)| {
+    let write_group = |output: &mut String, key: &str, kind: &str, map: fn(&Json) -> Literal| {
         let entries = keys(ty.declaration, key);
         if !entries.is_empty() {
             let name = format!("{}_{}", ty.constant_name, key.to_ascii_uppercase());
@@ -431,7 +425,7 @@ fn write_type_constants(output: &mut String, ty: &TypeMetadata<'_>, names: &BTre
             output.push('\n');
         }
     };
-    write_group(output, groups[0]);
+    write_group(output, "relationships", "RelationshipMeta", relationship);
 
     let operations = keys(ty.declaration, "operations");
     let mut operation_entries = Vec::new();
@@ -455,9 +449,8 @@ fn write_type_constants(output: &mut String, ty: &TypeMetadata<'_>, names: &BTre
         write_constant(output, &name, "OperationMeta", "", operation_entries);
         output.push('\n');
     }
-    for group in &groups[1..] {
-        write_group(output, *group);
-    }
+    write_group(output, "clauses", "ClauseMeta", clause);
+    write_group(output, "extensions", "ExtensionMeta", extension);
 }
 
 /// Renders the shared identity module for the admitted declarations and observations.

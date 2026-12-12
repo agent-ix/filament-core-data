@@ -1,12 +1,11 @@
 //! Declared construct members, identity metadata and non-record source forms.
 
-use super::{get, list, name_error, text, Context, Entry};
+use super::{get, list, name_error, text, Context, Entry, ProjectionResult};
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
 use crate::rust_serde::literals::{const_item, rust_string, width, Literal};
 use crate::rust_serde::model::Types;
 use crate::rust_serde::names::{derive, serde_rename, NameCase};
 use crate::rust_serde::rows;
-use agent_ix_semantic_ir::diag::Located;
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::{Member, Presence};
 use ix_trace_rs::implements;
@@ -314,7 +313,7 @@ pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
     output
 }
 
-pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Result<Vec<String>, Located> {
+pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResult<Vec<String>> {
     let node = entry.node;
     let Some(name) = state_type_name(types, entry) else {
         return Ok(Vec::new());
@@ -410,7 +409,7 @@ pub(super) fn namespace(entry: &Entry<'_>, items: &[String]) -> String {
     lines.join("\n")
 }
 
-fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> Result<String, Located> {
+fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> ProjectionResult<String> {
     let identity = text(node, "identity");
     let element = context.reference(
         text(node, "typeRef"),
@@ -439,7 +438,7 @@ pub(super) fn interface(
     context: &Context<'_>,
     entry: &Entry<'_>,
     items: &[String],
-) -> Result<String, Located> {
+) -> ProjectionResult<String> {
     let mut output = header(entry, items);
     let node = entry.node;
     let trait_name = &entry.name;

@@ -1,12 +1,13 @@
 //! Maps fields from admitted IR into their checked Rust and Serde record form.
 
-use super::{defaults, docs, get, list, name_error, native_scalar, text, Context, Entry};
+use super::{
+    defaults, docs, get, list, name_error, native_scalar, text, Context, Entry, ProjectionResult,
+};
 use crate::rust_serde::names::{self, NameCase};
 use crate::rust_serde::rows::{self, FieldMapping, FieldRefusal};
 use crate::rust_serde::source::{
     render_construct_record, Constraint, ConstructRecord, Record, RecordField,
 };
-use agent_ix_semantic_ir::diag::Located;
 use agent_ix_semantic_ir::json::Json;
 
 struct Mapped<'a> {
@@ -53,7 +54,7 @@ fn map<'a>(
     owner: &Entry<'_>,
     field: &'a Json,
     index: usize,
-) -> Result<Mapped<'a>, Located> {
+) -> ProjectionResult<Mapped<'a>> {
     let identity = text(field, "identity");
     let wire = text(field, "name");
     let at = format!("{}/fields/{index}", owner.pointer());
@@ -131,10 +132,22 @@ fn map<'a>(
     };
     let constraints = context.constraints(field, at.clone(), all, subject_kind, scalar)?;
     let default = if text(field, "defaultKind") == "semantic" {
-        Some(defaults::render(context, field, &element, scalar, primitive, collection, nullable, optional).ok_or_else(|| {
-            let value = super::limit_fragment(&super::super::identity::metadata_json(get(field, "defaultValue")));
-            rust_error!("UNREPRESENTABLE_DEFAULT_VALUE", field, at,
-                    format!("the field {identity} declares the default {value}, which its mapped Rust type \x60{}\x60 does not admit", mapping.rust_type))
+        let axes = defaults::Axes {
+            collection,
+            nullable,
+            optional,
+        };
+        let rendered = defaults::render(context, field, &element, scalar, primitive, axes);
+        Some(rendered.ok_or_else(|| {
+            let json = super::super::identity::metadata_json(get(field, "defaultValue"));
+            let value = super::limit_fragment(&json);
+            let rust_type = &mapping.rust_type;
+            rust_error!(
+                "UNREPRESENTABLE_DEFAULT_VALUE",
+                field,
+                at,
+                format!("the field {identity} declares the default {value}, which its mapped Rust type \x60{rust_type}\x60 does not admit")
+            )
         })?)
     } else {
         None
@@ -162,7 +175,7 @@ pub(super) fn render(
     context: &Context<'_>,
     entry: &Entry<'_>,
     items: &[String],
-) -> Result<String, Located> {
+) -> ProjectionResult<String> {
     let fields: Vec<_> = context
         .types
         .fields(entry.node)
@@ -336,7 +349,7 @@ fn abstract_traits(
     context: &Context<'_>,
     owner: &Entry<'_>,
     fields: &[Mapped<'_>],
-) -> Result<Vec<String>, Located> {
+) -> ProjectionResult<Vec<String>> {
     let mut output = Vec::new();
     for parent in context.types.ancestors(owner.node) {
         if get(parent, "abstract").as_bool() != Some(true) {

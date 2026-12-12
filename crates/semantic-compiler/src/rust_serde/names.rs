@@ -224,7 +224,7 @@ pub fn collisions<'a>(entries: impl IntoIterator<Item = (&'a str, &'a str)>) -> 
             std::collections::btree_map::Entry::Occupied(slot) => {
                 collisions.push(Collision {
                     identifier,
-                    first: *slot.get(),
+                    first: slot.get(),
                     second: identity,
                 });
             }
