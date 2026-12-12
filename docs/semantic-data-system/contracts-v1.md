@@ -110,7 +110,7 @@ none of the three is refused (ADR-0009).
 The constraint `keyword` is a closed set (`min`, `max`, `exclusiveMin`,
 `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `nonEmpty`,
 `unique`, `format`) with typed operands per keyword and an applicability table
-over the resolved kind.
+over the resolved kind. `source.dialect` is `typespec` or `spec-bundle`.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
 through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle
