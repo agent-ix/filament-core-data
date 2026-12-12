@@ -15,6 +15,7 @@ const REQUEST: &str = include_str!("../../../fixtures/semantic/v1/positive/compi
 const PROFILE: &str = include_str!("../../../fixtures/semantic/v1/positive/profile.json");
 const SEED: u64 = 0x947f_0945_6482_13ca;
 const DOCUMENTS: usize = 256;
+const LOCALE_REPORT: &str = "derived identifiers: ";
 
 const AXES: [(&str, bool, bool, bool, &str); 8] = [
     ("one", false, false, false, "crate::Text"),
@@ -60,6 +61,51 @@ fn samples() -> impl Iterator<Item = u64> {
         )
     })
     .take(DOCUMENTS)
+}
+
+#[trace("FR-062-AC-13")]
+#[test]
+fn locale_does_not_change_seeded_identifier_derivation() {
+    let names = |locale| {
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "derive_seeded_names", "--ignored", "--nocapture"])
+            .env("LANG", locale)
+            .env_remove("LC_ALL")
+            .env_remove("LC_CTYPE")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{locale}: {output:?}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        stderr
+            .lines()
+            .find_map(|line| line.strip_prefix(LOCALE_REPORT))
+            .unwrap_or_else(|| panic!("{locale}: missing seeded identifier report"))
+            .to_owned()
+    };
+    assert_eq!(names("C"), names("tr_TR.UTF-8"), "seed {SEED:#x}");
+}
+
+#[test]
+#[ignore = "called with a chosen locale by locale_does_not_change_seeded_identifier_derivation"]
+fn derive_seeded_names() {
+    use rust_serde::names::{derive, NameCase};
+
+    let authored = ["Istanbul", "İzmir", "ışık", "IndexOfİtem"];
+    let mut names = Vec::new();
+    for sample in samples() {
+        let mut ir = document(sample);
+        ir["types"][0]["displayName"] =
+            format!("{}_{sample}", authored[sample as usize % 4]).into();
+        for definition in ir["types"].as_array().unwrap() {
+            let identity = definition["identity"].as_str().unwrap();
+            let name = definition["displayName"].as_str().unwrap();
+            for case in [NameCase::Pascal, NameCase::Snake, NameCase::Constant] {
+                names.push(derive(name, identity, case).unwrap());
+            }
+        }
+    }
+    assert!(names.len() >= 3 * DOCUMENTS);
+    eprintln!("{LOCALE_REPORT}{}", serde_json::to_string(&names).unwrap());
 }
 
 fn document(sample: u64) -> Value {
