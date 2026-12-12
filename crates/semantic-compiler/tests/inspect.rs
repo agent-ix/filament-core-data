@@ -67,6 +67,32 @@ fn cli(path: &Path) -> Command {
     command
 }
 
+#[trace("FR-052-AC-21")]
+#[test]
+fn retired_prototype_command_preserves_the_archived_spike() {
+    let archived =
+        include_str!("../../../spikes/typespec-feasibility/generated/custom/semantic-ir.json");
+    let prototype = parse(archived).unwrap();
+    assert_eq!(
+        prototype.get("schemaVersion").and_then(Json::as_str),
+        Some("1.0.0")
+    );
+    assert!(prototype
+        .get("types")
+        .and_then(Json::as_array)
+        .is_some_and(|types| !types.is_empty()));
+    let directory = tempfile::tempdir().unwrap();
+    let output = directory.path().join("prototype.json");
+    let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["emit-ir", "--out"])
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("unknown command: emit-ir"));
+    assert!(!output.exists());
+}
+
 #[trace("FR-052-AC-19")]
 #[test]
 fn native_inspect_uses_the_named_package_for_reference_admission() {

@@ -1,13 +1,9 @@
 #!/usr/bin/env node
 /**
- * The compiler command line (FR-041, FR-052).
+ * The compiler command line (FR-052).
  *
- * Five verbs. `emit-ir` is the promoted issue #4 prototype path and is
- * deliberately untouched: it is the route the frozen spike replay still takes,
- * and its bytes are a committed golden. `compile`, `inspect` and `diff` are the
- * contract path, and `generate` is the generation path issue #22 adds — the
- * four that came before it keep their flags, their exit codes and their output
- * unchanged (FR-071-CON-6).
+ * `compile`, `inspect`, and `diff` are the contract path. `generate` is the
+ * generation path.
  *
  * Two conventions run through all four. Every input is a flag or a file — the
  * CLI reads no environment variable to decide anything, so two hosts cannot
@@ -26,7 +22,6 @@ import {
 } from "./backends/seam.mjs";
 import { emitTypeScriptPackage } from "./backends/typescript-v1/emit.mjs";
 import { ContractRefusalError, diffSemanticContract } from "./compat/diff.mjs";
-import { compileSemanticIr } from "./compile.mjs";
 import {
 	DEFAULT_LIMITS,
 	hasBlocking,
@@ -35,12 +30,10 @@ import {
 import { createHost } from "./host.mjs";
 import { formatInspection, inspectIr, inspectionJson } from "./inspect.mjs";
 import { serializeIr } from "./ir/normalize.mjs";
-import { serializeSemanticIr } from "./ir.mjs";
 import { REPO_ROOT } from "./packages/graph.mjs";
 import { compilePackage } from "./pipeline.mjs";
 
 const USAGE = `Usage:
-  node src/compiler/cli.mjs emit-ir --entrypoint <path> [--generator <id>] [--base-dir <path>] --out <path>
   node src/compiler/cli.mjs compile --package <dir> [--package-path <dir>]... [--profile <name>]
                                     [--dialect <dialect>] [--entrypoint <relative path>]
                                     [--limits <file>]
@@ -55,11 +48,6 @@ const USAGE = `Usage:
 Exit codes: 0 success, 1 a blocking diagnostic or a breaking aggregate, 2 a usage error.`;
 
 const FLAGS = {
-	"emit-ir": {
-		single: ["entrypoint", "generator", "base-dir", "out"],
-		repeated: [],
-		boolean: [],
-	},
 	compile: {
 		single: [
 			"package",
@@ -166,22 +154,6 @@ function readJsonFile(path, flag) {
 	} catch (error) {
 		throw new UsageError(`--${flag} is not readable JSON: ${error.message}`);
 	}
-}
-
-async function emitIr(options) {
-	require_(options, "entrypoint", "out");
-	const baseDir = options["base-dir"]
-		? resolve(options["base-dir"])
-		: process.cwd();
-	const ir = await compileSemanticIr({
-		entrypoint: resolve(options.entrypoint),
-		generator: options.generator,
-		baseDir,
-	});
-	const out = resolve(options.out);
-	mkdirSync(dirname(out), { recursive: true });
-	writeFileSync(out, serializeSemanticIr(ir));
-	return 0;
 }
 
 async function compile(options) {
@@ -439,7 +411,7 @@ async function generate(options) {
 	return 0;
 }
 
-const COMMANDS = { "emit-ir": emitIr, compile, inspect, diff, generate };
+const COMMANDS = { compile, inspect, diff, generate };
 
 async function main(argv) {
 	const [command, ...rest] = argv;

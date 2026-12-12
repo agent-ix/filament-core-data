@@ -63,7 +63,7 @@ surface did not grow" is a checked fact rather than a review opinion.
 ### The command
 
 - The CLI SHALL accept `generate --ir <file> --target <target> --out-root <dir> [--profile <file>] [--manifest <file>] [--limits <file>]`.
-- The existing `emit-ir`, `compile`, `inspect`, and `diff` verbs SHALL keep their current flags and behavior unchanged, so no caller of the issue #19 command line is moved by this requirement.
+- The `compile`, `inspect`, and `diff` verbs SHALL keep their published flags and behavior under FR-052.
 - `generate` SHALL default `--target` to `typescript`.
 - If `--target` names a target the backend registry has registered as declared-unimplemented, then `generate` SHALL name that target and the issue the registry records as its owner, as the frontend seam does for an unimplemented dialect.
 - If `--target` names a value outside the closed target vocabulary, then `generate` SHALL reject the invocation as a usage error rather than as a document defect.
@@ -160,7 +160,7 @@ surface did not grow" is a checked fact rather than a review opinion.
 | FR-071-AC-10 | The four presence and nullability forms appear as four distinct declared property types in the type-level fixture, checked by assignability probes rather than by inspection. | Compile |
 | FR-071-AC-11 | The committed reachable-symbol record matches the walk's result for every declared entry module, adding an export to an entry's reachable set fails the check, and removing `"sideEffects": false` from the generated manifest makes the walk fail rather than report a set. | Analysis |
 | FR-071-AC-12 | `make generate-typescript-check` writes no byte inside the repository tree, asserted by an unchanged `git status --porcelain` after it runs. | Integration |
-| FR-071-AC-13 | `emit-ir` over the spike entrypoint still reproduces `spikes/typespec-feasibility/generated/custom/semantic-ir.json` byte for byte, and `compile`, `inspect`, and `diff` still satisfy their FR-052 acceptance criteria. | Integration |
+| FR-071-AC-13 | `compile`, `inspect`, and `diff` satisfy their FR-052 acceptance criteria. | Integration |
 | FR-071-AC-14 | `package.json` `exports`, `main`, `module`, `types`, and `files` are byte-unchanged from the base endpoint of this change's history-pinned range, and no dependency was added to either lockfile. | Analysis |
 | FR-071-AC-15 | During a fixture generation the command opens no network socket and starts no child program other than the pinned `@biomejs/biome` formatter, asserted by an instrumented spawn. | Integration |
 | FR-071-AC-16 | The `generate` verb reads no environment variable, asserted by a static scan of `src/compiler/cli.mjs` and every module under `src/compiler/backends/typescript-v1/` for `process.env`. | Static |

@@ -31,8 +31,6 @@ than a path under `spikes/`.
 - `src/compiler/emitters/semantic-ir/index.mjs` and its `package.json` (name `@agent-ix/semantic-ir-emitter`): the `$onEmit` entry point for `tsp --emit`, delegating to `buildSemanticIr`
 - `src/compiler/index.mjs`: the narrow build interface re-exporting exactly `buildSemanticIr`, `compileSemanticIr`, `emitTypeScript`, `emitRust`, `normalizeJsonSchemaForPython`, and `SEMANTIC_IR_SCHEMA_VERSION`
 - `src/compiler/index.d.mts`: the TypeScript declarations for that interface
-- `src/compiler/cli.mjs`, invoked as `node src/compiler/cli.mjs emit-ir --entrypoint <path> --generator <id> --out <path>`
-- A `make compiler-emit-ir` target wrapping that CLI
 
 ## Behavior
 
@@ -45,9 +43,7 @@ than a path under `spikes/`.
 - If a type has no source location, then the compiler SHALL record its locus as the string `synthetic`.
 - Where the caller supplies no `baseDir`, the compiler SHALL use `process.cwd()`.
 - If the caller supplies an entrypoint that fails to compile, then `compileSemanticIr` SHALL reject with the TypeSpec diagnostics.
-- If the caller supplies an entrypoint that fails to compile, then the compiler CLI SHALL write no output file.
 - The `$onEmit` entry point SHALL read its `generator` identity from `context.options.generator`, which `tsp` supplies as `--option "@agent-ix/semantic-ir-emitter.generator=<id>"` when the emitter is loaded by absolute path.
-- The compiler CLI SHALL serialise the IR as `JSON.stringify(ir, null, 2)` followed by a single `\n`, which is the serialisation every byte-identity criterion in this bundle compares.
 - The narrow interface SHALL export no symbol beyond the six named in Outputs.
 - No module outside `src/compiler/` SHALL import a module under `spikes/`.
 - No module under `src/compiler/` SHALL import a module under `spikes/`.
@@ -70,8 +66,7 @@ than a path under `spikes/`.
 |---|---|---|
 | FR-041-AC-1 | `src/compiler/index.mjs` exports exactly the six named symbols; a test asserting the export set fails when a seventh is added. | Test |
 | FR-041-AC-2 | `buildSemanticIr` over the spike's `main.tsp` program, given the spike generator identity and the repository root as `baseDir`, serialises under the declared serialisation to bytes equal to the committed `spikes/typespec-feasibility/generated/custom/semantic-ir.json`. | Test |
-| FR-041-AC-3 | `compileSemanticIr` over `spikes/typespec-feasibility/fixtures/invalid/main.tsp` rejects with a diagnostic naming that source locus, and the `--out` path named on the call does not exist afterwards. | Test |
-| FR-041-AC-4 | Running the CLI twice over the same entrypoint yields byte-identical output files. | Test |
+| FR-041-AC-3 | `compileSemanticIr` over `spikes/typespec-feasibility/fixtures/invalid/main.tsp` rejects with a diagnostic naming that source locus. | Test |
 | FR-041-AC-5 | `tsp compile <entrypoint> --emit <absolute path to src/compiler/emitters/semantic-ir> --option "@agent-ix/semantic-ir-emitter.generator=<id>"` produces the same IR document as `compileSemanticIr` over the same entrypoint with the same `<id>`. | Test |
 | FR-041-AC-6 | No file outside `src/compiler/` imports a module under `spikes/`, and no file under `src/compiler/` imports one either. | Analysis |
 | FR-041-AC-7 | The emitted IR carries `schemaVersion` `1.0.0`, the `{schemaVersion, generator, types}` envelope, and the caller's generator identity. | Test |
@@ -81,6 +76,10 @@ than a path under `spikes/`.
 | FR-041-AC-11 | Sorting the same type ids under `Intl.Collator` for two different locales and under the implemented code-point comparison yields the implemented order in every case. | Test |
 | FR-041-AC-12 | `make lint` formats and typechecks `src/compiler/`; a deliberate mismatch between `index.d.mts` and `index.mjs` fails `tsc --noEmit`. | Test |
 | FR-041-AC-13 | Every package manifest under `src/compiler/**` in the working tree — including `src/compiler/emitters/semantic-ir/package.json` — and every package manifest the branch adds declares `"license": "AGPL-3.0-or-later"`, and `package.json` gains no dependency entry. | Analysis |
+
+## PLAT-17 command retirement
+
+Peter retired the `emit-ir` command and `compiler-emit-ir` Make target. FR-041-AC-4 records the former command check and is retired. The committed feasibility spike IR and evidence remain the historical 1.0 record.
 
 ## Dependencies
 

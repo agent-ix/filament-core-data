@@ -49,7 +49,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const compilerRoot = resolve(root, "src/compiler");
 const spike = resolve(root, "spikes/typespec-feasibility");
 const emitterDir = resolve(compilerRoot, "emitters/semantic-ir");
-const cli = resolve(compilerRoot, "cli.mjs");
 
 type Json = Record<string, unknown>;
 
@@ -164,70 +163,26 @@ describe("promoted semantic-IR emitter (FR-041)", () => {
 		}
 	});
 
-	/** Traces: TC-333, TC-335, TC-383; FR-041-AC-2, FR-041-AC-4, NFR-017-AC-1. */
-	it("reproduces the committed semantic IR and repeats byte-identically", () => {
-		const output = temp("ir");
-		try {
-			const first = resolve(output, "a.json");
-			const second = resolve(output, "b.json");
-			for (const out of [first, second]) {
-				execFileSync(
-					"node",
-					[
-						cli,
-						"emit-ir",
-						"--entrypoint",
-						resolve(spike, "main.tsp"),
-						"--generator",
-						"@agent-ix/typespec-semantic-ir-emitter-spike@0.0.0",
-						"--base-dir",
-						root,
-						"--out",
-						out,
-					],
-					{ cwd: root },
-				);
-			}
-			const golden = read(resolve(spike, "generated/custom/semantic-ir.json"));
-			expect(read(first)).toBe(golden);
-			expect(read(second)).toBe(read(first));
-		} finally {
-			rmSync(output, { recursive: true, force: true });
-		}
+	/** Traces: TC-333; FR-041-AC-2. */
+	it("preserves the committed prototype semantic IR", async () => {
+		const ir = await compileSemanticIr({
+			entrypoint: resolve(spike, "main.tsp"),
+			generator: "@agent-ix/typespec-semantic-ir-emitter-spike@0.0.0",
+			baseDir: root,
+		});
+		const golden = read(resolve(spike, "generated/custom/semantic-ir.json"));
+		expect(`${JSON.stringify(ir, null, 2)}\n`).toBe(golden);
 	});
 
 	/** Traces: TC-334; FR-041-AC-3. */
-	it("rejects an unresolved reference with its locus and writes nothing", async () => {
-		const output = temp("bad");
-		const out = resolve(output, "ir.json");
-		try {
-			await expect(
-				compileSemanticIr({
-					entrypoint: resolve(spike, "fixtures/invalid/main.tsp"),
-					generator: "test",
-					baseDir: root,
-				}),
-			).rejects.toThrow(/invalid\/main\.tsp/);
-			// The CLI owns --out, so it is the route that could leave a partial
-			// file behind.
-			expect(() =>
-				execFileSync(
-					"node",
-					[
-						cli,
-						"emit-ir",
-						"--entrypoint",
-						resolve(spike, "fixtures/invalid/main.tsp"),
-						"--out",
-						out,
-					],
-					{ cwd: root, stdio: "pipe" },
-				),
-			).toThrow();
-			expect(existsSync(out)).toBe(false);
-		} finally {
-			rmSync(output, { recursive: true, force: true });
-		}
+	it("locates an unresolved prototype reference", async () => {
+		await expect(
+			compileSemanticIr({
+				entrypoint: resolve(spike, "fixtures/invalid/main.tsp"),
+				generator: "test",
+				baseDir: root,
+			}),
+		).rejects.toThrow(/invalid\/main\.tsp/);
 	});
 
 	/** Traces: TC-336; FR-041-AC-5. */
@@ -323,29 +278,6 @@ describe("promoted semantic-IR emitter (FR-041)", () => {
 			baseDir: root,
 		});
 		expect(programmatic.generator).toBe(expected);
-		const output = temp("default");
-		try {
-			const out = resolve(output, "ir.json");
-			execFileSync(
-				"node",
-				[
-					cli,
-					"emit-ir",
-					"--entrypoint",
-					resolve(spike, "main.tsp"),
-					"--base-dir",
-					root,
-					"--out",
-					out,
-				],
-				{ cwd: root },
-			);
-			const emitted = JSON.parse(read(out)) as { generator?: string };
-			expect(Object.keys(emitted)).toContain("generator");
-			expect(emitted.generator).toBe(expected);
-		} finally {
-			rmSync(output, { recursive: true, force: true });
-		}
 	});
 
 	/** Traces: TC-340; FR-041-AC-9. */

@@ -149,21 +149,6 @@ conformance-audit:
 	node conformance/tools/audit.mjs
 
 # -----------------------------------------------------------------------------
-# Promoted prototype compiler (issue #27)
-# -----------------------------------------------------------------------------
-# The narrow build interface lives in src/compiler/. It is repo-internal for
-# issue #27: package.json `exports` gains no `./compiler` entry and @typespec/*
-# stay devDependencies until issue #11 publishes.
-
-ENTRYPOINT ?= spikes/typespec-feasibility/main.tsp
-OUT ?= dist/semantic-ir.json
-GENERATOR ?=
-
-.PHONY: compiler-emit-ir
-compiler-emit-ir:
-	node src/compiler/cli.mjs emit-ir --entrypoint $(ENTRYPOINT) $(if $(GENERATOR),--generator $(GENERATOR),) --out $(OUT)
-
-# -----------------------------------------------------------------------------
 # TypeScript generation backend (issue #22)
 # -----------------------------------------------------------------------------
 # `generate` reads one IR document and writes a generated package to a
@@ -489,6 +474,7 @@ EXTRACTION_GOLDEN_STAGING := $(CARGO_TARGET_DIR)/extraction-frontend-goldens
 EXTRACTION_CHECK_SCRATCH := $(CARGO_TARGET_DIR)/extraction-frontend-check
 EXTRACTION_RUN := cargo run --locked -p $(EXTRACTION_CRATE) --features cli --bin extraction-frontend --
 MODULES ?= $(EXTRACTION_FIXTURES)/modules/fixture-domain $(EXTRACTION_FIXTURES)/modules/fixture-edges
+OUT ?= dist/semantic-ir.json
 
 .PHONY: extraction-frontend-lift
 extraction-frontend-lift: rust-toolchain-check

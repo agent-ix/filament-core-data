@@ -5480,29 +5480,6 @@ describe("compatibility (FR-051)", () => {
 // ---------------------------------------------------------------------------
 
 describe("pipeline, commands, and the narrow interface (FR-052)", () => {
-	const spike = resolve(root, "spikes/typespec-feasibility");
-
-	/** Traces: TC-547; FR-052-AC-1. */
-	it("reproduces the committed issue #4 golden through emit-ir", () => {
-		const out = resolve(temp("emit"), "semantic-ir.json");
-		try {
-			runCli([
-				"emit-ir",
-				"--entrypoint",
-				resolve(spike, "main.tsp"),
-				"--generator",
-				"@agent-ix/typespec-semantic-ir-emitter-spike@0.0.0",
-				"--out",
-				out,
-			]);
-			expect(read(out)).toBe(
-				read(resolve(spike, "generated/custom/semantic-ir.json")),
-			);
-		} finally {
-			rmSync(dirname(out), { recursive: true, force: true });
-		}
-	}, 120000);
-
 	/** Traces: TC-548, TC-567; FR-052-AC-2, NFR-019-AC-1. */
 	it("compiles to a valid document, twice byte-identically", () => {
 		const directory = temp("compile");

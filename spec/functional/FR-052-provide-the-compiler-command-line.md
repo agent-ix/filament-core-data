@@ -57,7 +57,7 @@ code by the same three verbs.
 
 ### The commands
 
-- The existing `emit-ir` command SHALL keep its current flags and behavior unchanged, so the FR-041 prototype path stays reachable.
+- The compiler SHALL reject the retired `emit-ir` command with a usage error and preserve the committed spike evidence.
 - `compile` SHALL write the IR to `--out` only when no diagnostic is blocking.
 - `compile` SHALL write each output by creating a sibling temporary file `<path>.tmp` in the same directory and renaming it over the target, so a failed write cannot leave a half-written document; those temporary paths are the only paths the compiler creates beyond the ones the caller named.
 - If a compile produces a blocking diagnostic, then `compile` SHALL leave a pre-existing `--out` file byte-unchanged and SHALL create no file at that path where none existed.
@@ -91,7 +91,6 @@ code by the same three verbs.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-052-AC-1 | `emit-ir` over the spike entrypoint reproduces the committed golden `spikes/typespec-feasibility/generated/custom/semantic-ir.json` byte for byte. | Snapshot |
 | FR-052-AC-2 | `compile` over the fixture package writes a valid `2.0.0` document and exits `0`; running it twice produces identical IR and diagnostic bytes. | Integration |
 | FR-052-AC-3 | `compile` over a fixture with a blocking defect exits `1`, leaves a fresh `--out` absent, leaves a pre-existing `--out` byte-unchanged, and writes the sorted diagnostics to `--diagnostics`. | Integration |
 | FR-052-AC-6 | A manifest with two profiles and no `--profile` yields `AMBIGUOUS_PROFILE` and exit `1`. | Unit |
@@ -109,10 +108,13 @@ code by the same three verbs.
 | FR-052-AC-18 | Native `compile --dialect spec-bundle` forwards ordered repeated `--module` flags and preserves the FR-099 output and exit behavior. A missing module or a flag inapplicable to that route is a usage error. | Test |
 | FR-052-AC-19 | Native `inspect --package` supplies the resolved graph's exports to admission. A valid package with no imports makes a foreign relationship fail instead of suppressing the check. A refused package reports its path and exits 1. | Test |
 | FR-052-AC-20 | Native TypeSpec `compile` admits the checked records-and-scalars package and writes identical normalized IR bytes on repeated runs. An authored empty identity slug reports `UNSLUGGABLE_NAME` at its source span and leaves the output unchanged. | Test |
+| FR-052-AC-21 | Invoking native `emit-ir` exits 2 and writes no output. The committed `spikes/typespec-feasibility/generated/custom/semantic-ir.json` remains readable as the frozen 1.0 prototype artifact. | Test |
 
 ## PLAT-1205 retirement
 
 `FR-052-AC-4` and `FR-052-AC-5` are retired with `--lock`, `--write-lock`, and digest-keyed lock verification. A package graph is resolved and canonicalized in memory; Cargo.lock remains the repository dependency lock.
+
+`FR-052-AC-1` is retired with the feasibility prototype command under PLAT-17.
 
 ## Dependencies
 
