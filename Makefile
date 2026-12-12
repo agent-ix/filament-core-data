@@ -272,7 +272,7 @@ rust-goldens:
 	rm -rf $(GOLDENS) $(RUST_GOLDEN_SCRATCH)
 	mkdir -p $(GOLDENS) $(RUST_GOLDEN_SCRATCH)
 	node src/compiler/backends/rust-serde/cli.mjs generate --out $(RUST_GOLDEN_SCRATCH)
-	for crate in $(RUST_GOLDEN_SCRATCH)/*/; do cp -r "$$crate" $(GOLDENS)/; done
+	for crate in $(RUST_GOLDEN_SCRATCH)/*/; do cp -r "$${crate%/}" $(GOLDENS)/; done
 
 .PHONY: rust-check
 rust-check: rust-toolchain-check
