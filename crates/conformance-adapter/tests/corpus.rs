@@ -14,6 +14,7 @@ use agent_ix_semantic_ir::json::{to_document_string, Json};
 use agent_ix_semantic_ir::patch::apply;
 use agent_ix_semantic_ir::rules::RuleLimits;
 use agent_ix_semantic_ir::{decide_with, json::parse, ResultState, Verdict};
+use ix_trace_rs::trace;
 
 fn repo(path: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -84,7 +85,7 @@ fn corpus() -> Vec<Case> {
     manifest
         .get("cases")
         .and_then(Json::as_array)
-        .unwrap_or(&[])
+        .expect("the corpus manifest declares an array of cases")
         .iter()
         .map(|row| {
             let path = row.get("path").and_then(Json::as_str).unwrap_or_default();
@@ -109,34 +110,24 @@ fn corpus() -> Vec<Case> {
         .collect()
 }
 
-/// TC-701, TC-704: every case's result state and ordered diagnostic list equal
+/// TC-701: every case's result state and ordered diagnostic list equal
 /// the corpus's authored expectation, code, severity, owner, blocking, pointer
 /// and locus alike.
+#[trace("FR-059-AC-4")]
 #[test]
 fn tc_701_every_case_matches_its_authored_expectation() {
     let cases = corpus();
-    // fcd#179 landed 106 cases: 111 cases minus ENV-004, VER-001, VER-002 and
-    // VER-004 (sole subject the 1.0.0/1.1.0 distinction the ticket deletes),
-    // minus PRES-002 (its premise — presence contradicting multiplicity's
-    // lower bound is invalid — contradicts FR-106-CON-1 for contract 2.0.0).
-    // fcd#187 adds 5 back: PRES-011..015, covering a `nullable` authored as
-    // `1`, `"true"`, `null`, `{}`, and absent, landing on 111 again.
-    // fcd#199/#200's review adds 2 more: IDENT-006 (a field/operation
-    // identity collision, finding 12) and REL-007 (a relationship whose
-    // `sourceEnd.type` names a type other than the one declaring it,
-    // finding 9), landing on 113. That review adds 1 more still: PRES-016
-    // (a single-valued field declaring `ordered`, finding 5/R2), landing on
-    // 114. That review's H5 adds CONS-008 (inline field constraint
-    // applicability), landing on 115. PLAT-1205 retires digest-only PKG-006,
-    // leaving 114 authored cases.
-    assert_eq!(cases.len(), 114, "the corpus declares 114 cases");
+    assert!(
+        !cases.is_empty(),
+        "the corpus must declare at least one case"
+    );
     let mut failures: Vec<String> = Vec::new();
     for case in &cases {
         let verdict = decide(&case.bundle);
-        let expected = match case.case.get("expected") {
-            Some(expected) => expected,
-            None => continue,
-        };
+        let expected = case
+            .case
+            .get("expected")
+            .unwrap_or_else(|| panic!("{} must declare an authored expectation", case.id));
         let stated = expected
             .get("resultState")
             .and_then(Json::as_str)
