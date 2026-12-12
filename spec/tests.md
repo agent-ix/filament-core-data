@@ -1327,7 +1327,7 @@ active test cases for those criteria.
 | TC-1813 | A `min` constraint inline on a field's own `constraints` array, naming a `String`-valued field as `appliesTo`, is refused `CONSTRAINT_NOT_APPLICABLE` by the Rust reader, the same as a type-level constraint | Unit | P1 | FR-093-AC-6, FR-093-CON-4 |
 | TC-1814 | The same inline field constraint is refused `CONSTRAINT_NOT_APPLICABLE` by the Python reader | Unit | P1 | FR-093-AC-6, FR-093-CON-4 |
 | TC-1815 | The same inline field constraint is refused `CONSTRAINT_NOT_APPLICABLE` by the v1-1 TS reader | Unit | P1 | FR-093-AC-6, FR-093-CON-4 |
-| TC-1816 | The TypeSpec frontend's edge vocabulary loads every verb of `src/compiler/ir/edge-vocabulary.json`, including a verb with no declared `inverse` and the absence of an undeclared verb | Unit | P1 | FR-094-AC-14 |
+| TC-1816 | The TypeSpec decorator library declares valid edge categories and inverse roles, including an entry with no inverse and the absence of an undeclared verb | Unit | P1 | FR-094-AC-14 |
 | TC-1817 | A relationship's `targetEnd.role` and `composite` derive from the loaded edge vocabulary's `inverse` for the verb, not from a decorator argument | Unit | P1 | FR-094-AC-14, FR-094-CON-2 |
 | TC-1818 | A `@relationship` verb the loaded edge vocabulary does not declare is refused `UNKNOWN_EDGE_VERB` | Unit | P1 | FR-094-AC-4 |
 | TC-1820 | The reader reads, clones, compares, writes, formats and drops a million levels and refuses at a configured limit with a typed error | Unit | P1 | FR-059-AC-17, FR-059-AC-18 |
