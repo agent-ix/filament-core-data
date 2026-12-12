@@ -15,6 +15,9 @@ pub mod package_version;
 pub mod sysml;
 pub mod targets;
 
+#[cfg(test)]
+mod typescript;
+
 pub use agent_ix_semantic_ir::{ImportedExports, Suppression};
 
 use agent_ix_semantic_ir::diag::{child, index, locus_for, owner_for, Located, Severity};
