@@ -1,6 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -1316,7 +1323,7 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 	});
 
 	/** Traces: TC-1842; FR-146-AC-1. */
-	it("TC-1842: a bare Rational field, parameter and result resolve as the string row (FR-146-AC-1)", () => {
+	it("TC-1842: the TypeScript and Python readers resolve bare Rational as the string row (FR-146-AC-1)", () => {
 		const org = {
 			generated: {
 				generatorIdentity: "ix://a/g",
@@ -1367,21 +1374,49 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 				},
 			],
 		});
-		const codes = (document: object) =>
-			readSemanticIr(document as never).map((d: { code: string }) => d.code);
-		// A field, a parameter and a result: no diagnostic.
-		expect(codes(documentOf())).toEqual([]);
-		expect(
-			codes(documentOf({}, [constraint("min", { value: "1/2" })])),
-		).toEqual(["agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE"]);
-		expect(
-			codes(documentOf({}, [constraint("minLength", { value: 1 })])),
-		).toEqual([]);
-		// FR-144: a decimal member on a non-decimal scalar is refused at the
-		// field, as the Rust and Node readers refuse it.
-		expect(codes(documentOf({ decimal: { precision: 4, scale: 2 } }))).toEqual([
-			"agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
-		]);
+		const cases = [
+			["field, parameter and result", documentOf(), []],
+			[
+				"min bound",
+				documentOf({}, [constraint("min", { value: "1/2" })]),
+				["agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE"],
+			],
+			[
+				"minLength bound",
+				documentOf({}, [constraint("minLength", { value: 1 })]),
+				[],
+			],
+			[
+				"decimal policy",
+				documentOf({ decimal: { precision: 4, scale: 2 } }),
+				["agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT"],
+			],
+		] as const;
+		const scratch = mkdtempSync(resolve(tmpdir(), "fcd-rational-reader-"));
+		const path = resolve(scratch, "document.json");
+		try {
+			for (const [label, document, expected] of cases) {
+				const typescript = readSemanticIr(document as never);
+				expect(
+					typescript.map((diagnostic) => diagnostic.code),
+					label,
+				).toEqual(expected);
+				writeFileSync(path, JSON.stringify(document));
+				const python = JSON.parse(
+					execFileSync(
+						resolve(root, ".venv/bin/python"),
+						["tests/semantic_ir_reader.py", "--read", path],
+						{ cwd: root, encoding: "utf8" },
+					),
+				) as { diagnostics: { code: string }[] };
+				expect(
+					python.diagnostics.map((diagnostic) => diagnostic.code),
+					`Python: ${label}`,
+				).toEqual(expected);
+			}
+		} finally {
+			rmSync(scratch, { recursive: true, force: true });
+		}
 	});
 
 	/** Traces: TC-1815; FR-093-AC-6, FR-093-CON-4. */
