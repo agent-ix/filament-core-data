@@ -438,7 +438,7 @@ active test cases for those criteria.
 | TC-434 | Every row of the built-in scalar mapping yields the stated IR `scalar` | Unit | P0 | FR-046-AC-3 |
 | TC-435 | A record named `AuditEvent` with no `@role` has `roles: []`, and a record named `Thing` with `@role("agent-ix:event")` has `roles: | Unit | P0 | FR-046-AC-4 |
 | TC-436 | A property typed `Text \| null` is `nullable: true` and a property typed `NullableText` (a declared alias of `Text`) is `nullable: false` | Unit | P0 | FR-046-AC-5 |
-| TC-437 | The four multiplicity derivations (collection/single × optional/required) and the `@multiplicity` override produce the stated bounds. Required `0..*` and optional `1..*` fields retain both axes with explicit `@presence` or with syntactic optionality. | Unit | P0 | FR-046-AC-6 |
+| TC-437 | TypeSpec required `0..*` and optional `1..*` fields retain their presence and bounds when presence comes from explicit `@presence` or syntactic optionality. | Unit | P0 | FR-046-AC-6 |
 | TC-438 | `@collection` on a single-valued property clamps `ordered`/`unique` to `false` rather than refusing; `@multiplicity(2, 1)` raises `INVALID_MULTIPLICITY` | Unit | P0 | FR-046-AC-7 |
 | TC-439 | `@unit("s")` on a field resolving through an alias to a scalar is emitted | Unit | P0 | FR-046-AC-8 |
 | TC-440 | A property with a TypeSpec default emits `defaultKind: "semantic"` and that `defaultValue`; `@defaultKind("migration")` overrides the kind | Unit | P0 | FR-046-AC-9 |
@@ -1462,7 +1462,7 @@ active test cases for those criteria.
 | TC-341, TC-386 | `baseDir` | repository root / another directory | same entrypoint | Loci are relative to the declared base, never to an ambient cwd |
 | TC-357 | field state | required / optional / nullable | Rust and TypeScript backends | Optional and nullable reach `Option<…>`; TypeScript uses `?` |
 | TC-372, TC-374 | committed Rust lockfile | present / absent | `--check` mode or generate mode | Present lockfile is seeded; absent lockfile fails `--check` and generates once otherwise |
-| TC-437, TC-598 | field state | collection / single-valued × optional / required | nullable true/false, default none/semantic/migration | Multiplicity fixes presence; nullability and default kind stay independent |
+| TC-437, TC-598 | field state | collection / single-valued × optional / required | nullable true/false, default none/semantic/migration | TypeSpec derives presence from explicit `@presence` or syntactic optionality. Authored multiplicity, nullability, and default kind are independent of presence. |
 | TC-438, TC-599 | collection flags | `ordered` / `unique` | collection vs single-valued property | Both flags are required on every multiplicity; a producer clamps them to `false` on a single-valued property, and passes through a declared value on an actual collection |
 | TC-433, TC-600 | structural kind | scalar / alias / record / sequence / map / enum / union / reference | constraint keyword applicability | Every kind lowers once by first-match precedence; an inapplicable keyword is refused, not coerced |
 | TC-400, TC-601 | frontend dialect | `typespec` implemented / `spec-bundle` unimplemented | shared fixture harness | Implemented dialects are compared; the unimplemented one is named, not guessed |
