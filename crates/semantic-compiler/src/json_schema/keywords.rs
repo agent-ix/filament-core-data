@@ -52,6 +52,8 @@ pub(super) fn scalar(name: &str) -> Option<Object> {
             ("type", string("string")),
             ("pattern", string(r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?$")),
         ]),
+        // The frozen generator emits the encoding annotation. FR-100's
+        // canonical Base64 and decoded-octet constraints are a separate delta.
         "bytes" => Object::new([
             ("type", string("string")),
             ("contentEncoding", string("base64")),

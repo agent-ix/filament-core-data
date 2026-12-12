@@ -67,6 +67,11 @@ fn existing_manifest_and_construct_fixture_projects_deterministically() {
         {
             let schema: Value = serde_json::from_str(&file.text).unwrap();
             assert!(file.text.ends_with("\n"));
+            assert!(
+                jsonschema::draft202012::meta::is_valid(&schema),
+                "{}",
+                file.path
+            );
             assert_eq!(entry["path"], file.path);
             assert_eq!(entry["identity"], file.semantic_identities[0]);
             assert_eq!(entry["$id"], schema["$id"]);
