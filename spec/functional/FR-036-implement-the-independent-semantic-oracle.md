@@ -30,7 +30,7 @@ from no implementation under test.
 - `conformance/oracle/oracle.mjs`: the verdict engine
 - `conformance/oracle/schema-layer.mjs`: the pinned JSON Schema 2020-12 layer
 - `conformance/oracle/index.mjs`: the stable import surface (FR-039)
-- `conformance/diagnostic-codes.json`: one row per diagnostic code with its rule, its deciding layer, and the contract clause that obliges it
+- `conformance/diagnostic-codes.json`: one row per diagnostic code with its severity, rule, deciding layer, and the contract clause that obliges it
 - A verdict object `{ contractVersion, resultState, diagnostics[], normalized }`
 
 ## Behavior
@@ -44,7 +44,7 @@ from no implementation under test.
 - The oracle SHALL emit no diagnostic for a package-context rule whose bundle member is absent, so that a document-only case is decided by the document rules alone.
 - The oracle SHALL reuse verbatim every diagnostic code that `fixtures/semantic/v1/negative/reader-cases.json` already froze.
 - The oracle SHALL mint a new diagnostic code only with a `conformance/diagnostic-codes.json` row naming the contract clause that obliges the rule.
-- The oracle SHALL emit every diagnostic as a `common.schema.json#/$defs/diagnostic` document, with `owner` set to the identity of the nearest owning declaration, `blocking` set to `true` for severity `error`, and `locus` taken verbatim from the addressed node's `origin.source` or, absent that, from its nearest ancestor's.
+- The oracle SHALL emit every diagnostic as a `common.schema.json#/$defs/diagnostic` document, with `owner` set to the identity of the nearest owning declaration. It SHALL use the registered severity and the published locus and blocking rules in [Semantic IR diagnostic severity and locus](../../docs/semantic-data-system/contracts-v1.md#semantic-ir-diagnostic-severity-and-locus).
 - The oracle SHALL return `resultState` `success` when it emits no diagnostic, `invalid` when it emits at least one diagnostic of severity `error`, and `lossy` when it emits at least one diagnostic and none of severity `error`, so that the three states are exhaustive and disjoint.
 - The oracle SHALL never return `unsupported`, `unavailable`, or `partial`, which are adapter states and not verdicts.
 - The oracle SHALL order diagnostics by `pointer` under a code-point comparison, then by `code`, then by `message`, then by the canonical form of the diagnostic, so that no two diagnostics tie.

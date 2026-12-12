@@ -534,6 +534,21 @@ severity, message, owner, source locus, causal chain, related loci, and blocking
 disposition. Unsupported features fail or use an explicitly approved lossy
 target. They never degrade to `any`, generic maps, or empty models.
 
+### Semantic IR diagnostic severity and locus
+
+The [conformance diagnostic code register](../../conformance/diagnostic-codes.json)
+defines the severity of every code it registers. A reader emits the registered
+severity for that code and sets `blocking` to `true` exactly when the severity
+is `error`. Each registered code currently has severity `error`.
+
+To locate a diagnostic, take the addressed node's `origin.source`, then the
+nearest ancestor's valid `origin.source`. If neither yields a locus, use the
+nearest enclosing clause's `sourceSpan`, including the addressed node when it
+is a clause. Each candidate must satisfy the full
+[`sourceLocus` schema](../../schema/semantic/v1/common.schema.json),
+including its relative path and position rules. Skip an invalid candidate.
+Copy the first valid candidate verbatim. Omit `locus` when none is valid.
+
 Rust exposes native structs, enums, newtypes, unions, Serde behavior, and
 framework-neutral validation. TypeScript pairs static types with runtime
 validation from the same normalized IR. Python uses qualified generation for Pydantic v2

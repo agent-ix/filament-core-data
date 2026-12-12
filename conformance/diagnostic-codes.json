@@ -1,8 +1,9 @@
 {
-	"$comment": "Every diagnostic code the oracle may emit, its deciding layer, and the contract clause that obliges the rule. A `frozen` code is reused verbatim from fixtures/semantic/v1/negative/reader-cases.json; a `minted` code is new to this corpus and carries its own citation.",
+	"$comment": "Registered semantic IR diagnostic codes and their normative severities, deciding layers, and contract clauses. A frozen code is reused verbatim from fixtures/semantic/v1/negative/reader-cases.json. A minted code carries its own citation.",
 	"codes": [
 		{
 			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "schema",
 			"sources": [
@@ -16,6 +17,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_DOCUMENT",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "schema",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -25,6 +27,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_MULTIPLICITY",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -37,6 +40,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -49,6 +53,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -61,6 +66,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -73,6 +79,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_VARIANT_PAYLOAD",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -85,6 +92,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_OCCURRENCE_DEFINITION",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -97,6 +105,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -106,6 +115,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -115,6 +125,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -127,6 +138,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -136,6 +148,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DUPLICATE_PARAM",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -148,6 +161,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -160,6 +174,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DANGLING_CLAUSE_REF",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -172,6 +187,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.MISSING_SOURCE_SPAN",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -184,6 +200,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -196,6 +213,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_OPERAND",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -208,6 +226,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -219,6 +238,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -230,6 +250,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -241,6 +262,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_PATTERN",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -253,6 +275,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -265,6 +288,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_RELATIONSHIP_SOURCE",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -277,6 +301,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.COMPOSITE_CYCLE",
+			"severity": "error",
 			"provenance": "frozen",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -289,6 +314,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_IMPORT",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -298,6 +324,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.PACKAGE_CYCLE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -307,6 +334,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNKNOWN_MAPPING_TARGET",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -316,6 +344,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNDECLARED_LOSS",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -325,6 +354,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -334,6 +364,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -343,6 +374,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.CONSTRUCT_TARGET_KIND",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -352,6 +384,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_OCCURRENCE_FIELD",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -361,6 +394,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INCOMPLETE_FEATURE_ORDER",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -370,6 +404,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.SUPERTYPE_CYCLE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -379,6 +414,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_FEATURE_REF",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -388,6 +424,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_REDEFINITION",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -397,6 +434,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_FRAME_PATH",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -406,6 +444,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.MULTIPLE_DOMAIN_MEMBERSHIP",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -415,6 +454,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -426,6 +466,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_QUANTITY_MEMBER",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -437,6 +478,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_UNIT_GRAPH",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -448,6 +490,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_DIMENSION_REF",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -459,6 +502,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_UNIT_REF",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": [
@@ -470,6 +514,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_TUPLE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -479,6 +524,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_TUPLE_POSITION",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -488,6 +534,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_POSITION_TYPE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -497,6 +544,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_OPTION_INNER",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -506,6 +554,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_OPTION_INNER",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -515,6 +564,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_OPTION_PRESENCE",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -524,6 +574,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.UNRESOLVED_MAP_KEY",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -533,6 +584,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_MAP_KEY",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
@@ -542,6 +594,7 @@
 		},
 		{
 			"code": "agent-ix.semantic-ir.INVALID_MAP_BOUND",
+			"severity": "error",
 			"provenance": "minted",
 			"decidedBy": "cross-field",
 			"sources": ["docs/semantic-data-system/contracts-v1.md"],
