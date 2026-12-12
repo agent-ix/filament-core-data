@@ -12,6 +12,7 @@ name = "semantic-compiler"
 path = "src/main.rs"
 
 [dependencies]
+agent-ix-extraction-frontend = { path = "../extraction-frontend" }
 agent-ix-semantic-ir = { path = "../semantic-ir" }
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
 

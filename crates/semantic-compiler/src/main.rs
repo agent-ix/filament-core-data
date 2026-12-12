@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use agent_ix_semantic_compiler::frontend::{run_spec_bundle, Dialect, LiftOutcome, LiftRequest};
 use agent_ix_semantic_compiler::{inspect::inspect_ir, read_ir, ImportedExports, MAX_IR_BYTES};
 use agent_ix_semantic_ir::json::JsonErrorKind;
 use ix_trace_rs::implements;
@@ -10,26 +11,37 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json]";
+const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]";
 
 struct InspectArgs {
     path: PathBuf,
     json: bool,
 }
 
+enum Command {
+    Inspect(InspectArgs),
+    Compile {
+        dialect: Dialect,
+        request: LiftRequest,
+    },
+}
+
 #[implements("FR-052-AC-11")]
-fn args(mut args: impl Iterator<Item = OsString>) -> Result<InspectArgs, String> {
+fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
     let command = args.next().unwrap_or_default();
-    if command != "inspect" {
-        return Err(format!("unknown command: {}", command.to_string_lossy()));
+    match command.to_str() {
+        Some("inspect") => inspect_args(args).map(Command::Inspect),
+        Some("compile") => compile_args(args),
+        _ => Err(format!("unknown command: {}", command.to_string_lossy())),
     }
+}
+
+fn inspect_args(mut args: impl Iterator<Item = OsString>) -> Result<InspectArgs, String> {
     let mut path = None;
     let mut json = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
-            Some("--ir") => {
-                path = Some(PathBuf::from(args.next().ok_or("missing value for --ir")?));
-            }
+            Some("--ir") => path = Some(value(&mut args, "--ir")?.into()),
             Some("--json") => json = true,
             _ => return Err(format!("unknown flag: {}", flag.to_string_lossy())),
         }
@@ -38,6 +50,53 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<InspectArgs, String>
         path: path.ok_or("--ir is required")?,
         json,
     })
+}
+
+#[implements("FR-052-AC-18")]
+fn compile_args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
+    let mut dialect = Dialect::default();
+    let mut bundle_root = None;
+    let mut out = None;
+    let mut diagnostics = None;
+    let mut module_roots = Vec::new();
+    while let Some(flag) = args.next() {
+        match flag.to_str() {
+            Some("--dialect") => {
+                dialect = value(&mut args, "--dialect")?
+                    .to_string_lossy()
+                    .parse::<Dialect>()
+                    .map_err(|error| error.to_string())?;
+            }
+            Some("--package") => bundle_root = Some(value(&mut args, "--package")?.into()),
+            Some("--out") => out = Some(value(&mut args, "--out")?.into()),
+            Some("--diagnostics") => diagnostics = Some(value(&mut args, "--diagnostics")?.into()),
+            Some("--module") => module_roots.push(value(&mut args, "--module")?.into()),
+            _ => return Err(format!("unknown flag: {}", flag.to_string_lossy())),
+        }
+    }
+    match dialect {
+        Dialect::SpecBundle if module_roots.is_empty() => {
+            return Err("--module is required".to_owned())
+        }
+        Dialect::TypeSpec if !module_roots.is_empty() => {
+            return Err("--module requires the spec-bundle dialect".to_owned())
+        }
+        _ => {}
+    }
+    Ok(Command::Compile {
+        dialect,
+        request: LiftRequest {
+            bundle_root: bundle_root.ok_or("--package is required")?,
+            module_roots,
+            out: out.ok_or("--out is required")?,
+            diagnostics,
+        },
+    })
+}
+
+fn value(args: &mut impl Iterator<Item = OsString>, flag: &str) -> Result<OsString, String> {
+    args.next()
+        .ok_or_else(|| format!("missing value for {flag}"))
 }
 
 fn read_file(path: &Path) -> io::Result<Vec<u8>> {
@@ -74,19 +133,41 @@ fn inspect(options: InspectArgs, output: &mut impl Write) -> Result<u8, (u8, Str
     ))
 }
 
+#[implements("FR-052-AC-18")]
+fn compile(dialect: Dialect, request: &LiftRequest) -> u8 {
+    let outcome = match dialect {
+        Dialect::TypeSpec => {
+            eprintln!("agent-ix.compiler.FRONTEND_NOT_IMPLEMENTED: the native typespec frontend is pending PLAT-17");
+            return 1;
+        }
+        Dialect::SpecBundle => run_spec_bundle(request),
+    };
+    for diagnostic in outcome.diagnostics() {
+        eprintln!("{diagnostic}");
+    }
+    match outcome {
+        LiftOutcome::Refused(_) => 2,
+        LiftOutcome::Blocked { .. } => 1,
+        LiftOutcome::Written { .. } => 0,
+    }
+}
+
 fn main() -> ExitCode {
-    let options = match args(env::args_os().skip(1)) {
-        Ok(options) => options,
+    let command = match args(env::args_os().skip(1)) {
+        Ok(command) => command,
         Err(message) => {
             eprintln!("{message}\n{USAGE}");
             return ExitCode::from(2);
         }
     };
-    match inspect(options, &mut io::stdout().lock()) {
-        Ok(status) => ExitCode::from(status),
-        Err((status, message)) => {
-            eprintln!("{message}");
-            ExitCode::from(status)
-        }
+    match command {
+        Command::Inspect(options) => match inspect(options, &mut io::stdout().lock()) {
+            Ok(status) => ExitCode::from(status),
+            Err((status, message)) => {
+                eprintln!("{message}");
+                ExitCode::from(status)
+            }
+        },
+        Command::Compile { dialect, request } => ExitCode::from(compile(dialect, &request)),
     }
 }

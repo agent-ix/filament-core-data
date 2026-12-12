@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod frontend;
 pub mod inspect;
 
 pub use agent_ix_semantic_ir::{ImportedExports, Suppression};
