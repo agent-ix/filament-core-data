@@ -258,6 +258,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-26 | `node src/compiler/cli.mjs generate --target typescript` over the lifted `config-version-table` IR — whose definitions carry the kernel-scalar extension more than once — exits zero with zero diagnostics and writes a non-empty file set. | Integration (TC-1356) |
 | FR-068-AC-27 | On a resource stop, both generation callers return zero files with state `unavailable` and the corresponding compiler limit code. A standalone or compatibility conformance case stopped by a limit or missing diagnostics reports unavailable and omits its normalized comparison data. | Test |
 | FR-068-AC-28 | Native TypeScript generation returns zero files for an unknown format, a duration ordering constraint, an abstract type used as a value, or a collision with a derived public identifier. Each target diagnostic carries its registered code, owning identity, and input locus when present. References may point at abstract types. | Test |
+| FR-068-AC-29 | The independent Rust TypeScript admission implementation validates the published input bundle schema before deciding the relationship rules. An inverted bound on either relationship end reports `INVALID_MULTIPLICITY` on that end's `upper` member with the relationship identity and locus. A structural violation prevents the relationship decision. | Test |
 
 ## Dependencies
 
