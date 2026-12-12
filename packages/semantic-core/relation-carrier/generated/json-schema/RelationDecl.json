@@ -1,0 +1,46 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.5.0/RelationDecl.json",
+	"type": "object",
+	"properties": {
+		"name": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/Identifier.json"
+		},
+		"verb": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/Identifier.json"
+		},
+		"category": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/EdgeCategory.json"
+		},
+		"composite": {
+			"type": "boolean"
+		},
+		"target": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/SemanticId.json"
+		},
+		"sourceMultiplicity": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/Multiplicity.json"
+		},
+		"multiplicity": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/Multiplicity.json",
+			"description": "The target-end bound."
+		},
+		"sourceSpan": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.5.0/RelationSourceSpan.json"
+		}
+	},
+	"required": [
+		"name",
+		"verb",
+		"category",
+		"target",
+		"sourceMultiplicity",
+		"multiplicity",
+		"sourceSpan"
+	],
+	"unevaluatedProperties": {
+		"not": {}
+	},
+	"description": "A located relationship declaration with a normalized bound at each end.",
+	"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/RelationDecl"
+}

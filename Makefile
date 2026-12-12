@@ -114,14 +114,17 @@ format-check:
 .PHONY: semantic-core-compile
 semantic-core-compile:
 	pnpm exec tsp compile packages/semantic-core --no-emit
+	pnpm exec tsp compile packages/semantic-core/relation-carrier --no-emit
 
 .PHONY: semantic-core-generate
 semantic-core-generate:
 	node packages/semantic-core/scripts/generate.mjs
+	node packages/semantic-core/scripts/generate.mjs --relation-carrier
 
 .PHONY: semantic-core-check
 semantic-core-check:
 	node packages/semantic-core/scripts/generate.mjs --check
+	node packages/semantic-core/scripts/generate.mjs --relation-carrier --check
 
 # -----------------------------------------------------------------------------
 # Conformance corpus and differential oracle (issue #20)

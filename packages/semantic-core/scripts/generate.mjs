@@ -25,9 +25,14 @@ import { fileURLToPath } from "node:url";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(packageRoot, "../..");
-const outputDir = resolve(packageRoot, "generated/json-schema");
+const relationCarrier = process.argv.includes("--relation-carrier");
+const sourceRoot = relationCarrier
+	? resolve(packageRoot, "relation-carrier")
+	: packageRoot;
+const outputDir = resolve(sourceRoot, "generated/json-schema");
+
 function packageBase() {
-	const source = readFileSync(resolve(packageRoot, "main.tsp"), "utf8");
+	const source = readFileSync(resolve(sourceRoot, "main.tsp"), "utf8");
 	const declared = source.match(/@jsonSchema\("([^"]+)"\)/)?.[1];
 	if (!declared) throw new Error("main.tsp declares no @jsonSchema base");
 	return declared;
@@ -80,13 +85,13 @@ function emit() {
 			resolve(repoRoot, "node_modules/.bin/tsp"),
 			[
 				"compile",
-				packageRoot,
+				sourceRoot,
 				"--option",
 				`@typespec/json-schema.emitter-output-dir=${scratch}`,
 			],
 			{ cwd: repoRoot, stdio: "pipe" },
 		);
-		const files = new Map(
+		let files = new Map(
 			readdirSync(scratch)
 				.filter((name) => name.endsWith(".json"))
 				.sort()
@@ -95,7 +100,25 @@ function emit() {
 					JSON.parse(readFileSync(join(scratch, name), "utf8")),
 				]),
 		);
-		normalize(files, base);
+		if (relationCarrier) {
+			// The carrier imports the current shared grammar. Publish only its
+			// own schemas and use each public id as its filename.
+			files = new Map(
+				[...files.values()]
+					.filter((schema) => schema.$id?.startsWith(base))
+					.map((schema) => [schema.$id.slice(base.length), schema]),
+			);
+			if (
+				!files.has("RelationDecl.json") ||
+				!files.has("RelationSourceSpan.json")
+			) {
+				throw new Error(
+					"The relationship carrier did not emit both declarations",
+				);
+			}
+		} else {
+			normalize(files, base);
+		}
 		annotateSemanticIdentity(files);
 		const rendered = new Map(
 			[...files].map(([name, schema]) => [
