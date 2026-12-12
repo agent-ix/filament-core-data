@@ -28,7 +28,7 @@ contract `2.0.0`, the only version.
 - Recursive references SHALL preserve identity without flattening the graph into duplicated anonymous structures.
 - Open and closed enums, unions, records, and extension points SHALL declare their unknown-value behavior.
 - Definitions and occurrences SHALL remain distinct.
-- A field SHALL carry an explicit multiplicity and an optional unit, with presence and nullability as derived views ([FR-027](./FR-027-declare-field-multiplicity-and-units.md)).
+- A field SHALL carry an explicit multiplicity and an optional unit ([FR-027](./FR-027-declare-field-multiplicity-and-units.md)). Presence and nullability SHALL remain independent of multiplicity ([FR-106](./FR-106-author-field-presence-independently.md)).
 - A type definition of any kind SHALL carry opaque clause nodes ([FR-028](./FR-028-represent-relationships-operations-and-clauses.md)).
 - A record type definition SHALL additionally carry first-class relationship and operation nodes ([FR-028](./FR-028-represent-relationships-operations-and-clauses.md)).
 - The IR schema SHALL close the constraint keyword vocabulary and type each keyword's operands ([FR-029](./FR-029-close-the-constraint-keyword-vocabulary.md)).
