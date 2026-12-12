@@ -3,7 +3,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const seed = JSON.parse(
@@ -127,13 +127,30 @@ try {
 			];
 	const check = spawnSync(python, args, {
 		cwd: root,
-		stdio: "inherit",
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "inherit"],
 		env: process.env,
 	});
 	if (check.error) throw check.error;
+	process.stdout.write(check.stdout);
 	if (check.status !== 0) {
 		process.exitCode = check.status ?? 1;
 	} else {
+		// The pinned checker reports each input in argument order.
+		const prefix = "FR-138-AC-3 pilot accepted ";
+		const accepted = check.stdout
+			.split(/\r?\n/)
+			.filter((line) => line.startsWith(prefix));
+		if (
+			accepted.length !== paths.length ||
+			paths.some(
+				(path, index) => accepted[index] !== `${prefix}${basename(path)}`,
+			)
+		) {
+			throw new Error(
+				"the pilot did not report acceptance for every emitted package",
+			);
+		}
 		for (const { name, paths } of projections) {
 			console.log(
 				`FR-138-AC-3 pilot accepted all ${paths.length} emitted package(s) from ${name}`,

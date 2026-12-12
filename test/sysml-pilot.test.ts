@@ -20,6 +20,26 @@ it("accepts emitted kernel and config domain SysML packages in the pinned pilot"
 	);
 }, 180_000);
 
+/** Trace: FR-138-AC-3. Exit status alone does not establish parser acceptance. */
+it("refuses a zero-exit checker with no package acceptance", () => {
+	const root = resolve(import.meta.dirname, "..");
+	const run = spawnSync(
+		process.execPath,
+		[resolve(root, "scripts/check-sysml-pilot.mjs")],
+		{
+			cwd: root,
+			encoding: "utf8",
+			env: { ...process.env, SYSML_PILOT_PYTHON: "true" },
+			timeout: 120_000,
+		},
+	);
+	expect(run.status).toBe(1);
+	expect(run.stderr).toContain(
+		"the pilot did not report acceptance for every emitted package",
+	);
+	expect(run.stdout).not.toContain("pilot accepted all");
+}, 120_000);
+
 /** Trace: FR-138-AC-3. The pilot says shell status ok even on parser errors. */
 it("rejects pilot parser errors reported on the stderr stream", () => {
 	const root = resolve(import.meta.dirname, "..");
