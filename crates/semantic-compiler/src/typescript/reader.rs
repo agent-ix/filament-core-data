@@ -16,6 +16,8 @@ use jsonschema::{error::ValidationErrorKind, ValidationError, Validator};
 
 use crate::{array, embedded_schema};
 
+mod local;
+
 const BUNDLE: &str = include_str!("../../../../conformance/schema/input-bundle.schema.json");
 const GRAPH: &str = include_str!("../../../../conformance/schema/package-graph.schema.json");
 const BACKEND: &str = "ix://agent-ix/filament-core-data/backend/typescript";
@@ -27,6 +29,7 @@ pub(super) struct Limits {
     pub(super) max_nodes: usize,
     pub(super) max_collection_items: usize,
     pub(super) max_diagnostics: usize,
+    pub(super) max_alias_depth: usize,
 }
 
 impl Default for Limits {
@@ -35,6 +38,7 @@ impl Default for Limits {
             max_nodes: 1_000_000,
             max_collection_items: 100_000,
             max_diagnostics: 1000,
+            max_alias_depth: 256,
         }
     }
 }
@@ -46,7 +50,7 @@ pub(super) enum ResourceStop {
 }
 
 #[derive(Debug)]
-pub(super) enum RelationshipAdmission {
+pub(super) enum MemberAdmission {
     Unavailable(ResourceStop),
     Checked {
         diagnostics: Vec<Located>,
@@ -56,10 +60,10 @@ pub(super) enum RelationshipAdmission {
 }
 
 #[implements("FR-068-AC-14", "FR-068-AC-29")]
-pub(super) fn check_relationships(
+pub(super) fn check_document_members(
     bundle: &Json,
     limits: &Limits,
-) -> Result<RelationshipAdmission, String> {
+) -> Result<MemberAdmission, String> {
     let Some(ir) = bundle
         .get("ir")
         .filter(|document| document.as_object().is_some())
@@ -75,13 +79,13 @@ pub(super) fn check_relationships(
         ));
     };
     if let Some(resource) = budget(ir, limits) {
-        return Ok(RelationshipAdmission::Unavailable(resource));
+        return Ok(MemberAdmission::Unavailable(resource));
     }
     let structural = schema(bundle)?;
     if !structural.is_empty() {
         return Ok(finish(structural, limits));
     }
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = local::checks(bundle, ir, limits);
     for (definition_at, definition) in array(ir, "types").iter().enumerate() {
         let relationships_at = child(&index("/ir/types", definition_at), "relationships");
         for (relationship_at, relationship) in array(definition, "relationships").iter().enumerate()
@@ -222,7 +226,18 @@ fn collapse(sites: BTreeSet<String>) -> Vec<String> {
 }
 
 fn finding(bundle: &Json, code: &'static str, pointer: String, message: &str) -> Located {
-    let nodes = chain(bundle, &pointer);
+    let context = pointer.clone();
+    finding_from(bundle, code, pointer, &context, message)
+}
+
+fn finding_from(
+    bundle: &Json,
+    code: &'static str,
+    pointer: String,
+    context: &str,
+    message: &str,
+) -> Located {
+    let nodes = chain(bundle, context);
     let owner = nodes
         .iter()
         .rev()
@@ -256,7 +271,7 @@ fn finding(bundle: &Json, code: &'static str, pointer: String, message: &str) ->
     }
 }
 
-fn finish(mut diagnostics: Vec<Located>, limits: &Limits) -> RelationshipAdmission {
+fn finish(mut diagnostics: Vec<Located>, limits: &Limits) -> MemberAdmission {
     diagnostics.sort_by(|left, right| {
         left.pointer
             .encode_utf16()
@@ -267,7 +282,7 @@ fn finish(mut diagnostics: Vec<Located>, limits: &Limits) -> RelationshipAdmissi
     let blocked = diagnostics.iter().any(|diagnostic| diagnostic.blocking);
     let omitted = diagnostics.len().saturating_sub(limits.max_diagnostics);
     diagnostics.truncate(limits.max_diagnostics);
-    RelationshipAdmission::Checked {
+    MemberAdmission::Checked {
         diagnostics,
         blocked,
         omitted,
@@ -279,7 +294,7 @@ mod tests {
     use agent_ix_semantic_ir::{json::parse, patch::apply};
     use ix_trace_rs::trace;
 
-    use super::{check_relationships, Limits, RelationshipAdmission, ResourceStop};
+    use super::{check_document_members, Limits, MemberAdmission, ResourceStop};
 
     const CORE: &str = include_str!("../../../../conformance/bases/core-2-0.json");
 
@@ -288,9 +303,9 @@ mod tests {
     fn independent_reader_refuses_both_relationship_bound_inversions() {
         let base = parse(CORE).expect("published base bundle");
         let valid =
-            check_relationships(&base, &Limits::default()).expect("published bundle schema");
+            check_document_members(&base, &Limits::default()).expect("published bundle schema");
         assert!(
-            matches!(valid, RelationshipAdmission::Checked { diagnostics, blocked: false, omitted: 0 } if diagnostics.is_empty())
+            matches!(valid, MemberAdmission::Checked { diagnostics, blocked: false, omitted: 0 } if diagnostics.is_empty())
         );
         for (source, end) in [
             (
@@ -306,8 +321,8 @@ mod tests {
             let bundle = apply(&base, row.get("ops").unwrap().as_array().unwrap())
                 .expect("case materializes");
             let answer =
-                check_relationships(&bundle, &Limits::default()).expect("valid bundle schema");
-            let RelationshipAdmission::Checked {
+                check_document_members(&bundle, &Limits::default()).expect("valid bundle schema");
+            let MemberAdmission::Checked {
                 diagnostics,
                 blocked: true,
                 omitted: 0,
@@ -340,6 +355,75 @@ mod tests {
     }
 
     #[test]
+    #[trace("FR-068-AC-30")]
+    fn native_declaration_reader_locates_independent_published_failures() {
+        let base = parse(CORE).expect("published base");
+        for (case, code, pointer) in [
+            (
+                include_str!("../../../../conformance/cases/identity/IDENT-002.json"),
+                "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+                "/ir/types/8/fields/1/identity",
+            ),
+            (
+                include_str!("../../../../conformance/cases/field-presence/PRES-009.json"),
+                "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME",
+                "/ir/types/8/fields/1/name",
+            ),
+            (
+                include_str!("../../../../conformance/cases/operation/OP-002.json"),
+                "agent-ix.semantic-ir.DANGLING_CLAUSE_REF",
+                "/ir/types/9/operations/0/pre/0",
+            ),
+            (
+                include_str!("../../../../conformance/cases/sequence-map/SEQMAP-002.json"),
+                "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE",
+                "/ir/types/4/items",
+            ),
+            (
+                include_str!("../../../../conformance/cases/recursion/REC-002.json"),
+                "agent-ix.semantic-ir.ALIAS_CYCLE",
+                "/ir/types/10/target",
+            ),
+        ] {
+            let case = parse(case).expect("published case");
+            let materialized = apply(&base, case.get("ops").unwrap().as_array().unwrap())
+                .expect("case materializes");
+            let result = check_document_members(&materialized, &Limits::default()).unwrap();
+            let MemberAdmission::Checked {
+                diagnostics,
+                blocked: true,
+                omitted: 0,
+            } = result
+            else {
+                panic!("{result:?}");
+            };
+            let [error] = diagnostics.as_slice() else {
+                panic!("{diagnostics:?}");
+            };
+            assert_eq!((error.code, error.pointer.as_str()), (code, pointer));
+            if code.ends_with("ALIAS_CYCLE") {
+                let strict = check_document_members(
+                    &materialized,
+                    &Limits {
+                        max_alias_depth: 0,
+                        ..Limits::default()
+                    },
+                )
+                .unwrap();
+                let MemberAdmission::Checked { diagnostics, .. } = strict else {
+                    panic!("{strict:?}");
+                };
+                let relevant: Vec<_> = diagnostics
+                    .iter()
+                    .filter(|error| error.pointer == pointer)
+                    .map(|error| error.code)
+                    .collect();
+                assert_eq!(relevant, [code]);
+            }
+        }
+    }
+
+    #[test]
     #[trace("FR-068-AC-14", "FR-068-AC-29")]
     fn resource_and_schema_stops_precede_relationship_rules() {
         let base = parse(CORE).expect("published base");
@@ -348,8 +432,8 @@ mod tests {
             {"op":"replace","path":"/ir/types/8/relationships/0/targetEnd/multiplicity/lower","value":999}
         ]"#).expect("two independent mutations");
         let bundle = apply(&base, modified.as_array().unwrap()).expect("mutated bundle");
-        let outcome = check_relationships(&bundle, &Limits::default()).unwrap();
-        let RelationshipAdmission::Checked {
+        let outcome = check_document_members(&bundle, &Limits::default()).unwrap();
+        let MemberAdmission::Checked {
             diagnostics,
             blocked: true,
             omitted: 0,
@@ -379,12 +463,10 @@ mod tests {
                 ResourceStop::CollectionItems(1),
             ),
         ] {
-            let outcome = check_relationships(&bundle, &limits).unwrap();
-            assert!(
-                matches!(outcome, RelationshipAdmission::Unavailable(resource) if resource == stop)
-            );
+            let outcome = check_document_members(&bundle, &limits).unwrap();
+            assert!(matches!(outcome, MemberAdmission::Unavailable(resource) if resource == stop));
         }
-        let outcome = check_relationships(
+        let outcome = check_document_members(
             &bundle,
             &Limits {
                 max_diagnostics: 0,
@@ -393,7 +475,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            matches!(outcome, RelationshipAdmission::Checked { diagnostics, blocked: true, omitted: 1 } if diagnostics.is_empty())
+            matches!(outcome, MemberAdmission::Checked { diagnostics, blocked: true, omitted: 1 } if diagnostics.is_empty())
         );
     }
 }
