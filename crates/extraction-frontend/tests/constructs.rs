@@ -1649,6 +1649,125 @@ fn tc_1912_lift_refuses_a_population_member_removed_by_construct_rules() {
     assert!(!request.out.exists());
 }
 
+#[trace("TC-1912", "FR-143-AC-14")]
+#[test]
+fn tc_1912_lift_refuses_unfulfilled_population_construct_obligations() {
+    let population = "    meaning: filament.meaning.model.population/v1\n    members: {}\n";
+    for (declaration, required) in [
+        (
+            "    members: {clauses: required}\n    rules: [min_clauses]\n",
+            "min_clauses",
+        ),
+        ("    members: {fields: required}\n", "fields"),
+    ] {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let request = population_request(directory.path(), true);
+        let manifest = request.module_roots[0].join("manifest.yaml");
+        let text = fs::read_to_string(&manifest).expect("population manifest");
+        let amended = text.replace(
+            population,
+            &format!("    meaning: filament.meaning.model.population/v1\n{declaration}"),
+        );
+        assert_ne!(amended, text, "add a population construct obligation");
+        fs::write(manifest, amended).expect("write amended manifest");
+        write_population(
+            &request.bundle_root,
+            "PO_001",
+            "OpenOrders",
+            "open",
+            &["Order"],
+        );
+
+        let result = lift(&request);
+        let LiftOutcome::Blocked { diagnostics } = result else {
+            panic!("population obligation {required} must block: {result:?}");
+        };
+        let [diagnostic] = diagnostics.as_slice() else {
+            panic!("expected one {required} diagnostic: {diagnostics:?}");
+        };
+        assert_eq!(
+            diagnostic.code,
+            WireCode::Registry(Code::ArtifactNotLowered)
+        );
+        assert!(diagnostic.message.contains(required), "{diagnostic:?}");
+        assert_eq!(
+            diagnostic.locus.as_ref().expect("artifact locus").path,
+            "spec/functional/PO_001.md"
+        );
+        assert!(!request.out.exists());
+    }
+}
+
+#[trace("TC-1912", "FR-143-AC-14", "FR-095-AC-14")]
+#[test]
+fn tc_1912_lift_orders_colliding_population_and_alias_loci_by_source() {
+    const ALIAS_PATH: &str = "spec/functional/FR-001-order.md";
+    for (path, population_first) in [
+        ("spec/functional/AA-earlier-population.md", true),
+        ("spec/functional/ZZ-later-population.md", false),
+    ] {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let request = population_request(directory.path(), true);
+        write_population(
+            &request.bundle_root,
+            "FR-001Total",
+            "OpenOrders",
+            "open",
+            &["Order"],
+        );
+        fs::rename(
+            request.bundle_root.join("spec/functional/FR-001Total.md"),
+            request.bundle_root.join(path),
+        )
+        .expect("set population source order");
+        let order =
+            fs::read_to_string(request.bundle_root.join(ALIAS_PATH)).expect("Order artifact");
+        let alias_line = order
+            .lines()
+            .position(|line| line.starts_with("| total |"))
+            .expect("constrained Decimal field")
+            + 1;
+
+        let result = lift(&request);
+        let LiftOutcome::Blocked { diagnostics } = result else {
+            panic!("population and alias share an identity: {result:?}");
+        };
+        let [diagnostic] = diagnostics.as_slice() else {
+            panic!("expected one identity collision: {diagnostics:?}");
+        };
+        assert_eq!(diagnostic.code, WireCode::Registry(Code::DuplicateIdentity));
+        assert!(diagnostic.message.contains(&type_ref("FR-001Total")));
+        let [related] = diagnostic.related.as_slice() else {
+            panic!("expected one related locus: {diagnostic:?}");
+        };
+        let primary = diagnostic.locus.as_ref().expect("primary collision locus");
+        let population = (path, 7, 1);
+        let alias = (ALIAS_PATH, alias_line, 3);
+        let (earlier, later) = if population_first {
+            (population, alias)
+        } else {
+            (alias, population)
+        };
+        assert_eq!(
+            (
+                primary.path.as_str(),
+                primary.start_line,
+                primary.start_column
+            ),
+            later
+        );
+        assert_eq!(
+            (
+                related.path.as_str(),
+                related.start_line,
+                related.start_column
+            ),
+            earlier
+        );
+        assert!(!request.out.exists());
+    }
+}
+
 /// The business fixture lowered after `mutate` edits the engine's records:
 /// the seam for a record the frontend re-checks but no authored text reaches,
 /// because the engine refuses that text first.

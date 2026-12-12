@@ -69,7 +69,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use agent_ix_semantic_ir::vocabulary::{Declaration, Shape, POPULATION_MEANING};
+use agent_ix_semantic_ir::vocabulary::{Declaration, Member, Presence, Shape, POPULATION_MEANING};
 use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{
@@ -1458,6 +1458,25 @@ fn population_declaration<'a>(
     extraction: &'a SemanticExtraction,
     construct: &Declaration,
 ) -> Result<&'a PopulationDecl, String> {
+    if let Some(rule) = construct
+        .rules
+        .iter()
+        .find(|rule| rule.requires().1 == Presence::Required)
+    {
+        return Err(format!(
+            "it selects the `{}` rule, which requires a type-definition member",
+            rule.name()
+        ));
+    }
+    if let Some(member) = Member::ALL
+        .iter()
+        .find(|&&member| construct.presence(member) == Presence::Required)
+    {
+        return Err(format!(
+            "it requires the type-definition member `{}`",
+            member.name()
+        ));
+    }
     if let Some(rule) = unlowered_declaration(Some(construct), extraction) {
         return Err(rule);
     }
@@ -1493,14 +1512,22 @@ fn population_declaration<'a>(
 /// `NodeKind` segment, so two different kinds can land on the same
 /// identity).
 #[implements("FR-143-AC-14")]
+#[implements("FR-095-AC-14", "FR-095-AC-20")]
 fn identity_collisions(types: &[TypeDefinition], populations: &[Population]) -> Vec<Diagnostic> {
     let mut seen: BTreeMap<String, Locus> = BTreeMap::new();
     let mut diagnostics = Vec::new();
-    let nodes = types.iter().flat_map(identities_of).chain(
-        populations
-            .iter()
-            .map(|node| (node.identity.clone(), source_locus(&node.origin))),
-    );
+    let mut nodes: Vec<_> = types
+        .iter()
+        .flat_map(identities_of)
+        .chain(
+            populations
+                .iter()
+                .map(|node| (node.identity.clone(), source_locus(&node.origin))),
+        )
+        .collect();
+    // One artifact owns each path. Stable ordering keeps the member-kind
+    // precedence of identities_of within each artifact, including its aliases.
+    nodes.sort_by(|(_, left), (_, right)| left.path.cmp(&right.path));
     for (identity, locus) in nodes {
         if let Some(first) = seen.get(&identity) {
             let diagnostic = Diagnostic::frontend(
