@@ -105,7 +105,7 @@ the contract.
 
 ### The declared dialect
 
-- The emitted document SHALL declare `source.dialect` of `spec-bundle`.
+- The emitted kernel document SHALL declare `source.dialect` of `spec-bundle` under [FR-030](./FR-030-bind-source-dialect-and-manifest-targets.md). The frontend consumes the committed JSON Schema bundle produced from the authored TypeSpec package.
 - `semantic-ir.schema.json` admits exactly two dialect values, unconditionally on `contractVersion`: `typespec` and `spec-bundle`, read from `common.schema.json#/$defs/frontendDialect`. There is no `json-schema` dialect value; a document naming one is not a valid contract IR document.
 - `source.identity` SHALL be `ix://agent-ix/semantic-core`, and `source.version` SHALL be the version segment of the bundle's own `$id`s; a caller may supply the `source` block instead, and a bundle with neither a versioned `$id` nor a supplied `source` is refused with `UNSUPPORTED_SCHEMA_SHAPE`.
 - This requirement SHALL edit no file under `schema/semantic/v1/`. Adding a dialect value to a published schema to make one's own document validate is how a contract stops meaning anything.
@@ -184,4 +184,4 @@ the contract.
 - **Upstream**: [FR-081](./FR-081-declare-the-semantic-kernel-bundle.md), [FR-045](./FR-045-define-the-frontend-seam.md), [FR-046](./FR-046-lower-typespec-to-contract-ir.md), [FR-049](./FR-049-emit-stable-source-located-diagnostics.md), [FR-050](./FR-050-validate-and-normalize-the-emitted-ir.md)
 - **Downstream**: every kernel target generator of this issue, and issues #21, #22, #23 as the owners of the backends that consume the emitted document
 - **Constrained by**: [NFR-028](../non-functional/NFR-028-deterministic-kernel-generation.md), [NFR-029](../non-functional/NFR-029-portable-semantic-kernel-packages.md), [NFR-030](../non-functional/NFR-030-non-disruptive-kernel-packaging.md)
-- **Open contract questions this requirement records rather than decides**: whether a deterministic projection of an authored source deserves its own `frontendDialect` value, filed against the contract owner; the narrowing of `DefaultDecl.value` from any JSON value to any JSON object; and the inability of IR 2.0.0 to state "present and possibly empty" for `OperationDecl.params`. None is resolved by editing a published schema.
+- **Representability questions tracked separately**: the lowering of `DefaultDecl.value` and the presence of `OperationDecl.params`. The loss register records their disposition.

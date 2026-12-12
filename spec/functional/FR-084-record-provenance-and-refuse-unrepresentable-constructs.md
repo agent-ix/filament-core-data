@@ -64,7 +64,7 @@ against the contract owner, in that order.
 ### The source block
 
 - `source.identity` SHALL be `ix://agent-ix/semantic-core`, naming the semantic-core bundle the lowering read.
-- `source.dialect` SHALL be `spec-bundle`: the lowering reads the committed JSON Schema bundle, and `common.schema.json#/$defs/frontendDialect` admits exactly `typespec` and `spec-bundle`.
+- `source.dialect` SHALL be `spec-bundle` under [FR-030](./FR-030-bind-source-dialect-and-manifest-targets.md). The lowering reads the committed JSON Schema bundle projected from the authored TypeSpec package.
 - The emitted `source` SHALL omit `digest`, and the emitted `package` SHALL omit `manifestDigest` and `lockDigest`; the closed schema SHALL reject those members.
 
 ### The package block
@@ -153,4 +153,4 @@ against the contract owner, in that order.
 - **Constrained by**: NFR-028, NFR-029, NFR-030
 - **Verified by**: `test/semantic-kernel.test.ts`, driven through `scripts/build-semantic-kernel.mjs` and its `--check` verb
 - **Read and never edited**: every document under `schema/**`, every file under `packages/semantic-core/**`, `fixtures/**`, `conformance/**`, `src/compiler/backends/**`, `src/compiler/cli.mjs`, and `package.json`
-- **Open contract questions this requirement records rather than decides**: whether the pinned `@typespec/json-schema` projection of a `typespec` source deserves a `frontendDialect` value of its own; the narrowing of an unconstrained value to a `JsonObject`; and the absence of any IR form for a required-but-possibly-empty collection. Each is a filed issue against a live contract owner. `agent-ix/filament-core-data#59` records that the closed issue #9 can no longer own the contract-gap register, which is why none of these is filed there.
+- **Representability questions tracked separately**: the lowering of the unconstrained value and required-but-possibly-empty collection. The loss register records their disposition.

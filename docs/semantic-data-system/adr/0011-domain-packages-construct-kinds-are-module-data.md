@@ -16,11 +16,9 @@ port names its direction and interface. The semantic IR (FR-142) must carry each
 of these as a construct the backends generate and the readers check, and the
 extraction frontend (FR-143) must lift each artifact to it.
 
-Every domain package is authored and versioned outside this repository. The
-business module ships at `0.7.0`, the systems module is being authored under
-[agent-ix/spec-objects-systems#10](https://github.com/agent-ix/spec-objects-systems/issues/10),
-and more domains are planned. The IR contract, its three readers and five
-backends are released from this repository on their own cadence.
+Domain modules and authored domain artifacts are versioned outside this
+repository. The IR contract, its readers and its backends are released from
+this repository on their own cadence.
 
 The module manifest (filament-core-service FR-035) carries, per object type, an
 optional `construct` declaration: an `identity`, a `shape`, a presence for each
@@ -69,6 +67,40 @@ core vocabulary and the loaded modules' roles, and carried in the document's
 declaration; the backends dispatch on shape and identity and render the kind's
 name from `kind.name`. No source outside fixtures, goldens and tests names a
 domain construct kind.
+
+### From spec artifacts to a domain package
+
+An artifact type defines a document's structure, such as a requirement or a
+use case. An object type classifies an object declared in a document, such as
+`entity` or `aggregate_root`. Each domain object is authored in its own object
+artifact, for example an `Order` artifact with `object: entity`. The
+`object` key selects the module declaration. A composed requirement, use case
+or test document is outside the lift even when it carries an `object` key.
+[FR-091](../../../spec/functional/FR-091-read-a-spec-bundle-through-the-extraction-contract.md)
+
+`quire-rs` is the sole spec artifact parser. It extracts typed declarations
+against the supplied module manifests. The extraction frontend consumes that
+extraction and lowers each object artifact to the construct and rules its
+module declares. The type identity is `ix://<org>/<name>/<artifact id>`, with
+the artifact ID carried verbatim. For `displayName`, the frontend uses
+`name` when it is a semantic-core `Identifier`, or `title` when it is a valid
+`Identifier` and `name` is absent or invalid. If neither qualifies, the frontend
+refuses the artifact with `UNNAMEABLE_ARTIFACT` at its frontmatter. Code generators
+derive the target-language type or class name from `displayName` using their
+naming rules. [FR-093](../../../spec/functional/FR-093-lower-field-declarations-to-ir-fields.md) ·
+[FR-095](../../../spec/functional/FR-095-mint-package-identity-and-provenance.md) ·
+[FR-143](../../../spec/functional/FR-143-lift-object-type-artifacts-to-their-constructs.md)
+
+The lift validates the assembled Semantic IR 2.0.0 domain package with the IR
+reader and writes deterministic RFC 8785 canonical bytes, identified by
+`canonicalization: {"algorithm":"rfc8785-v1"}`. The envelope omits
+`source.digest`, `package.manifestDigest` and `package.lockDigest`. The same
+domain package feeds the code-generation backends and Filament's FSL model
+intake. Generated Rust, TypeScript and Python types and admitted FSL model
+declarations thus derive from the same authored objects. [FR-097](../../../spec/functional/FR-097-normalize-validate-and-write-the-lifted-document.md) ·
+[FR-131](../../../spec/functional/FR-131-wire-the-spec-bundle-frontend-to-its-producer.md) ·
+[FR-145](../../../spec/functional/FR-145-name-the-normalized-ir-canonicalization.md) ·
+[FSL FR-056](https://github.com/agent-ix/filament-spec-language/blob/main/spec/functional/FR-056-admit-domain-package-model-declarations.md)
 
 ## Rationale
 
