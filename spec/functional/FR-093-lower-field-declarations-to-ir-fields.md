@@ -33,7 +33,7 @@ form and the fence form of one declaration produce identical `types[]`.
 
 ## Inputs
 
-- The `SemanticExtraction` of FR-091: `fields: Option<Vec<FieldDecl>>`, `fields_form`, `availability.fields`
+- The `SemanticExtraction` of FR-091: `fields: Option<Vec<FieldDecl>>`, `fields_form`, `availability.fields`, and authored Properties presence in `model.field_features`
 - The resolutions of FR-092
 - The module's object-type `roles` (`domain-object`, `persistable`, …) and `body_extraction` from the loaded manifest
 - The FR-029 closed constraint vocabulary and the applicability table `crates/semantic-ir/RULES.md` publishes for `CONSTRAINT_NOT_APPLICABLE`
@@ -66,7 +66,9 @@ form and the fence form of one declaration produce identical `types[]`.
 
 ### The fields
 
-- The frontend SHALL set `name` from `FieldDecl.name`, `typeRef` from the FR-092 resolution, `multiplicity` from `FieldDecl.type_ref.multiplicity` with `{lower: 1, upper: 1}` where absent, `presence` to `required` when `multiplicity.lower >= 1` and `optional` otherwise, `nullable` from `FieldDecl.nullable` with `false` where absent, `defaultKind` to `none`, and `unit` from `FieldDecl.type_ref.unit`.
+- The frontend SHALL set `name` from `FieldDecl.name`, `typeRef` from the FR-092 resolution, `multiplicity` from `FieldDecl.type_ref.multiplicity` with `{lower: 1, upper: 1}` where absent, `nullable` from `FieldDecl.nullable` with `false` where absent, `defaultKind` to `none`, and `unit` from `FieldDecl.type_ref.unit`.
+- The frontend SHALL join an authored Properties `Presence` value from `SemanticExtraction.model.field_features` to its field by name and set `presence` from that value without changing any multiplicity bound. The engine owns the cell grammar and the module mapping that enables it.
+- Where the engine supplies no presence, the frontend SHALL preserve the legacy default of `required` when `multiplicity.lower >= 1` and `optional` otherwise. The current operation-parameter extraction also uses this default.
 - The frontend SHALL set the field's `origin.source` to the artifact's path at the line the engine's scan reports for the declaration and at the column where the declaration text begins: the start of the name cell for a table row, the first non-blank column for a fence line.
 - If `FieldDecl.identity` is `true`, then the frontend SHALL carry it as the extension `ix://agent-ix/semantic-core/ext/identity-field` (version `1.0.0`, `required: false`, payload `{}`); the IR declares no `identity` member on a field.
 - If `FieldDecl.type_ref.decimal` is present, then the frontend SHALL carry it as the `decimal` member `{precision, scale}` ([FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md)) of the alias it mints for a constrained field, or of the field itself when the field carries no constraint; no decimal extension is emitted.
@@ -96,16 +98,14 @@ form and the fence form of one declaration produce identical `types[]`.
 ### Declared losses
 
 - The frontend SHALL lower a `JsonObject` target to the native reference `ix://filament/native/JsonObject` with no declared loss and no package-local node minted (FR-139, gap 1 of FCD #199/#200).
-- The frontend SHALL derive `presence` from `multiplicity.lower`, so a required-but-possibly-empty collection is emitted as `optional`.
-- The frontend SHALL emit one `DECLARED_LOSS` naming `required-collection-presence` per collection field declared `0..*` or `*`; the source row authors no presence, so the frontend sets `presence: optional` and the loss names the field.
+- The frontend SHALL emit one `DECLARED_LOSS` naming `required-collection-presence` for each unbounded collection with lower bound zero for which the engine supplies no authored presence. The loss names the field at its declaration locus. An explicit Properties value suppresses this loss for that field.
 - The frontend SHALL record the row `required-collection-presence` in `losses.json` owned by FR-106.
 - The frontend SHALL record the row `lossy-extraction` in `losses.json` citing quire-rs FR-072 (`availability.*.lossy`).
 - The frontend SHALL emit each declared loss as one non-blocking `info` diagnostic per occurrence, coded `agent-ix.extraction-frontend.DECLARED_LOSS` naming the register row, so that a consumer can count them.
 
-Rationale: contract `2.0.0` carries the unconstrained value as scalar `any`
-(FR-139) and presence as an authored member (FR-106). A source row authors no
-presence, so the `required-collection-presence` loss stays declared until the
-row grammar carries one.
+Contract `2.0.0` carries the unconstrained value as scalar `any` (FR-139)
+and independent presence (FR-106). A blank or absent Properties Presence cell
+and an operation parameter with no presence syntax still take the legacy default.
 Field origins are re-derived through the engine's scan and `table_rows`
 rather than read from the extraction, because `SemanticExtraction.fields`
 carries no per-field locus (agent-ix/quire-rs#420); the engine's scanner is
@@ -154,7 +154,7 @@ rather than assuming injectivity; equal verbatim names are refused first as
 | FR-093-AC-5 | `createdBy | String | 1 | maxLength: 64` emits `maxLength` with `{value: 64}` and `diagnosticCode` `agent-ix.docs-service.SNAPSHOT_CREATEDBY_MAXLENGTH` on the alias `type/FR-006CreatedBy` targeting `type/String`; a `pattern /^[a-z]+$/` cell emits `{regex, dialect: "ecma-262"}`; an `enumValues a\|b` cell emits `{values: ["a","b"]}`; a row carrying two keywords yields one alias carrying both constraints. | Test (TC-1224) |
 | FR-093-AC-6 | A `min` constraint on a `String` field raises `agent-ix.extraction-frontend.CONSTRAINT_NOT_APPLICABLE` at the row, blocking, and the document is not written; the same (kind, keyword) pair handed to `decide` on a type-scoped subject, and on an `alias` targeting that subject, yields the reader's `CONSTRAINT_NOT_APPLICABLE`, and the two applicability tables agree over the full RULES.md cross product. | Test (TC-1225) |
 | FR-093-AC-7 | A `JsonObject` cell's field carries `typeRef` `ix://filament/native/JsonObject` directly, no `JsonObject` type node or field carrying a `scalar` member is emitted, and no `DECLARED_LOSS` is raised; `losses.json` carries no `unconstrained-value` row. | Test (TC-1226) |
-| FR-093-AC-8 | A `1..*` collection field emits `presence: required`; a `*` field emits `optional`, and the register row `required-collection-presence` is cited by one `DECLARED_LOSS` per collection field declared `0..*` or `*` (no module marker of requiredness exists). | Test (TC-1227) |
+| FR-093-AC-8 | Explicit `required` on a `0..*` Properties field and explicit `optional` on a `1..*` Properties field retain their presence and bounds without loss. With no authored presence, `1..*` defaults to required, and each `0..*` or `*` field defaults to optional with one located `required-collection-presence` loss. | Test (TC-1227) |
 | FR-093-AC-9 | The legacy free-column FR-006 emits no record and one non-blocking `ARTIFACT_NOT_LOWERED` naming `legacy-form`; a `both-forms` artifact emits a blocking one naming `both-forms`. | Test (TC-1228) |
 | FR-093-AC-10 | Renaming every field to a random identifier changes only `name`, `identity`, `diagnosticCode`, and — for a constrained field — the alias `identity`, `displayName`, and `appliesTo` its `typeRef` names; never `multiplicity`, `presence`, `nullable`, an unconstrained field's `typeRef`, or an alias's `target`, `origin`, or operands. | Property (TC-1229) |
 | FR-093-AC-11 | Every emitted fixture document passes the FR-050 reader and `decide` with zero `agent-ix.semantic-ir.*` diagnostics. | Test (TC-1230) |

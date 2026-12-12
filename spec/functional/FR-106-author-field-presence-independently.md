@@ -43,8 +43,10 @@ lowers. Issue #93 carries the rule as the additive contract revision `2.0.0`.
 - `Field.presence` SHALL admit exactly `required` and `optional`.
 - A frontend SHALL set `Field.presence` from the source's authored presence and
   SHALL NOT compute it from `multiplicity.lower`.
-- A frontend whose source declaration carries no authored presence SHALL record a
-  named loss naming the field and its locus.
+- A frontend that cannot preserve independent presence in a source form SHALL
+  record a named loss at the field's locus wherever its fallback is lossy.
+  FR-093 defines the legacy spec-bundle fallback and its loss for unbounded
+  collections with lower bound zero and no authored presence.
 - A reader SHALL validate presence and multiplicity as separate checks: an absent
   `required` member refuses, an absent `optional` member is admitted, and a
   present member is checked against `multiplicity`.
@@ -65,7 +67,7 @@ lowers. Issue #93 carries the rule as the additive contract revision `2.0.0`.
 | FR-106-AC-1 | A required `0..*` field admits a present empty collection and refuses an absent member. | Test |
 | FR-106-AC-2 | An optional `1..*` field admits an absent member and refuses a present empty collection. | Test |
 | FR-106-AC-3 | Two fields differing only in `presence` produce distinct IR `Field` declarations and distinct generated declarations. | Test |
-| FR-106-AC-5 | A source field with no authored presence yields a named loss naming the field and its locus. | Test |
+| FR-106-AC-5 | A legacy spec-bundle field with lower bound zero, no upper bound and no authored presence yields a named loss at the field's locus. An authored Properties Presence value for the same field carries no such loss. | Test |
 | FR-106-AC-6 | Changing only one of `presence`, `nullable`, or default kind changes only that member of the emitted `Field`. | Test |
 
 ## Dependencies

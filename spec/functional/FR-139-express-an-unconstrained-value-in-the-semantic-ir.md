@@ -28,10 +28,9 @@ scalar". That grammar means *any JSON value*: a default of `3`, `"draft"`,
 with an open unknown policy means *any JSON object*, so the IR carries the
 unconstrained value as the kernel scalar `any` and never as that record.
 
-The declaration lives within one schema file, discriminated by
-`contractVersion`: a 2.0 document carries it, and a 1.1 document carrying it is
-refused with a named diagnostic rather than being silently read as the record
-it is not.
+The declaration lives in the Semantic IR 2.0.0 schema. The version check
+specified by FR-050 refuses earlier contract versions before reading their
+declarations.
 
 ## Inputs
 
@@ -42,18 +41,15 @@ it is not.
 
 - An IR declaration denoting an unconstrained value, distinct from a zero-field
   record
-- A named refusal where a reader does not support the revision that introduced it
+- A named version refusal when the document declares a retired contract version
 
 ## Behavior
 
 - The IR SHALL admit a declaration denoting a value of unconstrained shape.
 - The IR SHALL keep that declaration distinct from a record declaring no fields,
   in the emitted document and in every generated package.
-- The revision introducing it SHALL be additive: a document valid under the
-  prior contract version SHALL remain valid under the revised one.
-- A reader supporting only the prior version SHALL refuse a document carrying
-  the new declaration, with the diagnostic the register already publishes for a
-  node of a later revision.
+- Existing valid 2.0.0 documents SHALL retain their admitted representations.
+- Version refusal SHALL follow FR-050. The only current version is 2.0.0.
 - A backend that cannot carry an unconstrained value in its target language SHALL
   record a named loss rather than emit the narrowed record.
 - The contract document SHALL state which of the two readings is normative, so a
@@ -64,7 +60,7 @@ it is not.
 | ID | Constraint | Type | Validation |
 |----|------------|------|------------|
 | FR-139-CON-1 | An unconstrained value and a zero-field record SHALL NOT compare equal at any layer | Correctness | Test |
-| FR-139-CON-2 | The revision SHALL change no byte of a document valid under the prior version | Compatibility | Test |
+| FR-139-CON-2 | Admitting the unconstrained scalar SHALL preserve existing valid 2.0.0 representations. | Compatibility | Test |
 | FR-139-CON-3 | A backend SHALL NOT substitute the narrowed record for an unconstrained value without a recorded loss | Integrity | Test |
 
 ## Acceptance Criteria
@@ -73,8 +69,8 @@ it is not.
 |----|----------|--------------|
 | FR-139-AC-1 | A default of a number, string, boolean, null and array each round-trips through the IR without narrowing | Test |
 | FR-139-AC-2 | An unconstrained value and a zero-field record produce distinct IR documents and distinct generated declarations | Test |
-| FR-139-AC-3 | Every document valid under the prior contract version validates unchanged under the revised one | Test |
-| FR-139-AC-4 | A prior-version reader refuses a document carrying the new declaration with the published later-revision diagnostic, and never accepts it as a record | Test |
+| FR-139-AC-3 | An existing valid 2.0.0 document with a zero-field record still retains its record shape. | Test |
+| FR-139-AC-4 | A document declaring a retired contract version is refused at `contractVersion` under FR-050. | Test |
 | FR-139-AC-5 | A backend unable to carry the declaration records a named loss naming the construct and its locus | Test |
 | FR-139-AC-6 | The contract document states the normative reading, and no emitter is the only place it can be found | Inspection |
 
