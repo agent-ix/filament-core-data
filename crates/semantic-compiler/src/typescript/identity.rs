@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::{to_document_string, Json};
+use ix_trace_rs::implements;
 
 use super::identity_header::HEADER;
 use super::model::{text, Form, Model};
@@ -29,6 +30,7 @@ struct Tables {
     field_defaults: Table,
 }
 
+#[implements("FR-067-AC-1", "FR-067-AC-2", "FR-067-AC-3", "FR-067-AC-21")]
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut tables = Tables::default();
     for entry in &model.entries {
