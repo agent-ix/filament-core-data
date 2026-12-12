@@ -13,6 +13,8 @@ use std::{
     thread,
 };
 
+pub mod identity;
+
 const PROTOCOL: u8 = 1;
 const REQUEST_BYTES: usize = 64 * 1024;
 const STDERR_BYTES: usize = 4096;
@@ -499,4 +501,23 @@ fn decode_packet(
         ));
     }
     Ok(packet)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    #[trace("FR-046-AC-20")]
+    #[test]
+    fn checker_rejects_unrecognized_packets_before_semantic_work() {
+        for malformed in [
+            r#"{"version":2,"diagnostics":[],"roots":[],"nodes":[]}"#,
+            r#"{"version":1,"diagnostics":[],"roots":[4],"nodes":[]}"#,
+            r#"{"version":1,"diagnostics":[],"roots":[],"nodes":[],"unexpected":true}"#,
+        ] {
+            let result = decode_packet(malformed.as_bytes(), 1, CheckerLimits::default());
+            assert!(matches!(result, Err(CheckerError::Packet(_))), "{result:?}");
+        }
+    }
 }

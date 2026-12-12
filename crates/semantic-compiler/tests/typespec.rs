@@ -178,3 +178,112 @@ fn official_checker_refuses_requests_beyond_input_or_output_budget() {
     request.limits.max_input_bytes = usize::MAX;
     assert!(matches!(check(&request), Err(CheckerError::Request(_))));
 }
+
+#[trace("FR-046-AC-20")]
+#[test]
+fn official_checker_refuses_an_authored_url_import() {
+    let directory = tempfile::tempdir().expect("temporary package");
+    fs::write(
+        directory.path().join("main.tsp"),
+        r#"import "https://example.invalid/checked.tsp";"#,
+    )
+    .expect("source");
+    refused(
+        check(&CheckerRequest {
+            root: directory.path().to_owned(),
+            imports: Vec::new(),
+            entrypoint: "main.tsp".into(),
+            limits: CheckerLimits::default(),
+        }),
+        "PATH_ESCAPE",
+    );
+}
+
+fn checked_source(text: &str) -> Packet {
+    let directory = tempfile::tempdir().expect("temporary package");
+    fs::write(directory.path().join("main.tsp"), text).expect("source");
+    let packet = check(&CheckerRequest {
+        root: directory.path().to_owned(),
+        imports: Vec::new(),
+        entrypoint: "main.tsp".into(),
+        limits: CheckerLimits::default(),
+    })
+    .expect("checker");
+    assert!(packet.diagnostics.is_empty(), "{:?}", packet.diagnostics);
+    packet
+}
+
+#[trace("FR-053-AC-10", "FR-053-AC-17")]
+#[test]
+fn native_identity_plan_refuses_empty_names_and_authored_slug_collisions() {
+    use agent_ix_extraction_frontend::PackageIdentity;
+    use agent_ix_semantic_compiler::frontend::typespec::identity::plan_identities;
+
+    let package = PackageIdentity::new("agent-ix", "identity-probe");
+    let packet = checked_source("namespace AgentIx.Semantic;\nmodel _ {}\n");
+    let errors = plan_identities(&packet, &package).expect_err("empty slug");
+    let [error] = errors.as_slice() else {
+        panic!("{errors:?}");
+    };
+    assert_eq!(error.code, "agent-ix.compiler.UNSLUGGABLE_NAME");
+    assert_eq!(
+        (
+            error.span.path.as_str(),
+            error.span.start_line,
+            error.span.start_column
+        ),
+        ("main.tsp", 2, 7)
+    );
+
+    let packet = checked_source("namespace AgentIx.Semantic;\nmodel A_B {}\nmodel `A-B` {}\n");
+    let errors = plan_identities(&packet, &package).expect_err("slug collision");
+    let [error] = errors.as_slice() else {
+        panic!("{errors:?}");
+    };
+    assert_eq!(error.code, "agent-ix.compiler.UNSLUGGABLE_NAME");
+    assert_eq!(error.span.start_line, 3);
+    assert!(error.message.contains("A_B") && error.message.contains("A-B"));
+}
+
+#[trace("FR-053-AC-10", "FR-053-AC-17")]
+#[test]
+fn native_identity_plan_orders_authored_and_width_alias_collisions_by_source() {
+    use agent_ix_extraction_frontend::PackageIdentity;
+    use agent_ix_semantic_compiler::frontend::typespec::identity::plan_identities;
+
+    let package = PackageIdentity::new("agent-ix", "identity-probe");
+    let authored = "scalar NoteRevision extends int32;";
+    let generated = "model Note { revision: int32; }";
+    for (first, second, primary_column, related_column) in
+        [(authored, generated, 14, 8), (generated, authored, 8, 14)]
+    {
+        let packet = checked_source(&format!("namespace AgentIx.Semantic;\n{first}\n{second}\n"));
+        let errors = plan_identities(&packet, &package).expect_err("duplicate semantic identity");
+        let [error] = errors.as_slice() else {
+            panic!("{errors:?}");
+        };
+        assert_eq!(error.code, "agent-ix.semantic-ir.DUPLICATE_IDENTITY");
+        assert!(error
+            .message
+            .contains("ix://agent-ix/identity-probe/NoteRevision"));
+        assert_eq!(
+            (error.span.start_line, error.span.start_column),
+            (3, primary_column)
+        );
+        let related = error.related.as_ref().expect("earlier claimant");
+        assert_eq!(
+            (related.start_line, related.start_column),
+            (2, related_column)
+        );
+    }
+    let packet = checked_source(&format!("namespace AgentIx.Semantic;\n{generated}\n"));
+    let plan = plan_identities(&packet, &package).expect("valid claims");
+    assert_eq!(
+        plan.types.values().next().map(String::as_str),
+        Some("ix://agent-ix/identity-probe/Note")
+    );
+    assert_eq!(
+        plan.width_aliases.values().next().map(String::as_str),
+        Some("ix://agent-ix/identity-probe/NoteRevision")
+    );
+}
