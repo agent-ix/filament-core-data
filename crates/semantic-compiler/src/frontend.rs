@@ -3,6 +3,7 @@
 use ix_trace_rs::implements;
 use std::{error::Error, fmt, str::FromStr};
 
+pub mod kernel;
 pub mod typespec;
 
 pub use agent_ix_extraction_frontend::{LiftOutcome, LiftRequest};
