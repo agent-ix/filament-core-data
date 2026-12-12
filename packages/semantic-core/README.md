@@ -113,6 +113,18 @@ make semantic-core-generate   # regenerate generated/json-schema/
 make semantic-core-check      # fail on any byte difference from the committed schemas
 ```
 
+To prepare a release archive locally, give the same staging command used by the
+release workflow an explicit version and output directory.
+
+```sh
+cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin semantic-core-release -- 0.4.5 /tmp/semantic-core-release
+```
+
+The command generates the versioned TypeSpec and JSON Schema in scratch space.
+Every schema from the unpacked npm archive must compile under Draft 2020-12,
+and schema references and fragments resolve within that archive. The release
+workflow publishes the validated archive after its test and lint jobs pass.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](https://github.com/agent-ix/filament-core-data/blob/main/CONTRIBUTING.md)

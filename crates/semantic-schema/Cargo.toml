@@ -32,7 +32,19 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
+[[bin]]
+name = "semantic-core-release"
+path = "src/bin/semantic-core-release.rs"
+required-features = ["release-tools"]
+
+[features]
+release-tools = ["dep:ix-trace-rs", "dep:jsonschema", "dep:serde_json", "dep:tempfile"]
+
 [dependencies]
+ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1", optional = true }
+jsonschema = { version = "=0.56.0", default-features = false, optional = true }
+serde_json = { workspace = true, optional = true }
+tempfile = { version = "=3.27.0", optional = true }
 
 [lints.rust]
 unsafe_code = "forbid"

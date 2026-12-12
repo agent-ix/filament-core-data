@@ -224,6 +224,19 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=8192
 
+      - name: Stage and validate the semantic-core npm archive
+        if: inputs.package == 'semantic-core'
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin semantic-core-release -- "$RELEASE_VERSION" "$RUNNER_TEMP/semantic-core-release"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.package == 'semantic-core'
+        with:
+          name: semantic-core-npm
+          path: ${{ runner.temp }}/semantic-core-release/*.tgz
+          if-no-files-found: error
+
 
   lint:
     runs-on: ubuntu-latest
@@ -270,9 +283,10 @@ jobs:
       - name: Resolve package, directory and version
         id: resolve
         shell: bash
+        env:
+          PKG: ${{ inputs.package }}
+          VER: ${{ inputs.version }}
         run: |
-          PKG="${{ inputs.package }}"
-          VER="${{ inputs.version }}"
           case "$PKG" in
             semantic-core) DIR="packages/semantic-core" ;;
             semantic-schema) DIR="schema" ;;
@@ -284,19 +298,31 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
       - name: Set package version
+        if: inputs.package == 'semantic-schema'
         working-directory: ${{ steps.resolve.outputs.dir }}
-        run: npm version --no-git-tag-version --allow-same-version "${{ steps.resolve.outputs.version }}"
+        env:
+          RELEASE_VERSION: ${{ steps.resolve.outputs.version }}
+        run: npm version --no-git-tag-version --allow-same-version "$RELEASE_VERSION"
+
+      - uses: actions/download-artifact@v4
+        if: inputs.package == 'semantic-core'
+        with:
+          name: semantic-core-npm
+          path: ${{ runner.temp }}/semantic-core-release
 
       - name: Publish to npm
         working-directory: ${{ steps.resolve.outputs.dir }}
+        env:
+          RELEASE_VERSION: ${{ steps.resolve.outputs.version }}
+          PUBLISH_ARTIFACT: ${{ inputs.package == 'semantic-core' && format('{0}/semantic-core-release/agent-ix-semantic-core-{1}.tgz', runner.temp, inputs.version) || '.' }}
         run: |
           set -e
-          PACKAGE_ID="$(node -p "require('./package.json').name")@${{ steps.resolve.outputs.version }}"
+          PACKAGE_ID="$(node -p "require('./package.json').name")@$RELEASE_VERSION"
           if npm view "$PACKAGE_ID" version > /dev/null 2>&1; then
             echo "Already published: $PACKAGE_ID"
             exit 0
           fi
-          npm publish --access public
+          npm publish --access public "$PUBLISH_ARTIFACT"
 
       - name: Write summary
         shell: bash
