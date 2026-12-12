@@ -37,11 +37,18 @@ Run `cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features re
 to verify and stage the npm archive locally. Use the version committed
 in `packages/quire-record/package.json` and in the model's schema ID.
 
-The release owner dispatches **Quire Record Release** on main. For 1.0.0
-only, grant this repository access to the organization `NPM_TOKEN` secret
-and select **first_publish**. Confirm the version on npm and configure the
-package's GitHub trusted publisher for `agent-ix/filament-core-data`,
-workflow `quire-record-release.yml`, without an environment. For the next
-committed version, leave **first_publish** off and verify the trusted
-publication on npm. Record each released commit with a separate
-`quire-record-vX.Y.Z` tag. A tag alone never triggers publication.
+The release owner dispatches **Quire Record Release** on main.
+
+1. Grant this repository access to the organization `NPM_TOKEN` secret.
+   Select **first_publish** and enter `1.0.0-rc.0`. This one-time bootstrap
+   changes only the npm version in a temporary package. It uses the
+   `bootstrap` dist-tag and keeps the 1.0.0 schema ID.
+2. Confirm the prerelease on npm and configure the package's GitHub trusted
+   publisher for `agent-ix/filament-core-data`, workflow
+   `quire-record-release.yml`, without an environment.
+3. From the same main revision, dispatch again with `1.0.0` and
+   **first_publish** off. Verify the trusted publication and the `latest`
+   version on npm. Use this OIDC path for all later committed versions.
+
+Record each released commit with a separate `quire-record-vX.Y.Z` tag.
+A tag alone never triggers publication.

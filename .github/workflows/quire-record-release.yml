@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Exact version already committed on main"
+        description: "Exact npm version (1.0.0-rc.0 for bootstrap, otherwise the committed version)"
         required: true
         type: string
       first_publish:
-        description: "Bootstrap 1.0.0 with the organization npm token"
+        description: "Publish 1.0.0-rc.0 under the bootstrap tag with the organization npm token"
         required: true
         type: boolean
         default: false
@@ -23,7 +23,7 @@ jobs:
     if: >-
       github.repository == 'agent-ix/filament-core-data' &&
       github.ref == 'refs/heads/main' &&
-      (!inputs.first_publish || inputs.version == '1.0.0')
+      inputs.first_publish == (inputs.version == '1.0.0-rc.0')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
 
   bootstrap:
     needs: stage
-    if: inputs.first_publish && inputs.version == '1.0.0'
+    if: inputs.first_publish && inputs.version == '1.0.0-rc.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-node@v4
@@ -65,7 +65,7 @@ jobs:
       - name: Publish the first version
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --ignore-scripts --access public ./quire-record.tgz
+        run: npm publish --ignore-scripts --access public --tag bootstrap ./quire-record.tgz
 
   trusted:
     needs: stage
