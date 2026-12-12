@@ -17,6 +17,10 @@ Per-ticket path limits guide inspection of the original review diff under
 Where a row describes the scope of an original change, that scope is reviewed
 against its recorded diff.
 
+TC-1578 verifies that the retired gates are absent. NFR-039's history criteria
+apply to any gate in scope under NFR-043. There are currently no such gates or
+active test cases for those criteria.
+
 ## Test Matrix Rules
 
 1. Every acceptance criterion and named constraint has at least one test case.

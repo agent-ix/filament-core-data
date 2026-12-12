@@ -10,18 +10,16 @@ relationships:
 
 ## Statement
 
-Every gate that asserts a property of a change's own path set SHALL resolve both
-ends of that set from history, so the gate answers the same question before and
-after the change merges and never annexes a later change's paths.
+When a change-set gate is in scope under NFR-043, the gate SHALL resolve both
+ends of its range from history so it checks the same change before and after
+merge.
 
 ## Scope
 
-- Applies to change-set gates within the scope allowed by
-  [NFR-043](./NFR-043-retire-the-per-ticket-changed-path-gates.md).
-- Applies to: gates written in TypeScript, in Rust, and in the harness scripts
-  those suites drive. The defect is in what a gate names, not in the language it
-  is written in, and it has now appeared in all three.
-- NFR-043 governs retirement of per-ticket path measurements.
+[NFR-043](./NFR-043-retire-the-per-ticket-changed-path-gates.md) retired the
+per-ticket gates. No in-scope gate remains in this repository. TC-1578 records
+the inspection for that disposition. The criteria below apply when an in-scope
+gate exists.
 
 ## Rationale
 
@@ -54,12 +52,13 @@ comparing a frozen hunk to the working tree, and one reading a directory that no
 commit contains. A gate that reds for an unrelated reason trains its readers to
 discount it, which costs more than the gate was ever worth.
 
-Sentinels are the mechanism because they are the only identifier a change owns
-that survives its own merge. A ref moves; a branch name is deleted; a commit is
-rewritten by a squash. An artifact the change created is in history at exactly
-one commit, before and after.
+The retired implementation used the commit that added a sentinel artifact as
+a history anchor. An artifact introduced by a change can still be found after
+its branch is deleted or its commits are squashed.
 
 ## Measurement and Evaluation
+
+For in-scope gates, evaluate the following metrics.
 
 | Metric | Target | Threshold | Method |
 |--------|--------|-----------|--------|
@@ -67,35 +66,28 @@ one commit, before and after.
 | Change-set gates comparing a historical fact to the working tree | 0 | 0 | Analysis |
 | Change-set gates that pass over an empty set | 0 | 0 | Analysis |
 | Gates failing on a clean checkout for a reason outside the change | 0 | 0 | Test |
-| Languages in which the shared range helper is reimplemented | 0 | 0 | Inspection |
+| Duplicate implementations of the same range-resolution rule across in-scope gates | 0 | 0 | Inspection |
 
 ## Verification
 
-Read every non-disruption gate and confirm it names no moving reference —
-`main`, `origin/main`, `HEAD` as a range end, or `merge-base` against any of
-them — and that both ends come from the shared helper. Confirm each gate's
-declared sentinels are present in history, and that a gate whose sentinels are
-absent fails saying it could not locate its range rather than passing over an
-empty set.
+While no gate is in scope, verify the retirement through NFR-043-AC-1.
 
-Falsify the annexation metric by landing an unrelated commit that touches a path
-the gate prohibits, and confirm the gate still passes: the later commit is
-outside the range. Falsify the vacuity metric by removing a sentinel from
-history and confirming the gate fails loudly.
-
-Confirm no suite reimplements sentinel resolution: the helper is imported, so a
-correction lands once rather than five times.
+For any in-scope gate, inspect both range endpoints and check where it reads
+the sides of a historical comparison. Exercise the gate on a clean checkout,
+with an unrelated later commit, and with a missing history anchor. When
+multiple in-scope gates use the same range-resolution rule, verify that they
+share its implementation.
 
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
 |----|----------|--------------|
-| NFR-039-AC-1 | No change-set gate resolves a range end against `main`, `origin/main`, or `HEAD` | Analysis |
-| NFR-039-AC-2 | A gate whose sentinels are absent from history fails naming what it could not locate, and never passes over an empty set | Test |
-| NFR-039-AC-3 | A commit landing after a change's range does not enter that change's path set, even when it touches a prohibited path | Test |
-| NFR-039-AC-4 | A gate that compares a historical hunk reads the other side at that hunk's own commit, so editing those lines in a later change leaves the gate green | Analysis |
-| NFR-039-AC-5 | Sentinel resolution is implemented once and imported by every suite that needs it, in every language | Inspection |
-| NFR-039-AC-6 | Every gate in scope passes on a clean checkout with no repository state beyond the commit under test | Test |
+| NFR-039-AC-1 | An in-scope gate resolves both endpoints from history and uses no moving ref as a range endpoint. | Analysis |
+| NFR-039-AC-2 | When an in-scope gate cannot locate a declared history anchor, it fails and names that anchor. | Test |
+| NFR-039-AC-3 | For an in-scope gate, a commit landing after the resolved range leaves the measured path set unchanged. | Test |
+| NFR-039-AC-4 | When an in-scope gate compares a historical hunk, it reads the other side at that hunk's commit. | Analysis |
+| NFR-039-AC-5 | If multiple in-scope gates use the same range-resolution rule, they share one implementation of that rule. | Inspection |
+| NFR-039-AC-6 | An in-scope gate passes on a clean checkout of a conforming change without repository state beyond the commit under test. | Test |
 
 ## Dependencies
 
