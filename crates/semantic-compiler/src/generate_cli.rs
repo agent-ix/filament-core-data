@@ -9,10 +9,11 @@ use agent_ix_semantic_compiler::{
     targets::{generate_target, State, Target},
     IrLimits,
 };
+use agent_ix_semantic_ir::{diag::Located, json::Json};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
-use crate::{read_json_flag as flag_document, value};
+use crate::{read_json_flag as flag_document, read_wire_flag, value};
 
 pub(crate) struct GenerateArgs {
     ir: PathBuf,
@@ -77,8 +78,8 @@ fn default_profile(target: Target) -> Value {
         "materializationLifetime":"durable"})
 }
 
-fn generation_request(arguments: &GenerateArgs) -> Result<String, (u8, String)> {
-    let ir = flag_document(&arguments.ir, "--ir")?;
+fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
+    let ir = read_wire_flag(&arguments.ir, "--ir")?;
     let profile = arguments
         .profile
         .as_deref()
@@ -102,12 +103,22 @@ fn generation_request(arguments: &GenerateArgs) -> Result<String, (u8, String)> 
     let backend = if arguments.target == Target::SysmlTextual {
         json!({"identity":sysml::IDENTITY, "version":sysml::VERSION, "supportedIrVersions":["2.0.0"],
             "supportedFeatures":["record", "enum", "alias", "scalar"], "options":{}})
+    } else if arguments.target == Target::JsonSchema {
+        json!({"identity":agent_ix_semantic_compiler::json_schema::IDENTITY, "version":"0.1.0",
+            "supportedIrVersions":["2.0.0"], "supportedFeatures":["scalar", "record", "enum", "union", "alias", "sequence", "map", "reference", "multiplicity", "nullability", "constraint", "unknown-policy", "extension", "identity-metadata"], "options":{}})
     } else {
         json!({"identity":format!("ix://agent-ix/filament-core-data/backend/{target}"), "version":"0.0.0",
             "supportedIrVersions":[], "supportedFeatures":[], "options":{}})
     };
-    Ok(json!({"contractVersion":"1.0.0", "ir":ir, "profile":profile, "mappings":[], "backend":backend,
-        "outputRoot":format!("generated/{target}"), "limits":limits}).to_string())
+    let wrapper = json!({"contractVersion":"1.0.0", "profile":profile, "mappings":[], "backend":backend,
+        "outputRoot":format!("generated/{target}"), "limits":limits});
+    let mut inner = agent_ix_semantic_ir::json::parse(&wrapper.to_string())
+        .map_err(|error| (1, error.to_string()))?;
+    let Json::Object(members) = &mut inner else {
+        unreachable!("generation wrapper must be an object")
+    };
+    members.push(("ir".to_owned(), ir));
+    Ok(inner)
 }
 
 fn output_path(root: &Path, relative: &Path) -> Result<PathBuf, (u8, String)> {
@@ -140,20 +151,40 @@ fn output_path(root: &Path, relative: &Path) -> Result<PathBuf, (u8, String)> {
     Ok(parent.join(file))
 }
 
+fn diagnostic_line(diagnostic: &Located) -> String {
+    let location = diagnostic.locus.as_ref().and_then(|locus| {
+        let path = locus.get("path").and_then(Json::as_str)?;
+        let line = locus.get("startLine").and_then(Json::as_i64)?;
+        let column = locus.get("startColumn").and_then(Json::as_i64)?;
+        Some(format!("{path}:{line}:{column} "))
+    });
+    format!(
+        "{} {}{}",
+        diagnostic.code,
+        location.as_deref().unwrap_or_default(),
+        diagnostic.message
+    )
+}
+
 #[implements("FR-071-AC-3", "FR-071-AC-5", "FR-071-AC-7")]
 pub(crate) fn run(arguments: GenerateArgs, stdout: &mut impl Write) -> Result<u8, (u8, String)> {
     let request = generation_request(&arguments)?;
-    let request =
-        agent_ix_semantic_ir::json::parse(&request).map_err(|error| (1, error.to_string()))?;
     let generation = generate_target(arguments.target, &request, |text, _path| text.to_owned())
         .map_err(|error| (1, error))?;
     for diagnostic in &generation.diagnostics {
-        eprintln!("{} {}", diagnostic.code, diagnostic.message);
+        eprintln!("{}", diagnostic_line(diagnostic));
     }
     let manifest = generation
         .manifest_json()
         .map_err(|error| (1, error.to_string()))?;
     if let Some(path) = arguments.manifest {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            fs::create_dir_all(parent)
+                .map_err(|error| (1, format!("{}: {error}", parent.display())))?;
+        }
         write_atomic(&path, manifest.as_bytes())
             .map_err(|error| (1, format!("{}: {error}", path.display())))?;
     } else {

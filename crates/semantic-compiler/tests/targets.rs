@@ -147,7 +147,7 @@ fn native_registry_matches_published_target_vocabulary() {
         assert!(owner.starts_with("agent-ix/filament-core-data#"));
         assert_eq!(
             target.is_implemented(),
-            matches!(target, Target::SysmlTextual)
+            matches!(target, Target::JsonSchema | Target::SysmlTextual)
         );
     }
     assert!("spec-bundle".parse::<Target>().is_err());

@@ -180,6 +180,8 @@ fn native_spec_bundle_rejects_missing_modules_and_other_dialects() {
         .output()
         .expect("compile");
     assert_eq!(default.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&default.stderr).contains("FRONTEND_NOT_IMPLEMENTED"));
+    let default_stderr = String::from_utf8_lossy(&default.stderr);
+    assert!(default_stderr.contains("INVALID_MANIFEST"));
+    assert!(default_stderr.contains("package-manifest.json"));
     assert!(!out.exists());
 }

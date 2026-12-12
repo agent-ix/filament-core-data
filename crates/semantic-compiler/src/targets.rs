@@ -1,6 +1,8 @@
 //! Schema-checked native generation. The seam returns text and a manifest.
 
-use crate::{array, embedded_schema, read_ir_with_limits, sysml, ImportedExports, IrLimits};
+use crate::{
+    array, embedded_schema, json_schema, read_ir_with_limits, sysml, ImportedExports, IrLimits,
+};
 use agent_ix_semantic_ir::{
     diag::{child, index, Located, Severity},
     json::{to_document_string, Json},
@@ -55,17 +57,17 @@ impl Target {
 
     /// Whether this native compiler has a renderer for the selected target.
     pub const fn is_implemented(self) -> bool {
-        matches!(self, Self::SysmlTextual)
+        matches!(self, Self::JsonSchema | Self::SysmlTextual)
     }
 
     fn backend(self) -> String {
-        if self.is_implemented() {
-            sysml::IDENTITY.to_owned()
-        } else {
-            format!(
+        match self {
+            Self::JsonSchema => json_schema::IDENTITY.to_owned(),
+            Self::SysmlTextual => sysml::IDENTITY.to_owned(),
+            _ => format!(
                 "ix://agent-ix/filament-core-data/backend/{}",
                 self.registration().0
-            )
+            ),
         }
     }
 }
@@ -315,10 +317,29 @@ pub fn generate_target(
         ));
     }
 
-    let rendered = match target {
-        Target::SysmlTextual => sysml::project(admitted.document()),
-        _ => return Err("an implemented target has no renderer".to_owned()),
-    };
+    let mut findings = admitted.diagnostics().to_vec();
+    if target == Target::JsonSchema {
+        let projected = json_schema::project(admitted.document());
+        findings.extend(projected.diagnostics);
+        if findings.iter().any(|finding| finding.blocking) {
+            return Ok(result(target, State::Unsupported, Vec::new(), findings));
+        }
+        let files = projected
+            .files
+            .into_iter()
+            .map(|file| {
+                let text = format(&file.text, &file.path);
+                File {
+                    path: file.path,
+                    media_type: file.media_type,
+                    semantic_identities: file.semantic_identities,
+                    text,
+                }
+            })
+            .collect();
+        return Ok(result(target, State::Success, files, findings));
+    }
+    let rendered = sysml::project(admitted.document());
     let Some(mut file) = rendered.file else {
         return Ok(result(
             target,
@@ -342,7 +363,6 @@ pub fn generate_target(
         semantic_identities: file.semantic_identities,
         text: format(&file.text, file.path),
     };
-    let mut findings = admitted.diagnostics().to_vec();
     findings.extend(rendered.diagnostics);
     Ok(result(target, State::Success, vec![file], findings))
 }
