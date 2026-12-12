@@ -1,5 +1,7 @@
 //! The native TypeScript target's resolved model and renderers.
 
+mod identity;
+mod identity_header;
 mod model;
 mod names;
 mod runtime;

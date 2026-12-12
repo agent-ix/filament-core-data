@@ -14,6 +14,7 @@ const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wi
 
 pub(super) struct Model<'a> {
     pub(super) entries: Vec<Entry<'a>>,
+    pub(super) document: &'a Json,
 }
 
 pub(super) struct Entry<'a> {
@@ -179,7 +180,10 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
         .into_iter()
         .map(|entry| resolver.entry(entry))
         .collect::<Result<_, _>>()?;
-    Ok(Model { entries })
+    Ok(Model {
+        entries,
+        document: read.document(),
+    })
 }
 
 impl<'a> Resolver<'a> {

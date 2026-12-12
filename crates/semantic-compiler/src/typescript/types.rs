@@ -220,7 +220,7 @@ fn optional(member: &Member<'_>) -> &'static str {
     }
 }
 
-fn property(name: &str) -> String {
+pub(super) fn property(name: &str) -> String {
     let mut characters = name.chars();
     let starts = characters
         .next()
@@ -235,7 +235,7 @@ fn property(name: &str) -> String {
     }
 }
 
-fn literal(value: &str) -> String {
+pub(super) fn literal(value: &str) -> String {
     serde_json::to_string(value).expect("encode JSON string")
 }
 

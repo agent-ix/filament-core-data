@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::{read_ir, ImportedExports};
 
-use super::{model, runtime, types, validators};
+use super::{identity, model, runtime, types, validators};
 
 const INPUT: &str =
     include_str!("../../../../test/fixtures/backends/typescript/input/semantic-ir.json");
@@ -147,6 +147,31 @@ fn generated_aggregate_validators_compile_for_the_existing_model_fixture() {
         ("types.ts", &types::render(&model)),
         ("validators.ts", &checks),
     ]);
+}
+
+#[test]
+#[trace("FR-067-AC-21")]
+fn native_identity_metadata_carries_the_fixture_contract_without_imports() {
+    let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let source = identity::render(&model);
+    for detail in [
+        "Node: \"ix://agent-ix/conformance/Node\"",
+        "\"Node.id\": \"ix://agent-ix/conformance/Node/id\"",
+        "\"Node.elapsed\": \"ms\"",
+        "kind: \"semantic\", value: \"draft\"",
+        "identity: \"ix://agent-ix/conformance/relationship/node-references-node\"",
+        "identity: \"ix://agent-ix/conformance/ext/doc\"",
+        "observedAt: \"2026-01-01T00:00:00Z\"",
+        "export const TYPE_OPERATIONS =",
+        "export const TYPE_CLAUSES =",
+        "export const TYPE_VARIANTS =",
+        "export const TYPE_CONSTRAINTS =",
+    ] {
+        assert!(source.contains(detail), "{detail}");
+    }
+    assert!(source.lines().all(|line| !line.starts_with("import ")));
+    assert_compiles(&[("identity.ts", &source)]);
 }
 
 #[test]
