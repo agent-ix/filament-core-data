@@ -1,0 +1,239 @@
+use agent_ix_semantic_compiler::{
+    sysml,
+    targets::{generate_target, State, Target},
+};
+use agent_ix_semantic_ir::json::{parse, to_document_string, Json};
+use agent_ix_semantic_schema::{COMMON, OUTPUT_MANIFEST};
+use ix_trace_rs::trace;
+use jsonschema::{Draft, Registry};
+
+const DOMAIN: &str =
+    include_str!("../../../fixtures/semantic/v1/positive/sysml-config-domain-bundle.json");
+
+const EXPECTED_MANIFEST: &str = concat!(
+    "{\n",
+    "\t\"contractVersion\": \"1.0.0\",\n",
+    "\t\"backend\": \"ix://agent-ix/filament-core-data/sysml-target\",\n",
+    "\t\"state\": \"success\",\n",
+    "\t\"files\": [\n",
+    "\t\t{\n",
+    "\t\t\t\"path\": \"model.sysml\",\n",
+    "\t\t\t\"mediaType\": \"text/x-sysml\",\n",
+    "\t\t\t\"semanticIdentities\": [\n",
+    "\t\t\t\t\"ix://agent-ix/config-service/ConfigRevision\"\n",
+    "\t\t\t]\n",
+    "\t\t}\n",
+    "\t],\n",
+    "\t\"diagnostics\": []\n",
+    "}\n",
+);
+
+fn request() -> serde_json::Value {
+    serde_json::json!({
+        "contractVersion": "1.0.0",
+        "ir": serde_json::from_str::<serde_json::Value>(DOMAIN).expect("domain"),
+        "profile": {
+            "contractVersion": "1.0.0",
+            "identity": "ix://agent-ix/filament-core-data/profile/sysml-v2-textual-2.0",
+            "version": "2.0.0",
+            "authority": "semantic-source",
+            "editDirection": "read-only",
+            "roundTrip": "one-way",
+            "unknownPolicy": "reject",
+            "allowedOmissions": [],
+            "enrichment": false,
+            "materializationLifetime": "durable"
+        },
+        "mappings": [],
+        "backend": {
+            "identity": sysml::IDENTITY,
+            "version": sysml::VERSION,
+            "supportedIrVersions": ["2.0.0"],
+            "supportedFeatures": ["record", "enum", "alias", "scalar"],
+            "options": {}
+        },
+        "outputRoot": "generated/sysml-v2-textual",
+        "limits": {
+            "maxInputBytes": 16777216,
+            "maxDepth": 128,
+            "maxNodes": 100000,
+            "maxCollectionItems": 10000,
+            "maxDiagnostics": 1000
+        }
+    })
+}
+
+fn parse_request(request: &serde_json::Value) -> Json {
+    parse(&request.to_string()).expect("compiler JSON")
+}
+
+fn manifest_validator() -> jsonschema::Validator {
+    let common: serde_json::Value = serde_json::from_str(COMMON).expect("common schema");
+    let identity = common["$id"].as_str().expect("common id").to_owned();
+    let registry = Registry::new()
+        .add(identity, Draft::Draft202012.create_resource(common))
+        .expect("resource")
+        .prepare()
+        .expect("schema registry");
+    jsonschema::draft202012::options()
+        .with_registry(&registry)
+        .build(&serde_json::from_str(OUTPUT_MANIFEST).expect("manifest schema"))
+        .expect("manifest validator")
+}
+
+#[trace("FR-063-AC-1", "FR-063-AC-2", "FR-063-AC-19")]
+#[test]
+fn native_registry_matches_published_target_vocabulary() {
+    let schema: serde_json::Value = serde_json::from_str(COMMON).expect("published common");
+    let enum_values = schema["$defs"]["target"]["enum"]
+        .as_array()
+        .expect("target enum");
+    let names: Vec<_> = Target::ALL
+        .iter()
+        .map(|target| target.registration().0)
+        .collect();
+    assert_eq!(
+        enum_values
+            .iter()
+            .map(|value| value.as_str().expect("wire name"))
+            .collect::<Vec<_>>(),
+        names
+    );
+    for target in Target::ALL {
+        let (name, owner) = target.registration();
+        assert_eq!(name.parse(), Ok(target));
+        assert!(owner.starts_with("agent-ix/filament-core-data#"));
+        assert_eq!(
+            target.is_implemented(),
+            matches!(target, Target::SysmlTextual)
+        );
+    }
+    assert!("spec-bundle".parse::<Target>().is_err());
+}
+
+#[trace(
+    "FR-063-AC-5",
+    "FR-063-AC-7",
+    "FR-063-AC-20",
+    "FR-063-AC-23",
+    "FR-138-AC-1"
+)]
+#[test]
+fn native_sysml_target_preserves_manifest_bytes_and_calls_formatter() {
+    let request = parse_request(&request());
+    let direct = sysml::project(request.get("ir").expect("IR"))
+        .file
+        .expect("domain projection");
+    let mut formats = 0;
+    let generated = generate_target(Target::SysmlTextual, &request, |text, path| {
+        formats += 1;
+        assert_eq!(path, "model.sysml");
+        assert_eq!(text, direct.text);
+        text.to_uppercase()
+    })
+    .expect("generation");
+    assert_eq!(formats, 1);
+    assert_eq!(generated.state, State::Success);
+    assert_eq!(generated.files.len(), 1);
+    assert_eq!(generated.files[0].text, direct.text.to_uppercase());
+    let encoded = generated.manifest_json().expect("manifest JSON");
+    assert_eq!(encoded, EXPECTED_MANIFEST);
+    assert!(manifest_validator().is_valid(&serde_json::from_str(&encoded).expect("manifest")));
+}
+
+#[trace(
+    "FR-063-AC-3",
+    "FR-063-AC-4",
+    "FR-063-AC-5",
+    "FR-063-AC-10",
+    "FR-063-AC-23"
+)]
+#[test]
+fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
+    let validator = manifest_validator();
+    let valid = request();
+
+    let mut invalid = valid.clone();
+    invalid
+        .as_object_mut()
+        .expect("request object")
+        .remove("profile");
+    let mut old_version = valid.clone();
+    old_version["ir"]["contractVersion"] = "1.0.0".into();
+    let mut unsupported = valid.clone();
+    unsupported["ir"]["types"][2]["abstract"] = true.into();
+
+    for (request, target, state, pointer, code) in [
+        (
+            &invalid,
+            Target::Rust,
+            State::Invalid,
+            "/profile",
+            "agent-ix.compiler.INVALID_REQUEST",
+        ),
+        (
+            &old_version,
+            Target::SysmlTextual,
+            State::Invalid,
+            "/ir/contractVersion",
+            "agent-ix.compiler.UNKNOWN_CONTRACT_VERSION",
+        ),
+        (
+            &valid,
+            Target::Rust,
+            State::Unavailable,
+            "",
+            "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED",
+        ),
+        (
+            &unsupported,
+            Target::SysmlTextual,
+            State::Unsupported,
+            "/types/2",
+            "agent-ix.sysml-target.UNSUPPORTED_CONSTRUCT",
+        ),
+    ] {
+        let generated = generate_target(target, &parse_request(request), |_, _| {
+            panic!("a refused file cannot format")
+        })
+        .expect("generation");
+        assert_eq!(generated.state, state, "{:?}", generated.diagnostics);
+        assert!(generated.files.is_empty());
+        let finding = generated
+            .diagnostics
+            .iter()
+            .find(|entry| entry.pointer == pointer)
+            .expect("located finding");
+        assert_eq!(finding.code, code);
+        assert!(finding.blocking);
+        let encoded = generated.manifest_json().expect("manifest JSON");
+        assert!(
+            validator
+                .is_valid(&serde_json::from_str::<serde_json::Value>(&encoded).expect("manifest")),
+            "{encoded}"
+        );
+    }
+}
+
+#[trace("FR-063-AC-7")]
+#[test]
+fn native_target_uses_package_identity_when_no_types_are_rendered() {
+    let mut request = request();
+    request["ir"]["types"] = serde_json::json!([]);
+    let native = parse_request(&request);
+    let generation = generate_target(Target::SysmlTextual, &native, |text, _| text.to_owned())
+        .expect("generation");
+    assert_eq!(
+        generation.state,
+        State::Success,
+        "{:?}",
+        generation.diagnostics
+    );
+    assert_eq!(
+        generation.files[0].semantic_identities,
+        ["ix://agent-ix/config-service"]
+    );
+    let manifest = parse(&generation.manifest_json().expect("manifest JSON")).expect("manifest");
+    let as_json = serde_json::from_str(&to_document_string(&manifest)).expect("manifest value");
+    assert!(manifest_validator().is_valid(&as_json));
+}

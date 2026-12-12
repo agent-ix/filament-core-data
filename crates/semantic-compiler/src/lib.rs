@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+mod embedded_schema;
 pub mod frontend;
 pub mod inspect;
 pub mod package_document;
@@ -9,6 +10,7 @@ pub mod package_files;
 pub mod package_graph;
 pub mod package_version;
 pub mod sysml;
+pub mod targets;
 
 pub use agent_ix_semantic_ir::{ImportedExports, Suppression};
 

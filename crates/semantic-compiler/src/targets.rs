@@ -1,0 +1,487 @@
+//! Schema-checked native generation. The seam returns text and a manifest.
+
+use crate::{array, embedded_schema, read_ir_with_limits, sysml, ImportedExports, IrLimits};
+use agent_ix_semantic_ir::{
+    diag::{child, index, Located, Severity},
+    json::{to_document_string, Json},
+};
+use agent_ix_semantic_schema::{COMMON, COMPILER_REQUEST, MAPPING, PROFILE, SEMANTIC_IR};
+use ix_trace_rs::implements;
+use jsonschema::{error::ValidationErrorKind, Validator};
+use serde::Serialize;
+use std::{collections::HashSet, fmt, str::FromStr, sync::OnceLock};
+
+const COMPILER: &str = "ix://agent-ix/filament-core-data/compiler";
+
+/// One of the published generation targets.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Target {
+    /// Draft 2020-12 JSON Schema.
+    JsonSchema,
+    /// A Rust Serde crate.
+    Rust,
+    /// A TypeScript package.
+    TypeScript,
+    /// A Python package with Pydantic models.
+    PythonPydantic,
+    /// A Python package with dataclass models.
+    PythonDataclass,
+    /// The one-way SysML v2 text projection.
+    SysmlTextual,
+}
+
+impl Target {
+    /// The generated-target wire spelling and its owning issue.
+    pub const fn registration(self) -> (&'static str, &'static str) {
+        match self {
+            Self::JsonSchema => ("json-schema", "agent-ix/filament-core-data#85"),
+            Self::Rust => ("rust", "agent-ix/filament-core-data#21"),
+            Self::TypeScript => ("typescript", "agent-ix/filament-core-data#22"),
+            Self::PythonPydantic => ("python-pydantic-v2", "agent-ix/filament-core-data#23"),
+            Self::PythonDataclass => ("python-dataclass", "agent-ix/filament-core-data#23"),
+            Self::SysmlTextual => ("sysml-v2-textual", "agent-ix/filament-core-data#37"),
+        }
+    }
+
+    /// All recognized target names in published order.
+    pub const ALL: [Self; 6] = [
+        Self::JsonSchema,
+        Self::Rust,
+        Self::TypeScript,
+        Self::PythonPydantic,
+        Self::PythonDataclass,
+        Self::SysmlTextual,
+    ];
+
+    /// Whether this native compiler has a renderer for the selected target.
+    pub const fn is_implemented(self) -> bool {
+        matches!(self, Self::SysmlTextual)
+    }
+
+    fn backend(self) -> String {
+        if self.is_implemented() {
+            sysml::IDENTITY.to_owned()
+        } else {
+            format!(
+                "ix://agent-ix/filament-core-data/backend/{}",
+                self.registration().0
+            )
+        }
+    }
+}
+
+/// A name outside the published target vocabulary.
+#[derive(Debug, Eq, PartialEq)]
+pub struct UnknownTarget(String);
+
+impl fmt::Display for UnknownTarget {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<_> = Target::ALL
+            .iter()
+            .map(|target| target.registration().0)
+            .collect();
+        write!(
+            out,
+            "unknown generated target {:?}; the contract declares {}",
+            self.0,
+            names.join(", ")
+        )
+    }
+}
+
+impl std::error::Error for UnknownTarget {}
+
+impl FromStr for Target {
+    type Err = UnknownTarget;
+
+    #[implements("FR-063-AC-1", "FR-063-AC-2")]
+    fn from_str(target: &str) -> Result<Self, Self::Err> {
+        Self::ALL
+            .into_iter()
+            .find(|entry| entry.registration().0 == target)
+            .ok_or_else(|| UnknownTarget(target.to_owned()))
+    }
+}
+
+/// A generation result's state in the output manifest.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    /// The target emitted all supported files.
+    Success,
+    /// The request or its IR was refused.
+    Invalid,
+    /// The target cannot represent the admitted document.
+    Unsupported,
+    /// The named target has no native implementation yet.
+    Unavailable,
+}
+
+/// One output file and its semantic reconciliation.
+pub struct File {
+    /// Target-relative path, guaranteed by the seam.
+    pub path: &'static str,
+    /// Media type of the emitted text.
+    pub media_type: &'static str,
+    /// The declarations represented by this file.
+    pub semantic_identities: Vec<String>,
+    /// The final text after the caller's formatter.
+    pub text: String,
+}
+
+/// The result of running a target; no output has been written.
+pub struct Generation {
+    backend: String,
+    /// The target's state.
+    pub state: State,
+    /// The files to write on success, empty on every refusal.
+    pub files: Vec<File>,
+    /// Stable, ordered diagnostics; pointers are retained for API callers.
+    pub diagnostics: Vec<Located>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Manifest<'a> {
+    contract_version: &'static str,
+    backend: &'a str,
+    state: State,
+    files: Vec<ManifestFile<'a>>,
+    diagnostics: Vec<ManifestDiagnostic<'a>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ManifestFile<'a> {
+    path: &'a str,
+    media_type: &'a str,
+    semantic_identities: &'a [String],
+}
+
+#[derive(Serialize)]
+struct ManifestDiagnostic<'a> {
+    code: &'a str,
+    severity: &'a str,
+    message: &'a str,
+    owner: &'a str,
+    blocking: bool,
+    causes: [(); 0],
+    related: [(); 0],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    locus: Option<serde_json::Value>,
+}
+
+impl Generation {
+    /// Serializes the published output manifest with the compiler's tab indentation.
+    #[implements("FR-063-AC-5", "FR-063-AC-23")]
+    pub fn manifest_json(&self) -> Result<String, serde_json::Error> {
+        let manifest = Manifest {
+            contract_version: "1.0.0",
+            backend: &self.backend,
+            state: self.state,
+            files: self
+                .files
+                .iter()
+                .map(|file| ManifestFile {
+                    path: file.path,
+                    media_type: file.media_type,
+                    semantic_identities: &file.semantic_identities,
+                })
+                .collect(),
+            diagnostics: self
+                .diagnostics
+                .iter()
+                .map(|entry| {
+                    let locus = entry
+                        .locus
+                        .as_ref()
+                        .map(|locus| serde_json::from_str(&to_document_string(locus)))
+                        .transpose()?;
+                    Ok(ManifestDiagnostic {
+                        code: entry.code,
+                        severity: entry.severity.as_str(),
+                        message: &entry.message,
+                        owner: &entry.owner,
+                        blocking: entry.blocking,
+                        causes: [],
+                        related: [],
+                        locus,
+                    })
+                })
+                .collect::<Result<Vec<_>, serde_json::Error>>()?,
+        };
+        let mut bytes = Vec::new();
+        let mut serializer = serde_json::Serializer::with_formatter(
+            &mut bytes,
+            serde_json::ser::PrettyFormatter::with_indent(b"\t"),
+        );
+        manifest.serialize(&mut serializer)?;
+        bytes.push(b'\n');
+        String::from_utf8(bytes).map_err(|error| {
+            serde_json::Error::io(std::io::Error::new(std::io::ErrorKind::InvalidData, error))
+        })
+    }
+}
+
+/// Validates and renders the published request over the selected target.
+///
+/// The caller supplies the formatter and handles placing files on disk. An
+/// error means the embedded schema or request representation could not load.
+#[implements("FR-063-AC-3", "FR-063-AC-4", "FR-063-AC-23")]
+pub fn generate_target(
+    target: Target,
+    request: &Json,
+    mut format: impl FnMut(&str, &str) -> String,
+) -> Result<Generation, String> {
+    let instance =
+        serde_json::from_str(&to_document_string(request)).map_err(|error| error.to_string())?;
+    let findings = request_findings(&instance)?;
+    if !findings.is_empty() {
+        return Ok(result(target, State::Invalid, Vec::new(), findings));
+    }
+    if !target.is_implemented() {
+        let (name, owner) = target.registration();
+        let finding = diagnostic(
+            "".to_owned(),
+            "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED",
+            format!("the {name} generation backend is not implemented in this repository; it is {owner}"),
+        );
+        return Ok(result(
+            target,
+            State::Unavailable,
+            Vec::new(),
+            vec![finding],
+        ));
+    }
+
+    let Some(ir) = request.get("ir") else {
+        return Err("a validated compiler request has no IR".to_owned());
+    };
+    let limits = request.get("limits");
+    let defaults = IrLimits::default();
+    let limit = |key, default| {
+        limits
+            .and_then(|node| node.get(key))
+            .and_then(Json::as_i64)
+            .and_then(|value| usize::try_from(value).ok())
+            .unwrap_or(default)
+    };
+    let limits = IrLimits {
+        max_input_bytes: limit("maxInputBytes", defaults.max_input_bytes),
+        max_depth: limit("maxDepth", defaults.max_depth),
+        max_nodes: limit("maxNodes", defaults.max_nodes),
+        max_collection_items: limit("maxCollectionItems", defaults.max_collection_items),
+    };
+    let admitted = match read_ir_with_limits(
+        to_document_string(ir).as_bytes(),
+        ImportedExports::Unknown,
+        limits,
+    ) {
+        Ok(admitted) => admitted,
+        Err(error) => {
+            let code = match error.kind {
+                agent_ix_semantic_ir::json::JsonErrorKind::InputBytes { .. } => {
+                    "agent-ix.compiler.LIMIT_MAX_INPUT_BYTES"
+                }
+                agent_ix_semantic_ir::json::JsonErrorKind::Depth { .. } => {
+                    "agent-ix.compiler.LIMIT_MAX_DEPTH"
+                }
+                agent_ix_semantic_ir::json::JsonErrorKind::Malformed => {
+                    "agent-ix.compiler.INVALID_REQUEST"
+                }
+            };
+            return Ok(result(
+                target,
+                State::Invalid,
+                Vec::new(),
+                vec![diagnostic("/ir".to_owned(), code, error.to_string())],
+            ));
+        }
+    };
+    if admitted.diagnostics().iter().any(|entry| entry.blocking) {
+        return Ok(result(
+            target,
+            State::Invalid,
+            Vec::new(),
+            admitted.diagnostics().to_vec(),
+        ));
+    }
+    if let Some(finding) = unrendered_shape(admitted.document(), &target.backend()) {
+        return Ok(result(
+            target,
+            State::Unsupported,
+            Vec::new(),
+            vec![finding],
+        ));
+    }
+
+    let rendered = match target {
+        Target::SysmlTextual => sysml::project(admitted.document()),
+        _ => return Err("an implemented target has no renderer".to_owned()),
+    };
+    let Some(mut file) = rendered.file else {
+        return Ok(result(
+            target,
+            State::Unsupported,
+            Vec::new(),
+            rendered.diagnostics,
+        ));
+    };
+    if file.semantic_identities.is_empty() {
+        if let Some(identity) = ir
+            .get("package")
+            .and_then(|package| package.get("identity"))
+            .and_then(Json::as_str)
+        {
+            file.semantic_identities.push(format!("ix://{identity}"));
+        }
+    }
+    let file = File {
+        path: file.path,
+        media_type: file.media_type,
+        semantic_identities: file.semantic_identities,
+        text: format(&file.text, file.path),
+    };
+    let mut findings = admitted.diagnostics().to_vec();
+    findings.extend(rendered.diagnostics);
+    Ok(result(target, State::Success, vec![file], findings))
+}
+
+fn request_findings(instance: &serde_json::Value) -> Result<Vec<Located>, String> {
+    static VALIDATOR: OnceLock<Result<Validator, String>> = OnceLock::new();
+    let validator = VALIDATOR
+        .get_or_init(|| {
+            embedded_schema::validator(COMPILER_REQUEST, &[COMMON, SEMANTIC_IR, PROFILE, MAPPING])
+        })
+        .as_ref()
+        .map_err(Clone::clone)?;
+    let mut findings = Vec::new();
+    for error in validator.iter_errors(instance) {
+        let pointer = error.instance_path().to_string();
+        let message = error.to_string();
+        let pointers = match error.kind() {
+            ValidationErrorKind::AdditionalProperties { unexpected } => {
+                unexpected.iter().map(|key| child(&pointer, key)).collect()
+            }
+            ValidationErrorKind::Required { property } => vec![property
+                .as_str()
+                .map_or(pointer.clone(), |key| child(&pointer, key))],
+            _ => vec![pointer],
+        };
+        for pointer in pointers {
+            if pointer == "/ir/contractVersion" {
+                let version = match instance.pointer("/ir/contractVersion") {
+                    Some(serde_json::Value::String(text)) => text.clone(),
+                    Some(value) => value.to_string(),
+                    None => "undefined".to_owned(),
+                };
+                findings.push(diagnostic(pointer, "agent-ix.compiler.UNKNOWN_CONTRACT_VERSION", format!("the IR document declares contract version {version}; this compiler supports 2.0.0")));
+            } else {
+                let display = if pointer.is_empty() {
+                    "(document root)"
+                } else {
+                    &pointer
+                };
+                let detail = format!("{display}: {message}");
+                findings.push(diagnostic(
+                    pointer,
+                    "agent-ix.compiler.INVALID_REQUEST",
+                    detail,
+                ));
+            }
+        }
+    }
+    Ok(findings)
+}
+
+fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
+    let tuple_kinds: HashSet<_> = array(ir, "constructs")
+        .iter()
+        .filter(|node| {
+            node.get("construct")
+                .and_then(|contract| contract.get("shape"))
+                .and_then(Json::as_str)
+                == Some("tuple")
+        })
+        .filter_map(|node| kind_key(node.get("kind")?))
+        .collect();
+    array(ir, "types")
+        .iter()
+        .enumerate()
+        .find_map(|(at, definition)| {
+            let kind = definition.get("kind")?;
+            let shape = if kind.as_str() == Some("option") {
+                "option"
+            } else if kind_key(kind).is_some_and(|key| tuple_kinds.contains(&key)) {
+                "tuple"
+            } else {
+                return None;
+            };
+            let pointer = index("/types", at);
+            let identity = definition
+                .get("identity")
+                .and_then(Json::as_str)
+                .unwrap_or("undefined");
+            let message = format!(
+                "backend {backend} renders no {shape} construct; {identity} at {pointer} is one"
+            );
+            Some(diagnostic(
+                pointer,
+                "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
+                message,
+            ))
+        })
+}
+
+fn kind_key(kind: &Json) -> Option<(&str, &str)> {
+    Some((kind.get("module")?.as_str()?, kind.get("name")?.as_str()?))
+}
+
+fn diagnostic(pointer: String, code: &'static str, message: String) -> Located {
+    Located {
+        pointer,
+        code,
+        message,
+        owner: COMPILER.to_owned(),
+        severity: Severity::Error,
+        blocking: true,
+        locus: None,
+    }
+}
+
+fn result(
+    target: Target,
+    state: State,
+    files: Vec<File>,
+    mut diagnostics: Vec<Located>,
+) -> Generation {
+    fn locus_key(entry: &Located) -> (bool, &str, i64, i64) {
+        let Some(locus) = &entry.locus else {
+            return (true, "", 0, 0);
+        };
+        (
+            false,
+            locus.get("path").and_then(Json::as_str).unwrap_or_default(),
+            locus
+                .get("startLine")
+                .and_then(Json::as_i64)
+                .unwrap_or_default(),
+            locus
+                .get("startColumn")
+                .and_then(Json::as_i64)
+                .unwrap_or_default(),
+        )
+    }
+    diagnostics.sort_by(|left, right| {
+        locus_key(left)
+            .cmp(&locus_key(right))
+            .then(left.code.cmp(right.code))
+            .then(left.message.cmp(&right.message))
+    });
+    Generation {
+        backend: target.backend(),
+        state,
+        files,
+        diagnostics,
+    }
+}

@@ -8,7 +8,7 @@ use agent_ix_semantic_ir::json::{JsonError, ReadLimits};
 use agent_ix_semantic_schema::{COMMON, MAPPING, PACKAGE_MANIFEST, PROFILE};
 use ix_trace_rs::implements;
 use jsonschema::error::ValidationErrorKind;
-use jsonschema::{Draft, Registry, Validator};
+use jsonschema::Validator;
 use serde_json::Value;
 
 /// One of the published package resolution documents.
@@ -33,7 +33,7 @@ impl DocumentKind {
             Self::Profile => (PROFILE, &PROFILE_VALIDATOR),
         };
         validator
-            .get_or_init(|| compile_validator(schema))
+            .get_or_init(|| crate::embedded_schema::validator(schema, &[COMMON]))
             .as_ref()
             .map_err(|message| PackageDocumentError::EmbeddedSchema(message.clone()))
     }
@@ -45,26 +45,6 @@ impl DocumentKind {
             Self::Profile => "agent-ix.compiler.INVALID_PROFILE",
         }
     }
-}
-
-fn compile_validator(schema: &str) -> Result<Validator, String> {
-    let common: Value = serde_json::from_str(COMMON).map_err(|error| error.to_string())?;
-    let schema: Value = serde_json::from_str(schema).map_err(|error| error.to_string())?;
-    let common_id = common["$id"]
-        .as_str()
-        .ok_or("published common schema has no identifier")?;
-    let registry = Registry::new()
-        .add(
-            common_id,
-            Draft::Draft202012.create_resource(common.clone()),
-        )
-        .and_then(|registry| registry.prepare())
-        .map_err(|error| error.to_string())?;
-    jsonschema::draft202012::options()
-        .with_registry(&registry)
-        .should_validate_formats(true)
-        .build(&schema)
-        .map_err(|error| error.to_string())
 }
 
 /// One schema refusal at an authored JSON pointer and source position.
