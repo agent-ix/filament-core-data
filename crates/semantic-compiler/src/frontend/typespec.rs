@@ -14,6 +14,7 @@ use std::{
 };
 
 pub mod identity;
+pub mod lower;
 
 const PROTOCOL: u8 = 1;
 const REQUEST_BYTES: usize = 64 * 1024;

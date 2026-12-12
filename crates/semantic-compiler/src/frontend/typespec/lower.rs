@@ -1,0 +1,742 @@
+//! Semantic IR lowering over the checked TypeSpec graph.
+
+use super::{
+    check,
+    identity::{plan_identities, IdentityFinding, IdentityPlan},
+    CheckedValue, CheckerDiagnostic, CheckerError, CheckerLimits, CheckerRequest, Decorator, Node,
+    Packet, Severity, Span,
+};
+use crate::{
+    package_files::PackageFileError,
+    package_resolve::{ResolvedPackages, SelectedProfile},
+    read_ir_with_limits, ImportedExports, IrLimits, ReadIr,
+};
+use agent_ix_extraction_frontend::{lower::diagnostic_code, slug, PackageIdentity};
+use agent_ix_semantic_ir::{diag::Located, json::JsonError};
+use ix_trace_rs::implements;
+use serde_json::{json, Value};
+use std::{collections::BTreeMap, path::Path};
+
+const DECORATORS: &str = "AgentIx.Semantic.Decorators";
+const NAMESPACE: &str = "AgentIx.Semantic";
+const UNSUPPORTED: &str = "agent-ix.compiler.UNSUPPORTED_DECLARATION";
+const INVALID_ARGUMENT: &str = "agent-ix.compiler.INVALID_DECORATOR_ARGUMENT";
+
+/// A located refusal of an authored TypeSpec statement or application.
+#[derive(Debug)]
+pub struct Finding {
+    /// Stable compiler diagnostic code.
+    pub code: &'static str,
+    /// Authored location, when available.
+    pub span: Option<Span>,
+    /// Earlier applications of a decorator that must be unique.
+    pub related: Vec<Span>,
+    /// The refused declaration or argument.
+    pub message: String,
+}
+
+/// A native TypeSpec phase could not produce an admitted IR document.
+#[derive(Debug)]
+pub enum CompileError {
+    /// Package and source inventory refused an input.
+    Source(PackageFileError),
+    /// The selected package or entrypoint did not name a known input.
+    Request(&'static str),
+    /// The approved checker did not provide an admitted packet.
+    Checker(CheckerError),
+    /// TypeSpec itself reported an error.
+    TypeSpec(Vec<CheckerDiagnostic>),
+    /// Authored or synthesized identity claims conflicted.
+    Identity(Vec<IdentityFinding>),
+    /// One or more declarations could not be lowered.
+    Lowering(Vec<Finding>),
+    /// The compiler exceeded its bounds while admitting the resulting IR.
+    Parse(JsonError),
+    /// The published IR reader refused the output.
+    Admission(Vec<Located>),
+}
+
+/// Runs the pinned TypeSpec checker over the selected package and lowers its graph.
+///
+/// The root entrypoint must be present in the package's declared source inventory.
+#[implements("FR-046-AC-21")]
+pub fn compile(
+    graph: &ResolvedPackages,
+    profile: Option<&SelectedProfile>,
+    entrypoint: &Path,
+    limits: IrLimits,
+) -> Result<ReadIr, CompileError> {
+    let root = graph
+        .packages
+        .get(graph.root)
+        .ok_or(CompileError::Request("selected package has no root"))?;
+    let files = root.source_files().map_err(CompileError::Source)?;
+    if !files.iter().any(|source| source == entrypoint) {
+        return Err(CompileError::Request(
+            "entrypoint is outside the declared package source inventory",
+        ));
+    }
+    let imports = graph
+        .packages
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| *index != graph.root)
+        .map(|(_, package)| package.files.root().to_path_buf())
+        .collect();
+    let packet = check(&CheckerRequest {
+        root: root.files.root().to_path_buf(),
+        imports,
+        entrypoint: entrypoint.to_path_buf(),
+        limits: CheckerLimits {
+            max_input_bytes: limits.max_input_bytes,
+            max_nodes: limits.max_nodes,
+            ..CheckerLimits::default()
+        },
+    })
+    .map_err(CompileError::Checker)?;
+    if packet
+        .diagnostics
+        .iter()
+        .any(|finding| finding.severity == Severity::Error)
+    {
+        return Err(CompileError::TypeSpec(packet.diagnostics));
+    }
+    lower(&packet, graph, profile, limits)
+}
+
+fn lower(
+    packet: &Packet,
+    graph: &ResolvedPackages,
+    profile: Option<&SelectedProfile>,
+    limits: IrLimits,
+) -> Result<ReadIr, CompileError> {
+    let root = graph
+        .packages
+        .get(graph.root)
+        .ok_or(CompileError::Request("selected package has no root"))?;
+    let (org, name) = root
+        .identity
+        .split_once('/')
+        .ok_or(CompileError::Request("invalid selected package identity"))?;
+    let package = PackageIdentity::new(org, name);
+    let plan = plan_identities(packet, &package).map_err(CompileError::Identity)?;
+    let mut lower = Lowerer {
+        packet,
+        source: format!("ix://{}/source/typespec", root.identity),
+        plan,
+        package,
+        diagnostics: Vec::new(),
+    };
+    let mut types = Vec::new();
+    for node in packet.roots.iter().filter_map(|id| packet.nodes.get(*id)) {
+        if let Some(identity) = lower.plan.types.get(&node.id).cloned() {
+            if let Some(definition) = lower.definition(node, &identity) {
+                types.push(definition);
+            }
+        } else if inhabits_package(node) && node.kind == "Interface" {
+            lower.refuse(
+                node.span.as_ref(),
+                UNSUPPORTED,
+                "interface lowering is not available",
+            );
+        }
+    }
+    if types.is_empty() && lower.diagnostics.is_empty() {
+        lower.refuse(
+            None,
+            UNSUPPORTED,
+            "the package supplies no named TypeSpec types",
+        );
+    }
+    if !lower.diagnostics.is_empty() {
+        lower.diagnostics.sort_by(|left, right| {
+            left.span
+                .cmp(&right.span)
+                .then(left.code.cmp(right.code))
+                .then(left.message.cmp(&right.message))
+        });
+        return Err(CompileError::Lowering(lower.diagnostics));
+    }
+    sort_identities(&mut types);
+    let profile_versions: Vec<_> = profile
+        .into_iter()
+        .filter_map(|profile| profile.declaration["version"].as_str())
+        .collect();
+    let mapping_versions: Vec<_> = profile
+        .into_iter()
+        .flat_map(|profile| &profile.mappings)
+        .filter_map(|mapping| mapping["version"].as_str())
+        .collect();
+    let document = json!({
+        "contractVersion": "2.0.0",
+        "canonicalization": {"algorithm": "rfc8785-v1"},
+        "source": {"identity": lower.source, "version": root.version, "dialect": "typespec"},
+        "package": {"identity": root.identity, "version": root.version, "mappingVersions": mapping_versions, "profileVersions": profile_versions},
+        "constructs": [],
+        "types": types,
+        "occurrences": [],
+        "extensions": []
+    });
+    let exports = graph.imported_exports();
+    let read = read_ir_with_limits(
+        document.to_string().as_bytes(),
+        ImportedExports::Selected(&exports),
+        limits,
+    )
+    .map_err(CompileError::Parse)?;
+    if read.diagnostics().iter().any(|finding| finding.blocking) {
+        return Err(CompileError::Admission(read.diagnostics().to_vec()));
+    }
+    Ok(read)
+}
+
+struct Lowerer<'a> {
+    packet: &'a Packet,
+    package: PackageIdentity,
+    source: String,
+    plan: IdentityPlan,
+    diagnostics: Vec<Finding>,
+}
+
+impl Lowerer<'_> {
+    fn definition(&mut self, node: &Node, identity: &str) -> Option<Value> {
+        let origin = self.origin(node.span.as_ref()?);
+        let name = node.name.as_deref()?;
+        let allowed = [
+            "@role",
+            "@unknownPolicy",
+            "@doc",
+            "@minValue",
+            "@maxValue",
+            "@minValueExclusive",
+            "@maxValueExclusive",
+            "@minLength",
+            "@maxLength",
+            "@minItems",
+            "@maxItems",
+            "@pattern",
+            "@format",
+        ];
+        let uses = self.decorators(node, &allowed);
+        let mut roles = uses
+            .get("@role")
+            .into_iter()
+            .flatten()
+            .filter_map(|app| self.string_argument(app, 0))
+            .collect::<Vec<_>>();
+        roles.sort_unstable();
+        roles.dedup();
+        let policy = uses
+            .get("@unknownPolicy")
+            .and_then(|applications| self.string_argument(applications[0], 0))
+            .unwrap_or("reject");
+        if !matches!(policy, "reject" | "preserve" | "surface") {
+            self.refuse(
+                uses.get("@unknownPolicy")
+                    .and_then(|items| items[0].span.as_ref()),
+                INVALID_ARGUMENT,
+                "invalid @unknownPolicy",
+            );
+        }
+        let mut result = json!({
+            "identity": identity, "displayName": name, "roles": roles, "origin": origin,
+            "constraints": [], "extensions": extensions(node), "unknownPolicy": policy
+        });
+        match node.kind.as_str() {
+            "Model" if node.indexer.is_none() && node.base.is_none() => {
+                let mut fields: Vec<_> = node
+                    .members
+                    .iter()
+                    .filter_map(|id| self.packet.nodes.get(*id))
+                    .filter_map(|field| self.field(node, field))
+                    .collect();
+                sort_identities(&mut fields);
+                result["kind"] = "record".into();
+                result["fields"] = fields.into();
+            }
+            "Scalar" => {
+                let base = node.base.and_then(|id| self.packet.nodes.get(id))?;
+                if let Some(target) = self.plan.types.get(&base.id) {
+                    result["kind"] = "alias".into();
+                    result["target"] = target.as_str().into();
+                } else if let Some((scalar, _)) = standard_scalar(base) {
+                    result["kind"] = "scalar".into();
+                    result["scalar"] = scalar.into();
+                } else {
+                    self.refuse(
+                        node.span.as_ref(),
+                        "agent-ix.compiler.UNSUPPORTED_SCALAR_BASE",
+                        "the checked scalar base cannot be lowered",
+                    );
+                    return None;
+                }
+            }
+            _ => {
+                self.refuse(
+                    node.span.as_ref(),
+                    UNSUPPORTED,
+                    format!(
+                        "checked {} declaration {name} has no native lowering",
+                        node.kind
+                    ),
+                );
+                return None;
+            }
+        }
+        let scalar = self.scalar(node);
+        result["constraints"] = self
+            .constraints(&uses, name, None, identity, scalar, node.span.as_ref())
+            .into();
+        Some(result)
+    }
+
+    fn field(&mut self, owner: &Node, field: &Node) -> Option<Value> {
+        let span = field.span.as_ref()?;
+        let identity = self.plan.fields.get(&(owner.id, field.id))?.clone();
+        let name = field.name.as_deref()?;
+        let owner_name = owner.name.as_deref()?;
+        if self.plan.width_aliases.contains_key(&(owner.id, field.id)) {
+            self.refuse(
+                Some(span),
+                UNSUPPORTED,
+                format!("the native width alias for {name} has no lowering"),
+            );
+            return None;
+        }
+        let allowed = [
+            "@doc",
+            "@identityField",
+            "@unit",
+            "@presence",
+            "@multiplicity",
+            "@collection",
+            "@defaultKind",
+            "@minValue",
+            "@maxValue",
+            "@minValueExclusive",
+            "@maxValueExclusive",
+            "@minLength",
+            "@maxLength",
+            "@minItems",
+            "@maxItems",
+            "@format",
+            "@pattern",
+        ];
+        let uses = self.decorators(field, &allowed);
+        let Some((target, nullable, collection)) = member_shape(self.packet, field) else {
+            self.refuse(
+                Some(span),
+                "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+                format!("the checked type of {name} cannot be resolved"),
+            );
+            return None;
+        };
+        let type_ref = if let Some(identity) = self.plan.types.get(&target.id) {
+            identity.clone()
+        } else if let Some((_, kernel)) = standard_scalar(target) {
+            format!("ix://filament/native/{kernel}")
+        } else if target.kind == "Intrinsic" && target.name.as_deref() == Some("unknown") {
+            "ix://filament/native/JsonObject".to_owned()
+        } else {
+            self.refuse(
+                Some(span),
+                "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+                format!("the checked type of {name} has no native or selected declaration"),
+            );
+            return None;
+        };
+        let optional = field.optional.unwrap_or(false);
+        let explicit_presence = uses
+            .get("@presence")
+            .and_then(|items| self.string_argument(items[0], 0));
+        let presence = explicit_presence.unwrap_or(if optional { "optional" } else { "required" });
+        if !matches!(presence, "required" | "optional") {
+            self.refuse(
+                uses.get("@presence")
+                    .and_then(|items| items[0].span.as_ref()),
+                INVALID_ARGUMENT,
+                "invalid @presence",
+            );
+        }
+        let mut lower = i64::from(!optional);
+        let mut upper = (!collection).then_some(1);
+        if let Some(application) = uses.get("@multiplicity").map(|items| items[0]) {
+            lower = self
+                .number_argument(application, 0)
+                .and_then(|text| text.parse().ok())
+                .unwrap_or(-1);
+            upper = application
+                .arguments
+                .get(1)
+                .and_then(|_| self.number_argument(application, 1))
+                .and_then(|text| text.parse().ok());
+            if lower < 0 || upper.is_some_and(|upper| upper < lower) {
+                self.refuse(
+                    application.span.as_ref(),
+                    "agent-ix.semantic-ir.INVALID_MULTIPLICITY",
+                    "invalid @multiplicity bounds",
+                );
+            }
+        }
+        let mut multiplicity = json!({"lower": lower, "ordered": false, "unique": false});
+        if let Some(upper) = upper {
+            multiplicity["upper"] = upper.into();
+        }
+        if upper.is_none_or(|upper| upper > 1) {
+            if let Some(application) = uses.get("@collection").map(|items| items[0]) {
+                for (index, key) in ["ordered", "unique"].into_iter().enumerate() {
+                    match application.arguments.get(index).map(|arg| &arg.value) {
+                        Some(CheckedValue::BooleanValue { value }) => {
+                            multiplicity[key] = (*value).into()
+                        }
+                        _ => self.refuse(
+                            application.span.as_ref(),
+                            INVALID_ARGUMENT,
+                            "@collection requires two booleans",
+                        ),
+                    }
+                }
+            }
+        }
+        let mut extensions = extensions(field);
+        if uses.contains_key("@identityField") {
+            extensions.push(extension("identity", false, json!({"identity": true})));
+        }
+        sort_identities(&mut extensions);
+        let default_kind = uses
+            .get("@defaultKind")
+            .and_then(|items| self.string_argument(items[0], 0));
+        let mut result = json!({
+            "identity": identity, "name": name, "typeRef": type_ref, "presence": presence,
+            "nullable": nullable || (!collection && target.kind == "Intrinsic" && target.name.as_deref() == Some("unknown")),
+            "defaultKind": default_kind.unwrap_or(if field.default.is_some() { "semantic" } else { "none" }),
+            "multiplicity": multiplicity, "origin": self.origin(span), "extensions": extensions
+        });
+        if let Some(default) = &field.default {
+            if let Some(value) = lower_value(self.packet, default, self.scalar(target)) {
+                result["defaultValue"] = value;
+            } else {
+                self.refuse(
+                    Some(span),
+                    UNSUPPORTED,
+                    "the checked default value has no native lowering",
+                );
+            }
+        } else if let Some(application) = uses.get("@defaultKind").map(|items| items[0]) {
+            self.refuse(
+                application.span.as_ref(),
+                "agent-ix.compiler.DEFAULT_KIND_WITHOUT_VALUE",
+                "@defaultKind requires an authored default",
+            );
+        }
+        if let Some(application) = uses.get("@unit").map(|items| items[0]) {
+            if let Some(unit) = self.string_argument(application, 0) {
+                result["unit"] = unit.into();
+            }
+        }
+        let constraints = self.constraints(
+            &uses,
+            owner_name,
+            Some(name),
+            &identity,
+            self.scalar(target),
+            Some(span),
+        );
+        if !constraints.is_empty() {
+            result["constraints"] = constraints.into();
+        }
+        Some(result)
+    }
+
+    fn scalar(&self, node: &Node) -> Option<&'static str> {
+        let mut current = node;
+        for _ in 0..self.packet.nodes.len() {
+            if let Some((scalar, _)) = standard_scalar(current) {
+                return Some(scalar);
+            }
+            if current.kind != "Scalar" {
+                return None;
+            }
+            current = self.packet.nodes.get(current.base?)?;
+        }
+        None
+    }
+
+    fn constraints(
+        &mut self,
+        uses: &Applications<'_>,
+        owner: &str,
+        field: Option<&str>,
+        target: &str,
+        scalar: Option<&str>,
+        span: Option<&Span>,
+    ) -> Vec<Value> {
+        let Some(span) = span else {
+            return Vec::new();
+        };
+        let mut constraints = Vec::new();
+        for (decorator, keyword) in [
+            ("@minValue", "min"),
+            ("@maxValue", "max"),
+            ("@minValueExclusive", "exclusiveMin"),
+            ("@maxValueExclusive", "exclusiveMax"),
+            ("@minLength", "minLength"),
+            ("@maxLength", "maxLength"),
+            ("@minItems", "minItems"),
+            ("@maxItems", "maxItems"),
+            ("@format", "format"),
+            ("@pattern", "pattern"),
+        ] {
+            let Some(app) = uses.get(decorator).map(|items| items[0]) else {
+                continue;
+            };
+            let numeric_bound = matches!(keyword, "min" | "max" | "exclusiveMin" | "exclusiveMax");
+            let operand = if matches!(keyword, "format" | "pattern") {
+                self.string_argument(app, 0).map(Value::from)
+            } else {
+                self.number_argument(app, 0).and_then(|text| {
+                    if numeric_bound && matches!(scalar, Some("integer" | "decimal")) {
+                        Some(Value::from(text))
+                    } else {
+                        text.parse::<serde_json::Number>().ok().map(Value::Number)
+                    }
+                })
+            };
+            let Some(operand) = operand else {
+                self.refuse(
+                    app.span.as_ref(),
+                    INVALID_ARGUMENT,
+                    format!("invalid {decorator} operand"),
+                );
+                continue;
+            };
+            let identity = if let Some(field) = field {
+                self.package.constraint_identity(owner, field, keyword).ok()
+            } else {
+                slug(owner).ok().map(|owner| {
+                    format!(
+                        "ix://{}/constraint/{owner}-{keyword}",
+                        self.package.package()
+                    )
+                })
+            };
+            let Some(identity) = identity else {
+                self.refuse(
+                    app.span.as_ref(),
+                    "agent-ix.compiler.UNSLUGGABLE_NAME",
+                    "cannot mint constraint identity",
+                );
+                continue;
+            };
+            let operand_key = match keyword {
+                "format" => "format",
+                "pattern" => "regex",
+                _ => "value",
+            };
+            let diagnostic =
+                diagnostic_code(&self.package, owner, field.unwrap_or_default(), keyword);
+            constraints.push(json!({
+                "identity": identity, "keyword": keyword, "operands": {(operand_key): operand},
+                "appliesTo": target, "diagnosticCode": diagnostic, "origin": self.origin(span)
+            }));
+        }
+        sort_identities(&mut constraints);
+        constraints
+    }
+
+    fn decorators<'a>(&mut self, node: &'a Node, allowed: &[&str]) -> Applications<'a> {
+        let mut uses = BTreeMap::<&str, Vec<&Decorator>>::new();
+        for application in &node.decorators {
+            let Some(span) = &application.span else {
+                continue;
+            };
+            let name = application.name.as_deref().unwrap_or("unknown decorator");
+            if !allowed.contains(&name)
+                || !matches!(
+                    application.namespace.as_deref(),
+                    Some(DECORATORS | "TypeSpec")
+                )
+            {
+                self.refuse(
+                    Some(span),
+                    UNSUPPORTED,
+                    format!("the native lowering does not handle {name} here"),
+                );
+                continue;
+            }
+            uses.entry(name).or_default().push(application);
+        }
+        for (name, applications) in &mut uses {
+            applications.sort_by(|left, right| left.span.cmp(&right.span));
+            if *name != "@role" {
+                for repeated in applications.iter().skip(1) {
+                    self.diagnostics.push(Finding {
+                        code: "agent-ix.compiler.DUPLICATE_DECORATOR",
+                        span: repeated.span.clone(),
+                        related: applications[0].span.clone().into_iter().collect(),
+                        message: format!("{name} is applied more than once"),
+                    });
+                }
+            }
+        }
+        uses
+    }
+
+    fn string_argument<'a>(
+        &mut self,
+        application: &'a Decorator,
+        position: usize,
+    ) -> Option<&'a str> {
+        match application
+            .arguments
+            .get(position)
+            .map(|argument| &argument.value)
+        {
+            Some(CheckedValue::StringValue { value }) => Some(value),
+            _ => {
+                self.refuse(
+                    application.span.as_ref(),
+                    INVALID_ARGUMENT,
+                    "the decorator requires a string argument",
+                );
+                None
+            }
+        }
+    }
+
+    fn number_argument<'a>(
+        &mut self,
+        application: &'a Decorator,
+        position: usize,
+    ) -> Option<&'a str> {
+        match application
+            .arguments
+            .get(position)
+            .map(|argument| &argument.value)
+        {
+            Some(CheckedValue::NumericValue { text }) => Some(text),
+            _ => {
+                self.refuse(
+                    application.span.as_ref(),
+                    INVALID_ARGUMENT,
+                    "the decorator requires a numeric argument",
+                );
+                None
+            }
+        }
+    }
+
+    fn refuse(&mut self, span: Option<&Span>, code: &'static str, message: impl Into<String>) {
+        self.diagnostics.push(Finding {
+            span: span.cloned(),
+            code,
+            related: Vec::new(),
+            message: message.into(),
+        });
+    }
+
+    fn origin(&self, span: &Span) -> Value {
+        json!({"source": {"sourceIdentity": self.source, "path": span.path, "startLine": span.start_line, "startColumn": span.start_column}})
+    }
+}
+
+type Applications<'a> = BTreeMap<&'a str, Vec<&'a Decorator>>;
+
+fn inhabits_package(node: &Node) -> bool {
+    node.span.as_ref().is_some_and(|span| span.root == 0)
+        && node.namespace.as_deref().is_some_and(|namespace| {
+            namespace == NAMESPACE
+                || namespace
+                    .strip_prefix(NAMESPACE)
+                    .is_some_and(|tail| tail.starts_with('.'))
+        })
+}
+
+fn member_shape<'a>(packet: &'a Packet, field: &Node) -> Option<(&'a Node, bool, bool)> {
+    let mut target = packet.nodes.get(field.type_ref?)?;
+    let mut nullable = false;
+    if target.kind == "Union" && target.name.is_none() {
+        let mut nonnull = None;
+        for id in &target.members {
+            let variant = packet.nodes.get(*id)?;
+            let item = packet.nodes.get(variant.type_ref?)?;
+            if item.kind == "Intrinsic" && item.name.as_deref() == Some("null") {
+                nullable = true;
+            } else if nonnull.replace(item).is_some() {
+                return None;
+            }
+        }
+        target = nonnull?;
+    }
+    let collection =
+        target.standard && target.kind == "Model" && target.name.as_deref() == Some("Array");
+    if collection {
+        target = packet.nodes.get(target.indexer.as_ref()?.value)?;
+    }
+    Some((target, nullable, collection))
+}
+
+fn standard_scalar(node: &Node) -> Option<(&'static str, &'static str)> {
+    if node.kind != "Scalar" || !node.standard {
+        return None;
+    }
+    match node.name.as_deref()? {
+        "boolean" => Some(("boolean", "Boolean")),
+        "int8" | "int16" | "int32" | "int64" | "integer" | "safeint" | "uint8" | "uint16"
+        | "uint32" | "uint64" => Some(("integer", "Integer")),
+        "float" | "float64" => Some(("float64", "Float64")),
+        "float32" => Some(("float32", "Float32")),
+        "decimal" | "decimal128" => Some(("decimal", "Decimal")),
+        "string" | "url" => Some(("string", "String")),
+        "bytes" => Some(("bytes", "Bytes")),
+        "plainDate" => Some(("date", "Date")),
+        "utcDateTime" | "offsetDateTime" | "plainTime" => Some(("datetime", "Timestamp")),
+        "duration" => Some(("duration", "Duration")),
+        _ => None,
+    }
+}
+
+fn lower_value(packet: &Packet, value: &CheckedValue, scalar: Option<&str>) -> Option<Value> {
+    match value {
+        CheckedValue::StringValue { value } => Some(Value::from(value.as_str())),
+        CheckedValue::BooleanValue { value } => Some(Value::from(*value)),
+        CheckedValue::NullValue { .. } => Some(Value::Null),
+        CheckedValue::NumericValue { text } if matches!(scalar, Some("integer" | "decimal")) => {
+            Some(Value::from(text.as_str()))
+        }
+        CheckedValue::NumericValue { text } => text.parse().ok().map(Value::Number),
+        CheckedValue::EnumValue { type_ref } => packet
+            .nodes
+            .get(*type_ref)?
+            .name
+            .as_deref()
+            .map(Value::from),
+        CheckedValue::ArrayValue { items } => items
+            .iter()
+            .map(|item| lower_value(packet, item, scalar))
+            .collect::<Option<Vec<_>>>()
+            .map(Value::Array),
+        CheckedValue::ObjectValue { fields } => fields
+            .iter()
+            .map(|(key, value)| Some((key.clone(), lower_value(packet, value, None)?)))
+            .collect::<Option<serde_json::Map<_, _>>>()
+            .map(Value::Object),
+        _ => None,
+    }
+}
+
+fn extensions(node: &Node) -> Vec<Value> {
+    node.documentation
+        .as_deref()
+        .map(|text| extension("doc", false, json!({"text": text})))
+        .into_iter()
+        .collect()
+}
+
+fn extension(name: &str, required: bool, payload: Value) -> Value {
+    json!({"identity": format!("ix://agent-ix/semantic-core/ext/{name}"), "version":"1.0.0", "required": required, "payload": payload})
+}
+
+fn sort_identities(values: &mut [Value]) {
+    values.sort_by(|left, right| left["identity"].as_str().cmp(&right["identity"].as_str()));
+}

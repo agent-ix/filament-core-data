@@ -1,0 +1,127 @@
+{
+	"contractVersion": "2.0.0",
+	"canonicalization": {
+		"algorithm": "rfc8785-v1"
+	},
+	"source": {
+		"identity": "ix://agent-ix/shared-scalars/source/typespec",
+		"version": "1.0.0",
+		"dialect": "typespec"
+	},
+	"package": {
+		"identity": "agent-ix/shared-scalars",
+		"version": "1.0.0",
+		"mappingVersions": [],
+		"profileVersions": [
+			"1.0.0"
+		]
+	},
+	"constructs": [],
+	"types": [
+		{
+			"identity": "ix://agent-ix/shared-scalars/Note",
+			"displayName": "Note",
+			"kind": "record",
+			"roles": [
+				"agent-ix:entity"
+			],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-scalars/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 9,
+					"startColumn": 7
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"fields": [
+				{
+					"identity": "ix://agent-ix/shared-scalars/Note/body",
+					"name": "body",
+					"typeRef": "ix://agent-ix/shared-scalars/Text",
+					"multiplicity": {
+						"lower": 0,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "optional",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 11,
+							"startColumn": 3
+						}
+					},
+					"extensions": []
+				},
+				{
+					"identity": "ix://agent-ix/shared-scalars/Note/id",
+					"name": "id",
+					"typeRef": "ix://agent-ix/shared-scalars/Text",
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 10,
+							"startColumn": 3
+						}
+					},
+					"extensions": []
+				}
+			]
+		},
+		{
+			"identity": "ix://agent-ix/shared-scalars/Text",
+			"displayName": "Text",
+			"kind": "scalar",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-scalars/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 6,
+					"startColumn": 8
+				}
+			},
+			"constraints": [
+				{
+					"identity": "ix://agent-ix/shared-scalars/constraint/Text-minLength",
+					"keyword": "minLength",
+					"operands": {
+						"value": 1
+					},
+					"appliesTo": "ix://agent-ix/shared-scalars/Text",
+					"diagnosticCode": "agent-ix.shared-scalars.TEXT_MINLENGTH",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 6,
+							"startColumn": 8
+						}
+					}
+				}
+			],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"scalar": "string"
+		}
+	],
+	"occurrences": [],
+	"extensions": []
+}
