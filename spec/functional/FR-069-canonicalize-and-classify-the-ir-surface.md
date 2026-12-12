@@ -229,6 +229,7 @@ Classification is the half that depends on admissibility, and only for the
 | FR-069-AC-19 | `MODELLED_CHANGES` is exported as data, and a rule stated in this requirement but absent from that list fails the module's own contract test. | Test |
 | FR-069-AC-20 | `canonicalize` and `normalizeIrForTarget` run over every corpus case with no admissibility answer computed, demonstrating that canonicalization depends on nothing from FR-068. | Unit |
 | FR-069-AC-21 | The number negative zero canonicalizes to the same bytes as positive zero, and a document differing only in that sign yields one canonical form. | Unit |
+| FR-069-AC-27 | The independent Rust TypeScript reader's comparison normalizer can run before admission. It materializes the published canonicalization marker and explicit field and parameter nullability, sorts object keys, and preserves authored array order and original input bytes. | Test |
 
 ## PLAT-1205 retirement
 
