@@ -37,7 +37,7 @@ a guess in either direction.
 ## Inputs
 
 - A `compiler-request.schema.json` document: `{ contractVersion, ir, profile, mappings, backend, outputRoot, limits }`
-- The closed `target` vocabulary of `schema/semantic/v1/common.schema.json`: `json-schema`, `rust`, `typescript`, `python-pydantic-v2`, `python-dataclass`
+- The closed `target` vocabulary of `schema/semantic/v1/common.schema.json`: `json-schema`, `rust`, `typescript`, `python-pydantic-v2`, `python-dataclass`, `sysml-v2-textual`
 - `schema/semantic/v1/output-manifest.schema.json` and `schema/semantic/v1/target-contract.schema.json`
 - The committed `typescript` and `json-schema` rows of `fixtures/semantic/v1/positive/target-contracts.json`, read as the qualification each implemented backend must satisfy
 - The injected host of NFR-019 and NFR-020, through which every read is made
@@ -167,6 +167,7 @@ a guess in either direction.
 | FR-063-AC-20 | Every emitted file's text passes through `options.format` before the caller writes it, and a generation given a formatter that uppercases its input records uppercased text where the identity formatter records the original. | Unit |
 | FR-063-AC-21 | `seam.mjs` and every module it imports below the injected formatter start no child process, asserted by an instrumented `node:child_process` during a fixture generation. | Test |
 | FR-063-AC-22 | The `json-schema` registry entry is implemented, owned by `agent-ix/filament-core-data#85`, and a CLI request for it carries the registered backend declaration rather than the TypeScript declaration. | Test (TC-1360) |
+| FR-063-AC-23 | The native generation API validates its published request before rendering. It returns the FR-138 domain fixture's manifest and file bytes, feeds successful output through the injected formatter, and returns no files for invalid input, an unsupported projection or an unavailable target. | Test |
 | FR-063-AC-23 | A request naming a registered, implemented backend whose declared `supportedIrVersions` excludes the request's `ir.contractVersion` returns `state: "unsupported"` with a blocking `agent-ix.compiler.UNSUPPORTED_IR_VERSION` diagnostic naming the version seen and the versions the backend declares, and emits no file, exercised over a synthetic registration since no committed backend declares support narrower than `2.0.0`. | Unit (TC-1797) |
 
 ## Dependencies
