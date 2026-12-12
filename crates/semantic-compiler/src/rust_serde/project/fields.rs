@@ -3,7 +3,9 @@
 use super::{defaults, docs, get, list, name_error, native_scalar, text, Context, Entry};
 use crate::rust_serde::names::{self, NameCase};
 use crate::rust_serde::rows::{self, FieldMapping, FieldRefusal};
-use crate::rust_serde::source::{render_record, Constraint, Record, RecordField};
+use crate::rust_serde::source::{
+    render_construct_record, Constraint, ConstructRecord, Record, RecordField,
+};
 use agent_ix_semantic_ir::diag::Located;
 use agent_ix_semantic_ir::json::Json;
 
@@ -145,9 +147,15 @@ fn map<'a>(
     })
 }
 
-pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Located> {
-    let fields: Vec<_> = list(entry.node, "fields")
-        .iter()
+pub(super) fn render(
+    context: &Context<'_>,
+    entry: &Entry<'_>,
+    items: &[String],
+) -> Result<String, Located> {
+    let fields: Vec<_> = context
+        .types
+        .fields(entry.node)
+        .into_iter()
         .enumerate()
         .map(|(index, field)| map(context, entry, field, index))
         .collect::<Result<_, _>>()?;
@@ -166,7 +174,7 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String,
         ));
     }
 
-    let identity_fields = (entry.kind == "entity").then(|| {
+    let identity_fields = identifies(&context.types, entry).then(|| {
         list(entry.node, "identityFields")
             .iter()
             .filter_map(Json::as_str)
@@ -178,6 +186,7 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String,
             })
             .collect::<Vec<_>>()
     });
+    let abstract_record = get(entry.node, "abstract").as_bool() == Some(true);
     let identity_members = identity_fields
         .as_ref()
         .map(|names| {
@@ -192,18 +201,159 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String,
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
+    if !abstract_record {
+        for field in fields
+            .iter()
+            .filter(|field| identity_members.contains(&field.identifier.as_str()))
+        {
+            if field.nullable || hash_path(context, text(field.node, "typeRef")).is_none() {
+                return Err(rust_error!("UNSUPPORTED_CONSTRUCT", field.node, entry.pointer(),
+                    format!("the identity field {} of {} maps to \x60{}\x60, which has no Eq and Hash, so instances cannot compare by identity", field.identity, entry.identity, field.mapping.rust_type)));
+            }
+        }
+    }
+    let implementations = if abstract_record {
+        Vec::new()
+    } else {
+        abstract_traits(context, entry, &fields)?
+    };
+    let immutable = context
+        .types
+        .declaration(entry.node)
+        .is_some_and(|declaration| declaration.immutable);
     let fields = fields.iter().map(Mapped::declaration).collect::<Vec<_>>();
 
-    Ok(render_record(&Record {
-        identity: entry.identity,
-        display_name: entry.display_name,
-        name: &entry.name,
-        module_name: &entry.module,
-        constant: &entry.constant,
-        unknown_policy: text(entry.node, "unknownPolicy"),
-        docs: &entry.docs,
-        fields: &fields,
-        identity_members: &identity_members,
-        identity_fields: identity_fields.as_deref(),
-    }))
+    Ok(render_construct_record(
+        &Record {
+            identity: entry.identity,
+            display_name: entry.display_name,
+            name: &entry.name,
+            module_name: &entry.module,
+            constant: &entry.constant,
+            unknown_policy: text(entry.node, "unknownPolicy"),
+            docs: &entry.docs,
+            fields: &fields,
+            identity_members: &identity_members,
+            identity_fields: identity_fields.as_deref(),
+        },
+        ConstructRecord {
+            members: items,
+            immutable,
+            abstract_record,
+            implementations: &implementations,
+        },
+    ))
+}
+
+fn identifies<'a>(types: &crate::rust_serde::model::Types<'a>, entry: &Entry<'a>) -> bool {
+    entry.kind == "entity"
+        || types.declaration(entry.node).is_some_and(|declaration| {
+            declaration.identity == agent_ix_semantic_ir::vocabulary::Identity::Identified
+        })
+}
+
+fn hash_path<'a>(context: &Context<'a>, reference: &'a str) -> Option<Vec<&'a str>> {
+    let supports_hash = |scalar| {
+        matches!(
+            scalar,
+            "boolean" | "integer" | "string" | "date" | "datetime" | "duration" | "uuid"
+        )
+    };
+    let mut path = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut current = reference;
+    while seen.insert(current) {
+        path.push(current);
+        if let Some(native) = native_scalar(current) {
+            return supports_hash(native).then_some(path);
+        }
+        let declaration = context.entry(current)?;
+        current = match declaration.rendering {
+            "alias" => text(declaration.node, "target"),
+            "sequence" => text(declaration.node, "items"),
+            "map" => text(declaration.node, "values"),
+            "reference" => return Some(path),
+            "scalar" => return supports_hash(text(declaration.node, "scalar")).then_some(path),
+            _ => return None,
+        };
+    }
+    None
+}
+
+pub(super) fn identity_hash<'a>(context: &Context<'a>) -> std::collections::BTreeSet<&'a str> {
+    let mut result = std::collections::BTreeSet::new();
+    for entry in &context.entries {
+        if !identifies(&context.types, entry) || get(entry.node, "abstract").as_bool() == Some(true)
+        {
+            continue;
+        }
+        for identity in list(entry.node, "identityFields")
+            .iter()
+            .filter_map(Json::as_str)
+        {
+            if let Some(field) = context
+                .types
+                .fields(entry.node)
+                .into_iter()
+                .find(|field| text(field, "identity") == identity)
+            {
+                if let Some(path) = hash_path(context, text(field, "typeRef")) {
+                    result.extend(path);
+                }
+            }
+        }
+    }
+    result
+}
+
+fn abstract_traits(
+    context: &Context<'_>,
+    owner: &Entry<'_>,
+    fields: &[Mapped<'_>],
+) -> Result<Vec<String>, Located> {
+    let mut output = Vec::new();
+    for parent in context.types.ancestors(owner.node) {
+        if get(parent, "abstract").as_bool() != Some(true) {
+            continue;
+        }
+        let identity = text(parent, "identity");
+        let Some(supertype) = context.entry(identity) else {
+            continue;
+        };
+        let inherited = context.types.fields(parent);
+        let header = format!(
+            "impl crate::types::{}::{} for {}",
+            supertype.module, supertype.name, owner.name
+        );
+        if inherited.is_empty() {
+            output.push(format!("{header} {{}}"));
+            output.push(String::new());
+            continue;
+        }
+        output.push(format!("{header} {{"));
+        for (index, inherited) in inherited.into_iter().enumerate() {
+            if index > 0 {
+                output.push(String::new());
+            }
+            let declared = map(context, supertype, inherited, index)?;
+            let wire = text(inherited, "name");
+            let own = fields.iter().find(|field| text(field.node, "name") == wire);
+            let Some(own) = own.filter(|own| own.mapping.rust_type == declared.mapping.rust_type)
+            else {
+                return Err(rust_error!(
+                    "UNSUPPORTED_CONSTRUCT", owner.node, owner.pointer(),
+                    format!("the field {wire} of {} does not map to \x60{}\x60, the type the abstract supertype {identity} reads it as", owner.identity, declared.mapping.rust_type),
+                ));
+            };
+            output.push(format!(
+                "    fn {}(&self) -> &{} {{",
+                own.identifier, own.mapping.rust_type
+            ));
+            output.push(format!("        &self.{}", own.identifier));
+            output.push("    }".to_owned());
+        }
+        output.push("}".to_owned());
+        output.push(String::new());
+    }
+    Ok(output)
 }

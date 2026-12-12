@@ -2,7 +2,7 @@
 
 use super::checks::{self, BoundDisposition, Constraint, Subject};
 use crate::rust_serde::constraints::{Bound, Check};
-use crate::rust_serde::envelope::{doc_comments, escape_doc};
+use crate::rust_serde::envelope::doc_comments;
 use crate::rust_serde::literals::{call, rust_string, width};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
@@ -47,25 +47,6 @@ pub struct Newtype<'a> {
 
 fn parts(lines: &mut Vec<String>, parts: &[&str]) {
     lines.extend(parts.iter().map(|part| (*part).to_owned()));
-}
-
-fn header(model: &Newtype<'_>) -> Vec<String> {
-    vec![
-        format!("//! {}", escape_doc(model.display_name)),
-        "//!".to_owned(),
-        format!("//! Semantic identity: {}.", escape_doc(model.identity)),
-        "//!".to_owned(),
-        format!(
-            "//! Unknown policy: \x60{}\x60, which is inert for a",
-            escape_doc(model.unknown_policy)
-        ),
-        format!(
-            "//! \x60{}\x60 — the kind has no unknown member for a policy to govern. The",
-            model.kind
-        ),
-        "//! declared value is carried verbatim in this type's metadata constant.".to_owned(),
-        String::new(),
-    ]
 }
 
 fn signature(inner: &str) -> Vec<String> {
@@ -331,7 +312,12 @@ pub fn render_newtype<'a>(model: &Newtype<'a>, constraints: &[Constraint<'a>]) -
         item_scalar: model.item_scalar,
         wrapper_depth: 0,
     };
-    let mut lines = header(model);
+    let mut lines = super::inert_header(
+        model.display_name,
+        model.identity,
+        model.kind,
+        model.unknown_policy,
+    );
     lines.push(
         if model.wide_integer {
             ""

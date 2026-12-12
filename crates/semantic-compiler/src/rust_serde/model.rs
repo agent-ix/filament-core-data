@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Indexed types, retaining declaration references in document order.
 pub struct Types<'a> {
     by_identity: BTreeMap<&'a str, &'a Json>,
-    shapes: BTreeMap<(&'a str, &'a str), Shape>,
+    declarations: BTreeMap<(&'a str, &'a str), Declaration>,
 }
 
 fn key(node: &Json) -> Option<(&str, &str)> {
@@ -36,7 +36,7 @@ impl<'a> Types<'a> {
             .iter()
             .filter_map(|node| Some((node.get("identity")?.as_str()?, node)))
             .collect();
-        let shapes = ir
+        let declarations = ir
             .get("constructs")
             .and_then(Json::as_array)
             .unwrap_or_default()
@@ -44,12 +44,12 @@ impl<'a> Types<'a> {
             .filter_map(|node| {
                 let key = key(node.get("kind")?)?;
                 let definition = Declaration::read(node.get("construct")?).ok()?;
-                Some((key, definition.shape))
+                Some((key, definition))
             })
             .collect();
         Self {
             by_identity,
-            shapes,
+            declarations,
         }
     }
 
@@ -66,9 +66,74 @@ impl<'a> Types<'a> {
     }
 
     /// Returns the structure declared by the document's constructor vocabulary.
-    pub fn shape(&self, node: &Json) -> Option<Shape> {
-        let key = key(node.get("kind")?)?;
-        self.shapes.get(&key).copied()
+    pub fn shape(&self, node: &'a Json) -> Option<Shape> {
+        self.declaration(node).map(|declaration| declaration.shape)
+    }
+
+    /// Finds the declared construct vocabulary controlling a qualified kind.
+    pub fn declaration(&self, node: &'a Json) -> Option<&Declaration> {
+        let node_key = key(node.get("kind")?)?;
+        self.declarations.get(&node_key)
+    }
+
+    /// Returns admitted ancestors in depth-first order, farthest first.
+    pub fn ancestors(&self, node: &'a Json) -> Vec<&'a Json> {
+        fn supers(node: &Json) -> std::slice::Iter<'_, Json> {
+            node.get("supertypes")
+                .and_then(Json::as_array)
+                .unwrap_or_default()
+                .iter()
+        }
+        let mut seen = BTreeSet::from([node
+            .get("identity")
+            .and_then(Json::as_str)
+            .unwrap_or_default()]);
+        let mut stack = vec![(node, supers(node))];
+        let mut result = Vec::new();
+        while let Some((current, candidates)) = stack.last_mut() {
+            if let Some(parent) = candidates.next() {
+                if let Some(identity) = parent.as_str().filter(|id| seen.insert(*id)) {
+                    if let Some(ancestor) = self.get(identity) {
+                        stack.push((ancestor, supers(ancestor)));
+                    }
+                }
+            } else {
+                if !std::ptr::eq(*current, node) {
+                    result.push(*current);
+                }
+                stack.pop();
+            }
+        }
+        result
+    }
+
+    /// Returns fields inherited and declared by the type in effective order.
+    pub fn fields(&self, node: &'a Json) -> Vec<&'a Json> {
+        let fields: Vec<_> = self
+            .ancestors(node)
+            .into_iter()
+            .chain([node])
+            .flat_map(|ancestor| {
+                ancestor
+                    .get("fields")
+                    .and_then(Json::as_array)
+                    .unwrap_or_default()
+            })
+            .collect();
+        let redefined: BTreeSet<_> = fields
+            .iter()
+            .filter_map(|field| field.get("redefines")?.as_str())
+            .collect();
+        let mut seen = BTreeSet::new();
+        fields
+            .into_iter()
+            .filter(|field| {
+                field
+                    .get("identity")
+                    .and_then(Json::as_str)
+                    .is_some_and(|id| !redefined.contains(id) && seen.insert(id))
+            })
+            .collect()
     }
 
     /// Resolves core and declared alias wrappers without recursing on the host stack.
@@ -93,8 +158,7 @@ impl<'a> Types<'a> {
                 .unwrap_or_default();
             constraints.push(declared);
             let kind = terminal.get("kind")?;
-            let shape = key(kind).and_then(|key| self.shapes.get(&key));
-            if kind.as_str() != Some("alias") && shape != Some(&Shape::Alias) {
+            if kind.as_str() != Some("alias") && self.shape(terminal) != Some(Shape::Alias) {
                 return Some(Subject {
                     terminal,
                     constraints: constraints.into_iter().rev().flatten().collect(),

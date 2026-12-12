@@ -39,7 +39,7 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String,
         )
     };
     let mut item = None;
-    let inner = match entry.kind {
+    let mut inner = match entry.rendering {
         "scalar" | "alias" if storage.is_some() => storage.unwrap().primitive.to_owned(),
         "scalar" => scalar.and_then(scalar_base).ok_or_else(|| {
             rust_error!(
@@ -67,9 +67,14 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String,
         }
         _ => unreachable!("scalar renderer received a non-transparent declaration"),
     };
+    // Preserve the public declaration name while avoiding a self-reference
+    // when the declaration shadows Rust's prelude string.
+    if entry.name == "String" && inner == "String" {
+        inner = "::std::string::String".to_owned();
+    }
 
     let mut subject = "value".to_owned();
-    if entry.kind == "alias" && storage.is_none() && terminal.as_object().is_some() {
+    if entry.rendering == "alias" && storage.is_none() && terminal.as_object().is_some() {
         let steps = resolved.aliases
             - usize::from(scalar == Some("decimal") && text(terminal, "displayName") == "Decimal");
         for _ in 0..steps {
@@ -111,7 +116,7 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> Result<String,
             item_scalar,
             decimal,
             wide_integer: storage.is_some_and(|storage| storage.wide),
-            derives_hash: false,
+            derives_hash: context.derives_hash.contains(entry.identity),
         },
         &constraints,
     ))

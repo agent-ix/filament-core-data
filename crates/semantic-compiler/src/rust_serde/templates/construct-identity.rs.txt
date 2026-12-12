@@ -1,0 +1,108 @@
+/// One transition of a state machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TransitionMeta {
+    /// The transition's semantic identity.
+    pub identity: &'static str,
+    /// The state the transition leaves.
+    pub from: &'static str,
+    /// The state the transition enters.
+    pub to: &'static str,
+    /// The operation that fires the transition.
+    pub trigger: &'static str,
+    /// The identifier of the clause that must hold, where one guards it.
+    pub guard: Option<&'static str>,
+    /// The semantic identities of the events the transition emits.
+    pub emits: &'static [&'static str],
+}
+
+/// One step of a process.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StepMeta {
+    /// The step's semantic identity.
+    pub identity: &'static str,
+    /// The step's name.
+    pub name: &'static str,
+    /// The step kind.
+    pub step_kind: &'static str,
+    /// The semantic identities of the events the step consumes.
+    pub consumes: &'static [&'static str],
+    /// The semantic identities of the events the step emits.
+    pub emits: &'static [&'static str],
+}
+
+/// One term of a domain's vocabulary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TermMeta {
+    /// The term.
+    pub term: &'static str,
+    /// What the term means.
+    pub doc: &'static str,
+}
+
+/// A member linked to other members by `subsets` or `redefines`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FieldLinkMeta {
+    /// The member's wire name.
+    pub field: &'static str,
+    /// The wire names of the members it links to.
+    pub targets: &'static [&'static str],
+}
+
+/// An operation's frame: the members and types it may change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameMeta {
+    /// The members the operation may modify.
+    pub modifies: &'static [&'static str],
+    /// The types the operation may create instances of.
+    pub creates: &'static [&'static str],
+    /// The types the operation may delete instances of.
+    pub deletes: &'static [&'static str],
+}
+
+/// An inline clause an operation carried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct InlineClauseMeta {
+    /// The clause language.
+    pub language: &'static str,
+    /// The clause text.
+    pub text: &'static str,
+}
+
+/// An operation's frame and inline clauses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OperationContractMeta {
+    /// The operation's wire name.
+    pub operation: &'static str,
+    /// The operation's frame, where it declares one.
+    pub frame: Option<FrameMeta>,
+    /// The inline clauses of the operation's `pre`.
+    pub pre: &'static [InlineClauseMeta],
+    /// The inline clauses of the operation's `post`.
+    pub post: &'static [InlineClauseMeta],
+}
+
+/// A population's binding kind ({module, name}; FSpec FR-154 row 2/AC-7,
+/// FR-208), the key FSpec intake binds a population by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PopulationKindMeta {
+    /// The owning module's package identity.
+    pub module: &'static str,
+    /// The kind name within the module.
+    pub name: &'static str,
+}
+
+/// A population the contract declared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PopulationMeta {
+    /// The population's semantic identity.
+    pub identity: &'static str,
+    /// The population's display name.
+    pub display_name: &'static str,
+    /// The population's binding kind.
+    pub kind: PopulationKindMeta,
+    /// The member types' semantic identities.
+    pub members: &'static [&'static str],
+    /// The extent, `closed` or `open`: one value for the whole population
+    /// (FSpec FR-153/AD-006), never a per-member multiplicity.
+    pub extent: &'static str,
+}

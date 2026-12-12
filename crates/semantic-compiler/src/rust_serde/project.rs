@@ -9,6 +9,7 @@ use super::source::{self, Constraint, Enumeration, Variant};
 use super::support;
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::vocabulary::Shape;
 use std::collections::{BTreeMap, BTreeSet};
 
 const OWNER: &str = "ix://agent-ix/filament-core-data/rust-backend";
@@ -60,6 +61,7 @@ struct Entry<'a> {
     display_name: &'a str,
     index: usize,
     kind: &'a str,
+    rendering: &'a str,
     name: String,
     module: String,
     constant: String,
@@ -90,6 +92,7 @@ struct Context<'a> {
     names: BTreeMap<&'a str, usize>,
     boxed: BTreeSet<String>,
     omitted: BTreeSet<&'a str>,
+    derives_hash: BTreeSet<&'a str>,
 }
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
@@ -164,6 +167,7 @@ macro_rules! rust_error {
     };
 }
 
+mod constructs;
 mod defaults;
 mod fields;
 mod graph;
@@ -216,6 +220,15 @@ fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> Result<Entry<'a
     };
     let name = derived(display_name, NameCase::Pascal)?;
     let kind = types.kind(node);
+    let rendering = match types.shape(node) {
+        Some(Shape::Record | Shape::Sequence | Shape::StateMachine) => "record",
+        Some(Shape::Enumeration) => "enum",
+        Some(Shape::Interface) => "interface",
+        Some(Shape::Namespace) => "namespace",
+        Some(Shape::Alias) => "alias",
+        Some(Shape::Tuple) => "tuple",
+        None => kind,
+    };
     let support = if kind == "scalar" {
         super::rows::scalar_base(text(node, "scalar"))
             .filter(|support| support.strip_prefix("crate::support::") == Some(name.as_str()))
@@ -235,6 +248,7 @@ fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> Result<Entry<'a
         display_name,
         index,
         kind,
+        rendering,
         name,
         module: derived(display_name, NameCase::Snake)?,
         constant: derived(display_name, NameCase::Constant)?,
@@ -374,7 +388,7 @@ fn check_namespace(
 }
 
 fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Located> {
-    let union = entry.kind == "union";
+    let union = entry.rendering == "union";
     let policy = text(entry.node, "unknownPolicy");
     let variants = list(entry.node, "variants");
     let mapped: Vec<_> = variants.iter().enumerate().map(|(index, variant)| {
@@ -440,7 +454,7 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Locat
 /// Projects all files of a Rust crate or returns diagnostics with an empty file set.
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let types = Types::new(ir);
-    let mut diagnostics = Vec::new();
+    let mut diagnostics = crate::json_schema::advisories(ir, "Rust");
     let omitted: BTreeSet<_> = allowed_omissions.iter().copied().collect();
     let mut entries = Vec::new();
     for (index, node) in list(ir, "types").iter().enumerate() {
@@ -472,27 +486,38 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             diagnostics,
         };
     };
-    let (names, boxed) = graph::layout(&entries);
-    let context = Context {
+    let (names, boxed) = graph::layout(&entries, &types);
+    let mut context = Context {
         types,
         entries,
         names,
         boxed,
         omitted,
+        derives_hash: BTreeSet::new(),
     };
+    context.derives_hash = fields::identity_hash(&context);
     let emitted: Vec<_> = context
         .entries
         .iter()
         .filter(|entry| entry.support.is_none())
         .collect();
     let mut files = Vec::new();
+    let mut construct_members = false;
     for entry in &emitted {
-        let rendered = match entry.kind {
+        let mut items = constructs::items(&context.types, entry);
+        match constructs::states(&context.types, entry) {
+            Ok(states) => items.extend(states),
+            Err(diagnostic) => diagnostics.push(diagnostic),
+        }
+        construct_members |= !items.is_empty();
+        let rendered = match entry.rendering {
             "scalar" | "alias" | "sequence" | "map" | "reference" => {
                 scalar::render(&context, entry)
             }
-            "record" | "entity" => fields::render(&context, entry),
+            "record" | "entity" => fields::render(&context, entry, &items),
             "enum" | "union" | "enumeration" => enumeration(&context, entry),
+            "interface" => constructs::interface(&context, entry, &items),
+            "namespace" => Ok(constructs::namespace(entry, &items)),
             other => Err(rust_error!(
                 "UNSUPPORTED_CONSTRUCT",
                 entry.node,
@@ -527,7 +552,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             declaration: entry.node,
             constant_name: &entry.constant,
             kind: entry.kind,
-            has_fields: matches!(entry.kind, "record" | "entity"),
+            has_fields: matches!(entry.rendering, "record" | "entity"),
         })
         .collect();
     let support = match support::render() {
@@ -545,13 +570,15 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             };
         }
     };
+    let mut identity = identity::render(ir, &metadata);
+    identity.push_str(&constructs::identity_tail(ir, construct_members));
     for (path, text) in package_files.into_iter().chain([
         ("src/types.rs", envelope::modules(&exports)),
         (
             "src/lib.rs",
             envelope::lib(package_name, &exports, &extensions(ir)),
         ),
-        ("src/identity.rs", identity::render(ir, &metadata)),
+        ("src/identity.rs", identity),
         ("src/support.rs", support),
     ]) {
         files.push(Artifact {
@@ -603,11 +630,14 @@ mod tests {
             );
             let ir = read.document();
             let projection = project(ir, &[]);
-            assert!(
-                projection.diagnostics.is_empty(),
+            assert_eq!(
+                projection.diagnostics.len(),
+                usize::from(base != "minimal-2-0"),
                 "{base}: {:?}",
                 projection.diagnostics
             );
+            assert!(projection.diagnostics.iter().all(|entry| !entry.blocking
+                && entry.code == "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED"));
             let expected_root = root.join(format!("test/fixtures/rust-serde/goldens/{base}"));
             let mut expected_paths = entries(&expected_root);
             expected_paths.sort_by(|left, right| left.as_os_str().cmp(right.as_os_str()));

@@ -1,0 +1,579 @@
+//! Declared construct members, identity metadata and non-record source forms.
+
+use super::{get, list, name_error, text, Context, Entry};
+use crate::rust_serde::envelope::{doc_comments, escape_doc};
+use crate::rust_serde::literals::{const_item, rust_string, width, Literal};
+use crate::rust_serde::model::Types;
+use crate::rust_serde::names::{derive, serde_rename, NameCase};
+use crate::rust_serde::rows;
+use agent_ix_semantic_ir::diag::Located;
+use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::vocabulary::{Member, Presence};
+use ix_trace_rs::implements;
+
+const PRELUDE: &str = include_str!("../templates/construct-identity.rs.txt");
+
+fn atom(value: &str) -> Literal {
+    Literal::atom(rust_string(value))
+}
+
+fn named(node: &Json, name: &str) -> Literal {
+    atom(text(node, name))
+}
+
+fn list_of<'a>(values: impl IntoIterator<Item = &'a str>) -> Literal {
+    Literal::Slice(values.into_iter().map(atom).collect())
+}
+
+fn strings(node: &Json, key: &str) -> Literal {
+    list_of(list(node, key).iter().filter_map(Json::as_str))
+}
+
+fn structure(name: &str, items: Vec<(&'static str, Literal)>) -> Literal {
+    Literal::Struct(format!("crate::identity::{name}"), items)
+}
+
+fn admitted<'a>(types: &Types<'a>, node: &'a Json, member: Member) -> bool {
+    types
+        .declaration(node)
+        .is_some_and(|declaration| declaration.presence(member) != Presence::Forbidden)
+}
+
+fn field_name<'a>(types: &Types<'a>, node: &'a Json, identity: &'a str) -> &'a str {
+    std::iter::once(node)
+        .chain(types.ancestors(node))
+        .flat_map(|node| list(node, "fields"))
+        .find(|field| text(field, "identity") == identity)
+        .map_or(identity, |field| text(field, "name"))
+}
+
+fn resolve_member<'a>(node: &'a Json, list_key: &str, identity: &'a str) -> &'a str {
+    list(node, list_key)
+        .iter()
+        .find(|one| text(one, "identity") == identity)
+        .map_or(identity, |one| text(one, "name"))
+}
+
+fn transition(node: &Json, transition: &Json) -> Literal {
+    structure(
+        "TransitionMeta",
+        vec![
+            ("identity", named(transition, "identity")),
+            (
+                "from",
+                atom(resolve_member(node, "states", text(transition, "from"))),
+            ),
+            (
+                "to",
+                atom(resolve_member(node, "states", text(transition, "to"))),
+            ),
+            (
+                "trigger",
+                atom(resolve_member(
+                    node,
+                    "operations",
+                    text(transition, "trigger"),
+                )),
+            ),
+            (
+                "guard",
+                Literal::option(get(transition, "guard").as_str().map(atom)),
+            ),
+            ("emits", strings(transition, "emits")),
+        ],
+    )
+}
+
+fn step(node: &Json) -> Literal {
+    structure(
+        "StepMeta",
+        vec![
+            ("identity", named(node, "identity")),
+            ("name", named(node, "name")),
+            ("step_kind", named(node, "stepKind")),
+            ("consumes", strings(node, "consumes")),
+            ("emits", strings(node, "emits")),
+        ],
+    )
+}
+
+fn term(node: &Json) -> Literal {
+    structure(
+        "TermMeta",
+        vec![("term", named(node, "term")), ("doc", named(node, "doc"))],
+    )
+}
+
+fn inline(operation: &Json, key: &str) -> Literal {
+    Literal::Slice(
+        list(operation, key)
+            .iter()
+            .filter(|node| node.as_object().is_some())
+            .map(|node| {
+                structure(
+                    "InlineClauseMeta",
+                    vec![
+                        ("language", named(node, "language")),
+                        ("text", named(node, "text")),
+                    ],
+                )
+            })
+            .collect(),
+    )
+}
+
+fn operation_contract(operation: &Json) -> Option<Literal> {
+    let frame = get(operation, "frame");
+    let has_frame = frame.as_object().is_some();
+    let has_clauses = ["pre", "post"].iter().any(|part| {
+        list(operation, part)
+            .iter()
+            .any(|item| item.as_object().is_some())
+    });
+    if !has_frame && !has_clauses {
+        return None;
+    }
+    let frame = has_frame.then(|| {
+        structure(
+            "FrameMeta",
+            vec![
+                ("modifies", strings(frame, "modifies")),
+                ("creates", strings(frame, "creates")),
+                ("deletes", strings(frame, "deletes")),
+            ],
+        )
+    });
+    Some(structure(
+        "OperationContractMeta",
+        vec![
+            ("operation", named(operation, "name")),
+            ("frame", Literal::option(frame)),
+            ("pre", inline(operation, "pre")),
+            ("post", inline(operation, "post")),
+        ],
+    ))
+}
+
+fn field_links(types: &Types<'_>, node: &Json, key: &str) -> Vec<Literal> {
+    list(node, "fields")
+        .iter()
+        .filter_map(|field| {
+            let link = get(field, key);
+            let targets: Vec<_> = match link {
+                Json::Str(target) => vec![target.as_str()],
+                Json::Array(targets) => targets.iter().filter_map(Json::as_str).collect(),
+                _ => Vec::new(),
+            };
+            if targets.is_empty() {
+                return None;
+            }
+            Some(structure(
+                "FieldLinkMeta",
+                vec![
+                    ("field", named(field, "name")),
+                    (
+                        "targets",
+                        list_of(
+                            targets
+                                .into_iter()
+                                .map(|target| field_name(types, node, target)),
+                        ),
+                    ),
+                ],
+            ))
+        })
+        .collect()
+}
+
+#[implements("FR-054-AC-17")]
+pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
+    let node = entry.node;
+    let name = format!("\x60{}\x60", entry.name);
+    let mut output = Vec::new();
+    let mut item = |doc: String, name: &str, ty: &str, value: Literal| {
+        output.push(format!("/// {doc}"));
+        output.extend(const_item("pub ", name, ty, &value));
+        output.push(String::new());
+    };
+    if !list(node, "supertypes").is_empty() {
+        item(
+            format!("The semantic identities of the direct supertypes of {name}."),
+            "SUPERTYPES",
+            "&[&str]",
+            strings(node, "supertypes"),
+        );
+    }
+    if get(node, "abstract").as_bool() == Some(true) {
+        item(
+            format!("Whether {name} is abstract: every instance is an instance of a subtype."),
+            "ABSTRACT",
+            "bool",
+            Literal::atom("true"),
+        );
+    }
+    if let Some(owner) = get(node, "owner")
+        .as_str()
+        .filter(|_| admitted(types, node, Member::Owner))
+    {
+        item(
+            format!("The semantic identity of the type that owns {name}."),
+            "OWNER",
+            "&str",
+            atom(owner),
+        );
+    }
+    if admitted(types, node, Member::Members) {
+        item(
+            format!("The semantic identities of the members of {name}."),
+            "MEMBERS",
+            "&[&str]",
+            strings(node, "members"),
+        );
+    }
+    if let Some(reference) = get(node, "occurrenceField")
+        .as_str()
+        .filter(|_| admitted(types, node, Member::OccurrenceField))
+    {
+        item(
+            format!("The member of {name} that records when the occurrence happened."),
+            "OCCURRENCE_FIELD",
+            "&str",
+            atom(field_name(types, node, reference)),
+        );
+    }
+    if admitted(types, node, Member::Transitions) {
+        let values = list(node, "transitions")
+            .iter()
+            .map(|value| transition(node, value))
+            .collect();
+        item(
+            format!("The transitions of {name}, in the order the contract declares them."),
+            "TRANSITIONS",
+            "&[crate::identity::TransitionMeta]",
+            Literal::Slice(values),
+        );
+    }
+    if admitted(types, node, Member::Steps) {
+        item(
+            format!("The steps of {name}, in the order the contract declares them."),
+            "STEPS",
+            "&[crate::identity::StepMeta]",
+            Literal::Slice(list(node, "steps").iter().map(step).collect()),
+        );
+    }
+    if admitted(types, node, Member::Persists) {
+        item(
+            format!("The semantic identities of the types {name} persists."),
+            "PERSISTS",
+            "&[&str]",
+            strings(node, "persists"),
+        );
+    }
+    if admitted(types, node, Member::Vocabulary) {
+        item(
+            format!("The vocabulary of {name}, in the order the contract declares it."),
+            "VOCABULARY",
+            "&[crate::identity::TermMeta]",
+            Literal::Slice(list(node, "vocabulary").iter().map(term).collect()),
+        );
+    }
+    let subsets = field_links(types, node, "subsets");
+    if !subsets.is_empty() {
+        item(
+            format!("The members of {name} whose values are a subset of other members' values."),
+            "FIELD_SUBSETS",
+            "&[crate::identity::FieldLinkMeta]",
+            Literal::Slice(subsets),
+        );
+    }
+    let redefinitions = field_links(types, node, "redefines");
+    if !redefinitions.is_empty() {
+        item(
+            format!("The members of {name} that redefine an inherited member."),
+            "FIELD_REDEFINES",
+            "&[crate::identity::FieldLinkMeta]",
+            Literal::Slice(redefinitions),
+        );
+    }
+    let contracts: Vec<_> = list(node, "operations")
+        .iter()
+        .filter_map(operation_contract)
+        .collect();
+    if !contracts.is_empty() {
+        item(
+            format!("The frame and inline Filament clauses of the operations of {name}."),
+            "OPERATION_CONTRACTS",
+            "&[crate::identity::OperationContractMeta]",
+            Literal::Slice(contracts),
+        );
+    }
+    output
+}
+
+pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Result<Vec<String>, Located> {
+    let node = entry.node;
+    if !admitted(types, node, Member::States) {
+        return Ok(Vec::new());
+    }
+    let name = &entry.name;
+    let mut lines = vec![
+        format!("/// The states of \x60{name}\x60, in the order the contract declares them."),
+        "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]".to_owned(),
+        format!("pub enum {name}State {{"),
+    ];
+    for (index, state) in list(node, "states").iter().enumerate() {
+        let wire = text(state, "name");
+        let identity = text(state, "identity");
+        let variant = derive(wire, identity, NameCase::Pascal).map_err(|error| {
+            name_error(state, format!("{}/states/{index}", entry.pointer()), error)
+        })?;
+        lines.push(format!("    /// {}", escape_doc(wire)));
+        lines.push("    ///".to_owned());
+        lines.push(format!(
+            "    /// Semantic identity: {}.",
+            escape_doc(identity)
+        ));
+        if let Some(rename) = serde_rename(&variant, wire) {
+            lines.push(format!("    #[serde(rename = {})]", rust_string(rename)));
+        }
+        lines.push(format!("    {variant},"));
+    }
+    lines.push("}".to_owned());
+    lines.push(String::new());
+    Ok(lines)
+}
+
+pub(super) fn identity_tail(ir: &Json, has_construct_members: bool) -> String {
+    if !has_construct_members && list(ir, "populations").is_empty() {
+        return String::new();
+    }
+    let populations = list(ir, "populations")
+        .iter()
+        .map(|node| {
+            let kind = get(node, "kind");
+            structure(
+                "PopulationMeta",
+                vec![
+                    ("identity", named(node, "identity")),
+                    ("display_name", named(node, "displayName")),
+                    (
+                        "kind",
+                        structure(
+                            "PopulationKindMeta",
+                            vec![
+                                ("module", named(kind, "module")),
+                                ("name", named(kind, "name")),
+                            ],
+                        ),
+                    ),
+                    ("members", strings(node, "members")),
+                    ("extent", named(node, "extent")),
+                ],
+            )
+        })
+        .collect();
+    let rendered = const_item(
+        "pub ",
+        "POPULATIONS",
+        "&[PopulationMeta]",
+        &Literal::Slice(populations),
+    )
+    .join("\n");
+    format!(
+        "\n{PRELUDE}\n/// Every population the contract declared, in document order.\n{rendered}\n"
+    )
+}
+
+fn header(entry: &Entry<'_>, items: &[String]) -> Vec<String> {
+    let mut lines = crate::rust_serde::source::inert_header(
+        entry.display_name,
+        entry.identity,
+        entry.kind,
+        text(entry.node, "unknownPolicy"),
+    );
+    lines.extend_from_slice(items);
+    let mut rendered = String::new();
+    doc_comments(&mut rendered, &entry.docs, "");
+    lines.extend(rendered.lines().map(str::to_owned));
+    lines
+}
+
+pub(super) fn namespace(entry: &Entry<'_>, items: &[String]) -> String {
+    let mut lines = header(entry, items);
+    lines.push("#[derive(Clone, Copy, Debug, PartialEq, Eq)]".to_owned());
+    lines.push(format!("pub struct {};", entry.name));
+    lines.push(String::new());
+    lines.join("\n")
+}
+
+fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> Result<String, Located> {
+    let identity = text(node, "identity");
+    let element = context.reference(
+        text(node, "typeRef"),
+        &format!("{identity}#typeRef"),
+        "operation typeRef",
+        owner,
+    )?;
+    let bounds = get(node, "multiplicity");
+    let nullable = get(node, "nullable").as_bool() == Some(true);
+    let upper = get(bounds, "upper").as_i64();
+    let optional = text(node, "presence") == "optional";
+    rows::field(&element, upper, nullable, optional, None)
+        .map(|mapping| mapping.rust_type)
+        .map_err(|_| {
+            rust_error!(
+                "UNSUPPORTED_MULTIPLICITY",
+                node,
+                owner.pointer(),
+                format!("the operation member {identity} cannot round trip its multiplicity")
+            )
+        })
+}
+
+#[implements("FR-054-AC-20")]
+pub(super) fn interface(
+    context: &Context<'_>,
+    entry: &Entry<'_>,
+    items: &[String],
+) -> Result<String, Located> {
+    let mut output = header(entry, items);
+    let node = entry.node;
+    let trait_name = &entry.name;
+    output.push(format!("pub trait {trait_name} {{"));
+    for (index, operation) in list(node, "operations").iter().enumerate() {
+        if index != 0 {
+            output.push(String::new());
+        }
+        let pointer = format!("{}/operations/{index}", entry.pointer());
+        let identity = text(operation, "identity");
+        let name = text(operation, "name");
+        let method = derive(name, identity, NameCase::Snake)
+            .map_err(|error| name_error(operation, pointer.clone(), error))?;
+        let frame = get(operation, "frame");
+        let pure = frame.as_object().is_some()
+            && ["modifies", "creates", "deletes"]
+                .iter()
+                .all(|member| list(frame, member).is_empty());
+        let receiver = if pure { "&self" } else { "&mut self" };
+        let mut parameters = vec![receiver.to_owned()];
+        for parameter in list(operation, "params") {
+            let name = derive(
+                text(parameter, "name"),
+                text(parameter, "identity"),
+                NameCase::Snake,
+            )
+            .map_err(|error| name_error(parameter, pointer.clone(), error))?;
+            parameters.push(format!(
+                "{name}: {}",
+                method_type(context, entry, parameter)?
+            ));
+        }
+        let returns = get(operation, "returns");
+        let tail = if returns.as_object().is_some() {
+            format!(" -> {};", method_type(context, entry, returns)?)
+        } else {
+            ";".to_owned()
+        };
+        let mut rendered = String::new();
+        doc_comments(
+            &mut rendered,
+            &crate::rust_serde::envelope::docs(identity, name, Some(name), &[], None),
+            "    ",
+        );
+        output.extend(rendered.lines().map(str::to_owned));
+        let inline = format!("    fn {method}({}){tail}", parameters.join(", "));
+        if width(&inline) <= 100 {
+            output.push(inline);
+        } else {
+            output.push(format!("    fn {method}("));
+            output.extend(
+                parameters
+                    .into_iter()
+                    .map(|parameter| format!("        {parameter},")),
+            );
+            output.push(format!("    ){tail}"));
+        }
+    }
+    output.push("}".to_owned());
+    output.push(String::new());
+    Ok(output.join("\n"))
+}
+
+#[cfg(test)]
+mod test {
+    use super::super::project;
+    use crate::{read_ir, ImportedExports};
+    use ix_trace_rs::trace;
+
+    const CONSTRUCTS: &[u8] = include_bytes!(
+        "../../../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json"
+    );
+
+    #[trace("FR-054-AC-17", "FR-054-AC-18", "FR-054-AC-19", "FR-142-AC-5")]
+    #[test]
+    fn projects_declared_construct_shapes_and_reports_deferred_enforcement() {
+        let ir = read_ir(CONSTRUCTS, ImportedExports::Unknown).unwrap();
+        assert!(ir.diagnostics().is_empty(), "{:?}", ir.diagnostics());
+        let projection = project(ir.document(), &[]);
+        assert_eq!(projection.diagnostics.len(), 6);
+        assert!(projection.diagnostics.iter().all(|entry| {
+            !entry.blocking && entry.code == "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED"
+        }));
+        assert_eq!(projection.files.len(), 30);
+        let file = |path| {
+            projection
+                .files
+                .iter()
+                .find(|file| file.path == path)
+                .unwrap()
+                .text
+                .as_str()
+        };
+        assert!(file("src/types/string.rs").contains("pub struct String(::std::string::String);"));
+        for (module, items) in [
+            (
+                "src/types/order.rs",
+                &[
+                    "pub const IDENTITY_FIELDS",
+                    "pub const FIELD_SUBSETS",
+                    "pub const FIELD_REDEFINES",
+                    "impl crate::types::party::Party for Order",
+                    "impl Eq for Order",
+                ][..],
+            ),
+            (
+                "src/types/party.rs",
+                &["pub const ABSTRACT: bool = true", "pub trait Party"],
+            ),
+            (
+                "src/types/order_placed.rs",
+                &["pub const OCCURRENCE_FIELD", "pub fn placed_at"],
+            ),
+            (
+                "src/types/order_lifecycle.rs",
+                &[
+                    "pub enum OrderLifecycleState",
+                    "pub const TRANSITIONS",
+                    "pub const OPERATION_CONTRACTS",
+                ],
+            ),
+            (
+                "src/types/fulfilment.rs",
+                &["pub const STEPS", "impl Eq for Fulfilment"],
+            ),
+            (
+                "src/types/order_repository.rs",
+                &["pub const PERSISTS", "pub trait OrderRepository"],
+            ),
+            (
+                "src/types/ordering.rs",
+                &["pub const VOCABULARY", "pub struct Ordering;"],
+            ),
+            ("src/identity.rs", &["pub const POPULATIONS"]),
+        ] {
+            for item in items {
+                assert!(file(module).contains(item), "{module} is missing {item}");
+            }
+        }
+    }
+}

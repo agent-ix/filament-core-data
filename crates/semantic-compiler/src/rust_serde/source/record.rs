@@ -93,6 +93,14 @@ pub struct Record<'a> {
     pub identity_fields: Option<&'a [&'a str]>,
 }
 
+#[derive(Default)]
+pub(crate) struct ConstructRecord<'a> {
+    pub(crate) members: &'a [String],
+    pub(crate) immutable: bool,
+    pub(crate) abstract_record: bool,
+    pub(crate) implementations: &'a [String],
+}
+
 fn lines(output: &mut Vec<String>, lines: &[&str]) {
     output.extend(lines.iter().map(|line| (*line).to_owned()));
 }
@@ -197,7 +205,13 @@ fn metadata(model: &Record<'_>, output: &mut Vec<String>) {
     }
 }
 
-fn rust_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, empty: bool) {
+fn rust_struct(
+    model: &Record<'_>,
+    output: &mut Vec<String>,
+    retained: bool,
+    empty: bool,
+    immutable: bool,
+) {
     comments(output, model.docs, "");
     if model.identity_members.is_empty() {
         lines(output, &["#[derive(Clone, Debug, PartialEq, Serialize)]"]);
@@ -205,12 +219,13 @@ fn rust_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
         lines(output, &["#[derive(Clone, Debug, Serialize)]"]);
     }
     let open = if empty { "{}" } else { "{" };
+    let visibility = if immutable { "" } else { "pub " };
     output.push(format!("pub struct {} {open}", model.name));
     for field in model.fields {
         comments(output, field.docs, "    ");
         field_attributes(output, field, None);
         output.push(format!(
-            "    pub {}: {},",
+            "    {visibility}{}: {},",
             field.identifier, field.mapping.rust_type
         ));
     }
@@ -223,7 +238,7 @@ fn rust_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
             model.unknown_policy
         ));
         output.push("    #[serde(flatten)]".to_owned());
-        output.push(format!("    pub unknown_members: {UNKNOWN_TYPE},"));
+        output.push(format!("    {visibility}unknown_members: {UNKNOWN_TYPE},"));
     }
     if !empty {
         output.push("}".to_owned());
@@ -464,6 +479,13 @@ fn validate(model: &Record<'_>, output: &mut Vec<String>) {
 /// Renders record fields, checked construction and both Serde directions.
 #[implements("FR-054-AC-3", "FR-054-AC-4", "FR-054-AC-6", "FR-054-AC-16")]
 pub fn render_record(model: &Record<'_>) -> String {
+    render_construct_record(model, ConstructRecord::default())
+}
+
+pub(crate) fn render_construct_record(
+    model: &Record<'_>,
+    construct: ConstructRecord<'_>,
+) -> String {
     let retained = model.unknown_policy != "reject";
     let empty = model.fields.is_empty() && !retained;
     let mut output = vec![
@@ -471,10 +493,34 @@ pub fn render_record(model: &Record<'_>) -> String {
         "//!".to_owned(),
         format!("//! Semantic identity: {}.", escape_doc(model.identity)),
         String::new(),
-        "use serde::{Deserialize, Serialize};".to_owned(),
-        String::new(),
     ];
+    if !construct.abstract_record {
+        lines(&mut output, &["use serde::{Deserialize, Serialize};", ""]);
+    }
     metadata(model, &mut output);
+    output.extend_from_slice(construct.members);
+    if construct.abstract_record {
+        comments(&mut output, model.docs, "");
+        let name = model.name;
+        if model.fields.is_empty() {
+            output.push(format!("pub trait {name} {{}}"));
+        } else {
+            output.push(format!("pub trait {name} {{"));
+            for (index, field) in model.fields.iter().enumerate() {
+                if index != 0 {
+                    output.push(String::new());
+                }
+                comments(&mut output, field.docs, "    ");
+                output.push(format!(
+                    "    fn {}(&self) -> &{};",
+                    field.identifier, field.mapping.rust_type
+                ));
+            }
+            output.push("}".to_owned());
+        }
+        output.push(String::new());
+        return output.join("\n");
+    }
     for field in model.fields {
         let constant = field.field_constant(model.constant);
         output.extend(checks::constants(
@@ -483,12 +529,43 @@ pub fn render_record(model: &Record<'_>) -> String {
         ));
     }
     default_functions(model, &mut output);
-    rust_struct(model, &mut output, retained, empty);
+    rust_struct(model, &mut output, retained, empty, construct.immutable);
     identity_equality(model, &mut output);
+    output.extend_from_slice(construct.implementations);
     wire_struct(model, &mut output, retained, empty);
     output.push(format!("impl {} {{", model.name));
     constructor(model, &mut output, retained);
     validate(model, &mut output);
+    if construct.immutable && (!model.fields.is_empty() || retained) {
+        let names = model
+            .fields
+            .iter()
+            .map(|field| {
+                (
+                    field.identifier,
+                    field.mapping.rust_type.as_str(),
+                    format!("The \x60{}\x60 member.", escape_doc(field.text("name"))),
+                )
+            })
+            .chain(retained.then(|| {
+                (
+                    "unknown_members",
+                    UNKNOWN_TYPE,
+                    "The members the contract did not declare.".to_owned(),
+                )
+            }));
+        output.push(format!("impl {} {{", model.name));
+        for (index, (identifier, ty, doc)) in names.enumerate() {
+            if index != 0 {
+                output.push(String::new());
+            }
+            output.push(format!("    /// {doc}"));
+            output.push(format!("    pub fn {identifier}(&self) -> &{ty} {{"));
+            output.push(format!("        &self.{identifier}"));
+            output.push("    }".to_owned());
+        }
+        lines(&mut output, &["}", ""]);
+    }
     deserialization(model, &mut output, retained, empty);
     output.push(String::new());
     output.join("\n")

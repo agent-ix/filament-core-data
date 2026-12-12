@@ -4,7 +4,10 @@ use super::{get, list, text, Entry};
 use crate::rust_serde::graph::{self, Edge, Position};
 use std::collections::{BTreeMap, BTreeSet};
 
-pub(super) fn layout<'a>(entries: &[Entry<'a>]) -> (BTreeMap<&'a str, usize>, BTreeSet<String>) {
+pub(super) fn layout<'a>(
+    entries: &[Entry<'a>],
+    types: &crate::rust_serde::model::Types<'a>,
+) -> (BTreeMap<&'a str, usize>, BTreeSet<String>) {
     let nodes = entries
         .iter()
         .map(|entry| entry.identity)
@@ -28,14 +31,14 @@ pub(super) fn layout<'a>(entries: &[Entry<'a>]) -> (BTreeMap<&'a str, usize>, BT
             }
         };
         let owner = entry.identity;
-        match entry.kind {
+        match entry.rendering {
             "alias" => add(entry.node, "target", owner, "target", Position::Direct),
             "reference" => add(entry.node, "target", owner, "target", Position::Identity),
             "sequence" => add(entry.node, "items", owner, "items", Position::Collection),
             "map" => add(entry.node, "values", owner, "values", Position::Collection),
             _ => {}
         }
-        for field in list(entry.node, "fields") {
+        for field in types.fields(entry.node) {
             let upper = get(get(field, "multiplicity"), "upper").as_i64();
             let position = if upper.is_none_or(|upper| upper > 1) {
                 Position::Collection
