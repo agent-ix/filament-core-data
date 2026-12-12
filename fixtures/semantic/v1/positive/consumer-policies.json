@@ -19,7 +19,7 @@
 		"contractVersion": "1.0.0",
 		"consumer": "ix://agent-ix/filament/consumer/generated",
 		"mode": "generated",
-		"exports": ["ix://agent-ix/assurance/type/Artifact"],
+		"exports": ["ix://agent-ix/assurance/Artifact"],
 		"unknownModules": "surface",
 		"unknownExtensions": "preserve",
 		"identityPlanes": [

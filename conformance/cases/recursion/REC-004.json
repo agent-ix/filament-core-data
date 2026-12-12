@@ -10,7 +10,7 @@
 		{
 			"op": "test",
 			"path": "/ir/types/8/identity",
-			"value": "ix://agent-ix/conformance/type/Node"
+			"value": "ix://agent-ix/conformance/Node"
 		},
 		{
 			"op": "add",
@@ -23,7 +23,7 @@
 				"sourceEnd": {
 					"multiplicity": { "lower": 0, "ordered": false, "unique": false },
 					"role": "precedes",
-					"type": "ix://agent-ix/conformance/type/Node"
+					"type": "ix://agent-ix/conformance/Node"
 				},
 				"targetEnd": {
 					"multiplicity": {
@@ -32,7 +32,7 @@
 						"ordered": false,
 						"unique": false
 					},
-					"type": "ix://agent-ix/conformance/type/Node"
+					"type": "ix://agent-ix/conformance/Node"
 				},
 				"origin": {
 					"source": {

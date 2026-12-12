@@ -45,7 +45,7 @@
 					"code": "agent-ix.semantic-ir.DANGLING_CLAUSE_REF",
 					"severity": "error",
 					"message": "pre and post bind by clauseId to a clause this type declares",
-					"owner": "ix://agent-ix/conformance/operation/root-resize",
+					"owner": "ix://agent-ix/conformance/Root/resize",
 					"blocking": true,
 					"causes": [],
 					"related": [],

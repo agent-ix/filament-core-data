@@ -1,6 +1,6 @@
 //! Text
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/Text.
+//! Semantic identity: ix://agent-ix/conformance/Text.
 //!
 //! Unknown policy: `reject`, which is inert for a
 //! `scalar` — the kind has no unknown member for a policy to govern. The
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// Text
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/Text.
+/// Semantic identity: ix://agent-ix/conformance/Text.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Text(String);

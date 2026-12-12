@@ -248,7 +248,7 @@ pub struct OccurrenceMeta {
 /// Every generated type, in the order the contract declares them.
 pub const TYPES: &[TypeMeta] = &[
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Text",
+        identity: "ix://agent-ix/conformance/Text",
         display_name: "Text",
         kind: "scalar",
         rust_name: "Text",
@@ -272,7 +272,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Leaf",
+        identity: "ix://agent-ix/conformance/Leaf",
         display_name: "Leaf",
         kind: "record",
         rust_name: "Leaf",

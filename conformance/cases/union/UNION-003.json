@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Single",
+				"identity": "ix://agent-ix/conformance/Single",
 				"displayName": "Single",
 				"kind": "union",
 				"roles": [],
@@ -30,7 +30,7 @@
 					{
 						"identity": "ix://agent-ix/conformance/variant/single-text",
 						"name": "text",
-						"payloadType": "ix://agent-ix/conformance/type/Text",
+						"payloadType": "ix://agent-ix/conformance/Text",
 						"origin": {
 							"source": {
 								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",

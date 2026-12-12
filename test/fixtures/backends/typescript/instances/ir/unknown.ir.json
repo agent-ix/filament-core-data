@@ -15,7 +15,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/instances/type/Word",
+			"identity": "ix://agent-ix/instances/Word",
 			"displayName": "Word",
 			"kind": "scalar",
 			"roles": [],
@@ -33,7 +33,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Rejecting",
+			"identity": "ix://agent-ix/instances/Rejecting",
 			"displayName": "Rejecting",
 			"kind": "record",
 			"roles": [],
@@ -50,9 +50,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/rej-a",
+					"identity": "ix://agent-ix/instances/Rejecting/a",
 					"name": "a",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -74,7 +74,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Surfacing",
+			"identity": "ix://agent-ix/instances/Surfacing",
 			"displayName": "Surfacing",
 			"kind": "record",
 			"roles": [],
@@ -91,9 +91,9 @@
 			"unknownPolicy": "surface",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/sur-a",
+					"identity": "ix://agent-ix/instances/Surfacing/a",
 					"name": "a",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -115,7 +115,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Preserving",
+			"identity": "ix://agent-ix/instances/Preserving",
 			"displayName": "Preserving",
 			"kind": "record",
 			"roles": [],
@@ -132,9 +132,9 @@
 			"unknownPolicy": "preserve",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/pre-a",
+					"identity": "ix://agent-ix/instances/Preserving/a",
 					"name": "a",
-					"typeRef": "ix://agent-ix/instances/type/Word",
+					"typeRef": "ix://agent-ix/instances/Word",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -156,7 +156,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/InertMap",
+			"identity": "ix://agent-ix/instances/InertMap",
 			"displayName": "InertMap",
 			"kind": "map",
 			"roles": [],
@@ -171,10 +171,10 @@
 			"constraints": [],
 			"extensions": [],
 			"unknownPolicy": "preserve",
-			"values": "ix://agent-ix/instances/type/Word"
+			"values": "ix://agent-ix/instances/Word"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/InertSeq",
+			"identity": "ix://agent-ix/instances/InertSeq",
 			"displayName": "InertSeq",
 			"kind": "sequence",
 			"roles": [],
@@ -189,7 +189,7 @@
 			"constraints": [],
 			"extensions": [],
 			"unknownPolicy": "surface",
-			"items": "ix://agent-ix/instances/type/Word"
+			"items": "ix://agent-ix/instances/Word"
 		}
 	],
 	"occurrences": [],

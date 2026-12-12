@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/7/target",
-			"value": "ix://agent-ix/conformance/type/Node"
+			"value": "ix://agent-ix/conformance/Node"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/7/target",
-			"value": "ix://agent-ix/conformance/type/Absent"
+			"value": "ix://agent-ix/conformance/Absent"
 		}
 	],
 	"covers": ["CR-reference"],
@@ -40,7 +40,7 @@
 					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
 					"severity": "error",
 					"message": "the reference target resolves to no declared type",
-					"owner": "ix://agent-ix/conformance/type/NodeRef",
+					"owner": "ix://agent-ix/conformance/NodeRef",
 					"blocking": true,
 					"causes": [],
 					"related": [],

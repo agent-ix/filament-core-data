@@ -75,7 +75,7 @@ export function lower(instance: Instance): JsonObject {
 						generatorIdentity:
 							"ix://agent-ix/filament-core-data/generator/semantic-core-lowerer",
 						generatorVersion: "1.0.0",
-						inputIdentities: [`${base}/type/${instance.name}`],
+						inputIdentities: [`${base}/${instance.name}`],
 					},
 				};
 
@@ -83,7 +83,7 @@ export function lower(instance: Instance): JsonObject {
 	const kernelUsed = new Set<string>();
 	const kernelIdentity = (name: string): string => {
 		kernelUsed.add(name);
-		return `${base}/type/${name}`;
+		return `${base}/${name}`;
 	};
 
 	const lowerTypeRef = (
@@ -124,7 +124,7 @@ export function lower(instance: Instance): JsonObject {
 			: [];
 		if (constraints.length > 0) {
 			const aliasName = `${owner}${pascal(name)}`;
-			const aliasIdentity = `${base}/type/${aliasName}`;
+			const aliasIdentity = `${base}/${aliasName}`;
 			types.push({
 				identity: aliasIdentity,
 				displayName: aliasName,
@@ -163,7 +163,7 @@ export function lower(instance: Instance): JsonObject {
 		if (lowered.decimal) extensions.push(ext("decimal", true, lowered.decimal));
 		const defaultDecl = isObject(field.default) ? field.default : undefined;
 		const node: JsonObject = {
-			identity: `${base}/field/${owner}-${name}`,
+			identity: `${base}/${owner}/${name}`,
 			name,
 			typeRef,
 			multiplicity: lowered.multiplicity,
@@ -185,7 +185,7 @@ export function lower(instance: Instance): JsonObject {
 		const clauseId = String(clause.clauseId);
 		const span = isObject(clause.sourceSpan) ? clause.sourceSpan : undefined;
 		const node: JsonObject = {
-			identity: `${base}/clause/${owner}-${clauseId}`,
+			identity: `${base}/${owner}/${clauseId}`,
 			language: String(clause.language),
 			clauseId,
 			text: clauseText[clauseId] ?? "",
@@ -205,7 +205,7 @@ export function lower(instance: Instance): JsonObject {
 	});
 
 	const definition: JsonObject = {
-		identity: `${base}/type/${owner}`,
+		identity: `${base}/${owner}`,
 		displayName: owner,
 		kind: instance.kind,
 		roles: [],
@@ -236,7 +236,7 @@ export function lower(instance: Instance): JsonObject {
 				sourceEnd: {
 					role: verb,
 					multiplicity: { lower: 0, ordered: false, unique: false },
-					type: `${base}/type/${owner}`,
+					type: `${base}/${owner}`,
 				},
 				targetEnd: {
 					multiplicity: targetMultiplicity,
@@ -248,14 +248,15 @@ export function lower(instance: Instance): JsonObject {
 		definition.operations = (instance.operations ?? []).map((operation) => {
 			const name = String(operation.name);
 			const node: JsonObject = {
-				identity: `${base}/operation/${owner}-${name}`,
+				identity: `${base}/${owner}/${name}`,
 				name,
 				params: (Array.isArray(operation.params)
 					? (operation.params as JsonObject[])
 					: []
-				).map((param) =>
-					lowerField(param, `${owner}${pascal(name)}`, undefined),
-				),
+				).map((param) => ({
+					...lowerField(param, `${owner}${pascal(name)}`, undefined),
+					identity: `${base}/${owner}/${name}/${param.name}`,
+				})),
 				pre: (Array.isArray(operation.pre)
 					? (operation.pre as JsonObject[])
 					: []
@@ -299,7 +300,7 @@ export function lower(instance: Instance): JsonObject {
 	for (const name of [...kernelUsed].sort()) {
 		const spec = KERNEL[name];
 		const node: JsonObject = {
-			identity: `${base}/type/${name}`,
+			identity: `${base}/${name}`,
 			displayName: name,
 			kind: spec.open ? "record" : "scalar",
 			roles: [],

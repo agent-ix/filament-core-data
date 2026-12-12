@@ -64,7 +64,7 @@
 					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
 					"severity": "error",
 					"message": "an enum type definition requires variants",
-					"owner": "ix://agent-ix/conformance/type/Status",
+					"owner": "ix://agent-ix/conformance/Status",
 					"blocking": true,
 					"causes": [],
 					"related": [],

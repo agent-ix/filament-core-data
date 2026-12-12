@@ -16,7 +16,7 @@
 		},
 		"types": [
 			{
-				"identity": "ix://agent-ix/conformance/type/Text",
+				"identity": "ix://agent-ix/conformance/Text",
 				"displayName": "Text",
 				"kind": "scalar",
 				"roles": [],
@@ -34,7 +34,7 @@
 				"scalar": "string"
 			},
 			{
-				"identity": "ix://agent-ix/conformance/type/InlineCall",
+				"identity": "ix://agent-ix/conformance/InlineCall",
 				"displayName": "InlineCall",
 				"kind": "record",
 				"roles": [],
@@ -51,9 +51,9 @@
 				"unknownPolicy": "reject",
 				"fields": [
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-inlinecall0",
+						"identity": "ix://agent-ix/conformance/InlineCall/a",
 						"name": "a",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",
@@ -73,7 +73,7 @@
 				]
 			},
 			{
-				"identity": "ix://agent-ix/conformance/type/ChainedCall",
+				"identity": "ix://agent-ix/conformance/ChainedCall",
 				"displayName": "ChainedCall",
 				"kind": "record",
 				"roles": [],
@@ -90,9 +90,9 @@
 				"unknownPolicy": "reject",
 				"fields": [
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-chainedcall0",
+						"identity": "ix://agent-ix/conformance/ChainedCall/alpha_one",
 						"name": "alpha_one",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",
@@ -110,9 +110,9 @@
 						}
 					},
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-chainedcall1",
+						"identity": "ix://agent-ix/conformance/ChainedCall/beta_two",
 						"name": "beta_two",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",
@@ -130,9 +130,9 @@
 						}
 					},
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-chainedcall2",
+						"identity": "ix://agent-ix/conformance/ChainedCall/gamma_three",
 						"name": "gamma_three",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",
@@ -152,7 +152,7 @@
 				]
 			},
 			{
-				"identity": "ix://agent-ix/conformance/type/BrokenCall",
+				"identity": "ix://agent-ix/conformance/BrokenCall",
 				"displayName": "BrokenCall",
 				"kind": "record",
 				"roles": [],
@@ -169,9 +169,9 @@
 				"unknownPolicy": "reject",
 				"fields": [
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-brokencall0",
+						"identity": "ix://agent-ix/conformance/BrokenCall/aaaaaaaaaaaaaaaaaaaaaa",
 						"name": "aaaaaaaaaaaaaaaaaaaaaa",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",
@@ -189,9 +189,9 @@
 						}
 					},
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-brokencall1",
+						"identity": "ix://agent-ix/conformance/BrokenCall/bbbbbbbbbbbbbbbbbbbbbb",
 						"name": "bbbbbbbbbbbbbbbbbbbbbb",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",
@@ -209,9 +209,9 @@
 						}
 					},
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-brokencall2",
+						"identity": "ix://agent-ix/conformance/BrokenCall/cccccccccccccccccccccc",
 						"name": "cccccccccccccccccccccc",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",
@@ -229,9 +229,9 @@
 						}
 					},
 					{
-						"identity": "ix://agent-ix/conformance/field/leaf-id-m0-brokencall3",
+						"identity": "ix://agent-ix/conformance/BrokenCall/dddddddddddddddddddddd",
 						"name": "dddddddddddddddddddddd",
-						"typeRef": "ix://agent-ix/conformance/type/Text",
+						"typeRef": "ix://agent-ix/conformance/Text",
 						"presence": "required",
 						"nullable": false,
 						"defaultKind": "none",

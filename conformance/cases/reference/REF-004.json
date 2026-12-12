@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/7/target",
-			"value": "ix://agent-ix/conformance/type/Node"
+			"value": "ix://agent-ix/conformance/Node"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/7/target",
-			"value": "ix://agent-ix/conformance/type/Root"
+			"value": "ix://agent-ix/conformance/Root"
 		}
 	],
 	"beforeBase": "core-2-0",

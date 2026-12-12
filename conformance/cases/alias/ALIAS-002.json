@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Dangling",
+				"identity": "ix://agent-ix/conformance/Dangling",
 				"displayName": "Dangling",
 				"kind": "alias",
 				"roles": [],
@@ -26,7 +26,7 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Absent"
+				"target": "ix://agent-ix/conformance/Absent"
 			}
 		}
 	],
@@ -52,7 +52,7 @@
 					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
 					"severity": "error",
 					"message": "the alias target resolves to no declared type",
-					"owner": "ix://agent-ix/conformance/type/Dangling",
+					"owner": "ix://agent-ix/conformance/Dangling",
 					"blocking": true,
 					"causes": [],
 					"related": [],

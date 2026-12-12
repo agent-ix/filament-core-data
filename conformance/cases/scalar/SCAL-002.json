@@ -40,7 +40,7 @@
 					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
 					"severity": "error",
 					"message": "scalar is a closed enumeration and text is not a member",
-					"owner": "ix://agent-ix/conformance/type/Text",
+					"owner": "ix://agent-ix/conformance/Text",
 					"blocking": true,
 					"causes": [],
 					"related": [],

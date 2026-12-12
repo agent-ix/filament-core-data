@@ -12,7 +12,7 @@
 			"path": "/ir/types/-",
 			"count": 258,
 			"template": {
-				"identity": "ix://agent-ix/conformance/type/Deep$i",
+				"identity": "ix://agent-ix/conformance/Deep$i",
 				"displayName": "Deep$i",
 				"kind": "alias",
 				"roles": [],
@@ -28,14 +28,14 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Deep$n"
+				"target": "ix://agent-ix/conformance/Deep$n"
 			}
 		},
 		{
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Deep258",
+				"identity": "ix://agent-ix/conformance/Deep258",
 				"displayName": "Deep258",
 				"kind": "alias",
 				"roles": [],
@@ -50,7 +50,7 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/Text"
+				"target": "ix://agent-ix/conformance/Text"
 			}
 		}
 	],
@@ -76,7 +76,7 @@
 					"code": "agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED",
 					"severity": "error",
 					"message": "alias expansion is bounded at the declared finite depth",
-					"owner": "ix://agent-ix/conformance/type/Deep0",
+					"owner": "ix://agent-ix/conformance/Deep0",
 					"blocking": true,
 					"causes": [],
 					"related": []
@@ -88,7 +88,7 @@
 					"code": "agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED",
 					"severity": "error",
 					"message": "alias expansion is bounded at the declared finite depth",
-					"owner": "ix://agent-ix/conformance/type/Deep1",
+					"owner": "ix://agent-ix/conformance/Deep1",
 					"blocking": true,
 					"causes": [],
 					"related": []
@@ -100,7 +100,7 @@
 					"code": "agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED",
 					"severity": "error",
 					"message": "alias expansion is bounded at the declared finite depth",
-					"owner": "ix://agent-ix/conformance/type/Deep2",
+					"owner": "ix://agent-ix/conformance/Deep2",
 					"blocking": true,
 					"causes": [],
 					"related": []

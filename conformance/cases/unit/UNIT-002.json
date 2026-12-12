@@ -10,7 +10,7 @@
 		{
 			"op": "test",
 			"path": "/ir/types/8/fields/5/identity",
-			"value": "ix://agent-ix/conformance/field/node-tags"
+			"value": "ix://agent-ix/conformance/Node/tags"
 		},
 		{
 			"op": "add",
@@ -40,7 +40,7 @@
 					"code": "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR",
 					"severity": "error",
 					"message": "a unit is carried only where the type reference resolves to a scalar",
-					"owner": "ix://agent-ix/conformance/field/node-tags",
+					"owner": "ix://agent-ix/conformance/Node/tags",
 					"blocking": true,
 					"causes": [],
 					"related": [],

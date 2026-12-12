@@ -10,7 +10,7 @@
 		{
 			"op": "test",
 			"path": "/ir/types/0/identity",
-			"value": "ix://agent-ix/conformance/type/Text"
+			"value": "ix://agent-ix/conformance/Text"
 		},
 		{
 			"op": "add",
@@ -22,7 +22,7 @@
 					"regex": "([a-z",
 					"dialect": "ecma-262"
 				},
-				"appliesTo": "ix://agent-ix/conformance/type/Text",
+				"appliesTo": "ix://agent-ix/conformance/Text",
 				"diagnosticCode": "agent-ix.conformance.TEXT_PATTERN",
 				"origin": {
 					"source": {

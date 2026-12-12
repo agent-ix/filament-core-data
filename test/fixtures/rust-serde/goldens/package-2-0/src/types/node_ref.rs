@@ -1,6 +1,6 @@
 //! NodeRef
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/NodeRef.
+//! Semantic identity: ix://agent-ix/conformance/NodeRef.
 //!
 //! Unknown policy: `reject`, which is inert for a
 //! `reference` — the kind has no unknown member for a policy to govern. The
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// NodeRef
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/NodeRef.
+/// Semantic identity: ix://agent-ix/conformance/NodeRef.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct NodeRef(crate::support::SemanticIdentity);

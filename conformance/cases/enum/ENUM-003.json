@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Only",
+				"identity": "ix://agent-ix/conformance/Only",
 				"displayName": "Only",
 				"kind": "enum",
 				"roles": [],

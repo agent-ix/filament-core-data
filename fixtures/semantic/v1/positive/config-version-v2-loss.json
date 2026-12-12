@@ -10,7 +10,7 @@
 		},
 		{
 			"row": "overlay_id | UUID | FK → config_overlays.id",
-			"node": "ConfigVersion.relationships[belongs_to ConfigOverlay 1..1, structural]",
+			"node": "ConfigVersion.relationships[contained_by ConfigOverlay 1..1, structural]",
 			"loss": "none"
 		},
 		{

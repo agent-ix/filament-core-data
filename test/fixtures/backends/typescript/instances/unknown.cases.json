@@ -11,14 +11,14 @@
 		{
 			"id": "UNK-001",
 			"title": "reject: a declared member alone is accepted",
-			"type": "ix://agent-ix/instances/type/Rejecting",
+			"type": "ix://agent-ix/instances/Rejecting",
 			"payload": { "a": "x" },
 			"expect": "accept"
 		},
 		{
 			"id": "UNK-002",
 			"title": "reject: an undeclared member is rejected at its own pointer",
-			"type": "ix://agent-ix/instances/type/Rejecting",
+			"type": "ix://agent-ix/instances/Rejecting",
 			"payload": { "a": "x", "extra": "y" },
 			"expect": "reject",
 			"pointer": "/extra",
@@ -27,7 +27,7 @@
 		{
 			"id": "UNK-003",
 			"title": "surface: an undeclared member leaves ok true and is surfaced",
-			"type": "ix://agent-ix/instances/type/Surfacing",
+			"type": "ix://agent-ix/instances/Surfacing",
 			"payload": { "a": "x", "extra": "y" },
 			"expect": "accept",
 			"surfaced": [
@@ -40,7 +40,7 @@
 		{
 			"id": "UNK-004",
 			"title": "surface: a conforming value with no undeclared member surfaces nothing",
-			"type": "ix://agent-ix/instances/type/Surfacing",
+			"type": "ix://agent-ix/instances/Surfacing",
 			"payload": { "a": "x" },
 			"expect": "accept",
 			"surfaced": []
@@ -48,7 +48,7 @@
 		{
 			"id": "UNK-005",
 			"title": "preserve: an undeclared member is carried through unchanged",
-			"type": "ix://agent-ix/instances/type/Preserving",
+			"type": "ix://agent-ix/instances/Preserving",
 			"payload": { "a": "x", "extra": "y" },
 			"expect": "accept",
 			"preserved": { "extra": "y" }
@@ -56,7 +56,7 @@
 		{
 			"id": "UNK-006",
 			"title": "preserve: a declared field keeps its declared type and is not carried",
-			"type": "ix://agent-ix/instances/type/Preserving",
+			"type": "ix://agent-ix/instances/Preserving",
 			"payload": { "a": "x" },
 			"expect": "accept",
 			"preserved": null
@@ -64,7 +64,7 @@
 		{
 			"id": "UNK-007",
 			"title": "preserve: a declared field of the wrong type is still rejected",
-			"type": "ix://agent-ix/instances/type/Preserving",
+			"type": "ix://agent-ix/instances/Preserving",
 			"payload": { "a": 1, "extra": "y" },
 			"expect": "reject",
 			"pointer": "/a",
@@ -73,7 +73,7 @@
 		{
 			"id": "UNK-008",
 			"title": "preserve: a preserved __proto__ member mutates no prototype",
-			"type": "ix://agent-ix/instances/type/Preserving",
+			"type": "ix://agent-ix/instances/Preserving",
 			"construct": "prototypePolluter",
 			"constructArgs": { "declared": { "a": "x" } },
 			"expect": "accept",
@@ -85,14 +85,14 @@
 		{
 			"id": "UNK-009",
 			"title": "a map declaring preserve gains no validation effect",
-			"type": "ix://agent-ix/instances/type/InertMap",
+			"type": "ix://agent-ix/instances/InertMap",
 			"payload": { "any": "x", "keys": "y" },
 			"expect": "accept"
 		},
 		{
 			"id": "UNK-010",
 			"title": "a map still rejects a value of the wrong declared type",
-			"type": "ix://agent-ix/instances/type/InertMap",
+			"type": "ix://agent-ix/instances/InertMap",
 			"payload": { "any": 1 },
 			"expect": "reject",
 			"pointer": "/any",
@@ -101,14 +101,14 @@
 		{
 			"id": "UNK-011",
 			"title": "a sequence declaring surface gains no validation effect",
-			"type": "ix://agent-ix/instances/type/InertSeq",
+			"type": "ix://agent-ix/instances/InertSeq",
 			"payload": ["a", "b"],
 			"expect": "accept"
 		},
 		{
 			"id": "UNK-012",
 			"title": "a sequence still rejects a member of the wrong declared type",
-			"type": "ix://agent-ix/instances/type/InertSeq",
+			"type": "ix://agent-ix/instances/InertSeq",
 			"payload": ["a", 2],
 			"expect": "reject",
 			"pointer": "/1",

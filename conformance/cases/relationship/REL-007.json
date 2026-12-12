@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/9/relationships/0/sourceEnd/type",
-			"value": "ix://agent-ix/conformance/type/Root"
+			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/9/relationships/0/sourceEnd/type",
-			"value": "ix://agent-ix/conformance/type/Node"
+			"value": "ix://agent-ix/conformance/Node"
 		}
 	],
 	"covers": ["CR-relationship"],

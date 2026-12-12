@@ -10,7 +10,7 @@
 		{
 			"op": "test",
 			"path": "/ir/types/9/identity",
-			"value": "ix://agent-ix/conformance/type/Root"
+			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
 			"op": "add",

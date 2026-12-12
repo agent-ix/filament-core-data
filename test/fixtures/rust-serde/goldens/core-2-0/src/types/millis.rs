@@ -1,6 +1,6 @@
 //! Millis
 //!
-//! Semantic identity: ix://agent-ix/conformance/type/Millis.
+//! Semantic identity: ix://agent-ix/conformance/Millis.
 //!
 //! Unknown policy: `reject`, which is inert for a
 //! `alias` — the kind has no unknown member for a policy to govern. The
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 /// Millis
 ///
-/// Semantic identity: ix://agent-ix/conformance/type/Millis.
+/// Semantic identity: ix://agent-ix/conformance/Millis.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(transparent)]
 pub struct Millis(i64);

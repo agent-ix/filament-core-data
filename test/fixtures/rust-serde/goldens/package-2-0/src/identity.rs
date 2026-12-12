@@ -258,7 +258,7 @@ const NODE_RELATIONSHIPS: &[RelationshipMeta] = &[crate::identity::RelationshipM
             ordered: Some(false),
             unique: Some(false),
         },
-        type_ref: "ix://agent-ix/conformance/type/Node",
+        type_ref: "ix://agent-ix/conformance/Node",
     },
     target_end: crate::identity::RelationshipEndMeta {
         role: None,
@@ -268,7 +268,7 @@ const NODE_RELATIONSHIPS: &[RelationshipMeta] = &[crate::identity::RelationshipM
             ordered: Some(true),
             unique: Some(true),
         },
-        type_ref: "ix://agent-ix/conformance/type/Node",
+        type_ref: "ix://agent-ix/conformance/Node",
     },
     origin: crate::identity::OriginMeta {
         source: Some(crate::identity::SourceLocusMeta {
@@ -296,7 +296,7 @@ const ROOT_RELATIONSHIPS: &[RelationshipMeta] = &[crate::identity::RelationshipM
             ordered: Some(false),
             unique: Some(false),
         },
-        type_ref: "ix://agent-ix/conformance/type/Root",
+        type_ref: "ix://agent-ix/conformance/Root",
     },
     target_end: crate::identity::RelationshipEndMeta {
         role: Some("part_of"),
@@ -306,7 +306,7 @@ const ROOT_RELATIONSHIPS: &[RelationshipMeta] = &[crate::identity::RelationshipM
             ordered: Some(true),
             unique: Some(true),
         },
-        type_ref: "ix://agent-ix/conformance/type/Node",
+        type_ref: "ix://agent-ix/conformance/Node",
     },
     origin: crate::identity::OriginMeta {
         source: Some(crate::identity::SourceLocusMeta {
@@ -322,10 +322,10 @@ const ROOT_RELATIONSHIPS: &[RelationshipMeta] = &[crate::identity::RelationshipM
 }];
 
 const ROOT_OP_RESIZE_PARAMS: &[ParamMeta] = &[crate::identity::ParamMeta {
-    identity: "ix://agent-ix/conformance/field/root-resize-size",
+    identity: "ix://agent-ix/conformance/Root/resize/size",
     name: "size",
     rust_name: "size",
-    type_ref: "ix://agent-ix/conformance/type/Count",
+    type_ref: "ix://agent-ix/conformance/Count",
     rust_type: "crate::Count",
     nullable: false,
     multiplicity: crate::identity::MultiplicityMeta {
@@ -337,11 +337,11 @@ const ROOT_OP_RESIZE_PARAMS: &[ParamMeta] = &[crate::identity::ParamMeta {
 }];
 
 const ROOT_OPERATIONS: &[OperationMeta] = &[crate::identity::OperationMeta {
-    identity: "ix://agent-ix/conformance/operation/root-resize",
+    identity: "ix://agent-ix/conformance/Root/resize",
     name: "resize",
     params: ROOT_OP_RESIZE_PARAMS,
     returns: Some(crate::identity::ReturnMeta {
-        type_ref: "ix://agent-ix/conformance/type/Node",
+        type_ref: "ix://agent-ix/conformance/Node",
         rust_type: "crate::Node",
         nullable: false,
         multiplicity: crate::identity::MultiplicityMeta {
@@ -422,7 +422,7 @@ const ROOT_CLAUSES: &[ClauseMeta] = &[
 /// Every generated type, in the order the contract declares them.
 pub const TYPES: &[TypeMeta] = &[
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Text",
+        identity: "ix://agent-ix/conformance/Text",
         display_name: "Text",
         kind: "scalar",
         rust_name: "Text",
@@ -446,7 +446,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Count",
+        identity: "ix://agent-ix/conformance/Count",
         display_name: "Count",
         kind: "scalar",
         rust_name: "Count",
@@ -470,7 +470,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Millis",
+        identity: "ix://agent-ix/conformance/Millis",
         display_name: "Millis",
         kind: "alias",
         rust_name: "Millis",
@@ -494,7 +494,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Status",
+        identity: "ix://agent-ix/conformance/Status",
         display_name: "Status",
         kind: "enum",
         rust_name: "Status",
@@ -518,7 +518,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/TextList",
+        identity: "ix://agent-ix/conformance/TextList",
         display_name: "TextList",
         kind: "sequence",
         rust_name: "TextList",
@@ -542,7 +542,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/TextMap",
+        identity: "ix://agent-ix/conformance/TextMap",
         display_name: "TextMap",
         kind: "map",
         rust_name: "TextMap",
@@ -566,7 +566,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Payload",
+        identity: "ix://agent-ix/conformance/Payload",
         display_name: "Payload",
         kind: "union",
         rust_name: "Payload",
@@ -590,7 +590,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/NodeRef",
+        identity: "ix://agent-ix/conformance/NodeRef",
         display_name: "NodeRef",
         kind: "reference",
         rust_name: "NodeRef",
@@ -614,7 +614,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Node",
+        identity: "ix://agent-ix/conformance/Node",
         display_name: "Node",
         kind: "record",
         rust_name: "Node",
@@ -638,7 +638,7 @@ pub const TYPES: &[TypeMeta] = &[
         extensions: &[],
     },
     crate::identity::TypeMeta {
-        identity: "ix://agent-ix/conformance/type/Root",
+        identity: "ix://agent-ix/conformance/Root",
         display_name: "Root",
         kind: "record",
         rust_name: "Root",
@@ -666,9 +666,9 @@ pub const TYPES: &[TypeMeta] = &[
 /// Every occurrence the contract carried, in document order.
 pub const OCCURRENCES: &[OccurrenceMeta] = &[crate::identity::OccurrenceMeta {
     identity: "ix://agent-ix/conformance/occurrence/root-1",
-    definition: "ix://agent-ix/conformance/type/Root",
+    definition: "ix://agent-ix/conformance/Root",
     observed_at: "2026-01-01T00:00:00Z",
-    value: "{\"name\":\"root\",\"node\":\"ix://agent-ix/conformance/type/Node\"}",
+    value: "{\"name\":\"root\",\"node\":\"ix://agent-ix/conformance/Node\"}",
 }];
 
 /// Every extension the contract package carried, in document order.

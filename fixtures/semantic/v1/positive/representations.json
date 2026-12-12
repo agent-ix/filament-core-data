@@ -23,7 +23,7 @@
 			],
 			"authority": "authored-bytes",
 			"roundTrips": ["structural", "semantic"],
-			"unrepresentable": ["ix://agent-ix/assurance/type/CyclicObjectGraph"]
+			"unrepresentable": ["ix://agent-ix/assurance/CyclicObjectGraph"]
 		}
 	},
 	{
@@ -60,7 +60,7 @@
 		"compatibilityMethod": "logical mapping review plus owner migration gate",
 		"mapping": {
 			"kind": "postgresql",
-			"logicalFields": ["ix://agent-ix/assurance/field/artifact-id"],
+			"logicalFields": ["ix://agent-ix/assurance/Artifact/id"],
 			"identity": "stable-id column maps semantic occurrence identity",
 			"nullability": "derived from semantic presence and nullability",
 			"constraints": ["logical uniqueness"],
@@ -118,13 +118,13 @@
 		"compatibilityMethod": "field-metadata and declared-loss fixture comparison",
 		"mapping": {
 			"kind": "arrow",
-			"fieldIdentities": ["ix://agent-ix/assurance/field/artifact-id"],
-			"order": ["ix://agent-ix/assurance/field/artifact-id"],
+			"fieldIdentities": ["ix://agent-ix/assurance/Artifact/id"],
+			"order": ["ix://agent-ix/assurance/Artifact/id"],
 			"types": { "id": "utf8" },
 			"nullability": { "id": false },
 			"metadata": { "semanticRole": "agent-ix:evidence" },
 			"partitioning": [],
-			"declaredLoss": ["ix://agent-ix/assurance/type/CyclicObjectGraph"]
+			"declaredLoss": ["ix://agent-ix/assurance/CyclicObjectGraph"]
 		}
 	},
 	{
@@ -141,13 +141,13 @@
 		"compatibilityMethod": "physical schema plus semantic metadata diff",
 		"mapping": {
 			"kind": "parquet",
-			"fieldIdentities": ["ix://agent-ix/assurance/field/artifact-id"],
-			"order": ["ix://agent-ix/assurance/field/artifact-id"],
+			"fieldIdentities": ["ix://agent-ix/assurance/Artifact/id"],
+			"order": ["ix://agent-ix/assurance/Artifact/id"],
 			"types": { "id": "BYTE_ARRAY/UTF8" },
 			"nullability": { "id": false },
 			"metadata": { "contract": "agent-ix/assurance@1.0.0" },
-			"partitioning": ["ix://agent-ix/assurance/field/artifact-id"],
-			"declaredLoss": ["ix://agent-ix/assurance/type/CyclicObjectGraph"]
+			"partitioning": ["ix://agent-ix/assurance/Artifact/id"],
+			"declaredLoss": ["ix://agent-ix/assurance/CyclicObjectGraph"]
 		}
 	},
 	{

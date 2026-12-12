@@ -421,7 +421,7 @@ const CONSUMERS = Object.freeze(["consumer-compile-time", "consumer-runtime"]);
 
 /** The type the rehearsals add to the contract. */
 const EXTRA_TYPE = Object.freeze({
-	identity: "ix://agent-ix/conformance/type/Extra",
+	identity: "ix://agent-ix/conformance/Extra",
 	displayName: "Extra",
 	kind: "scalar",
 	roles: [],

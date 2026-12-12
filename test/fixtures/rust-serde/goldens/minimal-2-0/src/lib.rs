@@ -23,11 +23,11 @@ pub use crate::types::text::Text;
 pub enum SemanticType {
     /// Text
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Text.
+    /// Semantic identity: ix://agent-ix/conformance/Text.
     Text,
     /// Leaf
     ///
-    /// Semantic identity: ix://agent-ix/conformance/type/Leaf.
+    /// Semantic identity: ix://agent-ix/conformance/Leaf.
     Leaf,
 }
 
@@ -35,8 +35,8 @@ impl SemanticType {
     /// The semantic identity of the type the variant names.
     pub fn identity(&self) -> &'static str {
         match self {
-            SemanticType::Text => "ix://agent-ix/conformance/type/Text",
-            SemanticType::Leaf => "ix://agent-ix/conformance/type/Leaf",
+            SemanticType::Text => "ix://agent-ix/conformance/Text",
+            SemanticType::Leaf => "ix://agent-ix/conformance/Leaf",
         }
     }
 }

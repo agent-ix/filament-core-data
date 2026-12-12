@@ -34,7 +34,7 @@
 			"owningIssue": "agent-ix/filament-core-data#19",
 			"severity": "medium",
 			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `patch`; `diffSemanticContract` returns `breaking` with the rationale \"the field's type reference changed from ix://agent-ix/conformance/type/Text to ix://agent-ix/conformance/type/Words\". `Words` is an alias whose target is `Text`, so no meaning moved. The oracle resolves both sides and classifies a move to an alias of the same kind and scalar as `patch` (`conformance/oracle/oracle.mjs:1373`); `diffFields` compares the `typeRef` strings and resolves neither. The compiler is stricter here, not laxer, but a compatibility gate that calls an alias rename breaking will block releases that change nothing.",
+			"rationale": "The corpus expects `patch`; `diffSemanticContract` returns `breaking` with the rationale \"the field's type reference changed from ix://agent-ix/conformance/Text to ix://agent-ix/conformance/Words\". `Words` is an alias whose target is `Text`, so no meaning moved. The oracle resolves both sides and classifies a move to an alias of the same kind and scalar as `patch` (`conformance/oracle/oracle.mjs:1373`); `diffFields` compares the `typeRef` strings and resolves neither. The compiler is stricter here, not laxer, but a compatibility gate that calls an alias rename breaking will block releases that change nothing.",
 			"reviewBy": "2026-12-31"
 		},
 		{

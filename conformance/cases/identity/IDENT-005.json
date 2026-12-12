@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/occurrences/0/definition",
-			"value": "ix://agent-ix/conformance/type/Root"
+			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/occurrences/0/definition",
-			"value": "ix://agent-ix/conformance/type/Absent"
+			"value": "ix://agent-ix/conformance/Absent"
 		}
 	],
 	"covers": ["CR-identity"],

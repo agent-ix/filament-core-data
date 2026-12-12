@@ -3,7 +3,7 @@
 	"consumerEvidenceStatus": "current",
 	"changes": [
 		{
-			"identity": "ix://agent-ix/assurance/field/summary",
+			"identity": "ix://agent-ix/assurance/Artifact/summary",
 			"family": "field",
 			"surface": "semantic",
 			"disposition": "additive",

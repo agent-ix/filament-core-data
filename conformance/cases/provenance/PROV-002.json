@@ -61,7 +61,7 @@
 					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
 					"severity": "error",
 					"message": "a source locus counts lines and columns from one",
-					"owner": "ix://agent-ix/conformance/type/Text",
+					"owner": "ix://agent-ix/conformance/Text",
 					"blocking": true,
 					"causes": [],
 					"related": []

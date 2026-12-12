@@ -17,7 +17,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/conformance/type/Text",
+			"identity": "ix://agent-ix/conformance/Text",
 			"displayName": "Text",
 			"kind": "scalar",
 			"roles": ["agent-ix:value"],
@@ -36,7 +36,7 @@
 					"operands": {
 						"value": 1
 					},
-					"appliesTo": "ix://agent-ix/conformance/type/Text",
+					"appliesTo": "ix://agent-ix/conformance/Text",
 					"diagnosticCode": "agent-ix.conformance.TEXT_MIN_LENGTH",
 					"origin": {
 						"source": {
@@ -53,7 +53,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/Count",
+			"identity": "ix://agent-ix/conformance/Count",
 			"displayName": "Count",
 			"kind": "scalar",
 			"roles": [],
@@ -72,7 +72,7 @@
 					"operands": {
 						"value": "0"
 					},
-					"appliesTo": "ix://agent-ix/conformance/type/Count",
+					"appliesTo": "ix://agent-ix/conformance/Count",
 					"diagnosticCode": "agent-ix.conformance.COUNT_MIN",
 					"origin": {
 						"source": {
@@ -89,7 +89,7 @@
 			"scalar": "integer"
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/Millis",
+			"identity": "ix://agent-ix/conformance/Millis",
 			"displayName": "Millis",
 			"kind": "alias",
 			"roles": [],
@@ -104,10 +104,10 @@
 			"constraints": [],
 			"extensions": [],
 			"unknownPolicy": "reject",
-			"target": "ix://agent-ix/conformance/type/Count"
+			"target": "ix://agent-ix/conformance/Count"
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/Status",
+			"identity": "ix://agent-ix/conformance/Status",
 			"displayName": "Status",
 			"kind": "enum",
 			"roles": ["agent-ix:state"],
@@ -150,7 +150,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/TextList",
+			"identity": "ix://agent-ix/conformance/TextList",
 			"displayName": "TextList",
 			"kind": "sequence",
 			"roles": [],
@@ -165,10 +165,10 @@
 			"constraints": [],
 			"extensions": [],
 			"unknownPolicy": "reject",
-			"items": "ix://agent-ix/conformance/type/Text"
+			"items": "ix://agent-ix/conformance/Text"
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/TextMap",
+			"identity": "ix://agent-ix/conformance/TextMap",
 			"displayName": "TextMap",
 			"kind": "map",
 			"roles": [],
@@ -183,10 +183,10 @@
 			"constraints": [],
 			"extensions": [],
 			"unknownPolicy": "preserve",
-			"values": "ix://agent-ix/conformance/type/Text"
+			"values": "ix://agent-ix/conformance/Text"
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/Payload",
+			"identity": "ix://agent-ix/conformance/Payload",
 			"displayName": "Payload",
 			"kind": "union",
 			"roles": [],
@@ -205,7 +205,7 @@
 				{
 					"identity": "ix://agent-ix/conformance/variant/payload-text",
 					"name": "text",
-					"payloadType": "ix://agent-ix/conformance/type/Text",
+					"payloadType": "ix://agent-ix/conformance/Text",
 					"origin": {
 						"source": {
 							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -218,7 +218,7 @@
 				{
 					"identity": "ix://agent-ix/conformance/variant/payload-count",
 					"name": "count",
-					"payloadType": "ix://agent-ix/conformance/type/Count",
+					"payloadType": "ix://agent-ix/conformance/Count",
 					"origin": {
 						"source": {
 							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -231,7 +231,7 @@
 			]
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/NodeRef",
+			"identity": "ix://agent-ix/conformance/NodeRef",
 			"displayName": "NodeRef",
 			"kind": "reference",
 			"roles": [],
@@ -246,10 +246,10 @@
 			"constraints": [],
 			"extensions": [],
 			"unknownPolicy": "reject",
-			"target": "ix://agent-ix/conformance/type/Node"
+			"target": "ix://agent-ix/conformance/Node"
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/Node",
+			"identity": "ix://agent-ix/conformance/Node",
 			"displayName": "Node",
 			"kind": "record",
 			"roles": ["agent-ix:entity"],
@@ -266,9 +266,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/conformance/field/node-id",
+					"identity": "ix://agent-ix/conformance/Node/id",
 					"name": "id",
-					"typeRef": "ix://agent-ix/conformance/type/Text",
+					"typeRef": "ix://agent-ix/conformance/Text",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -288,9 +288,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/node-label",
+					"identity": "ix://agent-ix/conformance/Node/label",
 					"name": "label",
-					"typeRef": "ix://agent-ix/conformance/type/Text",
+					"typeRef": "ix://agent-ix/conformance/Text",
 					"presence": "optional",
 					"nullable": true,
 					"defaultKind": "none",
@@ -310,9 +310,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/node-elapsed",
+					"identity": "ix://agent-ix/conformance/Node/elapsed",
 					"name": "elapsed",
-					"typeRef": "ix://agent-ix/conformance/type/Millis",
+					"typeRef": "ix://agent-ix/conformance/Millis",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -333,9 +333,9 @@
 					"unit": "ms"
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/node-status",
+					"identity": "ix://agent-ix/conformance/Node/status",
 					"name": "status",
-					"typeRef": "ix://agent-ix/conformance/type/Status",
+					"typeRef": "ix://agent-ix/conformance/Status",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "semantic",
@@ -356,9 +356,9 @@
 					"defaultValue": "draft"
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/node-children",
+					"identity": "ix://agent-ix/conformance/Node/children",
 					"name": "children",
-					"typeRef": "ix://agent-ix/conformance/type/NodeRef",
+					"typeRef": "ix://agent-ix/conformance/NodeRef",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -377,9 +377,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/node-tags",
+					"identity": "ix://agent-ix/conformance/Node/tags",
 					"name": "tags",
-					"typeRef": "ix://agent-ix/conformance/type/TextList",
+					"typeRef": "ix://agent-ix/conformance/TextList",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -399,9 +399,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/node-attrs",
+					"identity": "ix://agent-ix/conformance/Node/attrs",
 					"name": "attrs",
-					"typeRef": "ix://agent-ix/conformance/type/TextMap",
+					"typeRef": "ix://agent-ix/conformance/TextMap",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -421,9 +421,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/node-payload",
+					"identity": "ix://agent-ix/conformance/Node/payload",
 					"name": "payload",
-					"typeRef": "ix://agent-ix/conformance/type/Payload",
+					"typeRef": "ix://agent-ix/conformance/Payload",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -456,7 +456,7 @@
 							"ordered": false,
 							"unique": false
 						},
-						"type": "ix://agent-ix/conformance/type/Node"
+						"type": "ix://agent-ix/conformance/Node"
 					},
 					"targetEnd": {
 						"multiplicity": {
@@ -464,7 +464,7 @@
 							"ordered": true,
 							"unique": true
 						},
-						"type": "ix://agent-ix/conformance/type/Node"
+						"type": "ix://agent-ix/conformance/Node"
 					},
 					"origin": {
 						"source": {
@@ -480,7 +480,7 @@
 			"clauses": []
 		},
 		{
-			"identity": "ix://agent-ix/conformance/type/Root",
+			"identity": "ix://agent-ix/conformance/Root",
 			"displayName": "Root",
 			"kind": "record",
 			"roles": ["agent-ix:entity", "agent-ix:aggregate"],
@@ -497,9 +497,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/conformance/field/root-name",
+					"identity": "ix://agent-ix/conformance/Root/name",
 					"name": "name",
-					"typeRef": "ix://agent-ix/conformance/type/Text",
+					"typeRef": "ix://agent-ix/conformance/Text",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -519,9 +519,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/conformance/field/root-node",
+					"identity": "ix://agent-ix/conformance/Root/node",
 					"name": "node",
-					"typeRef": "ix://agent-ix/conformance/type/NodeRef",
+					"typeRef": "ix://agent-ix/conformance/NodeRef",
 					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
@@ -554,7 +554,7 @@
 							"ordered": false,
 							"unique": false
 						},
-						"type": "ix://agent-ix/conformance/type/Root"
+						"type": "ix://agent-ix/conformance/Root"
 					},
 					"targetEnd": {
 						"multiplicity": {
@@ -562,7 +562,7 @@
 							"ordered": true,
 							"unique": true
 						},
-						"type": "ix://agent-ix/conformance/type/Node"
+						"type": "ix://agent-ix/conformance/Node"
 					},
 					"origin": {
 						"source": {
@@ -576,13 +576,13 @@
 			],
 			"operations": [
 				{
-					"identity": "ix://agent-ix/conformance/operation/root-resize",
+					"identity": "ix://agent-ix/conformance/Root/resize",
 					"name": "resize",
 					"params": [
 						{
-							"identity": "ix://agent-ix/conformance/field/root-resize-size",
+							"identity": "ix://agent-ix/conformance/Root/resize/size",
 							"name": "size",
-							"typeRef": "ix://agent-ix/conformance/type/Count",
+							"typeRef": "ix://agent-ix/conformance/Count",
 							"presence": "required",
 							"nullable": false,
 							"defaultKind": "none",
@@ -603,7 +603,7 @@
 						}
 					],
 					"returns": {
-						"typeRef": "ix://agent-ix/conformance/type/Node",
+						"typeRef": "ix://agent-ix/conformance/Node",
 						"multiplicity": {
 							"lower": 1,
 							"upper": 1,
@@ -675,11 +675,11 @@
 	"occurrences": [
 		{
 			"identity": "ix://agent-ix/conformance/occurrence/root-1",
-			"definition": "ix://agent-ix/conformance/type/Root",
+			"definition": "ix://agent-ix/conformance/Root",
 			"observedAt": "2026-01-01T00:00:00Z",
 			"value": {
 				"name": "root",
-				"node": "ix://agent-ix/conformance/type/Node"
+				"node": "ix://agent-ix/conformance/Node"
 			}
 		}
 	],

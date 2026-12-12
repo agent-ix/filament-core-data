@@ -15,7 +15,7 @@
 	},
 	"types": [
 		{
-			"identity": "ix://agent-ix/instances/type/Plain",
+			"identity": "ix://agent-ix/instances/Plain",
 			"displayName": "Plain",
 			"kind": "scalar",
 			"roles": [],
@@ -33,7 +33,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/MinLen",
+			"identity": "ix://agent-ix/instances/MinLen",
 			"displayName": "MinLen",
 			"kind": "scalar",
 			"roles": [],
@@ -52,7 +52,7 @@
 					"operands": {
 						"value": 2
 					},
-					"appliesTo": "ix://agent-ix/instances/type/MinLen",
+					"appliesTo": "ix://agent-ix/instances/MinLen",
 					"diagnosticCode": "agent-ix.instances.MIN_LEN",
 					"origin": {
 						"source": {
@@ -69,7 +69,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/MaxLen",
+			"identity": "ix://agent-ix/instances/MaxLen",
 			"displayName": "MaxLen",
 			"kind": "scalar",
 			"roles": [],
@@ -88,7 +88,7 @@
 					"operands": {
 						"value": 4
 					},
-					"appliesTo": "ix://agent-ix/instances/type/MaxLen",
+					"appliesTo": "ix://agent-ix/instances/MaxLen",
 					"diagnosticCode": "agent-ix.instances.MAX_LEN",
 					"origin": {
 						"source": {
@@ -105,7 +105,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Loose",
+			"identity": "ix://agent-ix/instances/Loose",
 			"displayName": "Loose",
 			"kind": "scalar",
 			"roles": [],
@@ -125,7 +125,7 @@
 						"regex": "ab",
 						"dialect": "ecma-262"
 					},
-					"appliesTo": "ix://agent-ix/instances/type/Loose",
+					"appliesTo": "ix://agent-ix/instances/Loose",
 					"diagnosticCode": "agent-ix.instances.LOOSE",
 					"origin": {
 						"source": {
@@ -142,7 +142,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Anchored",
+			"identity": "ix://agent-ix/instances/Anchored",
 			"displayName": "Anchored",
 			"kind": "scalar",
 			"roles": [],
@@ -162,7 +162,7 @@
 						"regex": "^ab$",
 						"dialect": "ecma-262"
 					},
-					"appliesTo": "ix://agent-ix/instances/type/Anchored",
+					"appliesTo": "ix://agent-ix/instances/Anchored",
 					"diagnosticCode": "agent-ix.instances.ANCHORED",
 					"origin": {
 						"source": {
@@ -179,7 +179,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Choice",
+			"identity": "ix://agent-ix/instances/Choice",
 			"displayName": "Choice",
 			"kind": "scalar",
 			"roles": [],
@@ -198,7 +198,7 @@
 					"operands": {
 						"values": ["x", "y"]
 					},
-					"appliesTo": "ix://agent-ix/instances/type/Choice",
+					"appliesTo": "ix://agent-ix/instances/Choice",
 					"diagnosticCode": "agent-ix.instances.CHOICE",
 					"origin": {
 						"source": {
@@ -215,7 +215,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Filled",
+			"identity": "ix://agent-ix/instances/Filled",
 			"displayName": "Filled",
 			"kind": "scalar",
 			"roles": [],
@@ -232,7 +232,7 @@
 					"identity": "ix://agent-ix/instances/constraint/filled",
 					"keyword": "nonEmpty",
 					"operands": {},
-					"appliesTo": "ix://agent-ix/instances/type/Filled",
+					"appliesTo": "ix://agent-ix/instances/Filled",
 					"diagnosticCode": "agent-ix.instances.FILLED",
 					"origin": {
 						"source": {
@@ -249,7 +249,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Mail",
+			"identity": "ix://agent-ix/instances/Mail",
 			"displayName": "Mail",
 			"kind": "scalar",
 			"roles": [],
@@ -268,7 +268,7 @@
 					"operands": {
 						"name": "agent-ix:email"
 					},
-					"appliesTo": "ix://agent-ix/instances/type/Mail",
+					"appliesTo": "ix://agent-ix/instances/Mail",
 					"diagnosticCode": "agent-ix.instances.MAIL",
 					"origin": {
 						"source": {
@@ -285,7 +285,7 @@
 			"scalar": "string"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/AtLeast",
+			"identity": "ix://agent-ix/instances/AtLeast",
 			"displayName": "AtLeast",
 			"kind": "scalar",
 			"roles": [],
@@ -304,7 +304,7 @@
 					"operands": {
 						"value": "0"
 					},
-					"appliesTo": "ix://agent-ix/instances/type/AtLeast",
+					"appliesTo": "ix://agent-ix/instances/AtLeast",
 					"diagnosticCode": "agent-ix.instances.AT_LEAST",
 					"origin": {
 						"source": {
@@ -321,7 +321,7 @@
 			"scalar": "integer"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/AtMost",
+			"identity": "ix://agent-ix/instances/AtMost",
 			"displayName": "AtMost",
 			"kind": "scalar",
 			"roles": [],
@@ -340,7 +340,7 @@
 					"operands": {
 						"value": "10"
 					},
-					"appliesTo": "ix://agent-ix/instances/type/AtMost",
+					"appliesTo": "ix://agent-ix/instances/AtMost",
 					"diagnosticCode": "agent-ix.instances.AT_MOST",
 					"origin": {
 						"source": {
@@ -357,7 +357,7 @@
 			"scalar": "integer"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Above",
+			"identity": "ix://agent-ix/instances/Above",
 			"displayName": "Above",
 			"kind": "scalar",
 			"roles": [],
@@ -376,7 +376,7 @@
 					"operands": {
 						"value": 0
 					},
-					"appliesTo": "ix://agent-ix/instances/type/Above",
+					"appliesTo": "ix://agent-ix/instances/Above",
 					"diagnosticCode": "agent-ix.instances.ABOVE",
 					"origin": {
 						"source": {
@@ -393,7 +393,7 @@
 			"scalar": "float64"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Below",
+			"identity": "ix://agent-ix/instances/Below",
 			"displayName": "Below",
 			"kind": "scalar",
 			"roles": [],
@@ -412,7 +412,7 @@
 					"operands": {
 						"value": 10
 					},
-					"appliesTo": "ix://agent-ix/instances/type/Below",
+					"appliesTo": "ix://agent-ix/instances/Below",
 					"diagnosticCode": "agent-ix.instances.BELOW",
 					"origin": {
 						"source": {
@@ -429,7 +429,7 @@
 			"scalar": "float64"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Octets",
+			"identity": "ix://agent-ix/instances/Octets",
 			"displayName": "Octets",
 			"kind": "scalar",
 			"roles": [],
@@ -448,7 +448,7 @@
 					"operands": {
 						"value": 3
 					},
-					"appliesTo": "ix://agent-ix/instances/type/Octets",
+					"appliesTo": "ix://agent-ix/instances/Octets",
 					"diagnosticCode": "agent-ix.instances.OCTETS",
 					"origin": {
 						"source": {
@@ -465,7 +465,7 @@
 			"scalar": "bytes"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Distinct",
+			"identity": "ix://agent-ix/instances/Distinct",
 			"displayName": "Distinct",
 			"kind": "sequence",
 			"roles": [],
@@ -482,7 +482,7 @@
 					"identity": "ix://agent-ix/instances/constraint/distinct",
 					"keyword": "unique",
 					"operands": {},
-					"appliesTo": "ix://agent-ix/instances/type/Distinct",
+					"appliesTo": "ix://agent-ix/instances/Distinct",
 					"diagnosticCode": "agent-ix.instances.DISTINCT",
 					"origin": {
 						"source": {
@@ -496,10 +496,10 @@
 			],
 			"extensions": [],
 			"unknownPolicy": "reject",
-			"items": "ix://agent-ix/instances/type/Plain"
+			"items": "ix://agent-ix/instances/Plain"
 		},
 		{
-			"identity": "ix://agent-ix/instances/type/Holder",
+			"identity": "ix://agent-ix/instances/Holder",
 			"displayName": "Holder",
 			"kind": "record",
 			"roles": [],
@@ -516,9 +516,9 @@
 			"unknownPolicy": "reject",
 			"fields": [
 				{
-					"identity": "ix://agent-ix/instances/field/holder-minLen",
+					"identity": "ix://agent-ix/instances/Holder/minLen",
 					"name": "minLen",
-					"typeRef": "ix://agent-ix/instances/type/MinLen",
+					"typeRef": "ix://agent-ix/instances/MinLen",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -538,9 +538,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-maxLen",
+					"identity": "ix://agent-ix/instances/Holder/maxLen",
 					"name": "maxLen",
-					"typeRef": "ix://agent-ix/instances/type/MaxLen",
+					"typeRef": "ix://agent-ix/instances/MaxLen",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -560,9 +560,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-loose",
+					"identity": "ix://agent-ix/instances/Holder/loose",
 					"name": "loose",
-					"typeRef": "ix://agent-ix/instances/type/Loose",
+					"typeRef": "ix://agent-ix/instances/Loose",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -582,9 +582,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-anchored",
+					"identity": "ix://agent-ix/instances/Holder/anchored",
 					"name": "anchored",
-					"typeRef": "ix://agent-ix/instances/type/Anchored",
+					"typeRef": "ix://agent-ix/instances/Anchored",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -604,9 +604,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-choice",
+					"identity": "ix://agent-ix/instances/Holder/choice",
 					"name": "choice",
-					"typeRef": "ix://agent-ix/instances/type/Choice",
+					"typeRef": "ix://agent-ix/instances/Choice",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -626,9 +626,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-filled",
+					"identity": "ix://agent-ix/instances/Holder/filled",
 					"name": "filled",
-					"typeRef": "ix://agent-ix/instances/type/Filled",
+					"typeRef": "ix://agent-ix/instances/Filled",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -648,9 +648,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-mail",
+					"identity": "ix://agent-ix/instances/Holder/mail",
 					"name": "mail",
-					"typeRef": "ix://agent-ix/instances/type/Mail",
+					"typeRef": "ix://agent-ix/instances/Mail",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -670,9 +670,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-atLeast",
+					"identity": "ix://agent-ix/instances/Holder/atLeast",
 					"name": "atLeast",
-					"typeRef": "ix://agent-ix/instances/type/AtLeast",
+					"typeRef": "ix://agent-ix/instances/AtLeast",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -692,9 +692,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-atMost",
+					"identity": "ix://agent-ix/instances/Holder/atMost",
 					"name": "atMost",
-					"typeRef": "ix://agent-ix/instances/type/AtMost",
+					"typeRef": "ix://agent-ix/instances/AtMost",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -714,9 +714,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-above",
+					"identity": "ix://agent-ix/instances/Holder/above",
 					"name": "above",
-					"typeRef": "ix://agent-ix/instances/type/Above",
+					"typeRef": "ix://agent-ix/instances/Above",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -736,9 +736,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-below",
+					"identity": "ix://agent-ix/instances/Holder/below",
 					"name": "below",
-					"typeRef": "ix://agent-ix/instances/type/Below",
+					"typeRef": "ix://agent-ix/instances/Below",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -758,9 +758,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-octets",
+					"identity": "ix://agent-ix/instances/Holder/octets",
 					"name": "octets",
-					"typeRef": "ix://agent-ix/instances/type/Octets",
+					"typeRef": "ix://agent-ix/instances/Octets",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",
@@ -780,9 +780,9 @@
 					}
 				},
 				{
-					"identity": "ix://agent-ix/instances/field/holder-distinct",
+					"identity": "ix://agent-ix/instances/Holder/distinct",
 					"name": "distinct",
-					"typeRef": "ix://agent-ix/instances/type/Distinct",
+					"typeRef": "ix://agent-ix/instances/Distinct",
 					"presence": "optional",
 					"nullable": false,
 					"defaultKind": "none",

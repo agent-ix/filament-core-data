@@ -104,7 +104,7 @@ function checkCount(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/Count`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/Count`. */
 export function validateCount(input: unknown): ValidationResult<Count> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -143,7 +143,7 @@ function checkMillis(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/Millis`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/Millis`. */
 export function validateMillis(input: unknown): ValidationResult<Millis> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -573,7 +573,7 @@ function checkNode(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/Node`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/Node`. */
 export function validateNode(input: unknown): ValidationResult<Node> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -618,7 +618,7 @@ function checkNodeRef(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/NodeRef`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/NodeRef`. */
 export function validateNodeRef(input: unknown): ValidationResult<NodeRef> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -730,7 +730,7 @@ function checkPayload(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/Payload`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/Payload`. */
 export function validatePayload(input: unknown): ValidationResult<Payload> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -874,7 +874,7 @@ function checkRoot(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/Root`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/Root`. */
 export function validateRoot(input: unknown): ValidationResult<Root> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -924,7 +924,7 @@ function checkStatus(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/Status`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/Status`. */
 export function validateStatus(input: unknown): ValidationResult<Status> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -972,7 +972,7 @@ function checkText(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/Text`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/Text`. */
 export function validateText(input: unknown): ValidationResult<Text> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -1022,7 +1022,7 @@ function checkTextList(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/TextList`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/TextList`. */
 export function validateTextList(input: unknown): ValidationResult<TextList> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];
@@ -1088,7 +1088,7 @@ function checkTextMap(
 	return errors.length === before;
 }
 
-/** Decide an untrusted value against `ix://agent-ix/conformance/type/TextMap`. */
+/** Decide an untrusted value against `ix://agent-ix/conformance/TextMap`. */
 export function validateTextMap(input: unknown): ValidationResult<TextMap> {
 	const errors: ValidationError[] = [];
 	const surfaced: ValidationError[] = [];

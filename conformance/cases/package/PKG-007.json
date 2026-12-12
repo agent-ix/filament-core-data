@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/mappings/0/sourceType",
-			"value": "ix://agent-ix/conformance/type/Root"
+			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
 			"op": "replace",
 			"path": "/mappings/0/sourceType",
-			"value": "ix://agent-ix/conformance/type/Absent"
+			"value": "ix://agent-ix/conformance/Absent"
 		}
 	],
 	"covers": ["CR-package"],

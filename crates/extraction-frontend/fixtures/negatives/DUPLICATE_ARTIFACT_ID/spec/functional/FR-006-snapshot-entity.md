@@ -29,7 +29,7 @@ The service SHALL persist configuration versions as immutable `Snapshot` entitie
 
 ## Relationships
 
-- `overlay`: belongs_to → SnapshotGroup (FR-005)
+- `overlay`: contained_by → SnapshotGroup (FR-005)
 
 ## Invariants
 

@@ -10,12 +10,12 @@
 		{
 			"op": "test",
 			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/field/node-label"
+			"value": "ix://agent-ix/conformance/Node/label"
 		},
 		{
 			"op": "replace",
 			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/field/node-id"
+			"value": "ix://agent-ix/conformance/Node/id"
 		}
 	],
 	"beforeBase": "core-2-0",
@@ -42,7 +42,7 @@
 					"code": "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
 					"severity": "error",
 					"message": "a pair is classified only when both documents are valid",
-					"owner": "ix://agent-ix/conformance/field/node-id",
+					"owner": "ix://agent-ix/conformance/Node/id",
 					"blocking": true,
 					"causes": [],
 					"related": [],

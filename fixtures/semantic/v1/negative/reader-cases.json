@@ -30,7 +30,7 @@
 		"base": "positive/semantic-ir-v1-1.json",
 		"set": {
 			"path": "types.3.fields.1.typeRef",
-			"value": "ix://agent-ix/assurance/type/Artifact"
+			"value": "ix://agent-ix/assurance/Artifact"
 		},
 		"also": {
 			"path": "types.3.fields.1.unit",
@@ -74,7 +74,7 @@
 		"base": "positive/semantic-ir-v1-1.json",
 		"set": {
 			"path": "types.0.constraints.0.appliesTo",
-			"value": "ix://agent-ix/assurance/type/Seconds"
+			"value": "ix://agent-ix/assurance/Seconds"
 		},
 		"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
 		"path": "types.0.constraints.0"

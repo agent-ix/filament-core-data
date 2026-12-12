@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Mark",
+				"identity": "ix://agent-ix/conformance/Mark",
 				"displayName": "Mark",
 				"kind": "scalar",
 				"roles": [],
@@ -34,7 +34,7 @@
 			"path": "/manifest/exports/-",
 			"value": {
 				"name": "Mark",
-				"typeIdentity": "ix://agent-ix/conformance/type/Mark",
+				"typeIdentity": "ix://agent-ix/conformance/Mark",
 				"visibility": "public"
 			}
 		}
@@ -45,7 +45,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/Flag",
+				"identity": "ix://agent-ix/conformance/Flag",
 				"displayName": "Flag",
 				"kind": "scalar",
 				"roles": [],
@@ -68,7 +68,7 @@
 			"path": "/manifest/exports/-",
 			"value": {
 				"name": "Flag",
-				"typeIdentity": "ix://agent-ix/conformance/type/Flag",
+				"typeIdentity": "ix://agent-ix/conformance/Flag",
 				"visibility": "public"
 			}
 		}

@@ -11,7 +11,7 @@
 			"op": "add",
 			"path": "/ir/types/-",
 			"value": {
-				"identity": "ix://agent-ix/conformance/type/NodeRefRef",
+				"identity": "ix://agent-ix/conformance/NodeRefRef",
 				"displayName": "NodeRefRef",
 				"kind": "reference",
 				"roles": [],
@@ -26,7 +26,7 @@
 				"constraints": [],
 				"extensions": [],
 				"unknownPolicy": "reject",
-				"target": "ix://agent-ix/conformance/type/NodeRef"
+				"target": "ix://agent-ix/conformance/NodeRef"
 			}
 		}
 	],

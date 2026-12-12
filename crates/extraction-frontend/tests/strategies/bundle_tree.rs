@@ -233,7 +233,7 @@ fn edge(ids: Vec<String>) -> impl Strategy<Value = Edge> {
     ];
     let verb = prop::sample::select(vec![
         "references",
-        "belongs_to",
+        "contained_by",
         "part_of",
         "depends_on",
         "bogus_verb",
