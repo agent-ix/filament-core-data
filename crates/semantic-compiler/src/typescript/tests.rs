@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::{read_ir, ImportedExports};
 
-use super::{identity, model, runtime, types, validators};
+use super::{identity, model, package, runtime, types, validators};
 
 const INPUT: &str =
     include_str!("../../../../test/fixtures/backends/typescript/input/semantic-ir.json");
@@ -172,6 +172,104 @@ fn native_identity_metadata_carries_the_fixture_contract_without_imports() {
     }
     assert!(source.lines().all(|line| !line.starts_with("import ")));
     assert_compiles(&[("identity.ts", &source)]);
+}
+
+#[test]
+#[trace("FR-065-AC-23")]
+fn private_package_compiles_and_validates_through_its_named_barrel() {
+    let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
+    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let files = package::render(&model).unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(
+        files
+            .iter()
+            .map(|file| file.path.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "LICENSE",
+            "errors.ts",
+            "identity.ts",
+            "index.ts",
+            "package.json",
+            "types.ts",
+            "validators.ts"
+        ]
+    );
+    let at = |path: &str| {
+        files
+            .iter()
+            .find(|file| file.path == path)
+            .expect("package path")
+    };
+    assert_eq!(
+        at("package.json").text,
+        include_str!("../../../../test/fixtures/backends/typescript/expected/package.json")
+    );
+    assert_eq!(at("LICENSE").text, include_str!("../../../../LICENSE"));
+    assert_eq!(
+        at("package.json").semantic_identities,
+        ["ix://agent-ix/conformance"]
+    );
+    assert_eq!(
+        at("types.ts").semantic_identities.len(),
+        model.entries.len()
+    );
+    assert!(at("index.ts").text.contains("\tvalidateNode,\n"));
+    assert!(at("index.ts").text.contains("\tNodeRefOf,\n"));
+    assert!(!at("index.ts").text.contains("\townMember,"));
+    assert!(!at("index.ts").text.contains("export *"));
+
+    let scratch = tempfile::tempdir().expect("generated package directory");
+    for file in &files {
+        fs::write(scratch.path().join(&file.path), &file.text).expect("generated file");
+    }
+    let compiler = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/.bin/tsc");
+    let compiled = Command::new(compiler)
+        .current_dir(scratch.path())
+        .args([
+            "--strict",
+            "--exactOptionalPropertyTypes",
+            "--noUnusedLocals",
+            "--noUnusedParameters",
+            "--target",
+            "ES2022",
+            "--module",
+            "NodeNext",
+            "--outDir",
+            "compiled",
+            "index.ts",
+        ])
+        .output()
+        .expect("pinned TypeScript compiler");
+    assert!(
+        compiled.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&compiled.stdout),
+        String::from_utf8_lossy(&compiled.stderr)
+    );
+
+    let runtime = Command::new("node").current_dir(scratch.path()).args(["--input-type=module", "--eval", r#"
+import assert from "node:assert/strict";
+import { NodeRefOf, validateNode } from "./compiled/index.js";
+const valid = { id: "root", elapsed: 3, children: [NodeRefOf("child")], payload: { kind: "count", value: 2 } };
+assert.deepEqual(validateNode(valid), { ok: true, surfaced: [], value: { ...valid, status: "draft" } });
+const invalid = validateNode({ ...valid, elapsed: -1, label: undefined });
+assert.equal(invalid.ok, false);
+assert.deepEqual(invalid.errors.map(({ pointer, code }) => [pointer, code]), [
+  ["/elapsed", "agent-ix.conformance.COUNT_MIN"],
+  ["/label", "agent-ix.typescript-backend.EXPLICIT_UNDEFINED"],
+]);
+const hostile = Object.defineProperty({ ...valid }, "id", { get() { throw new Error("id getter invoked"); } });
+const refused = validateNode(hostile);
+assert.equal(refused.ok, false);
+assert.equal(refused.errors[0].code, "agent-ix.typescript-backend.ACCESSOR_MEMBER");
+"#]).output().expect("run generated package with Node");
+    assert!(
+        runtime.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&runtime.stdout),
+        String::from_utf8_lossy(&runtime.stderr)
+    );
 }
 
 #[test]
