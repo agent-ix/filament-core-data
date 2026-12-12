@@ -162,7 +162,7 @@ cross-language gate.
 
 ## GAP-002 — the locus path pattern under RE2
 
-`common.schema.json#/$defs/sourceLocus` constrains `path` with `^(?!/)(?![A-Za-z]:)(?!.*\\)(?!.*(?:^|/)\.\.(?:/|$))[^\u0000]+$`, four ECMAScript lookaheads.
+`common.schema.json#/$defs/sourceLocus` constrains `path` with `^(?!/)(?![A-Za-z]:)(?![\s\S]*[\u005c\u000a\u000d\u2028\u2029])(?!.*(?:^|/)\.\.(?:/|$))[^\u0000]+$`, four ECMAScript lookaheads.
 
 **Answered, not diverged from.** The published pattern's four ECMAScript
 lookaheads compile under no RE2-family engine, so this backend hand-writes the
@@ -181,23 +181,31 @@ The adapter slot's own rationale still reads "No Rust crate exists in this repos
 pattern is answered; correcting them is a change to a path this issue may not
 write, filed as [#59](https://github.com/agent-ix/filament-core-data/issues/59).
 
-### Two predicates, and the difference between them
+### Relative paths and line terminators
 
-`SourceLocusPath::try_new` decides the language the published pattern
-*actually* denotes. `SourceLocusPath::is_traversal_free` decides the language
-it was evidently *meant* to denote. They differ, and the difference is not
-academic: ECMAScript's `.` does not cross a line terminator, so all three of
-the pattern's guards — no parent-directory segment, no backslash, no leading
-slash — apply only to the value's first line. A path carrying a line feed
-followed by `../../etc/passwd` satisfies the published pattern.
+`SourceLocusPath::try_new` enforces the published path rule shared by
+`sourceLocus.path`, compiler request `outputRoot`, and output manifest
+`files[].path`. Each field rejects LF, CR, U+2028, and U+2029 anywhere in
+the path. The named traversal query reports the invariant of a constructed
+path. The Rust backend refuses an invalid root with `UNSAFE_OUTPUT_ROOT`.
 
-The backend exports both, separately named, and never substitutes one for the
-other. Where a value governed by this pattern addresses the filesystem — a
-compiler request's `outputRoot` is the one such member — the backend requires
-both, and refuses with `UNSAFE_OUTPUT_ROOT` otherwise.
+[#56](https://github.com/agent-ix/filament-core-data/issues/56) records the
+former difference between the two Rust methods. GAP-002 remains open
+because the published pattern still uses lookaheads.
 
-The line-terminator finding is not what GAP-002 records, and is filed
-separately as [#56](https://github.com/agent-ix/filament-core-data/issues/56).
+Python readers using the published JSON Schema inherit the tightened rule.
+The nine checked-in benchmark artifacts in
+`python_backend/generated/{msgspec_struct,pydantic_v2_basemodel,pydantic_v2_dataclass}/`
+still carry the earlier pattern in `common_schema.py`,
+`compiler_request_schema.py`, and `output_manifest_schema.py`. Their alignment
+is tracked in PLAT-2177 ([#381](https://github.com/agent-ix/filament-core-data/issues/381)).
+TC-869 covers preservation and compilation of the published pattern by
+the Python schema preparation pass.
+
+The Python conformance adapter's `_usable_locus` only checks that the path
+is a nonempty string, so it can copy an invalid path into a diagnostic after
+schema refusal. That projection is tracked in PLAT-2175
+([#376](https://github.com/agent-ix/filament-core-data/issues/376), GAP-012).
 
 ## GAP-011 — a reference target nothing declares
 

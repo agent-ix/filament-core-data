@@ -71,7 +71,7 @@ const DECLARED = {
 		"two semantic identities derive one identifier in one declared scope",
 	),
 	UNSAFE_OUTPUT_ROOT: blocking(
-		"the request's outputRoot is not traversal-free under the intended-language predicate",
+		"the request's outputRoot violates the published relative path rule",
 	),
 	LIMIT_EXCEEDED: blocking(
 		"an input exceeds one of the five declared limits; the message names which",

@@ -102,7 +102,7 @@ visible in the run rather than invisible in the generated source.
 | `UNRENDERABLE_NAME` | error | yes | a name derives no legal Rust identifier |
 | `NAME_COLLISION` | error | yes | two identities derive one identifier in one declared scope |
 | `agent-ix.semantic-ir.UNRESOLVED_TYPE_REF` | error | yes | a `typeRef`, `appliesTo`, `items`, `values`, `payloadType`, or `target` resolves to nothing |
-| `UNSAFE_OUTPUT_ROOT` | error | yes | the request's `outputRoot` is not traversal-free under the FR-057 intended-language predicate |
+| `UNSAFE_OUTPUT_ROOT` | error | yes | the request's `outputRoot` violates the FR-057 relative path rule |
 | `agent-ix.semantic-ir.UNDECLARED_LOSS` | error | yes | the backend would drop a construct the profile does not list in `allowedOmissions` |
 | `agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION` | error | yes | a required extension whose identity the generated crate does not declare, or which names a capability it does not admit; the admitted set is empty because GAP-007 records that no published artifact lets a consumer declare one |
 | `LIMIT_EXCEEDED` | error | yes | an input exceeds one of the five NFR-020 limits; the message names which |

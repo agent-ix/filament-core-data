@@ -12,7 +12,7 @@
  * - Nothing is written until every diagnostic has been collected and none is
  *   blocking, so a refused generation leaves no partial crate behind.
  * - No path outside the request's `outputRoot` is written, and `outputRoot`
- *   itself must satisfy the FR-057 intended-language predicate before a
+ *   itself must satisfy the FR-057 relative path rule before a
  *   directory is created.
  */
 

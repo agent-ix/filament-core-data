@@ -1378,33 +1378,15 @@ impl fmt::Display for SemanticIdentity {
 pub const SOURCE_LOCUS_PATH_CONSTRAINT: &str =
     "ix://agent-ix/filament-core-data/schema/common/sourceLocus/path";
 
-/// A validated `sourceLocus.path`.
-///
-/// `try_new` decides the **published** language: exactly the strings the
-/// pattern in `common.schema.json` accepts under ECMA-262. That language is not
-/// the language a reader of the pattern expects, because each of its guards is
-/// a lookahead over `.`, and `.` stops at the first line terminator: the
-/// published language admits `a\n../../etc/passwd`. `is_traversal_free` decides
-/// the intended language instead, and the two are separately named rather than
-/// one silently standing for the other. The divergence is GAP-002 and
-/// filament-core-data issue #56.
+/// A relative path that satisfies the published `sourceLocus.path` pattern.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct SourceLocusPath(String);
 
 impl SourceLocusPath {
-    /// Accepts exactly the strings the published pattern accepts.
-    ///
-    /// The five clauses, decided over UTF-16 code units, are: the subject is
-    /// non-empty and carries no U+0000; it does not begin with `/`; it does not
-    /// begin with an ASCII letter followed by `:`; its head — the prefix before
-    /// the first line terminator, or the whole subject when it carries none —
-    /// carries no `\`; and there is no index `i` such that the units at `i` and
-    /// `i + 1` both lie in the head and are both `.`, `i` is zero or the unit
-    /// before it is `/`, and either the unit at `i + 2` is `/` or `i + 2` is the
-    /// end of the subject.
+    /// Accepts exactly the strings the published path pattern accepts.
+    /// Implements: FR-057-AC-7.
     pub fn try_new(value: String) -> Result<Self, ValidationError> {
-        let units: Vec<u16> = value.encode_utf16().collect();
         let reject = |clause: &str| {
             Err(ValidationError::with_input(
                 SOURCE_LOCUS_PATH_CONSTRAINT,
@@ -1414,62 +1396,34 @@ impl SourceLocusPath {
                 &value,
             ))
         };
-        if units.is_empty() {
+        if value.is_empty() {
             return reject("a non-empty path");
         }
-        if units.contains(&0) {
+        if value.contains('\0') {
             return reject("a path carrying no U+0000");
         }
-        if units[0] == b'/' as u16 {
+        if value.starts_with('/') {
             return reject("a path not beginning with `/`");
         }
-        if units.len() >= 2 && is_ascii_letter(units[0]) && units[1] == b':' as u16 {
+        let bytes = value.as_bytes();
+        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
             return reject("a path not beginning with a drive letter");
         }
-        let head = units
-            .iter()
-            .position(|unit| LINE_TERMINATORS.contains(unit))
-            .unwrap_or(units.len());
-        if units[..head].contains(&(b'\\' as u16)) {
-            return reject("a path whose head carries no `\\`");
+        if value.contains(['\n', '\r', '\u{2028}', '\u{2029}']) {
+            return reject("a path carrying no line terminator");
         }
-        let dot = b'.' as u16;
-        let slash = b'/' as u16;
-        for index in 0..head {
-            if index + 1 >= head {
-                break;
-            }
-            if units[index] != dot || units[index + 1] != dot {
-                continue;
-            }
-            if index != 0 && units[index - 1] != slash {
-                continue;
-            }
-            let ends_here = index + 2 == units.len();
-            let followed_by_slash = units.get(index + 2) == Some(&slash);
-            if ends_here || followed_by_slash {
-                return reject("a path carrying no parent-directory segment in its head");
-            }
+        if value.contains('\\') {
+            return reject("a path carrying no backslash");
+        }
+        if value.split('/').any(|segment| segment == "..") {
+            return reject("a path carrying no parent-directory segment");
         }
         Ok(Self(value))
     }
 
-    /// Decides the *intended* language: no `..` segment anywhere in the value,
-    /// no `\` anywhere in it, and no line terminator anywhere in it.
-    ///
-    /// A value used to address the filesystem must satisfy this predicate in
-    /// addition to the published one. It is never substituted for the published
-    /// language, because the two decide different sets and a member validated
-    /// against the wrong one is validated against nothing.
+    /// Reports the traversal-free invariant enforced when the path is constructed.
     pub fn is_traversal_free(&self) -> bool {
-        let units: Vec<u16> = self.0.encode_utf16().collect();
-        if units.iter().any(|unit| LINE_TERMINATORS.contains(unit)) {
-            return false;
-        }
-        if units.contains(&(b'\\' as u16)) {
-            return false;
-        }
-        !self.0.split('/').any(|segment| segment == "..")
+        true
     }
 
     /// The path text.
@@ -1493,10 +1447,6 @@ impl fmt::Display for SourceLocusPath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
-}
-
-fn is_ascii_letter(unit: u16) -> bool {
-    (unit >= b'A' as u16 && unit <= b'Z' as u16) || (unit >= b'a' as u16 && unit <= b'z' as u16)
 }
 
 /// The semantic identity used as the constraint identity of a kernel scalar

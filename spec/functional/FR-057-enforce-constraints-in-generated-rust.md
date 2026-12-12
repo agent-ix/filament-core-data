@@ -184,33 +184,22 @@ second case — so that a `pattern` constraint is never carried as an unchecked
   `sourceLocus.path` pattern, whose four lookaheads no RE2-family engine can
   compile.
 
-### The declared language of the published locus path pattern
+### The published relative path language
 
-- The generated `SourceLocusPath::try_new` SHALL accept exactly the strings the
-  published pattern accepts under ECMA-262, which are the strings `s` such that
-  all of the following hold, where the *head* of `s` is its prefix before the
-  first of U+000A, U+000D, U+2028, U+2029, or the whole of `s` when it contains
-  none:
-  - `s` is non-empty and contains no U+0000;
-  - `s` does not begin with `/`;
-  - `s` does not begin with an ASCII letter followed by `:`;
-  - the head of `s` contains no `\`;
-  - there is no index `i` such that `s[i]` and `s[i+1]` both lie in the head and
-    are both `.`, `i` is 0 or `s[i-1]` is `/`, and either `s[i+2]` is `/` or
-    `i+2` is the end of `s`.
-- The backend SHALL also expose `SourceLocusPath::is_traversal_free`, a
-  separate, named predicate deciding the *intended* language — no `..` segment
-  anywhere in `s`, no `\` anywhere in `s`, and no line terminator — and SHALL
-  NOT substitute it for the published language.
-- Where a value governed by this pattern is used to address the filesystem —
-  `compiler-request.outputRoot` is the one such member — the backend SHALL
-  require `is_traversal_free` in addition to the published language, and SHALL
-  record that requirement as a stated, named decision rather than as an
-  unremarked exception, because the published language admits
-  `a<LF>../../etc/passwd`.
-- The generated crate SHALL record the difference between the two predicates as
-  a declared divergence in `docs/semantic-data-system/rust-backend.md`, naming
-  GAP-002 and issue #56, which carries the line-terminator finding.
+- The published schemas SHALL apply the same path pattern to
+  `sourceLocus.path`, compiler request `outputRoot`, and output manifest
+  `files[].path`. A path is non-empty, does not start with `/` or an ASCII
+  letter followed by `:`, and contains no backslash, U+0000, U+000A, U+000D,
+  U+2028, U+2029, or whole slash-delimited `..` segment. These rules apply to
+  the whole path.
+- The generated `SourceLocusPath::try_new` SHALL accept exactly the strings
+  the published pattern accepts under ECMA-262. For every constructed
+  `SourceLocusPath`, `is_traversal_free` SHALL report true.
+- IR readers and diagnostic locus selection SHALL apply the same path rule.
+  Generation SHALL refuse a nonconforming output root before writing files
+  and SHALL enforce the path rule on emitted file paths.
+- The rendered Rust backend documentation SHALL record the resolution of
+  issue #56 and GAP-002's continuing RE2 limitation.
 
 ## Constraints
 
@@ -220,7 +209,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 | FR-057-CON-2 | A pattern the backend cannot express exactly SHALL stop generation, never be rewritten, relaxed, or approximated. | Correctness | Test |
 | FR-057-CON-3 | A proved validator SHALL be admitted only with a passing differential harness whose probe alphabet covers every class its pattern discriminates. | Correctness | Test |
 | FR-057-CON-4 | The generated matcher SHALL terminate on every input within a declared step bound, returning a bound-exceeded error rather than backtracking without limit. | Safety | Test |
-| FR-057-CON-5 | The two locus-path predicates SHALL both be exported and separately named. | Correctness | Analysis |
+| FR-057-CON-5 | The generated crate SHALL expose the constructor and traversal query as named methods governed by the published path language. | Correctness | Analysis |
 | FR-057-CON-6 | Where an ordering, an equality, or a length is not fixed by the contract, the backend SHALL state the convention it uses rather than inherit one from Rust or from serde. | Correctness | Inspection |
 
 ## Acceptance Criteria
@@ -233,7 +222,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 | FR-057-AC-4 | An IR document carrying a lookahead pattern that is not a registry key produces one `UNSUPPORTED_PATTERN` naming the constraint identity and the pattern, and writes no file. | Test (TC-680) |
 | FR-057-AC-5 | Over a declared set of at least 40 patterns — the 14 distinct `pattern` values the published schemas carry, the corpus's own `pattern` operands, and a synthetic set covering every construct of the subset — the generated matcher agrees with an ECMA-262 engine on at least 100000 seeded subjects per pattern drawn from a pattern-aware generator, and at least 20 per cent of the subjects for each pattern are accepted by the engine, so the run measures agreement rather than mutual rejection. | Test (TC-681) |
 | FR-057-AC-6 | `SourceLocusPath::try_new` and the published pattern under an ECMA-262 engine agree on every string of length 0 to 6 over the alphabet `{a, /, backslash, ., :, U+000A, U+000D, U+2028, U+2029, U+0000}`, on every locus path in the corpus and the published fixtures, and on 100000 seeded random strings from a pool including an astral character. | Test (TC-682) |
-| FR-057-AC-7 | `SourceLocusPath::try_new` accepts a value that carries a line terminator followed by a parent-directory segment, `is_traversal_free` rejects it, an `outputRoot` carrying it is refused, and the divergence is recorded in the rendered documentation naming GAP-002 and issue #56. | Test (TC-683) |
+| FR-057-AC-7 | Each of U+000A, U+000D, U+2028 and U+2029 makes a path invalid anywhere in the three published path fields and in Rust and Node admission. An invalid locus is skipped during diagnostic projection and an invalid output root is refused before any write. Valid paths pass the generated traversal query. The rendered documentation records issue #56 and the continuing GAP-002 limitation. | Test (TC-683) |
 | FR-057-AC-8 | The generated matcher returns a bound-exceeded error, and does not hang, on every pair of a catastrophic-backtracking catalogue of at least 12 entries, and on 4096 seeded random pattern-and-subject pairs. | Test (TC-684) |
 | FR-057-AC-9 | `ValidationError` names the constraint identity, keyword, member path, and operand for every keyword, and truncates any echoed input at 120 code points. | Test (TC-685) |
 | FR-057-AC-10 | An unregistered `format` name raises `UNKNOWN_FORMAT` and writes no file. | Test (TC-686) |

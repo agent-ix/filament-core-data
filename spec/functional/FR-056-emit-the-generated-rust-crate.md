@@ -191,10 +191,10 @@ not restated here.
   [FR-058](./FR-058-refuse-unsupported-constructs-with-stable-diagnostics.md)
   states, raising `agent-ix.rust-backend.LIMIT_EXCEEDED` naming the limit and
   emitting no file rather than recursing without bound.
-- The backend SHALL write no path outside the request's `outputRoot`. An
-  `outputRoot` carrying a leading `/`, a drive letter, a backslash, or a `..`
-  segment is refused by the published `compiler-request.schema.json` pattern
-  before any write, and the run's result state is `invalid`.
+- The backend SHALL write no path outside the request's `outputRoot`. A root
+  that violates the published relative path language in
+  [FR-057](./FR-057-enforce-constraints-in-generated-rust.md) is refused before
+  any write, and the run's result state is `invalid`.
 
 ## Emitted set (ADR-0007)
 

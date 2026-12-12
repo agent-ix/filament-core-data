@@ -14,7 +14,7 @@
 //! `keyword`, `typeDefinition` by `kind`) is walked by that member, so a
 //! `oneOf` cascade cannot report the same defect at several depths.
 
-use crate::diag::{child, index, is_semantic_identity, Located, Severity};
+use crate::diag::{child, index, is_relative_wire_path, is_semantic_identity, Located, Severity};
 use crate::json::Json;
 use crate::vocabulary::{Declaration, Member, Presence, Shape, VALUE_TYPE_MEANING};
 
@@ -2626,6 +2626,7 @@ const LOCUS_MEMBERS: &[&str] = &[
     "endColumn",
 ];
 
+/// Implements: FR-057-AC-7.
 fn source_locus_schema(locus: &Json, at: &str, f: &mut Findings) {
     if !expect_object(locus, at, "a source locus", f) {
         return;
@@ -2647,10 +2648,10 @@ fn source_locus_schema(locus: &Json, at: &str, f: &mut Findings) {
     if let Some(path) = locus.get("path") {
         let path_at = child(at, "path");
         match path.as_str() {
-            Some(text) if is_relative_locus_path(text) => {}
+            Some(text) if is_relative_wire_path(text) => {}
             _ => f.push(
                 &path_at,
-                "a source path is relative, carries no drive letter, no backslash and no parent segment",
+                "a source path is non-empty and relative, with no drive prefix, backslash, parent segment, NUL or line terminator",
             ),
         }
     }
@@ -2663,17 +2664,6 @@ fn source_locus_schema(locus: &Json, at: &str, f: &mut Findings) {
             f,
         );
     }
-}
-
-fn is_relative_locus_path(path: &str) -> bool {
-    if path.is_empty() || path.contains('\u{0}') || path.contains('\\') || path.starts_with('/') {
-        return false;
-    }
-    let bytes = path.as_bytes();
-    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
-        return false;
-    }
-    !path.split('/').any(|segment| segment == "..")
 }
 
 const CONSTRAINT_MEMBERS: &[&str] = &[

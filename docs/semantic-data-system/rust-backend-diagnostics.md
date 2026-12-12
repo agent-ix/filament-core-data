@@ -33,7 +33,7 @@ input.
 | `agent-ix.rust-backend.UNKNOWN_FORMAT` | error | yes | a format operand names a format the generated registry does not carry |
 | `agent-ix.rust-backend.UNRENDERABLE_NAME` | error | yes | a name derives no legal Rust identifier, and the backend refuses rather than dropping the characters it cannot carry |
 | `agent-ix.rust-backend.NAME_COLLISION` | error | yes | two semantic identities derive one identifier in one declared scope |
-| `agent-ix.rust-backend.UNSAFE_OUTPUT_ROOT` | error | yes | the request's outputRoot is not traversal-free under the intended-language predicate |
+| `agent-ix.rust-backend.UNSAFE_OUTPUT_ROOT` | error | yes | the request's outputRoot violates the published relative path rule |
 | `agent-ix.rust-backend.LIMIT_EXCEEDED` | error | yes | an input exceeds one of the five declared limits; the message names which |
 | `agent-ix.rust-backend.DECLARED_LOSS` | warning | no | the backend drops a construct the profile lists in allowedOmissions |
 | `agent-ix.rust-backend.UNKNOWN_MEMBER_SURFACED` | warning | no | a record whose unknownPolicy is surface retained an unknown member at runtime |

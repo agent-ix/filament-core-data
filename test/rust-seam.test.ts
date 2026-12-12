@@ -22,12 +22,19 @@ import { describe, expect, it } from "vitest";
 import { rustBackend } from "../src/compiler/backends/rust-serde/backend.mjs";
 import { generateRust } from "../src/compiler/backends/rust-serde/index.mjs";
 import {
+	assertBackendContract,
 	declaredUnimplemented,
 	generateTarget,
 	registryWith,
 	selectBackend,
 } from "../src/compiler/backends/seam.mjs";
+import {
+	admitIr,
+	SCHEMA_FILES,
+} from "../src/compiler/backends/typescript-v1/admit.mjs";
 import { createHost } from "../src/compiler/host.mjs";
+import { validateIrDocument } from "../src/compiler/ir/schema.mjs";
+import { schemaValidators } from "../src/compiler/schema-validate.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -109,6 +116,157 @@ function rustRequest(overrides: Record<string, unknown> = {}) {
 }
 
 const host = () => createHost({ readRoots: [root] });
+
+describe("TC-683 published single-line paths", () => {
+	const lineTerminators = ["\n", "\r", "\u2028", "\u2029"];
+
+	/** Trace: FR-057-AC-7. */
+	it("publishes one relative path rule on loci, output roots and manifest files", () => {
+		const common = "common.schema.json";
+		const request = "compiler-request.schema.json";
+		const manifest = "output-manifest.schema.json";
+		const schema = (name: string) => readJson(`schema/semantic/v1/${name}`);
+		const pattern = schema(common).$defs.sourceLocus.properties.path.pattern;
+		expect(schema(request).properties.outputRoot.pattern).toBe(pattern);
+		expect(
+			schema(manifest).properties.files.items.properties.path.pattern,
+		).toBe(pattern);
+
+		const validators = schemaValidators(host());
+		const fields = [
+			`${common}#/$defs/sourceLocus/properties/path`,
+			`${request}#/properties/outputRoot`,
+			`${manifest}#/properties/files/items/properties/path`,
+		];
+		const valid = [
+			"a//b",
+			"a/./b",
+			"a b",
+			"a\tb",
+			"日本語/é",
+			".hidden",
+			"..x",
+			"x..",
+		];
+		const invalid = [
+			"",
+			"/a",
+			"C:a",
+			"a\\b",
+			"a/../b",
+			"a\0b",
+			...lineTerminators.flatMap((terminator) => [
+				terminator,
+				`a${terminator}b`,
+				`a${terminator}`,
+				`a${terminator}/b`,
+				`a${terminator}/../b`,
+				`a${terminator}\\b`,
+			]),
+		];
+		for (const field of fields) {
+			for (const path of valid) {
+				expect(validators.errors(field, path), JSON.stringify(path)).toEqual(
+					[],
+				);
+			}
+			for (const path of invalid) {
+				expect(validators.errors(field, path), JSON.stringify(path)).toEqual(
+					expect.arrayContaining([
+						expect.objectContaining({ keyword: "pattern" }),
+					]),
+				);
+			}
+		}
+	});
+
+	/** Trace: FR-057-AC-7, FR-056-AC-10, FR-063-AC-9. */
+	it("refuses invalid roots before dispatch or writes and checks emitted paths", () => {
+		for (const terminator of lineTerminators) {
+			const outputRoot = `generated${terminator}/rust`;
+			const request = rustRequest({ outputRoot });
+			expect(
+				generateTarget(request, { target: "rust", host: host() }),
+			).toMatchObject({
+				state: "invalid",
+				files: [],
+				diagnostics: [
+					expect.objectContaining({
+						code: "agent-ix.compiler.INVALID_REQUEST",
+						message: expect.stringContaining("/outputRoot"),
+					}),
+				],
+			});
+			expect(
+				generateRust(request, {
+					clear() {
+						throw new Error("a refused root must never be cleared");
+					},
+					write() {
+						throw new Error("a refused root must never be written");
+					},
+				}),
+			).toMatchObject({
+				state: "invalid",
+				files: [],
+				diagnostics: [
+					expect.objectContaining({
+						code: "agent-ix.rust-backend.UNSAFE_OUTPUT_ROOT",
+					}),
+				],
+			});
+		}
+
+		const emitted = (path: string) =>
+			assertBackendContract(
+				rustBackend,
+				{ files: [{ path }] } as never,
+				"generated/rust",
+			);
+		expect(emitted("src/.hidden.rs")).toBe(rustBackend);
+		for (const path of [
+			"src/\0lib.rs",
+			"src//lib.rs",
+			"src/./lib.rs",
+			...lineTerminators.map((terminator) => `src/lib.rs${terminator}`),
+		]) {
+			expect(() => emitted(path), JSON.stringify(path)).toThrow("outside");
+		}
+	});
+
+	/** Trace: FR-057-AC-7, FR-049-AC-13, FR-068-AC-17. */
+	it("rejects a malformed source path and locates the refusal at a valid ancestor", () => {
+		const schemas = SCHEMA_FILES.map(readJson);
+		const ir = rustRequest().ir;
+		const typeIndex = ir.types.findIndex(
+			(type: { fields?: unknown[] }) => type.fields?.length,
+		);
+		const record = ir.types[typeIndex];
+		const field = record.fields[0];
+		const fallback = record.origin.source;
+		const pointer = `/types/${typeIndex}/fields/0/origin/source/path`;
+
+		for (const terminator of lineTerminators) {
+			field.origin.source.path = `src${terminator}/field.tsp`;
+			const compilerFinding = validateIrDocument(ir, { host: host() }).find(
+				({ message }) => message.startsWith(pointer),
+			);
+			expect(compilerFinding).toMatchObject({
+				code: "agent-ix.compiler.INVALID_IR",
+				locus: fallback,
+			});
+			expect(admitIr({ ir }, { schemas }).diagnostics).toEqual([
+				expect.objectContaining({
+					pointer: `/ir${pointer}`,
+					diagnostic: expect.objectContaining({
+						code: "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+						locus: fallback,
+					}),
+				}),
+			]);
+		}
+	});
+});
 
 describe("TC-1388..1395 the Rust backend reached through the seam (FR-130)", () => {
 	/** Traces: TC-1388; FR-130-AC-1. */
