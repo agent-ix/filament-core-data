@@ -1,12 +1,12 @@
 //! Filesystem and admission stages for native package resolution.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use agent_ix_semantic_ir::json::positions::Position;
-use agent_ix_semantic_ir::json::ReadLimits;
+use agent_ix_semantic_ir::json::{to_canonical_string, Json, ReadLimits};
 use ix_trace_rs::implements;
 use serde_json::Value;
 
@@ -145,6 +145,18 @@ pub struct ResolvedPackage {
     pub manifest: Value,
 }
 
+impl ResolvedPackage {
+    /// Package-root-relative paths from the admitted manifest's source roots.
+    pub fn source_files(&self) -> Result<Vec<PathBuf>, PackageFileError> {
+        self.files.source_files(
+            rows(&self.manifest, "sourceRoots")
+                .iter()
+                .filter_map(Value::as_str)
+                .map(Path::new),
+        )
+    }
+}
+
 /// The selected native graph, before profile and mapping selection.
 #[derive(Debug)]
 pub struct ResolvedPackages {
@@ -166,6 +178,57 @@ impl ResolvedPackages {
             .filter_map(|export| export["typeIdentity"].as_str().map(str::to_owned))
             .collect()
     }
+
+    /// Canonical direct evidence of the resolved package graph.
+    #[implements("FR-048-AC-3", "FR-048-AC-4", "FR-048-AC-7")]
+    pub fn canonical_graph(&self, contract_version: &str, profile: Option<&str>) -> String {
+        let packages = self
+            .packages
+            .iter()
+            .map(|package| {
+                Json::Object(vec![
+                    ("identity".to_owned(), Json::Str(package.identity.clone())),
+                    ("version".to_owned(), Json::Str(package.version.clone())),
+                    (
+                        "imports".to_owned(),
+                        collect_identities(rows(&package.manifest, "imports"), "packageIdentity"),
+                    ),
+                    (
+                        "exports".to_owned(),
+                        collect_identities(rows(&package.manifest, "exports"), "typeIdentity"),
+                    ),
+                ])
+            })
+            .collect();
+        to_canonical_string(&Json::Object(vec![
+            (
+                "rootPackage".to_owned(),
+                Json::Str(self.packages[self.root].identity.clone()),
+            ),
+            (
+                "contractVersion".to_owned(),
+                Json::Str(contract_version.to_owned()),
+            ),
+            (
+                "profile".to_owned(),
+                profile.map_or(Json::Null, |name| Json::Str(name.to_owned())),
+            ),
+            ("packages".to_owned(), Json::Array(packages)),
+        ]))
+    }
+}
+
+fn collect_identities(rows: &[Value], key: &str) -> Json {
+    let unique = rows
+        .iter()
+        .filter_map(|row| row[key].as_str())
+        .collect::<BTreeSet<_>>();
+    Json::Array(
+        unique
+            .into_iter()
+            .map(|identity| Json::Str(identity.to_owned()))
+            .collect(),
+    )
 }
 
 /// Resolves the root manifest and its reachable candidates in search-path order.
@@ -404,6 +467,29 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../test/fixtures/compiler/cases")
             .join(name)
+    }
+
+    #[test]
+    #[trace("FR-048-AC-3", "FR-048-AC-4", "FR-048-AC-6", "FR-048-AC-7")]
+    fn emits_the_canonical_package_graph_without_a_secondary_lock() {
+        let case = fixture("order-independent");
+        let root = case.join("root/root");
+        let mut paths = [case.join("registry-a"), case.join("registry-b")];
+        let before = resolve_packages(&root, &paths, LIMITS, 10).unwrap();
+        let canonical = before.canonical_graph("2.0.0", Some("default"));
+        paths.reverse();
+        let after = resolve_packages(&root, &paths, LIMITS, 10).unwrap();
+        assert_eq!(canonical, after.canonical_graph("2.0.0", Some("default")));
+        assert_ne!(canonical, after.canonical_graph("2.0.0", None));
+        assert_ne!(canonical, after.canonical_graph("2.1.0", Some("default")));
+        let graph: serde_json::Value = serde_json::from_str(&canonical).unwrap();
+        assert_eq!(graph["rootPackage"], "agent-ix/root");
+        assert_eq!(
+            graph["packages"][after.root]["imports"],
+            serde_json::json!(["agent-ix/assurance-lib", "agent-ix/core"])
+        );
+        assert_eq!(graph["packages"][after.root]["version"], "1.0.0");
+        assert!(!root.join("package-lock.json").exists());
     }
 
     #[test]

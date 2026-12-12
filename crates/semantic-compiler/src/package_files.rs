@@ -1,5 +1,6 @@
 //! Bounded filesystem access under explicit compiler package roots.
 
+use std::collections::{BTreeSet, HashSet};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Component, Path, PathBuf};
@@ -105,6 +106,41 @@ impl PackageFiles {
         }))
     }
 
+    /// Inventories regular source files under only the declared relative roots.
+    #[implements("FR-048-AC-8")]
+    pub fn source_files<'a>(
+        &self,
+        roots: impl IntoIterator<Item = &'a Path>,
+    ) -> Result<Vec<PathBuf>, PackageFileError> {
+        let mut files = BTreeSet::new();
+        for root in roots {
+            match self.open_directory(root) {
+                Ok(Some(_)) => {}
+                Ok(None) => continue,
+                Err(PackageFileError::Io { error, .. })
+                    if error.kind() == io::ErrorKind::NotFound =>
+                {
+                    continue
+                }
+                Err(error) => return Err(error),
+            }
+            let mut visited = HashSet::new();
+            let mut pending = vec![root.to_owned()];
+            while let Some(relative) = pending.pop() {
+                let real = self.resolve(&relative)?;
+                let metadata = real.metadata().map_err(|error| io_error(&real, error))?;
+                if metadata.is_dir() {
+                    if visited.insert(real) {
+                        pending.extend(self.list(&relative)?.into_iter().rev());
+                    }
+                } else if metadata.is_file() {
+                    files.insert(relative);
+                }
+            }
+        }
+        Ok(files.into_iter().collect())
+    }
+
     /// Reads one UTF-8 input, checking its size before and during the read.
     #[implements("FR-047-AC-15")]
     pub fn read_text(&self, relative: &Path) -> Result<String, PackageFileError> {
@@ -153,6 +189,25 @@ mod tests {
             host.read_text(Path::new("oversized.json")),
             Err(PackageFileError::LimitMaxInputBytes { limit: 2, .. })
         ));
+    }
+
+    #[test]
+    #[trace("FR-048-AC-8")]
+    fn inventories_only_declared_source_roots_in_stable_order() {
+        for order in [["b.tsp", "a.tsp"], ["a.tsp", "b.tsp"]] {
+            let root = tempfile::tempdir().unwrap();
+            fs::create_dir(root.path().join("src")).unwrap();
+            fs::write(root.path().join("outside.tsp"), "").unwrap();
+            for name in order {
+                fs::write(root.path().join("src").join(name), "").unwrap();
+            }
+            let host = PackageFiles::new(root.path(), 8).unwrap();
+            assert_eq!(
+                host.source_files([Path::new("src"), Path::new("missing"), Path::new("src/")])
+                    .unwrap(),
+                [PathBuf::from("src/a.tsp"), PathBuf::from("src/b.tsp")]
+            );
+        }
     }
 
     #[cfg(unix)]
