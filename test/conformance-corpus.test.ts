@@ -10,6 +10,12 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { DECLARED_LIMITS as ADMISSION_LIMITS } from "../src/compiler/backends/typescript-v1/admit.mjs";
+import {
+	DEFAULT_LIMITS as COMPILER_LIMITS,
+	DIAGNOSTIC_CODES,
+} from "../src/compiler/diagnostics.mjs";
+import { readContractIr } from "../src/compiler/ir/reader.mjs";
 
 /* The corpus is untyped ESM JavaScript by design (NFR-016): it stays consumable
    from any runtime and adds no build step, so the suite reads it through a
@@ -58,6 +64,7 @@ const manifest = corpus.loadManifest() as Json & {
 	}[];
 	unmetAreas: { id: string; owningIssues: string[] }[];
 	corpusVersion: string;
+	depthLimit: number;
 	minimizationBudget: number;
 	caseIdPattern: string;
 	familyPrefixes: Record<string, string>;
@@ -404,6 +411,45 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 			resultState: string;
 		};
 		expect(verdict.resultState).toBe("success");
+	});
+
+	/** Traces: TC-292; FR-036-AC-3, FR-068-AC-22, NFR-020-AC-2. */
+	it("TC-292 keeps alias expansion and compiler JSON nesting budgets distinct", () => {
+		expect(manifest.depthLimit).toBe(256);
+		expect(oracle.DEPTH_LIMIT).toBe(manifest.depthLimit);
+		expect(ADMISSION_LIMITS.maxDepth).toBe(manifest.depthLimit);
+		const pythonAdapter = readFileSync(
+			join(CONF, "adapters", "python-backend", "adapter.py"),
+			"utf8",
+		);
+		const pythonDepth = pythonAdapter.match(/^DEPTH_LIMIT = (\d+)$/m)?.[1];
+		expect(Number(pythonDepth)).toBe(manifest.depthLimit);
+
+		expect(COMPILER_LIMITS.maxDepth).toBe(128);
+		const { ir } = api.buildInput(corpus.loadCase("REC-005")) as { ir: Json };
+		const withPayload = (payload: unknown) => ({
+			...ir,
+			extensions: [
+				{
+					identity: "ix://agent-ix/conformance/ext/depth-test",
+					version: "1.0.0",
+					required: false,
+					payload,
+				},
+			],
+		});
+		let payload: unknown = null;
+		// The extension payload begins three JSON edges below the document root.
+		for (let depth = 3; depth < COMPILER_LIMITS.maxDepth; depth += 1) {
+			payload = { value: payload };
+		}
+		const depthCode = DIAGNOSTIC_CODES.LIMIT_MAX_DEPTH.code;
+		expect(
+			readContractIr(withPayload(payload)).map((item) => item.code),
+		).not.toContain(depthCode);
+		expect(
+			readContractIr(withPayload({ value: payload })).map((item) => item.code),
+		).toContain(depthCode);
 	});
 
 	it("TC-293 five resolution failures carry five distinct codes", () => {

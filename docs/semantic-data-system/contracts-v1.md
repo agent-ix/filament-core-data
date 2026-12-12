@@ -620,6 +620,7 @@ source locus when that boundary can identify one.
 | Bound | Reporting boundary |
 |---|---|
 | Input bytes | The Rust JSON parser returns `JsonErrorKind::InputBytes` with its configured limit. The Node compiler input host reports `agent-ix.compiler.LIMIT_MAX_INPUT_BYTES`. |
+| JSON nesting | The Node compiler's reader measures nesting through JSON objects and arrays from the document root. Its default `maxDepth` is 128 and excess nesting reports `agent-ix.compiler.LIMIT_MAX_DEPTH`. The same compiler limit applies to canonicalisation and nested diagnostic causes. |
 | Node count or collection size | The Node compiler reports `agent-ix.compiler.LIMIT_MAX_NODES` or `agent-ix.compiler.LIMIT_MAX_COLLECTION_ITEMS`. The shared TypeScript and JSON Schema admissibility reader returns `unavailable` with its exceeded limit. The generation caller reports the corresponding compiler diagnostic and produces zero files. |
 | Diagnostic volume | The Node compiler reports `agent-ix.compiler.DIAGNOSTIC_LIMIT_REACHED`. The TypeScript and JSON Schema admission path retains the verdict and reports how many diagnostics were omitted. Its generation caller appends the same advisory to the output report. |
 
@@ -628,23 +629,39 @@ to name semantic rules, including the declared graph-depth rule below. The
 conformance adapter reports an unavailable comparison when validation stops
 or the diagnostic list is incomplete.
 
-The Rust/Serde generation backend reports its own `LIMIT_EXCEEDED`
-diagnostic, naming the exceeded request limit. The Python generation route
-receives its input through the compiler boundary. The Python conformance
-reader reports its configured reference-expansion limit as
-`DEPTH_LIMIT_EXCEEDED`.
-
-The Rust reader (`semantic-ir`) puts no limit on graph depth or
-reference expansion: it keeps the state of every walk on the heap, so a
-nesting, an alias chain, a composite or package cycle or a supertype hierarchy
-of any depth is read, walked and reported, and a cycle is reported whatever its
-length. A consumer that wants a depth report configures a limit and receives
-`DEPTH_LIMIT_EXCEEDED` at the node that exceeds it. When configured, graph walks
+For configured resource budgets, apply the reporting rule for each bound. Graph depth,
+reference expansion, collection sizes, input bytes, and diagnostic volume must
 have declared finite limits and terminate with source-located diagnostics.
-The Node reader and the
-oracle keep FR-068's declared depth bound (256 for `admitIr`, 128 for the
-reader's `maxDepth`), so for them a ring or chain longer than the bound reports
-`DEPTH_LIMIT_EXCEEDED` where the Rust reader reports the cycle.
+
+### Graph expansion and conformance
+
+The conformance configuration is `depthLimit: 256` in
+[`conformance/corpus.json`](../../conformance/corpus.json). An acyclic alias
+chain of 256 links resolves. A longer chain reports
+`agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED` at the exceeding alias's target.
+The oracle also uses that budget for composite and package graph expansion.
+The Rust corpus adapter passes the manifest value as `RuleLimits.alias_depth`.
+The TypeScript and Python conformance adapters use their own alias-expansion
+defaults of 256. The Rust reader's standalone defaults impose no nesting or
+alias-depth limit. It uses an iterative walk and applies each bound its
+caller supplies.
+
+The Node compiler's structural nesting budget bounds a different traversal.
+The `compiler-frontend` adapter does not enforce the conformance alias-depth
+rule. The `REC-005` mismatch is recorded as `DIV-043` and `DIV-044`, owned
+by [the compiler frontend issue](https://github.com/agent-ix/filament-core-data/issues/19).
+
+The normal `generate` CLI supplies 128 as its default request `maxDepth`.
+TypeScript and JSON Schema generation forward it to admission as the graph
+budget. A valid acyclic alias chain of 129–256 links therefore receives
+`agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED` and generates zero files under that
+CLI default. The diagnostic identifies the exceeding alias, with a source
+locus when the alias carries one. Callers can supply a `--limits` file with
+a higher `maxDepth` within the request schema's 1–1024 range. Standalone
+TypeScript admission and the conformance adapter use 256 when no override is
+provided. The Rust/Serde generator instead counts structural nesting and
+reports its own `LIMIT_EXCEEDED` diagnostic for a request limit. The Python
+generation route receives its input through the compiler boundary.
 
 ## Promotion boundary
 
