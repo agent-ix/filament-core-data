@@ -208,7 +208,8 @@ const SCALARS: &[&str] = &[
     "boolean", "integer", "decimal", "float32", "float64", "string", "bytes", "date", "datetime",
     "duration", "uuid", "any",
 ];
-const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
+/// The inclusive upper bound for an FR-144 JSON integer counter in Semantic IR.
+pub const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
 /// The core kinds: every `typeDefinition.kind` that is a string. Every other
 /// kind is a construct kind, `{module, name}`, that the document's
 /// `constructs` table declares.

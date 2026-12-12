@@ -1,6 +1,7 @@
 //! Lower the binding cells of a native value type through Quire's locators.
 
 use agent_ix_semantic_ir::rules::{is_canonical_integer, NATIVE_PREFIX};
+use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use agent_ix_semantic_ir::vocabulary::{Shape, VALUE_TYPE_MEANING};
 use ix_trace_rs::implements;
 use quire_rs::extract::locator::{eval_locator, eval_locator_located, Locator, LocatorPrimitive};
@@ -16,9 +17,7 @@ use crate::lower::{
 use crate::scalars::KernelScalar;
 
 // FSL's `read_text_value_type` applies this ceiling only to `maxLength`.
-const TEXT_MAX_LENGTH: u64 = 1_048_576;
-// FR-144's upper limit for a JSON integer counter, including a length operand.
-const MAX_IR_COUNTER: u64 = 9_007_199_254_740_991;
+const TEXT_MAX_LENGTH: i64 = 1_048_576;
 
 #[implements("FR-143-AC-13", "FR-143-AC-15")]
 pub(crate) fn lower_native_binding(
@@ -168,9 +167,9 @@ fn rational_operands(cell: &str) -> Option<[(&'static str, &'static str, Value);
 fn text_operands(cell: &str) -> Option<[(&'static str, &'static str, Value); 3]> {
     let (bounds, profile) = bracket_contents(cell)?.split_once(';')?;
     let (lower, upper) = integer_pair(bounds)?;
-    let min: u64 = lower.parse().ok()?;
-    let max: u64 = upper.parse().ok()?;
-    if min > MAX_IR_COUNTER || max > TEXT_MAX_LENGTH {
+    let min: i64 = lower.parse().ok()?;
+    let max: i64 = upper.parse().ok()?;
+    if !(0..=MAX_SAFE_INTEGER).contains(&min) || !(0..=TEXT_MAX_LENGTH).contains(&max) {
         return None;
     }
     if !matches!(
