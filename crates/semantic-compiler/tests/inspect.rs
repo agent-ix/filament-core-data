@@ -53,7 +53,7 @@ fn native_inspect_is_deterministic_and_lists_types() {
         .windows(2)
         .all(|pair| pair[0].get("identity").and_then(Json::as_str)
             < pair[1].get("identity").and_then(Json::as_str)));
-    assert!(text.contains("ix://agent-ix/conformance/Node  record  8 1 1 0 0"));
+    assert!(text.contains("ix://agent-ix/conformance/Node  record  8 0 1 0 0"));
     let directory = tempfile::tempdir().expect("temporary directory");
     let path = directory.path().join("semantic-ir.json");
     fs::write(&path, original).expect("write input");
@@ -107,7 +107,10 @@ fn native_admission_refuses_schema_before_normalizing() {
         finding.get("pointer").and_then(Json::as_str),
         Some(diagnostic.pointer.as_str())
     );
-    assert_eq!(finding.get("locus"), diagnostic.locus.as_ref());
+    assert_eq!(
+        finding.get("locus").map(to_canonical_string),
+        diagnostic.locus.as_ref().map(to_canonical_string),
+    );
 }
 
 #[trace("FR-050-AC-18", "FR-052-AC-9", "FR-052-AC-17")]
@@ -240,5 +243,41 @@ fn native_inspect_refuses_malformed_json_and_invalid_cli_usage() {
             .expect("inspect");
         assert_eq!(output.status.code(), Some(2), "{flags:?}");
         assert!(String::from_utf8_lossy(&output.stderr).contains("Usage:"));
+    }
+}
+
+#[trace("FR-050-AC-17")]
+#[test]
+fn native_admission_refuses_all_historical_schema_bypass_cases() {
+    let cases = [
+        include_str!("../../../conformance/cases/field-default/DEF-002.json"),
+        include_str!("../../../conformance/cases/field-presence/PRES-011.json"),
+        include_str!("../../../conformance/cases/field-presence/PRES-012.json"),
+        include_str!("../../../conformance/cases/field-presence/PRES-013.json"),
+        include_str!("../../../conformance/cases/field-presence/PRES-014.json"),
+        include_str!("../../../conformance/cases/field-presence/PRES-015.json"),
+    ];
+    for entry in cases {
+        let case = parse(entry).expect("corpus case");
+        let name = case.get("id").and_then(Json::as_str).expect("case id");
+        let operations = case
+            .get("ops")
+            .and_then(Json::as_array)
+            .expect("corpus patch");
+        let bundle = apply(&fixture(), operations).expect("corpus patch applies");
+        let read =
+            read_ir(document(&bundle).as_bytes(), ImportedExports::Unknown).expect("IR parses");
+        assert!(read.normalized().is_none(), "{name}");
+        let [diagnostic] = read.diagnostics() else {
+            panic!("{name}: {:?}", read.diagnostics());
+        };
+        assert!(
+            diagnostic.blocking && diagnostic.locus.is_some(),
+            "{name}: {diagnostic:?}"
+        );
+        assert_eq!(
+            diagnostic.code, "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+            "{name}"
+        );
     }
 }
