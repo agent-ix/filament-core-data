@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use agent_ix_semantic_ir::diag::{child, index, locus_for, Located, Severity};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::rules::{Document, Resolved};
+use ix_trace_rs::implements;
 
 use super::model::{text, Form, Model, ModelError};
 use super::package::PackageError;
@@ -17,6 +18,7 @@ const CONTRACT: &str = "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION";
 const LOSS: &str = "agent-ix.compiler.UNDECLARED_LOSS";
 const COMPILER: &str = "ix://agent-ix/filament-core-data/compiler";
 
+#[implements("FR-068-AC-11", "FR-068-AC-28")]
 pub(super) fn declared(read: &ReadIr) -> Vec<Located> {
     let Some(document) = Document::read(&read.bundle) else {
         return Vec::new();
@@ -110,6 +112,7 @@ pub(super) fn declared(read: &ReadIr) -> Vec<Located> {
     diagnostics
 }
 
+#[implements("FR-064-AC-26", "FR-068-AC-28")]
 pub(super) fn generated_names(read: &ReadIr, model: &Model<'_>) -> Vec<Located> {
     let defined: HashMap<_, _> = model
         .entries
