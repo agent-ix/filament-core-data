@@ -13,6 +13,7 @@
 
 use std::collections::BTreeMap;
 
+use ix_trace_rs::implements;
 use quire_rs::semantic::{
     extract_semantic, RelationVocabulary, RequiredSections, SemanticContext, SemanticExtraction,
     LOCATED_RELATIONSHIPS_TOKEN, RELATIONSHIPS_TOKEN,
@@ -45,6 +46,7 @@ pub struct Extractions {
 /// The engine context `document` is extracted under: its object type's
 /// semantic module, the bundle index, the bundle's source identity and the
 /// object type's body-extraction locators.
+#[implements("FR-094-AC-18")]
 pub(crate) fn context_for(
     bundle: &Bundle,
     document: &Document,

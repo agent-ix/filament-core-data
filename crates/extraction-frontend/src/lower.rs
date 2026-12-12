@@ -1136,6 +1136,7 @@ pub struct Lowered {
 /// taken.
 #[implements("FR-143-AC-13")]
 #[implements("FR-143-AC-14")]
+#[implements("FR-094-AC-18")]
 pub fn lower_bundle(
     bundle: &Bundle,
     extractions: &Extractions,

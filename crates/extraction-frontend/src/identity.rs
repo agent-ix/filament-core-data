@@ -28,6 +28,8 @@
 
 use std::fmt;
 
+use ix_trace_rs::implements;
+
 use crate::bundle::Package;
 use crate::diagnostics::{Code, Diagnostic, Locus};
 
@@ -291,6 +293,7 @@ impl PackageIdentity {
     }
 
     /// `ix://<org>/<name>/relationship/<record id>-<authored name>`.
+    #[implements("FR-094-AC-18")]
     pub fn located_relationship_identity(
         &self,
         record: &str,

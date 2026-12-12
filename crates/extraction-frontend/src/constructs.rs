@@ -289,6 +289,7 @@ fn forbids(declaration: &Declaration, member: Member) -> bool {
 /// not admit it (FR-143 "Rules at the artifact"). An object type with no
 /// declaration keeps the record. `owner` is assigned afterwards by
 /// [`assign_owners`], which sees every construct.
+#[implements("FR-143-AC-16")]
 pub(crate) fn shape(
     object: &str,
     extraction: &SemanticExtraction,
@@ -1428,6 +1429,7 @@ fn composite_owners(pending: &[Pending]) -> BTreeMap<String, Vec<Owner>> {
 }
 
 /// The rule `item` breaks this round, or `None` after assigning its owner.
+#[implements("FR-094-AC-19")]
 fn refusal_rule(
     item: &mut Pending,
     owners: &BTreeMap<String, Vec<Owner>>,

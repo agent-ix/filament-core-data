@@ -16,6 +16,7 @@
 //! the explicit registry flag for located rows and the historical
 //! `part_of` inverse rule for legacy frontmatter.
 
+use ix_trace_rs::implements;
 use quire_rs::corpus::harvest_edges;
 use quire_rs::semantic::{
     Multiplicity, RelationDecl, SemanticExtraction, SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION,
@@ -150,6 +151,7 @@ pub fn frontmatter_edges(document: &Document) -> Vec<(String, String)> {
 /// definition, raises `UNRESOLVED_RELATIONSHIP_TARGET` naming the token.
 /// Both sit at the document's line 1, column 1 — the frontmatter block —
 /// and block; the relationships of a blocked document are not returned.
+#[implements("FR-094-AC-18")]
 pub fn lower_relationships(
     document: &Document,
     object_type: &ObjectType,
@@ -258,6 +260,7 @@ pub fn lower_relationships(
     }
 }
 
+#[implements("FR-094-AC-18", "FR-094-AC-19")]
 fn lower_located_relationships(
     relations: &[RelationDecl],
     bundle: &Bundle,
