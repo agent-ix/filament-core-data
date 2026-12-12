@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use crate::{read_ir, ImportedExports};
 
-use super::{model, runtime, types};
+use super::{model, runtime, types, validators};
 
 const INPUT: &str =
     include_str!("../../../../test/fixtures/backends/typescript/input/semantic-ir.json");
@@ -43,20 +43,31 @@ fn generated_validation_runtime_compiles_with_no_imports() {
     assert_eq!(source.matches("agent-ix.typescript-backend.").count(), 23);
     assert!(source.lines().all(|line| !line.starts_with("import ")));
 
+    assert_compiles(&[("errors.ts", source)]);
+}
+
+fn assert_compiles(sources: &[(&str, &str)]) {
     let output = tempfile::tempdir().expect("generated sources");
-    let module = output.path().join("errors.ts");
-    fs::write(&module, source).expect("generated fixed runtime");
+    let files = sources
+        .iter()
+        .map(|(name, source)| {
+            let path = output.path().join(name);
+            fs::write(&path, source).expect("generated source");
+            path
+        })
+        .collect::<Vec<_>>();
     let compiler = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/.bin/tsc");
     let result = Command::new(compiler)
         .args([
             "--noEmit",
             "--strict",
             "--noUnusedLocals",
+            "--noUnusedParameters",
             "--target",
             "ES2022",
             "--skipLibCheck",
         ])
-        .arg(module)
+        .args(files)
         .output()
         .expect("pinned TypeScript compiler installed by repository checks");
     assert!(
@@ -65,6 +76,51 @@ fn generated_validation_runtime_compiles_with_no_imports() {
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
     );
+}
+
+#[test]
+#[trace("FR-066-AC-33")]
+fn generated_scalar_validators_compile_with_precise_integer_checks() {
+    let mut input: Value = serde_json::from_str(INPUT).expect("fixture JSON");
+    input["occurrences"] = serde_json::json!([]);
+    let nodes = input["types"].as_array_mut().expect("types");
+    nodes.retain(|node| {
+        ["Count", "Millis", "Text", "Status"]
+            .iter()
+            .any(|name| node["displayName"] == *name)
+    });
+    let mut max = nodes
+        .iter()
+        .find(|node| node["displayName"] == "Count")
+        .expect("Count")["constraints"][0]
+        .clone();
+    max["identity"] = "ix://agent-ix/conformance/constraint/millis-max".into();
+    max["keyword"] = "max".into();
+    max["appliesTo"] = "ix://agent-ix/conformance/Millis".into();
+    max["diagnosticCode"] = "agent-ix.conformance.MILLIS_MAX".into();
+    max["operands"]["value"] = "9007199254740993".into();
+    nodes
+        .iter_mut()
+        .find(|node| node["displayName"] == "Millis")
+        .expect("Millis")["constraints"] = vec![max].into();
+    let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
+    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let checks = validators::render(&model)
+        .unwrap_or_else(|error| panic!("{}: {}", error.identity, error.feature));
+    assert!(
+        checks.contains("export function validateCount(input: unknown): ValidationResult<Count>")
+    );
+    assert!(checks.contains("Number.isNaN(candidate)"));
+    assert!(checks.contains("Number.isSafeInteger(candidate)"));
+    assert!(checks.contains("BigInt(candidate) <= BigInt(\"9007199254740993\")"));
+    assert!(checks.contains("agent-ix.conformance.MILLIS_MAX"));
+    assert!(checks.contains("const variants: readonly string[] = [\"draft\", \"final\"]"));
+    assert_compiles(&[
+        ("errors.ts", runtime::source()),
+        ("types.ts", &types::render(&model)),
+        ("validators.ts", &checks),
+    ]);
 }
 
 #[test]

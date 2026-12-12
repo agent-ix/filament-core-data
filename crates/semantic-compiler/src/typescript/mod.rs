@@ -4,6 +4,7 @@ mod model;
 mod names;
 mod runtime;
 mod types;
+mod validators;
 
 #[cfg(test)]
 mod tests;

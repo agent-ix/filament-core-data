@@ -20,6 +20,35 @@ pub(super) struct Entry<'a> {
     pub(super) name: String,
     pub(super) authored: &'a Json,
     pub(super) form: Form<'a>,
+    pub(super) validation: Validation<'a>,
+}
+
+pub(super) struct Validation<'a> {
+    pub(super) scalar: Option<&'a str>,
+    pub(super) constraints: Vec<&'a Json>,
+    pub(super) decimal: Option<&'a Json>,
+    pub(super) bounds: Option<IntegerBounds>,
+}
+
+#[derive(Default)]
+pub(super) struct IntegerBounds {
+    pub(super) lower: Option<i128>,
+    pub(super) upper: Option<i128>,
+}
+
+impl IntegerBounds {
+    pub(super) const SAFE: i128 = MAX_SAFE_INTEGER as i128;
+
+    pub(super) fn wide(&self) -> bool {
+        [self.lower, self.upper]
+            .into_iter()
+            .flatten()
+            .any(|bound| !(-Self::SAFE..=Self::SAFE).contains(&bound))
+    }
+
+    pub(super) fn empty(&self) -> bool {
+        self.lower.unwrap_or(-Self::SAFE) > self.upper.unwrap_or(Self::SAFE)
+    }
 }
 
 pub(super) enum Form<'a> {
@@ -105,6 +134,7 @@ struct Resolver<'a> {
     document: Document<'a>,
     names: HashMap<&'a str, String>,
     shapes: HashMap<(&'a str, &'a str), Shape>,
+    constraints: HashMap<&'a str, Vec<&'a Json>>,
 }
 
 #[implements("FR-064-AC-14", "FR-064-AC-19", "FR-064-AC-29")]
@@ -128,10 +158,21 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
             Some(((text(kind, "module"), text(kind, "name")), shape))
         })
         .collect();
+    let mut constraints = HashMap::<&str, Vec<&Json>>::new();
+    for definition in &definitions {
+        for constraint in array(definition, "constraints") {
+            let subject = constraint
+                .get("appliesTo")
+                .and_then(Json::as_str)
+                .unwrap_or_else(|| text(definition, "identity"));
+            constraints.entry(subject).or_default().push(constraint);
+        }
+    }
     let resolver = Resolver {
         document,
         names,
         shapes,
+        constraints,
     };
     let entries = definitions
         .into_iter()
@@ -145,12 +186,13 @@ impl<'a> Resolver<'a> {
         let identity = text(authored, "identity");
         let name = self.names[identity].clone();
         let kind = self.kind(authored);
+        let validation = self.validation(identity, authored);
         let form = match kind {
             "scalar" => {
                 let scalar = text(authored, "scalar");
                 Form::Scalar {
                     scalar,
-                    primitive: self.primitive(identity, scalar),
+                    primitive: validation.primitive(scalar),
                 }
             }
             "record" | "state_machine" => {
@@ -165,10 +207,10 @@ impl<'a> Resolver<'a> {
             }
             "alias" => match self.document.resolve(identity) {
                 Some(Resolved::Node(node)) if text(node, "kind") == "scalar" => {
-                    Form::Alias(self.primitive(identity, text(node, "scalar")).to_owned())
+                    Form::Alias(validation.primitive(text(node, "scalar")).to_owned())
                 }
                 Some(Resolved::Native(scalar)) => {
-                    Form::Alias(self.primitive(identity, scalar).to_owned())
+                    Form::Alias(validation.primitive(scalar).to_owned())
                 }
                 _ => Form::Alias(self.element(text(authored, "target"))),
             },
@@ -215,6 +257,7 @@ impl<'a> Resolver<'a> {
             name,
             authored,
             form,
+            validation,
         })
     }
 
@@ -301,19 +344,38 @@ impl<'a> Resolver<'a> {
         .to_owned()
     }
 
-    fn primitive(&self, identity: &'a str, scalar: &str) -> &'static str {
-        primitive(scalar, scalar == "integer" && self.wide_integer(identity))
-    }
-
-    fn wide_integer(&self, mut identity: &'a str) -> bool {
+    fn validation(&self, mut identity: &'a str, node: &'a Json) -> Validation<'a> {
+        let scalar = match self.document.resolve(identity) {
+            Some(Resolved::Node(node)) if text(node, "kind") == "scalar" => {
+                Some(text(node, "scalar"))
+            }
+            Some(Resolved::Native(scalar)) => Some(scalar),
+            _ => None,
+        };
+        let decimal = node.get("decimal");
         let mut seen = BTreeSet::new();
-        let (mut lower, mut upper) = (None::<i128>, None::<i128>);
+        let mut constraints = Vec::new();
         while let Some(node) = self
             .document
             .type_of(identity)
             .filter(|_| seen.insert(identity))
         {
-            for bound in array(node, "constraints") {
+            constraints.extend(
+                self.constraints
+                    .get(identity)
+                    .into_iter()
+                    .flatten()
+                    .copied(),
+            );
+            if self.kind(node) != "alias" {
+                break;
+            }
+            identity = text(node, "target");
+        }
+        constraints.sort_unstable_by_key(|constraint| text(constraint, "identity"));
+        let bounds = (scalar == Some("integer")).then(|| {
+            let (mut lower, mut upper) = (None::<i128>, None::<i128>);
+            for bound in &constraints {
                 let Some(value) = bound
                     .get("operands")
                     .and_then(|object| object.get("value"))
@@ -336,16 +398,23 @@ impl<'a> Resolver<'a> {
                     _ => {}
                 }
             }
-            if self.kind(node) != "alias" {
-                break;
-            }
-            identity = text(node, "target");
+            IntegerBounds { lower, upper }
+        });
+        Validation {
+            scalar,
+            constraints,
+            decimal,
+            bounds,
         }
-        let safe = i128::from(MAX_SAFE_INTEGER);
-        [lower, upper]
-            .into_iter()
-            .flatten()
-            .any(|bound| !(-safe..=safe).contains(&bound))
+    }
+}
+
+impl Validation<'_> {
+    fn primitive(&self, scalar: &str) -> &'static str {
+        primitive(
+            scalar,
+            self.bounds.as_ref().is_some_and(IntegerBounds::wide),
+        )
     }
 }
 
