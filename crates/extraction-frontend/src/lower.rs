@@ -69,11 +69,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use agent_ix_semantic_ir::vocabulary::Shape;
+use agent_ix_semantic_ir::vocabulary::{
+    Declaration, Member, Presence as ConstructPresence, Shape, POPULATION_MEANING,
+};
 use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{
-    AvailabilityState, Constraint, DecimalPolicy, Multiplicity, SemanticExtraction,
+    AvailabilityState, Constraint, DecimalPolicy, Multiplicity, PopulationDecl, SemanticExtraction,
+    SemanticSeverity,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -90,6 +93,7 @@ use crate::extract::Extractions;
 use crate::identity::{alias_display_name, id_segment, slug, PackageIdentity};
 use crate::limits::{check_bundle, check_extraction, Limits};
 use crate::native_binding::lower_native_binding;
+use crate::population::{Population, PopulationSource};
 use crate::resolve::{ArtifactRef, Outcome, Resolution, Resolutions, Resolved, Site};
 use crate::rows::{field_rows, locate, operation_rows, RowLocus};
 /// `losses.json`, byte for byte.
@@ -1096,6 +1100,8 @@ fn lower_constraints(
 #[derive(Debug, Clone, Default)]
 pub struct Lowered {
     pub types: Vec<TypeDefinition>,
+    /// Population nodes emitted beside the type definitions.
+    pub populations: Vec<Population>,
     pub diagnostics: Vec<Diagnostic>,
     /// The construct kinds `types` use, each once, sorted by kind.
     pub constructs: Vec<Construct>,
@@ -1110,6 +1116,7 @@ pub struct Lowered {
 /// #199/#200 removed the last generated one), so no generator version is
 /// taken.
 #[implements("FR-143-AC-13")]
+#[implements("FR-143-AC-14")]
 pub fn lower_bundle(
     bundle: &Bundle,
     extractions: &Extractions,
@@ -1119,9 +1126,8 @@ pub fn lower_bundle(
     let bundle_breaches = check_bundle(bundle, limits);
     if !bundle_breaches.is_empty() {
         return Lowered {
-            types: Vec::new(),
             diagnostics: bundle_breaches,
-            constructs: Vec::new(),
+            ..Lowered::default()
         };
     }
     let package = PackageIdentity::from(bundle.package());
@@ -1135,6 +1141,7 @@ pub fn lower_bundle(
     let mut names: BTreeMap<String, Locus> = BTreeMap::new();
     let mut taken: BTreeMap<String, (String, Locus)> = BTreeMap::new();
     let mut pending: Vec<Pending> = Vec::new();
+    let mut population_sources = Vec::new();
     // The `type/` identities of artifacts whose lowering failed: an edge
     // naming one is refused with its source (`assign_owners`).
     let mut lowered_to_nothing: BTreeSet<String> = BTreeSet::new();
@@ -1239,6 +1246,32 @@ pub fn lower_bundle(
             // FR-091 raised `UNKNOWN_OBJECT_TYPE`; nothing was extracted.
             continue;
         };
+        if let Some(construct) = object_type
+            .construct
+            .as_ref()
+            .filter(|construct| construct.declaration.meaning == POPULATION_MEANING)
+        {
+            // A population does not define a type for any of the other
+            // declarations to reference.
+            lowered_to_nothing.extend(package.type_identity(document.id()).ok());
+            if extracted
+                .extraction
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.severity == SemanticSeverity::Error)
+            {
+                continue;
+            }
+            match population_declaration(&extracted.extraction, &construct.declaration) {
+                Ok(declaration) => population_sources.push(PopulationSource {
+                    artifact,
+                    construct,
+                    declaration,
+                }),
+                Err(rule) => own.push(refusal(document.id(), document.path(), object, &rule, head)),
+            }
+            continue;
+        }
         let ctx = ArtifactContext {
             package: &package,
             id: document.id(),
@@ -1247,10 +1280,7 @@ pub fn lower_bundle(
             roles: roles(&object_type.module, object, object_type.archetype.roles()),
             construct: object_type.construct.as_ref(),
         };
-        let declaration = object_type
-            .construct
-            .as_ref()
-            .map(|construct| &construct.declaration);
+        let declaration = ctx.construct.map(|construct| &construct.declaration);
         let outcome = if declaration.is_some_and(|d| d.shape == Shape::Enumeration) {
             if let Some(rule) = unlowered_declaration(declaration, &extracted.extraction) {
                 own.push(refusal(document.id(), document.path(), object, &rule, head));
@@ -1400,15 +1430,80 @@ pub fn lower_bundle(
         types.extend(item.lowering.aliases);
     }
     own.extend(refusals);
+    let emitted_types = types.iter().map(|node| node.identity.as_str()).collect();
+    let mut populations = Vec::new();
+    for source in population_sources {
+        match source.lower(bundle, &package, &resolutions.outcomes, &emitted_types) {
+            Ok(population) => {
+                constructs
+                    .entry(population.kind.clone())
+                    .or_insert_with(|| source.construct.clone());
+                populations.push(population);
+            }
+            Err(diagnostic) => own.push(*diagnostic),
+        }
+    }
 
-    own.extend(identity_collisions(&types));
+    own.extend(identity_collisions(&types, &populations));
     let mut diagnostics: Vec<Diagnostic> = resolutions.diagnostics.clone();
     diagnostics.extend(own);
     Lowered {
         types,
+        populations,
         diagnostics,
         constructs: constructs.into_values().collect(),
     }
+}
+
+#[implements("FR-143-AC-14")]
+fn population_declaration<'a>(
+    extraction: &'a SemanticExtraction,
+    construct: &Declaration,
+) -> Result<&'a PopulationDecl, String> {
+    if let Some(rule) = construct
+        .rules
+        .iter()
+        .find(|rule| rule.requires().1 == ConstructPresence::Required)
+    {
+        return Err(format!(
+            "it selects the `{}` rule, which requires a type-definition member",
+            rule.name()
+        ));
+    }
+    if let Some(member) = Member::ALL
+        .iter()
+        .find(|&&member| construct.presence(member) == ConstructPresence::Required)
+    {
+        return Err(format!(
+            "it requires the type-definition member `{}`",
+            member.name()
+        ));
+    }
+    if let Some(rule) = unlowered_declaration(Some(construct), extraction) {
+        return Err(rule);
+    }
+    if extraction
+        .fields
+        .as_ref()
+        .is_some_and(|fields| !fields.is_empty())
+        || extraction
+            .operations
+            .as_ref()
+            .is_some_and(|operations| !operations.is_empty())
+        || extraction
+            .clauses
+            .as_ref()
+            .is_some_and(|clauses| !clauses.is_empty())
+    {
+        return Err(
+            "it declares fields, operations or clauses that a population cannot carry".to_owned(),
+        );
+    }
+    extraction
+        .model
+        .as_ref()
+        .and_then(|model| model.population.as_ref())
+        .ok_or_else(|| "it declares no typed population extent and members".to_owned())
 }
 
 /// Check every node the frontend admitted after the name-level pass. Name
@@ -1418,22 +1513,34 @@ pub fn lower_bundle(
 /// also mints (FCD #199/#200 gap 2: none of these kinds mints its own
 /// `NodeKind` segment, so two different kinds can land on the same
 /// identity).
-fn identity_collisions(types: &[TypeDefinition]) -> Vec<Diagnostic> {
+#[implements("FR-143-AC-14")]
+#[implements("FR-095-AC-14", "FR-095-AC-20")]
+fn identity_collisions(types: &[TypeDefinition], populations: &[Population]) -> Vec<Diagnostic> {
     let mut seen: BTreeMap<String, Locus> = BTreeMap::new();
     let mut diagnostics = Vec::new();
-    for definition in types {
-        for (identity, locus) in identities_of(definition) {
-            if let Some(first) = seen.get(&identity) {
-                let diagnostic = Diagnostic::frontend(
-                    Code::DuplicateIdentity,
-                    format!("identity `{identity}` is already minted by an earlier node"),
-                    Some(locus.clone()),
-                )
-                .with_related(first.clone());
-                diagnostics.push(diagnostic);
-            } else {
-                seen.insert(identity, locus);
-            }
+    let mut nodes: Vec<_> = types
+        .iter()
+        .flat_map(identities_of)
+        .chain(
+            populations
+                .iter()
+                .map(|node| (node.identity.clone(), source_locus(&node.origin))),
+        )
+        .collect();
+    // One artifact owns each path. Stable ordering keeps the member-kind
+    // precedence of identities_of within each artifact, including its aliases.
+    nodes.sort_by(|(_, left), (_, right)| left.path.cmp(&right.path));
+    for (identity, locus) in nodes {
+        if let Some(first) = seen.get(&identity) {
+            let diagnostic = Diagnostic::frontend(
+                Code::DuplicateIdentity,
+                format!("identity `{identity}` is already minted by an earlier node"),
+                Some(locus.clone()),
+            )
+            .with_related(first.clone());
+            diagnostics.push(diagnostic);
+        } else {
+            seen.insert(identity, locus);
         }
     }
     diagnostics

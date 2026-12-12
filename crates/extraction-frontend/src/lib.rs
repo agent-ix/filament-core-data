@@ -43,6 +43,7 @@ pub mod lift;
 pub mod limits;
 pub mod lower;
 mod native_binding;
+mod population;
 pub mod resolve;
 pub mod rows;
 pub mod scalars;
@@ -73,6 +74,7 @@ pub use lower::{
     lower_bundle, lower_record, ArtifactContext, Loss, LowerError, Lowered, Lowering,
     TypeDefinition,
 };
+pub use population::Population;
 pub use resolve::{
     classify, pass_one, pass_two, resolve, ArtifactRef, Outcome, Outcomes, Resolution, Resolutions,
     Resolved, Site, Unresolved,

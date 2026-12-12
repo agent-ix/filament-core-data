@@ -16,7 +16,9 @@
 
 use crate::diag::{child, index, is_relative_wire_path, is_semantic_identity, Located, Severity};
 use crate::json::Json;
-use crate::vocabulary::{Declaration, Member, Presence, Shape, VALUE_TYPE_MEANING};
+use crate::vocabulary::{
+    Declaration, Member, Presence, Shape, POPULATION_MEANING, VALUE_TYPE_MEANING,
+};
 
 /// The code every schema-layer defect carries.
 pub const SCHEMA_VIOLATION: &str = "agent-ix.semantic-ir.SCHEMA_VIOLATION";
@@ -865,7 +867,7 @@ fn semantic_ir(ir: &Json, at: &str, f: &mut Findings) {
                     .get("construct")
                     .and_then(|declaration| declaration.get("meaning"))
                     .and_then(Json::as_str)
-                    != Some("filament.meaning.model.population/v1")
+                    != Some(POPULATION_MEANING)
             {
                 f.push(
                     &child(&index(&constructs_at, position), "kind"),
