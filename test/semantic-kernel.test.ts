@@ -917,7 +917,7 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 					[path.slice("packages/semantic-kernel/rust/".length), text] as const,
 			);
 			expect(generated.files.map(({ path }) => path)).toEqual(
-				committed.map(([path]) => path),
+				committed.map(([path]) => path).sort(),
 			);
 			expect(treeOf(output)).toHaveLength(committed.length);
 			for (const [path, text] of committed) {
