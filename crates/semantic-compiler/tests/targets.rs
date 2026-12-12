@@ -301,6 +301,10 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
         .as_object_mut()
         .expect("request object")
         .remove("profile");
+    let mut missing_ir = valid.clone();
+    missing_ir.as_object_mut().unwrap().remove("ir");
+    let mut invalid_mappings = valid.clone();
+    invalid_mappings["mappings"] = serde_json::json!([null]);
     let mut old_version = valid.clone();
     old_version["ir"]["contractVersion"] = "1.0.0".into();
     let mut unsupported = valid.clone();
@@ -314,6 +318,20 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
             Target::Rust,
             State::Invalid,
             "/profile",
+            "agent-ix.compiler.INVALID_REQUEST",
+        ),
+        (
+            &missing_ir,
+            Target::Rust,
+            State::Invalid,
+            "/ir",
+            "agent-ix.compiler.INVALID_REQUEST",
+        ),
+        (
+            &invalid_mappings,
+            Target::TypeScript,
+            State::Invalid,
+            "/mappings/0",
             "agent-ix.compiler.INVALID_REQUEST",
         ),
         (
@@ -358,6 +376,76 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
             "{encoded}"
         );
     }
+}
+
+#[trace("FR-050-AC-17", "FR-071-AC-4")]
+#[test]
+fn native_generate_keeps_the_readers_located_ir_schema_refusal() {
+    use std::{fs, process::Command};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let existing = scratch.path().join("existing");
+    let absent = scratch.path().join("absent");
+    fs::create_dir(&existing).unwrap();
+    fs::write(existing.join("KEEP"), b"existing artifact").unwrap();
+
+    let mut bundle: serde_json::Value =
+        serde_json::from_str(include_str!("../../../conformance/bases/minimal-2-0.json")).unwrap();
+    let field = &mut bundle["ir"]["types"][1]["fields"][0];
+    let locus = field["origin"]["source"].clone();
+    assert!(field.as_object_mut().unwrap().remove("nullable").is_some());
+    fs::write(&input, serde_json::to_vec(&bundle["ir"]).unwrap()).unwrap();
+    let mut request = request();
+    request["ir"] = bundle["ir"].take();
+    let request = parse_request(&request);
+    let validator = manifest_validator();
+    const CODE: &str = "agent-ix.semantic-ir.SCHEMA_VIOLATION";
+
+    for (target, key) in [(Target::Rust, "rust"), (Target::TypeScript, "typescript")] {
+        let generation = generate_target(target, &request, |_, _| {
+            panic!("a refused file cannot format")
+        })
+        .unwrap();
+        assert_eq!(generation.state, State::Invalid);
+        assert!(generation.files.is_empty());
+        let [issue] = generation.diagnostics.as_slice() else {
+            panic!("{target:?}: {:?}", generation.diagnostics);
+        };
+        assert_eq!(issue.code, CODE);
+        assert_eq!(issue.pointer, "/ir/types/1/fields/0");
+
+        for output in [&existing, &absent] {
+            let refused = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+                .env_clear()
+                .current_dir(scratch.path())
+                .args(["generate", "--target", key, "--ir"])
+                .arg(&input)
+                .arg("--out-root")
+                .arg(output)
+                .output()
+                .unwrap();
+            assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+            let manifest: serde_json::Value = serde_json::from_slice(&refused.stdout).unwrap();
+            assert!(validator.is_valid(&manifest), "{manifest}");
+            assert_eq!(manifest["state"], "invalid");
+            assert_eq!(manifest["files"], serde_json::json!([]));
+            let [issue] = manifest["diagnostics"].as_array().unwrap().as_slice() else {
+                panic!("{manifest}");
+            };
+            assert_eq!(issue["code"], CODE);
+            assert_eq!(issue["locus"], locus);
+            assert_eq!(issue["blocking"], true);
+            assert!(String::from_utf8_lossy(&refused.stderr)
+                .contains(&format!("{CODE} model/leaf.tsp:2:1")));
+        }
+    }
+    assert!(!absent.exists());
+    assert_eq!(fs::read_dir(&existing).unwrap().count(), 1);
+    assert_eq!(
+        fs::read(existing.join("KEEP")).unwrap(),
+        b"existing artifact"
+    );
 }
 
 #[trace("FR-063-AC-7")]

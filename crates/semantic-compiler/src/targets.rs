@@ -8,7 +8,7 @@ use agent_ix_semantic_ir::{
     diag::{child, index, Located, Severity},
     json::{parse_with, to_document_string, Json, JsonError, JsonErrorKind, ReadLimits},
 };
-use agent_ix_semantic_schema::{COMMON, COMPILER_REQUEST, MAPPING, PROFILE, SEMANTIC_IR};
+use agent_ix_semantic_schema::{COMMON, COMPILER_REQUEST, MAPPING, PROFILE};
 use ix_trace_rs::implements;
 use jsonschema::{error::ValidationErrorKind, Validator};
 use serde::Serialize;
@@ -266,15 +266,28 @@ pub fn generate_target(
 /// Generates after validating the request, using an explicit producer for Python.
 ///
 /// The producer is invoked only after the native schema projection succeeds.
+#[implements("FR-050-AC-17", "FR-063-AC-4", "FR-063-AC-10")]
 pub fn generate_with_producer(
     target: Target,
     request: &Json,
     mut format: impl FnMut(&str, &str) -> String,
     producer: Option<&mut Producer<'_>>,
 ) -> Result<Generation, String> {
-    let instance =
-        serde_json::from_str(&to_document_string(request)).map_err(|error| error.to_string())?;
-    let findings = request_findings(&instance)?;
+    let mut findings = request_findings(request)?;
+    let ir = request.get("ir");
+    if let Some(version) = ir.and_then(|node| node.get("contractVersion")) {
+        if version.as_str() != Some("2.0.0") {
+            let version = version.as_str().map_or_else(
+                || to_document_string(version).trim_end().to_owned(),
+                str::to_owned,
+            );
+            findings.push(diagnostic(
+                "/ir/contractVersion".to_owned(),
+                "agent-ix.compiler.UNKNOWN_CONTRACT_VERSION",
+                format!("the IR document declares contract version {version}; this compiler supports 2.0.0"),
+            ));
+        }
+    }
     if !findings.is_empty() {
         return Ok(result(target, State::Invalid, Vec::new(), findings));
     }
@@ -293,7 +306,7 @@ pub fn generate_with_producer(
         ));
     }
 
-    let Some(ir) = request.get("ir") else {
+    let Some(ir) = ir else {
         return Err("a validated compiler request has no IR".to_owned());
     };
     let limits = request.get("limits");
@@ -519,16 +532,43 @@ fn generate_rust(
     generated
 }
 
-fn request_findings(instance: &serde_json::Value) -> Result<Vec<Located>, String> {
+#[implements("FR-063-AC-4")]
+fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
+    // Keep the published request's required members and envelope constraints. The
+    // target reader validates the original IR and supplies its source locations.
+    use serde_json::Value;
     static VALIDATOR: OnceLock<Result<Validator, String>> = OnceLock::new();
     let validator = VALIDATOR
         .get_or_init(|| {
-            embedded_schema::validator(COMPILER_REQUEST, &[COMMON, SEMANTIC_IR, PROFILE, MAPPING])
+            let mut envelope: Value =
+                serde_json::from_str(COMPILER_REQUEST).map_err(|error| error.to_string())?;
+            envelope["properties"]["ir"] = Value::Bool(true);
+            embedded_schema::validator(&envelope.to_string(), &[COMMON, PROFILE, MAPPING])
         })
         .as_ref()
         .map_err(Clone::clone)?;
+    let to_value = |value: &Json| {
+        serde_json::from_str(&to_document_string(value)).map_err(|error| error.to_string())
+    };
+    let instance = if let Some(members) = request.as_object() {
+        Value::Object(
+            members
+                .iter()
+                .map(|(name, value)| {
+                    let value = if name == "ir" {
+                        Value::Null
+                    } else {
+                        to_value(value)?
+                    };
+                    Ok((name.clone(), value))
+                })
+                .collect::<Result<_, String>>()?,
+        )
+    } else {
+        to_value(request)?
+    };
     let mut findings = Vec::new();
-    for error in validator.iter_errors(instance) {
+    for error in validator.iter_errors(&instance) {
         let pointer = error.instance_path().to_string();
         let message = error.to_string();
         let pointers = match error.kind() {
@@ -541,26 +581,17 @@ fn request_findings(instance: &serde_json::Value) -> Result<Vec<Located>, String
             _ => vec![pointer],
         };
         for pointer in pointers {
-            if pointer == "/ir/contractVersion" {
-                let version = match instance.pointer("/ir/contractVersion") {
-                    Some(serde_json::Value::String(text)) => text.clone(),
-                    Some(value) => value.to_string(),
-                    None => "undefined".to_owned(),
-                };
-                findings.push(diagnostic(pointer, "agent-ix.compiler.UNKNOWN_CONTRACT_VERSION", format!("the IR document declares contract version {version}; this compiler supports 2.0.0")));
+            let display = if pointer.is_empty() {
+                "(document root)"
             } else {
-                let display = if pointer.is_empty() {
-                    "(document root)"
-                } else {
-                    &pointer
-                };
-                let detail = format!("{display}: {message}");
-                findings.push(diagnostic(
-                    pointer,
-                    "agent-ix.compiler.INVALID_REQUEST",
-                    detail,
-                ));
-            }
+                &pointer
+            };
+            let detail = format!("{display}: {message}");
+            findings.push(diagnostic(
+                pointer,
+                "agent-ix.compiler.INVALID_REQUEST",
+                detail,
+            ));
         }
     }
     Ok(findings)
