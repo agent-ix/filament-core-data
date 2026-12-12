@@ -21,6 +21,9 @@ use serde_json::{json, Value};
 
 use crate::{read_json_flag as flag_document, read_wire_flag, value};
 
+#[cfg(test)]
+mod formatter;
+
 pub(crate) struct GenerateArgs {
     ir: PathBuf,
     out_root: PathBuf,
