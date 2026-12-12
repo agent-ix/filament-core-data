@@ -22,11 +22,6 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-	FIXED_API_SURFACE,
-	PACKAGE_FILES,
-} from "../src/compiler/backends/typescript-v1/package-layout.mjs";
-
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path: string): string => readFileSync(path, "utf8");
 
@@ -91,7 +86,9 @@ describe("FR-137 identity is spelled alike in every package", () => {
 	/** Traces: FR-137-AC-4, FR-137-CON-1 */
 	it("TC-1540 still declares every export the retired metadata.ts carried, under the same name", () => {
 		const declared = new Set<string>();
-		for (const file of PACKAGE_FILES.filter((name) => name.endsWith(".ts"))) {
+		for (const file of readdirSync(TS_EXPECTED).filter((name) =>
+			name.endsWith(".ts"),
+		)) {
 			for (const name of exportedNames(read(join(TS_EXPECTED, file)))) {
 				declared.add(name);
 			}
@@ -183,9 +180,7 @@ describe("FR-137 identity is spelled alike in every package", () => {
 
 	/** Traces: FR-137-AC-8, FR-137-CON-2 */
 	it("TC-1544 keeps the retired metadata name out of the TypeScript export surface", () => {
-		const surface = new Set(FIXED_API_SURFACE);
-		expect(surface).not.toContain("SEMANTIC_METADATA");
 		const barrel = read(join(TS_EXPECTED, "index.ts"));
-		expect(barrel).not.toMatch(/metadata/);
+		expect(barrel).not.toMatch(/metadata/i);
 	});
 });

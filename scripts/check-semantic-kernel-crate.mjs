@@ -34,20 +34,9 @@ import {
 	readFileSync,
 	rmSync,
 	statSync,
-	writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-import {
-	BACKEND as RUST_BACKEND,
-	DEFAULT_LIMITS as RUST_LIMITS,
-	DEFAULT_PROFILE as RUST_PROFILE,
-} from "../src/compiler/backends/rust-serde/cli.mjs";
-import {
-	generateRust,
-	readLicense,
-} from "../src/compiler/backends/rust-serde/index.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const KERNEL = join(ROOT, "packages/semantic-kernel");
@@ -75,8 +64,6 @@ const PACKAGES_DOC = join(
 const PUBLICATION_GATE = "agent-ix/quoin#290";
 const INHERITED_DEFECT = "agent-ix/filament-core-data#21";
 
-const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
-
 /** Every file under `dir`, as paths relative to it, in code-point order. */
 function walk(dir, prefix = "") {
 	const out = [];
@@ -93,25 +80,6 @@ function report(problems, label) {
 	for (const problem of problems)
 		process.stderr.write(`${label} failed: ${problem}\n`);
 	return problems.length > 0 ? 1 : 0;
-}
-
-/**
- * The request `scripts/build-semantic-kernel.mjs` builds for the Rust half,
- * over the committed kernel IR.
- * Nothing is restated: the backend identity, the profile and the limits come
- * from `cli.mjs` (FR-086-CON-1).
- */
-function kernelRequest() {
-	const ir = readJson(join(KERNEL, "semantic-ir.json"));
-	return {
-		contractVersion: "1.0.0",
-		ir,
-		profile: RUST_PROFILE,
-		mappings: [],
-		backend: RUST_BACKEND,
-		outputRoot: "packages/semantic-kernel/rust",
-		limits: RUST_LIMITS,
-	};
 }
 
 // ---------------------------------------------------------------------------
@@ -139,19 +107,43 @@ function tree(scratch) {
 	mkdirSync(out, { recursive: true });
 
 	const problems = [];
-	const emitted = new Map();
-	const manifest = generateRust(
-		kernelRequest(),
-		{
-			clear() {},
-			write(_outputRoot, path, text) {
-				emitted.set(path, text);
-				const full = join(out, path);
-				mkdirSync(dirname(full), { recursive: true });
-				writeFileSync(full, text);
-			},
-		},
-		{ licenseText: readLicense(ROOT) },
+	const compiler = process.env.SEMANTIC_COMPILER_BIN;
+	const cargo = [
+		"run",
+		"--quiet",
+		"--offline",
+		"--locked",
+		"-j",
+		"4",
+		"-p",
+		"agent-ix-semantic-compiler",
+		"--bin",
+		"semantic-compiler",
+		"--",
+	];
+	const generation = spawnSync(
+		compiler ?? "cargo",
+		[
+			...(compiler ? [] : cargo),
+			"generate",
+			"--ir",
+			join(KERNEL, "semantic-ir.json"),
+			"--target",
+			"rust",
+			"--out-root",
+			out,
+		],
+		{ cwd: ROOT, encoding: "utf8" },
+	);
+	if (generation.status !== 0) {
+		return report(
+			[generation.error?.message ?? generation.stderr],
+			"kernel crate generation",
+		);
+	}
+	const manifest = JSON.parse(generation.stdout);
+	const emitted = new Map(
+		walk(out).map((path) => [path, readFileSync(join(out, path), "utf8")]),
 	);
 
 	if (manifest.state !== "success") {
@@ -206,7 +198,7 @@ function tree(scratch) {
 			);
 	}
 	// The file ordering, not only the file set (FR-086-AC-2).
-	const order = [...emitted.keys()];
+	const order = listed;
 	const sorted = [...order].sort((left, right) =>
 		left < right ? -1 : left > right ? 1 : 0,
 	);

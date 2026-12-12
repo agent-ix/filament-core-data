@@ -9,6 +9,12 @@
 > during the spike, are not the ADR rule, and were rejected by the owner on
 > [issue #4](https://github.com/agent-ix/filament-core-data/issues/4).
 
+PLAT-17 retired the `emit-ir` command. The replay uses the committed 1.0
+prototype IR, TypeScript and Rust source, and the original record in
+`evidence/custom.json`. It still compiles the archived TypeScript and Rust
+outputs, runs their consumers, and regenerates the official emitter and
+Python outputs. The supported `compile` command writes Semantic IR 2.0.0.
+
 This directory is an isolated, unpublished experiment for
 [`filament-core-data#4`](https://github.com/agent-ix/filament-core-data/issues/4).
 It may contain pinned TypeSpec sources, a disposable custom emitter, generated

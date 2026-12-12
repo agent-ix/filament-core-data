@@ -1,0 +1,706 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use agent_ix_semantic_ir::diag::{Located, Severity};
+use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::vocabulary::{Declaration, Identity, Member, Presence, Shape};
+
+use super::{
+    compare_name, copy_nonempty, copy_present, get, keywords, list, loss, object, short_name,
+    string, text, Object, COMPILER, DRAFT, NULL,
+};
+
+pub(super) struct View<'a> {
+    authored_types: &'a [Json],
+    types: BTreeMap<&'a str, &'a Json>,
+    declarations: BTreeMap<(&'a str, &'a str), Declaration>,
+}
+
+impl<'a> View<'a> {
+    pub(super) fn new(ir: &'a Json) -> Self {
+        let declarations = list(ir, "constructs")
+            .iter()
+            .filter_map(|entry| {
+                Some((
+                    kind_key(get(entry, "kind"))?,
+                    Declaration::read(get(entry, "construct")).ok()?,
+                ))
+            })
+            .collect();
+        let authored_types = list(ir, "types");
+        let types = authored_types
+            .iter()
+            .map(|entry| (text(entry, "identity"), entry))
+            .collect();
+        Self {
+            authored_types,
+            types,
+            declarations,
+        }
+    }
+
+    fn declaration(&self, node: &'a Json) -> Option<&Declaration> {
+        let key = kind_key(get(node, "kind"))?;
+        self.declarations.get(&key)
+    }
+
+    fn render_kind(&self, node: &'a Json) -> &'a str {
+        if let Some(declaration) = self.declaration(node) {
+            return match declaration.shape {
+                Shape::Record | Shape::StateMachine | Shape::Sequence => "record",
+                Shape::Enumeration => "enum",
+                Shape::Interface => "interface",
+                Shape::Namespace => "namespace",
+                Shape::Alias => "alias",
+                Shape::Tuple => "tuple",
+            };
+        }
+        text(node, "kind")
+    }
+
+    fn is_alias(&self, node: &'a Json) -> bool {
+        self.render_kind(node) == "alias"
+    }
+
+    fn reference(&self, identity: &str) -> Object {
+        if let Some(native) = keywords::native(identity) {
+            return keywords::scalar(native).unwrap_or_default();
+        }
+        self.types
+            .get(identity)
+            .map_or_else(Object::default, |target| {
+                Object::new([("$ref", string(format!("./{}.json", short_name(target))))])
+            })
+    }
+
+    pub(super) fn scalar(&self, identity: &str, native: Option<&str>) -> Option<&'a str> {
+        let mut seen = BTreeSet::new();
+        let mut current = identity;
+        while seen.insert(current) {
+            if let Some(name) = keywords::native(current) {
+                return (name == "decimal" || native == Some(name)).then_some(name);
+            }
+            let node = self.types.get(current)?;
+            if text(node, "kind") == "scalar" {
+                return get(node, "scalar").as_str();
+            }
+            if !self.is_alias(node) && text(node, "kind") != "reference" {
+                break;
+            }
+            current = get(node, "target").as_str()?;
+        }
+        None
+    }
+
+    fn decimal_policy(&self, identity: &str) -> &'a Json {
+        if self.scalar(identity, None) != Some("decimal") {
+            return &NULL;
+        }
+        let mut seen = BTreeSet::new();
+        let mut current = identity;
+        while seen.insert(current) {
+            let Some(node) = self.types.get(current) else {
+                break;
+            };
+            if let Some(policy) = node.get("decimal") {
+                return policy;
+            }
+            if !self.is_alias(node) && text(node, "kind") != "reference" {
+                break;
+            }
+            current = text(node, "target");
+        }
+        &NULL
+    }
+
+    fn integer_constraints(&self, identity: &str) -> Vec<&'a Json> {
+        let mut chain = Vec::new();
+        let mut seen = BTreeSet::new();
+        let mut current = identity;
+        while seen.insert(current) {
+            let Some(node) = self.types.get(current) else {
+                break;
+            };
+            chain.push(list(node, "constraints"));
+            if !self.is_alias(node) && text(node, "kind") != "reference" {
+                break;
+            }
+            current = text(node, "target");
+        }
+        chain.into_iter().rev().flatten().collect()
+    }
+
+    fn alias_scalar_schema(&self, node: &'a Json) -> Object {
+        let identity = text(node, "identity");
+        let target = text(node, "target");
+        let scalar = self.scalar(identity, None);
+        let inline = scalar
+            .filter(|scalar| *scalar != "decimal")
+            .and_then(keywords::scalar);
+        let Some(mut schema) = inline else {
+            return Object::new([(
+                "allOf",
+                Json::Array(vec![self.reference(target).into_json()]),
+            )]);
+        };
+        let mut seen = BTreeSet::from([identity]);
+        let mut ancestor = self.types.get(target).copied();
+        while let Some(current) = ancestor.filter(|entry| seen.insert(text(entry, "identity"))) {
+            for entry in list(current, "constraints") {
+                keywords::constraint(
+                    &mut schema,
+                    entry,
+                    text(current, "kind"),
+                    scalar,
+                    &Json::Null,
+                );
+            }
+            ancestor = self
+                .is_alias(current)
+                .then(|| self.types.get(text(current, "target")).copied())
+                .flatten();
+        }
+        schema
+    }
+
+    fn ancestors(&self, node: &'a Json) -> Vec<&'a Json> {
+        let root = text(node, "identity");
+        let mut seen = BTreeSet::new();
+        let mut next = vec![(node, false)];
+        let mut ordered = Vec::new();
+        while let Some((node, returning)) = next.pop() {
+            let identity = text(node, "identity");
+            if returning {
+                ordered.push(node);
+                continue;
+            }
+            if !seen.insert(identity) {
+                continue;
+            }
+            if identity != root {
+                next.push((node, true));
+            }
+            for parent in list(node, "supertypes")
+                .iter()
+                .rev()
+                .filter_map(Json::as_str)
+            {
+                if let Some(candidate) = self.types.get(parent) {
+                    next.push((candidate, false));
+                }
+            }
+        }
+        ordered
+    }
+
+    fn declared_fields(&self, node: &'a Json) -> Vec<&'a Json> {
+        self.ancestors(node)
+            .into_iter()
+            .chain([node])
+            .flat_map(|entry| list(entry, "fields"))
+            .collect()
+    }
+
+    pub(super) fn effective_fields(&self, node: &'a Json) -> Vec<&'a Json> {
+        if self.render_kind(node) != "record" || list(node, "supertypes").is_empty() {
+            return list(node, "fields").iter().collect();
+        }
+        let declared = self.declared_fields(node);
+        let redefined: BTreeSet<_> = declared
+            .iter()
+            .filter_map(|field| get(field, "redefines").as_str())
+            .collect();
+        let mut seen = BTreeSet::new();
+        declared
+            .into_iter()
+            .filter(|field| {
+                let identity = text(field, "identity");
+                !redefined.contains(identity) && seen.insert(identity)
+            })
+            .collect()
+    }
+
+    pub(super) fn inherited_collisions(&self) -> Vec<Located> {
+        let mut diagnostics = Vec::new();
+        // The author's type order controls the source indices in the diagnostic.
+        for (index, definition) in self.authored_types.iter().enumerate() {
+            if self.render_kind(definition) != "record" || list(definition, "supertypes").is_empty()
+            {
+                continue;
+            }
+            let mut seen = BTreeSet::new();
+            for field in self.effective_fields(definition) {
+                let name = text(field, "name");
+                if !seen.insert(name) {
+                    let pointer = format!("/ir/types/{index}/fields");
+                    let message = format!("{pointer}: two effective fields are named {name}; one would be dropped, since neither redefines the other");
+                    diagnostics.push(loss(pointer, message));
+                }
+            }
+        }
+        diagnostics
+    }
+
+    pub(super) fn render_type(&self, node: &'a Json, id: &str) -> Json {
+        let kind = self.render_kind(node);
+        let identity = text(node, "identity");
+        let facts = self.declaration(node);
+        let mut schema = match kind {
+            "scalar" => match text(node, "scalar") {
+                "integer" => keywords::integer(list(node, "constraints").iter()),
+                "decimal" if node.has("decimal") => keywords::decimal(get(node, "decimal")),
+                scalar => keywords::scalar(scalar).unwrap_or_default(),
+            },
+            "record" => self.record(node),
+            "enum" => {
+                let mut variants: Vec<_> = list(node, "variants").iter().collect();
+                variants.sort_by(|left, right| compare_name(left, right));
+                Object::new([
+                    ("type", string("string")),
+                    (
+                        "enum",
+                        Json::Array(
+                            variants
+                                .iter()
+                                .map(|variant| get(variant, "name").clone())
+                                .collect(),
+                        ),
+                    ),
+                ])
+            }
+            "interface" | "namespace" => Object::new([("not", object([]))]),
+            "union" => {
+                // The pre-cutover renderer emits tag/payload. FR-100-AC-17
+                // names kind/value instead, a distinct wire contract change.
+                let mut variants: Vec<_> = list(node, "variants").iter().collect();
+                variants.sort_by(|left, right| compare_name(left, right));
+                Object::new([(
+                    "oneOf",
+                    Json::Array(
+                        variants
+                            .into_iter()
+                            .map(|variant| self.union_variant(variant))
+                            .collect(),
+                    ),
+                )])
+            }
+            "alias" => {
+                if self.scalar(identity, Some("integer")) == Some("integer") {
+                    keywords::integer(self.integer_constraints(identity).into_iter())
+                } else if node.has("decimal") {
+                    keywords::decimal(get(node, "decimal"))
+                } else {
+                    self.alias_scalar_schema(node)
+                }
+            }
+            "sequence" => Object::new([
+                ("type", string("array")),
+                ("items", self.reference(text(node, "items")).into_json()),
+            ]),
+            "map" => Object::new([
+                ("type", string("object")),
+                (
+                    "additionalProperties",
+                    self.reference(text(node, "values")).into_json(),
+                ),
+            ]),
+            "reference" => Object::new([
+                ("type", string("string")),
+                ("x-agent-ix-reference-target", get(node, "target").clone()),
+            ]),
+            _ => Object::default(),
+        };
+
+        if kind == "record" {
+            if facts.is_some_and(|declaration| declaration.immutable) {
+                schema.set("readOnly", Json::Bool(true));
+            }
+            let states = self.state_names(node);
+            if states.as_array().is_some_and(|values| !values.is_empty()) {
+                schema.set(
+                    "$defs",
+                    object([(
+                        &format!("{}State", short_name(node)),
+                        object([("type", string("string")), ("enum", states)]),
+                    )]),
+                );
+            }
+        }
+
+        let scalar = self.scalar(identity, None);
+        let policy = self.decimal_policy(identity);
+        for entry in list(node, "constraints") {
+            keywords::constraint(&mut schema, entry, text(node, "kind"), scalar, policy);
+        }
+        annotated(&mut schema, node);
+        self.construct_annotations(&mut schema, node);
+        let mut head = Object::new([("$schema", string(DRAFT)), ("$id", string(id))]);
+        copy_present(&mut head, node, "displayName", "title");
+        for (key, value) in schema.0 {
+            head.set(&key, value);
+        }
+        head.into_json()
+    }
+
+    fn record(&self, node: &'a Json) -> Object {
+        let mut fields = self.effective_fields(node);
+        fields.sort_by(|left, right| compare_name(left, right));
+        let mut properties = Object::default();
+        let mut required = Vec::new();
+        for field in fields {
+            properties.set(text(field, "name"), self.field(field));
+            if text(field, "presence") == "required" {
+                required.push(get(field, "name").clone());
+            }
+        }
+        let mut schema = Object::new([
+            ("type", string("object")),
+            ("properties", properties.into_json()),
+        ]);
+        if !required.is_empty() {
+            schema.set("required", Json::Array(required));
+        }
+        if text(node, "unknownPolicy") == "reject" {
+            schema.set("additionalProperties", Json::Bool(false));
+        }
+        schema
+    }
+
+    fn union_variant(&self, variant: &'a Json) -> Json {
+        let mut properties =
+            Object::new([("tag", object([("const", get(variant, "name").clone())]))]);
+        let mut required = vec![string("tag")];
+        if let Some(payload) = get(variant, "payloadType").as_str() {
+            properties.set("payload", self.reference(payload).into_json());
+            required.push(string("payload"));
+        }
+        let mut schema = Object::new([
+            ("type", string("object")),
+            ("properties", properties.into_json()),
+            ("required", Json::Array(required)),
+            ("additionalProperties", Json::Bool(false)),
+        ]);
+        annotated(&mut schema, variant);
+        schema.into_json()
+    }
+
+    fn field(&self, field: &'a Json) -> Json {
+        let reference = text(field, "typeRef");
+        let mut schema = field
+            .get("decimal")
+            .map_or_else(|| self.reference(reference), keywords::decimal);
+        let scalar = self.scalar(reference, None);
+        let is_integer = self.scalar(reference, Some("integer")) == Some("integer");
+        let inherited = if is_integer {
+            self.integer_constraints(reference)
+        } else {
+            Vec::new()
+        };
+        let policy = field
+            .get("decimal")
+            .unwrap_or_else(|| self.decimal_policy(reference));
+        let mut target = self.types.get(reference).copied();
+        if target.is_some_and(|node| self.is_alias(node) && !list(node, "constraints").is_empty()) {
+            schema = Object::new([("allOf", Json::Array(vec![schema.into_json()]))]);
+        }
+        let mut seen = BTreeSet::new();
+        while let Some(alias) =
+            target.filter(|node| self.is_alias(node) && seen.insert(text(node, "identity")))
+        {
+            for entry in list(alias, "constraints") {
+                keywords::constraint(&mut schema, entry, text(alias, "kind"), scalar, policy);
+            }
+            target = self.types.get(text(alias, "target")).copied();
+        }
+        let own = list(field, "constraints");
+        if is_integer
+            && (!inherited.is_empty()
+                || own
+                    .iter()
+                    .any(|entry| keywords::is_bound(text(entry, "keyword"))))
+        {
+            let mut integer = keywords::integer(inherited.into_iter().chain(own));
+            if let Some(values) = schema.get("enum").and_then(Json::as_array) {
+                let values = if integer.get("type").and_then(Json::as_str) == Some("integer") {
+                    keywords::numeric_enum(values)
+                } else {
+                    Json::Array(values.to_vec())
+                };
+                integer.set("enum", values);
+            }
+            schema = integer;
+        }
+        let subject = if is_integer {
+            Some("integer")
+        } else {
+            scalar
+                .filter(|value| *value == "decimal")
+                .or_else(|| keywords::native(reference))
+                .or_else(|| target.and_then(|target| get(target, "scalar").as_str()))
+        };
+        let kind = target.map_or("undefined", |node| text(node, "kind"));
+        for entry in own {
+            keywords::constraint(&mut schema, entry, kind, subject, policy);
+        }
+        if let Some(multiplicity) = field.get("multiplicity") {
+            let upper = get(multiplicity, "upper").as_i64();
+            if upper.is_none_or(|value| value > 1) {
+                schema = Object::new([("type", string("array")), ("items", schema.into_json())]);
+                if get(multiplicity, "lower")
+                    .as_i64()
+                    .is_some_and(|lower| lower > 0)
+                {
+                    copy_present(&mut schema, multiplicity, "lower", "minItems");
+                }
+                copy_present(&mut schema, multiplicity, "upper", "maxItems");
+                if get(multiplicity, "unique").as_bool() == Some(true) {
+                    schema.set("uniqueItems", Json::Bool(true));
+                }
+            }
+        }
+        if get(field, "nullable").as_bool() == Some(true) {
+            schema = Object::new([(
+                "anyOf",
+                Json::Array(vec![schema.into_json(), object([("type", string("null"))])]),
+            )]);
+        }
+        annotated(&mut schema, field);
+        schema.into_json()
+    }
+
+    fn state_names(&self, node: &'a Json) -> Json {
+        let names = list(node, "states")
+            .iter()
+            .map(|state| get(state, "name").clone())
+            .collect();
+        Json::Array(names)
+    }
+
+    fn construct_annotations(&self, schema: &mut Object, node: &'a Json) {
+        let declaration = self.declaration(node);
+        if declaration.is_some() {
+            copy_present(schema, get(node, "kind"), "name", "x-agent-ix-kind");
+        }
+        copy_nonempty(schema, node, "supertypes", "x-agent-ix-supertypes");
+        if get(node, "abstract").as_bool() == Some(true) {
+            schema.set("x-agent-ix-abstract", Json::Bool(true));
+        }
+        let Some(declaration) = declaration else {
+            return;
+        };
+        let fields = self.declared_fields(node);
+        let mut by_id: BTreeMap<_, _> = list(node, "fields")
+            .iter()
+            .map(|field| (text(field, "identity"), field))
+            .collect();
+        for inherited in self
+            .ancestors(node)
+            .into_iter()
+            .flat_map(|parent| list(parent, "fields"))
+        {
+            by_id.insert(text(inherited, "identity"), inherited);
+        }
+        let name_of = |identity: &str| -> Option<&str> {
+            fields
+                .iter()
+                .find(|field| text(field, "identity") == identity)
+                .and_then(|field| get(field, "name").as_str())
+        };
+
+        if declaration.identity == Identity::Identified {
+            let names = list(node, "identityFields")
+                .iter()
+                .filter_map(Json::as_str)
+                .filter_map(|identity| {
+                    by_id
+                        .get(identity)
+                        .and_then(|field| get(field, "name").as_str())
+                })
+                .map(string)
+                .collect();
+            schema.set("x-agent-ix-identity-fields", Json::Array(names));
+        }
+        let admits = |member| declaration.presence(member) != Presence::Forbidden;
+        if admits(Member::Owner) {
+            copy_present(schema, node, "owner", "x-agent-ix-owner");
+        }
+        if admits(Member::Members) {
+            schema.set(
+                "x-agent-ix-members",
+                Json::Array(list(node, "members").to_vec()),
+            );
+        }
+        if admits(Member::OccurrenceField) {
+            if let Some(identity) = get(node, "occurrenceField").as_str() {
+                schema.set(
+                    "x-agent-ix-occurrence-field",
+                    string(name_of(identity).unwrap_or(identity)),
+                );
+            }
+        }
+        if declaration.identity == Identity::Value {
+            schema.set("x-agent-ix-equality", string("value"));
+        }
+        if admits(Member::States) {
+            schema.set("x-agent-ix-states", self.state_names(node));
+        }
+        if admits(Member::Transitions) {
+            schema.set("x-agent-ix-transitions", transitions(node));
+        }
+        if admits(Member::Steps) {
+            let steps = list(node, "steps")
+                .iter()
+                .map(|step| {
+                    let mut projected = Object::default();
+                    for key in ["identity", "name", "stepKind"] {
+                        copy_present(&mut projected, step, key, key);
+                    }
+                    for key in ["consumes", "emits"] {
+                        projected.set(key, Json::Array(list(step, key).to_vec()));
+                    }
+                    projected.into_json()
+                })
+                .collect();
+            schema.set("x-agent-ix-steps", Json::Array(steps));
+        }
+        if admits(Member::Persists) {
+            schema.set(
+                "x-agent-ix-persists",
+                Json::Array(list(node, "persists").to_vec()),
+            );
+        }
+        if admits(Member::Vocabulary) {
+            let terms = list(node, "vocabulary")
+                .iter()
+                .map(|term| {
+                    let mut projected = Object::default();
+                    for key in ["term", "doc"] {
+                        copy_present(&mut projected, term, key, key);
+                    }
+                    projected.into_json()
+                })
+                .collect();
+            schema.set("x-agent-ix-vocabulary", Json::Array(terms));
+        }
+    }
+}
+
+fn kind_key(node: &Json) -> Option<(&str, &str)> {
+    Some((get(node, "module").as_str()?, get(node, "name").as_str()?))
+}
+
+fn transitions(node: &Json) -> Json {
+    let states: BTreeMap<_, _> = list(node, "states")
+        .iter()
+        .map(|state| (text(state, "identity"), get(state, "name")))
+        .collect();
+    let operations: BTreeMap<_, _> = list(node, "operations")
+        .iter()
+        .map(|operation| (text(operation, "identity"), get(operation, "name")))
+        .collect();
+    Json::Array(
+        list(node, "transitions")
+            .iter()
+            .map(|transition| {
+                let mut projected = Object::default();
+                copy_present(&mut projected, transition, "identity", "identity");
+                for (member, names) in
+                    [("from", &states), ("to", &states), ("trigger", &operations)]
+                {
+                    if let Some(value) = transition.get(member) {
+                        projected.set(
+                            member,
+                            names
+                                .get(value.as_str().unwrap_or_default())
+                                .copied()
+                                .unwrap_or(value)
+                                .clone(),
+                        );
+                    }
+                }
+                projected.set("emits", Json::Array(list(transition, "emits").to_vec()));
+                copy_present(&mut projected, transition, "guard", "guard");
+                projected.into_json()
+            })
+            .collect(),
+    )
+}
+
+fn annotated(schema: &mut Object, node: &Json) {
+    for (key, keyword) in [
+        ("identity", "x-agent-ix-semantic-id"),
+        ("unknownPolicy", "x-agent-ix-unknown-policy"),
+    ] {
+        copy_present(schema, node, key, keyword);
+    }
+    copy_nonempty(schema, node, "roles", "x-agent-ix-roles");
+    copy_present(schema, node, "origin", "x-agent-ix-origin");
+    copy_present(schema, node, "unit", "x-agent-ix-unit");
+    for (key, keyword) in [
+        ("relationships", "x-agent-ix-relationships"),
+        ("operations", "x-agent-ix-operations"),
+        ("clauses", "x-agent-ix-clauses"),
+        ("occurrences", "x-agent-ix-occurrences"),
+        ("extensions", "x-agent-ix-extensions"),
+        ("subsets", "x-agent-ix-subsets"),
+    ] {
+        copy_nonempty(schema, node, key, keyword);
+    }
+    copy_present(schema, node, "redefines", "x-agent-ix-redefines");
+    copy_nonempty(schema, node, "constraints", "x-agent-ix-constraints");
+}
+
+pub(crate) fn advisories(ir: &Json, backend: &str) -> Vec<Located> {
+    let mut pointers = BTreeMap::new();
+    for (index, ty) in list(ir, "types").iter().enumerate() {
+        let at = format!("/ir/types/{index}");
+        if !list(ty, "clauses").is_empty() {
+            pointers
+                .entry("clauses")
+                .or_insert_with(|| format!("{at}/clauses"));
+        }
+        for (index, operation) in list(ty, "operations").iter().enumerate() {
+            for member in ["pre", "post"] {
+                if list(operation, member)
+                    .iter()
+                    .any(|value| value.as_object().is_some())
+                {
+                    pointers
+                        .entry("clauses")
+                        .or_insert_with(|| format!("{at}/operations/{index}/{member}"));
+                }
+            }
+            if get(operation, "frame").as_object().is_some() {
+                pointers
+                    .entry("frames")
+                    .or_insert_with(|| format!("{at}/operations/{index}/frame"));
+            }
+        }
+        for (index, transition) in list(ty, "transitions").iter().enumerate() {
+            pointers
+                .entry("transitions")
+                .or_insert_with(|| format!("{at}/transitions/{index}"));
+            if get(transition, "guard").as_str().is_some() {
+                pointers
+                    .entry("guards")
+                    .or_insert_with(|| format!("{at}/transitions/{index}/guard"));
+            }
+        }
+        for (index, field) in list(ty, "fields").iter().enumerate() {
+            if !list(field, "subsets").is_empty() {
+                pointers
+                    .entry("subsets")
+                    .or_insert_with(|| format!("{at}/fields/{index}/subsets"));
+            }
+        }
+    }
+    if !list(ir, "populations").is_empty() {
+        pointers.insert("populations", "/ir/populations".to_owned());
+    }
+    ["clauses", "guards", "transitions", "subsets", "frames", "populations"].into_iter()
+        .enumerate().filter_map(|(offset, member)| {
+            let pointer = pointers.remove(member)?;
+            let issue = 159 + offset;
+            let message = format!("{pointer}: the {backend} backend carries {member} as data and enforces none (declared loss, agent-ix/filament-core-data#{issue})");
+            Some(Located { pointer, code: "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED", message, owner: COMPILER.to_owned(), blocking: false, severity: Severity::Info, locus: None })
+        }).collect()
+}

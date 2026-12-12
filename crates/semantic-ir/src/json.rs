@@ -19,6 +19,8 @@
 use crate::number::ecma_number_to_string;
 use core::fmt::Write as _;
 
+pub mod positions;
+
 /// The default number of input bytes the reader accepts.
 ///
 /// A byte limit bounds a document's size, not its shape: the reader reads a
@@ -469,6 +471,15 @@ fn parse_with_mode(
     limits: ReadLimits,
     reject_duplicate_members: bool,
 ) -> Result<Json, JsonError> {
+    parse_document(input, limits, reject_duplicate_members, None)
+}
+
+fn parse_document<'a>(
+    input: &'a str,
+    limits: ReadLimits,
+    reject_duplicate_members: bool,
+    positions: Option<&mut positions::Positions<'a>>,
+) -> Result<Json, JsonError> {
     if input.len() > limits.max_bytes {
         return Err(JsonError {
             message: "the document is larger than the configured input limit".to_string(),
@@ -483,6 +494,7 @@ fn parse_with_mode(
         bytes,
         pos: 0,
         reject_duplicate_members,
+        positions,
     };
     let value = reader.document(limits.max_depth)?;
     reader.skip_whitespace();
@@ -494,18 +506,28 @@ fn parse_with_mode(
 
 /// An array or object the reader has opened and not yet closed.
 enum Open {
-    Array(Vec<Json>),
-    /// The members and current name, with strict-mode name offsets in order.
-    Object(Vec<(String, Json)>, String, Option<Vec<usize>>),
+    Array {
+        items: Vec<Json>,
+        position: Option<usize>,
+    },
+    /// An object whose members are read in their authored order.
+    Object {
+        members: Vec<(String, Json)>,
+        name: String,
+        key: usize,
+        duplicate_offsets: Option<Vec<usize>>,
+        position: Option<usize>,
+    },
 }
 
-struct Reader<'a> {
+struct Reader<'a, 'p> {
     bytes: &'a [u8],
     pos: usize,
     reject_duplicate_members: bool,
+    positions: Option<&'p mut positions::Positions<'a>>,
 }
 
-impl<'a> Reader<'a> {
+impl Reader<'_, '_> {
     fn peek(&self) -> Option<u8> {
         self.bytes.get(self.pos).copied()
     }
@@ -554,6 +576,22 @@ impl<'a> Reader<'a> {
         Ok((name, offset))
     }
 
+    fn record_position(&mut self, parent: Option<&Open>) -> Option<usize> {
+        let positions = self.positions.as_mut()?;
+        match parent {
+            Some(Open::Object {
+                name,
+                key,
+                position,
+                ..
+            }) => positions.record_child((*position)?, name.clone(), *key, self.pos),
+            Some(Open::Array { items, position }) => {
+                positions.record_child((*position)?, items.len().to_string(), self.pos, self.pos)
+            }
+            None => Some(positions.record_root(self.pos)),
+        }
+    }
+
     /// Reads one document, keeping each array and object it opens on `open`.
     fn document(&mut self, max_depth: Option<usize>) -> Result<Json, JsonError> {
         let mut open: Vec<Open> = Vec::new();
@@ -568,6 +606,7 @@ impl<'a> Reader<'a> {
                     });
                 }
             }
+            let position = self.record_position(open.last());
             let mut value = match self.peek() {
                 None => return self.err("an empty document"),
                 Some(b'n') => self.literal("null", Json::Null)?,
@@ -581,7 +620,10 @@ impl<'a> Reader<'a> {
                         self.pos += 1;
                         Json::Array(Vec::new())
                     } else {
-                        open.push(Open::Array(Vec::new()));
+                        open.push(Open::Array {
+                            items: Vec::new(),
+                            position,
+                        });
                         continue 'value;
                     }
                 }
@@ -593,8 +635,14 @@ impl<'a> Reader<'a> {
                         Json::Object(Vec::new())
                     } else {
                         let (name, offset) = self.member_name()?;
-                        let offsets = self.reject_duplicate_members.then(|| vec![offset]);
-                        open.push(Open::Object(Vec::new(), name, offsets));
+                        let duplicate_offsets = self.reject_duplicate_members.then(|| vec![offset]);
+                        open.push(Open::Object {
+                            members: Vec::new(),
+                            name,
+                            key: offset,
+                            duplicate_offsets,
+                            position,
+                        });
                         continue 'value;
                     }
                 }
@@ -606,7 +654,7 @@ impl<'a> Reader<'a> {
             loop {
                 match open.last_mut() {
                     None => return Ok(value),
-                    Some(Open::Array(items)) => {
+                    Some(Open::Array { items, .. }) => {
                         items.push(value);
                         self.skip_whitespace();
                         match self.peek() {
@@ -617,32 +665,43 @@ impl<'a> Reader<'a> {
                             Some(b']') => {
                                 self.pos += 1;
                                 value = match open.pop() {
-                                    Some(Open::Array(items)) => Json::Array(items),
+                                    Some(Open::Array { items, .. }) => Json::Array(items),
                                     _ => return self.err("an array closed out of order"),
                                 };
                             }
                             _ => return self.err("an array member is followed by neither , nor ]"),
                         }
                     }
-                    Some(Open::Object(members, name, _offsets)) => {
+                    Some(Open::Object { members, name, .. }) => {
                         members.push((std::mem::take(name), value));
                         self.skip_whitespace();
                         match self.peek() {
                             Some(b',') => {
                                 self.pos += 1;
                                 let (next, offset) = self.member_name()?;
-                                if let Some(Open::Object(_, name, offsets)) = open.last_mut() {
-                                    if let Some(offsets) = offsets {
+                                if let Some(Open::Object {
+                                    name,
+                                    key,
+                                    duplicate_offsets,
+                                    ..
+                                }) = open.last_mut()
+                                {
+                                    if let Some(offsets) = duplicate_offsets {
                                         offsets.push(offset);
                                     }
                                     *name = next;
+                                    *key = offset;
                                 }
                                 continue 'value;
                             }
                             Some(b'}') => {
                                 self.pos += 1;
                                 value = match open.pop() {
-                                    Some(Open::Object(members, _, Some(offsets))) => {
+                                    Some(Open::Object {
+                                        members,
+                                        duplicate_offsets: Some(offsets),
+                                        ..
+                                    }) => {
                                         if let Some(offset) =
                                             duplicate_member_offset(&members, &offsets)
                                         {
@@ -655,7 +714,7 @@ impl<'a> Reader<'a> {
                                         }
                                         Json::Object(members)
                                     }
-                                    Some(Open::Object(members, _, None)) => Json::Object(members),
+                                    Some(Open::Object { members, .. }) => Json::Object(members),
                                     _ => return self.err("an object closed out of order"),
                                 };
                             }

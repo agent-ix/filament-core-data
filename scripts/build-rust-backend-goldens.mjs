@@ -8,7 +8,7 @@
  * copy of itself (FR-060-CON-2).
  *
  * Usage:
- *   --determinism     two runs, then TZ, LANG, PWD and HOME perturbations
+ *   --determinism <generator>   two runs, then TZ, LANG, PWD and HOME perturbations
  *   --rustfmt         rustfmt --check over every committed golden crate
  *   --manifests <dir> the file list in each generated manifest is sorted
  */
@@ -27,7 +27,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const CLI = join(ROOT, "src", "compiler", "backends", "rust-serde", "cli.mjs");
 const GOLDENS = join(ROOT, "test", "fixtures", "rust-serde", "goldens");
 
 /** The scratch root; per worktree, and outside anything biome or git walks. */
@@ -54,12 +53,15 @@ function walk(dir, prefix = "") {
 // The determinism evidence
 // ---------------------------------------------------------------------------
 
-/** Runs `cli.mjs generate` into a fresh directory and returns its bytes. */
+/** Runs generation into a fresh directory and returns its bytes. */
 function generateInto(label, { env = {}, cwd = ROOT } = {}) {
 	const target = targetDir();
 	mkdirSync(target, { recursive: true });
 	const out = mkdtempSync(join(target, "determinism-"));
-	const result = spawnSync(process.execPath, [CLI, "generate", "--out", out], {
+	const generator = process.argv[3];
+	if (!generator) throw new Error("--determinism requires a corpus generator");
+	const args = ["--bases", join(ROOT, "conformance", "bases"), "--out", out];
+	const result = spawnSync(generator, args, {
 		cwd,
 		encoding: "utf8",
 		env: { ...process.env, ...env },

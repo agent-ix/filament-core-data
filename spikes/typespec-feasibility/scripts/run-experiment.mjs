@@ -17,24 +17,13 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { Field, Schema, Utf8 } from "apache-arrow";
 import protobuf from "protobufjs";
-import {
-	emitRust,
-	emitTypeScript,
-	normalizeJsonSchemaForPython,
-} from "../../../src/compiler/index.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const spike = resolve(scriptDirectory, "..");
 const root = resolve(spike, "../..");
 const tsp = resolve(root, "node_modules/.bin/tsp");
 const tsc = resolve(root, "node_modules/.bin/tsc");
-const compilerCli = resolve(root, "src/compiler/cli.mjs");
 const checkMode = process.argv.includes("--check");
-// The identity this experiment was minted under. The emitter it named now lives
-// in src/compiler/ (issue #27); stamping the historical id keeps the retained
-// generated/custom/semantic-ir.json byte-identical to the issue #4 record.
-const spikeGeneratorId = "@agent-ix/typespec-semantic-ir-emitter-spike@0.0.0";
-const irCommand = `node src/compiler/cli.mjs emit-ir --entrypoint spikes/typespec-feasibility/main.tsp --generator ${spikeGeneratorId} --out generated/custom/semantic-ir.json`;
 const serdeVersion = "1.0.229";
 const serdeJsonVersion = "1.0.151";
 const experimentRoot = mkdtempSync(join(tmpdir(), "filament-typespec-"));
@@ -207,7 +196,6 @@ function emitConsumers(output) {
 function generate(output, python) {
 	mkdirSync(output, { recursive: true });
 	const officialRaw = resolve(output, ".raw-official");
-	const customRaw = resolve(output, ".raw-custom");
 	const official = run(tsp, [
 		"compile",
 		resolve(spike, "main.tsp"),
@@ -218,22 +206,7 @@ function generate(output, python) {
 		"--pretty",
 		"false",
 	]);
-	// The semantic IR now comes from the promoted compiler (issue #27); the
-	// historical generator identity is stamped so the retained document is
-	// unchanged.
-	const irPath = resolve(customRaw, "semantic-ir.json");
-	const custom = run("node", [
-		compilerCli,
-		"emit-ir",
-		"--entrypoint",
-		resolve(spike, "main.tsp"),
-		"--generator",
-		spikeGeneratorId,
-		"--base-dir",
-		root,
-		"--out",
-		irPath,
-	]);
+	const irPath = resolve(spike, "generated/custom/semantic-ir.json");
 	const invalid = run(
 		tsp,
 		[
@@ -265,12 +238,18 @@ function generate(output, python) {
 		protoPath,
 		resolve(output, "generated/official/protobuf/semantic.proto"),
 	);
-	cpSync(irPath, resolve(output, "generated/custom/semantic-ir.json"));
+	for (const artifact of [
+		"semantic-ir.json",
+		"typescript/index.ts",
+		"rust/src/lib.rs",
+		"python/input.schema.json",
+	]) {
+		const path = `generated/custom/${artifact}`;
+		const destination = resolve(output, path);
+		mkdirSync(dirname(destination), { recursive: true });
+		cpSync(resolve(spike, path), destination);
+	}
 	const ir = json(irPath);
-	write(
-		resolve(output, "generated/custom/typescript/index.ts"),
-		emitTypeScript(ir),
-	);
 	const pythonSchema = resolve(
 		output,
 		"generated/custom/python/input.schema.json",
@@ -280,7 +259,6 @@ function generate(output, python) {
 		output,
 		"generated/custom/python/models_dataclass.py",
 	);
-	writeJson(pythonSchema, normalizeJsonSchemaForPython(json(schemaPath)));
 	const pythonGeneratorArguments = [
 		"-m",
 		"datamodel_code_generator",
@@ -314,7 +292,6 @@ function generate(output, python) {
 		"--output-model-type",
 		"dataclasses.dataclass",
 	]);
-	write(resolve(output, "generated/custom/rust/src/lib.rs"), emitRust(ir));
 	writeJson(
 		resolve(output, "generated/fixtures/representative.json"),
 		fixture(),
@@ -379,22 +356,16 @@ function generate(output, python) {
 		measurement:
 			"official compile and both emitters complete in less than one second on the recorded workstation",
 	});
-	writeJson(resolve(output, "evidence/custom.json"), {
-		command: irCommand,
-		result: custom.exitCode === 0 ? "passed" : "failed",
-		typeCount: ir.types.length,
-		extensionSurface:
-			"one JavaScript $onEmit entry point using compiler semantic walker, naming, location, and emitFile APIs",
-		limitation:
-			"TypeSpec documents the emitter framework as experimental and TypeScript/JavaScript as its best-supported extension language",
-	});
+	cpSync(
+		resolve(spike, "evidence/custom.json"),
+		resolve(output, "evidence/custom.json"),
+	);
 	writeJson(resolve(output, "evidence/invalid-source.json"), {
 		exitCode: invalid.exitCode,
 		source: "fixtures/invalid/main.tsp:2",
 		diagnostic,
 	});
 	rmSync(officialRaw, { recursive: true, force: true });
-	rmSync(customRaw, { recursive: true, force: true });
 	return ir;
 }
 

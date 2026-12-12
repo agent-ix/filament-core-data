@@ -231,6 +231,37 @@ impl Drop for Temp {
     }
 }
 
+/// Replaces one explicitly named output through its sibling temporary file.
+///
+/// The caller checks the output directory and creates its parent if needed.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    stage_output(path, bytes)?.commit()
+}
+
+/// An output written to its temporary sibling and ready for an atomic rename.
+///
+/// Dropping this handle discards its temporary file and preserves the destination.
+pub struct StagedOutput {
+    temporary: Temp,
+    destination: PathBuf,
+}
+
+impl StagedOutput {
+    /// Renames the complete temporary file over its destination.
+    pub fn commit(self) -> io::Result<()> {
+        self.temporary.rename_over(&self.destination)
+    }
+}
+
+/// Stages one explicitly named output without changing its destination.
+pub fn stage_output(path: &Path, bytes: &[u8]) -> io::Result<StagedOutput> {
+    let temporary = Temp::create(path, bytes)?;
+    Ok(StagedOutput {
+        temporary,
+        destination: path.to_owned(),
+    })
+}
+
 /// Write the lift's files (FR-097 "Atomic write and sidecars"): on
 /// [`Emission::Document`] both. On
 /// [`Emission::Blocked`] the diagnostics sidecar alone is written. Every file is written to a temporary file in

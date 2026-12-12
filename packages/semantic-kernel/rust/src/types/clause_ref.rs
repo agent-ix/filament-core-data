@@ -230,8 +230,10 @@ impl ClauseRef {
                 (language).get().as_str(),
             ));
         }
-        if crate::support::matches_pattern(CLAUSE_REF_CLAUSE_ID_PATTERN_0, (clause_id).get().as_str())
-            != crate::support::MatchOutcome::Matched
+        if crate::support::matches_pattern(
+            CLAUSE_REF_CLAUSE_ID_PATTERN_0,
+            (clause_id).get().as_str(),
+        ) != crate::support::MatchOutcome::Matched
         {
             return Err(crate::support::ValidationError::with_input(
                 "ix://agent-ix/semantic-core/Identifier/constraint/pattern",

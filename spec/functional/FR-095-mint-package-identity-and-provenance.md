@@ -49,21 +49,17 @@ because no release tag contains it; the pin moves to a tag under quire-agent-c's
 sweep (quire-rs#417).
 Node identities are minted by the one rule of
 `docs/semantic-data-system/contracts-v1.md` §Identity minting (issue #87,
-CR-087-1), which FR-034 originates and FR-053 implements in
-`src/compiler/frontend/typespec/identity.mjs`, so that the TypeSpec frontend
-and this frontend mint one identity for one declaration; the slot list below
-restates the contract's table and yields to it where they differ. A field,
+CR-087-1). Both frontends call `PackageIdentity` in
+`crates/extraction-frontend/src/identity.rs` so the same declaration receives
+the same identity. The contract's table governs the slots listed below. A field,
 operation or operation parameter name is the member name verbatim, so a field
 named `created_at` mints `<Name>/created_at` on both sides and equals the
 member name FSpec FR-154 requires as the identity's last segment; every other
 name part is slugged, while the `<Name>` part this frontend takes from the artifact id
 (FR-143) is that id verbatim, because an object id carries `_` and
 `semanticIdentity` admits `_` inside a segment: `AR_001` mints `AR_001`,
-not `AR-001`. The shared table
-of AC-16 lives inside the crate and its node side is a verb of the harness
-FR-099-CON-1 already names, so FR-098-CON-1, FR-098-AC-10, FR-099-CON-1,
-FR-099-AC-5, and NFR-032's permitted list need no widening and no file under
-`test/` is added or edited for issue #87 (CR-087-2).
+not `AR-001`. The shared table of AC-16 lives inside the extraction crate and
+exercises the identity minter used by both frontends.
 
 ## Inputs
 
@@ -77,7 +73,7 @@ FR-099-AC-5, and NFR-032's permitted list need no widening and no file under
 
 - `crates/extraction-frontend/src/identity.rs`: `PackageIdentity`, `slug(name) -> Result<String, Unsluggable>` for a slugged name part, `id_segment(id) -> Result<String, Unsluggable>` for an artifact id part, `member_segment(name) -> Result<String, Unsluggable>` for a verbatim member name, the `type_identity`, `alias_identity`, `field_identity`, `constraint_identity`, `relationship_identity`, `operation_identity`, `param_identity`, `variant_identity`, `clause_identity`, `state_identity`, `transition_identity` and `step_identity` minters (`param_identity` mints `<owner operation identity>/<param>`, one level deeper than its operation, never under a `param/` slot), `diagnostic_code`, and the collision check that raises `DUPLICATE_IDENTITY` over every minted identity of one lift
 - `crates/extraction-frontend/fixtures/identity-cases/identity-cases.json`: the shared identity table of AC-16, authored from `contracts-v1.md` §Identity minting, with four row shapes — identity rows (`package`, `slot`, `parts`, `identity`), alias rows (`package`, `record`, `field`, `identity`, `displayName`), `diagnosticCode` rows (`package`, `parts`, `keyword`, `code`), and refusal rows (`package`, `slot`, `parts`, `refuses: "UNSLUGGABLE_NAME"`); its rows include `Snap Shot`, `Snap_Shot`, `created_at`, `minLength`, `core.data`, and `_`
-- The `identity-cases --table <file>` verb of `scripts/extraction-frontend-harness.mjs`, which imports `src/compiler/frontend/typespec/identity.mjs` and prints, for every row of the table, what that implementation mints or refuses; the Rust test of AC-16 runs it over the same table and compares. No file under `test/` is added or edited, and FR-098-CON-1, FR-098-AC-10, FR-099-CON-1, FR-099-AC-5, and NFR-032 need no widening: the table is under `crates/extraction-frontend/**` and the harness is already one of FR-099-CON-1's six paths
+- The Rust identity tests in `crates/extraction-frontend/tests/identity.rs` apply the shared minter to every row of the table.
 - `crates/extraction-frontend/src/envelope.rs`: `source_block(bundle)`, `package_block(bundle, modules)`
 
 ## Behavior
@@ -111,7 +107,8 @@ FR-099-AC-5, and NFR-032's permitted list need no widening and no file under
   - operation parameter: `<owner operation identity>/<param>`, i.e. `ix://<org>/<name>/<Name>/<operation>/<param>`, its name verbatim; a parameter nests one level deeper than its operation, never under a `param/` slot
   - constraint on a field: `ix://<org>/<name>/constraint/<Name>-<field>-<keyword>`
   - constraint on a value type (a scalar or alias definition's own `constraints`, `appliesTo` the type): `ix://<org>/<name>/constraint/<Name>/<keyword>`, `<Name>` the value type's artifact id (`Code`, `maxLength` → `constraint/Code/maxLength`); the keyword nests under the owner with `/`, which no field-constraint identity contains, so a value type `A-b` with `min` (`constraint/A-b/min`) and a record `A` with a field `b` and `min` (`constraint/A-b-min`) mint different identities
-  - relationship: `ix://<org>/<name>/relationship/<Name>-<verb>-<TargetName>`, with `<TargetName>` the target artifact's id
+  - located relationship: `ix://<org>/<name>/relationship/<Name>-<rowName>`, with `<rowName>` the verbatim authored row name
+  - legacy frontmatter relationship: `ix://<org>/<name>/relationship/<Name>-<verb>-<TargetName>`, with `<TargetName>` the target artifact's id
   - enumeration variant: `ix://<org>/<name>/variant/<Name>-<value>`
   - clause: `<owner type identity>/<clauseId>`, i.e. `ix://<org>/<name>/<Name>/<clauseId>` (`AR_001`, `single_root` → `AR_001/single_root`)
   - state: `<owner type identity>/<state>` (`SM_001`, `placed` → `SM_001/placed`)
@@ -163,7 +160,7 @@ FR-099-AC-5, and NFR-032's permitted list need no widening and no file under
 | FR-095-AC-12 | A grep of `crates/extraction-frontend/src/` finds no `git2`, no `Command::new("git")`, no `std::env::var`, no `env!`, and no `option_env!`; planting `env!("CARGO_PKG_VERSION")` in `envelope.rs` fails the gate. | Static (TC-1257) |
 | FR-095-AC-13 | The emitted envelope of every positive fixture passes `agent_ix_semantic_ir::decide` at lift time with zero `INVALID_IR` diagnostics. | Test (TC-1258) |
 | FR-095-AC-14 | Two artifacts titled `Status` and `status` under distinct ids, each carrying a field `id` with `min`, mint distinct type identities from their ids with distinct `<id>/*` field-identity sets and two constraints sharing the one code `…STATUS_ID_MIN`, and a bundle holding both lifts with zero diagnostics about them (the positive half; the `negatives/DUPLICATE_TYPE_NAME` fixture is two documents both titled `Status`, FR-093-AC-13); a bundle holding an artifact with id `FR-001Revision` beside artifact `FR-001` with a constrained field `revision` (the `negatives/DUPLICATE_IDENTITY` fixture, contract case (c)) is refused at the later path with `DUPLICATE_IDENTITY` naming the `FR-001Revision` identity, with the earlier locus in `related`, and no document is written; an artifact whose `displayName` equals a kernel scalar name the bundle uses (the `KERNEL_NAME_SHADOWED` fixture, case (a)) is refused at lift level with `DUPLICATE_TYPE_NAME` before any identity is minted. | Test (TC-1347, TC-1351) |
-| FR-095-AC-16 | One shared identity table, `crates/extraction-frontend/fixtures/identity-cases/identity-cases.json` (identity rows `package, slot, parts, identity`; alias rows `package, record, field, identity, displayName`; `diagnosticCode` rows `package, parts, keyword, code`; refusal rows `package, slot, parts, refuses: "UNSLUGGABLE_NAME"`; including `Snap Shot`, `Snap_Shot`, `created_at`, `minLength`, a package named `core.data`, and a part `_`), is asserted row by row by a Rust test in `crates/extraction-frontend/tests/` against `identity.rs`; the same test runs `node scripts/extraction-frontend-harness.mjs identity-cases --table <file>` (which imports `src/compiler/frontend/typespec/identity.mjs` and prints what it mints or refuses per row) and compares its output row by row, failing naming `node` when it is absent, so the two implementations are checked by one table and not by two hand-written lists; a planted row that one implementation fails turns the test red naming the implementation; the alias row `Note`, `created_at` asserts identity `NoteCreated-at` and `displayName` `NoteCreated_at` on both sides; owner artifact ids pass through verbatim, while field, operation and parameter members pass through the member-name rule (TC-1252 and TC-1850). | Test (TC-1352, TC-1353, TC-1354) |
+| FR-095-AC-16 | Rust tests apply `PackageIdentity`, the shared minter, to every case in `crates/extraction-frontend/fixtures/identity-cases/identity-cases.json`. The table covers minted identities, alias identities and display names, diagnostic codes, and `UNSLUGGABLE_NAME` refusals. It includes `Snap Shot`, `Snap_Shot`, `created_at`, `minLength`, a package named `core.data`, and a part `_`. The alias row `Note`, `created_at` yields identity `NoteCreated-at` and `displayName` `NoteCreated_at`. Owner artifact ids pass through verbatim. Field, operation and parameter members use the member-name rule (TC-1252 and TC-1850). | Test (TC-1352, TC-1353, TC-1354) |
 | FR-095-AC-17 | An artifact with id `_`, and one whose id is non-ASCII letters only, each raise one blocking `UNSLUGGABLE_NAME` at the artifact's frontmatter and lower to no definition; an artifact with id `UUID` in a bundle using `UUID` raises blocking `DUPLICATE_TYPE_NAME` naming `UUID`. | Test (TC-1758) |
 | FR-095-AC-18 | The shared identity table carries a value-type constraint row (`Snapshot`, `minLength` → `ix://agent-ix/docs-service/constraint/Snapshot/minLength`) and the pair `A-b`/`min` and `A`/`b`/`min` as two distinct rows, beside the field-constraint row, and the Rust and Node minters each produce it. | Test (TC-1352, TC-1353) |
 | FR-095-AC-19 | In the emitted `business` document the states of `SM_001` are `ix://agent-ix/orders/SM_001/{draft,placed,shipped,cancelled}`, its transitions `.../SM_001/transition0`, `transition1` and `transition2` in row order with `from`, `to` and `trigger` naming the state and operation identities, the steps of `PR_001` are `.../PR_001/{placed,picked,shipped}` and the clause of `AR_001` is `.../AR_001/single_root`; every clause, state, transition and step identity is its declaring type's identity, `/` and one member name matching `^[A-Za-z][A-Za-z0-9_]*$`, and a state's or step's `name` and a clause's `clauseId` equal that member name. | Test (TC-1837) |

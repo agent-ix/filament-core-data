@@ -149,21 +149,6 @@ conformance-audit:
 	node conformance/tools/audit.mjs
 
 # -----------------------------------------------------------------------------
-# Promoted prototype compiler (issue #27)
-# -----------------------------------------------------------------------------
-# The narrow build interface lives in src/compiler/. It is repo-internal for
-# issue #27: package.json `exports` gains no `./compiler` entry and @typespec/*
-# stay devDependencies until issue #11 publishes.
-
-ENTRYPOINT ?= spikes/typespec-feasibility/main.tsp
-OUT ?= dist/semantic-ir.json
-GENERATOR ?=
-
-.PHONY: compiler-emit-ir
-compiler-emit-ir:
-	node src/compiler/cli.mjs emit-ir --entrypoint $(ENTRYPOINT) $(if $(GENERATOR),--generator $(GENERATOR),) --out $(OUT)
-
-# -----------------------------------------------------------------------------
 # TypeScript generation backend (issue #22)
 # -----------------------------------------------------------------------------
 # `generate` reads one IR document and writes a generated package to a
@@ -174,9 +159,7 @@ compiler-emit-ir:
 # changed-path gates failed at random against a file another suite was part way
 # through rewriting.
 #
-# Both call `node` directly: `package.json` gains no script, because NFR-025
-# asserts its `exports`, `main`, `module`, `types`, `files` and every dependency
-# block byte-unchanged.
+# Both use the native compiler's generation command.
 
 GENERATE_IR ?= test/fixtures/backends/typescript/input/semantic-ir.json
 GENERATE_TARGET ?= typescript
@@ -185,23 +168,24 @@ GENERATE_FIXTURE ?= test/fixtures/backends/typescript/expected
 
 .PHONY: generate-typescript
 generate-typescript:
-	node src/compiler/cli.mjs generate --ir $(GENERATE_IR) --target $(GENERATE_TARGET) --out-root $(GENERATE_OUT) --manifest $(GENERATE_OUT)/output-manifest.json
+	$(SEMANTIC_COMPILER) generate --ir "$(GENERATE_IR)" --target "$(GENERATE_TARGET)" --out-root "$(GENERATE_OUT)" --manifest "$(GENERATE_OUT)/output-manifest.json"
 
 .PHONY: generate-typescript-check
 generate-typescript-check:
-	@scratch=$(mktemp -d) ; manifests=$(mktemp -d) ; \
-	trap 'rm -rf "$scratch" "$manifests"' EXIT ; \
-	node src/compiler/cli.mjs generate --ir $(GENERATE_IR) --target $(GENERATE_TARGET) --out-root "$scratch" --manifest "$manifests/output-manifest.json" ; \
-	diff -ru $(GENERATE_FIXTURE) "$scratch"
+	@scratch=$$(mktemp -d) ; manifests=$$(mktemp -d) ; \
+	trap 'rm -rf "$$scratch" "$$manifests"' EXIT ; \
+	$(SEMANTIC_COMPILER) generate --ir "$(GENERATE_IR)" --target "$(GENERATE_TARGET)" --out-root "$$scratch" --manifest "$$manifests/output-manifest.json" && \
+	diff -ru "$(GENERATE_FIXTURE)" "$$scratch"
 
 # -----------------------------------------------------------------------------
 # Contract compiler (issue #19)
 # -----------------------------------------------------------------------------
-# The contract path: resolve a package graph, build and verify its lock, run the
-# selected frontend, validate, and write one versioned IR document. `emit-ir`
-# above stays the frozen issue #4 prototype route.
+# Resolve packages, run the Rust compiler's selected frontend, admit its IR and
+# write the selected outputs. The feasibility spike's prototype is separate.
 
-PACKAGE ?= test/fixtures/compiler/packages/assurance
+SEMANTIC_COMPILER ?= cargo run --quiet --locked -j 4 -p agent-ix-semantic-compiler --bin semantic-compiler --
+PACKAGE ?= test/fixtures/compiler/shared/typespec/records-and-scalars
+PACKAGE_PATHS ?=
 COMPILE_OUT ?= dist/compiler/semantic-ir.json
 IR ?= $(COMPILE_OUT)
 PROFILE ?= default
@@ -209,23 +193,21 @@ ENTRY ?= types/main.tsp
 
 .PHONY: compiler-compile
 compiler-compile:
-	node src/compiler/cli.mjs compile --package $(PACKAGE) --profile $(PROFILE) --entrypoint $(ENTRY) --out $(COMPILE_OUT)
+	$(SEMANTIC_COMPILER) compile --package "$(PACKAGE)" $(foreach root,$(PACKAGE_PATHS),--package-path "$(root)") $(if $(PROFILE),--profile "$(PROFILE)",) --entrypoint "$(ENTRY)" --out "$(COMPILE_OUT)"
 
 .PHONY: compiler-inspect
 compiler-inspect:
-	node src/compiler/cli.mjs inspect --ir $(IR) --package $(PACKAGE)
+	$(SEMANTIC_COMPILER) inspect --ir "$(IR)" --package "$(PACKAGE)"
 
 .PHONY: compiler-diff
 compiler-diff:
-	node src/compiler/cli.mjs diff --old $(OLD) --new $(NEW) --out $(DIFF_OUT)
+	$(SEMANTIC_COMPILER) diff --old "$(OLD)" --new "$(NEW)" --out "$(DIFF_OUT)"
 
 # -----------------------------------------------------------------------------
 # Rust/Serde semantic codegen backend (issue #21)
 # -----------------------------------------------------------------------------
-# The generator is JavaScript under `src/compiler/backends/rust-serde/`; the
-# reader, the conformance adapter and the two consumers are Rust under
-# `crates/`. These targets call `node` and `cargo` directly: `package.json` is a
-# prohibited path under NFR-023, so nothing here adds a script there.
+# The native compiler generates the corpus. The comparator independently
+# checks the generated crates, output manifests, determinism and formatting.
 #
 # CARGO_TARGET_DIR is set on every target rather than left to `.cargo/config.toml`,
 # because the environment variable takes precedence over the config key and the
@@ -244,18 +226,25 @@ compiler-diff:
 # NFR-023 prohibits.
 export CARGO_TARGET_DIR := $(CURDIR)/node_modules/.cache/rust-target
 RUST_OUT ?= $(CARGO_TARGET_DIR)/generated
+RUST_CORPUS_BASES := $(CURDIR)/conformance/bases
+RUST_CORPUS_GENERATOR := $(CARGO_TARGET_DIR)/debug/rust-serde-corpus
+RUST_COMPILER_BIN := $(CARGO_TARGET_DIR)/debug/semantic-compiler
 
 .PHONY: rust-toolchain-check
 rust-toolchain-check:
 	@command -v cargo >/dev/null || { echo "cargo is not on PATH: the Rust gates cannot run, and this is a failure rather than a skip"; exit 1; }
 	@command -v rustfmt >/dev/null || { echo "rustfmt is not on PATH: the FR-060 formatter gate cannot run, and this is a failure rather than a skip"; exit 1; }
 
+.PHONY: rust-corpus-tool
+rust-corpus-tool: rust-toolchain-check
+	cargo build --offline --locked -j 4 -p agent-ix-semantic-compiler --bin rust-serde-corpus
+
 .PHONY: rust-generate
-rust-generate: rust-toolchain-check
-	node src/compiler/backends/rust-serde/cli.mjs generate --out $(RUST_OUT)
+rust-generate: rust-corpus-tool
+	"$(RUST_CORPUS_GENERATOR)" --bases "$(RUST_CORPUS_BASES)" --out "$(RUST_OUT)"
 
 # The goldens under `test/fixtures/rust-serde/goldens/` are transcribed once, by
-# `cli.mjs generate --out` writing into them. `rust-check` never writes there:
+# `rust-goldens` writing into them. `rust-check` never writes there:
 # it regenerates into a scratch directory under CARGO_TARGET_DIR and compares,
 # so the check cannot pass by comparing a file to itself and cannot leave the
 # tree dirty (FR-060-CON-1).
@@ -271,21 +260,21 @@ RUST_GOLDEN_SCRATCH := $(CARGO_TARGET_DIR)/golden-write
 RUST_CHECK_SCRATCH := $(CARGO_TARGET_DIR)/golden-check
 
 .PHONY: rust-goldens
-rust-goldens:
+rust-goldens: rust-corpus-tool
 	rm -rf $(GOLDENS) $(RUST_GOLDEN_SCRATCH)
 	mkdir -p $(GOLDENS) $(RUST_GOLDEN_SCRATCH)
-	node src/compiler/backends/rust-serde/cli.mjs generate --out $(RUST_GOLDEN_SCRATCH)
+	"$(RUST_CORPUS_GENERATOR)" --bases "$(RUST_CORPUS_BASES)" --out "$(RUST_GOLDEN_SCRATCH)"
 	for crate in $(RUST_GOLDEN_SCRATCH)/*/; do cp -r "$${crate%/}" $(GOLDENS)/; done
 
 .PHONY: rust-check
-rust-check: rust-toolchain-check
-	node src/compiler/backends/rust-serde/cli.mjs check
+rust-check: rust-corpus-tool
+	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test diagnostic_registers -- --test-threads=4
 	rm -rf $(RUST_CHECK_SCRATCH)
 	mkdir -p $(RUST_CHECK_SCRATCH)
-	node src/compiler/backends/rust-serde/cli.mjs generate --out $(RUST_CHECK_SCRATCH)
-	for crate in $(GOLDENS)/*/; do diff -ru "$$crate" "$(RUST_CHECK_SCRATCH)/$$(basename $$crate)"; done
+	"$(RUST_CORPUS_GENERATOR)" --bases "$(RUST_CORPUS_BASES)" --out "$(RUST_CHECK_SCRATCH)"
+	diff -ru -x '*.output-manifest.json' "$(GOLDENS)" "$(RUST_CHECK_SCRATCH)"
 	node scripts/build-rust-backend-goldens.mjs --manifests $(RUST_CHECK_SCRATCH)
-	node scripts/build-rust-backend-goldens.mjs --determinism
+	node scripts/build-rust-backend-goldens.mjs --determinism "$(RUST_CORPUS_GENERATOR)"
 	node scripts/build-rust-backend-goldens.mjs --rustfmt
 
 .PHONY: rust-docs
@@ -322,31 +311,20 @@ rust-conformance: rust-toolchain-check
 
 .PHONY: rust-install-from-artifact
 rust-install-from-artifact: rust-toolchain-check
-	node scripts/rust-backend-harness.mjs install-from-artifact
+	cargo build --offline --locked -j 4 -p agent-ix-semantic-compiler --bin semantic-compiler
+	node scripts/check-rust-artifact.mjs "$(RUST_COMPILER_BIN)"
 
 # rustdoc-only lints (issue PLAT-856): `missing_docs` fires under plain
 # `cargo check`/clippy and is already covered by `rust-clippy`, but
 # `rustdoc::broken_intra_doc_links` only fires when rustdoc itself runs, which
 # no other target does. Not to be confused with `rust-docs`/`rust-docs-check`
 # above: those run `scripts/build-rust-backend-docs.mjs` against the
-# *generated* Rust backend under `src/compiler/backends/rust-serde/`, not
-# rustdoc, and not this workspace's own crates.
+# backend mapping and diagnostic registries rather than workspace Rustdoc.
 .PHONY: rust-doc-lint
 rust-doc-lint: rust-toolchain-check
 	RUSTDOCFLAGS="-D warnings" cargo doc --offline --workspace --locked --no-deps
 
-.PHONY: rust-mutate
-rust-mutate: rust-toolchain-check
-	node scripts/rust-backend-harness.mjs mutate
-
-.PHONY: rust-fuzz
-rust-fuzz: rust-toolchain-check
-	node scripts/rust-backend-harness.mjs fuzz
-
-# The consolidated Rust gates `make test` runs. They are the edit-loop set: the
-# long property, fuzz and mutation runs are `rust-deep`, which is scheduled
-# separately (FR-060-AC-15).
-#
+# The consolidated Rust gates `make test-rust` runs.
 # `rust-toolchain-check` is a prerequisite of every one of them, so a machine
 # with no Rust toolchain fails here naming what it could not run. That is the
 # intended reading: an absent toolchain is a red suite, never a green one.
@@ -365,8 +343,8 @@ test-rust: python-test-env-check
 	$(MAKE) rust extraction-frontend-test spec-to-targets
 
 .PHONY: rust-deep
-rust-deep: rust-mutate rust-fuzz
-	node scripts/rust-backend-harness.mjs properties --deep
+rust-deep: rust-toolchain-check
+	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test rust_backend_deep -- --include-ignored --test-threads=4 --nocapture
 
 # The semantic kernel (issue #11). `semantic-kernel` writes every generated
 # artifact; `semantic-kernel-check` writes nothing and fails if any would
@@ -488,6 +466,7 @@ EXTRACTION_GOLDEN_STAGING := $(CARGO_TARGET_DIR)/extraction-frontend-goldens
 EXTRACTION_CHECK_SCRATCH := $(CARGO_TARGET_DIR)/extraction-frontend-check
 EXTRACTION_RUN := cargo run --locked -p $(EXTRACTION_CRATE) --features cli --bin extraction-frontend --
 MODULES ?= $(EXTRACTION_FIXTURES)/modules/fixture-domain $(EXTRACTION_FIXTURES)/modules/fixture-edges
+OUT ?= dist/semantic-ir.json
 
 .PHONY: extraction-frontend-lift
 extraction-frontend-lift: rust-toolchain-check
@@ -543,9 +522,9 @@ endif
 spec-to-targets: rust-toolchain-check
 	rm -rf $(SPEC_PIPELINE_STAGING)
 	mkdir -p $(SPEC_PIPELINE_STAGING)/business $(SPEC_PIPELINE_STAGING)/architecture
-	$(EXTRACTION_RUN) lift --bundle $(SPEC_PIPELINE_BUNDLE) $(foreach module,$(MODULES),--module $(module)) --out $(SPEC_PIPELINE_STAGING)/business/semantic-ir.json
+	$(SEMANTIC_COMPILER) compile --dialect spec-bundle --package "$(SPEC_PIPELINE_BUNDLE)" $(foreach module,$(MODULES),--module "$(module)") --out "$(SPEC_PIPELINE_STAGING)/business/semantic-ir.json"
 	node scripts/spec-to-targets.mjs $(SPEC_PIPELINE_STAGING)/business/semantic-ir.json $(SPEC_PIPELINE_STAGING)/business --compile
-	$(EXTRACTION_RUN) lift --bundle $(EXTRACTION_FIXTURES)/architecture $(foreach module,$(ARCHITECTURE_MODULES),--module $(module)) --out $(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json
+	$(SEMANTIC_COMPILER) compile --dialect spec-bundle --package "$(EXTRACTION_FIXTURES)/architecture" $(foreach module,$(ARCHITECTURE_MODULES),--module "$(module)") --out "$(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json"
 	node scripts/spec-to-targets.mjs $(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json $(SPEC_PIPELINE_STAGING)/architecture --compile
 
 .PHONY: extraction-frontend-deny

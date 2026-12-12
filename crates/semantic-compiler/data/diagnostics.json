@@ -1,0 +1,533 @@
+{
+	"entries": [
+		{
+			"code": "agent-ix.compiler.AMBIGUOUS_NUMERIC",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.AMBIGUOUS_PROFILE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED",
+			"severity": "info",
+			"blocking": false,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.DECIMAL_PRECISION_EXCEEDS_BASE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.DEFAULT_KIND_WITHOUT_VALUE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.DIAGNOSTIC_LIMIT_REACHED",
+			"severity": "warning",
+			"blocking": false,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.DUPLICATE_DECORATOR",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.DUPLICATE_EXPORT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.EDGE_CATEGORY_MISMATCH",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.FRONTEND_CONTRACT_VIOLATION",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.FRONTEND_NOT_IMPLEMENTED",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.IMPORT_CAPABILITY_MISSING",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.IMPORT_EXPORT_MISSING",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.IMPORT_EXPORT_PRIVATE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.IMPORT_NOT_FOUND",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.IMPORT_VERSION_CONFLICT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.IMPORT_VERSION_UNSATISFIED",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.INVALID_DECORATOR_ARGUMENT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.INVALID_IR",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.INVALID_MANIFEST",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.INVALID_MAPPING",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.INVALID_PROFILE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.INVALID_REQUEST",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.KERNEL_INVENTORY_MISMATCH",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.LIMIT_MAX_COLLECTION_ITEMS",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.LIMIT_MAX_DEPTH",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.LIMIT_MAX_INPUT_BYTES",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.LIMIT_MAX_NODES",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.PACKAGE_CYCLE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.PATH_ESCAPE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.SOURCE_OUTSIDE_PACKAGE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.TYPESPEC_COMPILE_ERROR",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNDECLARED_LOSS",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNKNOWN_CONTRACT_VERSION",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNKNOWN_EDGE_VERB",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNKNOWN_MAPPING",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNKNOWN_PROFILE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNKNOWN_TARGET",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSLUGGABLE_NAME",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_DECLARATION",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_IR_VERSION",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_LOSS",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_SCALAR_BASE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_SCHEMA_KEYWORD",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_SCHEMA_SHAPE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNSUPPORTED_VERSION_CONSTRAINT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.compiler.UNTRUSTED_MODULE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
+			"code": "agent-ix.semantic-ir.CLAUSE_LANGUAGE_UNCHECKED",
+			"severity": "info",
+			"blocking": false,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.COMPOSITE_CYCLE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.DANGLING_CLAUSE_REF",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.DUPLICATE_PARAM",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_DOCUMENT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_MULTIPLICITY",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_OPERAND",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_OPTION_INNER",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_OPTION_PRESENCE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_PATTERN",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_QUANTITY_MEMBER",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_RELATIONSHIP_SOURCE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_UNIT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_UNIT_GRAPH",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.MISSING_MULTIPLICITY",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.MISSING_SOURCE_SPAN",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNKNOWN_CLAUSE_LANGUAGE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNKNOWN_CONSTRAINT_KEYWORD",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNKNOWN_EDGE_CATEGORY",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNRESOLVED_DIMENSION_REF",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNRESOLVED_OPTION_INNER",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNRESOLVED_UNIT_REF",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/semantic-ir"
+		},
+		{
+			"code": "agent-ix.sysml-target.DECLARED_LOSS",
+			"severity": "warning",
+			"blocking": false,
+			"owner": "ix://agent-ix/filament-core-data/sysml-target"
+		},
+		{
+			"code": "agent-ix.sysml-target.UNSUPPORTED_CONSTRUCT",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/sysml-target"
+		}
+	],
+	"limits": {
+		"maxInputBytes": 16777216,
+		"maxDepth": 128,
+		"maxNodes": 100000,
+		"maxCollectionItems": 10000,
+		"maxDiagnostics": 1000
+	}
+}

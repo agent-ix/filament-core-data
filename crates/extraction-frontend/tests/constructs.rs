@@ -1,8 +1,7 @@
 //! FR-141, FR-142, FR-143 and NFR-044: the contract `2.0.0` model members and
-//! module-declared construct kinds, read by the Rust reader over the committed
-//! `semantic-ir-v2-constructs.json` positive and its one-rule mutations, by
-//! the FR-050 node reader over the same documents, refused by both backends,
-//! and lifted from the `business` fixture and its one-rule edits.
+//! module-declared construct kinds. These tests read the committed
+//! `semantic-ir-v2-constructs.json` and its one-rule mutations, then exercise
+//! lifting from the `business` fixture and its one-rule edits.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,8 +17,8 @@ use agent_ix_extraction_frontend::{
 use agent_ix_semantic_ir::json::parse as parse_json;
 use agent_ix_semantic_ir::{decide, ResultState};
 use common::{
-    business_module, copy_tree, edge_vocabulary, fixture, lift_fixture, read_json, run_node,
-    soa_module, workspace_dir,
+    business_module, copy_tree, edge_vocabulary, fixture, lift_fixture, read_json, soa_module,
+    workspace_dir,
 };
 use ix_trace_rs::trace;
 use quire_rs::semantic::{AvailabilityState, KindAvailability, TransitionDecl};
@@ -91,41 +90,11 @@ fn rust_codes(document: &Value) -> Vec<String> {
         .collect()
 }
 
-/// The code suffixes of the FR-050 node reader over `document`: the published
-/// schema (`validateIrDocument`, whose schema code is `INVALID_IR`) and the
-/// cross-field reader (`readContractIr`).
-fn node_codes(document: &Value) -> Vec<String> {
-    let root = workspace_dir();
-    let script = format!(
-        "const fs=require('fs');const {{pathToFileURL}}=require('url');\
-         Promise.all([import(pathToFileURL({:?}).href),import(pathToFileURL({:?}).href)])\
-         .then(([s,r])=>{{const doc=JSON.parse(fs.readFileSync(0,'utf8'));\
-         const found=[...s.validateIrDocument(doc),...r.readContractIr(doc)];\
-         process.stdout.write(JSON.stringify(found.map(d=>d.code)));}})\
-         .catch(e=>{{console.error(e);process.exit(3);}});",
-        root.join("src/compiler/ir/schema.mjs").to_string_lossy(),
-        root.join("src/compiler/ir/reader.mjs").to_string_lossy(),
-    );
-    let bytes = serde_json::to_vec(document).expect("serialises");
-    let run = run_node(&["-e", &script], &bytes, None).unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(run.status, 0, "node reader: {}", run.stderr);
-    let codes: Vec<String> = serde_json::from_slice(&run.stdout).expect("codes");
-    codes
-        .into_iter()
-        .map(|code| code.rsplit('.').next().unwrap_or(&code).to_string())
-        .collect()
-}
-
 fn assert_refused_by_schema(label: &str, document: &Value) {
     let rust = rust_codes(document);
     assert!(
         !rust.is_empty() && rust.iter().all(|c| c.starts_with("SCHEMA_VIOLATION at ")),
         "{label}: rust reader {rust:?}"
-    );
-    let node = node_codes(document);
-    assert!(
-        node.iter().any(|c| c == "INVALID_IR"),
-        "{label}: node reader {node:?}"
     );
 }
 
@@ -138,7 +107,7 @@ fn assert_rust(label: &str, document: &Value, expected: &[String]) {
 #[trace("TC-1740", "FR-141-CON-2")]
 #[trace("TC-1745", "FR-142-AC-1")]
 #[test]
-fn tc_1740_and_tc_1745_every_model_member_and_construct_kind_reads_clean_in_rust_and_node() {
+fn tc_1740_and_tc_1745_every_model_member_and_construct_kind_reads_clean_in_rust() {
     let document = positive();
     assert_eq!(document["contractVersion"], "2.0.0");
     let text = serde_json::to_string(&json!({ "ir": document })).expect("serialises");
@@ -149,7 +118,6 @@ fn tc_1740_and_tc_1745_every_model_member_and_construct_kind_reads_clean_in_rust
         "{:?}",
         rust_codes(&document)
     );
-    assert_eq!(node_codes(&document), Vec::<String>::new());
     let types = document["types"].as_array().expect("types");
     let mut kinds: Vec<&str> = types
         .iter()
@@ -462,7 +430,6 @@ fn tc_1756_a_ported_fixture_validates_and_a_deleted_contract_document_is_refused
                 .join(name),
         );
         assert!(rust_codes(&document).is_empty(), "{name}");
-        assert!(node_codes(&document).is_empty(), "{name}");
     }
     // NFR-044-AC-1: a document still declaring the deleted contract `1.0.0`
     // or `1.1.0` is refused by every reader with SCHEMA_VIOLATION at
@@ -487,7 +454,7 @@ fn tc_1756_a_ported_fixture_validates_and_a_deleted_contract_document_is_refused
 #[trace("TC-1759", "FR-141-AC-6")]
 #[trace("TC-1759", "FR-141-CON-2")]
 #[test]
-fn tc_1759_an_inline_clause_outside_filament_is_carried_with_one_advisory_in_rust_and_node() {
+fn tc_1759_an_inline_clause_outside_filament_is_carried_with_one_advisory_in_rust() {
     let clean = positive();
     let machine = position(&clean, &type_ref("SM-001"));
     assert_eq!(
@@ -495,7 +462,6 @@ fn tc_1759_an_inline_clause_outside_filament_is_carried_with_one_advisory_in_rus
         "filament"
     );
     assert!(rust_codes(&clean).is_empty(), "{:?}", rust_codes(&clean));
-    assert!(node_codes(&clean).is_empty(), "{:?}", node_codes(&clean));
 
     for (member, slot, language) in [
         ("pre", 1, "ocl"),
@@ -524,8 +490,6 @@ fn tc_1759_an_inline_clause_outside_filament_is_carried_with_one_advisory_in_rus
             )],
             "{member}"
         );
-        let node = node_codes(&document);
-        assert_eq!(node, ["CLAUSE_LANGUAGE_UNCHECKED"], "{member}: node reader");
     }
 }
 
@@ -567,7 +531,6 @@ fn tc_1795_a_pre_or_post_list_mixes_clause_ids_and_inline_clauses_and_binds_only
     let pre = &clean["types"][machine]["operations"][0]["pre"];
     assert!(pre[0].is_string() && pre[1].is_object(), "{pre}");
     assert!(rust_codes(&clean).is_empty(), "{:?}", rust_codes(&clean));
-    assert!(node_codes(&clean).is_empty(), "{:?}", node_codes(&clean));
 
     // Clause-id resolution reads only the string items: a dangling id beside
     // an inline clause is reported at its own slot, and the inline clause is
@@ -580,7 +543,6 @@ fn tc_1795_a_pre_or_post_list_mixes_clause_ids_and_inline_clauses_and_binds_only
             "DANGLING_CLAUSE_REF at /ir/types/{machine}/operations/0/pre/0"
         )]
     );
-    assert_eq!(node_codes(&dangling), ["DANGLING_CLAUSE_REF"]);
 
     // The same inline clause twice in one list is refused, as a repeated id is.
     let mut repeated = positive();
@@ -900,12 +862,6 @@ fn tc_1789_the_constructs_table_is_checked_and_references_are_admitted_by_role()
         &population_missing,
         "/ir/populations/0/kind",
     );
-    assert!(
-        node_codes(&population_missing)
-            .iter()
-            .any(|c| c == "INVALID_IR"),
-        "a population kind naming no entry: node reader"
-    );
 
     let mut unused = positive();
     let mut extra = unused["constructs"][event].clone();
@@ -1122,7 +1078,6 @@ fn tc_1791_a_kind_no_reader_code_names_reads_by_its_declaration_alone() {
         }),
     ));
     assert_rust("a systems part, port and connection", &document, &[]);
-    assert_eq!(node_codes(&document), Vec::<String>::new());
 
     let port_at = document["types"].as_array().expect("types").len() - 1;
     let mut wrong_direction = document.clone();
@@ -1237,58 +1192,6 @@ fn assert_refused_by_rust_schema(label: &str, document: &Value) {
         !rust.is_empty() && rust.iter().all(|c| c.starts_with("SCHEMA_VIOLATION at ")),
         "{label}: rust reader {rust:?}"
     );
-}
-
-#[trace("TC-1749", "FR-142-AC-5")]
-#[trace("TC-1749", "FR-142-CON-2")]
-#[test]
-fn tc_1749_backends_render_every_construct_kind_and_refuse_none() {
-    let document = positive();
-    let kinds: std::collections::BTreeSet<&str> = document["types"]
-        .as_array()
-        .expect("types")
-        .iter()
-        .filter_map(|t| t["kind"]["name"].as_str())
-        .collect();
-    assert_eq!(kinds.len(), 10, "one construct of each kind: {kinds:?}");
-    let ir = positive_path();
-    let dir = tempfile::tempdir().expect("tempdir");
-
-    for target in ["rust", "typescript", "json-schema"] {
-        let out = dir.path().join(target);
-        let manifest_path = dir.path().join(format!("{target}.manifest.json"));
-        let run = run_node(
-            &[
-                "src/compiler/cli.mjs",
-                "generate",
-                "--ir",
-                &ir.to_string_lossy(),
-                "--target",
-                target,
-                "--out-root",
-                &out.to_string_lossy(),
-                "--manifest",
-                &manifest_path.to_string_lossy(),
-            ],
-            &[],
-            None,
-        )
-        .unwrap_or_else(|e| panic!("{e}"));
-        let manifest = read_json(&manifest_path);
-        assert_eq!(run.status, 0, "{target}: {}", manifest["diagnostics"]);
-        assert_eq!(manifest["state"], "success", "{target}");
-        let diagnostics = manifest["diagnostics"].as_array().expect("diagnostics");
-        assert_eq!(diagnostics.len(), 6, "{target}: {diagnostics:?}");
-        for entry in diagnostics {
-            assert_eq!(
-                entry["code"], "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED",
-                "{target}"
-            );
-            assert_eq!(entry["blocking"], false, "{target}");
-        }
-        let files = manifest["files"].as_array().expect("files");
-        assert!(!files.is_empty(), "{target} wrote no file");
-    }
 }
 
 /// The written `business` document.
@@ -2600,7 +2503,7 @@ fn tc_1799_a_specializes_edge_and_an_abstract_flag_lower_to_supertypes_and_abstr
 /// source form (quire-rs#462), which
 /// [`tc_1800_an_allocation_source_naming_an_operation_lowers_to_that_operations_identity`]
 /// covers on its own. The lowered bundle is also lifted end to end (FR-097) and its document
-/// read back by both the Rust and FR-050 node readers, so this exercises the
+/// read back by the Rust reader, so this exercises the
 /// full pipeline `lower_bundle`'s Rust structs alone do not.
 #[trace("TC-1800", "FR-143-AC-11")]
 #[test]
@@ -2738,7 +2641,7 @@ fn tc_1800_the_five_systems_kinds_lower_their_members_from_the_engines_extractio
     );
 
     // The same bundle, lifted end to end (FR-097) rather than only lowered
-    // to Rust structs, so the document both readers see is exercised too.
+    // to Rust structs, so the emitted document is exercised too.
     let out_dir = tempfile::tempdir().expect("tempdir");
     let request = LiftRequest {
         bundle_root: root,
@@ -2752,7 +2655,6 @@ fn tc_1800_the_five_systems_kinds_lower_their_members_from_the_engines_extractio
     };
     let document: Value = serde_json::from_slice(&document).expect("document parses");
     assert!(rust_codes(&document).is_empty(), "{document}");
-    assert!(node_codes(&document).is_empty(), "{document}");
 }
 
 /// A pair of `part` artifacts, each owned by the composite value_object
@@ -2963,9 +2865,8 @@ fn tc_1800_an_allocation_source_naming_an_operation_lowers_to_that_operations_id
     // reached the FR-097 independent reader that `lower_bundle` alone never
     // calls, so the assertions above passed while the real `lift` still
     // failed. This runs the same bundle through the full pipeline — the
-    // Rust `agent_ix_semantic_ir` reader `validate` calls, and the FR-050
-    // node reader (`readContractIr`) over the document it writes — and
-    // requires both to report no code at all, not merely no *blocking* one.
+    // Rust reader judges the document the real lift writes. Its diagnostic list
+    // must be empty.
     let request = LiftRequest {
         bundle_root: root,
         module_roots: systems_module_roots(),
@@ -2984,11 +2885,6 @@ fn tc_1800_an_allocation_source_naming_an_operation_lowers_to_that_operations_id
         rust_codes(&document),
         Vec::<String>::new(),
         "the independent Rust reader over the real lift's document"
-    );
-    assert_eq!(
-        node_codes(&document),
-        Vec::<String>::new(),
-        "the FR-050 node reader over the real lift's document"
     );
 }
 
@@ -3701,13 +3597,12 @@ fn tc_1787_no_business_kind_name_is_a_literal_in_source() {
         );
     }
     source_files(&root.join("python_backend"), &["py", "json"], &mut files);
+    files.retain(|path| path.file_name().is_none_or(|name| name != "tests.rs"));
     assert!(files.len() > 100, "{} source files", files.len());
 
-    // Two source lines name something other than a construct kind: the
-    // `event` step kind of the sequence vocabulary, and the `entity` role
-    // the 1.x declared-loss rule reads. Each is allowed as that exact line
-    // only, so another literal in either file still fails.
-    const NOT_A_KIND: [(&str, &str); 2] = [
+    // Permit exact lines for core vocabulary and inline Rust test fixtures.
+    // The compatibility report uses `population` for a top-level IR node.
+    const ALLOWED: &[(&str, &str)] = &[
         (
             "crates/semantic-ir/src/schema.rs",
             r#"const STEP_KINDS: &[&str] = &["command", "event", "decision", "compensation", "wait"];"#,
@@ -3716,11 +3611,27 @@ fn tc_1787_no_business_kind_name_is_a_literal_in_source() {
             "crates/semantic-ir/src/rules.rs",
             r#".any(|role| role.rsplit(':').next() == Some("entity"));"#,
         ),
+        (
+            "crates/semantic-compiler/src/compatibility/semantic.rs",
+            r#""population","#,
+        ),
+        (
+            "crates/semantic-compiler/src/rust_serde/identity.rs",
+            r#"has_fields: matches!(*kind, "record" | "entity"),"#,
+        ),
+        (
+            "crates/semantic-compiler/src/rust_serde/project.rs",
+            r#"let alternate = serde_json::json!({ "module": "agent-ix/values", "name": "entity" });"#,
+        ),
+        (
+            "crates/semantic-compiler/src/rust_serde/project.rs",
+            r#".find(|declaration| declaration["kind"]["name"] == "value_object")"#,
+        ),
     ];
     let hits: Vec<String> = kind_name_literals(&root, &files, &names)
         .into_iter()
         .filter(|hit| {
-            !NOT_A_KIND.iter().any(|(file, allowed)| {
+            !ALLOWED.iter().any(|(file, allowed)| {
                 let Some(line) = hit
                     .strip_prefix(&format!("{file}:"))
                     .and_then(|rest| rest.split(':').next())

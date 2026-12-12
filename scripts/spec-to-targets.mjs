@@ -47,6 +47,22 @@ const TARGETS = [
 ];
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
+const compiler = process.env.SEMANTIC_COMPILER_BIN;
+const compilerArgs = compiler
+	? []
+	: [
+			"run",
+			"--quiet",
+			"--offline",
+			"--locked",
+			"-j",
+			"4",
+			"-p",
+			"agent-ix-semantic-compiler",
+			"--bin",
+			"semantic-compiler",
+			"--",
+		];
 
 const [irPath, stagingRoot, compileFlag] = process.argv.slice(2);
 if (!irPath || !stagingRoot) {
@@ -262,18 +278,18 @@ for (const target of TARGETS) {
 		assertLiftBytes();
 		manifest = JSON.parse(
 			execFileSync(
-				process.execPath,
+				compiler ?? "cargo",
 				[
-					"src/compiler/cli.mjs",
+					...compilerArgs,
 					"generate",
 					"--ir",
-					irPath,
+					resolve(irPath),
 					"--target",
 					target,
 					"--out-root",
 					outRoot,
 				],
-				{ encoding: "utf8" },
+				{ cwd: REPO_ROOT, encoding: "utf8" },
 			),
 		);
 		assertLiftBytes();

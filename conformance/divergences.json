@@ -2,30 +2,6 @@
 	"$comment": "Divergences between a registered adapter and the oracle that the run suppresses. An entry names who adjudicates it and which side is wrong; an entry the run does not reproduce fails the run, so a fixed defect cannot stay suppressed. A disagreement with the published contract, or with a merged artifact that is not a registered adapter, belongs in conformance/contract-gaps.json instead.",
 	"divergences": [
 		{
-			"id": "DIV-001",
-			"case": "ALIAS-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "`readContractIr` resolves a *field's* `typeRef` (`src/compiler/ir/reader.mjs:166`), a constraint's `appliesTo`, and an operation's return type, and nothing else. It has no rule for an alias definition's `target`, so the unresolvable identity in this case passes unremarked — measured with `importedExports` supplied as an empty set as well as `\"unknown\"`, the reading is the same, so the suppression rule for cross-package edges is not what hides it. ADR-0009 has since ruled that a target — a relationship's or a `reference`-kind definition's — resolves to a document type, a lock export, or an export named by a declared manifest import, and that a target resolving to none of the three is refused. That ruling makes this rule normative and the reader's silence a defect.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-002",
-			"case": "ALIAS-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. An identity that resolves to no definition is accepted.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-003",
 			"case": "ALIAS-004",
 			"adapter": "compiler-frontend",
@@ -47,18 +23,6 @@
 			"severity": "low",
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `unknown`; `diffSemanticContract` returns `breaking` with the rationale \"a clause changed\" for `size >= 0` becoming `size > -1`. The contract states \"The IR never parses clause text\", so no reader can decide whether the two clauses mean the same thing — which is what `unknown` is for, and why the vocabulary ranks `unknown` above `conditional`: an unclassifiable change must prevent a compatible promotion without asserting a verdict nobody measured. The compiler asserts `breaking` instead, which is safe for the gate and wrong about the evidence.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-005",
-			"case": "CLAUSE-006",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`; `readContractIr` refuses the same document as `agent-ix.semantic-ir.UNKNOWN_CLAUSE_LANGUAGE`. Both readings refuse it and `resultState` agrees, so the divergence is over the code name alone. The cause is the one registered for DEF-002: the reader never validates against `schema/semantic/v1/semantic-ir.schema.json`, and a cross-field rule happens to catch this document on its way past. Repairing the missing validation step is what settles the name, so this row is carried with that one rather than adjudicated separately.",
 			"reviewBy": "2026-12-31"
 		},
 		{
@@ -98,66 +62,6 @@
 			"reviewBy": "2026-12-31"
 		},
 		{
-			"id": "DIV-009",
-			"case": "CONS-005",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`; `readContractIr` refuses the same document as `agent-ix.semantic-ir.UNKNOWN_CONSTRAINT_KEYWORD`. Both readings refuse it and `resultState` agrees, so the divergence is over the code name alone. The cause is the one registered for DEF-002: the reader never validates against `schema/semantic/v1/semantic-ir.schema.json`, and a cross-field rule happens to catch this document on its way past. Repairing the missing validation step is what settles the name, so this row is carried with that one rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-010",
-			"case": "DEF-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`, a value the published v1 schema rejects. `readContractIr` (`src/compiler/ir/reader.mjs`) raises nothing for this document: it applies cross-field rules only and never validates against `schema/semantic/v1/semantic-ir.schema.json`. The compiler does carry such a validator — `validateIrDocument` in `src/compiler/ir/schema.mjs`, raising `agent-ix.compiler.INVALID_IR` — but no reader path calls it: `inspectIr` (`src/compiler/inspect.mjs:30`) calls `readContractIr` alone, so the shipped `inspect` command accepts a schema-invalid document. The defect is the missing wiring, not a missing rule, and `src/compiler/schema-validate.mjs` states the opposite of what the reader does: \"The compiler validates every document it reads *and every document it emits* against the schema the repository publishes\". The adapter measures the path `inspect` exposes and does not add a validation step the shipped command does not take.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-011",
-			"case": "DEF-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-012",
-			"case": "ENUM-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`, a value the published v1 schema rejects. `readContractIr` (`src/compiler/ir/reader.mjs`) raises nothing for this document: it applies cross-field rules only and never validates against `schema/semantic/v1/semantic-ir.schema.json`. The compiler does carry such a validator — `validateIrDocument` in `src/compiler/ir/schema.mjs`, raising `agent-ix.compiler.INVALID_IR` — but no reader path calls it: `inspectIr` (`src/compiler/inspect.mjs:30`) calls `readContractIr` alone, so the shipped `inspect` command accepts a schema-invalid document. The defect is the missing wiring, not a missing rule, and `src/compiler/schema-validate.mjs` states the opposite of what the reader does: \"The compiler validates every document it reads *and every document it emits* against the schema the repository publishes\". The adapter measures the path `inspect` exposes and does not add a validation step the shipped command does not take.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-013",
-			"case": "ENUM-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-014",
 			"case": "ENUM-004",
 			"adapter": "compiler-frontend",
@@ -167,18 +71,6 @@
 			"severity": "high",
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `conditional`; `diffSemanticContract` returns `additive`. The contract states that \"Optional additions are additive only when every target and known consumer preserves, ignores, or surfaces them as declared\", and this case declares no consumer policy at all — so no known consumer preserves the addition and the promotion is conditional. `additionDisposition` (`src/compiler/compat/diff.mjs:104`) reads an absent policy list as permission and returns `additive`, which is a relaxation the contract does not license. The observed change is the addition of the enum variant `void`.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-015",
-			"case": "ENV-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "fcd#179 (F2): `readContractIr` (`src/compiler/ir/reader.mjs`) now refuses a non-2.0.0 `contractVersion` directly, raising `agent-ix.compiler.UNKNOWN_CONTRACT_VERSION` before any cross-field rule runs. That closed the missing-wiring defect this entry originally tracked (the reader raising nothing and the shipped `inspect` command accepting a schema-invalid document), so the case now correctly refuses. The residual divergence is narrower: the corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION` at `/ir/contractVersion`, a code the published v1 schema itself would raise, and the reader instead raises the more specific `agent-ix.compiler.UNKNOWN_CONTRACT_VERSION`. Both correctly block; only the diagnostic code differs.",
 			"reviewBy": "2026-12-31"
 		},
 		{
@@ -215,30 +107,6 @@
 			"severity": "high",
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `breaking`; `diffSemanticContract` returns `patch` with the rationale \"the two contracts have equal fingerprints\". The fingerprints are not equal — the same report carries `oldFingerprint` and `newFingerprint`, and they differ. The rationale is emitted by the empty-`changes` fallback (`src/compiler/compat/diff.mjs:440`), which fires whenever no rule matched and states fingerprint equality without checking it. The change here is a required extension added at `/extensions`, and the type-graph walk has no rule for it: it compares `kind`, `scalar`, `unknownPolicy`, `roles`, fields, variants, constraints and nodes, and never a definition's `target`, `items` or `values`, nor the document's `extensions`. Two defects compound: a missing rule, and a fallback that reports the absence of rules as evidence of equality. The oracle classifies all three breaking (`conformance/oracle/oracle.mjs:1172`, `:1444`).",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-022",
-			"case": "IDENT-005",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_OCCURRENCE_DEFINITION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "`readContractIr` resolves a *field's* `typeRef` (`src/compiler/ir/reader.mjs:166`), a constraint's `appliesTo`, and an operation's return type, and nothing else. It has no rule for an occurrence's definition, so the unresolvable identity in this case passes unremarked — measured with `importedExports` supplied as an empty set as well as `\"unknown\"`, the reading is the same, so the suppression rule for cross-package edges is not what hides it. ADR-0009 has since ruled that a target — a relationship's or a `reference`-kind definition's — resolves to a document type, a lock export, or an export named by a declared manifest import, and that a target resolving to none of the three is refused. That ruling makes this rule normative and the reader's silence a defect.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-023",
-			"case": "IDENT-005",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. An identity that resolves to no definition is accepted.",
 			"reviewBy": "2026-12-31"
 		},
 		{
@@ -338,102 +206,6 @@
 			"reviewBy": "2026-12-31"
 		},
 		{
-			"id": "DIV-034",
-			"case": "PRES-009",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The reader checks a duplicate *identity* (`agent-ix.semantic-ir.DUPLICATE_IDENTITY`) and a duplicate operation parameter (`DUPLICATE_PARAM`), but never two fields of one record sharing a `name`. The corpus expects `agent-ix.semantic-ir.DUPLICATE_FIELD_NAME` and `readContractIr` raises nothing.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-035",
-			"case": "PRES-009",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. Nothing refuses the document.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-036",
-			"case": "PROV-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`, a value the published v1 schema rejects. `readContractIr` (`src/compiler/ir/reader.mjs`) raises nothing for this document: it applies cross-field rules only and never validates against `schema/semantic/v1/semantic-ir.schema.json`. The compiler does carry such a validator — `validateIrDocument` in `src/compiler/ir/schema.mjs`, raising `agent-ix.compiler.INVALID_IR` — but no reader path calls it: `inspectIr` (`src/compiler/inspect.mjs:30`) calls `readContractIr` alone, so the shipped `inspect` command accepts a schema-invalid document. The defect is the missing wiring, not a missing rule, and `src/compiler/schema-validate.mjs` states the opposite of what the reader does: \"The compiler validates every document it reads *and every document it emits* against the schema the repository publishes\". The adapter measures the path `inspect` exposes and does not add a validation step the shipped command does not take.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-037",
-			"case": "PROV-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-038",
-			"case": "REC-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The reader detects a composite relationship cycle (`agent-ix.semantic-ir.COMPOSITE_CYCLE`) but follows no alias chain, so an alias that resolves to itself is accepted. The corpus expects `agent-ix.semantic-ir.ALIAS_CYCLE` and `readContractIr` raises nothing.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-039",
-			"case": "REC-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. Nothing refuses the document.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-040",
-			"case": "REC-003",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The reader detects a composite relationship cycle (`agent-ix.semantic-ir.COMPOSITE_CYCLE`) but follows no alias chain, so a multi-step alias cycle is accepted. The case expects two occurrences; the register key covers the code, so this one row carries both. The corpus expects `agent-ix.semantic-ir.ALIAS_CYCLE` and `readContractIr` raises nothing.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-041",
-			"case": "REC-003",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. Nothing refuses the document.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-042",
 			"case": "REC-004",
 			"adapter": "compiler-frontend",
@@ -470,30 +242,6 @@
 			"reviewBy": "2026-12-31"
 		},
 		{
-			"id": "DIV-045",
-			"case": "REF-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "`readContractIr` resolves a *field's* `typeRef` (`src/compiler/ir/reader.mjs:166`), a constraint's `appliesTo`, and an operation's return type, and nothing else. It has no rule for a `reference`-kind definition's `target`, so the unresolvable identity in this case passes unremarked — measured with `importedExports` supplied as an empty set as well as `\"unknown\"`, the reading is the same, so the suppression rule for cross-package edges is not what hides it. ADR-0009 has since ruled that a target — a relationship's or a `reference`-kind definition's — resolves to a document type, a lock export, or an export named by a declared manifest import, and that a target resolving to none of the three is refused. That ruling makes this rule normative and the reader's silence a defect.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-046",
-			"case": "REF-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. An identity that resolves to no definition is accepted.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-047",
 			"case": "REF-004",
 			"adapter": "compiler-frontend",
@@ -503,54 +251,6 @@
 			"severity": "high",
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `breaking`; `diffSemanticContract` returns `patch` with the rationale \"the two contracts have equal fingerprints\". The fingerprints are not equal — the same report carries `oldFingerprint` and `newFingerprint`, and they differ. The rationale is emitted by the empty-`changes` fallback (`src/compiler/compat/diff.mjs:440`), which fires whenever no rule matched and states fingerprint equality without checking it. The change here is a `reference`-kind definition's `target` changed, and the type-graph walk has no rule for it: it compares `kind`, `scalar`, `unknownPolicy`, `roles`, fields, variants, constraints and nodes, and never a definition's `target`, `items` or `values`, nor the document's `extensions`. Two defects compound: a missing rule, and a fallback that reports the absence of rules as evidence of equality. The oracle classifies all three breaking (`conformance/oracle/oracle.mjs:1172`, `:1444`).",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-048",
-			"case": "REL-006",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`; `readContractIr` refuses the same document as `agent-ix.semantic-ir.UNKNOWN_EDGE_CATEGORY`. Both readings refuse it and `resultState` agrees, so the divergence is over the code name alone. The cause is the one registered for DEF-002: the reader never validates against `schema/semantic/v1/semantic-ir.schema.json`, and a cross-field rule happens to catch this document on its way past. Repairing the missing validation step is what settles the name, so this row is carried with that one rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-049",
-			"case": "SCAL-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`; `readContractIr` refuses the same document as `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE`. Both readings refuse it and `resultState` agrees, so the divergence is over the code name alone. The cause is the one registered for DEF-002: the reader never validates against `schema/semantic/v1/semantic-ir.schema.json`, and a cross-field rule happens to catch this document on its way past. Repairing the missing validation step is what settles the name, so this row is carried with that one rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-051",
-			"case": "SEQMAP-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "`readContractIr` resolves a *field's* `typeRef` (`src/compiler/ir/reader.mjs:166`), a constraint's `appliesTo`, and an operation's return type, and nothing else. It has no rule for a sequence or map definition's element type, so the unresolvable identity in this case passes unremarked — measured with `importedExports` supplied as an empty set as well as `\"unknown\"`, the reading is the same, so the suppression rule for cross-package edges is not what hides it. ADR-0009 has since ruled that a target — a relationship's or a `reference`-kind definition's — resolves to a document type, a lock export, or an export named by a declared manifest import, and that a target resolving to none of the three is refused. That ruling makes this rule normative and the reader's silence a defect.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-052",
-			"case": "SEQMAP-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. An identity that resolves to no definition is accepted.",
 			"reviewBy": "2026-12-31"
 		},
 		{
@@ -566,30 +266,6 @@
 			"reviewBy": "2026-12-31"
 		},
 		{
-			"id": "DIV-054",
-			"case": "UNION-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_VARIANT_PAYLOAD",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "`readContractIr` resolves a *field's* `typeRef` (`src/compiler/ir/reader.mjs:166`), a constraint's `appliesTo`, and an operation's return type, and nothing else. It has no rule for a discriminated union variant's `payloadType`, so the unresolvable identity in this case passes unremarked — measured with `importedExports` supplied as an empty set as well as `\"unknown\"`, the reading is the same, so the suppression rule for cross-package edges is not what hides it. ADR-0009 has since ruled that a target — a relationship's or a `reference`-kind definition's — resolves to a document type, a lock export, or an export named by a declared manifest import, and that a target resolving to none of the three is refused. That ruling makes this rule normative and the reader's silence a defect.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-055",
-			"case": "UNION-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. An identity that resolves to no definition is accepted.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-056",
 			"case": "UNION-004",
 			"adapter": "compiler-frontend",
@@ -599,150 +275,6 @@
 			"severity": "high",
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `conditional`; `diffSemanticContract` returns `additive`. The contract states that \"Optional additions are additive only when every target and known consumer preserves, ignores, or surfaces them as declared\", and this case declares no consumer policy at all — so no known consumer preserves the addition and the promotion is conditional. `additionDisposition` (`src/compiler/compat/diff.mjs:104`) reads an absent policy list as permission and returns `additive`, which is a relaxation the contract does not license. The observed change is the addition of the union variant `status`.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-057",
-			"case": "UNK-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION`, a value the published v1 schema rejects. `readContractIr` (`src/compiler/ir/reader.mjs`) raises nothing for this document: it applies cross-field rules only and never validates against `schema/semantic/v1/semantic-ir.schema.json`. The compiler does carry such a validator — `validateIrDocument` in `src/compiler/ir/schema.mjs`, raising `agent-ix.compiler.INVALID_IR` — but no reader path calls it: `inspectIr` (`src/compiler/inspect.mjs:30`) calls `readContractIr` alone, so the shipped `inspect` command accepts a schema-invalid document. The defect is the missing wiring, not a missing rule, and `src/compiler/schema-validate.mjs` states the opposite of what the reader does: \"The compiler validates every document it reads *and every document it emits* against the schema the repository publishes\". The adapter measures the path `inspect` exposes and does not add a validation step the shipped command does not take.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-058",
-			"case": "UNK-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-059",
-			"case": "PRES-011",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION` for a `nullable` authored as the number `1`. `readContractIr` (`src/compiler/ir/reader.mjs`) never reads a field's `nullable` member at all — the same missing-wiring defect registered for DEF-002 (DIV-010/DIV-011): the reader applies cross-field rules only and never validates against `schema/semantic/v1/semantic-ir.schema.json`, so a non-boolean `nullable` passes unremarked. fcd#187 fixed how the compiler's own `normalizeIr` materializes `nullable`, which is a distinct step from `readContractIr` deciding whether the authored value is well-formed; this divergence is carried with DEF-002's rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-060",
-			"case": "PRES-011",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case (DIV-059): with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document's `nullable` is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-061",
-			"case": "PRES-012",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION` for a `nullable` authored as the string `\"true\"`. Same cause as DIV-059: `readContractIr` never reads a field's `nullable` member, the DEF-002 (DIV-010/DIV-011) missing-validation defect, so a non-boolean `nullable` passes unremarked. Carried with DEF-002's rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-062",
-			"case": "PRES-012",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case (DIV-061): with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document's `nullable` is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-063",
-			"case": "PRES-013",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION` for a `nullable` authored as `null`. Same cause as DIV-059: `readContractIr` never reads a field's `nullable` member, the DEF-002 (DIV-010/DIV-011) missing-validation defect, so a non-boolean `nullable` passes unremarked. Carried with DEF-002's rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-064",
-			"case": "PRES-013",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case (DIV-063): with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document's `nullable` is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-065",
-			"case": "PRES-014",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION` for a `nullable` authored as an empty object. Same cause as DIV-059: `readContractIr` never reads a field's `nullable` member, the DEF-002 (DIV-010/DIV-011) missing-validation defect, so a non-boolean `nullable` passes unremarked. Carried with DEF-002's rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-066",
-			"case": "PRES-014",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case (DIV-065): with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document's `nullable` is schema-invalid and the reader accepts it.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-067",
-			"case": "PRES-015",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus expects `agent-ix.semantic-ir.SCHEMA_VIOLATION` for a field with no `nullable` member at all. `readContractIr` (`src/compiler/ir/reader.mjs`) requires no field to carry `nullable` — the DEF-002 (DIV-010/DIV-011) missing-validation defect: the reader applies cross-field rules only and never validates against `schema/semantic/v1/semantic-ir.schema.json`, so an absent `nullable` passes unremarked. Carried with DEF-002's rather than adjudicated separately.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-068",
-			"case": "PRES-015",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#191",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case (DIV-067): with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The document's `nullable` member is absent and the reader accepts it as schema-valid.",
 			"reviewBy": "2026-12-31"
 		}
 	]

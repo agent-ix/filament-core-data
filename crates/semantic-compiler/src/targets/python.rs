@@ -1,0 +1,109 @@
+use std::collections::BTreeMap;
+
+use agent_ix_semantic_ir::{
+    diag::{is_relative_wire_path, Located},
+    json::{parse, Json},
+};
+
+use super::{diagnostic, json_schema, result, File, Generation, State, Target};
+use ix_trace_rs::implements;
+
+pub(super) const IDENTITY: &str = "ix://agent-ix/filament-core-data/backend/python";
+const PRODUCER_FAILURE: &str = "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION";
+
+/// The qualified producer effect accepts a JSON Schema bundle and returns text files.
+pub type Producer<'a> = dyn FnMut(&Json) -> Result<BTreeMap<String, String>, String> + 'a;
+
+#[implements(
+    "FR-136-AC-2",
+    "FR-136-AC-3",
+    "FR-136-AC-4",
+    "FR-136-AC-5",
+    "FR-136-AC-6"
+)]
+pub(super) fn render(
+    target: Target,
+    profile: &str,
+    ir: &Json,
+    mut findings: Vec<Located>,
+    producer: Option<&mut Producer<'_>>,
+    mut format: impl FnMut(&str, &str) -> String,
+) -> Result<Generation, String> {
+    let projected = json_schema::project(ir);
+    if projected.diagnostics.iter().any(|finding| finding.blocking) {
+        findings.extend(projected.diagnostics);
+        return Ok(result(target, State::Unsupported, Vec::new(), findings));
+    }
+    let Some(producer) = producer else {
+        let name = target.registration().0;
+        findings.push(failure(format!(
+            "the {name} backend needs an injected producer and received none"
+        )));
+        return Ok(result(target, State::Unavailable, Vec::new(), findings));
+    };
+    let input = producer_input(projected.files, profile)?;
+    let files = match producer(&input) {
+        Ok(files) if !files.is_empty() => files,
+        other => {
+            let message = other
+                .err()
+                .unwrap_or_else(|| "the producer returned no files".to_owned());
+            findings.push(failure(format!(
+                "the Python producer failed for profile {profile}: {message}"
+            )));
+            return Ok(result(target, State::Invalid, Vec::new(), findings));
+        }
+    };
+    if let Some(path) = files.keys().find(|path| !is_relative_wire_path(path)) {
+        findings.push(failure(format!(
+            "the Python producer returned an invalid output path {path:?}"
+        )));
+        return Ok(result(target, State::Invalid, Vec::new(), findings));
+    }
+    let package_identity = ir
+        .get("package")
+        .and_then(|package| package.get("identity"))
+        .and_then(Json::as_str)
+        .map(|identity| format!("ix://{identity}"))
+        .into_iter()
+        .collect::<Vec<_>>();
+    let files = files
+        .into_iter()
+        .map(|(path, text)| {
+            let media_type = match path.rsplit_once('.').map(|(_, extension)| extension) {
+                Some("py") => "text/x-python",
+                Some("json") => "application/json",
+                Some("md") => "text/markdown",
+                _ => "text/plain",
+            };
+            let text = format(&text, &path);
+            File {
+                path,
+                media_type,
+                semantic_identities: package_identity.clone(),
+                text,
+            }
+        })
+        .collect();
+    findings.extend(json_schema::advisories(ir, target.registration().0));
+    Ok(result(target, State::Success, files, findings))
+}
+
+fn failure(message: String) -> Located {
+    diagnostic(String::new(), PRODUCER_FAILURE, message)
+}
+
+fn producer_input(files: Vec<json_schema::JsonSchemaFile>, profile: &str) -> Result<Json, String> {
+    let mut members = vec![("profileId".to_owned(), Json::Str(profile.to_owned()))];
+    let mut documents = Vec::new();
+    for file in files {
+        let schema = parse(&file.text).map_err(|error| error.to_string())?;
+        if file.path == "index.json" {
+            members.push(("index".to_owned(), schema));
+        } else {
+            documents.push((file.path, schema));
+        }
+    }
+    members.push(("documents".to_owned(), Json::Object(documents)));
+    Ok(Json::Object(members))
+}

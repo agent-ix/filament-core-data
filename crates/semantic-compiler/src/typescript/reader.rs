@@ -1,0 +1,678 @@
+//! Independent TypeScript admission rules. This module is private until the
+//! complete reader can take over the existing adapter slot.
+
+use std::collections::BTreeSet;
+use std::sync::OnceLock;
+
+use agent_ix_semantic_ir::diag::{
+    chain, child, index, is_semantic_identity, is_source_locus, Located, Severity,
+};
+use agent_ix_semantic_ir::json::{to_document_string, Json};
+use agent_ix_semantic_schema::{
+    COMMON, CONSUMER_POLICY, MAPPING, PACKAGE_MANIFEST, PROFILE, SEMANTIC_IR,
+};
+use ix_trace_rs::implements;
+use jsonschema::{error::ValidationErrorKind, ValidationError, Validator};
+
+use crate::{array, embedded_schema, DEFAULT_MAX_DIAGNOSTICS};
+
+mod local;
+mod package;
+
+const BUNDLE: &str = include_str!("../../../../conformance/schema/input-bundle.schema.json");
+const GRAPH: &str = include_str!("../../../../conformance/schema/package-graph.schema.json");
+const BACKEND: &str = "ix://agent-ix/filament-core-data/backend/typescript";
+const INVALID_DOCUMENT: &str = "agent-ix.semantic-ir.INVALID_DOCUMENT";
+const SCHEMA_VIOLATION: &str = "agent-ix.semantic-ir.SCHEMA_VIOLATION";
+const INVALID_MULTIPLICITY: &str = "agent-ix.semantic-ir.INVALID_MULTIPLICITY";
+
+pub(super) struct Limits {
+    pub(super) max_nodes: usize,
+    pub(super) max_collection_items: usize,
+    pub(super) max_diagnostics: usize,
+    pub(super) max_alias_depth: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_nodes: 1_000_000,
+            max_collection_items: 100_000,
+            max_diagnostics: DEFAULT_MAX_DIAGNOSTICS,
+            max_alias_depth: 256,
+        }
+    }
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(super) enum ResourceStop {
+    Nodes(usize),
+    CollectionItems(usize),
+}
+
+#[derive(Debug)]
+pub(super) enum MemberAdmission {
+    Unavailable(ResourceStop),
+    Checked {
+        diagnostics: Vec<Located>,
+        blocked: bool,
+        omitted: usize,
+        suppressions: Vec<Suppression>,
+    },
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub(super) struct Suppression {
+    pub(super) rule: &'static str,
+    pub(super) missing: String,
+}
+
+#[implements("FR-068-AC-14", "FR-068-AC-29")]
+pub(super) fn check_document_members(
+    bundle: &Json,
+    limits: &Limits,
+) -> Result<MemberAdmission, String> {
+    let Some(ir) = bundle
+        .get("ir")
+        .filter(|document| document.as_object().is_some())
+    else {
+        return Ok(finish(
+            vec![finding(
+                bundle,
+                INVALID_DOCUMENT,
+                String::new(),
+                "the value is not a conformance input bundle",
+            )],
+            limits,
+            Vec::new(),
+        ));
+    };
+    if let Some(resource) = budget(ir, limits) {
+        return Ok(MemberAdmission::Unavailable(resource));
+    }
+    let structural = schema(bundle)?;
+    if !structural.is_empty() {
+        return Ok(finish(structural, limits, Vec::new()));
+    }
+    let mut diagnostics = local::checks(bundle, ir, limits);
+    for (definition_at, definition) in array(ir, "types").iter().enumerate() {
+        let relationships_at = child(&index("/ir/types", definition_at), "relationships");
+        for (relationship_at, relationship) in array(definition, "relationships").iter().enumerate()
+        {
+            let at = index(&relationships_at, relationship_at);
+            for end in ["sourceEnd", "targetEnd"] {
+                let Some(bounds) = relationship
+                    .get(end)
+                    .and_then(|node| node.get("multiplicity"))
+                else {
+                    continue;
+                };
+                let lower = bounds.get("lower").and_then(Json::as_i64);
+                let upper = bounds.get("upper").and_then(Json::as_i64);
+                if lower.zip(upper).is_some_and(|(lower, upper)| lower > upper) {
+                    let pointer = child(&child(&child(&at, end), "multiplicity"), "upper");
+                    diagnostics.push(finding(
+                        bundle,
+                        INVALID_MULTIPLICITY,
+                        pointer,
+                        "the upper bound is below the lower bound",
+                    ));
+                }
+            }
+        }
+    }
+    let suppressions = package::checks(bundle, ir, &mut diagnostics);
+    Ok(finish(diagnostics, limits, suppressions))
+}
+
+fn budget(ir: &Json, limits: &Limits) -> Option<ResourceStop> {
+    let mut widest = 0;
+    let mut seen = 0;
+    let mut remaining = vec![ir];
+    while let Some(node) = remaining.pop() {
+        seen += 1;
+        let available = limits
+            .max_nodes
+            .saturating_sub(seen)
+            .saturating_sub(remaining.len());
+        if seen > limits.max_nodes {
+            return Some(ResourceStop::Nodes(limits.max_nodes));
+        }
+        if let Some(members) = node.as_array() {
+            if members.len() > available {
+                return Some(ResourceStop::Nodes(limits.max_nodes));
+            }
+            widest = widest.max(members.len());
+            remaining.extend(members);
+        } else if let Some(members) = node.as_object() {
+            if members.len() > available {
+                return Some(ResourceStop::Nodes(limits.max_nodes));
+            }
+            remaining.extend(members.iter().map(|(_, member)| member));
+        }
+    }
+    (widest > limits.max_collection_items)
+        .then_some(ResourceStop::CollectionItems(limits.max_collection_items))
+}
+
+fn schema(bundle: &Json) -> Result<Vec<Located>, String> {
+    static VALIDATOR: OnceLock<Result<Validator, String>> = OnceLock::new();
+    let validator = VALIDATOR
+        .get_or_init(|| {
+            embedded_schema::validator(
+                BUNDLE,
+                &[
+                    COMMON,
+                    SEMANTIC_IR,
+                    PACKAGE_MANIFEST,
+                    GRAPH,
+                    PROFILE,
+                    MAPPING,
+                    CONSUMER_POLICY,
+                ],
+            )
+        })
+        .as_ref()
+        .map_err(Clone::clone)?;
+    let instance: serde_json::Value =
+        serde_json::from_str(&to_document_string(bundle)).map_err(|error| error.to_string())?;
+    let mut sites = BTreeSet::new();
+    for error in validator.iter_errors(&instance) {
+        schema_sites(&error, &mut sites);
+    }
+    Ok(collapse(sites)
+        .into_iter()
+        .map(|site| {
+            finding(
+                bundle,
+                SCHEMA_VIOLATION,
+                site,
+                "the value satisfies the published schema for its bundle member",
+            )
+        })
+        .collect())
+}
+
+fn schema_sites(error: &ValidationError<'_>, sites: &mut BTreeSet<String>) {
+    sites.insert(error.instance_path().to_string());
+    match error.kind() {
+        ValidationErrorKind::AnyOf { context }
+        | ValidationErrorKind::OneOfNotValid { context }
+        | ValidationErrorKind::OneOfMultipleValid { context } => {
+            for error in context.iter().flatten() {
+                schema_sites(error, sites);
+            }
+        }
+        ValidationErrorKind::PropertyNames { error } => schema_sites(error, sites),
+        _ => {}
+    }
+}
+
+fn collapse(sites: BTreeSet<String>) -> Vec<String> {
+    let depth = |path: &str| path.bytes().filter(|character| *character == b'/').count();
+    let Some(deepest) = sites.iter().map(|path| depth(path)).max() else {
+        return Vec::new();
+    };
+    let tied = sites
+        .iter()
+        .filter(|path| depth(path) == deepest)
+        .collect::<Vec<_>>();
+    if let Some((first, others)) = tied.split_first().filter(|(_, others)| !others.is_empty()) {
+        let mut common = first.as_str();
+        while let Some((parent, _)) = common.rsplit_once('/') {
+            common = parent;
+            if !common.is_empty()
+                && sites.contains(common)
+                && others.iter().all(|site| {
+                    site.strip_prefix(common)
+                        .is_some_and(|tail| tail.starts_with('/'))
+                })
+            {
+                return vec![common.to_owned()];
+            }
+        }
+    }
+    tied.into_iter().cloned().collect()
+}
+
+fn finding(bundle: &Json, code: &'static str, pointer: String, message: &str) -> Located {
+    let context = pointer.clone();
+    finding_from(bundle, code, pointer, &context, message)
+}
+
+fn finding_from(
+    bundle: &Json,
+    code: &'static str,
+    pointer: String,
+    context: &str,
+    message: &str,
+) -> Located {
+    let nodes = chain(bundle, context);
+    let owner = nodes
+        .iter()
+        .rev()
+        .find_map(|node| {
+            node.get("identity")
+                .and_then(Json::as_str)
+                .filter(|identity| is_semantic_identity(identity))
+        })
+        .unwrap_or(BACKEND);
+    let locus = nodes
+        .iter()
+        .rev()
+        .find_map(|node| {
+            node.get("origin")
+                .and_then(|origin| origin.get("source"))
+                .filter(|source| is_source_locus(source))
+                .or_else(|| {
+                    node.get("sourceSpan")
+                        .filter(|source| is_source_locus(source))
+                })
+        })
+        .cloned();
+    Located {
+        pointer,
+        code,
+        message: message.to_owned(),
+        owner: owner.to_owned(),
+        severity: Severity::Error,
+        blocking: true,
+        locus,
+    }
+}
+
+fn finish(
+    mut diagnostics: Vec<Located>,
+    limits: &Limits,
+    suppressions: Vec<Suppression>,
+) -> MemberAdmission {
+    diagnostics.sort_by(|left, right| {
+        left.pointer
+            .encode_utf16()
+            .cmp(right.pointer.encode_utf16())
+            .then_with(|| left.code.cmp(right.code))
+            .then_with(|| left.message.cmp(&right.message))
+    });
+    let blocked = diagnostics.iter().any(|diagnostic| diagnostic.blocking);
+    let omitted = diagnostics.len().saturating_sub(limits.max_diagnostics);
+    diagnostics.truncate(limits.max_diagnostics);
+    MemberAdmission::Checked {
+        diagnostics,
+        blocked,
+        omitted,
+        suppressions,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use agent_ix_semantic_ir::{json::parse, patch::apply};
+    use ix_trace_rs::trace;
+
+    use super::{check_document_members, Limits, MemberAdmission, ResourceStop};
+
+    const CORE: &str = include_str!("../../../../conformance/bases/core-2-0.json");
+
+    #[test]
+    #[trace("FR-068-AC-29")]
+    fn independent_reader_refuses_both_relationship_bound_inversions() {
+        let base = parse(CORE).expect("published base bundle");
+        let valid =
+            check_document_members(&base, &Limits::default()).expect("published bundle schema");
+        assert!(
+            matches!(valid, MemberAdmission::Checked { diagnostics, blocked: false, omitted: 0, .. } if diagnostics.is_empty())
+        );
+        for (source, end) in [
+            (
+                include_str!("../../../../conformance/cases/relationship/REL-008.json"),
+                "sourceEnd",
+            ),
+            (
+                include_str!("../../../../conformance/cases/relationship/REL-009.json"),
+                "targetEnd",
+            ),
+        ] {
+            let row = parse(source).expect("published case");
+            let bundle = apply(&base, row.get("ops").unwrap().as_array().unwrap())
+                .expect("case materializes");
+            let answer =
+                check_document_members(&bundle, &Limits::default()).expect("valid bundle schema");
+            let MemberAdmission::Checked {
+                diagnostics,
+                blocked: true,
+                omitted: 0,
+                ..
+            } = answer
+            else {
+                panic!("{answer:?}");
+            };
+            let [error] = diagnostics.as_slice() else {
+                panic!("{diagnostics:?}");
+            };
+            assert_eq!(error.code, "agent-ix.semantic-ir.INVALID_MULTIPLICITY");
+            assert_eq!(
+                error.pointer,
+                format!("/ir/types/8/relationships/0/{end}/multiplicity/upper")
+            );
+            assert_eq!(
+                error.owner,
+                "ix://agent-ix/conformance/relationship/node-references-node"
+            );
+            let locus = error.locus.as_ref().expect("relationship source");
+            assert_eq!(
+                locus.get("path").and_then(|value| value.as_str()),
+                Some("model/node.tsp")
+            );
+            assert_eq!(
+                locus.get("startLine").and_then(|value| value.as_i64()),
+                Some(14)
+            );
+        }
+    }
+
+    #[test]
+    #[trace("FR-068-AC-30")]
+    fn native_declaration_reader_locates_independent_published_failures() {
+        let base = parse(CORE).expect("published base");
+        for (case, code, pointer) in [
+            (
+                include_str!("../../../../conformance/cases/identity/IDENT-002.json"),
+                "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+                "/ir/types/8/fields/1/identity",
+            ),
+            (
+                include_str!("../../../../conformance/cases/field-presence/PRES-009.json"),
+                "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME",
+                "/ir/types/8/fields/1/name",
+            ),
+            (
+                include_str!("../../../../conformance/cases/operation/OP-002.json"),
+                "agent-ix.semantic-ir.DANGLING_CLAUSE_REF",
+                "/ir/types/9/operations/0/pre/0",
+            ),
+            (
+                include_str!("../../../../conformance/cases/sequence-map/SEQMAP-002.json"),
+                "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE",
+                "/ir/types/4/items",
+            ),
+            (
+                include_str!("../../../../conformance/cases/recursion/REC-002.json"),
+                "agent-ix.semantic-ir.ALIAS_CYCLE",
+                "/ir/types/10/target",
+            ),
+        ] {
+            let case = parse(case).expect("published case");
+            let materialized = apply(&base, case.get("ops").unwrap().as_array().unwrap())
+                .expect("case materializes");
+            let result = check_document_members(&materialized, &Limits::default()).unwrap();
+            let MemberAdmission::Checked {
+                diagnostics,
+                blocked: true,
+                omitted: 0,
+                ..
+            } = result
+            else {
+                panic!("{result:?}");
+            };
+            let [error] = diagnostics.as_slice() else {
+                panic!("{diagnostics:?}");
+            };
+            assert_eq!((error.code, error.pointer.as_str()), (code, pointer));
+            if code.ends_with("ALIAS_CYCLE") {
+                let strict = check_document_members(
+                    &materialized,
+                    &Limits {
+                        max_alias_depth: 0,
+                        ..Limits::default()
+                    },
+                )
+                .unwrap();
+                let MemberAdmission::Checked { diagnostics, .. } = strict else {
+                    panic!("{strict:?}");
+                };
+                let relevant: Vec<_> = diagnostics
+                    .iter()
+                    .filter(|error| error.pointer == pointer)
+                    .map(|error| error.code)
+                    .collect();
+                assert_eq!(relevant, [code]);
+            }
+        }
+    }
+
+    #[test]
+    #[trace("FR-068-AC-14", "FR-068-AC-29")]
+    fn resource_and_schema_stops_precede_relationship_rules() {
+        let base = parse(CORE).expect("published base");
+        let modified = parse(r#"[
+            {"op":"replace","path":"/ir/contractVersion","value":"1.0.0"},
+            {"op":"replace","path":"/ir/types/8/relationships/0/targetEnd/multiplicity/lower","value":999}
+        ]"#).expect("two independent mutations");
+        let bundle = apply(&base, modified.as_array().unwrap()).expect("mutated bundle");
+        let outcome = check_document_members(&bundle, &Limits::default()).unwrap();
+        let MemberAdmission::Checked {
+            diagnostics,
+            blocked: true,
+            omitted: 0,
+            ..
+        } = outcome
+        else {
+            panic!("{outcome:?}");
+        };
+        let [only] = diagnostics.as_slice() else {
+            panic!("{diagnostics:?}");
+        };
+        assert_eq!(only.code, "agent-ix.semantic-ir.SCHEMA_VIOLATION");
+        assert_eq!(only.pointer, "/ir/contractVersion");
+        for (limits, stop) in [
+            (
+                Limits {
+                    max_nodes: 1,
+                    max_collection_items: 0,
+                    ..Limits::default()
+                },
+                ResourceStop::Nodes(1),
+            ),
+            (
+                Limits {
+                    max_collection_items: 1,
+                    ..Limits::default()
+                },
+                ResourceStop::CollectionItems(1),
+            ),
+        ] {
+            let outcome = check_document_members(&bundle, &limits).unwrap();
+            assert!(matches!(outcome, MemberAdmission::Unavailable(resource) if resource == stop));
+        }
+        let outcome = check_document_members(
+            &bundle,
+            &Limits {
+                max_diagnostics: 0,
+                ..Limits::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            matches!(outcome, MemberAdmission::Checked { diagnostics, blocked: true, omitted: 1, .. } if diagnostics.is_empty())
+        );
+    }
+
+    #[test]
+    #[trace("FR-068-AC-31")]
+    fn independent_constraint_and_package_rules_match_published_decisions() {
+        let core = parse(CORE).expect("published base");
+        let packaged = parse(include_str!(
+            "../../../../conformance/bases/package-2-0.json"
+        ))
+        .expect("published package base");
+        let cases = [
+            (
+                &core,
+                include_str!("../../../../conformance/cases/constraint/CONS-002.json"),
+                "CONSTRAINT_NOT_APPLICABLE",
+                "/ir/types/0/constraints/0",
+            ),
+            (
+                &core,
+                include_str!("../../../../conformance/cases/constraint/CONS-006.json"),
+                "INVALID_OPERAND",
+                "/ir/types/1/constraints/0/operands/value",
+            ),
+            (
+                &core,
+                include_str!("../../../../conformance/cases/constraint/CONS-007.json"),
+                "INVALID_PATTERN",
+                "/ir/types/0/constraints/1/operands/regex",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-002.json"),
+                "UNRESOLVED_IMPORT",
+                "/manifest/imports/0/packageIdentity",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-005.json"),
+                "PACKAGE_CYCLE",
+                "/packageGraph/packages/1/imports",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-007.json"),
+                "UNKNOWN_MAPPING_TARGET",
+                "/mappings/0/sourceType",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/package/PKG-008.json"),
+                "UNDECLARED_LOSS",
+                "/ir/types/8/identity",
+            ),
+            (
+                &packaged,
+                include_str!("../../../../conformance/cases/extension/EXT-002.json"),
+                "UNKNOWN_REQUIRED_EXTENSION",
+                "/ir/extensions/1/identity",
+            ),
+        ];
+        for (base, case, code, pointer) in cases {
+            let case = parse(case).expect("published case");
+            let bundle = apply(base, case.get("ops").unwrap().as_array().unwrap())
+                .expect("materialized case");
+            let outcome = check_document_members(&bundle, &Limits::default()).unwrap();
+            let MemberAdmission::Checked {
+                diagnostics,
+                blocked: true,
+                ..
+            } = outcome
+            else {
+                panic!("{outcome:?}");
+            };
+            let [finding] = diagnostics.as_slice() else {
+                panic!("{diagnostics:?}");
+            };
+            assert_eq!(finding.code, format!("agent-ix.semantic-ir.{code}"));
+            assert_eq!(finding.pointer, pointer);
+        }
+        let outcome = check_document_members(&core, &Limits::default()).unwrap();
+        let MemberAdmission::Checked {
+            diagnostics,
+            suppressions,
+            ..
+        } = outcome
+        else {
+            panic!("{outcome:?}");
+        };
+        assert!(diagnostics.is_empty());
+        let suppressed: Vec<_> = suppressions
+            .iter()
+            .map(|suppression| (suppression.rule, suppression.missing.as_str()))
+            .collect();
+        assert_eq!(
+            suppressed,
+            [
+                ("unresolved-import", "manifest"),
+                ("package-cycle", "packageGraph"),
+                ("unknown-mapping-target", "mappings"),
+                ("undeclared-loss", "manifest"),
+                ("unknown-required-extension", "consumerPolicy")
+            ]
+        );
+    }
+
+    #[test]
+    #[trace("FR-068-AC-29", "FR-068-AC-30", "FR-068-AC-31")]
+    fn independent_type_script_admission_matches_the_published_corpus() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let manifest =
+            parse(include_str!("../../../../conformance/corpus.json")).expect("corpus manifest");
+        let core = parse(CORE).expect("core base");
+        let package = parse(include_str!(
+            "../../../../conformance/bases/package-2-0.json"
+        ))
+        .expect("package base");
+        let minimal = parse(include_str!(
+            "../../../../conformance/bases/minimal-2-0.json"
+        ))
+        .expect("minimal base");
+        let mut checked = 0;
+        let mut differences = Vec::new();
+        for entry in crate::array(&manifest, "cases") {
+            let path = entry.get("path").and_then(|value| value.as_str()).unwrap();
+            let document = fs::read_to_string(root.join(path))
+                .unwrap_or_else(|error| panic!("{path}: {error}"));
+            let case = parse(&document).expect("published case JSON");
+            let base = match case.get("base").and_then(|value| value.as_str()).unwrap() {
+                "core-2-0" => &core,
+                "package-2-0" => &package,
+                "minimal-2-0" => &minimal,
+                other => panic!("unexpected published base {other}"),
+            };
+            let bundle = apply(base, crate::array(&case, "ops")).expect("materialized case bundle");
+            let observed = check_document_members(&bundle, &Limits::default()).unwrap();
+            let MemberAdmission::Checked {
+                diagnostics,
+                blocked,
+                omitted: 0,
+                ..
+            } = observed
+            else {
+                panic!("{path}: {observed:?}");
+            };
+            let state = if blocked { "invalid" } else { "success" };
+            let expected = case.get("expected").unwrap();
+            let expected_state = expected
+                .get("resultState")
+                .and_then(|value| value.as_str())
+                .unwrap();
+            let want: Vec<_> = crate::array(expected, "diagnostics")
+                .iter()
+                .map(|row| {
+                    (
+                        row.get("pointer").unwrap().as_str().unwrap(),
+                        row.get("diagnostic")
+                            .unwrap()
+                            .get("code")
+                            .unwrap()
+                            .as_str()
+                            .unwrap(),
+                    )
+                })
+                .collect();
+            let have: Vec<_> = diagnostics
+                .iter()
+                .map(|finding| (finding.pointer.as_str(), finding.code))
+                .collect();
+            if state != expected_state || have != want {
+                differences.push(format!(
+                    "{path}: expected {expected_state} {want:?}, computed {state} {have:?}"
+                ));
+            }
+            checked += 1;
+        }
+        assert!(checked >= 116, "{checked} conformance cases");
+        assert!(differences.is_empty(), "{}", differences.join("\n"));
+    }
+}

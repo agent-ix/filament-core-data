@@ -1,9 +1,5 @@
-//! FR-094 "Relationships": one IR `relationship` per frontmatter
-//! `(target, verb)` pair the engine's `harvest_edges` returns for a
-//! record's document, kept when the record's object type lists the verb
-//! under `allowed_links`, categorised by the loaded registry's
-//! `EdgeTypeDef`, and targeted at the definition FR-092 resolves the token
-//! to.
+//! FR-094 relationships lower from Quire's located rows for opted-in
+//! modules and from harvested frontmatter pairs for legacy modules.
 //!
 //! # What is and is not read
 //!
@@ -16,30 +12,20 @@
 //! FR-091-CON-3). No the Properties table row becomes a relationship: `parent |
 //! Snapshot | 0..1` is a field (FR-094-AC-8).
 //!
-//! # What decides `category` and `composite`
-//!
-//! Only the registry: `category` is the `EdgeTypeDef.category` the merged
-//! `edge_types` of the loaded module set declares for the verb, and
-//! `composite` is whether that definition's `inverse` is `part_of`
-//! (FR-094-CON-2). Nothing here reads the verb's spelling, the target's
-//! name, or the record's roles; renaming the inverse in the manifest flips
-//! `composite` with no change here (FR-094-AC-14).
-//!
-//! # Hook point (FR-094-CON-1)
-//!
-//! When agent-ix/quire-rs#418 ships `RelationDecl` extraction, a second
-//! source of pairs — the engine's located Relationships-section declarations
-//! with their own multiplicity and origin — joins [`frontmatter_edges`] in
-//! [`lower_relationships`] and the relationship goldens are re-cut in one
-//! commit.
+//! The declared inverse supplies the target role. Composition comes from
+//! the explicit registry flag for located rows and the historical
+//! `part_of` inverse rule for legacy frontmatter.
 
+use ix_trace_rs::implements;
 use quire_rs::corpus::harvest_edges;
-use quire_rs::semantic::Multiplicity;
+use quire_rs::semantic::{
+    Multiplicity, RelationDecl, SemanticExtraction, SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION,
+};
 use quire_rs::vocab::EdgeCategory;
 use serde::Serialize;
 
 use crate::bundle::{Bundle, Document, ObjectType};
-use crate::diagnostics::{message_with_token, Code, Diagnostic};
+use crate::diagnostics::{message_with_token, Code, Diagnostic, Locus};
 use crate::lower::{ArtifactContext, Origin, Sink};
 use crate::resolve::{indexed_artifact, ArtifactRef, Outcome, Outcomes};
 
@@ -74,8 +60,7 @@ pub struct RelationshipEnd {
 
 /// `source-to-target` | `target-to-source` | `bidirectional` | `undirected`
 /// (FR-094 "Relationships", gap 3 of FCD #199/#200). Lowering always emits
-/// `SourceToTarget`: source-multiplicity authoring is future FCD #201, and a
-/// symmetric/undirected flag is future quire-rs#466.
+/// `SourceToTarget`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Direction {
@@ -166,13 +151,23 @@ pub fn frontmatter_edges(document: &Document) -> Vec<(String, String)> {
 /// definition, raises `UNRESOLVED_RELATIONSHIP_TARGET` naming the token.
 /// Both sit at the document's line 1, column 1 — the frontmatter block —
 /// and block; the relationships of a blocked document are not returned.
+#[implements("FR-094-AC-18")]
 pub fn lower_relationships(
     document: &Document,
     object_type: &ObjectType,
     bundle: &Bundle,
     outcomes: &Outcomes,
     ctx: &ArtifactContext<'_>,
+    extraction: &SemanticExtraction,
 ) -> Result<Vec<Relationship>, Vec<Diagnostic>> {
+    if extraction.format_version == SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION {
+        return lower_located_relationships(
+            extraction.relations.as_deref().unwrap_or_default(),
+            bundle,
+            outcomes,
+            ctx,
+        );
+    }
     let registry = bundle.registry();
     let allowed = registry.resolve_allowed_links(&object_type.archetype, None);
     let edge_types = registry.edge_types();
@@ -256,6 +251,93 @@ pub fn lower_relationships(
                 type_ref: target_type,
             },
             origin: Origin::Source(head.clone()),
+        });
+    }
+    if sink.blocked {
+        Err(sink.diagnostics)
+    } else {
+        Ok(out)
+    }
+}
+
+#[implements("FR-094-AC-18", "FR-094-AC-19")]
+fn lower_located_relationships(
+    relations: &[RelationDecl],
+    bundle: &Bundle,
+    outcomes: &Outcomes,
+    ctx: &ArtifactContext<'_>,
+) -> Result<Vec<Relationship>, Vec<Diagnostic>> {
+    let package_prefix = format!("ix://{}/", ctx.package.package());
+    let edge_types = bundle.registry().edge_types();
+    let source_type = ctx
+        .package
+        .type_identity(ctx.id)
+        .map_err(|error| vec![error.diagnostic(ctx.head())])?;
+    let mut sink = Sink::default();
+    let mut out = Vec::with_capacity(relations.len());
+    for relation in relations {
+        let Some(row) = &relation.located else {
+            // The construct gate diagnoses legacy rows which cannot be lifted.
+            continue;
+        };
+        let locus = Locus::from_span(&row.source_span);
+        let Some(definition) = edge_types.get(&relation.verb) else {
+            sink.push(Diagnostic::frontend(
+                Code::UnknownEdgeVerb,
+                format!(
+                    "located relationship `{}` has unknown verb `{}`",
+                    row.name, relation.verb
+                ),
+                Some(locus),
+            ));
+            continue;
+        };
+        let target = relation
+            .target
+            .strip_prefix(&package_prefix)
+            .and_then(|id| resolve_target(bundle, outcomes, id));
+        let Some(target) = target else {
+            sink.push(Diagnostic::frontend(
+                Code::UnresolvedRelationshipTarget,
+                message_with_token(
+                    &format!("located relationship `{}` targets `", row.name),
+                    &relation.target,
+                    "`, which names no indexed artifact that produced a definition",
+                ),
+                Some(locus),
+            ));
+            continue;
+        };
+        let site = |error: crate::identity::Unsluggable| error.diagnostic(locus.clone());
+        let identity = ctx.package.located_relationship_identity(ctx.id, &row.name);
+        let target_type = ctx.package.type_identity(&target.id);
+        let (identity, target_type) = match (identity, target_type) {
+            (Ok(identity), Ok(target_type)) => (identity, target_type),
+            (Err(error), _) | (_, Err(error)) => {
+                sink.push(site(error));
+                continue;
+            }
+        };
+        out.push(Relationship {
+            identity,
+            category: definition.category,
+            composite: definition.composite,
+            direction: Direction::SourceToTarget,
+            source_end: RelationshipEnd {
+                role: Some(relation.verb.clone()),
+                multiplicity: crate::document::normalized_multiplicity(
+                    row.source_multiplicity.clone(),
+                ),
+                type_ref: source_type.clone(),
+            },
+            target_end: RelationshipEnd {
+                role: definition.inverse.clone(),
+                multiplicity: crate::document::normalized_multiplicity(
+                    relation.multiplicity.clone(),
+                ),
+                type_ref: target_type,
+            },
+            origin: Origin::Source(locus),
         });
     }
     if sink.blocked {

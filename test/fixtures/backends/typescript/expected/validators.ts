@@ -117,14 +117,14 @@ export function validateCount(input: unknown): ValidationResult<Count> {
 
 function prepareMillis(value: unknown, depth: number): unknown {
 	if (depth > MAX_VALIDATION_DEPTH) return value;
-	return prepareCount(value, depth + 1);
+	return value;
 }
 
 function checkMillis(
 	candidate: unknown,
 	pointer: string,
 	errors: ValidationError[],
-	surfaced: ValidationError[],
+	_surfaced: ValidationError[],
 	depth: number,
 ): candidate is Millis {
 	const before = errors.length;
@@ -137,8 +137,43 @@ function checkMillis(
 		);
 		return false;
 	}
-	if (checkCount(candidate, pointer, errors, surfaced, depth + 1)) {
-		// The target declares every constraint.
+	if (!(typeof candidate === "number")) {
+		fail(
+			errors,
+			pointer,
+			CODES.NOT_AN_INTEGER,
+			"the value is not a safe integer number",
+		);
+		return false;
+	}
+	if (Number.isNaN(candidate)) {
+		fail(errors, pointer, CODES.NOT_A_NUMBER_VALUE, "the value is NaN");
+		return false;
+	}
+	if (!Number.isFinite(candidate)) {
+		fail(errors, pointer, CODES.NOT_FINITE, "the value is not finite");
+		return false;
+	}
+	if (!Number.isInteger(candidate)) {
+		fail(errors, pointer, CODES.NOT_AN_INTEGER, "the value is not an integer");
+		return false;
+	}
+	if (!Number.isSafeInteger(candidate)) {
+		fail(
+			errors,
+			pointer,
+			CODES.INTEGER_OUT_OF_SAFE_RANGE,
+			"the magnitude exceeds Number.MAX_SAFE_INTEGER",
+		);
+		return false;
+	}
+	if (!(candidate >= 0)) {
+		fail(
+			errors,
+			pointer,
+			"agent-ix.conformance.COUNT_MIN",
+			"the min constraint ix://agent-ix/conformance/constraint/count-min is not satisfied",
+		);
 	}
 	return errors.length === before;
 }
@@ -175,7 +210,7 @@ function prepareNode(value: unknown, depth: number): unknown {
 		const member = ownMember(value, "children");
 		if (member.state === "value") {
 			out["children"] = Array.isArray(member.value)
-				? member.value.map((item) => prepareNodeRef(item, depth + 1))
+				? member.value.map((value) => prepareNodeRef(value, depth + 1))
 				: member.value;
 		} else if (member.state === "accessor") {
 			copyAccessor(out, value, "children");
@@ -269,8 +304,11 @@ function prepareNode(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -307,7 +345,6 @@ function checkNode(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -337,7 +374,6 @@ function checkNode(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -356,14 +392,13 @@ function checkNode(
 			if (!Array.isArray(member.value)) {
 				fail(errors, at, CODES.NOT_AN_ARRAY, "the value is not an array");
 			} else {
-				if (!isUniqueCollection(member.value)) {
+				if (!isUniqueCollection(member.value))
 					fail(
 						errors,
 						at,
 						CODES.COLLECTION_NOT_UNIQUE,
 						"two members share a canonical form",
 					);
-				}
 				for (let index = 0; index < member.value.length; index += 1) {
 					checkNodeRef(
 						member.value[index],
@@ -447,7 +482,6 @@ function checkNode(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -456,7 +490,6 @@ function checkNode(
 				"the property is present with the value undefined",
 			);
 		} else if (member.value === null) {
-			// A null value is accepted: the field is nullable.
 		} else {
 			checkText(member.value, at, errors, surfaced, depth + 1);
 		}
@@ -472,7 +505,6 @@ function checkNode(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -532,7 +564,6 @@ function checkNode(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -562,13 +593,13 @@ function checkNode(
 		"tags",
 	];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -606,7 +637,7 @@ function checkNodeRef(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(
 			errors,
 			pointer,
@@ -636,10 +667,24 @@ function preparePayload(value: unknown, depth: number): unknown {
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "count":
-			return { ...value, value: prepareCount(payload.value, depth + 1) };
-		case "text":
-			return { ...value, value: prepareText(payload.value, depth + 1) };
+		case "count": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareCount(payload.value, depth + 1);
+			return out;
+		}
+		case "text": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareText(payload.value, depth + 1);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -678,6 +723,15 @@ function checkPayload(
 	}
 	switch (tag.value) {
 		case "count": {
+			for (const key of ownKeys(candidate)) {
+				if (key === "kind" || key === "value") continue;
+				fail(
+					errors,
+					join(pointer, key),
+					CODES.UNKNOWN_MEMBER,
+					"the member is not declared by this union variant",
+				);
+			}
 			const payload = ownMember(candidate, "value");
 			if (payload.state !== "value") {
 				fail(
@@ -698,6 +752,15 @@ function checkPayload(
 			break;
 		}
 		case "text": {
+			for (const key of ownKeys(candidate)) {
+				if (key === "kind" || key === "value") continue;
+				fail(
+					errors,
+					join(pointer, key),
+					CODES.UNKNOWN_MEMBER,
+					"the member is not declared by this union variant",
+				);
+			}
 			const payload = ownMember(candidate, "value");
 			if (payload.state !== "value") {
 				fail(
@@ -717,15 +780,13 @@ function checkPayload(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -774,8 +835,11 @@ function prepareRoot(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -863,13 +927,13 @@ function checkRoot(
 	}
 	const declared: readonly string[] = ["name", "node"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -907,7 +971,7 @@ function checkStatus(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}

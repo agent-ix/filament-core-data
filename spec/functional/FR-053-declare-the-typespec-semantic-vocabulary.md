@@ -36,11 +36,9 @@ no semantic value is inferred from a declaration's spelling.
 
 ## Outputs
 
-- `src/compiler/frontend/typespec/lib/main.tsp`: the `extern dec` declarations of namespace `AgentIx.Semantic.Decorators`
-- `src/compiler/frontend/typespec/lib/lib.mjs`: their implementations, exported as `$decorators`
-- `src/compiler/frontend/typespec/lib/package.json`, declaring `"license": "AGPL-3.0-or-later"`
-- `src/compiler/frontend/typespec/identity.mjs`: `mintIdentity(slot, parts, packageIdentity)`, `constraintDiagnosticCode(parts, keyword, packageName)`, and `slug(value)`
-- `src/compiler/frontend/typespec/vocabulary.mjs`: the decorator state readers used by the lowering
+- `crates/semantic-compiler/typespec/lib/main.tsp` declares `extern dec` signatures for `AgentIx.Semantic.Decorators`.
+- `crates/semantic-compiler/typespec/checker.mjs` supplies checker bindings and transports checked decorator applications and source spans.
+- `crates/semantic-compiler/src/frontend/typespec/` validates and lowers decorator applications in Rust, using `PackageIdentity` from `crates/extraction-frontend/src/identity.rs`.
 
 ## Behavior
 
@@ -129,6 +127,10 @@ no semantic value is inferred from a declaration's spelling.
 | FR-053-AC-14 | An enum member with an assigned value raises `UNSUPPORTED_LOSS` at the member's locus, and no document is written. | Test |
 | FR-053-AC-15 | Every added manifest declares `AGPL-3.0-or-later`, and `package.json` gains no dependency and no `file:`/`link:` specifier. | Analysis |
 | FR-053-AC-16 | A model with properties `created_at` and `created__at` and an operation `reset_all` with parameter `created_at` mints `<Name>/created_at`, `<Name>/created__at`, `<Name>/reset_all` and `<Name>/reset_all/created_at` with no diagnostic; a property `_tmp` raises one `agent-ix.compiler.UNSLUGGABLE_NAME` at its locus and emits no identity for it. | Test (TC-1851) |
+| FR-053-AC-17 | Native TypeSpec identity planning refuses an empty raw slug and a collision between distinct authored names before emission. A named scalar `NoteRevision` and a generated width alias of `Note.revision: int32` produce `DUPLICATE_IDENTITY`, with the later source locus primary and the earlier source locus related regardless of declaration order. | Test |
+| FR-053-AC-18 | Direct integer-width TypeSpec union payloads and integer or string indexer values reference package-local aliases named for their value sites. Each alias carries both exact bound operands and targets the package-local `Integer`. A generated alias colliding with an authored declaration is refused before emission, with the later source locus primary and the earlier claimant related. | Test |
+| FR-053-AC-19 | Direct integer-width operation parameter items reference the nested parameter width alias. Explicit parameter bounds retain a field constraint and narrow the alias at a separate nested constraint identity. A bound on a parameter typed directly as unbounded `integer` stays on the parameter. | Test |
+| FR-053-AC-20 | Direct integer-width operation returns and collection items reference a package-local `<Name><Operation>Return` alias with exact bounds in min/max order and operation provenance. A generated operation width alias with a duplicate identity is refused before emission at the later claimant, citing the earlier claimant. | Test |
 
 ## Dependencies
 

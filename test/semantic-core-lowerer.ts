@@ -4,7 +4,10 @@
  * frontend itself. Imported by tests only.
  */
 
-import { slug } from "../src/compiler/frontend/typespec/identity.mjs";
+/** Encode a grammar relationship verb as an identity segment. */
+function slug(verb: string): string {
+	return verb.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
 
 export type JsonObject = Record<string, unknown>;
 

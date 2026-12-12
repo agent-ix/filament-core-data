@@ -6,17 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-pub fn crate_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-}
-
-pub fn workspace_dir() -> PathBuf {
-    crate_dir()
-        .parent()
-        .and_then(Path::parent)
-        .expect("crate sits two levels below the workspace root")
-        .to_path_buf()
-}
+mod fixtures;
+pub use fixtures::*;
 
 /// A walk of `common.schema.json#/$defs/diagnostic` over one instance: the
 /// required keys, the closed key set, the code pattern, the severity enum,
@@ -139,130 +130,10 @@ pub fn common_schema() -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// FR-097 helpers (Task-134): lifting fixtures to a scratch directory and
-// shelling to the FR-050 node reader.
+// Ordering and normalization checks for emitted fixtures.
 // ---------------------------------------------------------------------------
 
 use std::process::Command;
-
-use agent_ix_extraction_frontend::{lift, LiftOutcome, LiftRequest};
-
-pub fn fixture(name: &str) -> PathBuf {
-    crate_dir().join("fixtures").join(name)
-}
-
-pub fn business_module() -> PathBuf {
-    fixture("modules/fixture-domain")
-}
-
-pub fn edge_vocabulary() -> PathBuf {
-    fixture("modules/fixture-edges")
-}
-
-/// The `fixture-systems` module (FR-143 #188): the
-/// systems-model kinds `part`, `port`, `connection`, `allocation` and
-/// `interface`. Not one of [`module_roots`]: only the systems-lowering tests
-/// load it, alongside [`business_module`] and [`edge_vocabulary`].
-pub fn soa_module() -> PathBuf {
-    fixture("modules/fixture-systems")
-}
-
-/// The module roots every lift loads (FR-094: the business objects and the
-/// fixture-edges registry).
-pub fn module_roots() -> Vec<PathBuf> {
-    vec![business_module(), edge_vocabulary()]
-}
-
-/// A request lifting the fixture bundle `name` to `<out_dir>/semantic-ir.json`.
-pub fn request(name: &str, out_dir: &Path) -> LiftRequest {
-    request_at(&fixture(name), out_dir)
-}
-
-pub fn request_at(bundle_root: &Path, out_dir: &Path) -> LiftRequest {
-    LiftRequest {
-        bundle_root: bundle_root.to_path_buf(),
-        module_roots: declared_module_roots(bundle_root),
-        out: out_dir.join("semantic-ir.json"),
-        diagnostics: None,
-    }
-}
-
-/// Lift the fixture `name` into a fresh scratch directory.
-pub fn lift_fixture(name: &str) -> (tempfile::TempDir, LiftRequest, LiftOutcome) {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let request = request(name, dir.path());
-    let outcome = lift(&request);
-    (dir, request, outcome)
-}
-
-/// Every committed fixture bundle root (a directory holding `spec/spec.md`)
-/// under `fixtures/`, as `fixtures/`-relative names in path order.
-pub fn bundle_fixtures() -> Vec<String> {
-    fn walk(dir: &Path, root: &Path, out: &mut Vec<String>) {
-        if dir.join("spec/spec.md").is_file() {
-            let name = dir
-                .strip_prefix(root)
-                .expect("under fixtures")
-                .to_string_lossy()
-                .into_owned();
-            out.push(name);
-            return;
-        }
-        let mut entries: Vec<PathBuf> = fs::read_dir(dir)
-            .expect("read_dir")
-            .map(|e| e.expect("entry").path())
-            .filter(|p| p.is_dir())
-            .collect();
-        entries.sort();
-        for entry in entries {
-            walk(&entry, root, out);
-        }
-    }
-    let root = crate_dir().join("fixtures");
-    let mut out = Vec::new();
-    for name in [
-        "architecture",
-        "business",
-        "clauses",
-        "snapshot-fence",
-        "snapshot-table",
-        "edges",
-        "legacy",
-        "lower",
-        "negatives",
-        "resolve",
-    ] {
-        walk(&root.join(name), &root, &mut out);
-    }
-    out
-}
-
-/// Every fixture bundle whose lift writes a document, each lifted into its
-/// own scratch directory, in path order. The four core positives must be
-/// among them. `legacy` is not one: its only artifact is legacy-form, so
-/// `types` is empty and the reader's schema refuses the envelope (EC-140).
-pub fn positive_lifts() -> Vec<(String, tempfile::TempDir, LiftRequest, LiftOutcome)> {
-    let mut out = Vec::new();
-    for name in bundle_fixtures() {
-        let (dir, request, outcome) = lift_fixture(&name);
-        if matches!(outcome, LiftOutcome::Written { .. }) {
-            out.push((name, dir, request, outcome));
-        }
-    }
-    let names: Vec<&str> = out.iter().map(|(n, ..)| n.as_str()).collect();
-    for core in [
-        "business",
-        "snapshot-fence",
-        "snapshot-table",
-        "lower/collections",
-    ] {
-        assert!(
-            names.contains(&core),
-            "{core} lifts to a document: {names:?}"
-        );
-    }
-    out
-}
 
 /// The outcome of one `node` invocation.
 pub struct NodeRun {
@@ -273,7 +144,7 @@ pub struct NodeRun {
 
 /// Run `node` with `args` and `stdin`, resolving `node` on `path` (the
 /// process `PATH` when `None`). `Err` names `node` when it cannot be
-/// spawned (FR-097-AC-11).
+/// spawned.
 pub fn run_node(args: &[&str], stdin: &[u8], path: Option<&str>) -> Result<NodeRun, String> {
     use std::io::Write;
     let mut command = Command::new("node");
@@ -286,9 +157,9 @@ pub fn run_node(args: &[&str], stdin: &[u8], path: Option<&str>) -> Result<NodeR
     if let Some(path) = path {
         command.env("PATH", path);
     }
-    let mut child = command.spawn().map_err(|e| {
-        format!("`node` could not be started ({e}): the FR-050 reader needs node on PATH")
-    })?;
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("`node` could not be started ({e})"))?;
     child
         .stdin
         .take()
@@ -303,34 +174,14 @@ pub fn run_node(args: &[&str], stdin: &[u8], path: Option<&str>) -> Result<NodeR
     })
 }
 
-/// `normalizeIr` of `src/compiler/ir/normalize.mjs` over the JSON on stdin,
-/// as bytes, unmodified.
+/// Normalize the published IR document through the shared Rust normalizer.
 pub fn normalize_ir(bytes: &[u8]) -> Vec<u8> {
-    let script = format!(
-        "const fs=require('fs');const {{pathToFileURL}}=require('url');\
-         import(pathToFileURL({:?}).href).then(m=>{{\
-         const doc=JSON.parse(fs.readFileSync(0,'utf8'));\
-         process.stdout.write(m.normalizeIr(doc));}}).catch(e=>{{console.error(e);process.exit(3);}});",
-        workspace_dir().join("src/compiler/ir/normalize.mjs").to_string_lossy()
-    );
-    let run = run_node(&["-e", &script], bytes, None).expect("node runs");
-    assert_eq!(run.status, 0, "normalizeIr failed: {}", run.stderr);
-    run.stdout
-}
-
-/// `node src/compiler/cli.mjs inspect --ir <path> --json`: the exit status
-/// and the parsed summary.
-pub fn inspect(path: &Path) -> (i32, Value) {
-    let path = path.to_string_lossy().into_owned();
-    let run = run_node(
-        &["src/compiler/cli.mjs", "inspect", "--ir", &path, "--json"],
-        &[],
-        None,
-    )
-    .expect("node runs");
-    let summary: Value = serde_json::from_slice(&run.stdout)
-        .unwrap_or_else(|e| panic!("inspect output is JSON ({e}): {}", run.stderr));
-    (run.status, summary)
+    use agent_ix_semantic_ir::{
+        json::{parse, Json},
+        normalize::normalized,
+    };
+    let document = parse(std::str::from_utf8(bytes).expect("IR UTF-8")).expect("IR JSON");
+    normalized(&Json::Object(vec![("ir".to_owned(), document)])).into_bytes()
 }
 
 /// `strings` sorted by `Intl.Collator(locale).compare` in node.
@@ -364,24 +215,6 @@ pub fn entries(dir: &Path) -> Vec<String> {
 use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
-
-/// The fixture inventory root.
-pub fn fixtures_root() -> PathBuf {
-    crate_dir().join("fixtures")
-}
-
-/// The module roots a fixture bundle is lifted under, exactly as the
-/// golden writer decides them (`write::fixture_module_roots`): the roots
-/// its `modules.json` names, else its own `modules/*`, else the default
-/// pair.
-pub fn declared_module_roots(bundle_root: &Path) -> Vec<PathBuf> {
-    agent_ix_extraction_frontend::write::fixture_module_roots(
-        bundle_root,
-        &fixtures_root(),
-        &module_roots(),
-    )
-    .unwrap_or_else(|e| panic!("{}: module roots: {e}", bundle_root.display()))
-}
 
 /// The cargo target directory the test binary runs from
 /// (`<target>/debug/deps/<test>`), so a scratch directory under it is
@@ -453,10 +286,6 @@ pub fn copy_tree(src: &Path, dst: &Path) {
 }
 
 /// The parsed JSON of `path`.
-pub fn read_json(path: &Path) -> Value {
-    serde_json::from_slice(&fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display())))
-        .unwrap_or_else(|e| panic!("{} is not JSON: {e}", path.display()))
-}
 
 /// The offset of the first differing byte of `a` and `b`, when they differ.
 pub fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {

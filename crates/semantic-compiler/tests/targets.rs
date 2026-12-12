@@ -1,0 +1,659 @@
+use agent_ix_semantic_compiler::{
+    sysml,
+    targets::{generate_target, generate_with_producer, State, Target},
+};
+use agent_ix_semantic_ir::json::{parse, to_document_string, Json};
+use agent_ix_semantic_schema::{COMMON, OUTPUT_MANIFEST};
+use ix_trace_rs::trace;
+use jsonschema::{Draft, Registry};
+
+const DOMAIN: &str =
+    include_str!("../../../fixtures/semantic/v1/positive/sysml-config-domain-bundle.json");
+
+const EXPECTED_MANIFEST: &str = concat!(
+    "{\n",
+    "\t\"contractVersion\": \"1.0.0\",\n",
+    "\t\"backend\": \"ix://agent-ix/filament-core-data/sysml-target\",\n",
+    "\t\"state\": \"success\",\n",
+    "\t\"files\": [\n",
+    "\t\t{\n",
+    "\t\t\t\"path\": \"model.sysml\",\n",
+    "\t\t\t\"mediaType\": \"text/x-sysml\",\n",
+    "\t\t\t\"semanticIdentities\": [\n",
+    "\t\t\t\t\"ix://agent-ix/config-service/ConfigRevision\"\n",
+    "\t\t\t]\n",
+    "\t\t}\n",
+    "\t],\n",
+    "\t\"diagnostics\": []\n",
+    "}\n",
+);
+
+fn request() -> serde_json::Value {
+    serde_json::json!({
+        "contractVersion": "1.0.0",
+        "ir": serde_json::from_str::<serde_json::Value>(DOMAIN).expect("domain"),
+        "profile": {
+            "contractVersion": "1.0.0",
+            "identity": "ix://agent-ix/filament-core-data/profile/sysml-v2-textual-2.0",
+            "version": "2.0.0",
+            "authority": "semantic-source",
+            "editDirection": "read-only",
+            "roundTrip": "one-way",
+            "unknownPolicy": "reject",
+            "allowedOmissions": [],
+            "enrichment": false,
+            "materializationLifetime": "durable"
+        },
+        "mappings": [],
+        "backend": {
+            "identity": sysml::IDENTITY,
+            "version": sysml::VERSION,
+            "supportedIrVersions": ["2.0.0"],
+            "supportedFeatures": ["record", "enum", "alias", "scalar"],
+            "options": {}
+        },
+        "outputRoot": "generated/sysml-v2-textual",
+        "limits": {
+            "maxInputBytes": 16777216,
+            "maxDepth": 128,
+            "maxNodes": 100000,
+            "maxCollectionItems": 10000,
+            "maxDiagnostics": 1000
+        }
+    })
+}
+
+fn parse_request(request: &serde_json::Value) -> Json {
+    parse(&request.to_string()).expect("compiler JSON")
+}
+
+#[trace("TC-1895", "FR-148-AC-8")]
+#[test]
+fn native_targets_refuse_admitted_option_shapes_before_projection() {
+    use std::{fs, process::Command};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let output = scratch.path().join("output");
+    let mut document: serde_json::Value = serde_json::from_str(DOMAIN).unwrap();
+    let types = document["types"].as_array_mut().unwrap();
+    let mut option = types[0].clone();
+    option.as_object_mut().unwrap().remove("scalar");
+    option["identity"] = "ix://agent-ix/config-service/OptionalCount".into();
+    option["displayName"] = "OptionalCount".into();
+    option["kind"] = "option".into();
+    option["inner"] = "ix://filament/native/Integer".into();
+    let mut clock_alias = option.clone();
+    clock_alias.as_object_mut().unwrap().remove("inner");
+    clock_alias["identity"] = "ix://agent-ix/config-service/ClockAlias".into();
+    clock_alias["displayName"] = "ClockAlias".into();
+    clock_alias["kind"] = "alias".into();
+    clock_alias["target"] = "ix://filament/native/Clock".into();
+    types.extend([option, clock_alias]);
+    fs::write(&input, serde_json::to_vec(&document).unwrap()).unwrap();
+
+    for target in Target::ALL {
+        let generated = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .args(["generate", "--target", target.registration().0, "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(&output)
+            .output()
+            .unwrap();
+        assert_eq!(
+            generated.status.code(),
+            Some(1),
+            "{target:?}: {generated:?}"
+        );
+        assert!(!output.exists(), "{target:?}");
+        let manifest: serde_json::Value = serde_json::from_slice(&generated.stdout).unwrap();
+        assert_eq!(manifest["state"], "unsupported", "{target:?}: {manifest}");
+        assert_eq!(manifest["files"], serde_json::json!([]));
+        let diagnostics = manifest["diagnostics"].as_array().unwrap();
+        assert_eq!(diagnostics.len(), 1, "{target:?}: {manifest}");
+        assert_eq!(diagnostics[0]["blocking"], true);
+        assert_eq!(
+            diagnostics[0]["code"],
+            "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE"
+        );
+    }
+}
+
+#[trace("FR-071-AC-2", "FR-071-AC-3", "FR-071-AC-4", "FR-138-AC-1")]
+#[test]
+fn native_cli_writes_sysml_and_manifest_only_after_admission() {
+    use std::{fs, process::Command};
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    fs::write(&input, DOMAIN).unwrap();
+    let invoke = |root: &std::path::Path| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .env_clear()
+            .current_dir(scratch.path())
+            .args(["generate", "--target", "sysml-v2-textual", "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(root)
+            .output()
+            .unwrap()
+    };
+    let first = scratch.path().join("first");
+    let second = scratch.path().join("second");
+    for path in [&first, &second] {
+        let generated = invoke(path);
+        assert_eq!(generated.status.code(), Some(0), "{generated:?}");
+        assert_eq!(generated.stdout, EXPECTED_MANIFEST.as_bytes());
+    }
+    let generated = fs::read(first.join("model.sysml")).unwrap();
+    assert_eq!(generated, fs::read(second.join("model.sysml")).unwrap());
+    assert!(!first.join("model.sysml.tmp").exists());
+
+    fs::write(&input, r#"{"contractVersion":"unsupported"}"#).unwrap();
+    let absent = scratch.path().join("absent");
+    for path in [&first, &absent] {
+        let blocked = invoke(path);
+        assert_eq!(blocked.status.code(), Some(1));
+        let manifest: serde_json::Value = serde_json::from_slice(&blocked.stdout).unwrap();
+        assert_eq!(manifest["state"], "invalid");
+        assert_eq!(manifest["files"], serde_json::json!([]));
+    }
+    assert_eq!(generated, fs::read(first.join("model.sysml")).unwrap());
+    assert!(!absent.exists());
+}
+
+#[trace("FR-071-AC-5")]
+#[test]
+fn native_generate_preserves_existing_outputs_when_staging_a_later_file_fails() {
+    use std::{fs, process::Command};
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let output = scratch.path().join("output");
+    fs::create_dir(&output).unwrap();
+    fs::write(
+        &input,
+        include_bytes!("../../../fixtures/semantic/v1/positive/config-version-v2.json"),
+    )
+    .unwrap();
+    fs::write(output.join("ConfigVersion.json"), "existing").unwrap();
+    fs::write(output.join("index.json.tmp"), "other writer").unwrap();
+
+    let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["generate", "--target", "json-schema", "--ir"])
+        .arg(input)
+        .arg("--out-root")
+        .arg(&output)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(1));
+    assert!(result.stdout.is_empty());
+    assert_eq!(
+        fs::read_to_string(output.join("ConfigVersion.json")).unwrap(),
+        "existing"
+    );
+    assert_eq!(
+        fs::read_to_string(output.join("index.json.tmp")).unwrap(),
+        "other writer"
+    );
+    let mut files = fs::read_dir(output)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect::<Vec<_>>();
+    files.sort();
+    assert_eq!(files, ["ConfigVersion.json", "index.json.tmp"]);
+}
+
+fn manifest_validator() -> jsonschema::Validator {
+    let common: serde_json::Value = serde_json::from_str(COMMON).expect("common schema");
+    let identity = common["$id"].as_str().expect("common id").to_owned();
+    let registry = Registry::new()
+        .add(identity, Draft::Draft202012.create_resource(common))
+        .expect("resource")
+        .prepare()
+        .expect("schema registry");
+    jsonschema::draft202012::options()
+        .with_registry(&registry)
+        .build(&serde_json::from_str(OUTPUT_MANIFEST).expect("manifest schema"))
+        .expect("manifest validator")
+}
+
+#[trace("FR-063-AC-1", "FR-063-AC-2", "FR-063-AC-19")]
+#[test]
+fn native_registry_matches_published_target_vocabulary() {
+    let schema: serde_json::Value = serde_json::from_str(COMMON).expect("published common");
+    let enum_values = schema["$defs"]["target"]["enum"]
+        .as_array()
+        .expect("target enum");
+    let names: Vec<_> = Target::ALL
+        .iter()
+        .map(|target| target.registration().0)
+        .collect();
+    assert_eq!(
+        enum_values
+            .iter()
+            .map(|value| value.as_str().expect("wire name"))
+            .collect::<Vec<_>>(),
+        names
+    );
+    for target in Target::ALL {
+        let (name, owner) = target.registration();
+        assert_eq!(name.parse(), Ok(target));
+        assert!(owner.starts_with("agent-ix/filament-core-data#"));
+        assert_eq!(
+            target.is_implemented(),
+            matches!(
+                target,
+                Target::JsonSchema
+                    | Target::Rust
+                    | Target::SysmlTextual
+                    | Target::TypeScript
+                    | Target::PythonPydantic
+                    | Target::PythonDataclass
+            )
+        );
+    }
+    assert!("spec-bundle".parse::<Target>().is_err());
+}
+
+#[trace(
+    "FR-136-AC-2",
+    "FR-136-AC-3",
+    "FR-136-AC-4",
+    "FR-136-AC-6",
+    "FR-063-AC-23"
+)]
+#[test]
+fn python_targets_receive_the_native_schema_bundle_through_one_effect() {
+    let request = parse_request(&request());
+    for (target, profile) in [
+        (Target::PythonPydantic, "pydantic_v2_basemodel"),
+        (Target::PythonDataclass, "pydantic_v2_dataclass"),
+    ] {
+        let mut calls = 0;
+        let mut produce = |input: &Json| {
+            calls += 1;
+            assert_eq!(input.get("profileId").and_then(Json::as_str), Some(profile));
+            assert!(input
+                .get("documents")
+                .unwrap()
+                .get("ConfigRevision.json")
+                .is_some());
+            assert!(input.get("documents").unwrap().get("index.json").is_none());
+            assert!(input.get("index").is_some());
+            Ok(std::collections::BTreeMap::from([(
+                "model/__init__.py".to_owned(),
+                String::new(),
+            )]))
+        };
+        let generation = generate_with_producer(
+            target,
+            &request,
+            |text, _| text.to_owned(),
+            Some(&mut produce),
+        )
+        .unwrap();
+        assert_eq!(generation.state, State::Success);
+        assert_eq!(generation.files[0].media_type, "text/x-python");
+        assert_eq!(
+            generation.files[0].semantic_identities,
+            ["ix://agent-ix/config-service"]
+        );
+        assert_eq!(calls, 1);
+        let manifest = generation.manifest_json().unwrap();
+        assert!(manifest_validator().is_valid(&serde_json::from_str(&manifest).unwrap()));
+        let unavailable = generate_target(target, &request, |text, _| text.to_owned()).unwrap();
+        assert_eq!(unavailable.state, State::Unavailable);
+        assert!(unavailable.files.is_empty());
+    }
+}
+
+#[trace(
+    "FR-063-AC-5",
+    "FR-063-AC-7",
+    "FR-063-AC-20",
+    "FR-063-AC-23",
+    "FR-138-AC-1"
+)]
+#[test]
+fn native_sysml_target_preserves_manifest_bytes_and_calls_formatter() {
+    let request = parse_request(&request());
+    let direct = sysml::project(request.get("ir").expect("IR"))
+        .file
+        .expect("domain projection");
+    let mut formats = 0;
+    let generated = generate_target(Target::SysmlTextual, &request, |text, path| {
+        formats += 1;
+        assert_eq!(path, "model.sysml");
+        assert_eq!(text, direct.text);
+        text.to_uppercase()
+    })
+    .expect("generation");
+    assert_eq!(formats, 1);
+    assert_eq!(generated.state, State::Success);
+    assert_eq!(generated.files.len(), 1);
+    assert_eq!(generated.files[0].text, direct.text.to_uppercase());
+    let encoded = generated.manifest_json().expect("manifest JSON");
+    assert_eq!(encoded, EXPECTED_MANIFEST);
+    assert!(manifest_validator().is_valid(&serde_json::from_str(&encoded).expect("manifest")));
+}
+
+#[trace(
+    "FR-063-AC-3",
+    "FR-063-AC-4",
+    "FR-063-AC-5",
+    "FR-063-AC-10",
+    "FR-063-AC-23"
+)]
+#[test]
+fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
+    let validator = manifest_validator();
+    let valid = request();
+
+    let mut invalid = valid.clone();
+    invalid
+        .as_object_mut()
+        .expect("request object")
+        .remove("profile");
+    let mut missing_ir = valid.clone();
+    missing_ir.as_object_mut().unwrap().remove("ir");
+    let mut invalid_mappings = valid.clone();
+    invalid_mappings["mappings"] = serde_json::json!([null]);
+    let mut old_version = valid.clone();
+    old_version["ir"]["contractVersion"] = "1.0.0".into();
+    let mut unsupported = valid.clone();
+    unsupported["ir"]["types"][2]["abstract"] = true.into();
+    let mut exhausted = valid.clone();
+    exhausted["limits"]["maxNodes"] = 1.into();
+
+    for (request, target, state, pointer, code) in [
+        (
+            &invalid,
+            Target::Rust,
+            State::Invalid,
+            "/profile",
+            "agent-ix.compiler.INVALID_REQUEST",
+        ),
+        (
+            &missing_ir,
+            Target::Rust,
+            State::Invalid,
+            "/ir",
+            "agent-ix.compiler.INVALID_REQUEST",
+        ),
+        (
+            &invalid_mappings,
+            Target::TypeScript,
+            State::Invalid,
+            "/mappings/0",
+            "agent-ix.compiler.INVALID_REQUEST",
+        ),
+        (
+            &old_version,
+            Target::SysmlTextual,
+            State::Invalid,
+            "/ir/contractVersion",
+            "agent-ix.compiler.UNKNOWN_CONTRACT_VERSION",
+        ),
+        (
+            &exhausted,
+            Target::TypeScript,
+            State::Unavailable,
+            "",
+            "agent-ix.compiler.LIMIT_MAX_NODES",
+        ),
+        (
+            &unsupported,
+            Target::SysmlTextual,
+            State::Unsupported,
+            "/types/2",
+            "agent-ix.sysml-target.UNSUPPORTED_CONSTRUCT",
+        ),
+    ] {
+        let generated = generate_target(target, &parse_request(request), |_, _| {
+            panic!("a refused file cannot format")
+        })
+        .expect("generation");
+        assert_eq!(generated.state, state, "{:?}", generated.diagnostics);
+        assert!(generated.files.is_empty());
+        let finding = generated
+            .diagnostics
+            .iter()
+            .find(|entry| entry.pointer == pointer)
+            .expect("located finding");
+        assert_eq!(finding.code, code);
+        assert!(finding.blocking);
+        let encoded = generated.manifest_json().expect("manifest JSON");
+        assert!(
+            validator
+                .is_valid(&serde_json::from_str::<serde_json::Value>(&encoded).expect("manifest")),
+            "{encoded}"
+        );
+    }
+}
+
+#[trace("FR-050-AC-17", "FR-071-AC-4")]
+#[test]
+fn native_generate_keeps_the_readers_located_ir_schema_refusal() {
+    use std::{fs, process::Command};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let existing = scratch.path().join("existing");
+    let absent = scratch.path().join("absent");
+    fs::create_dir(&existing).unwrap();
+    fs::write(existing.join("KEEP"), b"existing artifact").unwrap();
+
+    let mut bundle: serde_json::Value =
+        serde_json::from_str(include_str!("../../../conformance/bases/minimal-2-0.json")).unwrap();
+    let field = &mut bundle["ir"]["types"][1]["fields"][0];
+    let locus = field["origin"]["source"].clone();
+    assert!(field.as_object_mut().unwrap().remove("nullable").is_some());
+    fs::write(&input, serde_json::to_vec(&bundle["ir"]).unwrap()).unwrap();
+    let mut request = request();
+    request["ir"] = bundle["ir"].take();
+    let request = parse_request(&request);
+    let validator = manifest_validator();
+    const CODE: &str = "agent-ix.semantic-ir.SCHEMA_VIOLATION";
+
+    for (target, key) in [(Target::Rust, "rust"), (Target::TypeScript, "typescript")] {
+        let generation = generate_target(target, &request, |_, _| {
+            panic!("a refused file cannot format")
+        })
+        .unwrap();
+        assert_eq!(generation.state, State::Invalid);
+        assert!(generation.files.is_empty());
+        let [issue] = generation.diagnostics.as_slice() else {
+            panic!("{target:?}: {:?}", generation.diagnostics);
+        };
+        assert_eq!(issue.code, CODE);
+        assert_eq!(issue.pointer, "/ir/types/1/fields/0");
+
+        for output in [&existing, &absent] {
+            let refused = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+                .env_clear()
+                .current_dir(scratch.path())
+                .args(["generate", "--target", key, "--ir"])
+                .arg(&input)
+                .arg("--out-root")
+                .arg(output)
+                .output()
+                .unwrap();
+            assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+            let manifest: serde_json::Value = serde_json::from_slice(&refused.stdout).unwrap();
+            assert!(validator.is_valid(&manifest), "{manifest}");
+            assert_eq!(manifest["state"], "invalid");
+            assert_eq!(manifest["files"], serde_json::json!([]));
+            let [issue] = manifest["diagnostics"].as_array().unwrap().as_slice() else {
+                panic!("{manifest}");
+            };
+            assert_eq!(issue["code"], CODE);
+            assert_eq!(issue["locus"], locus);
+            assert_eq!(issue["blocking"], true);
+            assert!(String::from_utf8_lossy(&refused.stderr)
+                .contains(&format!("{CODE} model/leaf.tsp:2:1")));
+        }
+    }
+    assert!(!absent.exists());
+    assert_eq!(fs::read_dir(&existing).unwrap().count(), 1);
+    assert_eq!(
+        fs::read(existing.join("KEEP")).unwrap(),
+        b"existing artifact"
+    );
+}
+
+#[trace("FR-063-AC-7")]
+#[test]
+fn native_target_uses_package_identity_when_no_types_are_rendered() {
+    let mut request = request();
+    request["ir"]["types"]
+        .as_array_mut()
+        .expect("IR types")
+        .truncate(2);
+    let native = parse_request(&request);
+    let generation = generate_target(Target::SysmlTextual, &native, |text, _| text.to_owned())
+        .expect("generation");
+    assert_eq!(
+        generation.state,
+        State::Success,
+        "{:?}",
+        generation.diagnostics
+    );
+    assert_eq!(
+        generation.files[0].semantic_identities,
+        ["ix://agent-ix/config-service"]
+    );
+    let manifest = parse(&generation.manifest_json().expect("manifest JSON")).expect("manifest");
+    let as_json = serde_json::from_str(&to_document_string(&manifest)).expect("manifest value");
+    assert!(manifest_validator().is_valid(&as_json));
+}
+
+#[trace(
+    "FR-056-AC-6",
+    "FR-056-AC-14",
+    "FR-063-AC-23",
+    "FR-071-AC-5",
+    "FR-057-AC-10"
+)]
+#[test]
+fn native_rust_cli_writes_manifest_and_preserves_output_on_backend_refusal() {
+    use std::{collections::BTreeMap, fs, path::Path, process::Command};
+
+    fn contents(root: &Path, at: &Path, output: &mut BTreeMap<String, Vec<u8>>) {
+        for entry in fs::read_dir(at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                contents(root, &path, output);
+            } else {
+                output.insert(
+                    path.strip_prefix(root)
+                        .unwrap()
+                        .to_str()
+                        .unwrap()
+                        .to_owned(),
+                    fs::read(path).unwrap(),
+                );
+            }
+        }
+    }
+
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let output = scratch.path().join("crate");
+    let manifest = scratch.path().join("manifest.json");
+    let mut bundle: serde_json::Value =
+        serde_json::from_str(include_str!("../../../conformance/bases/minimal-2-0.json")).unwrap();
+    let invoke = |path: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .env_clear()
+            .current_dir(scratch.path())
+            .args(["generate", "--target", "rust", "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(path)
+            .arg("--manifest")
+            .arg(&manifest)
+            .output()
+            .unwrap()
+    };
+    let write_input = |bundle: &serde_json::Value| {
+        fs::write(&input, serde_json::to_vec(&bundle["ir"]).unwrap()).unwrap();
+    };
+    write_input(&bundle);
+    let generated = invoke(&output);
+    assert_eq!(generated.status.code(), Some(0), "{generated:?}");
+    let encoded = fs::read(&manifest).unwrap();
+    let manifest_value: serde_json::Value = serde_json::from_slice(&encoded).unwrap();
+    assert_eq!(manifest_value["state"], "success");
+    assert_eq!(
+        manifest_value["backend"],
+        "ix://agent-ix/filament-core-data/rust-backend"
+    );
+    assert!(manifest_validator().is_valid(&manifest_value));
+
+    let mut emitted = BTreeMap::new();
+    contents(&output, &output, &mut emitted);
+    let files = manifest_value["files"].as_array().unwrap();
+    let paths: Vec<_> = files
+        .iter()
+        .map(|file| file["path"].as_str().unwrap())
+        .collect();
+    assert!(emitted.keys().map(String::as_str).eq(paths));
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test/fixtures/rust-serde/goldens/minimal-2-0");
+    for entry in files {
+        let path = entry["path"].as_str().unwrap();
+        assert_eq!(
+            emitted[path],
+            fs::read(golden.join(path)).unwrap(),
+            "{path}"
+        );
+        match path {
+            "Cargo.toml" => assert_eq!(entry["mediaType"], "application/toml"),
+            "README.md" => assert_eq!(entry["mediaType"], "text/markdown"),
+            "LICENSE" => assert_eq!(entry["mediaType"], "text/plain"),
+            _ => assert_eq!(entry["mediaType"], "text/x-rust"),
+        }
+        let identity = match path {
+            "src/types/leaf.rs" => "ix://agent-ix/conformance/Leaf",
+            "src/types/text.rs" => "ix://agent-ix/conformance/Text",
+            _ => "ix://agent-ix/conformance",
+        };
+        assert_eq!(entry["semanticIdentities"], serde_json::json!([identity]));
+    }
+
+    let types = bundle["ir"]["types"].as_array_mut().unwrap();
+    let text = types
+        .iter_mut()
+        .find(|node| node["displayName"] == "Text")
+        .unwrap();
+    let origin = text["origin"].clone();
+    text["constraints"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "identity": "ix://agent-ix/conformance/constraint/unsupported-format",
+            "keyword": "format",
+            "appliesTo": "ix://agent-ix/conformance/Text",
+            "operands": {"name": "agent-ix:plain-text"},
+            "diagnosticCode": "agent-ix.conformance.UNKNOWN_FORMAT",
+            "origin": origin,
+        }));
+    write_input(&bundle);
+    let absent = scratch.path().join("absent");
+    for path in [&output, &absent] {
+        let refused = invoke(path);
+        assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+        let refused_manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+        assert!(manifest_validator().is_valid(&refused_manifest));
+        assert_eq!(refused_manifest["state"], "unsupported");
+        assert_eq!(
+            refused_manifest["diagnostics"][0]["code"],
+            "agent-ix.rust-backend.UNKNOWN_FORMAT"
+        );
+        assert_eq!(refused_manifest["files"], serde_json::json!([]));
+    }
+    assert!(!absent.exists());
+    let mut unchanged = BTreeMap::new();
+    contents(&output, &output, &mut unchanged);
+    assert_eq!(emitted, unchanged);
+}

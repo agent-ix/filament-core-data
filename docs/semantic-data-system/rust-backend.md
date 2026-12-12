@@ -8,7 +8,7 @@ status: normative
      rendered from, and `make lint` runs that check. -->
 # Rust/Serde backend mapping and declared decisions
 
-Rendered from `src/compiler/backends/rust-serde/mapping-table.json`, which is
+Rendered from `crates/semantic-compiler/data/rust-serde/mapping-table.json`, which is
 the single machine-readable mapping table. 70 rows across
 12 axes. A construct that selects no row and no named refusal is an
 `agent-ix.rust-backend.UNSUPPORTED_CONSTRUCT`; the mapping is total by
@@ -83,28 +83,28 @@ construction, not by claim.
 
 | Selector | Rust form | Serde | Mechanism | Refusal |
 |---|---|---|---|---|
-| `[object Object]` | `T` | — | the composed member type | — |
-| `[object Object]` | `Option<T>` | `default`, `skip_serializing_if = "Option::is_none"` | the composed member type | — |
-| `[object Object]` | `Nullable<T>` | `deserialize_with = "serde::Deserialize::deserialize"` | an explicit deserializer for the wire field requires the key before Nullable reads its value | — |
-| `[object Object]` | `Option<Nullable<T>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null distinguishable | — |
-| `[object Object]` | `Vec<T>` | — | the composed member type; boundedness does not change it | — |
-| `[object Object]` | `Option<Vec<T>>` | `default`, `skip_serializing_if = "Option::is_none"` | the composed member type; boundedness does not change it | — |
-| `[object Object]` | `Vec<Nullable<T>>` | — | the composed member type; boundedness does not change it | — |
-| `[object Object]` | `Option<Vec<Nullable<T>>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null distinguishable | — |
-| `[object Object]` | `null` | — | refused: a member that may never be present has no Rust form serde round-trips | `agent-ix.rust-backend.UNSUPPORTED_MULTIPLICITY` |
+| `field:single/non-null/required` | `T` | — | the composed member type | — |
+| `field:single/non-null/optional` | `Option<T>` | `default`, `skip_serializing_if = "Option::is_none"` | the composed member type | — |
+| `field:single/nullable/required` | `Nullable<T>` | `deserialize_with = "serde::Deserialize::deserialize"` | an explicit deserializer for the wire field requires the key before Nullable reads its value | — |
+| `field:single/nullable/optional` | `Option<Nullable<T>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null distinguishable | — |
+| `field:collection/non-null/required` | `Vec<T>` | — | the composed member type; boundedness does not change it | — |
+| `field:collection/non-null/optional` | `Option<Vec<T>>` | `default`, `skip_serializing_if = "Option::is_none"` | the composed member type; boundedness does not change it | — |
+| `field:collection/nullable/required` | `Vec<Nullable<T>>` | — | the composed member type; boundedness does not change it | — |
+| `field:collection/nullable/optional` | `Option<Vec<Nullable<T>>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null distinguishable | — |
+| `field:multiplicity/upper-zero` | `null` | — | refused: a member that may never be present has no Rust form serde round-trips | `agent-ix.rust-backend.UNSUPPORTED_MULTIPLICITY` |
 
 ### unknownPolicy
 
 | Selector | Rust form | Serde | Mechanism | Refusal |
 |---|---|---|---|---|
-| `[object Object]` | `pub struct N { .. }` | `deny_unknown_fields` | serde refuses an unknown member at the boundary | — |
-| `[object Object]` | `UnknownMembers` | `flatten` | one flattened BTreeMap<String, SemanticValue> member; validate returns no diagnostic | — |
-| `[object Object]` | `UnknownMembers` | `flatten` | one flattened BTreeMap<String, SemanticValue> member; validate returns one UNKNOWN_MEMBER_SURFACED per retained member | `agent-ix.rust-backend.UNKNOWN_MEMBER_SURFACED` |
-| `[object Object]` | `pub enum N { .. }` | — | serde's own default, under which an unrecognised variant is a deserialization error | — |
-| `[object Object]` | `a generated catch-all variant Unknown(String) on an enum, Unknown(UnknownVariant) on a union` | — | a hand-written Serialize and Deserialize that keep the unrecognised tag and, for a union, its payload as a SemanticValue, and round-trip unchanged; validate returns no diagnostic | — |
-| `[object Object]` | `a generated catch-all variant Unknown(String) on an enum, Unknown(UnknownVariant) on a union` | — | as preserve, and validate returns one UNKNOWN_MEMBER_SURFACED for an unrecognised variant | `agent-ix.rust-backend.UNKNOWN_MEMBER_SURFACED` |
-| `[object Object]` | `null` | — | refused: a tuple has no Rust form, so no policy applies to it before the construct is refused with UNSUPPORTED_CONSTRUCT | `agent-ix.rust-backend.UNSUPPORTED_CONSTRUCT` |
-| `[object Object]` | `null` | — | inert: a scalar has no members, a sequence and a map admit every element and every key by construction, and an alias (core kind or construct) and a reference are transparent, and an interface and a namespace construct carry no instance data. The declared value is carried verbatim into the type's metadata constant and stated inert in the generated documentation; it is never dropped and never refused | — |
+| `unknownPolicy:record/reject` | `pub struct N { .. }` | `deny_unknown_fields` | serde refuses an unknown member at the boundary | — |
+| `unknownPolicy:record/preserve` | `UnknownMembers` | `flatten` | one flattened BTreeMap<String, SemanticValue> member; validate returns no diagnostic | — |
+| `unknownPolicy:record/surface` | `UnknownMembers` | `flatten` | one flattened BTreeMap<String, SemanticValue> member; validate returns one UNKNOWN_MEMBER_SURFACED per retained member | `agent-ix.rust-backend.UNKNOWN_MEMBER_SURFACED` |
+| `unknownPolicy:variants/reject` | `pub enum N { .. }` | — | serde's own default, under which an unrecognised variant is a deserialization error | — |
+| `unknownPolicy:variants/preserve` | `a generated catch-all variant Unknown(String) on an enum, Unknown(UnknownVariant) on a union` | — | a hand-written Serialize and Deserialize that keep the unrecognised tag and, for a union, its payload as a SemanticValue, and round-trip unchanged; validate returns no diagnostic | — |
+| `unknownPolicy:variants/surface` | `a generated catch-all variant Unknown(String) on an enum, Unknown(UnknownVariant) on a union` | — | as preserve, and validate returns one UNKNOWN_MEMBER_SURFACED for an unrecognised variant | `agent-ix.rust-backend.UNKNOWN_MEMBER_SURFACED` |
+| `unknownPolicy:tuple` | `null` | — | refused: a tuple has no Rust form, so no policy applies to it before the construct is refused with UNSUPPORTED_CONSTRUCT | `agent-ix.rust-backend.UNSUPPORTED_CONSTRUCT` |
+| `unknownPolicy:inert` | `null` | — | inert: a scalar has no members, a sequence and a map admit every element and every key by construction, and an alias (core kind or construct) and a reference are transparent, and an interface and a namespace construct carry no instance data. The declared value is carried verbatim into the type's metadata constant and stated inert in the generated documentation; it is never dropped and never refused | — |
 
 ### defaultKind
 
@@ -131,7 +131,7 @@ construction, not by claim.
 
 | Selector | Rust form | Serde | Mechanism | Refusal |
 |---|---|---|---|---|
-| `roles,origin,relationships,operations,clauses,occurrences` | `generated const metadata` | — | emitted beside the types they belong to, preserving every member the IR carries; an operation is metadata and never a Rust function | — |
+| `metadata:contract` | `generated const metadata` | — | emitted beside the types they belong to, preserving every member the IR carries; an operation is metadata and never a Rust function | — |
 
 ### indirection
 

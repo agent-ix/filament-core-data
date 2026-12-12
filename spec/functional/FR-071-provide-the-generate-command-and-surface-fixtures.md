@@ -47,11 +47,9 @@ surface did not grow" is a checked fact rather than a review opinion.
 
 ## Outputs
 
-- `src/compiler/backends/typescript-v1/emit.mjs` exporting `emitTypeScriptPackage(request, options)`, the orchestration behind the `generate` verb
-- `src/compiler/backends/typescript-v1/emit.d.mts` declaring `emitTypeScriptPackage` and its request and result shapes
-- `src/compiler/backends/format.mjs` exporting `biomeFormatter(host)`, the injected formatter that renders generated text through the pinned `@biomejs/biome` binary
-- `src/compiler/backends/format.d.mts` declaring that surface
-- The `generate` verb added to the existing `src/compiler/cli.mjs`, whose four existing verbs are unchanged
+- `crates/semantic-compiler/src/generate_cli.rs` orchestrates the `generate` verb.
+- `crates/semantic-compiler/src/generate_cli/formatter.rs` supplies the injected formatter using the pinned `@biomejs/biome` binary.
+- The native compiler's `generate` command
 - `make generate-typescript` and `make generate-typescript-check` targets
 - `test/fixtures/backends/typescript/tsconfig.json`, the strict configuration the generated package and the type-level fixtures are checked under
 - `test/fixtures/backends/typescript/bundle-surface/**`, the entry modules and the committed reachable-symbol record
@@ -63,11 +61,11 @@ surface did not grow" is a checked fact rather than a review opinion.
 ### The command
 
 - The CLI SHALL accept `generate --ir <file> --target <target> --out-root <dir> [--profile <file>] [--manifest <file>] [--limits <file>]`.
-- The existing `emit-ir`, `compile`, `inspect`, and `diff` verbs SHALL keep their current flags and behavior unchanged, so no caller of the issue #19 command line is moved by this requirement.
+- The `compile`, `inspect`, and `diff` verbs SHALL keep their published flags and behavior under FR-052.
 - `generate` SHALL default `--target` to `typescript`.
 - If `--target` names a target the backend registry has registered as declared-unimplemented, then `generate` SHALL name that target and the issue the registry records as its owner, as the frontend seam does for an unimplemented dialect.
 - If `--target` names a value outside the closed target vocabulary, then `generate` SHALL reject the invocation as a usage error rather than as a document defect.
-- `generate` SHALL apply the `DEFAULT_LIMITS` of `src/compiler/diagnostics.mjs` where `--limits` is absent, and the file's values where it is present.
+- `generate` SHALL apply the shared native limits defaults where `--limits` is absent, and the file's values where it is present.
 - `generate` SHALL read no environment variable to decide behavior; every input is a flag or a file.
 - `generate` SHALL write every output by creating a sibling temporary file `<path>.tmp` in the same directory and renaming it over the target, so a failed write cannot leave a half-written file.
 - Those temporary paths SHALL be the only paths the command creates beyond the ones the caller named.
@@ -86,10 +84,9 @@ surface did not grow" is a checked fact rather than a review opinion.
 ### Deterministic formatted output
 
 - The issue's third deliverable names deterministic *formatted* output, and determinism alone does not supply it: two runs of a consistently ugly generator agree with each other. This requirement SHALL therefore settle the formatting as well as the stability.
-- `generateTarget` SHALL take an injected `options.format(text, path)`, and `emitTypeScriptPackage` SHALL supply the formatter of `src/compiler/backends/format.mjs`.
-- `biomeFormatter` SHALL render generated text through the `@biomejs/biome` binary at the exact version this repository's lockfile pins, in the manner `conformance/tools/format-json.mjs` already renders generated JSON.
-- `src/compiler/backends/format.mjs` SHALL be the one module under `src/compiler/backends/` that starts a child process, and it SHALL say so in its own header, as `src/compiler/identity.mjs` already says it is the one module under `src/compiler/` outside `cli.mjs` that reads a file.
-- Every module under `src/compiler/backends/typescript-v1/` SHALL remain pure, receiving the formatter as an argument rather than reaching for it.
+- The generation seam SHALL take an injected `format(text, path)` callback. The CLI SHALL supply its formatter from `generate_cli/formatter.rs`.
+- The TypeScript formatter SHALL render text using the `@biomejs/biome` version pinned by this repository's lockfile.
+- The TypeScript generation modules SHALL leave process execution to the CLI formatter.
 - Because the formatter is the repository's own, `biome format .` over the committed generated fixture SHALL report no change, and `biome.json` SHALL NOT be edited by this work.
 - If the formatter is unavailable or exits non-zero, then `generate` SHALL fail with a blocking diagnostic naming it, rather than writing unformatted output.
 
@@ -160,14 +157,15 @@ surface did not grow" is a checked fact rather than a review opinion.
 | FR-071-AC-10 | The four presence and nullability forms appear as four distinct declared property types in the type-level fixture, checked by assignability probes rather than by inspection. | Compile |
 | FR-071-AC-11 | The committed reachable-symbol record matches the walk's result for every declared entry module, adding an export to an entry's reachable set fails the check, and removing `"sideEffects": false` from the generated manifest makes the walk fail rather than report a set. | Analysis |
 | FR-071-AC-12 | `make generate-typescript-check` writes no byte inside the repository tree, asserted by an unchanged `git status --porcelain` after it runs. | Integration |
-| FR-071-AC-13 | `emit-ir` over the spike entrypoint still reproduces `spikes/typespec-feasibility/generated/custom/semantic-ir.json` byte for byte, and `compile`, `inspect`, and `diff` still satisfy their FR-052 acceptance criteria. | Integration |
+| FR-071-AC-13 | `compile`, `inspect`, and `diff` satisfy their FR-052 acceptance criteria. | Integration |
 | FR-071-AC-14 | `package.json` `exports`, `main`, `module`, `types`, and `files` are byte-unchanged from the base endpoint of this change's history-pinned range, and no dependency was added to either lockfile. | Analysis |
 | FR-071-AC-15 | During a fixture generation the command opens no network socket and starts no child program other than the pinned `@biomejs/biome` formatter, asserted by an instrumented spawn. | Integration |
-| FR-071-AC-16 | The `generate` verb reads no environment variable, asserted by a static scan of `src/compiler/cli.mjs` and every module under `src/compiler/backends/typescript-v1/` for `process.env`. | Static |
+| FR-071-AC-16 | The native `generate` verb accepts its input and output settings from command flags and files. The TypeScript generation modules read no environment variables. | Static |
 | FR-071-AC-17 | `biome format .` reports no change over the committed generated fixture, and `biome.json` is byte-unchanged from the base endpoint of this change's history-pinned range. | Static |
 | FR-071-AC-18 | A generation whose formatter exits non-zero writes no file and reports a blocking diagnostic naming the formatter. | Unit |
 | FR-071-AC-19 | The root `tsconfig.json` differs from the base endpoint of this change's history-pinned range by exactly one added `exclude` entry, and every generated fixture path is outside the program `make lint` runs. | Analysis |
 | FR-071-AC-20 | Typechecking every generated package of a corpus run completes as one compiler program, and the suite's added wall-clock time is recorded in the run's own output rather than estimated. | Integration |
+| FR-071-AC-21 | Native TypeScript generation formats TypeScript and JSON through the repository-pinned Biome process, retains the license bytes, and writes no files if formatting fails. A second formatter pass over successful output preserves its bytes. | Test |
 
 ## Dependencies
 

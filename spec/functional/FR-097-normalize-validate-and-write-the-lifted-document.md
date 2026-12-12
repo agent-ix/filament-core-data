@@ -49,9 +49,9 @@ settles for every normalized document. It is RFC 8785 JCS, including UTF-16
 code-unit object-key ordering. The normalized document also carries
 `{"algorithm":"rfc8785-v1"}`, so neither FCD nor FSL intake infers
 the algorithm from observed bytes. FR-046 imposes the semantic node-list order
-before serialization, so FR-050 `normalizeIr` of the emitted document is the
-identity on its bytes. FR-050's node reader is the second, cross-language reader
-in the test suite.
+before serialization, so normalizing the emitted document reproduces its bytes.
+The test suite also checks the written fixtures through the public compiler
+inspection command.
 
 ## Inputs
 
@@ -122,12 +122,12 @@ in the test suite.
 | FR-097-AC-2 | A fault-injected document missing `unknownPolicy` on one type yields exactly one blocking `INVALID_IR` naming that type's instance pointer, and no `<out>` is written. | Test (TC-1274) |
 | FR-097-AC-3 | The bytes written for the `snapshot-table` fixture equal `decide({"ir": doc}).normalized` and equal the committed `expected/semantic-ir.json`; parsing them and calling `normalized` again reproduces them. | Test (TC-1275) |
 | FR-097-AC-4 | Every node list in the written document, except a type's `fields` and `supertypes` and an operation's `params`, which keep their authored order, is sorted by `identity` under code-point order, and the order equals the code-point sort computed in `node` under two `LC_ALL` values (`en_US.UTF-8`, `de_DE.UTF-8`); an `Intl.Collator` is not the reference, because a collator's primary level is case-insensitive and orders `Ordering` before `OrderLifecycle` where code point orders `L` before `i`, so it would disagree with FR-050's `normalizeIr` on the emitted lists. | Property (TC-1276) |
-| FR-097-AC-5 | `node -e` importing `src/compiler/ir/normalize.mjs` and applying FR-050 `normalizeIr` to every emitted fixture document returns the emitted bytes unchanged. | Test (TC-1277) |
+| FR-097-AC-5 | Applying `agent_ix_semantic_ir::normalize::normalized` again to every emitted fixture document returns the emitted bytes unchanged. | Test (TC-1277) |
 | FR-097-AC-7 | Two consecutive lifts of the `snapshot-table` fixture produce documents and sidecars byte-identical to each other and to the committed `expected/` goldens. | Test (TC-1279) |
 | FR-097-AC-8 | A lift run with a different `CARGO_TARGET_DIR`, working directory, `HOME`, and `LC_ALL` produces the same bytes as TC-1279 and as the committed golden. | Test (TC-1280) |
 | FR-097-AC-9 | A lift that raises a blocking diagnostic leaves a pre-existing `<out>` byte-unchanged, writes `<out>.diagnostics.json`, and leaves no other new file in the output directory. | Test (TC-1281) |
 | FR-097-AC-10 | A lift into a directory that does not exist refuses with `OUTPUT_UNWRITABLE` naming the path and exits `2`. | Test (TC-1282) |
-| FR-097-AC-11 | `node src/compiler/cli.mjs inspect --ir` reports zero diagnostics for every emitted fixture document, and the test fails naming `node` when it is absent. | Test (TC-1283) |
+| FR-097-AC-11 | `semantic-compiler inspect --ir <file> --json` reports zero diagnostics for every emitted fixture document with an empty `PATH`. | Test (TC-1283) |
 | FR-097-AC-12 | `decide` returns success with zero diagnostics for every emitted positive fixture document, asserted from the lift's own verdict and again by the test calling `decide` on the written bytes. | Test (TC-1284) |
 | FR-097-AC-13 | A lift with `--out` under the bundle root, and one with `--out` under a module root, each refuse with `OUTPUT_UNWRITABLE` naming the path before any document is loaded and write nothing. | Test (TC-1340) |
 | FR-097-AC-14 | A warning-only lift with no `--diagnostics` option writes `<out>` and `<out>.diagnostics.json`; the two are the only new files in the output directory. | Test (TC-1341) |

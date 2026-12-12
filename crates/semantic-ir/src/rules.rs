@@ -6,11 +6,14 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use ix_trace_rs::implements;
+
 use crate::diag::{child, index, locus_for, owner_for, Located, Severity};
 use crate::json::Json;
 use crate::regex262;
 use crate::schema::{is_quantity_type_ref, SCHEMA_VIOLATION};
 use crate::vocabulary::Shape;
+use crate::{ImportedExports, Suppression};
 
 /// The limits the cross-field rules run under, each used as the caller gives
 /// it.
@@ -1123,6 +1126,15 @@ pub fn decide(bundle: &Json) -> Vec<Located> {
 
 /// [`decide`] under `limits`.
 pub fn decide_with(bundle: &Json, limits: RuleLimits) -> Vec<Located> {
+    decide_in_context(bundle, limits, None, &mut Vec::new())
+}
+
+pub(crate) fn decide_in_context(
+    bundle: &Json,
+    limits: RuleLimits,
+    exports: Option<ImportedExports<'_>>,
+    suppressions: &mut Vec<Suppression>,
+) -> Vec<Located> {
     let mut sink = Sink {
         bundle,
         out: Vec::new(),
@@ -1133,7 +1145,7 @@ pub fn decide_with(bundle: &Json, limits: RuleLimits) -> Vec<Located> {
     };
     exact_numbers(bundle, &mut sink);
     duplicate_identities(&document, &mut sink);
-    per_type(&document, &mut sink);
+    per_type(&document, exports, suppressions, &mut sink);
     occurrences(&document, &mut sink);
     composite_graph(&document, &mut sink);
     crate::constructs::decide(&document, &mut sink);
@@ -1331,7 +1343,52 @@ fn duplicate_identities(document: &Document<'_>, sink: &mut Sink<'_>) {
     }
 }
 
-fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
+struct ReferenceContext<'a, 'b> {
+    exports: Option<ImportedExports<'a>>,
+    graph_exports: HashSet<&'a str>,
+    local_prefix: Option<String>,
+    suppressions: &'b mut Vec<Suppression>,
+}
+
+impl ReferenceContext<'_, '_> {
+    #[implements("FR-050-AC-19")]
+    fn is_selected_export(&self, reference: &str) -> bool {
+        matches!(self.exports, Some(ImportedExports::Selected(exports)) if exports.contains(reference))
+    }
+
+    /// Implements: FR-050-AC-18.
+    fn resolves(&mut self, reference: &str, rule: &'static str, declaration: &Json) -> bool {
+        match self.exports {
+            None => {
+                rule == UNRESOLVED_RELATIONSHIP_TARGET && self.graph_exports.contains(reference)
+            }
+            Some(ImportedExports::Selected(exports)) => exports.contains(reference),
+            Some(ImportedExports::Unknown) => {
+                let foreign = self.local_prefix.as_ref().is_some_and(|prefix| {
+                    !reference.starts_with(prefix) && !reference.starts_with(NATIVE_PREFIX)
+                });
+                if foreign {
+                    if let Some(identity) = declaration.get("identity").and_then(Json::as_str) {
+                        self.suppressions.push(Suppression {
+                            rule,
+                            identity: identity.to_owned(),
+                        });
+                    }
+                }
+                foreign
+            }
+        }
+    }
+}
+
+#[implements("FR-028-AC-14")]
+#[implements("FR-050-AC-19")]
+fn per_type<'a>(
+    document: &Document<'a>,
+    exports: Option<ImportedExports<'a>>,
+    suppressions: &mut Vec<Suppression>,
+    sink: &mut Sink<'_>,
+) {
     let declared: HashSet<String> = document
         .types
         .iter()
@@ -1349,6 +1406,18 @@ fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
         .flatten()
         .filter_map(Json::as_str)
         .collect();
+    let local_prefix = document
+        .ir
+        .get("package")
+        .and_then(|package| package.get("identity"))
+        .and_then(Json::as_str)
+        .map(|identity| format!("ix://{identity}/"));
+    let mut references = ReferenceContext {
+        exports,
+        graph_exports,
+        local_prefix,
+        suppressions,
+    };
 
     document.type_positions(|position| {
         let quantity = is_quantity_type_ref(position.identity);
@@ -1417,7 +1486,9 @@ fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
             if let Some(target) = definition.get("target").and_then(Json::as_str) {
                 if special_type_ref(target) {
                     // The shared type-position traversal owns these refusals.
-                } else if !resolves(&declared, target) {
+                } else if !(resolves(&declared, target)
+                    || (!is_alias && references.is_selected_export(target)))
+                {
                     sink.emit(
                         child(&type_at, "target"),
                         UNRESOLVED_TYPE_REF,
@@ -1503,12 +1574,25 @@ fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
         }
         if let Some(fields) = definition.get("fields").and_then(Json::as_array) {
             let fields_at = child(&type_at, "fields");
-            field_rules(document, &declared, fields, &fields_at, sink);
+            field_rules(
+                document,
+                &declared,
+                fields,
+                &fields_at,
+                &mut references,
+                sink,
+            );
             duplicate_names(fields, &fields_at, DUPLICATE_FIELD_NAME, sink);
         }
         if let Some(relationships) = definition.get("relationships").and_then(Json::as_array) {
             let relationships_at = child(&type_at, "relationships");
             for (member, relationship) in relationships.iter().enumerate() {
+                let relationship_at = index(&relationships_at, member);
+                for end_name in ["sourceEnd", "targetEnd"] {
+                    if let Some(end) = relationship.get(end_name) {
+                        multiplicity_bounds(end, &child(&relationship_at, end_name), sink);
+                    }
+                }
                 // The target end's `type` is the resolved target (gap 3 of
                 // FCD #199/#200); the source end always names this
                 // artifact's own type (FCD #199/#200 review finding 9), which
@@ -1519,13 +1603,15 @@ fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
                     .and_then(|end| end.get("type"))
                     .and_then(Json::as_str)
                 {
-                    let resolves = declared.contains(target) || graph_exports.contains(target);
+                    let resolves = declared.contains(target)
+                        || references.resolves(
+                            target,
+                            UNRESOLVED_RELATIONSHIP_TARGET,
+                            relationship,
+                        );
                     if !resolves {
                         sink.emit(
-                            child(
-                                &child(&index(&relationships_at, member), "targetEnd"),
-                                "type",
-                            ),
+                            child(&child(&relationship_at, "targetEnd"), "type"),
                             UNRESOLVED_RELATIONSHIP_TARGET,
                             "a relationship target resolves to a document type or a selected package graph export",
                         );
@@ -1538,10 +1624,7 @@ fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
                 {
                     if Some(source) != definition.get("identity").and_then(Json::as_str) {
                         sink.emit(
-                            child(
-                                &child(&index(&relationships_at, member), "sourceEnd"),
-                                "type",
-                            ),
+                            child(&child(&relationship_at, "sourceEnd"), "type"),
                             INVALID_RELATIONSHIP_SOURCE,
                             "a relationship's source end names the type declaring it",
                         );
@@ -1591,7 +1674,14 @@ fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
                 let operation_at = index(&operations_at, member);
                 if let Some(params) = operation.get("params").and_then(Json::as_array) {
                     let params_at = child(&operation_at, "params");
-                    field_rules(document, &declared, params, &params_at, sink);
+                    field_rules(
+                        document,
+                        &declared,
+                        params,
+                        &params_at,
+                        &mut references,
+                        sink,
+                    );
                     duplicate_names(params, &params_at, DUPLICATE_PARAM, sink);
                 }
                 if let Some(returns) = operation.get("returns") {
@@ -2016,18 +2106,40 @@ fn special_member_shape(member: &Json, at: &str, clock: bool, sink: &mut Sink<'_
     }
 }
 
+#[implements("FR-028-AC-14")]
+fn multiplicity_bounds(node: &Json, at: &str, sink: &mut Sink<'_>) {
+    let Some(multiplicity) = node.get("multiplicity") else {
+        return;
+    };
+    let lower = multiplicity.get("lower").and_then(Json::as_i64);
+    let upper = multiplicity.get("upper").and_then(Json::as_i64);
+    if let (Some(lower), Some(upper)) = (lower, upper) {
+        if upper < lower {
+            sink.emit(
+                child(&child(at, "multiplicity"), "upper"),
+                INVALID_MULTIPLICITY,
+                "the upper bound is below the lower bound",
+            );
+        }
+    }
+}
+
 fn field_rules(
     document: &Document<'_>,
     declared: &HashSet<String>,
     fields: &[Json],
     fields_at: &str,
+    references: &mut ReferenceContext<'_, '_>,
     sink: &mut Sink<'_>,
 ) {
     for (member, field) in fields.iter().enumerate() {
         let field_at = index(fields_at, member);
         let type_ref = field.get("typeRef").and_then(Json::as_str);
         if let Some(type_ref) = type_ref {
-            if !special_type_ref(type_ref) && !resolves(declared, type_ref) {
+            if !special_type_ref(type_ref)
+                && !resolves(declared, type_ref)
+                && !references.resolves(type_ref, UNRESOLVED_TYPE_REF, field)
+            {
                 sink.emit(
                     child(&field_at, "typeRef"),
                     UNRESOLVED_TYPE_REF,
@@ -2035,20 +2147,7 @@ fn field_rules(
                 );
             }
         }
-        if let Some(multiplicity) = field.get("multiplicity") {
-            let multiplicity_at = child(&field_at, "multiplicity");
-            let lower = multiplicity.get("lower").and_then(Json::as_i64);
-            let upper = multiplicity.get("upper").and_then(Json::as_i64);
-            if let (Some(lower), Some(upper)) = (lower, upper) {
-                if upper < lower {
-                    sink.emit(
-                        child(&multiplicity_at, "upper"),
-                        INVALID_MULTIPLICITY,
-                        "the upper bound is below the lower bound",
-                    );
-                }
-            }
-        }
+        multiplicity_bounds(field, &field_at, sink);
         // FR-148: presence `optional` with multiplicity [1, 1] on a field of
         // option value type would be Option<Option<T>>.
         if field.get("presence").and_then(Json::as_str) == Some("optional")

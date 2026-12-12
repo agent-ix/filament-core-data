@@ -1,0 +1,125 @@
+{
+	"contractVersion": "2.0.0",
+	"canonicalization": {
+		"algorithm": "rfc8785-v1"
+	},
+	"source": {
+		"identity": "ix://agent-ix/shared-collections/source/typespec",
+		"version": "1.0.0",
+		"dialect": "typespec"
+	},
+	"package": {
+		"identity": "agent-ix/shared-collections",
+		"version": "1.0.0",
+		"mappingVersions": [],
+		"profileVersions": [
+			"1.0.0"
+		]
+	},
+	"constructs": [],
+	"types": [
+		{
+			"identity": "ix://agent-ix/shared-collections/Sample",
+			"displayName": "Sample",
+			"kind": "record",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-collections/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 8,
+					"startColumn": 7
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"fields": [
+				{
+					"identity": "ix://agent-ix/shared-collections/Sample/elapsed",
+					"name": "elapsed",
+					"typeRef": "ix://agent-ix/shared-collections/Seconds",
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-collections/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 9,
+							"startColumn": 14
+						}
+					},
+					"extensions": [],
+					"unit": "s"
+				},
+				{
+					"identity": "ix://agent-ix/shared-collections/Sample/labels",
+					"name": "labels",
+					"typeRef": "ix://agent-ix/shared-collections/Text",
+					"multiplicity": {
+						"lower": 1,
+						"ordered": true,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-collections/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 10,
+							"startColumn": 28
+						}
+					},
+					"extensions": []
+				}
+			]
+		},
+		{
+			"identity": "ix://agent-ix/shared-collections/Seconds",
+			"displayName": "Seconds",
+			"kind": "scalar",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-collections/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 6,
+					"startColumn": 8
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"scalar": "float64"
+		},
+		{
+			"identity": "ix://agent-ix/shared-collections/Text",
+			"displayName": "Text",
+			"kind": "scalar",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-collections/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 5,
+					"startColumn": 8
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"scalar": "string"
+		}
+	],
+	"occurrences": [],
+	"extensions": []
+}

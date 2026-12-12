@@ -115,6 +115,7 @@ without reading a side-car file at run time.
 | FR-067-AC-18 | An operation, a clause and a `migration` default each appear in the generated metadata as readonly descriptor data, and none of the three causes generation to refuse. | Unit |
 | FR-067-AC-19 | For a `2.0.0` document declaring two entities and no other identity-bearing type, `TYPE_IDENTITY_FIELDS` equals the two entities' identity field names, and a document of records emits the map empty. | Unit (TC-1763) |
 | FR-067-AC-20 | Generating the contract `2.0.0` constructs fixture emits each construct map with an entry for exactly the types carrying the member, `OPERATION_CONTRACTS["OrderLifecycle.advance"]` carrying its frame and Filament clauses, `POPULATIONS` naming `OpenOrders`, and the lifted `config-version-table` golden's identity module emits none of them. | Unit (TC-1773) |
+| FR-067-AC-21 | The native TypeScript identity module carries the authored type and field identities, descriptors, defaults, extensions, and occurrences of the existing model fixture. The module compiles with strict settings and imports no validator. | Test |
 | FR-067-AC-17 | Each type's declared `unknownPolicy` appears in the metadata for all eight kinds, including the `union` declaring `surface` and the `map` declaring `preserve` in the committed bases. | Unit |
 
 ## PLAT-1205 retirement

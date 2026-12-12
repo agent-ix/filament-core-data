@@ -22,6 +22,10 @@ The issue #4 spike SHALL drive the promoted `src/compiler/` modules instead of
 its own emitter package, and the promotion SHALL change exactly one field of one
 retained-evidence file, the delta this requirement records.
 
+## PLAT-17 command retirement
+
+The replay reads the committed 1.0 prototype IR and copies the recorded custom evidence. It no longer invokes the retired `emit-ir` command. The command recorded in the historical evidence identifies the run that produced those bytes.
+
 ## Inputs
 
 - `spikes/typespec-feasibility/scripts/run-experiment.mjs` and the retained evidence under `spikes/typespec-feasibility/{generated,evidence,report.md}`

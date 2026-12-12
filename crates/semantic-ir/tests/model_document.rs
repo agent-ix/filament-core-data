@@ -8,6 +8,7 @@
 //! FR-154 / FR-056, not read back from the validator.
 
 use agent_ix_semantic_ir::{decide, json::parse};
+use ix_trace_rs::trace;
 
 const GENERATED: &str = r#"{"generated":{"generatorIdentity":"ix://agent-ix/conformance/generator/case-author","generatorVersion":"1.0.0","inputIdentities":["ix://agent-ix/filament-core-data/source/typespec"]}}"#;
 
@@ -67,6 +68,33 @@ fn feature_owner(name: &str, fields: &[String], parent: Option<&str>) -> String 
         r#"{{"identity":"ix://acme/pkg/{name}","displayName":"{name}","kind":"record","roles":[],"origin":{GENERATED},"constraints":[],"extensions":[],"unknownPolicy":"reject","fields":[{}],"operations":[]{supertypes}}}"#,
         fields.join(",")
     )
+}
+
+#[test]
+#[trace("FR-028-AC-14")]
+fn relationship_multiplicity_checks_each_end_independently() {
+    let unbounded = r#"{"lower":2,"ordered":false,"unique":false}"#;
+    let inverted = r#"{"lower":2,"upper":1,"ordered":false,"unique":false}"#;
+    let cases = [
+        (unbounded, unbounded, None),
+        (inverted, unbounded, Some("sourceEnd")),
+        (unbounded, inverted, Some("targetEnd")),
+    ];
+    for (source, target, invalid_end) in cases {
+        let owner = format!(
+            r#"{{"identity":"ix://acme/pkg/T","displayName":"T","kind":"record","roles":[],"origin":{GENERATED},"constraints":[],"extensions":[],"unknownPolicy":"reject","fields":[],"operations":[],"relationships":[{{"identity":"ix://acme/pkg/T/link","category":"structural","composite":false,"direction":"source-to-target","sourceEnd":{{"type":"ix://acme/pkg/T","role":"link","multiplicity":{source}}},"targetEnd":{{"type":"ix://acme/pkg/T","multiplicity":{target}}},"origin":{GENERATED}}}]}}"#
+        );
+        let expected: Vec<_> = invalid_end
+            .map(|end| {
+                (
+                    format!("/ir/types/0/relationships/0/{end}/multiplicity/upper"),
+                    "agent-ix.semantic-ir.INVALID_MULTIPLICITY",
+                )
+            })
+            .into_iter()
+            .collect();
+        assert_eq!(diagnostics("", &[owner]), expected, "{invalid_end:?}");
+    }
 }
 
 /// Trace: FR-141-AC-3

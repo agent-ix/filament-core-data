@@ -1,0 +1,521 @@
+use std::collections::{HashMap, HashSet};
+
+use agent_ix_semantic_ir::diag::{child, index, is_source_locus, Located};
+use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
+
+use super::{finding, finding_from, Limits, INVALID_MULTIPLICITY};
+use crate::array;
+
+const DUPLICATE_IDENTITY: &str = "agent-ix.semantic-ir.DUPLICATE_IDENTITY";
+const DUPLICATE_FIELD_NAME: &str = "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME";
+const DUPLICATE_PARAM: &str = "agent-ix.semantic-ir.DUPLICATE_PARAM";
+const DUPLICATE_CLAUSE_ID: &str = "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID";
+const DANGLING_CLAUSE_REF: &str = "agent-ix.semantic-ir.DANGLING_CLAUSE_REF";
+const MISSING_SOURCE_SPAN: &str = "agent-ix.semantic-ir.MISSING_SOURCE_SPAN";
+const UNRESOLVED_TYPE_REF: &str = "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF";
+const UNRESOLVED_ELEMENT_TYPE: &str = "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE";
+const UNRESOLVED_VARIANT_PAYLOAD: &str = "agent-ix.semantic-ir.UNRESOLVED_VARIANT_PAYLOAD";
+const UNRESOLVED_OCCURRENCE: &str = "agent-ix.semantic-ir.UNRESOLVED_OCCURRENCE_DEFINITION";
+const ALIAS_CYCLE: &str = "agent-ix.semantic-ir.ALIAS_CYCLE";
+const DEPTH_LIMIT: &str = "agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED";
+const UNIT_ON_NON_SCALAR: &str = "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR";
+const UNRESOLVED_RELATIONSHIP_TARGET: &str = "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET";
+const INVALID_RELATIONSHIP_SOURCE: &str = "agent-ix.semantic-ir.INVALID_RELATIONSHIP_SOURCE";
+const COMPOSITE_CYCLE: &str = "agent-ix.semantic-ir.COMPOSITE_CYCLE";
+
+mod operands;
+
+#[derive(Clone, Copy)]
+enum Subject<'a> {
+    Defined(&'a Json),
+    Native(&'static str),
+    Missing,
+    Cycle,
+}
+
+struct Symbols<'a> {
+    types: HashMap<&'a str, &'a Json>,
+    fields: HashMap<&'a str, &'a Json>,
+    exported: HashSet<&'a str>,
+    resolution: HashMap<&'a str, (Subject<'a>, usize)>,
+}
+
+impl<'a> Symbols<'a> {
+    fn new(bundle: &'a Json, ir: &'a Json) -> Self {
+        let mut types = HashMap::new();
+        let mut fields = HashMap::new();
+        for definition in array(ir, "types") {
+            if let Some(identity) = text(definition, "identity") {
+                types.entry(identity).or_insert(definition);
+            }
+            for field in array(definition, "fields") {
+                if let Some(identity) = text(field, "identity") {
+                    fields.entry(identity).or_insert(field);
+                }
+            }
+        }
+        let mut exported = HashSet::new();
+        if let Some(graph) = bundle.get("packageGraph") {
+            for entry in array(graph, "packages") {
+                exported.extend(array(entry, "exports").iter().filter_map(Json::as_str));
+            }
+        }
+        Self {
+            types,
+            fields,
+            exported,
+            resolution: HashMap::new(),
+        }
+    }
+
+    fn names(&self, name: &str) -> bool {
+        self.types.contains_key(name) || self.fields.contains_key(name) || native(name).is_some()
+    }
+
+    fn resolve(&mut self, start: &'a str) -> (Subject<'a>, usize) {
+        let mut path = Vec::new();
+        let mut current = start;
+        let mut seen = HashSet::new();
+        let (subject, mut distance) = loop {
+            if let Some(answer) = self.resolution.get(current) {
+                break *answer;
+            }
+            if !seen.insert(current) {
+                break (Subject::Cycle, 0);
+            }
+            if let Some(scalar) = native(current) {
+                break (Subject::Native(scalar), 0);
+            }
+            let edge = if let Some(field) = self.fields.get(current) {
+                text(field, "typeRef")
+            } else if let Some(definition) = self.types.get(current) {
+                if matches!(text(definition, "kind"), Some("alias" | "reference")) {
+                    text(definition, "target")
+                } else {
+                    break (Subject::Defined(definition), 0);
+                }
+            } else {
+                break (Subject::Missing, 0);
+            };
+            let Some(next) = edge else {
+                break (Subject::Missing, 0);
+            };
+            path.push(current);
+            current = next;
+        };
+        for identity in path.into_iter().rev() {
+            distance += 1;
+            self.resolution.insert(identity, (subject, distance));
+        }
+        self.resolution.insert(start, (subject, distance));
+        (subject, distance)
+    }
+}
+
+fn native(identity: &str) -> Option<&'static str> {
+    Some(match identity.strip_prefix("ix://filament/native/")? {
+        "UUID" => "uuid",
+        "Boolean" => "boolean",
+        "Integer" => "integer",
+        "Decimal" => "decimal",
+        "Float32" => "float32",
+        "Float64" => "float64",
+        "String" | "Text" | "Rational" => "string",
+        "Timestamp" => "datetime",
+        "Duration" => "duration",
+        "Bytes" => "bytes",
+        "JsonObject" => "any",
+        _ => return None,
+    })
+}
+
+struct Check<'a> {
+    bundle: &'a Json,
+    limits: &'a Limits,
+    symbols: Symbols<'a>,
+    seen: HashSet<&'a str>,
+    findings: Vec<Located>,
+}
+
+#[implements("FR-068-AC-30")]
+pub(super) fn checks(bundle: &Json, ir: &Json, limits: &Limits) -> Vec<Located> {
+    let mut check = Check {
+        bundle,
+        limits,
+        symbols: Symbols::new(bundle, ir),
+        seen: HashSet::new(),
+        findings: Vec::new(),
+    };
+    for (position, definition) in array(ir, "types").iter().enumerate() {
+        check.definition(definition, &index("/ir/types", position));
+    }
+    for (position, occurrence) in array(ir, "occurrences").iter().enumerate() {
+        let at = index("/ir/occurrences", position);
+        check.claim(occurrence, &at);
+        if text(occurrence, "definition")
+            .is_some_and(|identity| !check.symbols.types.contains_key(identity))
+        {
+            check.emit(
+                UNRESOLVED_OCCURRENCE,
+                child(&at, "definition"),
+                "an occurrence names a definition a type declares",
+            );
+        }
+    }
+    check.extensions(ir, "/ir");
+    check.composite_cycles(ir);
+    check.findings
+}
+
+impl<'a> Check<'a> {
+    fn emit(&mut self, code: &'static str, pointer: String, message: &str) {
+        self.findings
+            .push(finding(self.bundle, code, pointer, message));
+    }
+
+    fn claim(&mut self, node: &'a Json, at: &str) {
+        if text(node, "identity").is_some_and(|identity| !self.seen.insert(identity)) {
+            self.emit(
+                DUPLICATE_IDENTITY,
+                child(at, "identity"),
+                "a semantic identity is declared once in one document",
+            );
+        }
+        self.extensions(node, at);
+    }
+
+    fn extensions(&mut self, node: &Json, at: &str) {
+        let mut local = HashSet::new();
+        for (position, extension) in array(node, "extensions").iter().enumerate() {
+            if text(extension, "identity").is_some_and(|identity| !local.insert(identity)) {
+                let site = child(&index(&child(at, "extensions"), position), "identity");
+                self.findings.push(finding_from(
+                    self.bundle,
+                    DUPLICATE_IDENTITY,
+                    site,
+                    at,
+                    "an extension identity is declared once by one node",
+                ));
+            }
+        }
+    }
+
+    fn definition(&mut self, node: &'a Json, at: &str) {
+        self.claim(node, at);
+        match text(node, "kind") {
+            Some("alias" | "reference") => self.alias(node, at),
+            Some("sequence") => self.named(
+                node,
+                at,
+                "items",
+                UNRESOLVED_ELEMENT_TYPE,
+                "a sequence item type resolves to a declared type",
+            ),
+            Some("map") => self.named(
+                node,
+                at,
+                "values",
+                UNRESOLVED_ELEMENT_TYPE,
+                "a map value type resolves to a declared type",
+            ),
+            _ => {}
+        }
+        for (position, variant) in array(node, "variants").iter().enumerate() {
+            let at = index(&child(at, "variants"), position);
+            self.claim(variant, &at);
+            self.named(
+                variant,
+                &at,
+                "payloadType",
+                UNRESOLVED_VARIANT_PAYLOAD,
+                "a variant payload type resolves to a declared type",
+            );
+        }
+        self.constraints(node, at);
+        let mut names = HashSet::new();
+        for (position, field) in array(node, "fields").iter().enumerate() {
+            let at = index(&child(at, "fields"), position);
+            if text(field, "name").is_some_and(|name| !names.insert(name)) {
+                self.emit(
+                    DUPLICATE_FIELD_NAME,
+                    child(&at, "name"),
+                    "field names are unique within a record",
+                );
+            }
+            self.field(field, &at);
+        }
+        for (position, relationship) in array(node, "relationships").iter().enumerate() {
+            let at = index(&child(at, "relationships"), position);
+            self.claim(relationship, &at);
+            if relationship
+                .get("targetEnd")
+                .and_then(|end| text(end, "type"))
+                .is_some_and(|target| {
+                    !self.symbols.types.contains_key(target)
+                        && !self.symbols.exported.contains(target)
+                })
+            {
+                self.emit(
+                    UNRESOLVED_RELATIONSHIP_TARGET,
+                    child(&child(&at, "targetEnd"), "type"),
+                    "a relationship target resolves to a document type or a lock export",
+                );
+            }
+            if relationship
+                .get("sourceEnd")
+                .and_then(|end| text(end, "type"))
+                .is_some_and(|source| Some(source) != text(node, "identity"))
+            {
+                self.emit(
+                    INVALID_RELATIONSHIP_SOURCE,
+                    child(&child(&at, "sourceEnd"), "type"),
+                    "a relationship's source end names the type declaring it",
+                );
+            }
+        }
+        let declared: HashSet<_> = array(node, "clauses")
+            .iter()
+            .filter_map(|clause| text(clause, "clauseId"))
+            .collect();
+        for (position, operation) in array(node, "operations").iter().enumerate() {
+            self.operation(
+                operation,
+                &index(&child(at, "operations"), position),
+                &declared,
+            );
+        }
+        let mut clauses = HashSet::new();
+        for (position, clause) in array(node, "clauses").iter().enumerate() {
+            let at = index(&child(at, "clauses"), position);
+            self.claim(clause, &at);
+            if text(clause, "clauseId").is_some_and(|identity| !clauses.insert(identity)) {
+                self.emit(
+                    DUPLICATE_CLAUSE_ID,
+                    child(&at, "clauseId"),
+                    "a clauseId is declared once per type",
+                );
+            }
+            if clause
+                .get("origin")
+                .and_then(|origin| origin.get("source"))
+                .is_some()
+                && !clause.get("sourceSpan").is_some_and(is_source_locus)
+            {
+                self.emit(
+                    MISSING_SOURCE_SPAN,
+                    child(&at, "sourceSpan"),
+                    "a source-originated clause carries a source span",
+                );
+            }
+        }
+    }
+
+    fn alias(&mut self, node: &'a Json, at: &str) {
+        let (Some(owner), Some(target)) = (text(node, "identity"), text(node, "target")) else {
+            return;
+        };
+        let (subject, distance) = self.symbols.resolve(owner);
+        let pointer = child(at, "target");
+        if matches!(subject, Subject::Cycle) {
+            self.emit(
+                ALIAS_CYCLE,
+                pointer,
+                "an alias chain closes on itself and resolves to nothing",
+            );
+        } else if distance > self.limits.max_alias_depth {
+            self.emit(
+                DEPTH_LIMIT,
+                pointer,
+                "alias expansion is bounded at the declared finite depth",
+            );
+        } else if !self.symbols.names(target)
+            && !(text(node, "kind") == Some("reference") && self.symbols.exported.contains(target))
+        {
+            self.emit(
+                UNRESOLVED_TYPE_REF,
+                pointer,
+                "the alias target resolves to no declared type",
+            );
+        }
+    }
+
+    fn named(&mut self, node: &Json, at: &str, member: &str, code: &'static str, message: &str) {
+        if text(node, member).is_some_and(|target| !self.symbols.names(target)) {
+            self.emit(code, child(at, member), message);
+        }
+    }
+
+    fn constraints(&mut self, node: &'a Json, at: &str) {
+        for (position, constraint) in array(node, "constraints").iter().enumerate() {
+            let site = index(&child(at, "constraints"), position);
+            self.claim(constraint, &site);
+            let Some(identity) = text(constraint, "appliesTo") else {
+                continue;
+            };
+            let (subject, hops) = self.symbols.resolve(identity);
+            let (kind, scalar) = if hops > self.limits.max_alias_depth {
+                (None, None)
+            } else {
+                match subject {
+                    Subject::Native(scalar) => (Some("scalar"), Some(scalar)),
+                    Subject::Defined(definition) => {
+                        (text(definition, "kind"), text(definition, "scalar"))
+                    }
+                    _ => (None, None),
+                }
+            };
+            if let Some(defect) = operands::check(constraint, kind, scalar) {
+                let pointer = defect.member.map_or_else(
+                    || site.clone(),
+                    |member| child(&child(&site, "operands"), member),
+                );
+                self.emit(defect.code, pointer, defect.message);
+            }
+        }
+    }
+
+    fn field(&mut self, node: &'a Json, at: &str) {
+        self.claim(node, at);
+        if node.get("multiplicity").is_some_and(inverted) {
+            self.emit(
+                INVALID_MULTIPLICITY,
+                child(&child(at, "multiplicity"), "upper"),
+                "a multiplicity upper bound is not below its lower bound",
+            );
+        }
+        if node.get("unit").is_some() {
+            if let Some(target) = text(node, "typeRef") {
+                let (subject, distance) = self.symbols.resolve(target);
+                let scalar = match subject {
+                    Subject::Native(scalar) => Some(scalar),
+                    Subject::Defined(definition) => text(definition, "scalar"),
+                    _ => None,
+                };
+                if scalar.is_none() || distance > self.limits.max_alias_depth {
+                    self.emit(
+                        UNIT_ON_NON_SCALAR,
+                        child(at, "unit"),
+                        "a unit appears only on a field resolving to a scalar",
+                    );
+                }
+            }
+        }
+        self.named(
+            node,
+            at,
+            "typeRef",
+            UNRESOLVED_TYPE_REF,
+            "a field type reference resolves to a declared type",
+        );
+        self.constraints(node, at);
+    }
+
+    fn operation(&mut self, node: &'a Json, at: &str, clauses: &HashSet<&str>) {
+        self.claim(node, at);
+        let mut names = HashSet::new();
+        for (position, param) in array(node, "params").iter().enumerate() {
+            let at = index(&child(at, "params"), position);
+            if text(param, "name").is_some_and(|name| !names.insert(name)) {
+                self.emit(
+                    DUPLICATE_PARAM,
+                    child(&at, "name"),
+                    "operation parameter names are unique within an operation",
+                );
+            }
+            self.field(param, &at);
+        }
+        for list in ["pre", "post"] {
+            for (position, declaration) in array(node, list).iter().enumerate() {
+                if declaration
+                    .as_str()
+                    .is_some_and(|clause| !clauses.contains(clause))
+                {
+                    self.emit(
+                        DANGLING_CLAUSE_REF,
+                        index(&child(at, list), position),
+                        "a precondition names a clauseId the type declares",
+                    );
+                }
+            }
+        }
+        if let Some(returns) = node.get("returns") {
+            let at = child(at, "returns");
+            self.named(
+                returns,
+                &at,
+                "typeRef",
+                UNRESOLVED_TYPE_REF,
+                "an operation return type resolves to a declared type",
+            );
+        }
+    }
+
+    fn composite_cycles(&mut self, ir: &'a Json) {
+        let mut edges = HashMap::<&str, Vec<(&str, String)>>::new();
+        let mut starts = Vec::new();
+        for (position, node) in array(ir, "types").iter().enumerate() {
+            let Some(identity) = text(node, "identity") else {
+                continue;
+            };
+            starts.push(identity);
+            let at = child(&index("/ir/types", position), "relationships");
+            edges.entry(identity).or_insert_with(|| {
+                array(node, "relationships")
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(position, relationship)| {
+                        if relationship.get("composite").and_then(Json::as_bool) != Some(true) {
+                            return None;
+                        }
+                        let target = text(relationship.get("targetEnd")?, "type")?;
+                        Some((
+                            target,
+                            child(&child(&index(&at, position), "targetEnd"), "type"),
+                        ))
+                    })
+                    .collect()
+            });
+        }
+        let mut state = HashMap::new();
+        let mut reported = HashSet::new();
+        for start in starts {
+            if state.contains_key(start) {
+                continue;
+            }
+            state.insert(start, true);
+            let mut stack = vec![(start, 0_usize)];
+            while let Some((source, position)) = stack.last_mut() {
+                let Some((next, at)) = edges[*source].get(*position) else {
+                    state.insert(*source, false);
+                    stack.pop();
+                    continue;
+                };
+                *position += 1;
+                match state.get(next) {
+                    Some(true) if reported.insert((*source, *next)) => self.emit(
+                        COMPOSITE_CYCLE,
+                        at.clone(),
+                        "the graph of composite relationships is acyclic",
+                    ),
+                    None if edges.contains_key(next) => {
+                        state.insert(*next, true);
+                        stack.push((*next, 0));
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
+fn text<'a>(node: &'a Json, key: &str) -> Option<&'a str> {
+    node.get(key).and_then(Json::as_str)
+}
+
+fn inverted(node: &Json) -> bool {
+    node.get("lower")
+        .and_then(Json::as_i64)
+        .zip(node.get("upper").and_then(Json::as_i64))
+        .is_some_and(|(lower, upper)| lower > upper)
+}

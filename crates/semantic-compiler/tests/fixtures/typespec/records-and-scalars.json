@@ -1,0 +1,192 @@
+{
+	"contractVersion": "2.0.0",
+	"canonicalization": {
+		"algorithm": "rfc8785-v1"
+	},
+	"source": {
+		"identity": "ix://agent-ix/records-and-scalars/source/typespec",
+		"version": "1.0.0",
+		"dialect": "typespec"
+	},
+	"package": {
+		"identity": "agent-ix/records-and-scalars",
+		"version": "1.0.0",
+		"mappingVersions": [],
+		"profileVersions": [
+			"1.0.0"
+		]
+	},
+	"constructs": [],
+	"types": [
+		{
+			"identity": "ix://agent-ix/records-and-scalars/Note",
+			"displayName": "Note",
+			"kind": "record",
+			"roles": [
+				"fixture-domain:aggregate-member",
+				"fixture-domain:composite-owner",
+				"fixture-domain:domain-object",
+				"fixture-domain:entity",
+				"fixture-domain:persistable"
+			],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 17,
+					"startColumn": 7
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"fields": [
+				{
+					"identity": "ix://agent-ix/records-and-scalars/Note/active",
+					"name": "active",
+					"typeRef": "ix://filament/native/Boolean",
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 29,
+							"startColumn": 3
+						}
+					},
+					"extensions": []
+				},
+				{
+					"identity": "ix://agent-ix/records-and-scalars/Note/body",
+					"name": "body",
+					"typeRef": "ix://filament/native/String",
+					"multiplicity": {
+						"lower": 0,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "optional",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 21,
+							"startColumn": 3
+						}
+					},
+					"extensions": []
+				},
+				{
+					"identity": "ix://agent-ix/records-and-scalars/Note/createdAt",
+					"name": "createdAt",
+					"typeRef": "ix://filament/native/Timestamp",
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 27,
+							"startColumn": 3
+						}
+					},
+					"extensions": []
+				},
+				{
+					"identity": "ix://agent-ix/records-and-scalars/Note/id",
+					"name": "id",
+					"typeRef": "ix://filament/native/String",
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 19,
+							"startColumn": 3
+						}
+					},
+					"extensions": [
+						{
+							"identity": "ix://agent-ix/semantic-core/ext/identity",
+							"version": "1.0.0",
+							"required": false,
+							"payload": {
+								"identity": true
+							}
+						}
+					]
+				},
+				{
+					"identity": "ix://agent-ix/records-and-scalars/Note/revision",
+					"name": "revision",
+					"typeRef": "ix://filament/native/Integer",
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					},
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 25,
+							"startColumn": 3
+						}
+					},
+					"extensions": [],
+					"constraints": [
+						{
+							"identity": "ix://agent-ix/records-and-scalars/constraint/Note-revision-min",
+							"keyword": "min",
+							"operands": {
+								"value": "1"
+							},
+							"appliesTo": "ix://agent-ix/records-and-scalars/Note/revision",
+							"diagnosticCode": "agent-ix.records-and-scalars.NOTE_REVISION_MIN",
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/records-and-scalars/source/typespec",
+									"path": "types/main.tsp",
+									"startLine": 25,
+									"startColumn": 3
+								}
+							}
+						}
+					]
+				}
+			]
+		}
+	],
+	"occurrences": [],
+	"extensions": []
+}

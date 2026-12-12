@@ -42,7 +42,7 @@ identity and origin rather than prose.
 - If a `target` does not resolve, then IR validation SHALL fail at the relationship with its locus.
 - A relationship MAY target its own type definition (self-reference).
 - The IR validator SHALL reject a `composite: true` relationship graph that contains a cycle, including a composite self-reference, at the first relationship that closes the cycle.
-- The `multiplicity` value of a relationship SHALL reuse the FR-027 `multiplicity` object.
+- The `multiplicity` of each relationship end SHALL reuse the FR-027 `multiplicity` object. If either end has an `upper` below its `lower`, the IR validator SHALL report `INVALID_MULTIPLICITY` at that end's `multiplicity/upper`.
 - The IR restates the `category` set from the quire-rs FR-040 `EdgeCategory` registry, which remains the authority; a contract test SHALL compare the two sets.
 - Each `operations[]` entry SHALL carry `identity`, `name`, `params[]` (field nodes), an optional `returns { typeRef, multiplicity, nullable }`, `pre[]` and `post[]` arrays of `clauseId` values, and `origin`.
 - If an operation's `pre[]` or `post[]` names a `clauseId` that is not present in the same type definition's `clauses[]`, then IR validation SHALL fail at the operation with its locus.
@@ -87,6 +87,7 @@ identity and origin rather than prose.
 | FR-028-AC-11 | Two clauses with the same `clauseId` in one type definition fail validation. | Test |
 | FR-028-AC-12 | The IR `category` set equals the quire-rs FR-040 `EdgeCategory` registry in a contract test. | Test |
 | FR-028-AC-13 | Removing a relationship or changing a clause language classifies as breaking; adding one classifies as additive. | Test |
+| FR-028-AC-14 | A relationship end whose `upper` is below its `lower` is refused with `INVALID_MULTIPLICITY` at that end's `multiplicity/upper`. The source and target ends are checked independently, and either end can omit `upper` for an unbounded range. | Test |
 
 ## Dependencies
 

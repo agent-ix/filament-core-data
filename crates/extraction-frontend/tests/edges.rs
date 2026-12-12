@@ -9,14 +9,14 @@ mod common;
 
 use agent_ix_extraction_frontend::diagnostics::{Code, Diagnostic, Locus, Severity, WireCode};
 use agent_ix_extraction_frontend::{
-    extract, frontmatter_edges, is_blocked, lower_bundle, resolve, Bundle, Extractions, Limits,
-    Lowered, Resolutions, PART_OF,
+    extract, frontmatter_edges, is_blocked, lift as lift_document, lower_bundle, resolve, Bundle,
+    Extractions, LiftOutcome, LiftRequest, Limits, Lowered, Resolutions, PART_OF,
 };
 use common::without;
 use ix_trace_rs::trace;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, TestRunner};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -116,6 +116,214 @@ fn copy_tree(from: &Path, to: &Path) {
             fs::copy(entry.path(), &target).expect("copy");
         }
     }
+}
+
+fn located_module(root: &Path) -> PathBuf {
+    let module = root.join("fixture-domain");
+    copy_tree(&business_module(), &module);
+    let manifest = module.join("manifest.yaml");
+    let text = fs::read_to_string(&manifest)
+        .expect("manifest")
+        .replace(", relationships]", ", relationships, located-relationships]")
+        .replace(
+            "category: structural, inverse: part_of }\n  composes:",
+            "category: structural, inverse: member_of, composite: true }\n  composes:",
+        )
+        .replace(
+            "columns: [Name, Verb, Target, Multiplicity]",
+            "columns: [Name, Verb, Target, Multiplicity, Source Multiplicity]\n            optional_columns: [Source Multiplicity]",
+        )
+        .replace(
+            "        members:\n          from: table_row\n          under_section: Members\n          required: true\n          assert:\n            columns: [Member, Multiplicity]\n            min_rows: 1\n",
+            "",
+        );
+    fs::write(manifest, text).expect("located manifest");
+    for name in ["AggregateRoot", "Entity"] {
+        let schema_path = module.join("schemas").join(format!("{name}.json"));
+        let mut schema: Value =
+            serde_json::from_slice(&fs::read(&schema_path).expect("schema bytes"))
+                .expect("schema JSON");
+        let items =
+            json!({ "$ref": "https://schemas.agent-ix.org/semantic-core/0.5.0/RelationDecl.json" });
+        schema["properties"]["relations"]["items"] = items.clone();
+        if name == "AggregateRoot" {
+            schema["properties"]["members"]["items"] = items;
+            schema["properties"]["members"]["readOnly"] = json!(true);
+        }
+        fs::write(
+            schema_path,
+            serde_json::to_vec(&schema).expect("schema bytes"),
+        )
+        .expect("located schema");
+    }
+    module
+}
+
+const LOCATED_AGGREGATE: &str = r#"---
+id: OrderGroup
+title: Order Group
+name: OrderGroup
+type: aggregate_root
+object: aggregate_root
+relationships:
+  - target: GraphOnly
+    type: aggregates
+---
+# Order Group
+
+## Properties
+
+| Field | Type | Multiplicity | Constraints |
+|---|---|---|---|
+| id | UUID | 1..1 | identity |
+
+## Invariants
+
+### has_identity
+
+```ocl
+self.id <> null
+```
+
+## Relationships
+
+| Name | Verb | Target | Multiplicity | Source Multiplicity |
+|---|---|---|---|---|
+| partner | aggregates | Partner | 1..2 | 2..4 |
+| buyer | aggregates | Partner | 0..1 | |
+"#;
+
+const LOCATED_ENTITY: &str = r#"---
+id: Partner
+title: Partner
+type: entity
+object: entity
+---
+# Partner
+
+## Properties
+
+| Field | Type | Multiplicity | Constraints |
+|---|---|---|---|
+| id | UUID | 1..1 | identity |
+"#;
+
+fn write_located_bundle(root: &Path, partner: &str, aggregate: &str) {
+    let spec = root.join("spec");
+    fs::create_dir_all(&spec).expect("bundle spec");
+    fs::copy(fixture("business/spec/spec.md"), spec.join("spec.md")).expect("package frontmatter");
+    fs::write(spec.join("aggregate.md"), aggregate).expect("aggregate");
+    fs::write(spec.join("partner.md"), partner).expect("partner");
+    fs::write(
+        spec.join("graph-only.md"),
+        LOCATED_ENTITY.replace("Partner", "GraphOnly"),
+    )
+    .expect("graph-only entity");
+}
+
+#[trace("TC-1920", "FR-094-AC-18", "FR-094-CON-1", "FR-143-AC-16")]
+#[test]
+fn tc_1920_located_rows_supply_named_relationships_and_composite_members() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let module = located_module(scratch.path());
+    let bundle = scratch.path().join("bundle");
+    write_located_bundle(&bundle, LOCATED_ENTITY, LOCATED_AGGREGATE);
+    let outcome = lift_document(&LiftRequest {
+        bundle_root: bundle,
+        module_roots: vec![module],
+        out: scratch.path().join("semantic-ir.json"),
+        diagnostics: None,
+    });
+    let LiftOutcome::Written { document, .. } = outcome else {
+        panic!("expected reader-admitted IR: {outcome:#?}");
+    };
+    let document: Value = serde_json::from_slice(&document).expect("IR JSON");
+    let aggregate = document["types"]
+        .as_array()
+        .expect("types")
+        .iter()
+        .find(|value| value["identity"] == "ix://agent-ix/orders/OrderGroup")
+        .expect("aggregate");
+    let rels = relationships(aggregate);
+    assert_eq!(rels.len(), 2);
+    assert_eq!(
+        aggregate["members"],
+        json!(["ix://agent-ix/orders/Partner"])
+    );
+    for (name, source_lower, source_upper, target) in
+        [("buyer", 0, None, (0, 1)), ("partner", 2, Some(4), (1, 2))]
+    {
+        let identity = format!("ix://agent-ix/orders/relationship/OrderGroup-{name}");
+        let relation = rels
+            .iter()
+            .find(|rel| rel["identity"] == identity)
+            .expect("row");
+        assert_eq!(relation["composite"], true);
+        assert_eq!(relation["category"], "structural");
+        assert_eq!(relation["sourceEnd"]["role"], "aggregates");
+        assert_eq!(
+            relation["sourceEnd"]["type"],
+            "ix://agent-ix/orders/OrderGroup"
+        );
+        assert_eq!(relation["sourceEnd"]["multiplicity"]["lower"], source_lower);
+        assert_eq!(
+            relation["sourceEnd"]["multiplicity"]["upper"].as_u64(),
+            source_upper
+        );
+        assert_eq!(relation["targetEnd"]["multiplicity"]["lower"], target.0);
+        assert_eq!(relation["targetEnd"]["multiplicity"]["upper"], target.1);
+        assert_eq!(relation["targetEnd"]["role"], "member_of");
+        assert_eq!(
+            relation["targetEnd"]["type"],
+            "ix://agent-ix/orders/Partner"
+        );
+        let (line, row) = LOCATED_AGGREGATE
+            .lines()
+            .enumerate()
+            .find(|(_, row)| row.starts_with(&format!("| {name} |")))
+            .expect("authored row");
+        let span = &relation["origin"]["source"];
+        assert_eq!(span["path"], "spec/aggregate.md");
+        assert_eq!(span["sourceIdentity"], "ix://agent-ix/orders/spec");
+        assert_eq!(span["startLine"], line + 1);
+        assert_eq!(span["startColumn"], 1);
+        assert_eq!(span["endLine"], line + 1);
+        assert_eq!(span["endColumn"], row.len() + 1);
+    }
+}
+
+#[trace("TC-1921", "FR-094-AC-19")]
+#[test]
+fn tc_1921_located_relationship_to_a_refused_target_uses_the_authored_row() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let module = located_module(scratch.path());
+    let bundle = scratch.path().join("bundle");
+    let partner = LOCATED_ENTITY.replace(" | identity |", " | |");
+    let single = LOCATED_AGGREGATE.replace("| buyer | aggregates | Partner | 0..1 | |\n", "");
+    let line = single
+        .lines()
+        .position(|row| row.starts_with("| partner |"))
+        .expect("authored row")
+        + 1;
+    write_located_bundle(&bundle, &partner, &single);
+    let lift = lift_at(&bundle, &[&module]);
+    assert!(is_blocked(&lift.lowered.diagnostics));
+    assert!(
+        lift.lowered.diagnostics.iter().any(|diagnostic| {
+            diagnostic.blocking
+                && diagnostic.message.contains("which lowers to nothing")
+                && diagnostic.locus.as_ref().is_some_and(|locus| {
+                    locus.path == "spec/aggregate.md"
+                        && locus.start_line == line
+                        && locus.end_line == Some(line)
+                })
+        }),
+        "{:#?}",
+        lift.lowered.diagnostics
+    );
+    assert!(types_json(&lift)
+        .iter()
+        .all(|value| value["identity"] != "ix://agent-ix/orders/OrderGroup"));
 }
 
 const FR_006: &str = "spec/functional/FR-006-snapshot-entity.md";

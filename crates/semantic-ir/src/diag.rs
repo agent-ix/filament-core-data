@@ -205,7 +205,7 @@ pub fn is_source_locus(value: &Json) -> bool {
 
 /// Checks a relative path in the published schemas.
 /// Implements: FR-057-AC-7.
-pub(crate) fn is_relative_wire_path(path: &str) -> bool {
+pub fn is_relative_wire_path(path: &str) -> bool {
     if path.is_empty() || path.contains(['\0', '\\', '\n', '\r', '\u{2028}', '\u{2029}']) {
         return false;
     }

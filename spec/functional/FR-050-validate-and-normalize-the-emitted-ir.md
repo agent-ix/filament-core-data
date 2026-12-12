@@ -167,8 +167,10 @@ valid instance data.
 
 ### Normalization
 
-- `canonicalIr` SHALL be the FR-048 canonical byte form of the document, with `types`, `variants`, `constraints`, `relationships`, `operations`, `clauses`, and `extensions` declared as identity-keyed sets.
-- `normalizeIr` SHALL materialize `nullable` as a literal boolean on every field and every operation parameter before canonicalising. `nullable` materializes `true` only where the authored member is the JSON literal `true`; every other value or its absence — `null`, `false`, a number, a string, an array, or an object, or no member at all — materializes `false` (fcd#187). `multiplicity` and `presence` are schema-required and independently authored (FR-027, FR-106); `normalizeIr` SHALL NOT derive either from the other or from anything else, and SHALL run this materialization unconditionally, gating on no field of the document including `contractVersion`.
+- The compiler SHALL normalize admitted documents with the FR-145 `rfc8785-v1` encoding, preserving each document array's order.
+- The compiler SHALL preserve each field and operation parameter's schema-required boolean `nullable`, including an explicit `false`.
+- The compiler SHALL preserve `multiplicity` and `presence` independently, as declared by FR-027 and FR-106.
+- When the published schema refuses a submitted document, the compiler SHALL return the schema diagnostics before normalizing it. The independent conformance adapter may still compute its comparison bytes for a refused specimen as required by FR-059.
 - The compiler SHALL validate its own emitted document before writing it.
 - If that validation fails, then the compiler SHALL treat the failure as a blocking diagnostic rather than writing an invalid document.
 
@@ -189,9 +191,9 @@ valid instance data.
 | FR-050-AC-2 | Every case in `negative/reader-cases.json` yields the expected diagnostic code from the compiler's reader. | Test |
 | FR-050-AC-3 | For every case in `negative/reader-cases.json`, the compiler's reader, the issue #34 TypeScript reader, and the Python reader produce the same set of codes; a disagreement fails the suite. | Integration |
 | FR-050-AC-4 | `src/compiler/ir/reader.mjs` imports no module under `test/` or `tests/`, matching FR-050-CON-1; any edit to `test/semantic-ir-v1-1-reader.ts` or `tests/semantic_ir_reader.py` stays within what FR-050-CON-2 permits. | Analysis |
-| FR-050-AC-5 | `normalizeIr` materializes `nullable` as a literal boolean on every field and operation parameter, unconditionally on `contractVersion`, and never derives `multiplicity` from `presence` or `presence` from `multiplicity`; `nullable` materializes `true` for the input `true`, and `false` for each of `1`, `"true"`, `null`, `{}`, and an absent `nullable` member. | Test |
+| FR-050-AC-5 | Compiling or reading admitted fields and operation parameters preserves their explicit boolean `nullable` and preserves their independent `presence` and `multiplicity`. For input documents, an absent `nullable` or any of `1`, `"true"`, `null`, `{}` at `nullable` produces a blocking schema diagnostic at the offending member before normalization. | Test |
 | FR-050-AC-6 | `normalizeIr(normalizeIr(d))` equals `normalizeIr(d)` for every positive fixture and for generated documents. | Property |
-| FR-050-AC-7 | Two documents differing only in object key order and in the order of identity-keyed sets (not a type's `fields` or `supertypes` or an operation's `params`, which are ordered sequences) have equal normalized bytes; two differing in any semantic value, or only in the order of a type's `fields`, `supertypes` or an operation's `params`, do not. | Property |
+| FR-050-AC-7 | Two admitted documents differing only in object key order have equal normalized bytes. Changing a semantic value or reordering unequal entries in a document array changes those bytes, as specified by FR-145. | Property |
 | FR-050-AC-8 | An emitted document that fails validation is not written, and the failure is a blocking diagnostic naming the failing pointer. | Test |
 | FR-050-AC-9 | A document whose alias chain is cyclic, one whose composite relationships are cyclic, one exceeding `maxNodes`, and one exceeding `maxDepth` each produce a diagnostic and terminate. | Test |
 | FR-050-AC-10 | `INVALID_IR` diagnostics name the failing instance pointer, verified against a hand-computed pointer for a malformed fixture. | Test |
@@ -200,8 +202,10 @@ valid instance data.
 | FR-050-AC-13 | Over 512 mutated documents the reader returns diagnostics and never throws. | Fuzz |
 | FR-050-AC-14 | Every code the table adds for [FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md) (`INVALID_DEFAULT_VALUE`, `INTEGER_OUTSIDE_I128`, `DECIMAL_POLICY_MISSING`, `DECIMAL_POLICY_CONFLICT`, `INEXACT_INTEGER`, `INEXACT_NUMBER`) and the FR-144 `INVALID_OPERAND` spellings fire from the compiler's reader on a constructed document, and the compiler's reader, the TypeScript reader and the Python reader produce the same codes at the same pointers for each; an `integer` bound written as the JSON number `1` raises `INVALID_OPERAND` and `"1"` raises nothing. | Test |
 | FR-050-AC-15 | Each row of the numeric instance diagnostic table is exercised at a scalar root, `/value`, and `/value/0`, with the exact full code and pointer asserted. Safe integer bytes `5.0` and `5e0` raise `NOT_AN_INTEGER`; their parsed values are accepted where `5` is accepted. A property named `a/b~c` reports `/a~1b~0c`. IR operands are tested separately and retain `INVALID_OPERAND` at their IR pointers. | Test |
-
 | FR-050-AC-16 | A contract `2.0.0` reader-boundary fixture with source and package revisions `"1"` is admitted by Rust, Node and Python and preserves those strings through normalization. `"0"`, `"9007199254740993"` and existing SemVer spellings also remain unchanged; `""`, `"01"`, `"-1"`, `"1.0"`, `"1 "`, `"1e0"`, `"v1"` and JSON number `1` are refused at each offending revision member. Module versions remain SemVer. | Test |
+| FR-050-AC-17 | Native direct admission uses the shared Rust schema and semantic decisions. A malformed JSON byte stream has a located parse refusal, and invalid IR carries the original blocking schema diagnostics and instance pointers before normalization can make it admissible. | Test |
+| FR-050-AC-18 | Direct admission with unknown exports suppresses missing foreign field and relationship references, with a recorded declaration identity for each. Local and native references are still checked. An empty selection refuses the foreign references, while a selection naming the targets admits them. The strict bundle reader still requires actual graph exports. | Test |
+| FR-050-AC-19 | Direct reference-kind admission accepts a target declared by the document or present in the selected package graph exports, as specified by [ADR-0009](../../docs/semantic-data-system/adr/0009-reference-target-resolution.md). Unknown exports, an empty selection, and an unrelated export leave an absent reference target blocking at its target pointer. Existing strict conformance bundle decisions remain intact. | Test |
 
 ## Dependencies
 

@@ -1136,6 +1136,7 @@ pub struct Lowered {
 /// taken.
 #[implements("FR-143-AC-13")]
 #[implements("FR-143-AC-14")]
+#[implements("FR-094-AC-18")]
 pub fn lower_bundle(
     bundle: &Bundle,
     extractions: &Extractions,
@@ -1385,6 +1386,7 @@ pub fn lower_bundle(
                         bundle,
                         &resolutions.outcomes,
                         &ctx,
+                        &extracted.extraction,
                     )
                     .map_err(LowerError::Blocked)?;
                     let clauses = lower_clauses(&extracted.extraction, &ctx)?;

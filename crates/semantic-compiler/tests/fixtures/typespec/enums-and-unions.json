@@ -1,0 +1,130 @@
+{
+	"contractVersion": "2.0.0",
+	"canonicalization": {
+		"algorithm": "rfc8785-v1"
+	},
+	"source": {
+		"identity": "ix://agent-ix/shared-variants/source/typespec",
+		"version": "1.0.0",
+		"dialect": "typespec"
+	},
+	"package": {
+		"identity": "agent-ix/shared-variants",
+		"version": "1.0.0",
+		"mappingVersions": [],
+		"profileVersions": [
+			"1.0.0"
+		]
+	},
+	"constructs": [],
+	"types": [
+		{
+			"identity": "ix://agent-ix/shared-variants/Either",
+			"displayName": "Either",
+			"kind": "union",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-variants/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 7,
+					"startColumn": 7
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"variants": [
+				{
+					"identity": "ix://agent-ix/shared-variants/variant/Either-phase",
+					"name": "phase",
+					"payloadType": "ix://agent-ix/shared-variants/Phase",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-variants/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 7,
+							"startColumn": 7
+						}
+					}
+				},
+				{
+					"identity": "ix://agent-ix/shared-variants/variant/Either-text",
+					"name": "text",
+					"payloadType": "ix://agent-ix/shared-variants/Text",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-variants/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 7,
+							"startColumn": 7
+						}
+					}
+				}
+			]
+		},
+		{
+			"identity": "ix://agent-ix/shared-variants/Phase",
+			"displayName": "Phase",
+			"kind": "enum",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-variants/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 5,
+					"startColumn": 6
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"variants": [
+				{
+					"identity": "ix://agent-ix/shared-variants/variant/Phase-start",
+					"name": "start",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-variants/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 5,
+							"startColumn": 14
+						}
+					}
+				},
+				{
+					"identity": "ix://agent-ix/shared-variants/variant/Phase-stop",
+					"name": "stop",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/shared-variants/source/typespec",
+							"path": "types/main.tsp",
+							"startLine": 5,
+							"startColumn": 21
+						}
+					}
+				}
+			]
+		},
+		{
+			"identity": "ix://agent-ix/shared-variants/Text",
+			"displayName": "Text",
+			"kind": "scalar",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/shared-variants/source/typespec",
+					"path": "types/main.tsp",
+					"startLine": 3,
+					"startColumn": 8
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"scalar": "string"
+		}
+	],
+	"occurrences": [],
+	"extensions": []
+}

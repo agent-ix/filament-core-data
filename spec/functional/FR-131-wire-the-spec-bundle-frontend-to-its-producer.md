@@ -10,6 +10,15 @@ relationships:
 ---
 # FR-131: Wire the spec-bundle frontend to its producer
 
+## PLAT-17 implementation
+
+The native compiler selects `spec-bundle` and calls `agent-ix-extraction-frontend`
+in process. The current public route and equivalent output, diagnostics and
+exit behavior are specified by [FR-052](./FR-052-provide-the-compiler-command-line.md)
+and [FR-099](./FR-099-provide-the-extraction-frontend-command-line.md).
+The subprocess-specific requirements below record the retired JavaScript seam.
+The end-to-end criterion FR-131-AC-9 continues to apply to the native route.
+
 ## Description
 
 The `spec-bundle` frontend SHALL produce a semantic IR document by calling the

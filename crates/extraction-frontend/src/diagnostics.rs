@@ -273,10 +273,10 @@ impl Code {
                 "the frontend dropped a construct the extraction contract declares lossy"
             }
             Code::UnresolvedRelationshipTarget => {
-                "a frontmatter relationship names a target the bundle index does not resolve"
+                "a relationship names a target that has no indexed definition"
             }
             Code::UnknownEdgeVerb => {
-                "a frontmatter relationship uses a verb the loaded registry does not define"
+                "a relationship uses a verb the loaded registry does not define"
             }
             Code::UnsluggableName => "a name derives an empty slug",
             Code::OutputUnwritable => {
@@ -358,7 +358,7 @@ impl Serialize for WireCode {
     }
 }
 
-/// `common.schema.json#/$defs/sourceLocus`, start position only.
+/// `common.schema.json#/$defs/sourceLocus`, with an end when it is known.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Locus {
@@ -367,6 +367,10 @@ pub struct Locus {
     pub path: String,
     pub start_line: usize,
     pub start_column: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_line: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_column: Option<usize>,
 }
 
 impl Locus {
@@ -376,6 +380,19 @@ impl Locus {
             path: path.to_string(),
             start_line: line,
             start_column: column,
+            end_line: None,
+            end_column: None,
+        }
+    }
+
+    pub(crate) fn from_span(span: &quire_rs::semantic::SourceLocus) -> Self {
+        Self {
+            source_identity: span.source_identity.clone(),
+            path: span.path.clone(),
+            start_line: span.start_line,
+            start_column: span.start_column,
+            end_line: span.end_line,
+            end_column: span.end_column,
         }
     }
 

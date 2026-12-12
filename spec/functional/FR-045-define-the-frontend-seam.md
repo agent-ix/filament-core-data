@@ -38,11 +38,10 @@ refused rather than guessed at.
 
 ## Outputs
 
-- `src/compiler/frontend/seam.mjs` exporting `FRONTEND_DIALECTS`, `selectFrontend(dialect)`, `isImplemented(dialect)`, `assertFrontendContract(dialect, result)`, and `runFrontend(request)`
-- `src/compiler/dialects.mjs`, which reads the closed vocabulary from the published `common.schema.json`; it lives outside `frontend/` because no module under that directory may touch `node:fs`
+- `crates/semantic-compiler/src/frontend.rs` defines the native dialect selector and spec-bundle entry point.
 - A `FrontendResult`: `{ ir, diagnostics }`, where `ir` is `null` whenever any diagnostic is blocking
-- `src/compiler/frontend/typespec/frontend.mjs`, the implemented `typespec` frontend (FR-046, FR-053)
-- `src/compiler/frontend/spec-bundle/frontend.mjs`, the declared-unimplemented `spec-bundle` frontend
+- `crates/semantic-compiler/src/frontend/typespec/` implements the TypeSpec frontend (FR-046, FR-053).
+- `crates/extraction-frontend/` implements the spec-bundle frontend called in process by the Rust compiler.
 - `test/fixtures/compiler/shared/cases.json`, the shared fixture manifest naming, per case, one source tree per dialect and the expected normalized IR
 - `test/fixtures/compiler/shared/**`, the shared source trees those cases name
 
@@ -54,6 +53,7 @@ refused rather than guessed at.
 - Every frontend SHALL return a `FrontendResult` for every input, defective or not.
 - No frontend SHALL throw for a defect in a compiled input; an input defect is a diagnostic.
 - Every frontend SHALL stamp `source.dialect` with its own dialect value.
+- The native `spec-bundle` frontend SHALL pass the caller's bundle root and ordered module roots to the Rust lift library of [FR-099](./FR-099-provide-the-extraction-frontend-command-line.md). It SHALL preserve its written bytes, diagnostics and distinguish a refused lift from one blocked by lowering.
 - No frontend SHALL read `request.dialect` when stamping `source.dialect`, so a frontend cannot be made to claim another dialect's identity.
 - Every frontend SHALL read every file through `request.host`, reaching the file system through no other route.
 - The seam SHALL NOT import any module under `src/compiler/backends/`, so no target backend can influence which IR a frontend produces.
@@ -84,6 +84,7 @@ refused rather than guessed at.
 | FR-045-AC-8 | A `FrontendRequest` carrying a `resolution` for a package with two exports makes both export identities visible to the frontend, proving the seam and not the frontend owns package resolution. | Test |
 | FR-045-AC-9 | Every read a frontend performs during a fixture compile is observed by the injected `host`, and a frontend that bypasses it fails the seam's own contract test. | Test |
 | FR-045-AC-10 | Over 256 mutated inputs the seam returns a `FrontendResult` and never throws. | Fuzz |
+| FR-045-AC-11 | The native frontend admits exactly `typespec` and `spec-bundle` as dialect names. A native `spec-bundle` request produces the same IR and sidecar bytes as the FR-099 route, and preserves its refusal or blocking outcome on negative inputs. | Test |
 
 ## Dependencies
 

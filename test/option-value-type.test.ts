@@ -7,14 +7,7 @@ import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
-import { rustBackend } from "../src/compiler/backends/rust-serde/backend.mjs";
-import { generateTarget } from "../src/compiler/backends/seam.mjs";
-import { schemaValidators } from "../src/compiler/schema-validate.mjs";
-import { repositoryHost } from "../src/compiler/host.mjs";
-import { createHost } from "../src/compiler/host.mjs";
-import { readContractIr } from "../src/compiler/ir/reader.mjs";
 import { readSemanticIr } from "./semantic-ir-v1-1-reader";
-import { validateIrDocument } from "../src/compiler/ir/schema.mjs";
 
 // FR-148 over the FSpec vectors
 // `proposals/checked-package-v2/model-option-type-vectors.json` (OP-01 to
@@ -252,13 +245,6 @@ function irOf(projection: Json): Json {
 	};
 }
 
-const codes = (document: Json): string[] => [
-	...validateIrDocument(document).map(() => "schema"),
-	...[...readContractIr(document)].map(
-		(d) => d.code.split(".").pop() as string,
-	),
-];
-
 const cases = (vectors.intake_cases ?? []) as Json[];
 const patched = (entry: Json): Json => {
 	const projection = structuredClone(vectors.domain_package);
@@ -268,7 +254,7 @@ const patched = (entry: Json): Json => {
 
 /**
  * The vectors whose refusal is a shape defect the published schema decides:
- * the Node layer refuses these. The rest (nesting, Clock, unresolved or
+ * the published schema refuses these. The rest (nesting, Clock, unresolved or
  * non-value `inner`, presence, reference, native-name and constraint rows)
  * are decided by the Rust reader (FR-148-AC-3 to AC-5), as FR-147 leaves its
  * tuple construct rules to the Rust reader.
@@ -292,21 +278,6 @@ const SCHEMA_ROWS = [
 ];
 
 describe.skipIf(!available)("FR-148 option value types", () => {
-	/** Traces: TC-1896; FR-148-AC-9. */
-	it("TC-1896 admits OP-09, OP-10 and OP-20 and refuses every schema-shape vector in the Node layer", () => {
-		let seen = 0;
-		for (const entry of cases) {
-			const ir = irOf(patched(entry));
-			seen += 1;
-			if (entry.expected.admitted) {
-				expect(codes(ir), entry.name).toEqual([]);
-			} else if (SCHEMA_ROWS.includes(entry.name)) {
-				expect(validateIrDocument(ir).length, entry.name).toBeGreaterThan(0);
-			}
-		}
-		expect(seen).toBe(33);
-	});
-
 	/** Trace: FR-148-AC-9, FR-148-AC-3, FR-148-AC-4, FR-148-AC-5. */
 	it("TC-1896 cross-reader OP-01..OP-41 verdicts agree by reference", () => {
 		// OP-01..08 describe eight types of the same admitted document. The
@@ -333,7 +304,6 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
 		);
 		if (!validate) throw new Error("missing published IR schema");
-		const nodeSchema = schemaValidators(repositoryHost(process.cwd()));
 		const distinct = (paths: string[]): string[] => [...new Set(paths)].sort();
 		const nativePointer = (error: any): string =>
 			["required", "additionalProperties"].includes(error.keyword)
@@ -392,24 +362,6 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 		siblingControl.types[siblingOwner].fields = [];
 		siblingControl.types[siblingOwner].operations = [];
 		documents.push(siblingControl);
-		// A unique source locus per authored node lets the production compiler
-		// envelope retain its native source location while evidence readers
-		// report document paths. No diagnostics ABI is invented by this gate.
-		const locate = (node: any, path: string): void => {
-			if (!node || typeof node !== "object") return;
-			if (node.origin)
-				node.origin = {
-					source: {
-						sourceIdentity: SOURCE,
-						path: path.slice(1),
-						startLine: 1,
-						startColumn: 1,
-					},
-				};
-			for (const [key, child] of Object.entries(node))
-				if (key !== "origin") locate(child, `${path}/${key}`);
-		};
-		documents.forEach((document: Json) => locate(document, ""));
 		const python = JSON.parse(
 			execFileSync(
 				process.env.PYTHON ?? ".venv/bin/python",
@@ -424,7 +376,6 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 		const failures: string[] = [];
 		rows.forEach((entry: Json, index: number) => {
 			const document = documents[index];
-			const schema = validateIrDocument(document);
 			const tsSchema = validate(document) ? [] : [...(validate.errors ?? [])];
 			const refused = entry.expected.refused;
 			let pointer: string | undefined;
@@ -446,13 +397,6 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 						? pointer?.slice(0, pointer.lastIndexOf("/"))
 						: pointer;
 				for (const [reader, paths] of [
-					[
-						"Node",
-						ajvPaths(
-							nodeSchema.errors("semantic-ir.schema.json", document),
-							document,
-						),
-					],
 					["TypeScript", ajvPaths(tsSchema, document)],
 					[
 						"Python",
@@ -466,30 +410,6 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 						failures.push(
 							`${entry.name} ${reader}: schema locations ${JSON.stringify(paths)}, expected ${at}`,
 						);
-				if (
-					!schema.length ||
-					schema.some(
-						(d: Json) =>
-							d.code !== "agent-ix.compiler.INVALID_IR" ||
-							d.severity !== "error" ||
-							!d.blocking,
-					)
-				)
-					failures.push(`${entry.name}: schema envelope`);
-				const originalErrors = nodeSchema.errors(
-					"semantic-ir.schema.json",
-					document,
-				);
-				if (
-					schema.length !== originalErrors.length ||
-					schema.some(
-						(diagnostic: Json, n: number) =>
-							!diagnostic.message.startsWith(
-								`${nativePointer(originalErrors[n])} `,
-							),
-					)
-				)
-					failures.push(`${entry.name}: native schema pointer lost`);
 				// Each reader's published pipeline stops at a schema refusal;
 				// applying semantic rules to an invalid shape invents diagnostics.
 				return;
@@ -506,10 +426,8 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 								? "CONSTRAINT_NOT_APPLICABLE"
 								: "INVALID_OPTION_INNER";
 			const expected = code ? [`agent-ix.semantic-ir.${code}`] : [];
-			const node = [...readContractIr(document, { importedExports: [] })];
 			const ts = readSemanticIr(document);
 			for (const [reader, found] of [
-				["Node", node],
 				["TypeScript", ts],
 				["Python", python[index].diagnostics],
 			] as const) {
@@ -530,23 +448,8 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 						JSON.stringify([path])
 					)
 						failures.push(`${entry.name} ${reader}: expected path ${path}`);
-				let owner: Json = document;
-				let locus: Json | undefined;
-				for (const part of pointer.slice(1).split("/")) {
-					owner = owner?.[part];
-					if (owner?.origin?.source) locus = owner.origin.source;
-				}
-				if (
-					node.length !== 1 ||
-					JSON.stringify(node[0].locus) !== JSON.stringify(locus) ||
-					node[0].severity !== "error" ||
-					!node[0].blocking
-				)
-					failures.push(
-						`${entry.name} Node: expected located blocking error at ${pointer}`,
-					);
 			}
-			if (schema.length || tsSchema.length || python[index].schemaPaths.length)
+			if (tsSchema.length || python[index].schemaPaths.length)
 				failures.push(`${entry.name}: unexpected schema refusal`);
 		});
 		validate(siblingControl);
@@ -555,13 +458,6 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 			`/types/${siblingOwner}/operations`,
 		];
 		for (const [reader, paths] of [
-			[
-				"Node",
-				ajvPaths(
-					nodeSchema.errors("semantic-ir.schema.json", siblingControl),
-					siblingControl,
-				),
-			],
 			["TypeScript", ajvPaths([...(validate.errors ?? [])], siblingControl)],
 			[
 				"Python",
@@ -587,90 +483,5 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 			).sort(),
 		);
 		expect(failures).toEqual([]);
-	});
-
-	/** Traces: TC-1893; FR-148-AC-1. */
-	it("TC-1893 names option in the schema kind enumeration and refuses a kind outside it", () => {
-		const schema = JSON.parse(
-			readFileSync(
-				new URL(
-					"../schema/semantic/v1/semantic-ir.schema.json",
-					import.meta.url,
-				),
-				"utf8",
-			),
-		) as Json;
-		expect(schema.$defs.typeDefinition.properties.kind.anyOf[0].enum).toEqual([
-			"scalar",
-			"record",
-			"enum",
-			"union",
-			"alias",
-			"sequence",
-			"map",
-			"reference",
-			"option",
-		]);
-		const ir = irOf(vectors.domain_package);
-		expect(codes(ir)).toEqual([]);
-		const option = ir.types.find((type: Json) => type.kind === "option");
-		option.kind = "optional";
-		expect(validateIrDocument(ir).length).toBeGreaterThan(0);
-	});
-
-	/** Traces: TC-1895; FR-148-AC-8. */
-	it("TC-1895 refuses an option value type at the generation seam for every target", () => {
-		const request = (ir: Json) => ({
-			contractVersion: "1.0.0",
-			ir,
-			profile: JSON.parse(
-				readFileSync(
-					new URL(
-						"../fixtures/semantic/v1/positive/profile.json",
-						import.meta.url,
-					),
-					"utf8",
-				),
-			),
-			mappings: [],
-			backend: {
-				identity: rustBackend.identity,
-				version: rustBackend.version,
-				supportedIrVersions: [...rustBackend.supportedIrVersions],
-				supportedFeatures: [...rustBackend.supportedFeatures],
-				options: {},
-			},
-			outputRoot: "generated/rust",
-			limits: {
-				maxInputBytes: 33554432,
-				maxDepth: 256,
-				maxNodes: 1000000,
-				maxCollectionItems: 100000,
-				maxDiagnostics: 1000,
-			},
-		});
-		for (const target of [
-			"typescript",
-			"rust",
-			"python-pydantic-v2",
-			"python-dataclass",
-			"json-schema",
-			"sysml-v2-textual",
-		] as const) {
-			const manifest = generateTarget(request(irOf(vectors.domain_package)), {
-				target,
-				host: createHost({ readRoots: [process.cwd()] }),
-			}) as never as {
-				state: string;
-				files: unknown[];
-				diagnostics: { code: string; blocking: boolean }[];
-			};
-			expect(manifest.state, target).toBe("unsupported");
-			expect(manifest.files, target).toEqual([]);
-			expect(
-				manifest.diagnostics.filter((d) => d.blocking).map((d) => d.code),
-				target,
-			).toEqual(["agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE"]);
-		}
 	});
 });

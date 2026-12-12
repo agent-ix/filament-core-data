@@ -47,11 +47,7 @@ const EXIT_BLOCKED: u8 = 1;
 const EXIT_REFUSED: u8 = 2;
 
 #[derive(Parser)]
-#[command(
-    name = "extraction-frontend",
-    about = env!("CARGO_PKG_DESCRIPTION"),
-    disable_help_subcommand = true
-)]
+#[command(name = "extraction-frontend", about, disable_help_subcommand = true)]
 struct Cli {
     #[command(subcommand)]
     command: Command,

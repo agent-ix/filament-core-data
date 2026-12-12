@@ -215,8 +215,11 @@ function prepareClauseRef(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -313,7 +316,6 @@ function checkClauseRef(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -334,13 +336,13 @@ function checkClauseRef(
 	}
 	const declared: readonly string[] = ["clauseId", "language", "sourceSpan"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -363,61 +365,105 @@ function prepareConstraintDecl(value: unknown, depth: number): unknown {
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "EnumValuesConstraint":
-			return {
-				...value,
-				value: prepareEnumValuesConstraint(payload.value, depth + 1),
-			};
-		case "ExclusiveMaxConstraint":
-			return {
-				...value,
-				value: prepareExclusiveMaxConstraint(payload.value, depth + 1),
-			};
-		case "ExclusiveMinConstraint":
-			return {
-				...value,
-				value: prepareExclusiveMinConstraint(payload.value, depth + 1),
-			};
-		case "FormatConstraint":
-			return {
-				...value,
-				value: prepareFormatConstraint(payload.value, depth + 1),
-			};
-		case "MaxConstraint":
-			return {
-				...value,
-				value: prepareMaxConstraint(payload.value, depth + 1),
-			};
-		case "MaxLengthConstraint":
-			return {
-				...value,
-				value: prepareMaxLengthConstraint(payload.value, depth + 1),
-			};
-		case "MinConstraint":
-			return {
-				...value,
-				value: prepareMinConstraint(payload.value, depth + 1),
-			};
-		case "MinLengthConstraint":
-			return {
-				...value,
-				value: prepareMinLengthConstraint(payload.value, depth + 1),
-			};
-		case "NonEmptyConstraint":
-			return {
-				...value,
-				value: prepareNonEmptyConstraint(payload.value, depth + 1),
-			};
-		case "PatternConstraint":
-			return {
-				...value,
-				value: preparePatternConstraint(payload.value, depth + 1),
-			};
-		case "UniqueConstraint":
-			return {
-				...value,
-				value: prepareUniqueConstraint(payload.value, depth + 1),
-			};
+		case "EnumValuesConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareEnumValuesConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "ExclusiveMaxConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareExclusiveMaxConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "ExclusiveMinConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareExclusiveMinConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "FormatConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareFormatConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "MaxConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMaxConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "MaxLengthConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMaxLengthConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "MinConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMinConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "MinLengthConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMinLengthConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "NonEmptyConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareNonEmptyConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "PatternConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = preparePatternConstraint(payload.value, depth + 1);
+			return out;
+		}
+		case "UniqueConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareUniqueConstraint(payload.value, depth + 1);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -456,9 +502,8 @@ function checkConstraintDecl(
 	}
 	switch (tag.value) {
 		case "EnumValuesConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -486,9 +531,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "ExclusiveMaxConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -516,9 +560,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "ExclusiveMinConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -546,9 +589,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "FormatConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -576,9 +618,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "MaxConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -606,9 +647,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "MaxLengthConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -636,9 +676,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "MinConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -666,9 +705,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "MinLengthConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -696,9 +734,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "NonEmptyConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -726,9 +763,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "PatternConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -756,9 +792,8 @@ function checkConstraintDecl(
 			break;
 		}
 		case "UniqueConstraint": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -785,15 +820,13 @@ function checkConstraintDecl(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -833,7 +866,7 @@ function checkConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -908,8 +941,11 @@ function prepareDecimalPolicy(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -1003,13 +1039,13 @@ function checkDecimalPolicy(
 	}
 	const declared: readonly string[] = ["precision", "scale"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -1218,8 +1254,11 @@ function prepareDefaultDecl(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -1286,7 +1325,6 @@ function checkDefaultDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -1295,20 +1333,19 @@ function checkDefaultDecl(
 				"the property is present with the value undefined",
 			);
 		} else if (member.value === null) {
-			// A null value is accepted: the field is nullable.
 		} else {
 			checkDefaultDeclValue(member.value, at, errors, surfaced, depth + 1);
 		}
 	}
 	const declared: readonly string[] = ["kind", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -1338,7 +1375,6 @@ function checkDefaultDeclValue(
 	_surfaced: ValidationError[],
 	depth: number,
 ): _candidate is DefaultDeclValue {
-	const before = errors.length;
 	if (depth > MAX_VALIDATION_DEPTH) {
 		fail(
 			errors,
@@ -1348,16 +1384,7 @@ function checkDefaultDeclValue(
 		);
 		return false;
 	}
-	if (!true) {
-		fail(
-			errors,
-			pointer,
-			CODES.SHAPE_MISMATCH,
-			"the value is of the wrong type",
-		);
-		return false;
-	}
-	return errors.length === before;
+	return true;
 }
 
 /** Decide an untrusted value against `ix://agent-ix/semantic-core/DefaultDeclValue`. */
@@ -1395,7 +1422,7 @@ function checkDefaultKind(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -1451,7 +1478,7 @@ function checkEdgeCategory(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -1522,8 +1549,11 @@ function prepareEnumValue(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -1560,7 +1590,6 @@ function checkEnumValue(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -1611,13 +1640,13 @@ function checkEnumValue(
 	}
 	const declared: readonly string[] = ["doc", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -1748,8 +1777,8 @@ function prepareEnumValuesConstraint(value: unknown, depth: number): unknown {
 		const member = ownMember(value, "values");
 		if (member.state === "value") {
 			out["values"] = Array.isArray(member.value)
-				? member.value.map((item) =>
-						prepareEnumValuesConstraintValues(item, depth + 1),
+				? member.value.map((value) =>
+						prepareEnumValuesConstraintValues(value, depth + 1),
 					)
 				: member.value;
 		} else if (member.state === "accessor") {
@@ -1761,8 +1790,11 @@ function prepareEnumValuesConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -1854,14 +1886,13 @@ function checkEnumValuesConstraint(
 			if (!Array.isArray(member.value)) {
 				fail(errors, at, CODES.NOT_AN_ARRAY, "the value is not an array");
 			} else {
-				if (member.value.length < 1) {
+				if (member.value.length < 1)
 					fail(
 						errors,
 						at,
 						CODES.COLLECTION_TOO_SHORT,
 						"the collection is shorter than its declared lower bound",
 					);
-				}
 				for (let index = 0; index < member.value.length; index += 1) {
 					checkEnumValuesConstraintValues(
 						member.value[index],
@@ -1876,13 +1907,13 @@ function checkEnumValuesConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "values"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -1925,7 +1956,7 @@ function checkEnumValuesConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -1965,30 +1996,42 @@ function prepareEnumValuesConstraintValues(
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "boolean":
-			return {
-				...value,
-				value: prepareEnumValuesConstraintValuesBoolean(
-					payload.value,
-					depth + 1,
-				),
-			};
-		case "number":
-			return {
-				...value,
-				value: prepareEnumValuesConstraintValuesNumber(
-					payload.value,
-					depth + 1,
-				),
-			};
-		case "string":
-			return {
-				...value,
-				value: prepareEnumValuesConstraintValuesString(
-					payload.value,
-					depth + 1,
-				),
-			};
+		case "boolean": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareEnumValuesConstraintValuesBoolean(
+				payload.value,
+				depth + 1,
+			);
+			return out;
+		}
+		case "number": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareEnumValuesConstraintValuesNumber(
+				payload.value,
+				depth + 1,
+			);
+			return out;
+		}
+		case "string": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareEnumValuesConstraintValuesString(
+				payload.value,
+				depth + 1,
+			);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -2027,9 +2070,8 @@ function checkEnumValuesConstraintValues(
 	}
 	switch (tag.value) {
 		case "boolean": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -2057,9 +2099,8 @@ function checkEnumValuesConstraintValues(
 			break;
 		}
 		case "number": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -2087,9 +2128,8 @@ function checkEnumValuesConstraintValues(
 			break;
 		}
 		case "string": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -2116,15 +2156,13 @@ function checkEnumValuesConstraintValues(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -2323,8 +2361,11 @@ function prepareExclusiveMaxConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -2424,13 +2465,13 @@ function checkExclusiveMaxConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -2473,7 +2514,7 @@ function checkExclusiveMaxConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -2513,22 +2554,30 @@ function prepareExclusiveMaxConstraintValue(
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "number":
-			return {
-				...value,
-				value: prepareExclusiveMaxConstraintValueNumber(
-					payload.value,
-					depth + 1,
-				),
-			};
-		case "string":
-			return {
-				...value,
-				value: prepareExclusiveMaxConstraintValueString(
-					payload.value,
-					depth + 1,
-				),
-			};
+		case "number": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareExclusiveMaxConstraintValueNumber(
+				payload.value,
+				depth + 1,
+			);
+			return out;
+		}
+		case "string": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareExclusiveMaxConstraintValueString(
+				payload.value,
+				depth + 1,
+			);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -2567,9 +2616,8 @@ function checkExclusiveMaxConstraintValue(
 	}
 	switch (tag.value) {
 		case "number": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -2597,9 +2645,8 @@ function checkExclusiveMaxConstraintValue(
 			break;
 		}
 		case "string": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -2626,15 +2673,13 @@ function checkExclusiveMaxConstraintValue(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -2783,8 +2828,11 @@ function prepareExclusiveMinConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -2884,13 +2932,13 @@ function checkExclusiveMinConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -2933,7 +2981,7 @@ function checkExclusiveMinConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -2973,22 +3021,30 @@ function prepareExclusiveMinConstraintValue(
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "number":
-			return {
-				...value,
-				value: prepareExclusiveMinConstraintValueNumber(
-					payload.value,
-					depth + 1,
-				),
-			};
-		case "string":
-			return {
-				...value,
-				value: prepareExclusiveMinConstraintValueString(
-					payload.value,
-					depth + 1,
-				),
-			};
+		case "number": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareExclusiveMinConstraintValueNumber(
+				payload.value,
+				depth + 1,
+			);
+			return out;
+		}
+		case "string": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareExclusiveMinConstraintValueString(
+				payload.value,
+				depth + 1,
+			);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -3027,9 +3083,8 @@ function checkExclusiveMinConstraintValue(
 	}
 	switch (tag.value) {
 		case "number": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -3057,9 +3112,8 @@ function checkExclusiveMinConstraintValue(
 			break;
 		}
 		case "string": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -3086,15 +3140,13 @@ function checkExclusiveMinConstraintValue(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -3219,7 +3271,7 @@ function prepareFieldDecl(value: unknown, depth: number): unknown {
 		const member = ownMember(value, "constraints");
 		if (member.state === "value") {
 			out["constraints"] = Array.isArray(member.value)
-				? member.value.map((item) => prepareConstraintDecl(item, depth + 1))
+				? member.value.map((value) => prepareConstraintDecl(value, depth + 1))
 				: member.value;
 		} else if (member.state === "accessor") {
 			copyAccessor(out, value, "constraints");
@@ -3310,8 +3362,11 @@ function prepareFieldDecl(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -3348,7 +3403,6 @@ function checkFieldDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -3390,7 +3444,6 @@ function checkFieldDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -3420,7 +3473,6 @@ function checkFieldDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -3450,7 +3502,6 @@ function checkFieldDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -3510,7 +3561,6 @@ function checkFieldDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -3569,13 +3619,13 @@ function checkFieldDecl(
 		"type",
 	];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -3760,8 +3810,11 @@ function prepareFormatConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -3855,13 +3908,13 @@ function checkFormatConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "name"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -3904,7 +3957,7 @@ function checkFormatConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -4060,7 +4113,7 @@ function checkKernelScalar(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -4135,8 +4188,11 @@ function prepareMaxConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -4224,13 +4280,13 @@ function checkMaxConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -4270,7 +4326,7 @@ function checkMaxConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -4307,16 +4363,24 @@ function prepareMaxConstraintValue(value: unknown, depth: number): unknown {
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "number":
-			return {
-				...value,
-				value: prepareMaxConstraintValueNumber(payload.value, depth + 1),
-			};
-		case "string":
-			return {
-				...value,
-				value: prepareMaxConstraintValueString(payload.value, depth + 1),
-			};
+		case "number": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMaxConstraintValueNumber(payload.value, depth + 1);
+			return out;
+		}
+		case "string": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMaxConstraintValueString(payload.value, depth + 1);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -4355,9 +4419,8 @@ function checkMaxConstraintValue(
 	}
 	switch (tag.value) {
 		case "number": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -4385,9 +4448,8 @@ function checkMaxConstraintValue(
 			break;
 		}
 		case "string": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -4414,15 +4476,13 @@ function checkMaxConstraintValue(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -4571,8 +4631,11 @@ function prepareMaxLengthConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -4672,13 +4735,13 @@ function checkMaxLengthConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -4721,7 +4784,7 @@ function checkMaxLengthConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -4866,8 +4929,11 @@ function prepareMinConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -4955,13 +5021,13 @@ function checkMinConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -5001,7 +5067,7 @@ function checkMinConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -5038,16 +5104,24 @@ function prepareMinConstraintValue(value: unknown, depth: number): unknown {
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "number":
-			return {
-				...value,
-				value: prepareMinConstraintValueNumber(payload.value, depth + 1),
-			};
-		case "string":
-			return {
-				...value,
-				value: prepareMinConstraintValueString(payload.value, depth + 1),
-			};
+		case "number": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMinConstraintValueNumber(payload.value, depth + 1);
+			return out;
+		}
+		case "string": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareMinConstraintValueString(payload.value, depth + 1);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -5086,9 +5160,8 @@ function checkMinConstraintValue(
 	}
 	switch (tag.value) {
 		case "number": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -5116,9 +5189,8 @@ function checkMinConstraintValue(
 			break;
 		}
 		case "string": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -5145,15 +5217,13 @@ function checkMinConstraintValue(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -5302,8 +5372,11 @@ function prepareMinLengthConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -5403,13 +5476,13 @@ function checkMinLengthConstraint(
 	}
 	const declared: readonly string[] = ["keyword", "value"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -5452,7 +5525,7 @@ function checkMinLengthConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -5621,8 +5694,11 @@ function prepareMultiplicity(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -5749,7 +5825,6 @@ function checkMultiplicity(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -5770,13 +5845,13 @@ function checkMultiplicity(
 	}
 	const declared: readonly string[] = ["lower", "ordered", "unique", "upper"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -6067,8 +6142,11 @@ function prepareNonEmptyConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -6132,13 +6210,13 @@ function checkNonEmptyConstraint(
 	}
 	const declared: readonly string[] = ["keyword"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -6181,7 +6259,7 @@ function checkNonEmptyConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -6232,7 +6310,7 @@ function prepareOperationDecl(value: unknown, depth: number): unknown {
 		const member = ownMember(value, "params");
 		if (member.state === "value") {
 			out["params"] = Array.isArray(member.value)
-				? member.value.map((item) => prepareFieldDecl(item, depth + 1))
+				? member.value.map((value) => prepareFieldDecl(value, depth + 1))
 				: member.value;
 		} else if (member.state === "accessor") {
 			copyAccessor(out, value, "params");
@@ -6243,7 +6321,7 @@ function prepareOperationDecl(value: unknown, depth: number): unknown {
 		const member = ownMember(value, "post");
 		if (member.state === "value") {
 			out["post"] = Array.isArray(member.value)
-				? member.value.map((item) => prepareClauseRef(item, depth + 1))
+				? member.value.map((value) => prepareClauseRef(value, depth + 1))
 				: member.value;
 		} else if (member.state === "accessor") {
 			copyAccessor(out, value, "post");
@@ -6254,7 +6332,7 @@ function prepareOperationDecl(value: unknown, depth: number): unknown {
 		const member = ownMember(value, "pre");
 		if (member.state === "value") {
 			out["pre"] = Array.isArray(member.value)
-				? member.value.map((item) => prepareClauseRef(item, depth + 1))
+				? member.value.map((value) => prepareClauseRef(value, depth + 1))
 				: member.value;
 		} else if (member.state === "accessor") {
 			copyAccessor(out, value, "pre");
@@ -6283,8 +6361,11 @@ function prepareOperationDecl(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -6393,7 +6474,6 @@ function checkOperationDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -6435,7 +6515,6 @@ function checkOperationDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -6477,7 +6556,6 @@ function checkOperationDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -6504,13 +6582,13 @@ function checkOperationDecl(
 		"returns",
 	];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -6573,8 +6651,11 @@ function preparePatternConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -6710,13 +6791,13 @@ function checkPatternConstraint(
 	}
 	const declared: readonly string[] = ["dialect", "keyword", "regex"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -6759,7 +6840,7 @@ function checkPatternConstraintDialect(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -6814,7 +6895,7 @@ function checkPatternConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
@@ -6969,8 +7050,11 @@ function prepareRelationDecl(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -7037,7 +7121,6 @@ function checkRelationDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -7067,7 +7150,6 @@ function checkRelationDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -7154,13 +7236,13 @@ function checkRelationDecl(
 		"verb",
 	];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -7367,8 +7449,11 @@ function prepareSourceLocus(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -7405,7 +7490,6 @@ function checkSourceLocus(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -7435,7 +7519,6 @@ function checkSourceLocus(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -7589,13 +7672,13 @@ function checkSourceLocus(
 		"startLine",
 	];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -8041,8 +8124,11 @@ function prepareTypeRef(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -8079,7 +8165,6 @@ function checkTypeRef(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -8109,7 +8194,6 @@ function checkTypeRef(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -8169,7 +8253,6 @@ function checkTypeRef(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
 		} else if (member.value === undefined) {
 			fail(
 				errors,
@@ -8195,13 +8278,13 @@ function checkTypeRef(
 		"unit",
 	];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -8224,10 +8307,24 @@ function prepareTypeRefTarget(value: unknown, depth: number): unknown {
 	const payload = ownMember(value, "value");
 	if (tag.state !== "value" || payload.state !== "value") return value;
 	switch (tag.value) {
-		case "KernelScalar":
-			return { ...value, value: prepareKernelScalar(payload.value, depth + 1) };
-		case "SemanticId":
-			return { ...value, value: prepareSemanticId(payload.value, depth + 1) };
+		case "KernelScalar": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareKernelScalar(payload.value, depth + 1);
+			return out;
+		}
+		case "SemanticId": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareSemanticId(payload.value, depth + 1);
+			return out;
+		}
 		default:
 			return value;
 	}
@@ -8266,9 +8363,8 @@ function checkTypeRefTarget(
 	}
 	switch (tag.value) {
 		case "KernelScalar": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -8296,9 +8392,8 @@ function checkTypeRefTarget(
 			break;
 		}
 		case "SemanticId": {
-			const declared: readonly string[] = ["kind", "value"];
 			for (const key of ownKeys(candidate)) {
-				if (declared.includes(key)) continue;
+				if (key === "kind" || key === "value") continue;
 				fail(
 					errors,
 					join(pointer, key),
@@ -8325,15 +8420,13 @@ function checkTypeRefTarget(
 			);
 			break;
 		}
-		default: {
+		default:
 			fail(
 				errors,
 				pointer,
 				CODES.NOT_A_DECLARED_VARIANT,
 				"the discriminant names no declared variant",
 			);
-			break;
-		}
 	}
 	return errors.length === before;
 }
@@ -8372,8 +8465,11 @@ function prepareUniqueConstraint(value: unknown, depth: number): unknown {
 	for (const key of ownKeys(value)) {
 		if (declared.includes(key)) continue;
 		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		out[key] = member.value;
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
 	}
 	return accessor ? out : { ...out };
 }
@@ -8437,13 +8533,13 @@ function checkUniqueConstraint(
 	}
 	const declared: readonly string[] = ["keyword"];
 	for (const key of ownKeys(candidate)) {
-		if (declared.includes(key)) continue;
-		fail(
-			errors,
-			join(pointer, key),
-			CODES.UNKNOWN_MEMBER,
-			"the member is not declared and this record rejects unknown members",
-		);
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
 	}
 	return errors.length === before;
 }
@@ -8486,7 +8582,7 @@ function checkUniqueConstraintKeyword(
 		);
 		return false;
 	}
-	if (typeof candidate !== "string") {
+	if (!(typeof candidate === "string")) {
 		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
 		return false;
 	}
