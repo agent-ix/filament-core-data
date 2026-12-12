@@ -2378,7 +2378,7 @@ function renderRecord(type, model, byIdentity, diagnostics) {
 
 	for (const field of type.fields) {
 		if (field.defaultKind !== "semantic") continue;
-		const rendered = renderDefault(field, model, byIdentity);
+		const rendered = renderDefault(field, model);
 		if (rendered === undefined) {
 			diagnostics.push(
 				diagnostic(RUST_BACKEND_CODES.UNREPRESENTABLE_DEFAULT_VALUE, {
@@ -3026,19 +3026,22 @@ function renderInlineFieldChecks(type, field) {
  * A default that the mapped Rust type does not admit is `undefined`, and the
  * caller raises `UNREPRESENTABLE_DEFAULT_VALUE` rather than rendering a value that
  * would not compile.
+ * Implements: FR-054-AC-9.
  */
-function renderDefault(field, model, byIdentity) {
+function renderDefault(field, model) {
 	const target = model.types.find((entry) => entry.identity === field.typeRef);
-	if (target === undefined) return undefined;
 	const build = (value) => {
-		if (target.kind === "enum") {
+		if (field.elementType === "crate::support::SemanticValue") {
+			return renderSemanticValue(value);
+		}
+		if (target?.kind === "enum") {
 			if (typeof value !== "string") return undefined;
 			const variant = target.variants.find((entry) => entry.name === value);
 			return variant === undefined
 				? undefined
 				: `crate::${target.typeName}::${variant.ident}`;
 		}
-		if (target.kind === "scalar") {
+		if (target?.kind === "scalar") {
 			const literal = scalarLiteral(target.scalar, value, target.inner);
 			return literal === undefined
 				? undefined
@@ -3051,6 +3054,8 @@ function renderDefault(field, model, byIdentity) {
 	if (field.collection) {
 		if (!Array.isArray(field.defaultValue)) return undefined;
 		const items = field.defaultValue.map((item) => {
+			if (field.nullable && field.elementScalar === "any" && item === null)
+				return "crate::support::Nullable::Null";
 			const built = build(item);
 			if (built === undefined) return undefined;
 			return field.nullable
@@ -3075,6 +3080,8 @@ function renderDefault(field, model, byIdentity) {
 
 function scalarLiteral(scalar, value, rustType = "i64") {
 	switch (scalar) {
+		case "any":
+			return renderSemanticValue(value);
 		case "boolean":
 			return typeof value === "boolean" ? String(value) : undefined;
 		case "integer":
@@ -3099,6 +3106,38 @@ function scalarLiteral(scalar, value, rustType = "i64") {
 			return typeof value === "string"
 				? `String::from(${rustString(value)})`
 				: undefined;
+	}
+}
+
+/** Render the existing dynamic carrier directly from a JSON value. */
+function renderSemanticValue(value) {
+	const scalar = "crate::support::SemanticValue";
+	if (value === null) return `${scalar}::Null`;
+	switch (typeof value) {
+		case "boolean":
+			return `${scalar}::Bool(${value})`;
+		case "number":
+			return Number.isFinite(value)
+				? `${scalar}::Number(crate::support::NumberLexeme::new(${rustString(String(value))}))`
+				: undefined;
+		case "string":
+			return `${scalar}::String(String::from(${rustString(value)}))`;
+		case "object": {
+			if (Array.isArray(value)) {
+				const items = value.map(renderSemanticValue);
+				if (items.some((item) => item === undefined)) return undefined;
+				return `${scalar}::Array(vec![${items.join(", ")}])`;
+			}
+			const members = [];
+			for (const [key, member] of Object.entries(value)) {
+				const rendered = renderSemanticValue(member);
+				if (rendered === undefined) return undefined;
+				members.push(`(String::from(${rustString(key)}), ${rendered})`);
+			}
+			return `${scalar}::Object(vec![${members.join(", ")}])`;
+		}
+		default:
+			return undefined;
 	}
 }
 

@@ -1388,7 +1388,7 @@ pub fn lower_bundle(
                     )
                     .map_err(LowerError::Blocked)?;
                     let clauses = lower_clauses(&extracted.extraction, &ctx)?;
-                    let operations = lower_operations(
+                    let (operations, operation_diagnostics) = lower_operations(
                         &extracted.extraction,
                         &resolutions.resolutions,
                         &operation_rows(
@@ -1400,6 +1400,7 @@ pub fn lower_bundle(
                     lowering.definition.relationships = Some(relationships);
                     lowering.definition.clauses = Some(clauses);
                     lowering.definition.operations = Some(operations);
+                    lowering.diagnostics.extend(operation_diagnostics);
                     // FR-143: the construct the object type names.
                     shape(
                         object,

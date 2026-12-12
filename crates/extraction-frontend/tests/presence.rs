@@ -97,6 +97,79 @@ fn tc_1227_authored_presence_and_legacy_loss_share_the_normal_lift() {
     assert_eq!(locus.start_line, line + 1);
 }
 
+#[trace("TC-1227", "FR-093-AC-8")]
+#[test]
+fn tc_1227_legacy_parameter_reports_one_loss_at_its_row_in_the_public_lift() {
+    const OPERATIONS: &str = "spec/functional/operations.md";
+    let root = tempfile::tempdir().expect("scratch");
+    let bundle = root.path().join("bundle");
+    common::copy_tree(&common::fixture("business"), &bundle);
+    let path = bundle.join(OPERATIONS);
+    let original = fs::read_to_string(&path).expect("read operations");
+    let row = "| extraLines | OrderLine | 0..* | |";
+    let modified = original.replace(
+        "| quantity | Integer | 1 | |",
+        &format!("| quantity | Integer | 1 | |\n{row}"),
+    );
+    let row_line = modified
+        .lines()
+        .position(|line| line == row)
+        .expect("added parameter")
+        + 1;
+    fs::write(path, modified).expect("write operations");
+
+    let outcome = lift(&common::request_at(&bundle, root.path()));
+    let LiftOutcome::Written {
+        document,
+        diagnostics,
+        ..
+    } = outcome
+    else {
+        panic!("legacy parameter did not lift: {outcome:?}");
+    };
+    let ir: Value = serde_json::from_slice(&document).expect("read IR");
+    let basket = ir["types"]
+        .as_array()
+        .expect("types")
+        .iter()
+        .find(|entry| entry["displayName"] == "Basket")
+        .expect("Basket type");
+    let add_line = basket["operations"]
+        .as_array()
+        .expect("operations")
+        .iter()
+        .find(|operation| operation["name"] == "addLine")
+        .expect("addLine");
+    let parameter = add_line["params"]
+        .as_array()
+        .expect("params")
+        .iter()
+        .find(|param| param["name"] == "extraLines")
+        .expect("extraLines");
+    assert_eq!(parameter["presence"], "optional");
+    assert_eq!(
+        parameter["multiplicity"],
+        json!({"lower": 0, "ordered": false, "unique": false})
+    );
+    let losses: Vec<_> = diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            diagnostic.code == WireCode::Registry(Code::DeclaredLoss)
+                && diagnostic.message.contains("extraLines")
+        })
+        .collect();
+    let [loss] = losses.as_slice() else {
+        panic!("expected one legacy parameter loss: {losses:?}");
+    };
+    assert!(!loss.blocking);
+    assert!(loss.message.contains("required-collection-presence"));
+    let locus = loss.locus.as_ref().expect("parameter loss locus");
+    assert_eq!(locus.path, OPERATIONS);
+    assert_eq!(locus.start_line, row_line);
+    assert_eq!(locus.start_column, 3);
+    assert_eq!(parameter["origin"]["source"]["startLine"], row_line);
+}
+
 #[trace("FR-093-AC-8")]
 #[test]
 fn presence_authoring_still_uses_the_engine_cell_and_mapping_checks() {
