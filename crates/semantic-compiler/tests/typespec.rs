@@ -341,3 +341,32 @@ fn native_identity_plan_refuses_union_and_indexer_width_aliases_before_emission(
         }
     }
 }
+
+#[trace("FR-053-AC-10", "FR-053-AC-20")]
+#[test]
+fn native_identity_plan_locates_operation_width_alias_collisions() {
+    use agent_ix_extraction_frontend::PackageIdentity;
+    use agent_ix_semantic_compiler::frontend::typespec::identity::plan_identities;
+
+    let package = PackageIdentity::new("agent-ix", "identity-probe");
+    let packet = checked_source(concat!(
+        "using AgentIx.Semantic.Decorators;\nnamespace AgentIx.Semantic;\n",
+        "model Meter {}\nscalar MeterSampleReturn extends int64;\n",
+        "@operations(\"Meter\")\ninterface MeterOps {\n",
+        "  sample(sensor_id: int8, sensor__id: int8): int8;\n}\n",
+    ));
+    let errors = plan_identities(&packet, &package).expect_err("duplicate width identities");
+    let [returns, params] = errors.as_slice() else {
+        panic!("{errors:?}")
+    };
+    for (error, identity, primary, earlier) in [
+        (returns, "MeterSampleReturn", (7, 3), (4, 8)),
+        (params, "Meter/sample/sensor-id/width", (7, 27), (7, 10)),
+    ] {
+        assert_eq!(error.code, "agent-ix.semantic-ir.DUPLICATE_IDENTITY");
+        assert!(error.message.contains(identity));
+        assert_eq!((error.span.start_line, error.span.start_column), primary);
+        let related = error.related.as_ref().unwrap();
+        assert_eq!((related.start_line, related.start_column), earlier);
+    }
+}

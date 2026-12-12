@@ -281,17 +281,15 @@ impl<'a> Lowerer<'a> {
         sort_identities(&mut params);
         let mut occurrence = json!({"identity": identity, "name": name, "params": params, "pre": pre, "post": post, "origin": self.origin(span)});
         if let Some((target, nullable, collection)) = member_shape(self.packet, operation) {
-            if integer_width(target).is_some() {
-                self.refuse(
-                    Some(span),
-                    UNSUPPORTED,
-                    "an operation return needs a native width alias",
-                );
-                return None;
-            }
             if target.kind != "Intrinsic" || target.name.as_deref() != Some("void") {
-                let identity = self.reference(target, Some(span))?;
-                occurrence["returns"] = json!({"typeRef": identity, "multiplicity": multiplicity(1, (!collection).then_some(1)), "nullable": nullable});
+                let identity = self.direct_width_reference(
+                    owner,
+                    operation,
+                    &format!("{name}-Return"),
+                    target,
+                    (Some(span), Some(span)),
+                )?;
+                occurrence["returns"] = json!({"typeRef": identity, "multiplicity": multiplicity(1, (!collection).then_some(1)), "nullable": nullable && integer_width(target).is_none()});
             }
         } else {
             self.refuse(

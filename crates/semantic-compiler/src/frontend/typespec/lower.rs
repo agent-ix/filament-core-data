@@ -2,7 +2,7 @@
 
 use super::{
     check,
-    identity::{plan_identities, IdentityFinding, IdentityPlan},
+    identity::{inhabits_package, plan_identities, IdentityFinding, IdentityPlan},
     indexer_kind, integer_width, member_shape, CheckedValue, CheckerDiagnostic, CheckerError,
     CheckerLimits, CheckerRequest, Decorator, Node, Packet, Severity, Span,
 };
@@ -11,7 +11,11 @@ use crate::{
     package_resolve::{ResolvedPackages, SelectedProfile},
     read_ir_with_limits, ImportedExports, IrLimits, ReadIr,
 };
-use agent_ix_extraction_frontend::{lower::diagnostic_code, slug, PackageIdentity};
+use agent_ix_extraction_frontend::{
+    identity::alias_display_name,
+    lower::{diagnostic_code, screaming},
+    slug, PackageIdentity,
+};
 use agent_ix_semantic_ir::{diag::Located, json::JsonError};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
@@ -20,7 +24,6 @@ use std::{collections::BTreeMap, path::Path};
 mod behavior;
 
 const DECORATORS: &str = "AgentIx.Semantic.Decorators";
-const NAMESPACE: &str = "AgentIx.Semantic";
 const UNSUPPORTED: &str = "agent-ix.compiler.UNSUPPORTED_DECLARATION";
 const INVALID_ARGUMENT: &str = "agent-ix.compiler.INVALID_DECORATOR_ARGUMENT";
 
@@ -436,14 +439,26 @@ impl Lowerer<'_> {
         name: &str,
         target: &Node,
     ) -> Option<String> {
+        let span = site.span.as_ref().or(owner.span.as_ref());
+        self.direct_width_reference(owner, site, name, target, (owner.span.as_ref(), span))
+    }
+
+    fn direct_width_reference(
+        &mut self,
+        owner: &Node,
+        site: &Node,
+        name: &str,
+        target: &Node,
+        (origin, locus): (Option<&Span>, Option<&Span>),
+    ) -> Option<String> {
         let Some(bounds) = integer_width(target) else {
-            return self.reference(target, site.span.as_ref().or(owner.span.as_ref()));
+            return self.reference(target, locus);
         };
         let alias = self.plan.width_aliases.get(&(owner.id, site.id))?.clone();
         let (_, display_name) = alias.rsplit_once('/')?;
         self.width_alias(
             (owner.name.as_deref()?, name),
-            owner.span.as_ref()?,
+            origin?,
             &alias,
             bounds,
             &Applications::new(),
@@ -534,18 +549,28 @@ impl Lowerer<'_> {
             );
             return None;
         };
-        if operation.is_some() && integer_width(target).is_some() {
-            self.refuse(
-                Some(span),
-                UNSUPPORTED,
-                "the operation parameter requires a native width alias",
-            );
-            return None;
-        }
+        let constraints = self.constraints(
+            &uses,
+            owner_name,
+            Some((name, operation)),
+            &identity,
+            self.scalar(target),
+            Some(span),
+        );
         let type_ref =
             if let Some(alias) = self.plan.width_aliases.get(&(owner.id, field.id)).cloned() {
                 let bounds = integer_width(target)?;
-                self.width_alias((owner_name, name), span, &alias, bounds, &uses, None)?;
+                if let Some(operation) = operation {
+                    self.parameter_width_alias(
+                        (owner_name, operation, name),
+                        span,
+                        &alias,
+                        bounds,
+                        &constraints,
+                    )?;
+                } else {
+                    self.width_alias((owner_name, name), span, &alias, bounds, &uses, None)?;
+                }
                 alias
             } else {
                 self.reference(target, Some(span))?
@@ -671,21 +696,6 @@ impl Lowerer<'_> {
                 result["unit"] = unit.into();
             }
         }
-        let constraints = self.constraints(
-            &uses,
-            owner_name,
-            Some(name),
-            &identity,
-            self.scalar(target),
-            Some(span),
-        );
-        if operation.is_some() && !constraints.is_empty() {
-            self.refuse(
-                Some(span),
-                UNSUPPORTED,
-                "the operation parameter requires operation-scoped constraints",
-            );
-        }
         if !constraints.is_empty() {
             result["constraints"] = constraints.into();
         }
@@ -701,34 +711,8 @@ impl Lowerer<'_> {
         uses: &Applications<'_>,
         display_name: Option<&str>,
     ) -> Option<()> {
-        let integer = self.package.type_identity("Integer").ok()?;
+        let integer = self.integer_width_target(span)?;
         let origin = self.origin(span);
-        if let Some((authored, _)) = self
-            .plan
-            .types
-            .iter()
-            .find(|(_, identity)| **identity == integer)
-        {
-            if self
-                .packet
-                .nodes
-                .get(*authored)
-                .and_then(|node| self.scalar(node))
-                != Some("integer")
-            {
-                self.refuse(
-                    Some(span),
-                    "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
-                    "the width alias needs the package's unbounded Integer scalar",
-                );
-                return None;
-            }
-        } else {
-            self.generated.entry(integer.clone()).or_insert_with(|| json!({
-                "identity": integer, "displayName": "Integer", "kind": "scalar", "scalar": "integer",
-                "constraints": [], "extensions": [], "roles": [], "unknownPolicy": "reject", "origin": origin
-            }));
-        }
         let mut constraints = Vec::new();
         for (name, keyword, value) in [
             ("@minValue", "min", bounds.0),
@@ -750,7 +734,7 @@ impl Lowerer<'_> {
         let name = if let Some(display_name) = display_name {
             display_name.to_owned()
         } else {
-            // Existing field aliases use identity order. Union and indexer
+            // Existing field aliases use identity order. Declaration-level
             // value sites emit the lower bound before the upper bound.
             sort_identities(&mut constraints);
             let mut chars = field.chars();
@@ -760,10 +744,112 @@ impl Lowerer<'_> {
                 chars.as_str()
             )
         };
+        self.emit_width_alias(identity, name, integer, constraints, origin);
+        Some(())
+    }
+
+    fn integer_width_target(&mut self, span: &Span) -> Option<String> {
+        let integer = self.package.type_identity("Integer").ok()?;
+        if let Some((authored, _)) = self
+            .plan
+            .types
+            .iter()
+            .find(|(_, identity)| **identity == integer)
+        {
+            if self
+                .packet
+                .nodes
+                .get(*authored)
+                .and_then(|node| self.scalar(node))
+                != Some("integer")
+            {
+                self.refuse(
+                    Some(span),
+                    "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+                    "the width alias needs the package's unbounded Integer scalar",
+                );
+                return None;
+            }
+        } else {
+            let origin = self.origin(span);
+            self.generated.entry(integer.clone()).or_insert_with(|| json!({
+                "identity": integer, "displayName": "Integer", "kind": "scalar", "scalar": "integer",
+                "constraints": [], "extensions": [], "roles": [], "unknownPolicy": "reject", "origin": origin
+            }));
+        }
+        Some(integer)
+    }
+
+    fn emit_width_alias(
+        &mut self,
+        identity: &str,
+        name: String,
+        integer: String,
+        constraints: Vec<Value>,
+        origin: Value,
+    ) {
         self.generated.insert(identity.to_owned(), json!({
             "identity": identity, "displayName": name, "kind": "alias", "target": integer,
             "constraints": constraints, "extensions": [], "roles": [], "unknownPolicy": "reject", "origin": origin
         }));
+    }
+
+    fn parameter_width_alias(
+        &mut self,
+        (owner, operation, parameter): (&str, &str, &str),
+        span: &Span,
+        alias: &str,
+        (min, max): (i128, i128),
+        authored: &[Value],
+    ) -> Option<()> {
+        let integer = self.integer_width_target(span)?;
+        let origin = self.origin(span);
+        let package_prefix = format!("ix://{}/", self.package.package());
+        let parameter_path = alias
+            .strip_prefix(&package_prefix)?
+            .strip_suffix("/width")?;
+        let identity = format!("{package_prefix}constraint/{parameter_path}");
+        let prefix = format!(
+            "agent-ix.{}.{}_{}__{}",
+            slug(self.package.name()).ok()?.to_ascii_lowercase(),
+            screaming(owner),
+            screaming(operation),
+            screaming(parameter),
+        );
+        let code = |keyword: &str| format!("{prefix}_{}", screaming(keyword));
+        let mut constraints = Vec::new();
+        for (keyword, value) in [("min", min), ("max", max)] {
+            if !authored
+                .iter()
+                .any(|constraint| constraint["keyword"] == keyword)
+            {
+                constraints.push(json!({
+                    "identity": format!("{identity}/{keyword}"), "keyword": keyword,
+                    "operands": {"value": value.to_string()}, "appliesTo": alias,
+                    "diagnosticCode": code(keyword), "origin": origin
+                }));
+            }
+        }
+        for constraint in authored {
+            let keyword = constraint["keyword"].as_str()?;
+            constraints.push(json!({
+                "identity": format!("{identity}/narrowed/{keyword}"), "keyword": keyword,
+                "operands": constraint["operands"], "appliesTo": alias,
+                "diagnosticCode": code(keyword), "origin": origin
+            }));
+        }
+        sort_identities(&mut constraints);
+        let display_name = alias_display_name(
+            &alias_display_name(&alias_display_name("", owner), operation),
+            parameter,
+        );
+        self.emit_width_alias(
+            alias,
+            format!("{display_name}Param"),
+            integer,
+            constraints,
+            origin,
+        );
         Some(())
     }
 
@@ -785,7 +871,7 @@ impl Lowerer<'_> {
         &mut self,
         uses: &Applications<'_>,
         owner: &str,
-        field: Option<&str>,
+        field: Option<(&str, Option<&str>)>,
         target: &str,
         scalar: Option<&str>,
         span: Option<&Span>,
@@ -793,6 +879,16 @@ impl Lowerer<'_> {
         let Some(span) = span else {
             return Vec::new();
         };
+        let operation_owner = field
+            .and_then(|(_, operation)| operation)
+            .and_then(|_| slug(owner).ok());
+        let constraint_owner = operation_owner.as_deref().unwrap_or(owner);
+        let field = field.map(|(name, operation)| {
+            operation.map_or_else(
+                || name.to_owned(),
+                |operation| format!("{operation}-{name}"),
+            )
+        });
         let mut constraints = Vec::new();
         for (decorator, keyword) in [
             ("@minValue", "min"),
@@ -829,8 +925,10 @@ impl Lowerer<'_> {
                 );
                 continue;
             };
-            let identity = if let Some(field) = field {
-                self.package.constraint_identity(owner, field, keyword).ok()
+            let identity = if let Some(field) = field.as_deref() {
+                self.package
+                    .constraint_identity(constraint_owner, field, keyword)
+                    .ok()
             } else {
                 slug(owner).ok().map(|owner| {
                     format!(
@@ -852,8 +950,12 @@ impl Lowerer<'_> {
                 "pattern" => "regex",
                 _ => "value",
             };
-            let diagnostic =
-                diagnostic_code(&self.package, owner, field.unwrap_or_default(), keyword);
+            let diagnostic = diagnostic_code(
+                &self.package,
+                owner,
+                field.as_deref().unwrap_or_default(),
+                keyword,
+            );
             let mut operands = json!({(operand_key): operand});
             if keyword == "pattern" {
                 operands["dialect"] = "ecma-262".into();
@@ -967,16 +1069,6 @@ impl Lowerer<'_> {
 }
 
 type Applications<'a> = BTreeMap<&'a str, Vec<&'a Decorator>>;
-
-fn inhabits_package(node: &Node) -> bool {
-    node.span.as_ref().is_some_and(|span| span.root == 0)
-        && node.namespace.as_deref().is_some_and(|namespace| {
-            namespace == NAMESPACE
-                || namespace
-                    .strip_prefix(NAMESPACE)
-                    .is_some_and(|tail| tail.starts_with('.'))
-        })
-}
 
 fn standard_scalar(node: &Node) -> Option<(&'static str, &'static str)> {
     if node.kind != "Scalar" || !node.standard {

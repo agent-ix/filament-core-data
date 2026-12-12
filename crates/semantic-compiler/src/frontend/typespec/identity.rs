@@ -1,6 +1,6 @@
 //! Located TypeSpec identity claims before Semantic IR emission.
 
-use super::{indexer_kind, integer_width, member_shape, Node, NodeId, Packet, Span};
+use super::{indexer_kind, integer_width, member_shape, CheckedValue, Node, NodeId, Packet, Span};
 use agent_ix_extraction_frontend::{slug, PackageIdentity, Unsluggable};
 use ix_trace_rs::implements;
 use std::collections::BTreeMap;
@@ -152,6 +152,7 @@ pub fn plan_identities(
         plan.types.insert(node.id, identity);
         plan.member_claims(packet, package, node, &slugged, span, &mut claims);
     }
+    plan.operation_claims(packet, package, &mut claims);
     let diagnostics = claims.validate();
     if diagnostics.is_empty() {
         Ok(plan)
@@ -161,6 +162,83 @@ pub fn plan_identities(
 }
 
 impl IdentityPlan {
+    fn operation_claims<'a>(
+        &mut self,
+        packet: &'a Packet,
+        package: &PackageIdentity,
+        claims: &mut Claims<'a>,
+    ) {
+        let models: BTreeMap<_, _> = self
+            .types
+            .keys()
+            .filter_map(|id| {
+                let node = packet.nodes.get(*id)?;
+                (node.kind == "Model" && node.indexer.is_none())
+                    .then(|| (node.name.as_deref().unwrap_or_default(), node))
+            })
+            .collect();
+        for interface in packet
+            .roots
+            .iter()
+            .filter_map(|id| packet.nodes.get(*id))
+            .filter(|node| node.kind == "Interface" && inhabits_package(node))
+        {
+            let Some(owner) = operation_owner(interface).and_then(|name| models.get(name)) else {
+                continue;
+            };
+            let Some(owner_name) = owner.name.as_deref() else {
+                continue;
+            };
+            let Ok(owner_slug) = slug(owner_name) else {
+                continue;
+            };
+            for operation in interface
+                .members
+                .iter()
+                .filter_map(|id| packet.nodes.get(*id))
+            {
+                let Some(name) = operation.name.as_deref() else {
+                    continue;
+                };
+                if package.operation_identity(&owner_slug, name).is_err() {
+                    continue;
+                }
+                let mut claim = |site: &'a Node, parameter| {
+                    let Some(span) = site.span.as_ref().or(operation.span.as_ref()) else {
+                        return;
+                    };
+                    if member_shape(packet, site)
+                        .and_then(|(target, _, _)| integer_width(target))
+                        .is_some()
+                    {
+                        if let Some(alias) = claims.collect(
+                            operation_width_identity(package, owner_name, name, parameter),
+                            span,
+                            None,
+                        ) {
+                            self.width_aliases.insert((owner.id, site.id), alias);
+                        }
+                    }
+                };
+                for param in operation
+                    .members
+                    .iter()
+                    .filter_map(|id| packet.nodes.get(*id))
+                {
+                    if let Some(param_name) = param.name.as_deref() {
+                        if package
+                            .param_identity(&owner_slug, name, param_name)
+                            .is_ok()
+                        {
+                            claim(param, Some(param_name));
+                        }
+                    }
+                }
+                claim(operation, None);
+            }
+        }
+    }
+
     #[implements("FR-053-AC-18")]
     fn member_claims<'a>(
         &mut self,
@@ -230,12 +308,50 @@ impl IdentityPlan {
 }
 
 fn owned_type(node: &Node) -> bool {
+    matches!(node.kind.as_str(), "Model" | "Scalar" | "Enum" | "Union") && inhabits_package(node)
+}
+
+pub(super) fn inhabits_package(node: &Node) -> bool {
     node.span.as_ref().is_some_and(|span| span.root == 0)
-        && matches!(node.kind.as_str(), "Model" | "Scalar" | "Enum" | "Union")
         && node.namespace.as_ref().is_some_and(|name| {
             name == NAMESPACE
                 || name
                     .strip_prefix(NAMESPACE)
                     .is_some_and(|tail| tail.starts_with('.'))
         })
+}
+
+fn operation_owner(node: &Node) -> Option<&str> {
+    let declaration = node
+        .decorators
+        .iter()
+        .filter(|application| {
+            application.name.as_deref() == Some("@operations")
+                && application.namespace.as_deref() == Some("AgentIx.Semantic.Decorators")
+                && application.span.is_some()
+        })
+        .min_by_key(|application| application.span.as_ref())?;
+    match &declaration.arguments.first()?.value {
+        CheckedValue::StringValue { value } => Some(value),
+        _ => None,
+    }
+}
+
+fn operation_width_identity(
+    package: &PackageIdentity,
+    owner: &str,
+    operation: &str,
+    parameter: Option<&str>,
+) -> Result<String, Unsluggable> {
+    let owner = slug(owner)?;
+    let operation = slug(operation)?;
+    if let Some(parameter) = parameter {
+        Ok(format!(
+            "ix://{}/{owner}/{operation}/{}/width",
+            package.package(),
+            slug(parameter)?
+        ))
+    } else {
+        package.alias_identity(&owner, &format!("{operation}Return"))
+    }
 }

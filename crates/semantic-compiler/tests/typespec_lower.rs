@@ -9,6 +9,120 @@ use std::{fs, path::Path, process::Command};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
+#[trace("FR-053-AC-19", "FR-053-AC-20")]
+#[test]
+fn native_typespec_preserves_operation_widths_and_explicit_parameter_bounds() {
+    let fixture = tempfile::tempdir().unwrap();
+    fs::create_dir(fixture.path().join("types")).unwrap();
+    fs::write(
+        fixture.path().join("package-manifest.json"),
+        include_bytes!("../../../test/fixtures/compiler/shared/typespec/records-and-scalars/package-manifest.json"),
+    ).unwrap();
+    let input = Path::new("types/main.tsp");
+    fs::write(
+        fixture.path().join(input),
+        concat!(
+            "using AgentIx.Semantic.Decorators;\nnamespace AgentIx.Semantic;\n",
+            "model Meter {}\n@operations(\"Meter\")\ninterface MeterOps {\n",
+            "  sample(@minValue(1) sensor_id: uint8, marks: uint16[]): int64;\n",
+            "  report(@maxValue(100) reading: integer): uint64[];\n}\n",
+        ),
+    )
+    .unwrap();
+    let graph = resolve_packages(fixture.path(), &[], ReadLimits::default(), 1000).unwrap();
+    let output = compile(&graph, None, input, IrLimits::default()).unwrap();
+    assert!(
+        output.diagnostics().is_empty(),
+        "{:?}",
+        output.diagnostics()
+    );
+    let ir: serde_json::Value = serde_json::from_str(&output.normalized().unwrap()).unwrap();
+    let mint = |tail: &str| format!("ix://agent-ix/records-and-scalars/{tail}");
+    let types = ir["types"].as_array().unwrap();
+    let declaration = |tail| {
+        types
+            .iter()
+            .find(|ty| ty["identity"] == mint(tail))
+            .unwrap()
+    };
+    let narrowed = declaration("Meter/sample/sensor-id/width");
+    assert_eq!(narrowed["displayName"], "MeterSampleSensor_idParam");
+    assert_eq!(narrowed["target"], mint("Integer"));
+    assert_eq!(narrowed["origin"]["source"]["startColumn"], 23);
+    let bounds = narrowed["constraints"].as_array().unwrap();
+    assert_eq!(bounds.len(), 2);
+    for (row, (tail, expected, code)) in bounds.iter().zip([
+        ("max", "255", "METER_SAMPLE__SENSOR_ID_MAX"),
+        ("narrowed/min", "1", "METER_SAMPLE__SENSOR_ID_MIN"),
+    ]) {
+        assert_eq!(
+            row["identity"],
+            mint(&format!("constraint/Meter/sample/sensor-id/{tail}"))
+        );
+        assert_eq!(row["operands"]["value"], expected);
+        assert_eq!(
+            row["diagnosticCode"],
+            format!("agent-ix.records-and-scalars.{code}")
+        );
+        assert_eq!(row["appliesTo"], narrowed["identity"]);
+    }
+    let operations = &declaration("Meter")["operations"];
+    let report = &operations[0];
+    let sample = &operations[1];
+    assert_eq!(sample["params"][1]["typeRef"], narrowed["identity"]);
+    assert_eq!(
+        sample["params"][1]["constraints"][0]["identity"],
+        mint("constraint/Meter-sample-sensor-id-min")
+    );
+    assert_eq!(
+        sample["params"][1]["constraints"][0]["appliesTo"],
+        sample["params"][1]["identity"]
+    );
+    assert_eq!(
+        sample["params"][0]["typeRef"],
+        mint("Meter/sample/marks/width")
+    );
+    assert_eq!(
+        sample["params"][0]["multiplicity"]["upper"],
+        serde_json::Value::Null
+    );
+    assert_eq!(
+        report["params"][0]["typeRef"],
+        "ix://filament/native/Integer"
+    );
+    assert_eq!(
+        report["params"][0]["constraints"][0]["operands"]["value"],
+        "100"
+    );
+    for (operation, alias, min, max, upper) in [
+        (
+            sample,
+            "MeterSampleReturn",
+            "-9223372036854775808",
+            "9223372036854775807",
+            Some(1),
+        ),
+        (
+            report,
+            "MeterReportReturn",
+            "0",
+            "18446744073709551615",
+            None,
+        ),
+    ] {
+        let alias = declaration(alias);
+        assert_eq!(operation["returns"]["typeRef"], alias["identity"]);
+        assert_eq!(
+            operation["returns"]["multiplicity"]["upper"].as_i64(),
+            upper
+        );
+        assert_eq!(alias["origin"], operation["origin"]);
+        assert_eq!(alias["constraints"][0]["keyword"], "min");
+        assert_eq!(alias["constraints"][0]["operands"]["value"], min);
+        assert_eq!(alias["constraints"][1]["operands"]["value"], max);
+    }
+}
+
 #[trace("FR-046-AC-3", "FR-053-AC-18")]
 #[test]
 fn native_typespec_retains_exact_union_and_indexer_width_aliases() {
