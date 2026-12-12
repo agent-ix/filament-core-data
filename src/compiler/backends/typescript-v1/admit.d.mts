@@ -96,6 +96,12 @@ export interface AdmissibilityResult {
 	readonly diagnosticsOmitted?: number;
 }
 
+/** Checks the parsed document budget without running schema validation. */
+export declare function checkAdmissionResourceLimit(
+	ir: unknown,
+	limits?: Partial<AdmissibilityLimits>,
+): AdmissibilityResult["resourceLimit"];
+
 export interface AdmitOptions {
 	/** The published schemas, already parsed. */
 	schemas?: readonly unknown[];

@@ -159,6 +159,30 @@ describe("IR admission resource limits", () => {
 		expect(format).not.toHaveBeenCalled();
 	});
 
+	/** Traces: FR-068-AC-27. */
+	it.each([
+		[{ maxNodes: 66 }, "agent-ix.compiler.LIMIT_MAX_NODES"],
+		[{ maxCollectionItems: 1 }, "agent-ix.compiler.LIMIT_MAX_COLLECTION_ITEMS"],
+	])("checks JSON Schema generation limits without a host", (limits, code) => {
+		const ir = minimal().ir;
+		const admitted = jsonSchemaBackend.generate(
+			requestFor(jsonSchemaBackend, ir, {
+				maxNodes: 67,
+				maxCollectionItems: 2,
+			}),
+		) as BackendGeneration;
+		expect(admitted.state).toBe("success");
+		expect(admitted.files.length).toBeGreaterThan(0);
+		const refused = jsonSchemaBackend.generate(
+			requestFor(jsonSchemaBackend, ir, limits),
+		) as BackendGeneration;
+		expect(refused.state).toBe("unavailable");
+		expect(refused.files).toEqual([]);
+		expect(refused.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+			code,
+		]);
+	});
+
 	/** Traces: FR-068-AC-14, FR-068-AC-27. */
 	it.each([
 		typescriptBackend,

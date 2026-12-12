@@ -16,7 +16,11 @@ import {
 } from "../../constructs.mjs";
 import { DIAGNOSTIC_CODES, diagnostic } from "../../diagnostics.mjs";
 import { admissionDiagnostics } from "../admission-diagnostics.mjs";
-import { admitIr, SCHEMA_FILES } from "../typescript-v1/admit.mjs";
+import {
+	admitIr,
+	checkAdmissionResourceLimit,
+	SCHEMA_FILES,
+} from "../typescript-v1/admit.mjs";
 
 export const identity = "ix://agent-ix/filament-core-data/backend/json-schema";
 const DRAFT = "https://json-schema.org/draft/2020-12/schema";
@@ -870,7 +874,14 @@ function unsupportedFormat(ir) {
 	return undefined;
 }
 function admit(request, host) {
-	if (typeof host?.readText !== "function") return undefined;
+	if (typeof host?.readText !== "function") {
+		const resourceLimit = checkAdmissionResourceLimit(
+			request.ir,
+			request.limits,
+		);
+		if (resourceLimit === undefined) return undefined;
+		return { resultState: "unavailable", resourceLimit, diagnostics: [] };
+	}
 	const schemas = SCHEMA_FILES.map((relativePath) =>
 		JSON.parse(host.readText(join(REPO_ROOT, relativePath))),
 	);

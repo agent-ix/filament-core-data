@@ -626,15 +626,8 @@ export function admitIr(bundle, options = {}) {
 	}
 
 	const ir = bundle.ir;
-	const maxNodes = limits.maxNodes;
-	const maxItems = limits.maxCollectionItems;
 	// Check the document budget before validating the schema or indexing fields.
-	const resourceLimit =
-		countNodes(ir, maxNodes) > maxNodes
-			? { kind: "maxNodes", limit: maxNodes }
-			: widestCollection(ir) > maxItems
-				? { kind: "maxCollectionItems", limit: maxItems }
-				: undefined;
+	const resourceLimit = checkAdmissionResourceLimit(ir, limits);
 	if (resourceLimit !== undefined) {
 		return {
 			resultState: "unavailable",
@@ -1166,6 +1159,20 @@ export function admitIr(bundle, options = {}) {
 	packageChecks(bundle, ir, types, emit, suppress);
 
 	return finish(diagnostics, suppressions, limits);
+}
+
+/** Implements: FR-068-AC-14, FR-068-AC-27. */
+export function checkAdmissionResourceLimit(ir, limits = {}) {
+	const maxNodes = limits.maxNodes ?? DECLARED_LIMITS.maxNodes;
+	if (countNodes(ir, maxNodes) > maxNodes) {
+		return { kind: "maxNodes", limit: maxNodes };
+	}
+	const maxItems =
+		limits.maxCollectionItems ?? DECLARED_LIMITS.maxCollectionItems;
+	if (widestCollection(ir) > maxItems) {
+		return { kind: "maxCollectionItems", limit: maxItems };
+	}
+	return undefined;
 }
 
 /** Nodes in a document, counted no further than `cap`. */

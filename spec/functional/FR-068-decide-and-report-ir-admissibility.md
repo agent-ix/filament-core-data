@@ -149,9 +149,9 @@ and adapter expectations from the remaining case index.
 
 ### The result state
 
-- If `admitIr` emits no diagnostic, then it SHALL return `resultState` `success`.
-- If `admitIr` emits any diagnostic of severity `error`, then it SHALL return `resultState` `invalid`.
-- If `admitIr` emits diagnostics and none has severity `error`, then it SHALL return `resultState` `lossy`.
+- When evaluation completes, `admitIr` SHALL return `resultState` `success` if the uncapped diagnostic list is empty.
+- When evaluation completes with any `error` in the uncapped diagnostic list, `admitIr` SHALL return `invalid`, even if the reported list is empty.
+- When evaluation completes with a nonempty uncapped diagnostic list containing no `error`, `admitIr` SHALL return `lossy`.
 - Completed answers currently return `success` or `invalid`. The `lossy` state remains available for a future non-error code.
 - All 111 committed corpus cases expect `success` or `invalid` and none expects `lossy`, which is the observable evidence for the paragraph above rather than a claim about the oracle's code.
 - When a node-count or collection-size limit stops validation, `admitIr` SHALL return `unavailable` with the exceeded limit as documented below. It SHALL NOT return `partial` or `unsupported`.
@@ -209,7 +209,7 @@ and adapter expectations from the remaining case index.
 - `admitIr` SHALL take a caller-supplied `limits` and SHALL apply its own declared bounds where the caller supplies none, so the bound is never read from an ambient default that belongs to another component.
 - `admitIr` SHALL report cyclic references and exceeded graph-depth bounds through the existing Semantic IR diagnostics. After confirming the bundle and its IR are objects, it SHALL check `maxNodes` and `maxCollectionItems` in that order before schema validation. When either bound is exceeded, it SHALL return `unavailable` with `resourceLimit.kind` naming the bound and `resourceLimit.limit` giving its configured value. A resource stop emits no Semantic IR diagnostic.
 - `admitIr` SHALL compute a completed verdict from all diagnostics before limiting the report to `maxDiagnostics`. It SHALL return the number of omitted diagnostics whenever the cap shortens the report.
-- The TypeScript and JSON Schema generation callers SHALL pass the request limits to admission. A resource stop SHALL yield an unavailable output with zero files and the corresponding existing compiler limit diagnostic. When a completed admission omits diagnostics, append `agent-ix.compiler.DIAGNOSTIC_LIMIT_REACHED` to the output report.
+- The TypeScript and JSON Schema generation callers SHALL pass the request limits to admission. A JSON Schema caller without a schema-reading host SHALL check the same node and collection limits before rendering. A resource stop SHALL yield an unavailable output with zero files and the corresponding existing compiler limit diagnostic. When a completed admission omits diagnostics, append `agent-ix.compiler.DIAGNOSTIC_LIMIT_REACHED` to the output report.
 - The conformance adapter SHALL return `support: "unavailable"` when admission stops or omits diagnostics. A compatibility case SHALL report unavailable when either input has either outcome.
 - `admitIr` SHALL read no clock, no environment variable, and no network.
 
