@@ -57,6 +57,7 @@ obliges honesty about how the agreement was reached.
 ## Outputs
 
 - `conformance/adapters/typescript-backend/adapter.mjs`, the result emitter the harness spawns
+- `semantic-compiler conformance-typescript <materialized-directory>`, the native result emitter over authored inputs materialized by the corpus harness
 - The rewritten `typescript-backend` row of `conformance/adapters/registry.json`, carrying `status: "available"`, a `command`, and a rationale naming what now exists
 - The `typescript-backend` row of the coverage account in the run report
 - The measured conformance figures, including the first-run divergence count, recorded in `spec/tests.md`
@@ -176,6 +177,7 @@ obliges honesty about how the agreement was reached.
 | FR-070-AC-17 | `spec/tests.md` records the first-run divergence count, the final divergence count, and the count of FR-068 ledger entries derived from the corpus register rather than from a published clause, each labelled with what it counts. | Analysis |
 | FR-070-AC-18 | `conformance/divergences.json` is byte-unchanged, and a run that registers a divergence for this slot fails the change-set gate. | Analysis |
 | FR-070-AC-20 | No acceptance criterion or Behavior statement of this requirement claims an absolute value for the corpus-wide `unmetCases` total or for any adapter row this issue does not own, asserted by a check over this requirement's own text. | Static |
+| FR-070-AC-21 | The native TypeScript adapter process reads materialized bundles and computes admission, normalization and compatibility with its independent Rust TypeScript rules. Its answers match the published current corpus under the differential runner, including both inverted relationship ends. | Integration |
 
 ## Dependencies
 
