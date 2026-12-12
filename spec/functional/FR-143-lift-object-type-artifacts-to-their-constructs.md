@@ -68,7 +68,7 @@ declaration raw as the engine loaded it; nothing else reads the key.
 - A missing, repeated or invalid binding, or a binding the frontend cannot represent, SHALL raise one blocking `ARTIFACT_NOT_LOWERED` and emit no type for that artifact.
 - The frontend SHALL fill each member its construct's declaration requires or admits, and no member the declaration forbids.
 - The frontend SHALL set `identityFields` to the fields carrying the `identity-field` extension.
-- The frontend SHALL set `members` of a record type definition to the targets of its composite relationships, and `members` of a namespace type definition to the targets of its `contains` edges.
+- The frontend SHALL set `members` of a record-shaped construct type definition to the targets of its composite relationships, and `members` of a namespace-shaped construct type definition to the targets of its `contains` edges.
 - The frontend SHALL set `owner` to the one type of the bundle whose composite relationship targets the artifact and which carries a role the `owner` reference admits.
 - The frontend SHALL set `occurrenceField` to the artifact's one field resolving to the `Timestamp` kernel scalar.
 - The frontend SHALL set `persists` to the targets of the artifact's `persists` edges.
