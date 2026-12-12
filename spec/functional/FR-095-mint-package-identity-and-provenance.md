@@ -111,7 +111,8 @@ FR-099-AC-5, and NFR-032's permitted list need no widening and no file under
   - operation parameter: `<owner operation identity>/<param>`, i.e. `ix://<org>/<name>/<Name>/<operation>/<param>`, its name verbatim; a parameter nests one level deeper than its operation, never under a `param/` slot
   - constraint on a field: `ix://<org>/<name>/constraint/<Name>-<field>-<keyword>`
   - constraint on a value type (a scalar or alias definition's own `constraints`, `appliesTo` the type): `ix://<org>/<name>/constraint/<Name>/<keyword>`, `<Name>` the value type's artifact id (`Code`, `maxLength` → `constraint/Code/maxLength`); the keyword nests under the owner with `/`, which no field-constraint identity contains, so a value type `A-b` with `min` (`constraint/A-b/min`) and a record `A` with a field `b` and `min` (`constraint/A-b-min`) mint different identities
-  - relationship: `ix://<org>/<name>/relationship/<Name>-<verb>-<TargetName>`, with `<TargetName>` the target artifact's id
+  - located relationship: `ix://<org>/<name>/relationship/<Name>-<rowName>`, with `<rowName>` the verbatim authored row name
+  - legacy frontmatter relationship: `ix://<org>/<name>/relationship/<Name>-<verb>-<TargetName>`, with `<TargetName>` the target artifact's id
   - enumeration variant: `ix://<org>/<name>/variant/<Name>-<value>`
   - clause: `<owner type identity>/<clauseId>`, i.e. `ix://<org>/<name>/<Name>/<clauseId>` (`AR_001`, `single_root` → `AR_001/single_root`)
   - state: `<owner type identity>/<state>` (`SM_001`, `placed` → `SM_001/placed`)
