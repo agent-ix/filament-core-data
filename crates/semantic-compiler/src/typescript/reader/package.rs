@@ -2,10 +2,12 @@ use std::collections::{HashMap, HashSet};
 
 use agent_ix_semantic_ir::diag::{child, index, Located};
 use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
 
 use super::{finding, Suppression};
 use crate::array;
 
+#[implements("FR-068-AC-31")]
 pub(super) fn checks(bundle: &Json, ir: &Json, findings: &mut Vec<Located>) -> Vec<Suppression> {
     let mut suppressed = Vec::new();
     let mut suppress = |rule, missing: &str| {
