@@ -64,7 +64,7 @@ not.
 
 ## Outputs
 
-- `src/compiler/backends/typescript-v1/admit.mjs`: `admitIr(bundle, { limits, referencePolicy })` returning `{ resultState, diagnostics, suppressions, derivations }`, where each diagnostic is `{ pointer, diagnostic }`, each suppression is `{ rule, reason }`, and `derivations` is the per-code ledger
+- `src/compiler/backends/typescript-v1/admit.mjs`: `admitIr(bundle, { limits, referencePolicy })` returning `{ resultState, diagnostics, suppressions }`. Each diagnostic is `{ pointer, diagnostic }`, and each suppression names the rule and its missing context. A node or collection stop also returns `resourceLimit: { kind, limit }`. A truncated answer also returns `diagnosticsOmitted`, the count of omitted diagnostics.
 - `src/compiler/backends/typescript-v1/admit.d.mts` declaring that surface
 - `src/compiler/backends/typescript-v1/loss.mjs`: `representability(ir)` returning the declared target losses, and `REFERENCE_POLICY`, the single named GAP-011 policy constant
 - `src/compiler/backends/typescript-v1/loss.d.mts` declaring that surface
@@ -152,9 +152,9 @@ and adapter expectations from the remaining case index.
 - If `admitIr` emits no diagnostic, then it SHALL return `resultState` `success`.
 - If `admitIr` emits any diagnostic of severity `error`, then it SHALL return `resultState` `invalid`.
 - If `admitIr` emits diagnostics and none has severity `error`, then it SHALL return `resultState` `lossy`.
-- Because every registered code carries severity `error`, `admitIr` SHALL return only `success` or `invalid` for the register as it stands, and the `lossy` arm SHALL exist for a code the register may later carry at severity `warning`; the arm is stated so that adding such a code needs no new rule, and it is not dead specification.
+- Completed answers currently return `success` or `invalid`. The `lossy` state remains available for a future non-error code.
 - All 111 committed corpus cases expect `success` or `invalid` and none expects `lossy`, which is the observable evidence for the paragraph above rather than a claim about the oracle's code.
-- `admitIr` SHALL NOT return `partial`, `unsupported`, or `unavailable`, because the published contract states no rule that assigns them, which `conformance/contract-gaps.json` records as GAP-006.
+- When a node-count or collection-size limit stops validation, `admitIr` SHALL return `unavailable` with the exceeded limit as documented below. It SHALL NOT return `partial` or `unsupported`.
 - A `lossy` admissibility answer SHALL NOT refuse generation; a document whose only diagnostics are non-error is generated from, and the output manifest carries `state: "lossy"` with its files.
 - A representability loss SHALL refuse generation, emitting zero files under `state: "unsupported"`, because the committed `typescript` target contract sets `unsupportedFeaturePolicy` to `fail`.
 
@@ -207,8 +207,10 @@ and adapter expectations from the remaining case index.
 - The declared graph-depth bound SHALL be 256, the bound the conformance corpus declares and the bound an adapter answer is compared against.
 - `src/compiler/diagnostics.mjs` carries a `DEFAULT_LIMITS.maxDepth` of 128 for the compiler, which is half this bound; the two are deliberately different numbers for two different components, and the disagreement between them is recorded as `agent-ix/filament-core-data#62`, which this requirement cites rather than resolves.
 - `admitIr` SHALL take a caller-supplied `limits` and SHALL apply its own declared bounds where the caller supplies none, so the bound is never read from an ambient default that belongs to another component.
-- `admitIr` SHALL terminate on a cyclic document, on one exceeding the depth bound, on one exceeding `maxNodes`, and on one whose arrays exceed `maxCollectionItems`, reporting the corresponding bound rather than recursing without bound.
-- `admitIr` SHALL truncate its diagnostic list at `maxDiagnostics` rather than growing it without bound.
+- `admitIr` SHALL report cyclic documents and exceeded graph-depth bounds through the existing Semantic IR diagnostics. On a structurally valid IR that exceeds `maxNodes` or `maxCollectionItems`, it SHALL return `unavailable` with `resourceLimit.kind` naming the first exceeded bound in that order and `resourceLimit.limit` giving its configured value. A resource stop emits no Semantic IR diagnostic.
+- `admitIr` SHALL compute a completed verdict from all diagnostics before limiting the report to `maxDiagnostics`. It SHALL return the number of omitted diagnostics whenever the cap shortens the report.
+- The TypeScript and JSON Schema generation callers SHALL pass the request limits to admission. A resource stop SHALL yield an unavailable output with zero files and the corresponding existing compiler limit diagnostic. When a completed admission omits diagnostics, append `agent-ix.compiler.DIAGNOSTIC_LIMIT_REACHED` to the output report.
+- The conformance adapter SHALL return `support: "unavailable"` when admission stops or omits diagnostics. A compatibility case SHALL report unavailable when either input has either outcome.
 - `admitIr` SHALL read no clock, no environment variable, and no network.
 
 ## Constraints
@@ -233,7 +235,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-3 | A document with three schema errors at one instance location yields one `SCHEMA_VIOLATION` at the deepest failing location, not three. | Unit |
 | FR-068-AC-4 | A structurally invalid document yields only structural diagnostics; no cross-field code appears in its answer. | Unit |
 | FR-068-AC-5 | A document that is both alias-cyclic and over the depth bound yields `ALIAS_CYCLE` and not `DEPTH_LIMIT_EXCEEDED`. | Unit |
-| FR-068-AC-6 | A document with no diagnostic returns `success` and one with an error diagnostic returns `invalid`; a register entry temporarily set to severity `warning` returns `lossy`; no other value is ever returned. | Test |
+| FR-068-AC-6 | A completed evaluation with no diagnostic returns `success` and one with an error diagnostic returns `invalid`; a register entry temporarily set to severity `warning` returns `lossy`. | Test |
 | FR-068-AC-7 | Diagnostic order is byte-identical when the suite is re-run under `LC_ALL=tr_TR.UTF-8` and from a different working directory. | Integration |
 | FR-068-AC-8 | Every diagnostic the module emits over the whole corpus validates against `common.schema.json#/$defs/diagnostic`, and no diagnostic object carries a pointer member. | Property |
 | FR-068-AC-9 | Every code the module can emit is present in `conformance/diagnostic-codes.json`, every code that register carries is present in the module's register, and a deliberately minted code fails the check. | Static |
@@ -241,7 +243,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-11 | A declared loss blocks generation and contributes no member to the admissibility answer for the same document. | Test |
 | FR-068-AC-12 | With `REFERENCE_POLICY` at `strict`, an unresolvable `reference` target yields `UNRESOLVED_TYPE_REF` at `/ir/types/<index>/target`; with it at `open`, the same document yields no diagnostic; no other line of the backend changes between the two runs. | Test |
 | FR-068-AC-13 | `admit.mjs` and `loss.mjs` contain no import of the compiler's reader, schema layer, applicability table, or diff module, and none of any module under `conformance/`. | Static |
-| FR-068-AC-14 | A document exceeding each of the depth bound, `maxNodes`, `maxCollectionItems`, and `maxDiagnostics` returns the corresponding bounded answer and does not throw. | Test |
+| FR-068-AC-14 | A document at the node and collection caps completes admission. The same document with either cap reduced by one returns `unavailable` and names the exceeded cap. A completed invalid evaluation truncated to zero diagnostics still returns `invalid` and reports its omitted count. The graph-depth bound keeps its existing diagnostic. | Test |
 | FR-068-AC-15 | Over 512 mutated documents the module returns an answer, never throws, and leaves its input byte-unchanged. | Fuzz |
 | FR-068-AC-16 | A run with every environment variable cleared but `PATH` produces an identical answer for every corpus case. | Integration |
 | FR-068-AC-17 | Every diagnostic the module emits carries its registered severity and has `blocking` true exactly for `error`. When a valid ancestor `origin.source` and a clause `sourceSpan` are both available, `locus` equals the ancestor's origin. When only the clause span is valid, `locus` equals that span. When no candidate is valid, the diagnostic has no `locus` member. | Test |
@@ -254,6 +256,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-24 | An IR carrying a `union` at `unknownPolicy: "surface"` and a `map` at `unknownPolicy: "preserve"` — both of which the committed bases carry — yields neither a diagnostic nor a declared loss for the policy. | Unit |
 | FR-068-AC-25 | A document declaring three `kind: scalar` definitions each carrying one extension with `identity` `ix://agent-ix/semantic-core/ext/kernel-scalar` yields `resultState` `success` and zero diagnostics; the same document with two extensions both at `identity` `ix://agent-ix/semantic-core/ext/doc` on one field yields exactly one `DUPLICATE_IDENTITY` at `/ir/types/N/fields/M/extensions/1/identity` and no diagnostic at any type's `extensions` pointer. | Unit (TC-1355) |
 | FR-068-AC-26 | `node src/compiler/cli.mjs generate --target typescript` over the lifted `config-version-table` IR — whose definitions carry the kernel-scalar extension more than once — exits zero with zero diagnostics and writes a non-empty file set. | Integration (TC-1356) |
+| FR-068-AC-27 | On a resource stop, both generation callers return zero files with state `unavailable` and the corresponding compiler limit code. A standalone or compatibility conformance case stopped by a limit or missing diagnostics reports unavailable and omits its normalized comparison data. | Test |
 
 ## Dependencies
 

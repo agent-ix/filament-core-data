@@ -597,9 +597,28 @@ Locked validation and future compilation are offline and deterministic. Paths,
 timestamps, hostnames, locale, and map ordering are normalized or excluded.
 Schemas, metadata, mappings, examples, options, names, and references are
 untrusted. Implementations must prevent code execution, undeclared network
-access, path/symlink escape, and writes outside a fresh output root. Collection sizes,
-input bytes, and diagnostic volume must
-have declared finite limits and terminate with source-located diagnostics. The Rust reader (`semantic-ir`) puts no limit on graph depth or
+access, path/symlink escape, and writes outside a fresh output root.
+
+### Resource limits
+
+Callers declare finite limits for input bytes, collection sizes, and diagnostic
+volume. A limit that stops validation leaves admissibility undecided. A limit
+that only shortens a diagnostic report preserves the verdict reached from the
+full list. Report the limit at the boundary that enforced it and attach a
+source locus when that boundary can identify one.
+
+| Bound | Reporting boundary |
+|---|---|
+| Input bytes | The Rust JSON parser returns `JsonErrorKind::InputBytes` with its configured limit. The Node compiler input host reports `agent-ix.compiler.LIMIT_MAX_INPUT_BYTES`. |
+| Node count or collection size | The Node compiler reports `agent-ix.compiler.LIMIT_MAX_NODES` or `agent-ix.compiler.LIMIT_MAX_COLLECTION_ITEMS`. The shared TypeScript and JSON Schema admissibility reader returns `unavailable` with its exceeded limit. The generation caller reports the corresponding compiler diagnostic and produces zero files. |
+| Diagnostic volume | The Node compiler reports `agent-ix.compiler.DIAGNOSTIC_LIMIT_REACHED`. The TypeScript and JSON Schema admission path retains the verdict and reports how many diagnostics were omitted. Its generation caller appends the same advisory to the output report. |
+
+These are caller-side outcomes. The Semantic IR diagnostic register continues
+to name semantic rules, including the declared graph-depth rule below. The
+conformance adapter reports an unavailable comparison when validation stops
+or the diagnostic list is incomplete.
+
+The Rust reader (`semantic-ir`) puts no limit on graph depth or
 reference expansion: it keeps the state of every walk on the heap, so a
 nesting, an alias chain, a composite or package cycle or a supertype hierarchy
 of any depth is read, walked and reported, and a cycle is reported whatever its
