@@ -5,6 +5,7 @@ use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::rules::{Document, Resolved};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use agent_ix_semantic_ir::vocabulary::Shape;
+use ix_trace_rs::implements;
 
 use super::names::{reserve, Collision};
 use crate::{array, ReadIr};
@@ -106,6 +107,7 @@ struct Resolver<'a> {
     shapes: HashMap<(&'a str, &'a str), Shape>,
 }
 
+#[implements("FR-064-AC-14", "FR-064-AC-19", "FR-064-AC-29")]
 pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
     if read.diagnostics().iter().any(|finding| finding.blocking) {
         return Err(ModelError::Invalid);

@@ -1,11 +1,13 @@
 use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::{to_document_string, Json};
+use ix_trace_rs::implements;
 
 use super::model::{extension, text, Entry, Form, Member, Model, Operation, Variant};
 
 const DOC: &str = "ix://agent-ix/semantic-core/ext/doc";
 
+#[implements("FR-064-AC-1", "FR-064-AC-15", "FR-064-AC-16", "FR-064-AC-29")]
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut source = String::from(concat!(
         "/**\n * The property that discriminates every generated union.\n",
