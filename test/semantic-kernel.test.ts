@@ -774,8 +774,10 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 		for (const source of [sources.tree, sources.gates]) {
 			expect(source).toContain('"semantic-compiler"');
 			expect(source).toMatch(/"generate",\s*"--ir",/);
-			expect(source).toMatch(/"--target",\s*"rust",/);
 		}
+		expect(sources.tree).toContain('["rust", []]');
+		expect(sources.tree).toMatch(/"--target",\s*target,/);
+		expect(sources.gates).toMatch(/"--target",\s*"rust",/);
 
 		// CON-2. Read out of the recorded command list, never by eye: the recipe
 		// lines `make` reports, plus every argument vector the three scripts

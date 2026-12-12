@@ -159,9 +159,7 @@ conformance-audit:
 # changed-path gates failed at random against a file another suite was part way
 # through rewriting.
 #
-# Both call `node` directly: `package.json` gains no script, because NFR-025
-# asserts its `exports`, `main`, `module`, `types`, `files` and every dependency
-# block byte-unchanged.
+# Both use the native compiler's generation command.
 
 GENERATE_IR ?= test/fixtures/backends/typescript/input/semantic-ir.json
 GENERATE_TARGET ?= typescript
@@ -170,14 +168,14 @@ GENERATE_FIXTURE ?= test/fixtures/backends/typescript/expected
 
 .PHONY: generate-typescript
 generate-typescript:
-	node src/compiler/cli.mjs generate --ir $(GENERATE_IR) --target $(GENERATE_TARGET) --out-root $(GENERATE_OUT) --manifest $(GENERATE_OUT)/output-manifest.json
+	$(SEMANTIC_COMPILER) generate --ir "$(GENERATE_IR)" --target "$(GENERATE_TARGET)" --out-root "$(GENERATE_OUT)" --manifest "$(GENERATE_OUT)/output-manifest.json"
 
 .PHONY: generate-typescript-check
 generate-typescript-check:
-	@scratch=$(mktemp -d) ; manifests=$(mktemp -d) ; \
-	trap 'rm -rf "$scratch" "$manifests"' EXIT ; \
-	node src/compiler/cli.mjs generate --ir $(GENERATE_IR) --target $(GENERATE_TARGET) --out-root "$scratch" --manifest "$manifests/output-manifest.json" ; \
-	diff -ru $(GENERATE_FIXTURE) "$scratch"
+	@scratch=$$(mktemp -d) ; manifests=$$(mktemp -d) ; \
+	trap 'rm -rf "$$scratch" "$$manifests"' EXIT ; \
+	$(SEMANTIC_COMPILER) generate --ir "$(GENERATE_IR)" --target "$(GENERATE_TARGET)" --out-root "$$scratch" --manifest "$$manifests/output-manifest.json" && \
+	diff -ru "$(GENERATE_FIXTURE)" "$$scratch"
 
 # -----------------------------------------------------------------------------
 # Contract compiler (issue #19)

@@ -29,13 +29,10 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { biomeFormatter } from "../src/compiler/backends/format.mjs";
-import { typescriptBackend } from "../src/compiler/backends/typescript-v1/index.mjs";
 import {
 	checkLossBijection,
 	KERNEL_LOSSES,
 } from "../src/compiler/frontend/json-schema/representability.mjs";
-import { createHost } from "../src/compiler/host.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const KERNEL = join(ROOT, "packages/semantic-kernel");
@@ -144,80 +141,38 @@ function main(argv) {
 		],
 	];
 
-	// The TypeScript tree (FR-085). Generated through the backend issue #22
-	// landed, not through a second emitter written here: a second emitter would
-	// be a second contract, and the corpus judges only the first.
-	const tsRequest = {
-		contractVersion: "1.0.0",
-		ir,
-		profile: readJson(join(ROOT, "fixtures/semantic/v1/positive/profile.json")),
-		mappings: [],
-		backend: {
-			identity: typescriptBackend.identity,
-			version: typescriptBackend.version,
-			supportedIrVersions: [...typescriptBackend.supportedIrVersions],
-			supportedFeatures: [...typescriptBackend.supportedFeatures],
-			options: {},
-		},
-		outputRoot: "packages/semantic-kernel/typescript",
-		limits: {
-			maxInputBytes: 16777216,
-			maxDepth: 128,
-			maxNodes: 100000,
-			maxCollectionItems: 10000,
-			maxDiagnostics: 1000,
-		},
-	};
-	const ts = typescriptBackend.generate(tsRequest, {
-		host: createHost({ readRoots: [ROOT] }),
-	});
-	if (ts.state !== "success") {
-		for (const d of ts.diagnostics ?? []) {
-			process.stderr.write(`${d.code}: ${d.message}\n`);
-		}
-		process.exitCode = 1;
-		return;
-	}
-	// FR-071. `typescriptBackend.generate` is the pre-seam stage and does not
-	// format; the seam applies the injected formatter itself when it reconciles
-	// (`backends/seam.mjs`, `const text = format(file.text, file.path)`). This
-	// script bypasses the seam, so it must do the same thing here or it writes
-	// the kernel package raw.
-	//
-	// It did write it raw, and that made two gates mutually exclusive:
-	// `make semantic-kernel-check` compares this script's output against the
-	// committed tree, while `pnpm run lint` runs `biome format .` over that same
-	// tree. Only one could be green at a time. Formatting here is what
-	// `backends/format.mjs` means by the clean `biome format .` holding "by
-	// construction" (#223, #226).
-	const formatTypeScript = biomeFormatter();
-	for (const file of ts.files) {
-		artifacts.push([
-			`typescript/${file.path}`,
-			formatTypeScript(file.text, file.path),
-		]);
-	}
-
-	// Generate the Rust tree from the just-lowered IR in an isolated directory.
-	const emitted = new Map();
-	const scratch = mkdtempSync(join(tmpdir(), "fcd-kernel-rust-"));
+	// Stage both targets from the same lowered kernel IR before comparing.
+	const emitted = new Set();
+	const scratch = mkdtempSync(join(tmpdir(), "fcd-kernel-"));
+	const targets = [
+		[
+			"typescript",
+			["--profile", join(ROOT, "fixtures/semantic/v1/positive/profile.json")],
+		],
+		["rust", []],
+	];
 	try {
 		const source = join(scratch, "semantic-ir.json");
-		const output = join(scratch, "rust");
 		writeFileSync(source, irText);
-		const manifest = JSON.parse(
-			runCompiler([
-				"generate",
-				"--ir",
-				source,
-				"--target",
-				"rust",
-				"--out-root",
-				output,
-			]),
-		);
-		for (const file of manifest.files) {
-			emitted.set(file.path, readFileSync(join(output, file.path), "utf8"));
+		for (const [target, profile] of targets) {
+			const output = join(scratch, target);
+			const manifest = JSON.parse(
+				runCompiler([
+					"generate",
+					"--ir",
+					source,
+					"--target",
+					target,
+					"--out-root",
+					output,
+					...profile,
+				]),
+			);
+			for (const file of manifest.files) {
+				const path = `${target}/${file.path}`;
+				emitted.add(path);
+				artifacts.push([path, readFileSync(join(output, file.path), "utf8")]);
+			}
 		}
 	} catch (error) {
 		console.error(error.message);
@@ -226,8 +181,6 @@ function main(argv) {
 	} finally {
 		rmSync(scratch, { recursive: true, force: true });
 	}
-	for (const [path, text] of emitted) artifacts.push([`rust/${path}`, text]);
-
 	// A file the emitter no longer emits is as stale as one whose bytes moved,
 	// and the artifact loop below only ever compares what was emitted. Without
 	// this a hand-added file under the generated tree, or one left behind by an
@@ -243,7 +196,7 @@ function main(argv) {
 					continue;
 				}
 				const key = relative(rustRoot, path).split("\\").join("/");
-				if (!emitted.has(key)) strays.push(key);
+				if (!emitted.has(`rust/${key}`)) strays.push(key);
 			}
 		};
 		walk(rustRoot);

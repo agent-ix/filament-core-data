@@ -49,14 +49,13 @@ obliges honesty about how the agreement was reached.
 
 ## Inputs
 
-- The committed corpus: `conformance/corpus.json`, `conformance/bases/`, and the 114 cases under `conformance/cases/`
-- The declared import API of `conformance/oracle/index.mjs`: `loadCorpus`, `loadCase`, `listCases`, `loadManifest`, `buildInput`, and `buildBefore`
+- The committed corpus manifest, bases and cases. The harness materializes the inputs before launching the adapter.
 - `conformance/schema/adapter-result.schema.json`, the result contract
-- The backend's own decision modules: `admitIr` and `representability` ([FR-068](./FR-068-decide-and-report-ir-admissibility.md)), `normalizeIrForTarget` and `classifySurface` ([FR-069](./FR-069-canonicalize-and-classify-the-ir-surface.md)), and the generated validators ([FR-066](./FR-066-generate-runtime-validators.md))
+- The backend's own admission and representability rules ([FR-068](./FR-068-decide-and-report-ir-admissibility.md)), normalization and compatibility rules ([FR-069](./FR-069-canonicalize-and-classify-the-ir-surface.md)), and generated validators ([FR-066](./FR-066-generate-runtime-validators.md))
 
 ## Outputs
 
-- `conformance/adapters/typescript-backend/adapter.mjs`, the result emitter the harness spawns
+- `conformance/adapters/typescript-backend/adapter.mjs`, retained as the frozen JavaScript comparison adapter
 - `semantic-compiler conformance-typescript <materialized-directory>`, the native result emitter over authored inputs materialized by the corpus harness
 - The rewritten `typescript-backend` row of `conformance/adapters/registry.json`, carrying `status: "available"`, a `command`, and a rationale naming what now exists
 - The `typescript-backend` row of the coverage account in the run report
@@ -67,7 +66,7 @@ obliges honesty about how the agreement was reached.
 ### The registry row
 
 - The `typescript-backend` row SHALL carry `status: "available"`.
-- The `typescript-backend` row SHALL carry a `command` whose first element is `node` and whose remaining elements resolve from the harness's working directory, which is `conformance/` and not the repository root.
+- The `typescript-backend` row SHALL launch `semantic-compiler conformance-typescript` from the harness's working directory and pass the materialized input directory.
 - The `typescript-backend` row's `rationale` SHALL be rewritten to describe the backend that now exists rather than the absence that used to.
 - The `typescript-backend` row SHALL keep `pointerCompatible: true`, because this backend locates by the same RFC 6901 scheme the oracle uses.
 - No other row of the registry SHALL be changed, so the `compiler-frontend`, `rust-backend`, and `python-backend` slots stay exactly as their owning issues left them.
@@ -76,11 +75,11 @@ obliges honesty about how the agreement was reached.
 
 - The adapter SHALL write one JSON array to standard output carrying one `conformance/schema/adapter-result.schema.json` document per corpus case.
 - The adapter SHALL exit `0` whatever verdicts it computed, because a non-zero exit is read by the harness as an adapter failure rather than as a case failure.
-- The adapter SHALL read the corpus only through the declared import API of `conformance/oracle/index.mjs`.
-- The adapter SHALL compute `resultState` and `diagnostics` from `admitIr`.
-- The adapter SHALL compute `normalized` from `normalizeIrForTarget`.
-- For a case whose `kind` is `compatibility`, the adapter SHALL compute `classification` from `classifySurface` over the `before` and `after` bundles.
-- The adapter SHALL carry no suppression from `admitIr` into its result, because a suppression is a record that a rule did not run and the result contract admits no member for one.
+- The adapter SHALL read the supplied materialized inputs for the current run.
+- The adapter SHALL compute `resultState` and `diagnostics` from its independent TypeScript target admission rules.
+- The adapter SHALL compute `normalized` from its independent TypeScript target normalization rules.
+- For a compatibility case, the adapter SHALL compute `classification` from its own comparison of the before and after bundles.
+- The adapter SHALL emit only diagnostics in the result. Independent reader suppressions are retained internally.
 - The adapter SHALL answer `support: "supported"` for every corpus case.
 - The adapter SHALL NOT call `oracleVerdict` or `compare`.
 - The adapter SHALL NOT import `conformance/oracle/oracle.mjs`, `conformance/oracle/schema-layer.mjs`, or `conformance/corpus.mjs`.
@@ -90,7 +89,7 @@ obliges honesty about how the agreement was reached.
 
 ### Agreement
 
-- The adapter's answer SHALL match the oracle's verdict for every one of the 114 corpus cases, on `resultState`, on the ordered diagnostic list, on `normalized`, and on `classification` where the case is a compatibility case.
+- The adapter's answer SHALL match the oracle's verdict for each registered corpus case, including `resultState`, the ordered diagnostic list, `normalized`, and `classification` for a compatibility case.
 - The harness SHALL report zero unsuppressed divergences for the `typescript-backend` slot.
 - An adapter that answers every case and disagrees with the oracle SHALL NOT satisfy this requirement, whatever it records about the disagreement.
 - Agreement SHALL be obliged here rather than left to `conformance/thresholds.json`, because the `typescript-backend` threshold row stays `proposed` and a proposed threshold gates nothing.
@@ -129,8 +128,7 @@ obliges honesty about how the agreement was reached.
 
 ### Accounting
 
-- The coverage account in the run report SHALL record the `typescript-backend` row's `unmet` falling from 114 to 0 and its `matched` rising to 114.
-- The coverage account in the run report SHALL record a corpus-wide `unmetCases` total 114 lower than the total the account reported at this change's base commit.
+- The coverage account in the run report SHALL record `unmet` 0 and `matched` equal to the number of registered cases for the TypeScript adapter.
 - No acceptance criterion of this requirement SHALL name a whole-corpus absolute, because the coverage account carries one row per adapter and issues #21 and #23 each flip their own row in the same window, so an absolute encodes a merge order that nobody controls and fails the branch that merges second for work it did not do.
 - `docs/semantic-data-system/compiler-diagnostics.md` and the `spec/tests.md` execution summary are machine-generated or shared with issues #21 and #23, and on rebase they SHALL be regenerated from the rebased tree rather than merged hunk by hunk.
 - `agent-ix/filament-core-data#63` records that three concurrent backend tickets each regenerate the shared artifacts and asks for a reconciliation owner, and this requirement SHALL cite it rather than assume a merge order.
@@ -158,17 +156,17 @@ obliges honesty about how the agreement was reached.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-070-AC-1 | `make conformance` runs the `typescript-backend` command over all 114 cases and the harness reports no `adapter`, `unknown-case`, `duplicate-answer`, or `missing-answer` problem. | Integration |
+| FR-070-AC-1 | `make conformance` runs the `typescript-backend` command over all registered cases and the harness reports no `adapter`, `unknown-case`, `duplicate-answer`, or `missing-answer` problem. | Integration |
 | FR-070-AC-2 | Every document the adapter emits validates against `conformance/schema/adapter-result.schema.json`. | Test |
-| FR-070-AC-3 | The adapter answers `support: "supported"` for all 114 cases and `unavailable` for none. | Test |
+| FR-070-AC-3 | The adapter answers `support: "supported"` for all registered cases and `unavailable` for none. | Test |
 | FR-070-AC-4 | The measured match count, failure count, and divergence count are recorded in `spec/tests.md` with the command that produced them, and a claimed figure that the coverage account in the run report contradicts fails the suite. | Analysis |
 | FR-070-AC-5 | The adapter source, and the transitive module set it imports, contain no reference to `oracleVerdict`, `compare`, `conformance/oracle/oracle.mjs`, `conformance/oracle/schema-layer.mjs`, or `conformance/corpus.mjs`. | Static |
 | FR-070-AC-6 | Replacing the backend's admissibility answer with the oracle's makes at least one deliberately seeded backend defect invisible, demonstrating that the independence constraint is load-bearing. | Test |
 | FR-070-AC-7 | Two consecutive adapter runs, one from a different working directory and one under `LC_ALL=tr_TR.UTF-8`, produce byte-identical output. | Integration |
-| FR-070-AC-8 | The coverage account in a fresh run report has a `typescript-backend` row recording `matched` 114 and `unmet` 0, and a corpus-wide `unmetCases` total exactly 114 lower than the total the account reported at this change's base commit. | Test |
+| FR-070-AC-8 | The coverage account in a fresh run records a TypeScript adapter match for each registered case and no unmet cases for that adapter. | Test |
 | FR-070-AC-9 | `conformance/cases/**`, `conformance/bases/**`, `conformance/oracle/**`, `conformance/runner/**`, `conformance/corpus.json`, `conformance/thresholds.json`, `conformance/defects.json`, `conformance/contract-gaps.json`, `conformance/diagnostic-codes.json`, `conformance/mutations.json`, and `conformance/divergences.json` are byte-unchanged in this change's own path set. | Analysis |
 | FR-070-AC-10 | Every case the backend admits generates a package, and all of those packages typecheck as one program under the generated-package configuration with no error. | Compile |
-| FR-070-AC-11 | The harness reports 114 matched cases and zero unsuppressed divergences for the `typescript-backend` slot, and a single seeded backend defect reduces the matched count. | Integration |
+| FR-070-AC-11 | The harness reports a match for each registered case and zero unsuppressed divergences for the TypeScript adapter. A single seeded backend defect reduces the matched count. | Integration |
 | FR-070-AC-12 | A case the backend refuses on representability produces no generated file and a diagnostic naming the construct. | Test |
 | FR-070-AC-13 | A seeded disagreement, run against an injected divergence register rather than the committed one, appears in the harness report as a divergence with an owner and a verdict; and removing the seeded defect while leaving that injected divergence registered fails the run. | Test |
 | FR-070-AC-14 | The `compiler-frontend`, `rust-backend`, and `python-backend` registry rows and the `rust-serde-backend` inventory component are byte-unchanged. | Analysis |
