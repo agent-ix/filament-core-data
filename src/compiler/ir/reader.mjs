@@ -118,9 +118,33 @@ function checkConstructs(document, definitions, raise, locusOf) {
 	});
 
 	const construct = constructOnlyMembers();
+	const rationalValueTypes = new Set();
 	definitions.forEach((definition, position) => {
 		const at = `/ir/types/${position}`;
-		if (!isConstructKind(definition.kind)) {
+		const label = isConstructKind(definition.kind)
+			? kindLabel(definition.kind)
+			: undefined;
+		const entry = entries.find((one) => one.label === label);
+		const declaration = entry?.declaration;
+		const rational = definition.scalar === "rational";
+		const rationalValueType =
+			rational && declaration?.meaning === VALUE_TYPE_MEANING;
+		if (rationalValueType) rationalValueTypes.add(definition);
+		else {
+			if (rational)
+				invalid(
+					`${at}/scalar`,
+					"the Rational scalar requires the value-type construct meaning",
+					definition,
+				);
+			if (Object.hasOwn(definition, "unit"))
+				invalid(
+					`${at}/unit`,
+					"a type-level unit is carried by a Rational value type only",
+					definition,
+				);
+		}
+		if (label === undefined) {
 			for (const member of construct)
 				if (Object.hasOwn(definition, member))
 					invalid(
@@ -130,8 +154,6 @@ function checkConstructs(document, definitions, raise, locusOf) {
 					);
 			return;
 		}
-		const label = kindLabel(definition.kind);
-		const entry = entries.find((one) => one.label === label);
 		if (entry === undefined) {
 			invalid(
 				`${at}/kind`,
@@ -140,7 +162,6 @@ function checkConstructs(document, definitions, raise, locusOf) {
 			);
 			return;
 		}
-		const declaration = entry.declaration;
 		entry.used = true;
 		if (declaration === undefined) return;
 		const name = definition.kind.name;
@@ -203,6 +224,7 @@ function checkConstructs(document, definitions, raise, locusOf) {
 				entry.at,
 				`constructs declares ${entry.label}, and no type definition or population is of that kind`,
 			);
+	return rationalValueTypes;
 }
 
 /**
@@ -1066,6 +1088,26 @@ export function readContractIr(document, options = {}) {
 		for (const [constraintIndex, constraint] of asArray(
 			definition.constraints,
 		).entries()) {
+			if (rationalValueTypes.has(definition)) {
+				// The schema checks the envelope. Filament interprets its bounds.
+				const keyword = String(constraint.keyword);
+				if (
+					isKeyword(keyword) ||
+					[
+						"minNumerator",
+						"maxNumerator",
+						"minDenominator",
+						"maxDenominator",
+					].includes(keyword)
+				)
+					continue;
+				raise(
+					DIAGNOSTIC_CODES.UNKNOWN_CONSTRAINT_KEYWORD,
+					`${fragment(keyword)} is outside the closed constraint vocabulary`,
+					locusOf(constraint) ?? locusOf(definition),
+				);
+				continue;
+			}
 			checkConstraint(
 				constraint,
 				definition,
@@ -1268,7 +1310,12 @@ export function readContractIr(document, options = {}) {
 		}
 	};
 
-	checkConstructs(document, definitions, raise, locusOf);
+	const rationalValueTypes = checkConstructs(
+		document,
+		definitions,
+		raise,
+		locusOf,
+	);
 
 	const identities = new Set();
 	for (const [definitionIndex, definition] of definitions.entries()) {

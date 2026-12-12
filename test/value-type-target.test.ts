@@ -76,6 +76,95 @@ function refusals(doc: Json): string[] {
 const atTarget = (messages: string[]) =>
 	messages.filter((message) => message.includes("/types/0/target"));
 
+const rationalFixture = JSON.parse(
+	readFileSync(
+		new URL(
+			"../fixtures/semantic/v1/reader-contract/rational-value-type.json",
+			import.meta.url,
+		),
+		"utf8",
+	),
+) as Json;
+
+describe("FR-142-AC-18 Rational value type parity", () => {
+	/** Traces: TC-1910; FR-142-AC-18. */
+	it("carries bounded and unbounded Rational declarations without interpreting their bounds", () => {
+		expect(refusals(structuredClone(rationalFixture))).toEqual([]);
+		const unbounded = structuredClone(rationalFixture);
+		unbounded.types[0].constraints = [];
+		delete unbounded.types[0].unit;
+		expect(refusals(unbounded)).toEqual([]);
+
+		const deferred = structuredClone(rationalFixture);
+		deferred.types[0].constraints[0].operands = null;
+		deferred.types[0].constraints[0].appliesTo = "ix://acme/numeric/Absent";
+		deferred.types[0].unit = 0;
+		expect(refusals(deferred)).toEqual([]);
+
+		const foreignKeyword = structuredClone(rationalFixture);
+		foreignKeyword.types[0].constraints[0].keyword = "minLength";
+		foreignKeyword.types[0].constraints[0].operands = { value: 1 };
+		foreignKeyword.types[0].constraints[0].appliesTo =
+			"ix://acme/numeric/Absent";
+		expect(refusals(foreignKeyword)).toEqual([]);
+	});
+
+	/** Traces: TC-1910; FR-142-AC-18. */
+	it("refuses unrecognized meaning, a core kind, unknown keywords and malformed envelopes", () => {
+		const wrongMeaning = structuredClone(rationalFixture);
+		wrongMeaning.constructs[0].construct.meaning =
+			"filament.meaning.model.record-value-type/v1";
+		expect(refusals(wrongMeaning)).toEqual(
+			expect.arrayContaining([
+				expect.stringContaining("/types/0/scalar"),
+				expect.stringContaining("/types/0/unit"),
+			]),
+		);
+
+		const core = structuredClone(rationalFixture);
+		core.constructs = [];
+		core.types[0].kind = "scalar";
+		expect(validateIrDocument(core)).not.toEqual([]);
+
+		const unknown = structuredClone(rationalFixture);
+		unknown.types[0].constraints[0].keyword = "maxQuotient";
+		expect(validateIrDocument(unknown)).not.toEqual([]);
+		expect([...readContractIr(unknown)]).not.toEqual([]);
+
+		for (const setBadEnvelope of [
+			(entry: Json) => {
+				entry.diagnosticCode = "";
+			},
+			(entry: Json) => {
+				entry.extra = 1;
+			},
+			(entry: Json) => {
+				delete entry.operands;
+			},
+		]) {
+			const bad = structuredClone(rationalFixture);
+			setBadEnvelope(bad.types[0].constraints[0]);
+			expect(validateIrDocument(bad)).not.toEqual([]);
+		}
+
+		const foreignScalar = structuredClone(rationalFixture);
+		foreignScalar.types[0].scalar = "integer";
+		delete foreignScalar.types[0].unit;
+		expect(validateIrDocument(foreignScalar)).not.toEqual([]);
+
+		const collision = structuredClone(rationalFixture);
+		collision.types[0].constraints[1].identity =
+			collision.types[0].constraints[0].identity;
+		expect(readContractIr(collision)).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					code: "agent-ix.semantic-ir.DUPLICATE_IDENTITY",
+				}),
+			]),
+		);
+	});
+});
+
 describe("FR-142-AC-17 value-type target parity", () => {
 	/** Traces: TC-1909; FR-142-AC-17. */
 	it("TC-1909 admits a value type with a native target, with and without constraints", () => {
@@ -92,9 +181,7 @@ describe("FR-142-AC-17 value-type target parity", () => {
 	it("TC-1909 keeps a value type without target admitted", () => {
 		for (const members of [{}, { target: "optional" }])
 			expect(
-				refusals(
-					document([declaration(VALUE_TYPE, members)], [construct()]),
-				),
+				refusals(document([declaration(VALUE_TYPE, members)], [construct()])),
 			).toEqual([]);
 	});
 
@@ -118,7 +205,9 @@ describe("FR-142-AC-17 value-type target parity", () => {
 		);
 		expect(validateIrDocument(doc)).toEqual([]);
 		expect(
-			atTarget([...readContractIr(doc)].map((one: Json) => String(one.message))),
+			atTarget(
+				[...readContractIr(doc)].map((one: Json) => String(one.message)),
+			),
 		).not.toEqual([]);
 	});
 
@@ -159,8 +248,9 @@ describe("FR-142-AC-17 value-type target parity", () => {
 				members: { target: presence },
 			}) as Json;
 		expect(read(VALUE_TYPE, "optional").declaration).toBeDefined();
-		expect(read("acme.meaning.alias/v1", "required", "alias").declaration)
-			.toBeDefined();
+		expect(
+			read("acme.meaning.alias/v1", "required", "alias").declaration,
+		).toBeDefined();
 		for (const [meaning, presence] of [
 			[VALUE_TYPE, "required"],
 			["filament.meaning.model.record-value-type/v1", "optional"],
