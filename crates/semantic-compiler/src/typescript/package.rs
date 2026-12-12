@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write};
 
+use ix_trace_rs::implements;
+
 
 use super::model::{text, Model};
 use super::types::literal;
@@ -91,6 +93,7 @@ impl fmt::Display for PackageError<'_> {
     }
 }
 
+#[implements("FR-065-AC-1", "FR-065-AC-5", "FR-065-AC-11", "FR-065-AC-23")]
 pub(super) fn render<'a>(model: &Model<'a>) -> Result<Vec<File>, PackageError<'a>> {
     let package = model
         .document
