@@ -43,6 +43,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+agent-ix-semantic-schema = { path = "../semantic-schema" }
 sha2 = "=0.10.9"
 tempfile = "=3.27.0"
 proptest = "=1.11.0"

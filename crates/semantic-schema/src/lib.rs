@@ -309,6 +309,23 @@ pub fn semantic_core_by_name(name: &str) -> Option<&'static str> {
         .map(|(_, text)| *text)
 }
 
+/// Independently selected semantic-core 0.5.0 relationship schemas. Load these
+/// by their full identifiers alongside their 0.4.4 shared dependencies.
+pub const RELATION_CARRIER_SCHEMAS: &[(&str, &str)] = &[
+    (
+        "RelationDecl.json",
+        include_str!(
+            "../../../packages/semantic-core/relation-carrier/generated/json-schema/RelationDecl.json"
+        ),
+    ),
+    (
+        "RelationSourceSpan.json",
+        include_str!(
+            "../../../packages/semantic-core/relation-carrier/generated/json-schema/RelationSourceSpan.json"
+        ),
+    ),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

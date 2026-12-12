@@ -1,0 +1,47 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.5.0/RelationSourceSpan.json",
+	"type": "object",
+	"properties": {
+		"sourceIdentity": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/SemanticId.json"
+		},
+		"path": {
+			"type": "string",
+			"minLength": 1
+		},
+		"startLine": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 2147483647
+		},
+		"startColumn": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 2147483647
+		},
+		"endLine": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 2147483647
+		},
+		"endColumn": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 2147483647
+		}
+	},
+	"required": [
+		"sourceIdentity",
+		"path",
+		"startLine",
+		"startColumn",
+		"endLine",
+		"endColumn"
+	],
+	"unevaluatedProperties": {
+		"not": {}
+	},
+	"description": "The complete source span of a relationship declaration.",
+	"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/RelationSourceSpan"
+}
