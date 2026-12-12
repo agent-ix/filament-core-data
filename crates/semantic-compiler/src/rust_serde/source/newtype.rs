@@ -117,13 +117,13 @@ fn implicit_checks(lines: &mut Vec<String>, model: &Newtype<'_>, constraints: &[
 }
 
 #[derive(Clone, Copy)]
-struct Endpoint<'a, 'b> {
+pub(super) struct Endpoint<'a, 'b> {
     value: i128,
     constraint: &'a Constraint<'b>,
     text: &'b str,
 }
 
-fn integer_bounds<'a, 'b>(
+pub(super) fn integer_bounds<'a, 'b>(
     constraints: &'a [Constraint<'b>],
 ) -> (Option<Endpoint<'a, 'b>>, Option<Endpoint<'a, 'b>>) {
     let mut lower: Option<Endpoint<'_, '_>> = None;
@@ -156,7 +156,7 @@ fn integer_bounds<'a, 'b>(
     (lower, upper)
 }
 
-fn impossible<'a, 'b>(
+pub(super) fn impossible<'a, 'b>(
     subject: &Subject<'_>,
     constraints: &'a [Constraint<'b>],
 ) -> Option<(&'a Constraint<'b>, &'b str)> {
@@ -329,6 +329,7 @@ pub fn render_newtype<'a>(model: &Newtype<'a>, constraints: &[Constraint<'a>]) -
         value: model.subject,
         item_type: model.item_type,
         item_scalar: model.item_scalar,
+        wrapper_depth: 0,
     };
     let mut lines = header(model);
     lines.push(

@@ -5,6 +5,7 @@ pub mod envelope;
 pub mod graph;
 pub mod identity;
 mod literals;
+pub mod model;
 pub mod names;
 pub mod patterns;
 pub mod rows;

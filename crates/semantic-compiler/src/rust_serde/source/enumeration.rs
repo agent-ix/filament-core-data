@@ -289,16 +289,8 @@ fn validate(model: &Enumeration<'_>, output: &mut Vec<String>) {
             "        if let {}::Unknown(unknown) = self {{",
             model.name
         ));
-        lines(
-            output,
-            &[
-                "            return vec![crate::support::Diagnostic::new(",
-                "                \"agent-ix.rust-backend.UNKNOWN_MEMBER_SURFACED\",",
-                "                \"warning\",",
-                "                \"ix://agent-ix/filament-core-data/rust-backend\",",
-                "                false,",
-            ],
-        );
+        output.push("            return vec![crate::support::Diagnostic::new(".to_owned());
+        output.extend(super::unknown_member_diagnostic("                "));
         let identity = escape_doc(model.identity);
         let tag = if model.union { "{}" } else { "{unknown}" };
         let message = rust_string(&format!("the variant {tag} is not declared by {identity}"));

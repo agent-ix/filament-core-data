@@ -172,6 +172,34 @@ fn multiplicity(owner: &Json) -> Literal {
     )
 }
 
+pub(super) fn field(node: &Json, identifier: &str, rust_type: &str, row: &str) -> Literal {
+    member(
+        "FieldMeta",
+        vec![
+            ("identity", text(node, "identity")),
+            ("name", text(node, "name")),
+            ("rust_name", string(identifier)),
+            ("type_ref", text(node, "typeRef")),
+            ("rust_type", string(rust_type)),
+            ("row", string(row)),
+            ("presence", text(node, "presence")),
+            ("nullable", boolean(node, "nullable")),
+            ("multiplicity", multiplicity(node)),
+            ("unit", opt_string(node, "unit")),
+            ("default_kind", text(node, "defaultKind")),
+            (
+                "default_value",
+                Literal::option(
+                    node.get("defaultValue")
+                        .filter(|_| node.get("defaultKind").and_then(Json::as_str) != Some("none"))
+                        .map(|value| string(&metadata_json(value))),
+                ),
+            ),
+            ("origin", origin(node)),
+        ],
+    )
+}
+
 fn extension(node: &Json) -> Literal {
     member(
         "ExtensionMeta",

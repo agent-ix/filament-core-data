@@ -26,6 +26,7 @@ pub struct Subject<'a> {
     pub value: &'a str,
     pub item_type: Option<&'a str>,
     pub item_scalar: Option<&'a str>,
+    pub wrapper_depth: usize,
 }
 
 fn float_literal(value: f64, ty: &str) -> String {
@@ -202,11 +203,28 @@ fn condition(
 }
 
 pub fn render(subject: &Subject<'_>, check: &Constraint<'_>, index: usize) -> Vec<String> {
-    let value = subject.value;
-    let owned = if value == "value" || value.starts_with('*') {
-        value.to_owned()
-    } else {
+    let expression = subject.value;
+    let mut value = expression
+        .strip_prefix('&')
+        .unwrap_or_else(|| {
+            if subject.wrapper_depth == 0 {
+                expression.strip_prefix('*').unwrap_or(expression)
+            } else {
+                expression
+            }
+        })
+        .to_owned();
+    for _ in 0..subject.wrapper_depth {
+        value = format!("({value}).get()");
+    }
+    let owned = if subject.wrapper_depth > 0 {
         format!("*{value}")
+    } else if expression == "value" || expression.starts_with('*') {
+        expression.to_owned()
+    } else if let Some(unborrowed) = expression.strip_prefix('&') {
+        unborrowed.to_owned()
+    } else {
+        format!("*{expression}")
     };
     let string = || format!("{value}.as_str()");
     match &check.check {
