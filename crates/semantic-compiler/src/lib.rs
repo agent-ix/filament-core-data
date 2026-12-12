@@ -7,6 +7,7 @@ pub mod inspect;
 pub mod package_document;
 pub mod package_files;
 pub mod package_version;
+pub mod sysml;
 
 pub use agent_ix_semantic_ir::{ImportedExports, Suppression};
 
