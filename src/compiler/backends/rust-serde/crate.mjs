@@ -27,6 +27,7 @@ import {
 	renderingView,
 	typeIndex,
 } from "../../constructs.mjs";
+import { isRelativeWirePath } from "../../relative-wire-path.mjs";
 import {
 	applyDiagnosticLimit,
 	diagnostic,
@@ -300,11 +301,11 @@ export function emitCrate(request, options = {}) {
 	const limits = request.limits;
 	const diagnostics = [...enforceLimits(ir, limits)];
 
-	const outputRoot = String(request.outputRoot ?? "");
-	if (!isTraversalFree(outputRoot)) {
+	const outputRoot = request.outputRoot;
+	if (!isRelativeWirePath(outputRoot)) {
 		diagnostics.push(
 			diagnostic(RUST_BACKEND_CODES.UNSAFE_OUTPUT_ROOT, {
-				message: `the request's outputRoot ${fragment(outputRoot)} is not traversal-free under the intended-language predicate`,
+				message: `the request's outputRoot ${fragment(String(outputRoot ?? ""))} violates the published relative path rule`,
 			}),
 		);
 	}
@@ -356,16 +357,6 @@ export function emitCrate(request, options = {}) {
 	const map = new Map();
 	for (const [path, text] of ordered) map.set(path, text);
 	return finish(map, diagnostics, request, "success", identitiesByPath, model);
-}
-
-/** The intended-language predicate of FR-057, applied to the output root. */
-export function isTraversalFree(value) {
-	if (value.length === 0) return false;
-	if (value.includes("\0") || /[\n\r\u2028\u2029]/.test(value)) return false;
-	if (value.includes("\\")) return false;
-	if (value.startsWith("/")) return false;
-	if (/^[A-Za-z]:/.test(value)) return false;
-	return !value.split("/").includes("..");
 }
 
 function finish(
@@ -497,12 +488,9 @@ function renderReadme(model) {
 		"`required: false` extension is preserved whatever its identity — see",
 		"`decide_extension`.",
 		"",
-		"The `sourceLocus.path` pattern's published language and its intended",
-		"language differ, because each of the pattern's guards is a lookahead over",
-		"`.` and `.` stops at the first line terminator. `SourceLocusPath::try_new`",
-		"decides the published language and `SourceLocusPath::is_traversal_free` the",
-		"intended one; the two are separately named rather than one standing for the",
-		"other. The divergence is GAP-002 and issue #56.",
+		"`SourceLocusPath::try_new` enforces the published relative path language.",
+		"Every constructed path is traversal-free and contains no line terminators",
+		"(issue #56). The published pattern still requires lookahead (GAP-002).",
 		"",
 		"## Licence",
 		"",

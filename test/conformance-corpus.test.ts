@@ -624,6 +624,42 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		).toBe("conditional");
 	});
 
+	/** Trace: FR-057-AC-7. */
+	it("TC-683 the oracle omits a source locus that fails the published path rule", () => {
+		const fallback = {
+			sourceIdentity: "ix://probe/source",
+			path: "valid.tsp",
+			startLine: 1,
+			startColumn: 1,
+		};
+		for (const terminator of ["\n", "\r", "\u2028", "\u2029"]) {
+			const bundle = {
+				ir: {
+					origin: { source: fallback },
+					types: [
+						{
+							origin: {
+								source: { ...fallback, path: `bad${terminator}/source.tsp` },
+							},
+						},
+					],
+				},
+			};
+			const pointer = "/ir/types/0/origin/source/path";
+			const result = oracle.verdict(bundle, [
+				{ pointer, message: "invalid path" },
+			]) as {
+				diagnostics: { pointer: string; diagnostic: Json }[];
+			};
+			expect(result.diagnostics).toEqual([
+				expect.objectContaining({
+					pointer,
+					diagnostic: expect.objectContaining({ locus: fallback }),
+				}),
+			]);
+		}
+	});
+
 	it("TC-297 every diagnostic the oracle emits validates against the published definition", () => {
 		const DIAGNOSTIC =
 			"https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/diagnostic";

@@ -32,6 +32,7 @@ import {
 	hasBlocking,
 	sortDiagnostics,
 } from "../diagnostics.mjs";
+import { isRelativeWirePath } from "../relative-wire-path.mjs";
 import {
 	errorMessage,
 	errorPointer,
@@ -238,17 +239,14 @@ export function assertBackendContract(backend, generation, outputRoot) {
 }
 
 /**
- * A generated path is relative to `outputRoot`, so it may not be absolute,
- * drive-lettered, backslashed, or reach a parent. The check is textual because
- * the seam never touches a file system: there is nothing to resolve against.
+ * An emitted file has a published relative path with a name in every segment.
+ * Implements: FR-057-AC-7, FR-063-AC-9.
  */
 function isWithinRoot(path) {
-	if (typeof path !== "string" || path.length === 0) return false;
-	if (path.startsWith("/") || /^[A-Za-z]:/.test(path)) return false;
-	if (path.includes("\\")) return false;
-	return !path
-		.split("/")
-		.some((segment) => segment === ".." || segment === "" || segment === ".");
+	return (
+		isRelativeWirePath(path) &&
+		!path.split("/").some((segment) => segment === "" || segment === ".")
+	);
 }
 
 function mediaTypeFor(path) {

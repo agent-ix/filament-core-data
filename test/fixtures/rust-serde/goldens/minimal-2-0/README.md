@@ -31,12 +31,9 @@ required extension naming any capability is rejected, and that a
 `required: false` extension is preserved whatever its identity — see
 `decide_extension`.
 
-The `sourceLocus.path` pattern's published language and its intended
-language differ, because each of the pattern's guards is a lookahead over
-`.` and `.` stops at the first line terminator. `SourceLocusPath::try_new`
-decides the published language and `SourceLocusPath::is_traversal_free` the
-intended one; the two are separately named rather than one standing for the
-other. The divergence is GAP-002 and issue #56.
+`SourceLocusPath::try_new` enforces the published relative path language.
+Every constructed path is traversal-free and contains no line terminators
+(issue #56). The published pattern still requires lookahead (GAP-002).
 
 ## Licence
 

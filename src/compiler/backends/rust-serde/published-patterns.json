@@ -11,7 +11,7 @@
 			"constraint": "ix://agent-ix/filament-core-data/schema/common/semanticIdentity"
 		},
 		"sourceLocusPath": {
-			"regex": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$",
+			"regex": "^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$",
 			"source": {
 				"file": "schema/semantic/v1/common.schema.json",
 				"pointer": "/$defs/sourceLocus/properties/path/pattern"

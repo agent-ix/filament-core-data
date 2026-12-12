@@ -10,6 +10,7 @@
 import { DIAGNOSTIC_CODES, diagnostic, fragment } from "../diagnostics.mjs";
 import { repositoryHost } from "../host.mjs";
 import { REPO_ROOT } from "../packages/graph.mjs";
+import { isRelativeWirePath } from "../relative-wire-path.mjs";
 import {
 	errorMessage,
 	errorPointer,
@@ -39,9 +40,8 @@ export function validateIrDocument(document, options = {}) {
 }
 
 /**
- * Walks an instance pointer up to the nearest node carrying an `origin.source`,
- * so a schema failure lands on the declaration that produced it rather than on
- * the document.
+ * Walks an instance pointer up to the nearest `origin.source` with a valid path.
+ * Implements: FR-049-AC-13, FR-057-AC-7.
  */
 export function originLocusFor(document, pointer) {
 	const segments = pointer.split("/").filter(Boolean);
@@ -58,7 +58,7 @@ export function originLocusFor(document, pointer) {
 		if (
 			candidate &&
 			typeof candidate === "object" &&
-			candidate.origin?.source
+			isRelativeWirePath(candidate.origin?.source?.path)
 		) {
 			return candidate.origin.source;
 		}

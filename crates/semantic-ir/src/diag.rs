@@ -163,9 +163,8 @@ pub fn is_semantic_identity(text: &str) -> bool {
 ///
 /// The published `path` pattern carries four ECMAScript lookaheads, which
 /// `conformance/contract-gaps.json` GAP-002 records as impossible to compile
-/// under RE2. This reader therefore decides the path structurally — not
-/// absolute, no drive letter, no backslash, no `..` segment, no NUL — which is
-/// exactly what the four lookaheads assert.
+/// under RE2. This reader therefore checks the published path structurally.
+/// Implements: FR-057-AC-7.
 pub fn is_source_locus(value: &Json) -> bool {
     let members = match value.as_object() {
         Some(members) => members,
@@ -184,7 +183,7 @@ pub fn is_source_locus(value: &Json) -> bool {
         _ => return false,
     }
     match value.get("path").and_then(Json::as_str) {
-        Some(path) if is_relative_path(path) => {}
+        Some(path) if is_relative_wire_path(path) => {}
         _ => return false,
     }
     for name in ["startLine", "startColumn"] {
@@ -204,8 +203,10 @@ pub fn is_source_locus(value: &Json) -> bool {
     true
 }
 
-fn is_relative_path(path: &str) -> bool {
-    if path.is_empty() || path.contains('\u{0}') || path.contains('\\') {
+/// Checks a relative path in the published schemas.
+/// Implements: FR-057-AC-7.
+pub(crate) fn is_relative_wire_path(path: &str) -> bool {
+    if path.is_empty() || path.contains(['\0', '\\', '\n', '\r', '\u{2028}', '\u{2029}']) {
         return false;
     }
     if path.starts_with('/') {

@@ -21,10 +21,8 @@
  *   extended pool that includes an astral character.
  *
  * One disagreement fails the harness, naming the input. The probe alphabet
- * carries all four ECMAScript line terminators on purpose: the pattern's guards
- * are lookaheads over `.`, which stops at the first terminator, so an alphabet
- * carrying only U+000A would admit a validator that treats U+000A as the only
- * terminator and still agree on every probed string.
+ * carries all four ECMAScript line terminators so the harness can distinguish
+ * the published rule from a validator that only rejects U+000A.
  *
  * The subjects reach Rust as UTF-16 code units in hexadecimal, one subject per
  * line, because that is the basis both sides decide in and because a lone
@@ -210,14 +208,15 @@ fn main() {
             .map(|unit| u16::from_str_radix(unit, 16).expect("a hexadecimal code unit"))
             .collect();
         let subject = String::from_utf16(&units).expect("the harness sends well-formed subjects");
-        let published = SourceLocusPath::try_new(subject.clone()).is_ok();
-        let intended = SourceLocusPath::try_new(subject)
-            .map(|path| path.is_traversal_free())
-            .unwrap_or(false);
-        out.write_all(if published { b"1" } else { b"0" })
-            .expect("stdout accepts a byte");
-        out.write_all(if intended { b"1\\n" } else { b"0\\n" })
-            .expect("stdout accepts a byte");
+        let accepted = match SourceLocusPath::try_new(subject) {
+            Ok(path) => {
+                assert!(path.is_traversal_free());
+                true
+            }
+            Err(_) => false,
+        };
+        out.write_all(if accepted { b"1\\n" } else { b"0\\n" })
+            .expect("stdout accepts a verdict");
     }
 }
 `;
@@ -235,12 +234,12 @@ fn main() {
 export const PERTURBATIONS = Object.freeze({
 	"line-terminator": {
 		reason: "treats U+000A as the only line terminator",
-		find: ".position(|unit| LINE_TERMINATORS.contains(unit))",
-		replace: ".position(|unit| *unit == 0x000a)",
+		find: "if value.contains(['\\n', '\\r', '\\u{2028}', '\\u{2029}']) {",
+		replace: "if value.contains('\\n') {",
 	},
 	"drive-letter": {
 		reason: "drops the drive-letter rule",
-		find: "if units.len() >= 2 && is_ascii_letter(units[0]) && units[1] == b':' as u16 {",
+		find: "let bytes = value.as_bytes();\n        if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {",
 		replace: "if false {",
 	},
 });
@@ -321,6 +320,8 @@ agent-ix-conformance = { path = "../contract" }
 	return join(SCRATCH, "build", "release", "locus-path-harness");
 }
 
+class ValidatorDisagreement extends Error {}
+
 /** Runs the whole harness. Returns a report; throws on a disagreement. */
 export function run(perturbation) {
 	const binary = buildRunner(perturbation);
@@ -350,24 +351,21 @@ export function run(perturbation) {
 
 	let disagreements = 0;
 	let firstDisagreement;
-	let traversalDivergences = 0;
 	for (let index = 0; index < subjects.length; index += 1) {
 		const subject = subjects[index];
-		const published = answers[index][0] === "1";
-		const intended = answers[index][1] === "1";
+		const accepted = answers[index] === "1";
 		const expected = engine.test(subject);
-		if (published !== expected) {
+		if (accepted !== expected) {
 			disagreements += 1;
 			if (firstDisagreement === undefined) {
-				firstDisagreement = { subject: encode(subject), published, expected };
+				firstDisagreement = { subject: encode(subject), accepted, expected };
 			}
 		}
-		if (published && !intended) traversalDivergences += 1;
 	}
 
 	if (disagreements > 0) {
-		throw new Error(
-			`the generated validator and the ECMA-262 engine disagree on ${disagreements} subjects; the first is the UTF-16 sequence [${firstDisagreement.subject}], which the validator ${firstDisagreement.published ? "accepts" : "rejects"} and the engine ${firstDisagreement.expected ? "accepts" : "rejects"}`,
+		throw new ValidatorDisagreement(
+			`the generated validator and the ECMA-262 engine disagree on ${disagreements} subjects; the first is the UTF-16 sequence [${firstDisagreement.subject}], which the validator ${firstDisagreement.accepted ? "accepts" : "rejects"} and the engine ${firstDisagreement.expected ? "accepts" : "rejects"}`,
 		);
 	}
 
@@ -378,7 +376,6 @@ export function run(perturbation) {
 		corpus: corpusLocusPaths().length,
 		seeded: RANDOM_SUBJECTS,
 		disagreements,
-		traversalDivergences,
 	};
 }
 
@@ -401,6 +398,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 			);
 			process.exitCode = 1;
 		} catch (error) {
+			if (!(error instanceof ValidatorDisagreement)) throw error;
 			process.stdout.write(
 				`perturbation \`${perturbation}\` was caught: ${error.message}\n`,
 			);

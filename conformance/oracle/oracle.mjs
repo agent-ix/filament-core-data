@@ -9,6 +9,7 @@
  */
 
 import { canonical, compareCodeUnits, isObject, pointer } from "./json.mjs";
+import { validatePublished } from "./schema-layer.mjs";
 
 /** Maximum reference-expansion depth (FR-036). Cycles are caught before this. */
 export const DEPTH_LIMIT = 256;
@@ -109,16 +110,16 @@ function compareDiagnostics(left, right) {
  * A locus is usable only when it carries what `common.schema.json#/$defs/sourceLocus`
  * requires and its path stays inside the source root. An unusable locus is not
  * attached: a diagnostic that carried one would not itself validate.
+ * Implements: FR-057-AC-7.
  */
 function usableLocus(value) {
 	return (
 		isObject(value) &&
 		typeof value.sourceIdentity === "string" &&
-		typeof value.path === "string" &&
-		value.path.length > 0 &&
-		!value.path.startsWith("/") &&
-		!/(^|\/)\.\.(\/|$)/.test(value.path) &&
-		!value.path.includes("\\") &&
+		validatePublished(
+			"common.schema.json#/$defs/sourceLocus/properties/path",
+			value.path,
+		).length === 0 &&
 		Number.isInteger(value.startLine) &&
 		value.startLine >= 1 &&
 		Number.isInteger(value.startColumn) &&

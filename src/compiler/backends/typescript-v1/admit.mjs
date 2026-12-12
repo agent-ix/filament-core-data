@@ -22,10 +22,8 @@
  * its registered codes and records neither a severity nor a locus derivation, while
  * `conformance/corpus.mjs` keys its diagnostic comparison on
  * `[pointer, code, severity, locus]`. That gap is filed as
- * `agent-ix/filament-core-data#61`. The published `sourceLocus` shape is used
- * as it stands; `agent-ix/filament-core-data#56` records that its traversal and
- * absolute-path guards do not apply past a line terminator, and is cited here
- * rather than worked around.
+ * `agent-ix/filament-core-data#61`. The published `sourceLocus` path rule also
+ * governs which diagnostic locations are usable.
  *
  * No module under this directory may touch the Node filesystem module, so the
  * published schemas arrive through an injected `readSchema` rather than being
@@ -36,6 +34,7 @@
 
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { isRelativeWirePath } from "../../relative-wire-path.mjs";
 import { canonicalize } from "./canonical.mjs";
 import { REFERENCE_POLICY } from "./loss.mjs";
 
@@ -315,15 +314,17 @@ function compareCodeUnits(left, right) {
 
 /* ------------------------------------------------------------------ diagnostic */
 
-/** Whether a value is usable as a `common.schema.json#/$defs/sourceLocus`. */
+/**
+ * Whether a value is usable as a `common.schema.json#/$defs/sourceLocus`.
+ * Implements: FR-057-AC-7.
+ */
 function usableLocus(value) {
 	return (
 		value !== null &&
 		typeof value === "object" &&
 		!Array.isArray(value) &&
 		typeof value.sourceIdentity === "string" &&
-		typeof value.path === "string" &&
-		value.path.length > 0 &&
+		isRelativeWirePath(value.path) &&
 		Number.isInteger(value.startLine) &&
 		value.startLine >= 1 &&
 		Number.isInteger(value.startColumn) &&

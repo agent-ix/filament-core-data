@@ -5,9 +5,9 @@
 			"id": "GAP-002",
 			"title": "The `sourceLocus` path pattern cannot compile under RE2",
 			"artifacts": ["schema/semantic/v1/common.schema.json"],
-			"finding": "`common.schema.json#/$defs/sourceLocus` constrains `path` with `^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$`, four ECMAScript lookaheads.",
+			"finding": "`common.schema.json#/$defs/sourceLocus` constrains `path` with `^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$`, four ECMAScript lookaheads.",
 			"consequence": "RE2 — the engine behind the Rust `regex` crate and Go's `regexp` — has no lookahead, so the Rust backend of issue #21 cannot compile the published schema as written and must hand-write the check, which is a second place for the rule to drift.",
-			"corpusDisposition": "The oracle validates the locus structurally rather than by the pattern when it decides whether a locus is usable, and records the divergence here.",
+			"corpusDisposition": "The oracle checks the published path pattern when deciding whether a locus is usable. Rust readers check the path rules structurally and the generated Rust validator is compared with the published pattern.",
 			"owningIssue": "agent-ix/filament-core-data#21",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
@@ -117,7 +117,7 @@
 				"src/compiler/backends/typescript-v1/admit.mjs",
 				"conformance/oracle/oracle.mjs"
 			],
-			"finding": "The published rule uses a valid addressed origin, then the nearest valid ancestor origin, and finally a valid enclosing clause span. The Rust reader checks only origins. The TypeScript backend reader and oracle can choose a clause span before an ancestor origin. The oracle's locus check also accepts some candidates the published schema refuses, including a drive-letter path.",
+			"finding": "The published rule uses a valid addressed origin, then the nearest valid ancestor origin, and finally a valid enclosing clause span. The Rust reader checks only origins. The TypeScript backend reader and oracle can choose a clause span before an ancestor origin. The Python-backend adapter can attach a locus whose path the published schema refuses, including paths with drive prefixes or line terminators.",
 			"consequence": "The same code at the same document location can carry a different source locus in different readers, so the differential comparison can disagree.",
 			"corpusDisposition": "PLAT-226 publishes the severity register and the locus rule without editing corpus expectations. Reader alignment and differential cases are tracked in PLAT-2175.",
 			"owningIssue": "agent-ix/filament-core-data#376",

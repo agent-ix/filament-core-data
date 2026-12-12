@@ -148,6 +148,49 @@ mod tests {
     use super::*;
     use crate::json::parse;
 
+    /// Trace: FR-057-AC-7.
+    #[test]
+    fn tc_683_line_terminators_refuse_source_paths_and_omit_invalid_loci() {
+        let fixture = include_str!("../../../conformance/bases/minimal-2-0.json");
+        let original = "\"model/scalars.tsp\"";
+        assert!(fixture.contains(original));
+        for path in [
+            "a//b",
+            "a/./b",
+            "a b",
+            "a\tb",
+            "日本語/é",
+            ".hidden",
+            "..x",
+            "x..",
+        ] {
+            let encoded = to_canonical_string(&Json::Str(path.to_owned()));
+            let bundle = parse(&fixture.replacen(original, &encoded, 1)).expect("valid JSON");
+            assert!(decide(&bundle).diagnostics.is_empty(), "{path:?}");
+        }
+
+        for terminator in ['\n', '\r', '\u{2028}', '\u{2029}'] {
+            for path in [
+                terminator.to_string(),
+                format!("a{terminator}b"),
+                format!("a{terminator}"),
+                format!("a{terminator}/../b"),
+                format!("a{terminator}\\b"),
+            ] {
+                let encoded = to_canonical_string(&Json::Str(path.clone()));
+                let bundle = parse(&fixture.replacen(original, &encoded, 1)).expect("valid JSON");
+                let diagnostics = decide(&bundle).diagnostics;
+                assert_eq!(diagnostics.len(), 1, "{path:?}");
+                assert_eq!(diagnostics[0].code, schema::SCHEMA_VIOLATION, "{path:?}");
+                assert_eq!(
+                    diagnostics[0].pointer, "/ir/types/0/origin/source/path",
+                    "{path:?}"
+                );
+                assert!(diagnostics[0].locus.is_none(), "{path:?}");
+            }
+        }
+    }
+
     /// The Rust reader sees the same exact-numeric overflow case exercised by
     /// the Node, Python, and oracle differential test. Keeping the
     /// case here prevents that parity claim from depending on a generated
