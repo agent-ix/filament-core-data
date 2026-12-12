@@ -215,7 +215,7 @@ construct's disposition is written down rather than decided at the keyboard.
 |---|---|---|
 | collection | `multiplicity`: a collection iff `upper` is absent or `upper > 1` | `Vec<T>` when a collection, `T` otherwise |
 | nullability | `nullable` | `Nullable<X>` around the result when true |
-| presence | `presence`, equivalently `multiplicity.lower >= 1` | `Option<Y>` around the result when `optional` |
+| presence | `presence` | `Option<Y>` around the result when `optional` |
 
 - The eight combinations of the three axes SHALL produce exactly these eight
   Rust member types and these serde attributes, and no two of the eight SHALL
