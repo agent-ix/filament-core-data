@@ -191,6 +191,7 @@ fn native_registry_matches_published_target_vocabulary() {
             matches!(
                 target,
                 Target::JsonSchema
+                    | Target::Rust
                     | Target::SysmlTextual
                     | Target::PythonPydantic
                     | Target::PythonDataclass
@@ -321,7 +322,7 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
         ),
         (
             &valid,
-            Target::Rust,
+            Target::TypeScript,
             State::Unavailable,
             "",
             "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED",
@@ -380,4 +381,136 @@ fn native_target_uses_package_identity_when_no_types_are_rendered() {
     let manifest = parse(&generation.manifest_json().expect("manifest JSON")).expect("manifest");
     let as_json = serde_json::from_str(&to_document_string(&manifest)).expect("manifest value");
     assert!(manifest_validator().is_valid(&as_json));
+}
+
+#[trace(
+    "FR-056-AC-6",
+    "FR-056-AC-14",
+    "FR-063-AC-23",
+    "FR-071-AC-5",
+    "FR-057-AC-10"
+)]
+#[test]
+fn native_rust_cli_writes_manifest_and_preserves_output_on_backend_refusal() {
+    use std::{collections::BTreeMap, fs, path::Path, process::Command};
+
+    fn contents(root: &Path, at: &Path, output: &mut BTreeMap<String, Vec<u8>>) {
+        for entry in fs::read_dir(at).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                contents(root, &path, output);
+            } else {
+                output.insert(
+                    path.strip_prefix(root)
+                        .unwrap()
+                        .to_str()
+                        .unwrap()
+                        .to_owned(),
+                    fs::read(path).unwrap(),
+                );
+            }
+        }
+    }
+
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let output = scratch.path().join("crate");
+    let manifest = scratch.path().join("manifest.json");
+    let mut bundle: serde_json::Value =
+        serde_json::from_str(include_str!("../../../conformance/bases/minimal-2-0.json")).unwrap();
+    let invoke = |path: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .env_clear()
+            .current_dir(scratch.path())
+            .args(["generate", "--target", "rust", "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(path)
+            .arg("--manifest")
+            .arg(&manifest)
+            .output()
+            .unwrap()
+    };
+    let write_input = |bundle: &serde_json::Value| {
+        fs::write(&input, serde_json::to_vec(&bundle["ir"]).unwrap()).unwrap();
+    };
+    write_input(&bundle);
+    let generated = invoke(&output);
+    assert_eq!(generated.status.code(), Some(0), "{generated:?}");
+    let encoded = fs::read(&manifest).unwrap();
+    let manifest_value: serde_json::Value = serde_json::from_slice(&encoded).unwrap();
+    assert_eq!(manifest_value["state"], "success");
+    assert_eq!(
+        manifest_value["backend"],
+        "ix://agent-ix/filament-core-data/rust-backend"
+    );
+    assert!(manifest_validator().is_valid(&manifest_value));
+
+    let mut emitted = BTreeMap::new();
+    contents(&output, &output, &mut emitted);
+    let files = manifest_value["files"].as_array().unwrap();
+    let paths: Vec<_> = files
+        .iter()
+        .map(|file| file["path"].as_str().unwrap())
+        .collect();
+    assert!(emitted.keys().map(String::as_str).eq(paths));
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../test/fixtures/rust-serde/goldens/minimal-2-0");
+    for entry in files {
+        let path = entry["path"].as_str().unwrap();
+        assert_eq!(
+            emitted[path],
+            fs::read(golden.join(path)).unwrap(),
+            "{path}"
+        );
+        match path {
+            "Cargo.toml" => assert_eq!(entry["mediaType"], "application/toml"),
+            "README.md" => assert_eq!(entry["mediaType"], "text/markdown"),
+            "LICENSE" => assert_eq!(entry["mediaType"], "text/plain"),
+            _ => assert_eq!(entry["mediaType"], "text/x-rust"),
+        }
+        let identity = match path {
+            "src/types/leaf.rs" => "ix://agent-ix/conformance/Leaf",
+            "src/types/text.rs" => "ix://agent-ix/conformance/Text",
+            _ => "ix://agent-ix/conformance",
+        };
+        assert_eq!(entry["semanticIdentities"], serde_json::json!([identity]));
+    }
+
+    let types = bundle["ir"]["types"].as_array_mut().unwrap();
+    let text = types
+        .iter_mut()
+        .find(|node| node["displayName"] == "Text")
+        .unwrap();
+    let origin = text["origin"].clone();
+    text["constraints"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "identity": "ix://agent-ix/conformance/constraint/unsupported-format",
+            "keyword": "format",
+            "appliesTo": "ix://agent-ix/conformance/Text",
+            "operands": {"name": "agent-ix:plain-text"},
+            "diagnosticCode": "agent-ix.conformance.UNKNOWN_FORMAT",
+            "origin": origin,
+        }));
+    write_input(&bundle);
+    let absent = scratch.path().join("absent");
+    for path in [&output, &absent] {
+        let refused = invoke(path);
+        assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+        let refused_manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&manifest).unwrap()).unwrap();
+        assert!(manifest_validator().is_valid(&refused_manifest));
+        assert_eq!(refused_manifest["state"], "unsupported");
+        assert_eq!(
+            refused_manifest["diagnostics"][0]["code"],
+            "agent-ix.rust-backend.UNKNOWN_FORMAT"
+        );
+        assert_eq!(refused_manifest["files"], serde_json::json!([]));
+    }
+    assert!(!absent.exists());
+    let mut unchanged = BTreeMap::new();
+    contents(&output, &output, &mut unchanged);
+    assert_eq!(emitted, unchanged);
 }

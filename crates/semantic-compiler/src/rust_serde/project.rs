@@ -10,6 +10,7 @@ use super::support;
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::Shape;
+use ix_trace_rs::implements;
 use std::collections::{BTreeMap, BTreeSet};
 
 const OWNER: &str = "ix://agent-ix/filament-core-data/rust-backend";
@@ -387,6 +388,30 @@ fn check_namespace(
     }
 }
 
+#[implements("FR-055-AC-18")]
+fn check_state_names<'a>(types: &Types<'a>, entries: &[Entry<'a>], diagnostics: &mut Vec<Located>) {
+    let mut names = BTreeMap::new();
+    for entry in entries.iter().filter(|entry| entry.support.is_none()) {
+        names.insert(entry.name.clone(), entry.identity);
+    }
+    for entry in entries {
+        let Some(name) = constructs::state_type_name(types, entry) else {
+            continue;
+        };
+        if let Some(previous) = names.insert(name.clone(), entry.identity) {
+            diagnostics.push(rust_error!(
+                "NAME_COLLISION",
+                entry.node,
+                entry.pointer(),
+                format!(
+                    "the generated name {name} is claimed by {previous} and {}",
+                    entry.identity
+                )
+            ));
+        }
+    }
+}
+
 fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Located> {
     let union = entry.rendering == "union";
     let policy = text(entry.node, "unknownPolicy");
@@ -473,6 +498,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     }
     check_namespace(&entries, |entry| &entry.name, &mut diagnostics);
     check_namespace(&entries, |entry| &entry.module, &mut diagnostics);
+    check_state_names(&types, &entries, &mut diagnostics);
     let package = get(ir, "package");
     let package_name = text(package, "identity");
     let package_id = format!("ix://{package_name}");

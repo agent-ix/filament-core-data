@@ -1,7 +1,8 @@
 //! Schema-checked native generation. The seam returns text and a manifest.
 
 use crate::{
-    array, embedded_schema, json_schema, read_ir_with_limits, sysml, ImportedExports, IrLimits,
+    array, embedded_schema, json_schema, read_ir_with_limits, rust_serde, sysml, ImportedExports,
+    IrLimits,
 };
 use agent_ix_semantic_ir::{
     diag::{child, index, Located, Severity},
@@ -62,7 +63,11 @@ impl Target {
     pub const fn is_implemented(self) -> bool {
         matches!(
             self,
-            Self::JsonSchema | Self::SysmlTextual | Self::PythonPydantic | Self::PythonDataclass
+            Self::JsonSchema
+                | Self::Rust
+                | Self::SysmlTextual
+                | Self::PythonPydantic
+                | Self::PythonDataclass
         )
     }
 
@@ -78,6 +83,7 @@ impl Target {
     fn backend(self) -> String {
         match self {
             Self::JsonSchema => json_schema::IDENTITY.to_owned(),
+            Self::Rust => rust_serde::IDENTITY.to_owned(),
             Self::SysmlTextual => sysml::IDENTITY.to_owned(),
             Self::PythonPydantic | Self::PythonDataclass => python::IDENTITY.to_owned(),
             _ => format!(
@@ -356,6 +362,14 @@ pub fn generate_with_producer(
             format,
         );
     }
+    if target == Target::Rust {
+        return Ok(generate_rust(
+            request,
+            admitted.document(),
+            findings,
+            format,
+        ));
+    }
     if target == Target::JsonSchema {
         let projected = json_schema::project(admitted.document());
         findings.extend(projected.diagnostics);
@@ -403,6 +417,73 @@ pub fn generate_with_producer(
     };
     findings.extend(rendered.diagnostics);
     Ok(result(target, State::Success, vec![file], findings))
+}
+
+#[implements("FR-056-AC-5", "FR-056-AC-14")]
+fn generate_rust(
+    request: &Json,
+    document: &Json,
+    mut findings: Vec<Located>,
+    mut format: impl FnMut(&str, &str) -> String,
+) -> Generation {
+    let omissions: Vec<_> = request
+        .get("profile")
+        .and_then(|profile| profile.get("allowedOmissions"))
+        .and_then(Json::as_array)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    let projected = rust_serde::project::project(document, &omissions);
+    findings.extend(projected.diagnostics);
+    let state = if findings.iter().any(|finding| finding.blocking) {
+        State::Unsupported
+    } else {
+        State::Success
+    };
+    let files = if state == State::Success {
+        projected
+            .files
+            .into_iter()
+            .map(|file| {
+                let media_type = match file.path.rsplit_once('.').map(|(_, ext)| ext) {
+                    Some("rs") => "text/x-rust",
+                    Some("toml") => "application/toml",
+                    Some("md") => "text/markdown",
+                    _ => "text/plain",
+                };
+                let text = format(&file.text, &file.path);
+                File {
+                    path: file.path,
+                    media_type,
+                    semantic_identities: vec![file.identity],
+                    text,
+                }
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut generated = result(Target::Rust, state, files, findings);
+    let maximum = request
+        .get("limits")
+        .and_then(|limits| limits.get("maxDiagnostics"))
+        .and_then(Json::as_i64)
+        .and_then(|maximum| usize::try_from(maximum).ok());
+    if let Some(maximum) = maximum.filter(|maximum| generated.diagnostics.len() > *maximum) {
+        let omitted = generated.diagnostics.len() - maximum;
+        generated.diagnostics.truncate(maximum);
+        generated.diagnostics.push(Located {
+            pointer: String::new(),
+            code: "agent-ix.rust-backend.DIAGNOSTIC_LIMIT_REACHED",
+            severity: Severity::Warning,
+            message: format!("diagnostic limit {maximum} reached; {omitted} further diagnostics were not reported"),
+            owner: rust_serde::IDENTITY.to_owned(),
+            blocking: false,
+            locus: None,
+        });
+    }
+    generated
 }
 
 fn request_findings(instance: &serde_json::Value) -> Result<Vec<Located>, String> {

@@ -112,6 +112,10 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
     let backend = if arguments.target == Target::SysmlTextual {
         json!({"identity":sysml::IDENTITY, "version":sysml::VERSION, "supportedIrVersions":["2.0.0"],
             "supportedFeatures":["record", "enum", "alias", "scalar"], "options":{}})
+    } else if arguments.target == Target::Rust {
+        json!({"identity":agent_ix_semantic_compiler::rust_serde::IDENTITY, "version":"0.1.0",
+            "supportedIrVersions":["2.0.0"],
+            "supportedFeatures":["kind:scalar", "kind:record", "kind:enum", "kind:union", "kind:alias", "kind:sequence", "kind:map", "kind:reference"], "options":{}})
     } else if arguments.target == Target::JsonSchema || arguments.target.python_profile().is_some()
     {
         let identity = if arguments.target == Target::JsonSchema {

@@ -39,6 +39,10 @@ fn admitted<'a>(types: &Types<'a>, node: &'a Json, member: Member) -> bool {
         .is_some_and(|declaration| declaration.presence(member) != Presence::Forbidden)
 }
 
+pub(super) fn state_type_name<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Option<String> {
+    admitted(types, entry.node, Member::States).then(|| format!("{}State", entry.name))
+}
+
 fn field_name<'a>(types: &Types<'a>, node: &'a Json, identity: &'a str) -> &'a str {
     std::iter::once(node)
         .chain(types.ancestors(node))
@@ -312,14 +316,14 @@ pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
 
 pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Result<Vec<String>, Located> {
     let node = entry.node;
-    if !admitted(types, node, Member::States) {
+    let Some(name) = state_type_name(types, entry) else {
         return Ok(Vec::new());
-    }
-    let name = &entry.name;
+    };
+    let record = &entry.name;
     let mut lines = vec![
-        format!("/// The states of \x60{name}\x60, in the order the contract declares them."),
+        format!("/// The states of \x60{record}\x60, in the order the contract declares them."),
         "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]".to_owned(),
-        format!("pub enum {name}State {{"),
+        format!("pub enum {name} {{"),
     ];
     for (index, state) in list(node, "states").iter().enumerate() {
         let wire = text(state, "name");
@@ -575,5 +579,35 @@ mod test {
                 assert!(file(module).contains(item), "{module} is missing {item}");
             }
         }
+    }
+
+    #[trace("FR-055-AC-18")]
+    #[test]
+    fn generated_state_type_name_collides_with_an_authored_type_in_the_same_scope() {
+        let mut fixture: serde_json::Value = serde_json::from_slice(CONSTRUCTS).unwrap();
+        let types = fixture["types"].as_array_mut().unwrap();
+        let mut collision = types
+            .iter()
+            .find(|node| node["displayName"] == "String")
+            .unwrap()
+            .clone();
+        collision["identity"] = "ix://agent-ix/orders/StateNameCollision".into();
+        collision["displayName"] = "OrderLifecycleState".into();
+        collision["constraints"] = serde_json::json!([]);
+        types.push(collision);
+        let bytes = serde_json::to_vec(&fixture).unwrap();
+        let ir = read_ir(&bytes, ImportedExports::Unknown).unwrap();
+        assert!(ir.diagnostics().is_empty(), "{:?}", ir.diagnostics());
+        let projection = project(ir.document(), &[]);
+        assert!(projection.files.is_empty());
+        let [finding] = projection.diagnostics.as_slice() else {
+            panic!("expected one collision: {:?}", projection.diagnostics);
+        };
+        assert_eq!(finding.code, "agent-ix.rust-backend.NAME_COLLISION");
+        assert!(finding.message.contains("OrderLifecycleState"));
+        assert!(finding.message.contains("ix://agent-ix/orders/SM-001"));
+        assert!(finding
+            .message
+            .contains("ix://agent-ix/orders/StateNameCollision"));
     }
 }

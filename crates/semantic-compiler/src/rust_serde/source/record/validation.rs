@@ -304,9 +304,8 @@ pub(super) fn normalize_decimal(field: &RecordField<'_>, index: usize, output: &
     let normalize = format!("normalize_decimal_{index}");
     output.push(format!("        let {normalize} = |value: String| {{"));
     output.push(format!(
-        "            crate::support::decimal_normalize(&value, {precision}usize, {scale}usize)"
+        "            crate::support::decimal_normalize(&value, {precision}usize, {scale}usize).ok_or_else(|| {{"
     ));
-    output.push("                .ok_or_else(|| {".to_owned());
     let args = [
         rust_string(field.text("identity")),
         rust_string("decimal"),
@@ -315,12 +314,12 @@ pub(super) fn normalize_decimal(field: &RecordField<'_>, index: usize, output: &
         "&value".to_owned(),
     ];
     output.extend(call(
-        "                    ",
+        "                ",
         "crate::support::ValidationError::with_input",
         &args,
         "",
     ));
-    output.push("                })".to_owned());
+    output.push("            })".to_owned());
     output.push("        };".to_owned());
 
     let normalizer = if field.nullable {

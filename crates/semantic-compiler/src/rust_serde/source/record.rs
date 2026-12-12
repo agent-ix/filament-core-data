@@ -146,7 +146,19 @@ fn field_attributes(output: &mut Vec<String>, field: &RecordField<'_>, wire_modu
             .cloned(),
     );
     if !attributes.is_empty() {
-        output.push(format!("    #[serde({})]", attributes.join(", ")));
+        let arguments = attributes.join(", ");
+        let line = format!("    #[serde({arguments})]");
+        if attributes.len() == 1 || (width(&arguments) <= 70 && width(&line) <= 100) {
+            output.push(line);
+        } else {
+            output.push("    #[serde(".to_owned());
+            let mut attributes = attributes.iter().peekable();
+            while let Some(attribute) = attributes.next() {
+                let comma = if attributes.peek().is_some() { "," } else { "" };
+                output.push(format!("        {attribute}{comma}"));
+            }
+            output.push("    )]".to_owned());
+        }
     }
 }
 
