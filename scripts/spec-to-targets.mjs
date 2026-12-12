@@ -19,12 +19,12 @@
  * `tsc --strict --noEmit` on the TypeScript package, a real Python import of
  * each Python package (not a syntax-only `py_compile`, so a pydantic/dataclass
  * decorator error surfaces here), and an Ajv 2020-12 compile of every emitted
- * JSON Schema. It is opt-in because it needs `cargo`, `poetry` and a Python
- * 3.13 interpreter on PATH, which the `business` bundle's own gate run has
- * never required; a caller that cannot satisfy that fails loudly rather than
- * silently skipping.
+ * JSON Schema. Both fixture runs in `make spec-to-targets` select this mode.
+ * It needs `cargo`, `poetry` and a Python 3.13 interpreter on PATH.
  */
+import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	cpSync,
 	mkdtempSync,
@@ -240,13 +240,26 @@ const countFiles = (dir) => {
 	return total;
 };
 
+const irBytes = readFileSync(irPath);
+const ir = JSON.parse(irBytes.toString("utf8"));
+const inputSha256 = createHash("sha256").update(irBytes).digest("hex");
 const failures = [];
 const rows = [];
+
+/** Implements: FR-131-AC-9. */
+function assertLiftBytes() {
+	assert.deepEqual(
+		readFileSync(irPath),
+		irBytes,
+		`lifted IR changed at ${irPath}`,
+	);
+}
 
 for (const target of TARGETS) {
 	const outRoot = resolve(stagingRoot, target);
 	let manifest;
 	try {
+		assertLiftBytes();
 		manifest = JSON.parse(
 			execFileSync(
 				process.execPath,
@@ -263,6 +276,7 @@ for (const target of TARGETS) {
 				{ encoding: "utf8" },
 			),
 		);
+		assertLiftBytes();
 	} catch (error) {
 		failures.push(
 			`${target}: generate failed: ${error.stderr || error.message}`,
@@ -298,15 +312,10 @@ for (const target of TARGETS) {
 	rows.push({ target, files });
 }
 
-const ir = JSON.parse(
-	execFileSync("cat", [irPath], {
-		encoding: "utf8",
-		maxBuffer: 64 * 1024 * 1024,
-	}),
-);
 console.log(
 	`lifted ${ir.types.length} type(s) from ${ir.package.identity} at contract ${ir.contractVersion}`,
 );
+console.log(`  shared lift SHA-256: ${inputSha256}`);
 for (const row of rows) {
 	console.log(
 		`  ${row.target.padEnd(20)} ${String(row.files).padStart(3)} file(s)`,

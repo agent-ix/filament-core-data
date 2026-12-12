@@ -1,5 +1,4 @@
-//! FR-099-AC-6: the `extraction-frontend-deny` and `-audit` Make targets,
-//! rehearsed as `Static` evidence.
+//! Evidence for the extraction frontend's Make entry points.
 //!
 //! Every test here is `#[ignore]`d: `make extraction-frontend-test` runs
 //! `cargo test`, so a test that ran `make extraction-frontend-test` from
@@ -14,8 +13,7 @@
 //! `CARGO_TARGET_DIR`, skipping only the tests blocked on open issues). They
 //! spawn `make -C <workspace>` and assert on its exit status and
 //! output; the gates they drive at a scratch copy are pointed there through
-//! the `EXTRACTION_FIXTURES`, `EXTRACTION_MANIFEST` and `EXTRACTION_LOCKFILE`
-//! Make variables, so nothing here writes into the tree.
+//! Make variables, so nothing here writes into the tracked tree.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -71,6 +69,44 @@ fn scratch_workspace(root: &Path) {
     let frontend = root.join("crates/extraction-frontend");
     fs::copy(crate_dir().join("deny.toml"), frontend.join("deny.toml")).expect("copy");
     fs::write(frontend.join("src/main.rs"), "fn main() {}").expect("write");
+}
+
+#[trace("TC-1586", "FR-131-AC-9")]
+#[test]
+#[ignore = "Integration evidence: make spec-to-targets needs the target toolchains"]
+fn tc_1586_both_bundles_compile_from_one_golden_lift_each() {
+    let staging = tempfile::tempdir().expect("create pipeline staging");
+    let output = make(
+        "spec-to-targets",
+        &[format!(
+            "SPEC_PIPELINE_STAGING={}",
+            staging.path().display()
+        )],
+    );
+    assert!(
+        output.status.success(),
+        "spec-to-targets:\n{}",
+        text(&output)
+    );
+
+    for bundle in ["business", "architecture"] {
+        let actual = staging.path().join(bundle);
+        let expected = crate_dir().join("fixtures").join(bundle).join("expected");
+        assert_eq!(
+            fs::read(actual.join("semantic-ir.json")).expect("read lifted IR"),
+            fs::read(expected.join("semantic-ir.json")).expect("read golden IR"),
+            "{bundle} changed its IR golden",
+        );
+        for entry in [
+            "typescript/index.ts",
+            "rust/Cargo.toml",
+            "json-schema/index.json",
+            "python-pydantic-v2/__init__.py",
+            "python-dataclass/__init__.py",
+        ] {
+            assert!(actual.join(entry).is_file(), "{bundle}: missing {entry}");
+        }
+    }
 }
 
 #[trace("TC-1349", "FR-099-AC-6")]

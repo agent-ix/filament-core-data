@@ -57,8 +57,8 @@ import {
 } from "./rust-format.mjs";
 import { renderProgram, SUPPORT_PRELUDE } from "./support-source.mjs";
 
-/** The exact `serde` version the generated crate pins. */
-export const SERDE_VERSION = "1.0.229";
+/** The generated crate's exact `serde` pin, available in the workspace's offline supply. */
+export const SERDE_VERSION = "1.0.228";
 
 /** The edition and MSRV a generated crate declares. */
 export const CRATE_EDITION = "2021";
@@ -2836,6 +2836,7 @@ function renderFieldChecks(type, field) {
 	return lines;
 }
 
+/** Implements: FR-144-AC-24. */
 function renderInlineFieldChecks(type, field) {
 	const prefix = `${type.constantName}_${field.ident.toUpperCase()}`;
 	const subject = {
@@ -2938,7 +2939,7 @@ function renderInlineFieldChecks(type, field) {
 		if (implicitIntegerRange === undefined) return [];
 		const indent = " ".repeat(extraIndent);
 		const rustInteger = rustIntegerTypeFor({ inner: field.elementType });
-		const owned = expression.startsWith("*") ? expression : `*${expression}`;
+		const owned = expression.startsWith("&") ? expression.slice(1) : expression;
 		const emit = (keyword, value, operator) => [
 			`${indent}if ${owned} ${operator} ${value}${rustInteger} {`,
 			...callLines(
