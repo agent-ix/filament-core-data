@@ -2,12 +2,15 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::{to_document_string, Json};
+use agent_ix_semantic_ir::vocabulary::Identity;
 use ix_trace_rs::implements;
 
 use super::identity_header::HEADER;
 use super::model::{text, Form, Model};
 use super::types::{literal, property};
 use crate::{array, NULL};
+
+mod constructs;
 
 type Table = BTreeMap<String, String>;
 
@@ -33,6 +36,12 @@ struct Tables {
 #[implements("FR-067-AC-1", "FR-067-AC-2", "FR-067-AC-3", "FR-067-AC-21")]
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut tables = Tables::default();
+    let field_names: BTreeMap<_, _> = model
+        .entries
+        .iter()
+        .flat_map(|entry| array(entry.authored, "fields"))
+        .map(|field| (text(field, "identity"), text(field, "name")))
+        .collect();
     for entry in &model.entries {
         let id = entry.name.as_str();
         let authored = entry.authored;
@@ -54,16 +63,14 @@ pub(super) fn render(model: &Model<'_>) -> String {
             .type_policy
             .insert(id.to_owned(), literal(text(authored, "unknownPolicy")));
         if let Form::Record { fields, .. } = &entry.form {
-            if authored.get("identityFields").is_some() {
+            if model
+                .declaration(authored)
+                .is_some_and(|declaration| declaration.identity == Identity::Identified)
+            {
                 let names = array(authored, "identityFields")
                     .iter()
                     .filter_map(Json::as_str)
-                    .filter_map(|identity| {
-                        fields
-                            .iter()
-                            .find(|field| text(field.authored, "identity") == identity)
-                            .map(|field| field.name)
-                    });
+                    .filter_map(|identity| field_names.get(identity).copied());
                 tables
                     .type_identity_fields
                     .insert(id.to_owned(), string_list(names));
@@ -249,6 +256,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
         )
         .expect("write into String");
     }
+    constructs::render(&mut output, model, &field_names);
     output
 }
 

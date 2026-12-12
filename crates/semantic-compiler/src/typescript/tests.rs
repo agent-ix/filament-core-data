@@ -171,6 +171,33 @@ fn native_identity_metadata_carries_the_fixture_contract_without_imports() {
         assert!(source.contains(detail), "{detail}");
     }
     assert!(source.lines().all(|line| !line.starts_with("import ")));
+    assert!(!source.contains("export const POPULATIONS"));
+    assert_compiles(&[("identity.ts", &source)]);
+}
+
+#[test]
+#[trace("FR-067-AC-19", "FR-067-AC-20")]
+fn native_construct_metadata_carries_members_operation_frames_and_population_kind() {
+    let read =
+        read_ir(CONSTRUCTS.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
+    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let source = identity::render(&model);
+    for detail in [
+        "Order: [\"id\"]",
+        "export const TYPE_SUPERTYPES =",
+        "export const TYPE_TRANSITIONS =",
+        "trigger: \"advance\"",
+        "export const OPERATION_CONTRACTS =",
+        "\"OrderLifecycle.advance\": {",
+        "language: \"filament\"",
+        "text: \"to <> current\"",
+        "export const POPULATIONS =",
+        "displayName: \"OpenOrders\"",
+        "name: \"population\"",
+        "extent: \"open\"",
+    ] {
+        assert!(source.contains(detail), "{detail}");
+    }
     assert_compiles(&[("identity.ts", &source)]);
 }
 

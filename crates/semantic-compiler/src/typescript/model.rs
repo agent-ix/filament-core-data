@@ -4,7 +4,7 @@ use std::fmt;
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::rules::{Document, Resolved};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
-use agent_ix_semantic_ir::vocabulary::Shape;
+use agent_ix_semantic_ir::vocabulary::{Declaration, Shape};
 use ix_trace_rs::implements;
 
 use super::names::{reserve, Collision};
@@ -15,6 +15,13 @@ const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wi
 pub(super) struct Model<'a> {
     pub(super) entries: Vec<Entry<'a>>,
     pub(super) document: &'a Json,
+    constructs: HashMap<(&'a str, &'a str), Declaration>,
+}
+
+impl<'a> Model<'a> {
+    pub(super) fn declaration(&self, node: &'a Json) -> Option<&Declaration> {
+        self.constructs.get(&construct_key(node)?)
+    }
 }
 
 pub(super) struct Entry<'a> {
@@ -135,7 +142,7 @@ impl fmt::Display for ModelError<'_> {
 struct Resolver<'a> {
     document: Document<'a>,
     names: HashMap<&'a str, String>,
-    shapes: HashMap<(&'a str, &'a str), Shape>,
+    constructs: HashMap<(&'a str, &'a str), Declaration>,
     constraints: HashMap<&'a str, Vec<&'a Json>>,
 }
 
@@ -152,12 +159,13 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
             .map(|node| (text(node, "identity"), text(node, "displayName"))),
     )
     .map_err(ModelError::Names)?;
-    let shapes = array(read.document(), "constructs")
+    let constructs = array(read.document(), "constructs")
         .iter()
         .filter_map(|entry| {
-            let kind = entry.get("kind")?;
-            let shape = Shape::parse(text(entry.get("construct")?, "shape"))?;
-            Some(((text(kind, "module"), text(kind, "name")), shape))
+            Some((
+                construct_key(entry)?,
+                Declaration::read(entry.get("construct")?).ok()?,
+            ))
         })
         .collect();
     let mut constraints = HashMap::<&str, Vec<&Json>>::new();
@@ -173,7 +181,7 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
     let resolver = Resolver {
         document,
         names,
-        shapes,
+        constructs,
         constraints,
     };
     let entries = definitions
@@ -183,6 +191,7 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
     Ok(Model {
         entries,
         document: read.document(),
+        constructs: resolver.constructs,
     })
 }
 
@@ -268,14 +277,11 @@ impl<'a> Resolver<'a> {
     }
 
     fn kind(&self, node: &'a Json) -> &'a str {
-        let Some(kind) = node.get("kind") else {
-            return "";
-        };
-        self.shapes
-            .get(&(text(kind, "module"), text(kind, "name")))
+        construct_key(node)
+            .and_then(|key| self.constructs.get(&key))
             .map_or_else(
-                || kind.as_str().unwrap_or_default(),
-                |shape| match shape {
+                || text(node, "kind"),
+                |declaration| match declaration.shape {
                     Shape::Record | Shape::Sequence => "record",
                     Shape::StateMachine => "state_machine",
                     Shape::Enumeration => "enum",
@@ -413,6 +419,11 @@ impl<'a> Resolver<'a> {
             bounds,
         }
     }
+}
+
+fn construct_key(node: &Json) -> Option<(&str, &str)> {
+    let kind = node.get("kind")?;
+    Some((kind.get("module")?.as_str()?, kind.get("name")?.as_str()?))
 }
 
 impl Validation<'_> {

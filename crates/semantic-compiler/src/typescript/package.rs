@@ -3,7 +3,6 @@ use std::fmt::{self, Write};
 
 use ix_trace_rs::implements;
 
-
 use super::model::{text, Model};
 use super::types::literal;
 use super::{identity, runtime, types, validators};
@@ -49,6 +48,27 @@ const FIXED: &[&str] = &[
     "TYPE_VARIANTS",
     "TYPE_CONSTRAINTS",
     "FIELD_DEFAULT",
+    "TransitionDescriptor",
+    "StepDescriptor",
+    "TermDescriptor",
+    "OperationContractDescriptor",
+    "PopulationDescriptor",
+    "TYPE_SUPERTYPES",
+    "TYPE_ABSTRACT",
+    "TYPE_OWNER",
+    "TYPE_MEMBERS",
+    "TYPE_OCCURRENCE_FIELD",
+    "TYPE_EQUALITY",
+    "TYPE_IMMUTABLE",
+    "TYPE_STATES",
+    "TYPE_TRANSITIONS",
+    "TYPE_STEPS",
+    "TYPE_PERSISTS",
+    "TYPE_VOCABULARY",
+    "FIELD_SUBSETS",
+    "FIELD_REDEFINES",
+    "OPERATION_CONTRACTS",
+    "POPULATIONS",
 ];
 const INTERNAL: &[&str] = &[
     "fail",

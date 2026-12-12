@@ -123,3 +123,54 @@ export interface OccurrenceDescriptor {
 }
 
 "###;
+
+// The descriptor interfaces included with construct metadata and populations.
+pub(super) const CONSTRUCT_HEADER: &str = r###"/** One transition of a state machine: state names, trigger operation name. */
+export interface TransitionDescriptor {
+	readonly identity: string;
+	readonly from: string;
+	readonly to: string;
+	readonly trigger: string;
+	readonly guard?: string;
+	readonly emits: readonly string[];
+}
+
+/** One step of a process. */
+export interface StepDescriptor {
+	readonly identity: string;
+	readonly name: string;
+	readonly stepKind: string;
+	readonly consumes: readonly string[];
+	readonly emits: readonly string[];
+}
+
+/** One term of a domain's vocabulary. */
+export interface TermDescriptor {
+	readonly term: string;
+	readonly doc: string;
+}
+
+/**
+ * An operation's frame and its inline clauses. The clause text is Quire the
+ * document states; this package carries it and evaluates none.
+ */
+export interface OperationContractDescriptor {
+	readonly frame?: {
+		readonly modifies: readonly string[];
+		readonly creates: readonly string[];
+		readonly deletes: readonly string[];
+	};
+	readonly pre?: readonly { readonly language: string; readonly text: string }[];
+	readonly post?: readonly { readonly language: string; readonly text: string }[];
+}
+
+/** One population: a named instance extent, bound by its own `kind`. */
+export interface PopulationDescriptor {
+	readonly identity: string;
+	readonly displayName: string;
+	readonly kind: { readonly module: string; readonly name: string };
+	readonly members: readonly string[];
+	readonly extent: "closed" | "open";
+}
+
+"###;
