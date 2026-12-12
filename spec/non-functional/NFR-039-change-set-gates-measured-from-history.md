@@ -16,15 +16,12 @@ after the change merges and never annexes a later change's paths.
 
 ## Scope
 
-- Applies to: every non-disruption gate in this repository — the permitted and
-  prohibited path assertions of NFR-021, NFR-023, NFR-025, NFR-027, NFR-030 and
-  NFR-032, and any gate added later that asserts over "this change's paths".
+- Applies to change-set gates within the scope allowed by
+  [NFR-043](./NFR-043-retire-the-per-ticket-changed-path-gates.md).
 - Applies to: gates written in TypeScript, in Rust, and in the harness scripts
   those suites drive. The defect is in what a gate names, not in the language it
   is written in, and it has now appeared in all three.
-- Out of scope: whether the per-ticket path lists should exist at all. Retiring
-  them is issue #92's question; this requirement governs the ones that remain
-  and the ones written before it is answered.
+- NFR-043 governs retirement of per-ticket path measurements.
 
 ## Rationale
 
@@ -103,4 +100,4 @@ correction lands once rather than five times.
 ## Dependencies
 
 - **Upstream**: [NFR-021](./NFR-021-non-disruptive-compiler-core.md), the first of the per-ticket non-disruption requirements
-- **Downstream**: issue #92, which asks whether the per-ticket path lists should be retired; this requirement governs those that remain either way
+- **Downstream**: [NFR-043](./NFR-043-retire-the-per-ticket-changed-path-gates.md), which retires per-ticket path measurements

@@ -31,16 +31,15 @@ work before consumers can assess it.
 
 | Metric | Target | Threshold | Method |
 |---|---|---|---|
-| Runtime/source consumer files changed by issue #9 | 0 | 0 | Changed-path gate |
 | Current Avro or module fixtures invalidated | 0 | 0 | Existing-suite comparison |
 | Packages published or catalog pins changed | 0 | 0 | Registry and diff inspection |
 | Downstream gates bypassed | 0 | 0 | Plan and review inspection |
 
 ## Verification
 
-Compare the issue branch with its base, run all existing tests unchanged, validate
-new contract fixtures separately, and inspect package registries, catalog pins,
-database files, and downstream repositories for zero mutation.
+Use the original review diff to assess the scope. Run existing tests unchanged,
+validate new contract fixtures separately, and inspect package registries,
+catalog pins, database files, and downstream repositories for zero mutation.
 
 ## Acceptance Criteria
 

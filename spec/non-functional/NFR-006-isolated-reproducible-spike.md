@@ -27,7 +27,7 @@ or replace zero current schemas, packages, generated bindings, or consumers.
 
 - Applies to TypeSpec sources, custom emitter, generated experimental output,
   native compile fixtures, compatibility fixtures, commands, and evidence.
-- Applies to dependency and changed-path boundaries for issue #4.
+- Applies to the dependency and isolation boundaries of issue #4.
 
 ## Rationale
 
@@ -47,14 +47,14 @@ cutover before the decision gate has been reviewed.
 |---|---|---|---|
 | Unpinned direct spike dependencies | 0 | 0 | lock/package inspection |
 | Unexplained normalized differences across two clean runs | 0 | 0 | deterministic generation test |
-| Changes to current schema/generated/runtime/consumer paths | 0 | 0 | changed-path inspection |
 | Package publications or registry/catalog mutations | 0 | 0 | release-state inspection |
 
 ## Verification
 
 Tests run generation twice in separate temporary directories, compare normalized
-manifests, inspect exact dependency versions and allowed paths, and assert that no
-publish or canonical replacement command is part of the experiment.
+manifests and inspect exact dependency versions. Inspect the experiment for
+publication and canonical replacement commands. Use the original review diff
+to check changes to current schemas, packages and consumers.
 
 ## Dependencies
 

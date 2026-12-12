@@ -18,7 +18,7 @@ const schemaBase = "https://schemas.agent-ix.org/filament-core-data/v1/";
  * TC-166, TC-167, TC-168, TC-169, TC-170, TC-171, TC-172, TC-174,
  * TC-175, TC-176, TC-177, TC-178, TC-179, TC-180, TC-181, TC-182, TC-183,
  * TC-184, TC-185, TC-186, TC-187, TC-188, TC-189, TC-190, TC-191, TC-192,
- * TC-193, TC-194, TC-195, TC-196, TC-197, TC-198, TC-200, TC-201, TC-202.
+ * TC-193, TC-194, TC-196, TC-197, TC-198, TC-200, TC-201, TC-202.
  * The named-human normative merge case is intentionally absent from automation.
  * Acceptance criteria: FR-019-AC-1..5, FR-020-AC-1..6, FR-021-AC-1..7,
  * FR-022-AC-1..6, FR-023-AC-1..6, FR-024-AC-1..7, FR-025-AC-1..6,
@@ -503,7 +503,7 @@ function boundedWalk(
 }
 
 describe("semantic package contract v1", () => {
-	/** Traces: TC-130, TC-131, TC-134, TC-135, TC-145, TC-146, TC-153, TC-156, TC-158, TC-160, TC-161, TC-163, TC-164, TC-170, TC-176, TC-184, TC-188, TC-189, TC-190, TC-192, TC-195, TC-197, TC-198. */
+	/** Traces: TC-130, TC-131, TC-134, TC-135, TC-145, TC-146, TC-153, TC-156, TC-158, TC-160, TC-161, TC-163, TC-164, TC-170, TC-176, TC-184, TC-188, TC-189, TC-190, TC-192, TC-197, TC-198. */
 	it("publishes a complete versioned contract while preserving authority and scope", () => {
 		expect(schemas.map(({ name }) => name)).toEqual([
 			"common.schema.json",
@@ -1308,7 +1308,7 @@ describe("semantic package contract v1", () => {
 		expect(extension.version).toBe("1.0.0");
 	});
 
-	/** Traces: TC-195, TC-196, TC-197, TC-198. */
+	/** Traces: TC-196, TC-197, TC-198. */
 	it("keeps issue nine gated separately", () => {
 		// Later, separately approved work retired the zero-reader Avro boundary.
 		// Its removals and package metadata changes are pinned by

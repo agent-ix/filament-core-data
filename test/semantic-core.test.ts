@@ -42,11 +42,11 @@ const nextMinorVersion = (() => {
  * Issue #35 (semantic-core L3 declaration grammar) matrix trace inventory:
  * TC-248, TC-249, TC-250, TC-251, TC-252, TC-253, TC-254, TC-255, TC-256,
  * TC-257, TC-258, TC-259, TC-260, TC-261, TC-262, TC-263, TC-264,
- * TC-266, TC-267, TC-268, TC-269, TC-270, TC-271, TC-272, TC-273, TC-275,
+ * TC-266, TC-267, TC-268, TC-269, TC-270, TC-271, TC-272, TC-273,
  * TC-276, TC-277, TC-278, TC-279.
  * TC-274 is a manual inspection of the two doc amendments.
  * Acceptance criteria: FR-031-AC-1..7, FR-032-AC-1..5, FR-033-AC-1..5,
- * FR-034-AC-1..5, NFR-014-AC-1, NFR-014-AC-3..5.
+ * FR-034-AC-1..5, NFR-014-AC-1, NFR-014-AC-4..5.
  * Constraints: FR-031-CON-1..2, FR-032-CON-1, FR-033-CON-1..2, FR-034-CON-1.
  */
 

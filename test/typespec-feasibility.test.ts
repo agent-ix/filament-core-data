@@ -11,7 +11,7 @@ const spike = resolve(root, "spikes/typespec-feasibility");
  * TC-089, TC-090, TC-091, TC-092, TC-093, TC-094, TC-095, TC-096, TC-097,
  * TC-098, TC-099, TC-100, TC-101, TC-102, TC-103, TC-104, TC-105, TC-106,
  * TC-107, TC-108, TC-109, TC-110, TC-111, TC-112, TC-113, TC-114, TC-115,
- * TC-116, TC-117, TC-118, TC-119, TC-120, TC-121, TC-122, TC-123, TC-124,
+ * TC-116, TC-117, TC-118, TC-119, TC-120, TC-121, TC-122, TC-124,
  * TC-125, TC-126, TC-127, TC-128, TC-129.
  * Acceptance criteria: FR-014-AC-1, FR-014-AC-2, FR-014-AC-3, FR-015-AC-1,
  * FR-015-AC-2, FR-015-AC-3, FR-015-AC-4, FR-016-AC-1, FR-016-AC-2,
@@ -231,7 +231,7 @@ describe("TypeSpec feasibility gate", () => {
 		expect(report).toContain("## Human Decision Gate");
 	});
 
-	/** Traces: TC-123..124; NFR-006. */
+	/** Traces: TC-124; NFR-006. */
 	it("keeps the spike isolated, unpublished, and non-canonical", () => {
 		const packageJson = readJson("package.json");
 		expect(packageJson.private).toBe(true);

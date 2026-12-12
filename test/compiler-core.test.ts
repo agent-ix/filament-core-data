@@ -6008,7 +6008,7 @@ describe("determinism, safety, and non-disruption (NFR-019..021)", () => {
 		}
 	}, 180000);
 
-	/** Traces: TC-577, TC-578, TC-596, TC-597; NFR-019-AC-11, AC-12, NFR-021-AC-7, AC-8. */
+	/** Traces: TC-578, TC-596, TC-597; NFR-019-AC-12, NFR-021-AC-7, AC-8. */
 	it("publishes nothing", () => {
 		// No publication step exists to trigger.
 		expect(readJson(resolve(root, "package.json"))).not.toHaveProperty(

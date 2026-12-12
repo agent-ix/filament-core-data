@@ -12,6 +12,11 @@ what the test checks, and the acceptance criteria and constraints it traces.
 A test carries the same id in its `#[trace]` marker or its name. Coverage is
 computed by `quire matrix` from those trace tags.
 
+Per-ticket path limits guide inspection of the original review diff under
+[NFR-043](./non-functional/NFR-043-retire-the-per-ticket-changed-path-gates.md).
+Where a row describes the scope of an original change, that scope is reviewed
+against its recorded diff.
+
 ## Test Matrix Rules
 
 1. Every acceptance criterion and named constraint has at least one test case.
@@ -147,8 +152,7 @@ computed by `quire matrix` from those trace tags.
 | TC-120 | Recommendation states extension maintenance cost and cost of being wrong | Analysis | P0 | FR-018-AC-2, NFR-007 |
 | TC-121 | Owner decision is recorded in a normative ADR that supersedes the conditional ADR and names TypeSpec | Static | P0 | FR-018-AC-3, NFR-007 |
 | TC-122 | The spike cannot self-promote or self-reject an ADR; the owner decides | Manual | P0 | FR-018-AC-4 |
-| TC-123 | Spike changes only isolated experiment, spec, plan, review, dependency, and test paths | Static | P0 | NFR-006 |
-| TC-124 | Spike publishes nothing and replaces no current schema, generated binding, or consumer | Static | P0 | NFR-006 |
+| TC-124 | The spike package is private, has no publish configuration, and the retained validation record reports zero publication and repository mutations | Static | P0 | NFR-006 |
 | TC-125 | Evidence schema rejects missing methods, versions, results, limits, consequences, rationales, or confidence | Static | P0 | NFR-007 |
 | TC-126 | Adverse evidence remains failed or partial and requirements remain unchanged | Manual | P0 | NFR-007 |
 | TC-127 | Reviewer runs one command and observes equivalent native consumer construction | Manual | P0 | US-004-AC-1 |
@@ -218,7 +222,6 @@ computed by `quire matrix` from those trace tags.
 | TC-192 | Extension keys require namespaced identity and version | Static | P0 | NFR-011 |
 | TC-193 | Unknown required capabilities fail before target generation | Unit | P0 | NFR-011 |
 | TC-194 | Unknown preservable extensions survive a no-op round trip unchanged | Property | P0 | NFR-011 |
-| TC-195 | Issue #9 changed-path gate excludes runtime and consumer source | Static | P0 | NFR-012 |
 | TC-196 | Current Avro, package, and module fixture suites remain unchanged and passing | Integration | P0 | NFR-012 |
 | TC-197 | Issue #9 publishes no package and changes no catalog pin | Static | P0 | NFR-012 |
 | TC-198 | Every compiler, publication, enforcement, database, migration, and retirement action retains its own gate | Static | P0 | NFR-012, NFR-012-AC-2 |
@@ -291,7 +294,6 @@ computed by `quire matrix` from those trace tags.
 | TC-272 | A lowering row recording `loss` fails the fixture gate | Unit | P0 | FR-034-AC-1 |
 | TC-273 | The compiled program declares nothing outside `inventory.json` (kernel scope) | Unit | P0 | NFR-014-AC-1 |
 | TC-274 | ARCH-005 and ADR-0002 each gain exactly one amendment paragraph naming the grammar and the module-vocabulary rule | Manual | P0 | NFR-014-AC-2 |
-| TC-275 | Issue #35 changed-path gate excludes `spikes/`, `src/`, `pnpm-lock.yaml`, and corpus repositories | Static | P0 | NFR-014-AC-3 |
 | TC-276 | `tspconfig.yaml` lists only official `@typespec/*` emitters and no custom emitter dependency exists | Static | P0 | NFR-014-AC-4 |
 | TC-277 | Each reader-enforced grammar rule (bounds, flags, decimal presence, unit applicability, returns.unit, uniqueness keys, identity flag) has a negative fixture rejected at its locus; the FR-006 set reads clean | Unit | P0 | FR-031-AC-7, US-007-EX-4 |
 | TC-278 | `spike:typespec:check` output is byte-identical before and after the semantic-core change | Snapshot | P0 | NFR-014-AC-5 |
@@ -372,18 +374,18 @@ computed by `quire matrix` from those trace tags.
 | TC-366 | The adapter is pure and leaves its input document unmutated | Property | P0 | FR-043-AC-5 |
 | TC-369 | No module under `src/compiler/` spawns a process | Static | P0 | FR-043-AC-8, FR-043-CON-3 |
 | TC-370 | `spike:typespec:check` exits zero on a host meeting the issue #42 floor | Integration | P0 | FR-044-AC-1 |
-| TC-371 | No retained-evidence path other than `evidence/custom.json` changes, and the committed file differs from the frozen issue #4 record in `command` alone | Static | P0 | FR-044-AC-2, FR-044-CON-1 |
-| TC-372 | The committed `Cargo.lock` is unchanged and the runner seeds it | Static | P0 | FR-044-AC-3, FR-044-CON-2 |
+| TC-371 | The committed `evidence/custom.json` differs from the frozen issue #4 record in `command` alone | Static | P0 | FR-044-AC-2, FR-044-CON-1 |
+| TC-372 | The runner seeds the committed `Cargo.lock` before its generate-lockfile branch | Static | P0 | FR-044-AC-3, FR-044-CON-2 |
 | TC-373 | Seeding leaves the lockfile identical after `cargo check --offline --locked` | Integration | P0 | FR-044-AC-3 |
 | TC-374 | With no committed lockfile, `--check` exits non-zero naming it | Unit | P0 | FR-044-AC-4 |
 | TC-375 | Neither manifest names the spike emitter and its directory is gone | Static | P0 | FR-044-AC-5 |
 | TC-376 | The lockfile holds no `file:`/`link:` and installs frozen | Integration | P0 | FR-044-AC-6, FR-044-CON-3 |
 | TC-377 | The spike runner imports the promoted backends and defines none | Static | P0 | FR-044-AC-7 |
-| TC-380 | Tree evidence that the promotion is in place and nothing is published | Static | P0 | FR-044-AC-10 |
+| TC-380 | Tree evidence that the promotion is in place and the root manifest lacks publish configuration | Static | P0 | FR-044-AC-10 |
 | TC-381 | The feasibility doc carries the `## Retained evidence` note | Static | P1 | FR-044-AC-11 |
 | TC-382 | A cargo cache missing a pinned crate is an unmet host prerequisite | Manual | P1 | FR-044-CON-4, FR-044-CON-5 |
 | TC-383 | Compiler, backends, and adapter all repeat identically | Property | P0 | NFR-017-AC-1 |
-| TC-384 | No retained-evidence file changes but `evidence/custom.json`, and no field of it but `command` differs from the frozen issue #4 record | Static | P0 | NFR-017-AC-2 |
+| TC-384 | Only `command` differs between `evidence/custom.json` and the frozen issue #4 record | Static | P0 | NFR-017-AC-2 |
 | TC-385 | Emitted ordering is unchanged under two collator locales | Property | P0 | NFR-017-AC-3 |
 | TC-386 | `baseDir` is an explicit parameter, not an ambient read | Unit | P0 | NFR-017-AC-4 |
 | TC-387 | A seeded lockfile survives `cargo check --offline --locked` unchanged | Integration | P0 | NFR-017-AC-5 |
@@ -555,7 +557,6 @@ computed by `quire matrix` from those trace tags.
 | TC-574 | A compile driven from a different working directory produces identical output | Unit | P0 | NFR-019-AC-8 |
 | TC-575 | A compile through an injected host reporting a `\` path separator produces identical emitted paths | Unit | P0 | NFR-019-AC-9 |
 | TC-576 | Every file-system read and every JavaScript module load a fixture compile performs is observed by the injected host, counted at run time | Unit | P0 | NFR-019-AC-10 |
-| TC-577 | The branch changes no file under the prohibited paths, verified by a diff against `origin/main` | Static | P0 | NFR-019-AC-11 |
 | TC-578 | `package.json` gains no dependency, every `@typespec/*` specifier is an exact version, no `.npmrc` is committed | Static | P0 | NFR-019-AC-12 |
 | TC-579 | Each of the four size limits — `maxInputBytes`, `maxDepth`, `maxNodes`, `maxCollectionItems` — is enforced | Unit | P0 | NFR-020-AC-1 |
 | TC-580 | `DEFAULT_LIMITS` applies where the caller supplies none, its five values are those FR-049 declares, and the published registry document carries them | Unit | P0 | NFR-020-AC-2 |
@@ -768,7 +769,7 @@ computed by `quire matrix` from those trace tags.
 | TC-706 | Every invalid case is rejected naming a registered code | Integration | P0 | FR-059-AC-9 |
 | TC-707 | The five published target verdicts are decided exactly as the rust column states | Unit | P0 | FR-059-AC-10 |
 | TC-708 | The reader returns diagnostics and never panics over mutated documents | Fuzz | P0 | FR-059-AC-11, FR-059-CON-5 |
-| TC-709 | The only conformance path this change touches is the rust-backend registry entry | Analysis | P0 | FR-059-AC-12, FR-059-CON-2 |
+| TC-709 | Review the original Rust adapter change for the conformance registry and coverage restrictions | Manual | P0 | FR-059-AC-12, FR-059-CON-2 |
 | TC-710 | Removing the adapter command returns the slot to unmet, and the GAP-011 dependency is recorded | Integration | P0 | FR-059-AC-13, FR-059-AC-14, FR-059-CON-4 |
 | TC-1802 | The Rust reader's `normalized` materializes `nullable: true` only for the input `true`, and `nullable: false` for each of `1`, `"true"`, `null`, `{}`, and an absent `nullable` member (fcd#187) | Unit | P0 | FR-059-AC-16 |
 | TC-711 | Two generations of one request are byte-identical over an actual second run | Snapshot | P0 | FR-060-AC-1, FR-060-CON-2 |
@@ -1162,10 +1163,6 @@ computed by `quire matrix` from those trace tags.
 | TC-1408 | No module under src/compiler/frontend/ imports a process-starting built-in, and extraction.mjs is unreachable from the frontend seam | Unit | P0 | FR-131-AC-7, FR-131-CON-1, FR-131-CON-2 |
 | TC-1409 | A request supplying no producer raises rather than returning a diagnostic | Unit | P1 | FR-131-AC-8 |
 | TC-1586 | One markdown bundle lifted by the extraction producer generates files in every declared target, and all five targets receive the same normalized IR bytes from that single lift | Integration | P0 | FR-131-AC-9 |
-| TC-1410 | No change-set gate resolves a range end against main, origin/main or HEAD, and every one reads both ends from the shared sentinel helper | Analysis | P0 | NFR-039-AC-1, NFR-039-AC-5 |
-| TC-1411 | A gate whose sentinels are absent from history fails naming what it could not locate, and a commit landing after a change's range does not enter that range even when it touches a prohibited path | Unit | P0 | NFR-039-AC-2, NFR-039-AC-3 |
-| TC-1412 | A gate comparing a historical hunk reads the other side at that hunk's own commit, so a later change editing those lines leaves it green | Analysis | P1 | NFR-039-AC-4 |
-| TC-1413 | Every change-set gate passes on a clean checkout carrying no state beyond the commit under test | Integration | P0 | NFR-039-AC-6 |
 | TC-1414 | The Python reader answers every corpus case, the slot's unmet count reaches zero, and its code set equals the published registry in both directions | Integration | P0 | FR-132-AC-1, FR-132-AC-2 |
 | TC-1415 | UNRESOLVED_TYPE_REF and COMPOSITE_CYCLE are each emitted by at least one case, and the reader's normalized form agrees with the Rust and TypeScript adapters or the disagreement is a recorded finding | Integration | P0 | FR-132-AC-3, FR-132-AC-4 |
 | TC-1416 | An undecidable document yields an undecided verdict counted as neither pass nor failure; with the reader absent the slot reports unavailable naming its issue and no case passes | Unit | P1 | FR-132-AC-5, FR-132-AC-7, FR-132-CON-3 |
@@ -1526,8 +1523,8 @@ computed by `quire matrix` from those trace tags.
 | NFR-004 | Prohibited | A repeated validation changes ordering or content | TC-083 | Fail reproducibility gate |
 | NFR-005 | Allowed | Audit-only files are added in `filament-core-data` | TC-079 | Pass read-only gate |
 | NFR-005 | Prohibited | An examined schema, DTO, migration, corpus file, or catalog pin changes | TC-078..080 | Fail read-only gate |
-| NFR-006 | Allowed | Exact pinned spike dependency and isolated generated output | TC-089, TC-113, TC-123 | Pass reproducibility gate |
-| NFR-006 | Prohibited | Spike overwrites the Avro schema, generated package, or consumer | TC-123..124 | Fail isolation gate |
+| NFR-006 | Allowed | Exact pinned spike dependency and isolated generated output | TC-089, TC-113 | Pass reproducibility gate |
+| NFR-006 | Prohibited | Spike overwrites the Avro schema, generated package, or consumer | TC-124 and review inspection | Refuse the change in review |
 | NFR-007 | Allowed | P0 limitation remains partial/fail with consequence and cost | TC-119..121, TC-126 | Pass evidence review |
 | NFR-007 | Prohibited | Requirement or pass rule is weakened after an adverse result | TC-121, TC-126 | Fail evidence review |
 | FR-019-CON-1 | Allowed | Source adapter preserves exactly source and package semantics | TC-132 | Pass semantic-origin check |
@@ -1580,13 +1577,13 @@ computed by `quire matrix` from those trace tags.
 | FR-041-CON-4 | Prohibited | Any added `dependencies` entry | TC-347, TC-394 | Dependency inspection fails |
 | FR-042-CON-1 | Allowed | Backends recorded as representative-slice-only | TC-358 | Inventory test passes |
 | FR-042-CON-1 | Prohibited | A backend described as production-qualified | TC-358 | Inventory test fails |
-| FR-042-CON-4 | Prohibited | Any regenerated issue #4 golden | TC-359 | Branch diff fails |
+| FR-042-CON-4 | Prohibited | Any regenerated issue #4 golden | TC-359 | Review rejects a rebaseline |
 | FR-042 base chain | Min / Above max | Declared base present / absent, and a cycle | TC-353, TC-354 | Pass / throw naming the base or the cycle |
 | FR-043-CON-1 | Allowed | A schema with none of the three forbidden keys | TC-364 | Adapter returns the normalized document |
 | FR-043-CON-1 | Prohibited | `x-python-import`, `customTypePath`, `default_factory`, nested or top level | TC-362, TC-363 | Adapter throws naming the key |
 | FR-044-CON-1 | Allowed | One changed retained-evidence field | TC-371, TC-384 | Retained-evidence diff passes |
 | FR-044-CON-1 | Prohibited | Any second changed retained-evidence byte | TC-371, TC-384 | Retained-evidence diff fails |
-| FR-044-CON-2 | Prohibited | A regenerated `Cargo.lock` | TC-372 | Branch diff fails |
+| FR-044-CON-2 | Prohibited | The runner regenerates a committed `Cargo.lock` | TC-372, TC-373 | Lockfile seeding checks fail |
 | FR-044-CON-3 | Prohibited | Any `file:` or `link:` dependency specifier | TC-376, TC-388 | Dependency inspection fails |
 | FR-046-AC-6 | Allowed | `@multiplicity(0)` and `@multiplicity(0, 0)` | TC-603 | Bounds accepted at the lower boundary |
 | FR-046-AC-7 | Prohibited | `@multiplicity(2, 1)` | TC-438 | `INVALID_MULTIPLICITY` at the decorator locus |
@@ -1645,8 +1642,8 @@ computed by `quire matrix` from those trace tags.
 | FR-058-CON-1 | Prohibited | Diagnostic constructed from an unregistered entry | TC-691 | Construction throws |
 | FR-058-CON-3 | Boundary | Message echoing a 10000-character member | TC-696 | Truncated at 120 code points |
 | FR-059-CON-1 | Prohibited | Rust reader reaches the oracle or the compiler reader | TC-704 | Static scan fails |
-| FR-059-CON-2 | Allowed | Only the rust-backend registry entry changes under conformance/ | TC-709 | Change-set diff passes |
-| FR-059-CON-2 | Prohibited | Any other conformance path changes | TC-709, TC-739 | Change-set diff fails |
+| FR-059-CON-2 | Allowed | The original adapter change touches only the conformance files it names | TC-709 | Review confirms scope |
+| FR-059-CON-2 | Prohibited | The original adapter change also touches an unrelated conformance file | TC-709 | Review rejects the scope expansion |
 | FR-059-CON-3 | Prohibited | A case answered with a fabricated verdict or omitted | TC-699, TC-703 | Reported as missing-answer or failure |
 | FR-060-CON-1 | Prohibited | Golden check compares a file to itself | TC-714, TC-715 | Check regenerates into a scratch directory |
 | FR-061-CON-1 | Prohibited | Any registry contact during package or build | TC-724 | Offline run fails the step |
@@ -1795,7 +1792,7 @@ computed by `quire matrix` from those trace tags.
 | ERR-018 | Clean regeneration differs for unchanged inputs | Determinism capability fails | TC-113 |
 | ERR-019 | Native package does not compile or fixture meaning differs | Consumer-surface capability fails | TC-114..116 |
 | ERR-020 | Report marks a partial/failing P0 result as pass | Recommendation validation fails | TC-119..120, TC-126 |
-| ERR-021 | Spike attempts publication or canonical replacement | Isolation gate fails before merge | TC-123..124 |
+| ERR-021 | Spike attempts publication or canonical replacement | Refuse the change in review | TC-124 and review inspection |
 | ERR-022 | Structural-source or semantic-IR version is unknown | Source-located diagnostic and zero target output | TC-133 |
 | ERR-023 | Package graph has unresolved import, duplicate identity, cycle, or version conflict | Resolution fails and lists every conflicting locus | TC-142 |
 | ERR-024 | Manifest uses an unknown non-namespaced key | Manifest validation fails | TC-144 |
@@ -1831,7 +1828,6 @@ computed by `quire matrix` from those trace tags.
 | ERR-056 | A second retained-evidence byte changes | The comparison against the frozen issue #4 record fails; the change is a defect, not a rebaseline | TC-371, TC-384 |
 | ERR-057 | A `file:` or `link:` specifier remains after the promotion | Dependency inspection fails | TC-376, TC-388 |
 | ERR-058 | No committed `Cargo.lock` while the runner is in `--check` mode | The runner exits non-zero naming the missing lockfile | TC-374 |
-| ERR-059 | The branch changes a path the isolation allowlist does not cover | TC-123/TC-124 fail naming the path | TC-379, TC-390 |
 | ERR-060 | The declarations in `index.d.mts` drift from `index.mjs` | `tsc --noEmit` fails | TC-344 |
 | ERR-061 | An import names a package the selected package graph does not resolve | Oracle rejects at the import's locus | TC-298, TC-315 |
 | ERR-101 | The selected package graph closes a cycle | Oracle rejects with a package-cycle code distinct from a recursive type graph | TC-315, TC-317 |
@@ -1925,8 +1921,6 @@ computed by `quire matrix` from those trace tags.
 | ERR-126 | A generated matcher exceeds its step bound on a pathological subject | Bound-exceeded error, never a hang | TC-684 |
 | ERR-127 | The adapter omits an answer for a manifest case, answers one twice, or truncates its output | `missing-answer` or `duplicate-answer`; the run fails | TC-699, TC-708 |
 | ERR-129 | A crate manifest omits `publish = false`, emitted or hand-written | The publication gate fails | TC-741 |
-| ERR-130 | A changed-path gate cannot resolve its range or its sentinels from history | The gate fails saying it could not run | TC-736, TC-744 |
-| ERR-131 | A prohibited path is changed at a path no later commit owns, or a permitted entry names no requirement | The non-disruption gate fails naming the path | TC-737, TC-744 |
 | ERR-132 | An installed generator version falls inside a published advisory range | Advisory gate fails naming the advisory | TC-847 |
 | ERR-133 | A pinned tool is absent from the environment | Gate fails with a provisioning message; it never skips | TC-849, TC-893, TC-932 |
 | ERR-134 | A schema carries an executable Python extension key | Guard refuses before any spawn; no file written | TC-873, TC-880 |
@@ -2013,7 +2007,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | EC-038 | The promoted emitter changes the generator identity stamped into the frozen spike IR | FR-044 | TC-338, TC-339, TC-371 | The frozen issue #4 record is silently rebaselined and stops being historical evidence |
 | EC-039 | An unpinned transitive Rust crate publishes a new version | NFR-017, FR-044 | TC-372, TC-373, TC-387 | The retained-evidence gate goes red for reasons unrelated to any change, inviting a rebaseline |
 | EC-040 | A prototype component is promoted because its one representative golden passed | FR-042 | TC-358 | Unmeasured recursion, generics, or version transitions misgenerate consumer contracts |
-| EC-041 | The promotion is landed alongside a package publication or consumer move | NFR-018 | TC-390, TC-396 | A later compiler defect cannot be backed out without a consumer migration |
+| EC-041 | The promotion is landed alongside a package publication or consumer move | NFR-018 | TC-396 and review inspection | A later compiler defect cannot be backed out without a consumer migration |
 | EC-042 | A backend writes files, so a package ticket must edit the backend to change layout | FR-042 | TC-352 | Layout policy leaks into the generator and each target ticket forks it |
 | EC-068 | The Python adapter's forbidden-key list is narrowed to make a schema pass | FR-043 | TC-362, TC-363 | Caller-controlled Python reaches the generated models |
 | EC-044 | The host's ICU data orders type ids differently from the minting host | NFR-017, FR-041 | TC-342, TC-385 | Every downstream golden and the retained bytes flip on a different host |
