@@ -48,6 +48,7 @@ rather than the raw document.
 - `src/compiler/backends/typescript-v1/types.d.mts`
 - `src/compiler/backends/typescript-v1/names.mjs` exporting `identifierFor(identity, displayName)`, `moduleNameFor(identity)`, and `reserveNames(model)`
 - `src/compiler/backends/typescript-v1/names.d.mts`
+- The native compiler's `crates/semantic-compiler/src/typescript/` model, name reservation, and declaration renderer
 - The text of the generated `types.ts` module, returned to the caller and written by nobody here
 
 ## Behavior
@@ -194,6 +195,7 @@ rather than the raw document.
 | FR-064-AC-26 | Generating the constructs fixture with `OrderStatus` renamed `OrderLifecycleState`, `OrderEquals` or `OrderLineEquals` raises `IDENTIFIER_COLLISION`; with `Order.status` naming the abstract `Party` raises `ABSTRACT_TYPE_HELD`, while a `reference` type targeting `Party` generates; with `Order.id` redefining nothing raises `IDENTIFIER_COLLISION`; each writes no file. With an unredefined `Party.remark` subsetting `labels`, `FIELD_SUBSETS` keys it `Party.remark` alone. | Test (TC-1781) |
 | FR-064-AC-27 | A `max` of `"9007199254740993"` on an `integer` generates with no diagnostic, the subject renders as `string`, and the generated validator accepts `"9007199254740993"` and rejects `"9007199254740994"` with the constraint's code; a `max` of `"9007199254740991"` keeps the subject a `number`; `TARGET_LOSSES` has no `integer-bound-not-exact` row. | Test |
 | FR-064-AC-28 | An alias carrying `min` `"0"` and `max` `"18446744073709551615"` over an unbounded `integer` definition renders as `string` while its target renders as `number`, and an alias carrying `max` `"100"` over that definition renders as `number`. | Unit |
+| FR-064-AC-29 | The native compiler renders the TypeScript declaration fixture with the current public type names, the scalar form of its integer alias, and the declared field, variant, and reference types. Reversing input type order preserves all declaration bytes. | Test |
 
 ## Dependencies
 
