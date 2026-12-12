@@ -167,8 +167,10 @@ valid instance data.
 
 ### Normalization
 
-- `canonicalIr` SHALL be the FR-048 canonical byte form of the document, with `types`, `variants`, `constraints`, `relationships`, `operations`, `clauses`, and `extensions` declared as identity-keyed sets.
-- `normalizeIr` SHALL materialize `nullable` as a literal boolean on every field and every operation parameter before canonicalising. `nullable` materializes `true` only where the authored member is the JSON literal `true`; every other value or its absence — `null`, `false`, a number, a string, an array, or an object, or no member at all — materializes `false` (fcd#187). `multiplicity` and `presence` are schema-required and independently authored (FR-027, FR-106); `normalizeIr` SHALL NOT derive either from the other or from anything else, and SHALL run this materialization unconditionally, gating on no field of the document including `contractVersion`.
+- The compiler SHALL normalize admitted documents with the FR-145 `rfc8785-v1` encoding, preserving each document array's order.
+- The compiler SHALL preserve each field and operation parameter's schema-required boolean `nullable`, including an explicit `false`.
+- The compiler SHALL preserve `multiplicity` and `presence` independently, as declared by FR-027 and FR-106.
+- When the published schema refuses a submitted document, the compiler SHALL return the schema diagnostics before normalizing it. The independent conformance adapter may still compute its comparison bytes for a refused specimen as required by FR-059.
 - The compiler SHALL validate its own emitted document before writing it.
 - If that validation fails, then the compiler SHALL treat the failure as a blocking diagnostic rather than writing an invalid document.
 
@@ -189,9 +191,9 @@ valid instance data.
 | FR-050-AC-2 | Every case in `negative/reader-cases.json` yields the expected diagnostic code from the compiler's reader. | Test |
 | FR-050-AC-3 | For every case in `negative/reader-cases.json`, the compiler's reader, the issue #34 TypeScript reader, and the Python reader produce the same set of codes; a disagreement fails the suite. | Integration |
 | FR-050-AC-4 | `src/compiler/ir/reader.mjs` imports no module under `test/` or `tests/`, matching FR-050-CON-1; any edit to `test/semantic-ir-v1-1-reader.ts` or `tests/semantic_ir_reader.py` stays within what FR-050-CON-2 permits. | Analysis |
-| FR-050-AC-5 | `normalizeIr` materializes `nullable` as a literal boolean on every field and operation parameter, unconditionally on `contractVersion`, and never derives `multiplicity` from `presence` or `presence` from `multiplicity`; `nullable` materializes `true` for the input `true`, and `false` for each of `1`, `"true"`, `null`, `{}`, and an absent `nullable` member. | Test |
+| FR-050-AC-5 | Compiling or reading admitted fields and operation parameters preserves their explicit boolean `nullable` and preserves their independent `presence` and `multiplicity`. For input documents, an absent `nullable` or any of `1`, `"true"`, `null`, `{}` at `nullable` produces a blocking schema diagnostic at the offending member before normalization. | Test |
 | FR-050-AC-6 | `normalizeIr(normalizeIr(d))` equals `normalizeIr(d)` for every positive fixture and for generated documents. | Property |
-| FR-050-AC-7 | Two documents differing only in object key order and in the order of identity-keyed sets (not a type's `fields` or `supertypes` or an operation's `params`, which are ordered sequences) have equal normalized bytes; two differing in any semantic value, or only in the order of a type's `fields`, `supertypes` or an operation's `params`, do not. | Property |
+| FR-050-AC-7 | Two admitted documents differing only in object key order have equal normalized bytes. Changing a semantic value or reordering unequal entries in a document array changes those bytes, as specified by FR-145. | Property |
 | FR-050-AC-8 | An emitted document that fails validation is not written, and the failure is a blocking diagnostic naming the failing pointer. | Test |
 | FR-050-AC-9 | A document whose alias chain is cyclic, one whose composite relationships are cyclic, one exceeding `maxNodes`, and one exceeding `maxDepth` each produce a diagnostic and terminate. | Test |
 | FR-050-AC-10 | `INVALID_IR` diagnostics name the failing instance pointer, verified against a hand-computed pointer for a malformed fixture. | Test |
