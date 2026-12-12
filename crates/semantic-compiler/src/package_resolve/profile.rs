@@ -9,7 +9,8 @@ use crate::package_document::{admit_document, DocumentKind};
 use crate::package_files::PackageFileError;
 
 use super::{
-    finding, rows, PackageGraphFinding, ResolveError, ResolvedPackage, ResolvedPackages, MANIFEST,
+    document_error, finding, rows, PackageGraphFinding, ResolveError, ResolvedPackage,
+    ResolvedPackages, MANIFEST,
 };
 
 /// One selected build profile and its schema-checked optional documents.
@@ -33,13 +34,8 @@ pub fn select_profile(
     limits: ReadLimits,
 ) -> Result<Option<SelectedProfile>, ResolveError> {
     let root = &graph.packages[graph.root];
-    let manifest =
-        admit_document(DocumentKind::Manifest, &graph.root_text, limits).map_err(|error| {
-            ResolveError::Document {
-                path: root.files.root().join(MANIFEST),
-                error,
-            }
-        })?;
+    let manifest = admit_document(DocumentKind::Manifest, &graph.root_text, limits)
+        .map_err(|error| document_error(MANIFEST, DocumentKind::Manifest, &root.identity, error))?;
     let declared = rows(&manifest.value, "profiles");
     let (index, declaration) = match requested {
         None if declared.is_empty() => return Ok(None),
@@ -89,10 +85,7 @@ pub fn select_profile(
             admit_document(DocumentKind::Profile, &text, limits).map(|document| document.value)
         })
         .transpose()
-        .map_err(|error| ResolveError::Document {
-            path: root.files.root().join(&relative),
-            error,
-        })?;
+        .map_err(|error| document_error(&relative, DocumentKind::Profile, &root.identity, error))?;
     let mut profile = SelectedProfile {
         declaration: declaration.clone(),
         document,
@@ -130,10 +123,7 @@ pub fn select_profile(
             continue;
         };
         let document = admit_document(DocumentKind::Mapping, &text, limits).map_err(|error| {
-            ResolveError::Document {
-                path: root.files.root().join(&relative),
-                error,
-            }
+            document_error(&relative, DocumentKind::Mapping, &root.identity, error)
         })?;
         if declaration["compatibilityPosture"] == "strict"
             && document.value["transformation"]["preservation"] == "declared-lossy"

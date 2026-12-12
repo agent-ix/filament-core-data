@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use agent_ix_extraction_frontend::write::write_atomic;
 use agent_ix_semantic_compiler::frontend::typespec::{lower, Severity, Span};
 use agent_ix_semantic_compiler::frontend::{run_spec_bundle, Dialect, LiftOutcome, LiftRequest};
+use agent_ix_semantic_compiler::package_document::PackageDocumentError;
 use agent_ix_semantic_compiler::package_resolve::{
     resolve_packages, select_profile, ResolveError, ResolvedPackages,
 };
@@ -206,13 +207,31 @@ fn run_typespec(request: TypeSpecArgs) -> Result<u8, (u8, String)> {
     Ok(0)
 }
 
+#[implements("FR-047-AC-6")]
 fn package_findings(error: ResolveError) -> Vec<Value> {
     match error {
+        ResolveError::Document { path, source_identity, code, error } => {
+            let at = |line, column| Some(json!({
+                "sourceIdentity":source_identity, "path":path, "startLine":line, "startColumn":column,
+            }));
+            match error {
+                PackageDocumentError::Invalid(findings) => findings.into_iter().map(|entry| {
+                    finding(
+                        entry.code,
+                        format!("{path}: {}", entry.message),
+                        at(entry.position.line, entry.position.column),
+                        Vec::new(),
+                    )
+                }).collect(),
+                error => vec![finding(code, format!("{path}: {error:?}"), at(1, 1), Vec::new())],
+            }
+        }
         ResolveError::Graph { selection, findings } => selection.into_iter().map(|error| finding(error.code(), format!("{error:?}"), None, Vec::new()))
             .chain(findings.into_iter().map(|entry| finding(entry.code, entry.message, Some(json!({
                 "sourceIdentity":format!("ix://{}/source/{}", entry.package, entry.source), "path":entry.path,
                 "startLine":entry.position.line, "startColumn":entry.position.column,
             })), Vec::new()))).collect(),
+        ResolveError::Selection(error) => vec![finding(error.code(), format!("{error:?}"), None, Vec::new())],
         error => vec![finding("agent-ix.compiler.INVALID_MANIFEST", error.to_string(), None, Vec::new())],
     }
 }

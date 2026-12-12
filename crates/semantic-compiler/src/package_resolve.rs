@@ -5,6 +5,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use agent_ix_semantic_ir::diag::is_semantic_identity;
 use agent_ix_semantic_ir::json::positions::Position;
 use agent_ix_semantic_ir::json::{to_canonical_string, Json, ReadLimits};
 use ix_trace_rs::implements;
@@ -28,8 +29,12 @@ pub enum ResolveError {
     File(PackageFileError),
     /// A package, profile or mapping document did not validate.
     Document {
-        /// The authored path.
-        path: PathBuf,
+        /// The authored package-relative path.
+        path: String,
+        /// The wire identity of the document providing the location.
+        source_identity: String,
+        /// The document-specific diagnostic code.
+        code: &'static str,
         /// Schema or parsing details.
         error: PackageDocumentError,
     },
@@ -48,7 +53,7 @@ impl fmt::Display for ResolveError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::File(error) => write!(out, "cannot read package inputs: {error:?}"),
-            Self::Document { path, error } => match error {
+            Self::Document { path, error, .. } => match error {
                 PackageDocumentError::Invalid(findings) => {
                     for (index, finding) in findings.iter().enumerate() {
                         if index > 0 {
@@ -56,9 +61,8 @@ impl fmt::Display for ResolveError {
                         }
                         write!(
                             out,
-                            "{} {}:{}:{} {}",
+                            "{} {path}:{}:{} {}",
                             finding.code,
-                            path.display(),
                             finding.position.line,
                             finding.position.column,
                             finding.message
@@ -66,7 +70,7 @@ impl fmt::Display for ResolveError {
                     }
                     Ok(())
                 }
-                _ => write!(out, "{}: {error:?}", path.display()),
+                _ => write!(out, "{path}: {error:?}"),
             },
             Self::Selection(error) => write!(out, "{} {error:?}", error.code()),
             Self::Graph {
@@ -92,6 +96,20 @@ impl fmt::Display for ResolveError {
                 Ok(())
             }
         }
+    }
+}
+
+fn document_error(
+    path: &str,
+    kind: DocumentKind,
+    package: &str,
+    error: PackageDocumentError,
+) -> ResolveError {
+    ResolveError::Document {
+        path: path.to_owned(),
+        source_identity: format!("ix://{package}/source/{}", kind.source_name()),
+        code: kind.diagnostic_code(),
+        error,
     }
 }
 
@@ -244,10 +262,17 @@ pub fn resolve_packages(
         .map_err(ResolveError::File)?;
     let root_manifest =
         admit_document(DocumentKind::Manifest, &root_text, limits).map_err(|error| {
-            ResolveError::Document {
-                path: root_files.root().join(MANIFEST),
-                error,
-            }
+            let raw = serde_json::from_str::<Value>(&root_text).ok();
+            let package = raw
+                .as_ref()
+                .and_then(|value| value["package"]["identity"].as_str())
+                .filter(|name| {
+                    name.split_once('/')
+                        .is_some_and(|(_, tail)| !tail.contains('/'))
+                        && is_semantic_identity(&format!("ix://{name}"))
+                })
+                .unwrap_or("agent-ix/unresolved");
+            document_error(MANIFEST, DocumentKind::Manifest, package, error)
         })?;
 
     let candidates = discover_manifests(search_paths, limits.max_bytes)?;

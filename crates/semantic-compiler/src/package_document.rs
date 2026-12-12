@@ -38,11 +38,19 @@ impl DocumentKind {
             .map_err(|message| PackageDocumentError::EmbeddedSchema(message.clone()))
     }
 
-    fn diagnostic_code(self) -> &'static str {
+    pub(crate) fn diagnostic_code(self) -> &'static str {
         match self {
             Self::Manifest => "agent-ix.compiler.INVALID_MANIFEST",
             Self::Mapping => "agent-ix.compiler.INVALID_MAPPING",
             Self::Profile => "agent-ix.compiler.INVALID_PROFILE",
+        }
+    }
+
+    pub(crate) fn source_name(self) -> &'static str {
+        match self {
+            Self::Manifest => "manifest",
+            Self::Mapping => "mapping",
+            Self::Profile => "profile",
         }
     }
 }
