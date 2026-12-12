@@ -7,13 +7,37 @@ pub mod inspect;
 
 pub use agent_ix_semantic_ir::{ImportedExports, Suppression};
 
-use agent_ix_semantic_ir::diag::Located;
+use agent_ix_semantic_ir::diag::{child, index, locus_for, owner_for, Located, Severity};
 use agent_ix_semantic_ir::json::{parse_with, Json, JsonError, JsonErrorKind, ReadLimits};
 use agent_ix_semantic_ir::{admit_direct, normalize, rules::RuleLimits, Admission};
 use ix_trace_rs::implements;
 
 /// Maximum accepted Semantic IR bytes under the default compiler limits.
 pub const MAX_IR_BYTES: usize = 16 * 1024 * 1024;
+
+/// The size limits for admitting one direct Semantic IR document.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct IrLimits {
+    /// The maximum source length in bytes.
+    pub max_input_bytes: usize,
+    /// The maximum number of enclosing arrays or objects.
+    pub max_depth: usize,
+    /// The maximum combined number of types, dimensions and units.
+    pub max_nodes: usize,
+    /// The maximum number of entries in one declaration collection.
+    pub max_collection_items: usize,
+}
+
+impl Default for IrLimits {
+    fn default() -> Self {
+        Self {
+            max_input_bytes: MAX_IR_BYTES,
+            max_depth: 128,
+            max_nodes: 100_000,
+            max_collection_items: 10_000,
+        }
+    }
+}
 
 static NULL: Json = Json::Null;
 
@@ -54,12 +78,22 @@ impl ReadIr {
 /// schema or semantic diagnostics.
 #[implements("FR-050-AC-17", "FR-050-AC-18")]
 pub fn read_ir(bytes: &[u8], exports: ImportedExports<'_>) -> Result<ReadIr, JsonError> {
-    if bytes.len() > MAX_IR_BYTES {
+    read_ir_with_limits(bytes, exports, IrLimits::default())
+}
+
+/// Reads and admits direct Semantic IR under caller-selected limits.
+#[implements("NFR-020-AC-1", "NFR-020-AC-9", "FR-050-AC-17", "FR-050-AC-18")]
+pub fn read_ir_with_limits(
+    bytes: &[u8],
+    exports: ImportedExports<'_>,
+    limits: IrLimits,
+) -> Result<ReadIr, JsonError> {
+    if bytes.len() > limits.max_input_bytes {
         return Err(JsonError {
-            message: format!("input exceeds maxInputBytes {MAX_IR_BYTES}"),
-            offset: MAX_IR_BYTES,
+            message: format!("input exceeds maxInputBytes {}", limits.max_input_bytes),
+            offset: limits.max_input_bytes,
             kind: JsonErrorKind::InputBytes {
-                limit: MAX_IR_BYTES,
+                limit: limits.max_input_bytes,
             },
         });
     }
@@ -71,11 +105,85 @@ pub fn read_ir(bytes: &[u8], exports: ImportedExports<'_>) -> Result<ReadIr, Jso
     let document = parse_with(
         text,
         ReadLimits {
-            max_bytes: MAX_IR_BYTES,
-            max_depth: Some(128),
+            max_bytes: limits.max_input_bytes,
+            max_depth: Some(limits.max_depth),
         },
-    )?;
+    )
+    .map_err(|mut error| {
+        if let JsonErrorKind::Depth { limit } = error.kind {
+            error.message = format!("input exceeds maxDepth {limit}");
+        }
+        error
+    })?;
+    let exceeded = declaration_limit(&document, limits);
     let bundle = Json::Object(vec![("ir".to_owned(), document)]);
-    let admission = admit_direct(&bundle, RuleLimits::default(), exports);
+    let admission = if let Some((pointer, code, message)) = exceeded {
+        Admission {
+            diagnostics: vec![Located {
+                owner: owner_for(&bundle, &pointer),
+                locus: locus_for(&bundle, &pointer),
+                pointer,
+                code,
+                message,
+                blocking: true,
+                severity: Severity::Error,
+            }],
+            suppressions: Vec::new(),
+        }
+    } else {
+        admit_direct(&bundle, RuleLimits::default(), exports)
+    };
     Ok(ReadIr { bundle, admission })
+}
+
+#[implements("NFR-020-AC-1")]
+fn declaration_limit(document: &Json, limits: IrLimits) -> Option<(String, &'static str, String)> {
+    const COLLECTIONS: &[&str] = &[
+        "fields",
+        "variants",
+        "positions",
+        "constraints",
+        "relationships",
+        "operations",
+        "clauses",
+        "extensions",
+    ];
+    let types = array(document, "types");
+    let dimensions = array(document, "dimensions");
+    let units = array(document, "units");
+    if types.len() + dimensions.len() + units.len() > limits.max_nodes {
+        return Some((
+            "/ir".to_owned(),
+            "agent-ix.compiler.LIMIT_MAX_NODES",
+            format!(
+                "the document declares more nodes than maxNodes {}",
+                limits.max_nodes
+            ),
+        ));
+    }
+    for (group, declarations, keys) in [
+        ("/ir/dimensions", dimensions, &["terms"][..]),
+        ("/ir/types", types, COLLECTIONS),
+    ] {
+        for (position, declaration) in declarations.iter().enumerate() {
+            for key in keys {
+                let length = array(declaration, key).len();
+                if length > limits.max_collection_items {
+                    return Some((
+                        child(&index(group, position), key),
+                        "agent-ix.compiler.LIMIT_MAX_COLLECTION_ITEMS",
+                        format!(
+                            "the {key} collection has {length} entries, over maxCollectionItems {}",
+                            limits.max_collection_items
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn array<'a>(node: &'a Json, key: &str) -> &'a [Json] {
+    node.get(key).and_then(Json::as_array).unwrap_or_default()
 }

@@ -111,13 +111,16 @@ fn read_file(path: &Path) -> io::Result<Vec<u8>> {
 fn inspect(options: InspectArgs, output: &mut impl Write) -> Result<u8, (u8, String)> {
     let path = options.path.display();
     let bytes = read_file(&options.path).map_err(|error| (2, format!("--ir {path}: {error}")))?;
-    let document = read_ir(&bytes, ImportedExports::Unknown).map_err(|error| {
-        let status = if error.kind == JsonErrorKind::Malformed {
-            2
-        } else {
-            1
-        };
-        (status, format!("--ir {path}: {error}"))
+    let document = read_ir(&bytes, ImportedExports::Unknown).map_err(|error| match error.kind {
+        JsonErrorKind::Malformed => (2, format!("--ir {path}: {error}")),
+        JsonErrorKind::InputBytes { .. } => (
+            1,
+            format!("agent-ix.compiler.LIMIT_MAX_INPUT_BYTES: {path}: {error}"),
+        ),
+        JsonErrorKind::Depth { .. } => (
+            1,
+            format!("agent-ix.compiler.LIMIT_MAX_DEPTH: {path}: {error}"),
+        ),
     })?;
     let inspection = inspect_ir(&document);
     let text = if options.json {

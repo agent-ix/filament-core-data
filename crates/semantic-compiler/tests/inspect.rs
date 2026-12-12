@@ -281,3 +281,65 @@ fn native_admission_refuses_all_historical_schema_bypass_cases() {
         );
     }
 }
+
+#[trace("NFR-020-AC-1", "NFR-020-AC-9")]
+#[test]
+fn native_admission_enforces_input_depth_node_and_collection_limits() {
+    use agent_ix_semantic_compiler::{read_ir_with_limits, IrLimits};
+
+    let original = document(&fixture());
+    let limits = IrLimits {
+        max_input_bytes: original.len(),
+        ..IrLimits::default()
+    };
+    let read = read_ir_with_limits(original.as_bytes(), ImportedExports::Unknown, limits)
+        .expect("exact byte limit admits");
+    assert!(read.diagnostics().is_empty());
+    let one_more = format!("{original}\n");
+    let error = read_ir_with_limits(one_more.as_bytes(), ImportedExports::Unknown, limits)
+        .expect_err("exceeds byte limit");
+    assert_eq!(
+        error.kind,
+        JsonErrorKind::InputBytes {
+            limit: original.len()
+        }
+    );
+    assert!(error.message.contains("maxInputBytes"));
+
+    let depth = IrLimits {
+        max_depth: 3,
+        ..limits
+    };
+    let error = read_ir_with_limits(original.as_bytes(), ImportedExports::Unknown, depth)
+        .expect_err("exceeds depth");
+    assert_eq!(error.kind, JsonErrorKind::Depth { limit: 3 });
+    assert!(error.message.contains("maxDepth 3"));
+
+    let nodes = IrLimits {
+        max_nodes: 9,
+        ..limits
+    };
+    let read = read_ir_with_limits(original.as_bytes(), ImportedExports::Unknown, nodes)
+        .expect("IR parses");
+    assert_eq!(
+        read.diagnostics()[0].code,
+        "agent-ix.compiler.LIMIT_MAX_NODES"
+    );
+    assert!(read.diagnostics()[0].message.contains("maxNodes 9"));
+    assert!(read.normalized().is_none());
+
+    let items = IrLimits {
+        max_collection_items: 7,
+        ..limits
+    };
+    let read = read_ir_with_limits(original.as_bytes(), ImportedExports::Unknown, items)
+        .expect("IR parses");
+    let diagnostic = &read.diagnostics()[0];
+    assert_eq!(
+        diagnostic.code,
+        "agent-ix.compiler.LIMIT_MAX_COLLECTION_ITEMS"
+    );
+    assert_eq!(diagnostic.pointer, "/ir/types/8/fields");
+    assert!(diagnostic.message.contains("maxCollectionItems 7"));
+    assert!(read.normalized().is_none());
+}
