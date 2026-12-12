@@ -67,6 +67,48 @@ fn parse_request(request: &serde_json::Value) -> Json {
     parse(&request.to_string()).expect("compiler JSON")
 }
 
+#[trace("FR-071-AC-2", "FR-071-AC-3", "FR-071-AC-4", "FR-138-AC-1")]
+#[test]
+fn native_cli_writes_sysml_and_manifest_only_after_admission() {
+    use std::{fs, process::Command};
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    fs::write(&input, DOMAIN).unwrap();
+    let invoke = |root: &std::path::Path| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .env_clear()
+            .current_dir(scratch.path())
+            .args(["generate", "--target", "sysml-v2-textual", "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(root)
+            .output()
+            .unwrap()
+    };
+    let first = scratch.path().join("first");
+    let second = scratch.path().join("second");
+    for path in [&first, &second] {
+        let generated = invoke(path);
+        assert_eq!(generated.status.code(), Some(0), "{generated:?}");
+        assert_eq!(generated.stdout, EXPECTED_MANIFEST.as_bytes());
+    }
+    let generated = fs::read(first.join("model.sysml")).unwrap();
+    assert_eq!(generated, fs::read(second.join("model.sysml")).unwrap());
+    assert!(!first.join("model.sysml.tmp").exists());
+
+    fs::write(&input, r#"{"contractVersion":"unsupported"}"#).unwrap();
+    let absent = scratch.path().join("absent");
+    for path in [&first, &absent] {
+        let blocked = invoke(path);
+        assert_eq!(blocked.status.code(), Some(1));
+        let manifest: serde_json::Value = serde_json::from_slice(&blocked.stdout).unwrap();
+        assert_eq!(manifest["state"], "invalid");
+        assert_eq!(manifest["files"], serde_json::json!([]));
+    }
+    assert_eq!(generated, fs::read(first.join("model.sysml")).unwrap());
+    assert!(!absent.exists());
+}
+
 fn manifest_validator() -> jsonschema::Validator {
     let common: serde_json::Value = serde_json::from_str(COMMON).expect("common schema");
     let identity = common["$id"].as_str().expect("common id").to_owned();

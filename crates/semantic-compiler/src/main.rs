@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod generate_cli;
+
 use agent_ix_semantic_compiler::frontend::{run_spec_bundle, Dialect, LiftOutcome, LiftRequest};
 use agent_ix_semantic_compiler::package_resolve::resolve_packages;
 use agent_ix_semantic_compiler::{
@@ -14,7 +16,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]";
+const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]\n       semantic-compiler generate --ir <file> --out-root <dir> [--target <target>] [--profile <file>] [--limits <file>] [--manifest <file>]";
 
 struct InspectArgs {
     path: PathBuf,
@@ -24,6 +26,7 @@ struct InspectArgs {
 
 enum Command {
     Inspect(InspectArgs),
+    Generate(generate_cli::GenerateArgs),
     Compile {
         dialect: Dialect,
         request: LiftRequest,
@@ -36,6 +39,7 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
     match command.to_str() {
         Some("inspect") => inspect_args(args).map(Command::Inspect),
         Some("compile") => compile_args(args),
+        Some("generate") => generate_cli::parse_args(args).map(Command::Generate),
         _ => Err(format!("unknown command: {}", command.to_string_lossy())),
     }
 }
@@ -196,5 +200,17 @@ fn main() -> ExitCode {
             }
         },
         Command::Compile { dialect, request } => ExitCode::from(compile(dialect, &request)),
+        Command::Generate(arguments) => {
+            match generate_cli::run(arguments, &mut io::stdout().lock()) {
+                Ok(status) => ExitCode::from(status),
+                Err((status, message)) => {
+                    eprintln!("{message}");
+                    if status == 2 {
+                        eprintln!("{USAGE}");
+                    }
+                    ExitCode::from(status)
+                }
+            }
+        }
     }
 }

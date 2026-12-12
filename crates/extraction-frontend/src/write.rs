@@ -231,6 +231,13 @@ impl Drop for Temp {
     }
 }
 
+/// Replaces one explicitly named output through its sibling temporary file.
+///
+/// The caller checks the output directory and creates its parent if needed.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    Temp::create(path, bytes)?.rename_over(path)
+}
+
 /// Write the lift's files (FR-097 "Atomic write and sidecars"): on
 /// [`Emission::Document`] both. On
 /// [`Emission::Blocked`] the diagnostics sidecar alone is written. Every file is written to a temporary file in
