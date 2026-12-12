@@ -120,9 +120,10 @@ release workflow an explicit version and output directory.
 cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin semantic-core-release -- 0.4.5 /tmp/semantic-core-release
 ```
 
-The command generates the versioned TypeSpec and JSON Schema in scratch space,
-then checks the unpacked npm archive for complete schema references. The normal
-release workflow publishes that archive after its test and lint jobs pass.
+The command generates the versioned TypeSpec and JSON Schema in scratch space.
+Every schema from the unpacked npm archive must compile under Draft 2020-12,
+and schema references and fragments resolve within that archive. The release
+workflow publishes the validated archive after its test and lint jobs pass.
 
 ## Contributing
 

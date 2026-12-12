@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use ix_trace_rs::implements;
+use jsonschema::{uri, Draft, Registry, Retrieve, Uri};
 use serde_json::Value;
 
 const PACKAGE: &str = "@agent-ix/semantic-core";
@@ -58,31 +59,36 @@ fn release_source(source: &str, current: &str, release: &str) -> Result<String> 
     Ok(source.replacen(&old, &new, 1))
 }
 
-fn check_refs(node: &Value, ids: &BTreeSet<&str>, filename: &str) -> Result<()> {
-    match node {
-        Value::Object(entries) => {
-            for (key, child) in entries {
-                if key == "$ref" {
-                    let reference = child
-                        .as_str()
-                        .ok_or_else(|| invalid(format!("{filename}: a $ref must be a string")))?;
-                    let id = reference.split('#').next().unwrap_or("");
-                    if !id.is_empty() && !ids.contains(id) {
-                        return Err(
-                            invalid(format!("{filename}: unresolved $ref {reference}")).into()
-                        );
-                    }
-                } else {
-                    check_refs(child, ids, filename)?;
-                }
-            }
+struct RejectExternalSchemas;
+
+impl Retrieve for RejectExternalSchemas {
+    fn retrieve(
+        &self,
+        identifier: &Uri<String>,
+    ) -> std::result::Result<Value, Box<dyn std::error::Error + Send + Sync>> {
+        Err(invalid(format!(
+            "schema is not in the release archive: {identifier}"
+        ))
+        .into())
+    }
+}
+
+fn check_refs(node: &Value, registry: &Registry<'_>, base: &Uri<String>) -> Result<()> {
+    let resolver = registry
+        .resolver(base.clone())
+        .in_subresource(Draft::Draft202012.create_resource_ref(node))?;
+    for keyword in ["$ref", "$dynamicRef"] {
+        if let Some(reference) = node.get(keyword).and_then(Value::as_str) {
+            resolver
+                .lookup(reference)
+                .map_err(|error| invalid(format!("unresolved {keyword} {reference}: {error}")))?;
         }
-        Value::Array(items) => {
-            for item in items {
-                check_refs(item, ids, filename)?;
-            }
-        }
-        _ => {}
+    }
+    // Build checks executable keywords. Visit definitions as well so an
+    // unused schema cannot carry a broken reference in a published archive.
+    let nested_base = resolver.base_uri();
+    for nested in Draft::Draft202012.subresources_of(node) {
+        check_refs(nested, registry, &nested_base)?;
     }
     Ok(())
 }
@@ -129,12 +135,22 @@ fn validate_package(root: &Path, version: &str) -> Result<()> {
             invalid("packed schema filenames differ from the declaration inventory").into(),
         );
     }
-    let selected_ids = schemas
-        .values()
-        .filter_map(|schema| schema["$id"].as_str())
-        .collect();
+    let mut registry = Registry::new().retriever(RejectExternalSchemas);
     for (name, schema) in &schemas {
-        check_refs(schema, &selected_ids, name)?;
+        let id = format!("{SCHEMA_BASE}{version}/{name}");
+        registry = registry.add(id, Draft::Draft202012.create_resource(schema.clone()))?;
+    }
+    let registry = registry.prepare()?;
+    let options = jsonschema::draft202012::options()
+        .with_registry(&registry)
+        .with_retriever(RejectExternalSchemas)
+        .should_validate_formats(true);
+    for (name, schema) in &schemas {
+        let id = uri::from_str(&format!("{SCHEMA_BASE}{version}/{name}"))?;
+        check_refs(schema, &registry, &id).map_err(|error| invalid(format!("{name}: {error}")))?;
+        options
+            .build(schema)
+            .map_err(|error| invalid(format!("{name}: invalid Draft 2020-12 schema: {error}")))?;
     }
     Ok(())
 }
@@ -273,14 +289,28 @@ mod tests {
         };
         write_json(
             generated.join("Type.json"),
-            json!({"$id": expected_type,"type":"string"}),
+            json!({"$id": expected_type,"type":"string","$defs":{"present":{"type":"string"}}}),
         );
         write_field(&expected_type);
         validate_package(root.path(), "0.4.5").unwrap();
 
+        write_field(&format!("{expected_type}#/$defs/present"));
+        validate_package(root.path(), "0.4.5").unwrap();
+        let missing_fragment = format!("{expected_type}#/$defs/absent");
+        write_field(&missing_fragment);
+        let error = validate_package(root.path(), "0.4.5").unwrap_err();
+        assert!(error.to_string().contains(&missing_fragment), "{error}");
+
+        write_json(
+            field.clone(),
+            json!({"$id": format!("{SCHEMA_BASE}0.4.5/Field.json"),"$defs":{"unused":{"$ref":missing_fragment}}}),
+        );
+        let error = validate_package(root.path(), "0.4.5").unwrap_err();
+        assert!(error.to_string().contains(&missing_fragment), "{error}");
+
         write_field(&format!("{SCHEMA_BASE}0.4.4/Type.json"));
         let error = validate_package(root.path(), "0.4.5").unwrap_err();
-        assert!(error.to_string().contains("Field.json: unresolved $ref"));
+        assert!(error.to_string().contains("0.4.4/Type.json"), "{error}");
         write_field(&expected_type);
         write_json(
             generated.join("Type.json"),
@@ -288,5 +318,15 @@ mod tests {
         );
         let error = validate_package(root.path(), "0.4.5").unwrap_err();
         assert!(error.to_string().contains("Type.json: expected $id"));
+
+        write_json(
+            generated.join("Type.json"),
+            json!({"$id": expected_type,"minLength":-1}),
+        );
+        let error = validate_package(root.path(), "0.4.5").unwrap_err();
+        assert!(
+            error.to_string().contains("invalid Draft 2020-12 schema"),
+            "{error}"
+        );
     }
 }

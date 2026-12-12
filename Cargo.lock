@@ -34,6 +34,7 @@ name = "agent-ix-semantic-schema"
 version = "0.3.1"
 dependencies = [
  "ix-trace-rs 0.1.0",
+ "jsonschema",
  "serde_json",
  "tempfile",
 ]
