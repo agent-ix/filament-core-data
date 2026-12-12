@@ -22,6 +22,8 @@ pub struct Subject<'a> {
     pub constraints: Vec<&'a Json>,
     /// Number of alias wrappers traversed.
     pub aliases: usize,
+    /// Terminal semantic identity, including a native target without a declaration.
+    pub reference: &'a str,
 }
 
 impl<'a> Types<'a> {
@@ -56,14 +58,35 @@ impl<'a> Types<'a> {
         self.by_identity.get(identity).copied()
     }
 
+    /// Returns the authored kind name from either carrier.
+    pub fn kind(&self, node: &'a Json) -> &'a str {
+        node.get("kind")
+            .and_then(|kind| kind.as_str().or_else(|| kind.get("name")?.as_str()))
+            .unwrap_or_default()
+    }
+
+    /// Returns the structure declared by the document's constructor vocabulary.
+    pub fn shape(&self, node: &Json) -> Option<Shape> {
+        let key = key(node.get("kind")?)?;
+        self.shapes.get(&key).copied()
+    }
+
     /// Resolves core and declared alias wrappers without recursing on the host stack.
-    pub fn subject(&self, identity: &str) -> Option<Subject<'a>> {
+    pub fn subject(&self, identity: &'a str) -> Option<Subject<'a>> {
+        static NULL: Json = Json::Null;
         let mut current = identity;
         let mut seen = BTreeSet::new();
         let mut constraints = Vec::new();
         let mut aliases = 0;
         while seen.insert(current) {
-            let terminal = self.get(current)?;
+            let Some(terminal) = self.get(current) else {
+                return Some(Subject {
+                    terminal: &NULL,
+                    constraints: constraints.into_iter().rev().flatten().collect(),
+                    aliases,
+                    reference: current,
+                });
+            };
             let declared = terminal
                 .get("constraints")
                 .and_then(Json::as_array)
@@ -76,6 +99,7 @@ impl<'a> Types<'a> {
                     terminal,
                     constraints: constraints.into_iter().rev().flatten().collect(),
                     aliases,
+                    reference: current,
                 });
             }
             aliases += 1;

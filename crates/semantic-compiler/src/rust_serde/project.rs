@@ -1,0 +1,664 @@
+//! Pure assembly of generated Rust Serde crate files from admitted IR.
+
+use super::constraints::{self, Refusal};
+use super::envelope::{self, Export};
+use super::identity::{self, TypeMetadata};
+use super::model::Types;
+use super::names::{self, NameCase};
+use super::source::{self, Constraint, Enumeration, Variant};
+use super::support;
+use agent_ix_semantic_ir::diag::{Located, Severity};
+use agent_ix_semantic_ir::json::Json;
+use std::collections::{BTreeMap, BTreeSet};
+
+const OWNER: &str = "ix://agent-ix/filament-core-data/rust-backend";
+static NULL: Json = Json::Null;
+
+const RESERVED: &[&str] = &[
+    "Bytes",
+    "Date",
+    "DateTime",
+    "Duration",
+    "Extension",
+    "Nullable",
+    "NumberLexeme",
+    "SemanticIdentity",
+    "SemanticType",
+    "SemanticValue",
+    "SourceLocusPath",
+    "UnknownMembers",
+    "UnknownVariant",
+    "Uuid",
+    "ValidationError",
+    "Diagnostic",
+    "TypeMeta",
+    "FieldMeta",
+    "MatcherError",
+];
+
+/// May be handed to the target writer once every declaration is projected.
+pub struct Artifact {
+    /// Crate-relative file path.
+    pub path: String,
+    /// File contents.
+    pub text: String,
+    /// Semantic identity carried by the file.
+    pub identity: String,
+}
+
+/// The memory-only result of a Rust target projection.
+pub struct Projection {
+    /// All files in code-point order by path.
+    pub files: Vec<Artifact>,
+    /// Diagnostics of every reached rule packaged for the caller.
+    pub diagnostics: Vec<Located>,
+}
+
+struct Entry<'a> {
+    node: &'a Json,
+    identity: &'a str,
+    display_name: &'a str,
+    index: usize,
+    kind: &'a str,
+    name: String,
+    module: String,
+    constant: String,
+    docs: Vec<String>,
+    extensions: Vec<&'a str>,
+    support: Option<String>,
+}
+
+impl<'a> Entry<'a> {
+    fn export(&self) -> Export<'_> {
+        Export {
+            identity: self.identity,
+            module_name: &self.module,
+            type_name: &self.name,
+            docs: &self.docs,
+            extensions: &self.extensions,
+        }
+    }
+
+    fn pointer(&self) -> String {
+        format!("/ir/types/{}", self.index)
+    }
+}
+
+struct Context<'a> {
+    types: Types<'a>,
+    entries: Vec<Entry<'a>>,
+    names: BTreeMap<&'a str, usize>,
+    boxed: BTreeSet<String>,
+    omitted: BTreeSet<&'a str>,
+}
+
+fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
+    node.get(key).unwrap_or(&NULL)
+}
+
+fn text<'a>(node: &'a Json, key: &str) -> &'a str {
+    get(node, key).as_str().unwrap_or_default()
+}
+
+fn list<'a>(node: &'a Json, key: &str) -> &'a [Json] {
+    get(node, key).as_array().unwrap_or_default()
+}
+
+fn extensions(node: &Json) -> Vec<&str> {
+    list(node, "extensions")
+        .iter()
+        .map(|node| text(node, "identity"))
+        .collect()
+}
+
+fn docs(node: &Json, identity: &str, unit: Option<&str>) -> Vec<String> {
+    let fallback = identity.rsplit('/').next().unwrap_or(identity);
+    let roles: Vec<_> = list(node, "roles")
+        .iter()
+        .filter_map(Json::as_str)
+        .collect();
+    envelope::docs(
+        identity,
+        fallback,
+        get(node, "displayName").as_str(),
+        &roles,
+        unit,
+    )
+}
+
+fn located(
+    code: &'static str,
+    node: &Json,
+    pointer: String,
+    diagnostic: String,
+    warning: bool,
+) -> Located {
+    Located {
+        pointer,
+        code,
+        severity: if warning {
+            Severity::Warning
+        } else {
+            Severity::Error
+        },
+        message: diagnostic,
+        owner: if code.starts_with("agent-ix.semantic-ir.") {
+            "ix://agent-ix/filament-core-data/semantic-ir".to_owned()
+        } else {
+            OWNER.to_owned()
+        },
+        blocking: !warning,
+        locus: get(node, "origin").get("source").cloned(),
+    }
+}
+
+macro_rules! rust_error {
+    ($code:literal, $node:expr, $pointer:expr, $message:expr $(,)?) => {
+        $crate::rust_serde::project::located(
+            concat!("agent-ix.rust-backend.", $code),
+            $node,
+            $pointer,
+            $message,
+            false,
+        )
+    };
+}
+
+mod defaults;
+mod fields;
+mod graph;
+mod scalar;
+
+fn limit_fragment(raw: &str) -> String {
+    let mut fragment = String::new();
+    let mut space = false;
+    for point in raw.chars() {
+        if point.is_whitespace() {
+            if !space {
+                fragment.push(' ');
+            }
+            space = true;
+        } else {
+            fragment.push(point);
+            space = false;
+        }
+    }
+    if let Some((index, _)) = fragment.char_indices().nth(120) {
+        let last = fragment[..index]
+            .char_indices()
+            .next_back()
+            .map_or(0, |(index, _)| index);
+        fragment.truncate(last);
+        fragment.push('…');
+    }
+    fragment
+}
+
+fn name_error(node: &Json, pointer: String, error: names::NameRefusal) -> Located {
+    let identity = limit_fragment(&error.identity);
+    rust_error!(
+        "UNRENDERABLE_NAME",
+        node,
+        pointer,
+        format!("the name of {identity} {}", error.reason)
+    )
+}
+
+fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> Result<Entry<'a>, Located> {
+    let identity = text(node, "identity");
+    let authored = get(node, "displayName")
+        .as_str()
+        .filter(|name| !name.is_empty());
+    let display_name = authored.unwrap_or_else(|| identity.rsplit('/').next().unwrap_or(identity));
+    let derived = |name, case| {
+        names::derive(name, identity, case)
+            .map_err(|error| name_error(node, format!("/ir/types/{index}"), error))
+    };
+    let name = derived(display_name, NameCase::Pascal)?;
+    let kind = types.kind(node);
+    let support = if kind == "scalar" {
+        super::rows::scalar_base(text(node, "scalar"))
+            .filter(|support| support.strip_prefix("crate::support::") == Some(name.as_str()))
+    } else {
+        None
+    };
+    let name = if support.is_none() && RESERVED.contains(&name.as_str()) {
+        let qualifier = names::package_qualifier(identity)
+            .map_err(|error| name_error(node, format!("/ir/types/{index}"), error))?;
+        format!("{qualifier}{name}")
+    } else {
+        name
+    };
+    Ok(Entry {
+        node,
+        identity,
+        display_name,
+        index,
+        kind,
+        name,
+        module: derived(display_name, NameCase::Snake)?,
+        constant: derived(display_name, NameCase::Constant)?,
+        docs: docs(node, identity, None),
+        extensions: extensions(node),
+        support,
+    })
+}
+
+fn native_scalar(reference: &str) -> Option<&'static str> {
+    let name = reference.strip_prefix(agent_ix_semantic_ir::rules::NATIVE_PREFIX)?;
+    Some(match name {
+        "UUID" => "uuid",
+        "Boolean" => "boolean",
+        "Integer" => "integer",
+        "Decimal" => "decimal",
+        "Float32" => "float32",
+        "Float64" => "float64",
+        "String" => "string",
+        "Timestamp" => "datetime",
+        "Duration" => "duration",
+        "Bytes" => "bytes",
+        "JsonObject" => "any",
+        _ => return None,
+    })
+}
+
+impl<'a> Context<'a> {
+    fn entry(&self, identity: &str) -> Option<&Entry<'a>> {
+        self.names
+            .get(identity)
+            .and_then(|at| self.entries.get(*at))
+    }
+
+    fn reference(
+        &self,
+        reference: &str,
+        edge: &str,
+        position: &str,
+        source: &Entry<'_>,
+    ) -> Result<String, Located> {
+        if let Some(base) = native_scalar(reference).and_then(super::rows::scalar_base) {
+            return Ok(base);
+        }
+        let owner = limit_fragment(source.identity);
+        let identity = limit_fragment(reference);
+        if self.omitted.contains(reference) {
+            return Err(located(
+                "agent-ix.semantic-ir.UNDECLARED_LOSS", source.node, source.pointer(),
+                format!("the {position} of {owner} names {identity}, which the profile drops while {owner} is retained; the profile does not list {owner} in allowedOmissions"),
+                false,
+            ));
+        }
+        let Some(target) = self.entry(reference) else {
+            return Err(located(
+                "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+                source.node,
+                source.pointer(),
+                format!("the {position} of {owner} names {identity}, which resolves to nothing"),
+                false,
+            ));
+        };
+        if get(target.node, "abstract").as_bool() == Some(true) && position != "reference target" {
+            return Err(rust_error!(
+                "UNSUPPORTED_CONSTRUCT", source.node, source.pointer(),
+                format!("the {position} of {owner} names the abstract type {identity}, which has no Rust value type of its own"),
+            ));
+        }
+        if let Some(support) = &target.support {
+            return Ok(support.clone());
+        }
+        let base = format!("crate::{}", target.name);
+        if self.boxed.contains(edge) {
+            Ok(format!("Box<{base}>"))
+        } else {
+            Ok(base)
+        }
+    }
+
+    fn constraints(
+        &self,
+        node: &Json,
+        pointer: String,
+        declared: impl IntoIterator<Item = &'a Json>,
+        kind: &str,
+        scalar: Option<&str>,
+    ) -> Result<Vec<Constraint<'a>>, Located> {
+        declared.into_iter().map(|constraint| {
+            let identity = text(constraint, "identity");
+            let keyword = text(constraint, "keyword");
+            let check = constraints::lower(constraint, kind, scalar).map_err(|reason| {
+                let (code, detail, reader) = match reason {
+                    Refusal::UnknownKeyword => ("UNSUPPORTED_CONSTRUCT", format!("names an unsupported keyword {keyword}"), false),
+                    Refusal::NotApplicable => ("CONSTRAINT_NOT_APPLICABLE", format!("names the keyword {keyword}, which does not apply to a subject of kind {kind}"), true),
+                    Refusal::UnorderedSubject => ("UNORDERED_SUBJECT", format!("bounds a {} subject, and the contract states no order over it", scalar.unwrap_or(kind)), false),
+                    Refusal::InvalidOperand => ("INVALID_OPERAND", format!("carries an invalid operand for {keyword}"), true),
+                    Refusal::UnsupportedPattern(error) => ("UNSUPPORTED_PATTERN", format!("carries a pattern the backend cannot express: {}", error.construct), false),
+                    Refusal::UnknownFormat(name) => ("UNKNOWN_FORMAT", format!("names the format {}, which the generated registry does not carry", limit_fragment(name)), false),
+                };
+                let code = match (code, reader) {
+                    ("UNSUPPORTED_CONSTRUCT", _) => "agent-ix.rust-backend.UNSUPPORTED_CONSTRUCT",
+                    ("UNORDERED_SUBJECT", _) => "agent-ix.rust-backend.UNORDERED_SUBJECT",
+                    ("UNSUPPORTED_PATTERN", _) => "agent-ix.rust-backend.UNSUPPORTED_PATTERN",
+                    ("UNKNOWN_FORMAT", _) => "agent-ix.rust-backend.UNKNOWN_FORMAT",
+                    ("CONSTRAINT_NOT_APPLICABLE", true) => "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+                    _ => "agent-ix.semantic-ir.INVALID_OPERAND",
+                };
+                located(code, node, pointer.clone(), format!("the constraint {} {detail}", limit_fragment(identity)), false)
+            })?;
+            Ok(Constraint { identity, keyword, check })
+        }).collect()
+    }
+}
+
+fn check_namespace(
+    entries: &[Entry<'_>],
+    key: impl for<'a> Fn(&'a Entry<'_>) -> &'a str,
+    diagnostics: &mut Vec<Located>,
+) {
+    let mut claimed = BTreeMap::new();
+    for entry in entries.iter().filter(|entry| entry.support.is_none()) {
+        let name = key(entry);
+        if let Some(first) = claimed.get(name) {
+            diagnostics.push(rust_error!(
+                "NAME_COLLISION",
+                entry.node,
+                entry.pointer(),
+                format!(
+                    "the generated name {name} is claimed by {first} and {}",
+                    entry.identity
+                ),
+            ));
+        } else {
+            claimed.insert(name, entry.identity);
+        }
+    }
+}
+
+fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Located> {
+    let union = entry.kind == "union";
+    let policy = text(entry.node, "unknownPolicy");
+    let variants = list(entry.node, "variants");
+    let mapped: Vec<_> = variants.iter().enumerate().map(|(index, variant)| {
+        let identity = text(variant, "identity");
+        let wire = text(variant, "name");
+        let pointer = format!("{}/variants/{index}", entry.pointer());
+        let derived = names::derive(wire, identity, NameCase::Pascal)
+            .map_err(|error| name_error(variant, pointer.clone(), error))?;
+        let payload = get(variant, "payloadType").as_str().map(|reference| {
+            if !union {
+                return Err(rust_error!(
+                    "PAYLOAD_ON_ENUM_VARIANT", variant, pointer,
+                    format!("the enum variant {} carries a payloadType, which only a union variant may", limit_fragment(identity)),
+                ));
+            }
+            context.reference(reference, &format!("{identity}#payloadType"), "variant payloadType", entry)
+        }).transpose()?;
+        Ok((identity, derived, wire, payload, docs(variant, identity, None)))
+    }).collect::<Result<_, _>>()?;
+
+    let mut claimed: Vec<_> = mapped
+        .iter()
+        .map(|(identity, identifier, ..)| (identifier.as_str(), *identity))
+        .collect();
+    if policy != "reject" {
+        claimed.push((
+            "Unknown",
+            "ix://agent-ix/filament-core-data/rust-backend/reserved/UnknownVariant",
+        ));
+    }
+    if let Some(collision) = names::collisions(claimed).first() {
+        return Err(rust_error!(
+            "NAME_COLLISION",
+            entry.node,
+            entry.pointer(),
+            format!(
+                "the variant name {} is claimed by {} and {}",
+                collision.identifier, collision.first, collision.second
+            ),
+        ));
+    }
+
+    let variants = mapped
+        .iter()
+        .map(|(_, identifier, wire, payload, docs)| Variant {
+            identifier,
+            wire,
+            payload: payload.as_deref(),
+            docs,
+        })
+        .collect::<Vec<_>>();
+    Ok(source::render_enum(&Enumeration {
+        identity: entry.identity,
+        display_name: entry.display_name,
+        name: &entry.name,
+        docs: &entry.docs,
+        union,
+        unknown_policy: policy,
+        variants: &variants,
+    }))
+}
+
+/// Projects all files of a Rust crate or returns diagnostics with an empty file set.
+pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
+    let types = Types::new(ir);
+    let mut diagnostics = Vec::new();
+    let omitted: BTreeSet<_> = allowed_omissions.iter().copied().collect();
+    let mut entries = Vec::new();
+    for (index, node) in list(ir, "types").iter().enumerate() {
+        let identity = text(node, "identity");
+        if omitted.contains(identity) {
+            diagnostics.push(located(
+                "agent-ix.rust-backend.DECLARED_LOSS", node, format!("/ir/types/{index}"),
+                format!("the type {} is dropped from the generated crate because the profile lists it in allowedOmissions", limit_fragment(identity)), true,
+            ));
+            continue;
+        }
+        match named(node, index, &types) {
+            Ok(entry) => entries.push(entry),
+            Err(diagnostic) => diagnostics.push(diagnostic),
+        }
+    }
+    check_namespace(&entries, |entry| &entry.name, &mut diagnostics);
+    check_namespace(&entries, |entry| &entry.module, &mut diagnostics);
+    let package = get(ir, "package");
+    let package_name = text(package, "identity");
+    let package_id = format!("ix://{package_name}");
+    let package_files =
+        envelope::package_files(package_name, text(package, "version")).map_err(|error| {
+            diagnostics.push(name_error(package, "/ir/package".to_owned(), error));
+        });
+    let Ok(package_files) = package_files else {
+        return Projection {
+            files: vec![],
+            diagnostics,
+        };
+    };
+    let (names, boxed) = graph::layout(&entries);
+    let context = Context {
+        types,
+        entries,
+        names,
+        boxed,
+        omitted,
+    };
+    let emitted: Vec<_> = context
+        .entries
+        .iter()
+        .filter(|entry| entry.support.is_none())
+        .collect();
+    let mut files = Vec::new();
+    for entry in &emitted {
+        let rendered = match entry.kind {
+            "scalar" | "alias" | "sequence" | "map" | "reference" => {
+                scalar::render(&context, entry)
+            }
+            "record" | "entity" => fields::render(&context, entry),
+            "enum" | "union" | "enumeration" => enumeration(&context, entry),
+            other => Err(rust_error!(
+                "UNSUPPORTED_CONSTRUCT",
+                entry.node,
+                entry.pointer(),
+                format!(
+                    "the type {} declares the kind {other}, which selects no mapping row",
+                    limit_fragment(entry.identity)
+                ),
+            )),
+        };
+        match rendered {
+            Ok(text) => files.push(Artifact {
+                path: format!("src/types/{}.rs", entry.module),
+                text,
+                identity: entry.identity.to_owned(),
+            }),
+            Err(diagnostic) => diagnostics.push(diagnostic),
+        }
+    }
+    if diagnostics.iter().any(|entry| entry.blocking) {
+        return Projection {
+            files: vec![],
+            diagnostics,
+        };
+    }
+
+    let exports: Vec<_> = emitted.iter().map(|entry| entry.export()).collect();
+    let metadata: Vec<_> = emitted
+        .iter()
+        .map(|entry| TypeMetadata {
+            export: entry.export(),
+            declaration: entry.node,
+            constant_name: &entry.constant,
+            kind: entry.kind,
+            has_fields: matches!(entry.kind, "record" | "entity"),
+        })
+        .collect();
+    let support = match support::render() {
+        Ok(support) => support,
+        Err(error) => {
+            diagnostics.push(rust_error!(
+                "UNSUPPORTED_CONSTRUCT",
+                ir,
+                "/ir".to_owned(),
+                error
+            ));
+            return Projection {
+                files: vec![],
+                diagnostics,
+            };
+        }
+    };
+    for (path, text) in package_files.into_iter().chain([
+        ("src/types.rs", envelope::modules(&exports)),
+        (
+            "src/lib.rs",
+            envelope::lib(package_name, &exports, &extensions(ir)),
+        ),
+        ("src/identity.rs", identity::render(ir, &metadata)),
+        ("src/support.rs", support),
+    ]) {
+        files.push(Artifact {
+            path: path.to_owned(),
+            text,
+            identity: package_id.clone(),
+        });
+    }
+    files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+    Projection { files, diagnostics }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::project;
+    use crate::{read_ir, ImportedExports};
+    use agent_ix_semantic_ir::json::parse;
+    use ix_trace_rs::trace;
+    use std::path::{Path, PathBuf};
+
+    fn entries(root: &Path) -> Vec<PathBuf> {
+        let mut paths = Vec::new();
+        for entry in std::fs::read_dir(root).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                paths.extend(entries(&path));
+            } else {
+                paths.push(path);
+            }
+        }
+        paths
+    }
+
+    #[trace("FR-056-AC-5", "FR-056-AC-14", "FR-060-AC-4", "FR-060-AC-10")]
+    #[test]
+    fn admitted_base_documents_render_their_complete_frozen_crates() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for base in ["minimal-2-0", "core-2-0", "package-2-0"] {
+            let ir = std::fs::read_to_string(root.join(format!("conformance/bases/{base}.json")))
+                .unwrap();
+            let ir = parse(&ir).unwrap();
+            let ir = ir.get("ir").unwrap();
+            let wire = agent_ix_semantic_ir::json::to_document_string(ir);
+            let read = read_ir(wire.as_bytes(), ImportedExports::Unknown).unwrap();
+            assert!(
+                read.diagnostics().is_empty(),
+                "{base}: {:?}",
+                read.diagnostics()
+            );
+            let ir = read.document();
+            let projection = project(ir, &[]);
+            assert!(
+                projection.diagnostics.is_empty(),
+                "{base}: {:?}",
+                projection.diagnostics
+            );
+            let expected_root = root.join(format!("test/fixtures/rust-serde/goldens/{base}"));
+            let mut expected_paths = entries(&expected_root);
+            expected_paths.sort_by(|left, right| left.as_os_str().cmp(right.as_os_str()));
+            let actual_paths: Vec<_> = projection
+                .files
+                .iter()
+                .map(|file| expected_root.join(&file.path))
+                .collect();
+            assert_eq!(actual_paths, expected_paths, "{base}");
+            for file in &projection.files {
+                let expected = std::fs::read_to_string(expected_root.join(&file.path)).unwrap();
+                assert!(
+                    file.text == expected,
+                    "{base}/{} differs at {:?}",
+                    file.path,
+                    file.text
+                        .lines()
+                        .zip(expected.lines())
+                        .enumerate()
+                        .find(|(_, (actual, expected))| actual != expected)
+                );
+                let identity = if let Some(module) = file
+                    .path
+                    .strip_prefix("src/types/")
+                    .and_then(|name| name.strip_suffix(".rs"))
+                {
+                    ir.get("types")
+                        .and_then(|types| types.as_array())
+                        .unwrap()
+                        .iter()
+                        .find(|node| {
+                            let name = node
+                                .get("displayName")
+                                .and_then(|name| name.as_str())
+                                .unwrap();
+                            let identity = node
+                                .get("identity")
+                                .and_then(|identity| identity.as_str())
+                                .unwrap();
+                            super::names::derive(name, identity, super::NameCase::Snake).unwrap()
+                                == module
+                        })
+                        .unwrap()
+                        .get("identity")
+                        .and_then(|identity| identity.as_str())
+                        .unwrap()
+                } else {
+                    "ix://agent-ix/conformance"
+                };
+                assert_eq!(file.identity, identity, "{base}/{}", file.path);
+            }
+        }
+    }
+}
