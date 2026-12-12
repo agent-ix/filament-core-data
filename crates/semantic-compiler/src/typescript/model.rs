@@ -4,7 +4,7 @@ use std::fmt;
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::rules::{Document, Resolved};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
-use agent_ix_semantic_ir::vocabulary::{Declaration, Shape};
+use agent_ix_semantic_ir::vocabulary::{Declaration, Identity, Shape};
 use ix_trace_rs::implements;
 
 use super::names::{reserve, Collision};
@@ -17,6 +17,7 @@ pub(super) struct Model<'a> {
     pub(super) document: &'a Json,
     constructs: HashMap<(&'a str, &'a str), Declaration>,
     semantic: Document<'a>,
+    pub(super) field_names: HashMap<&'a str, &'a str>,
 }
 
 impl<'a> Model<'a> {
@@ -28,6 +29,19 @@ impl<'a> Model<'a> {
         identity.strip_prefix(agent_ix_semantic_ir::rules::NATIVE_PREFIX)?;
         match self.semantic.resolve(identity) {
             Some(Resolved::Native(scalar)) => Some(scalar),
+            _ => None,
+        }
+    }
+
+    pub(super) fn equality(&self, entry: &Entry<'a>) -> Option<Identity> {
+        let declaration = self.declaration(entry.authored)?;
+        match declaration.identity {
+            Identity::Value => Some(Identity::Value),
+            Identity::Identified
+                if entry.authored.get("abstract").and_then(Json::as_bool) != Some(true) =>
+            {
+                Some(Identity::Identified)
+            }
             _ => None,
         }
     }
@@ -227,6 +241,11 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
         constructs,
         constraints,
     };
+    let field_names = definitions
+        .iter()
+        .flat_map(|entry| array(entry, "fields"))
+        .map(|field| (text(field, "identity"), text(field, "name")))
+        .collect();
     let entries = definitions
         .into_iter()
         .map(|entry| resolver.entry(entry))
@@ -236,6 +255,7 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
         document: read.document(),
         constructs: resolver.constructs,
         semantic: resolver.document,
+        field_names,
     })
 }
 

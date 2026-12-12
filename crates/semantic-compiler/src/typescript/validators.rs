@@ -3,6 +3,7 @@ use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::{to_document_string, Json};
 use agent_ix_semantic_ir::number::ecma_number_to_string;
+use agent_ix_semantic_ir::vocabulary::Identity;
 use ix_trace_rs::implements;
 
 use super::model::{text, Entry, Form, IntegerBounds, Model};
@@ -53,6 +54,9 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     };
     for entry in entries {
         render_one(&mut body, entry, &targets)?;
+        if let Some(identity) = model.equality(entry) {
+            equality(&mut body, model, entry, identity);
+        }
         names.push(entry.name.as_str());
     }
     if body.contains("checkNative(") {
@@ -103,6 +107,37 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
         source.push('\n');
     }
     Ok(source)
+}
+
+fn equality(output: &mut String, model: &Model<'_>, entry: &Entry<'_>, identity: Identity) {
+    let name = &entry.name;
+    let description = if identity == Identity::Value {
+        "one value: every field equal"
+    } else {
+        "one instance: every identity field equal"
+    };
+    writeln!(output, "/** Whether two `{name}` values are {description}. */\nexport function {name}Equals(left: {name}, right: {name}): boolean {{").expect("write into String");
+    if identity == Identity::Value {
+        output.push_str("\treturn !isUniqueCollection([left, right]);\n");
+    } else {
+        let mut fields = crate::array(entry.authored, "identityFields")
+            .iter()
+            .filter_map(Json::as_str)
+            .filter_map(|identity| model.field_names.get(identity))
+            .map(|field| {
+                let field = literal(field);
+                format!("isUniqueCollection([left[{field}], right[{field}]])")
+            })
+            .peekable();
+        while let Some(differs) = fields.next() {
+            if fields.peek().is_some() {
+                writeln!(output, "\tif ({differs}) return false;").expect("write into String");
+            } else {
+                writeln!(output, "\treturn !{differs};").expect("write into String");
+            }
+        }
+    }
+    output.push_str("}\n\n");
 }
 
 struct Targets<'model, 'source> {
@@ -555,7 +590,7 @@ fn condition(domain: &ConstraintDomain<'_>, keyword: &str, constraint: &Json) ->
     })
 }
 
-fn order(keyword: &str) -> Option<&'static str> {
+pub(super) fn order(keyword: &str) -> Option<&'static str> {
     Some(match keyword {
         "min" => ">=",
         "max" => "<=",
@@ -589,7 +624,7 @@ fn enum_condition(scalar: &str, wide: bool, values: &[Json]) -> Option<String> {
     Some(test)
 }
 
-fn format_check(name: &str) -> Option<&'static str> {
+pub(super) fn format_check(name: &str) -> Option<&'static str> {
     Some(match name {
         "agent-ix:uuid" => {
             r"/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/"

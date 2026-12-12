@@ -1,0 +1,250 @@
+use std::collections::HashMap;
+
+use agent_ix_semantic_ir::diag::{child, index, locus_for, Located, Severity};
+use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::rules::{Document, Resolved};
+
+use super::model::{text, Form, Model, ModelError};
+use super::package::PackageError;
+use super::validators::{format_check, order};
+use crate::{array, ReadIr};
+
+const FORMAT: &str = "agent-ix.typescript-backend.FORMAT_NOT_IMPLEMENTED";
+const DURATION_ORDER: &str = "agent-ix.typescript-backend.DURATION_ORDER_NOT_REPRESENTABLE";
+const ABSTRACT: &str = "agent-ix.typescript-backend.ABSTRACT_TYPE_HELD";
+const COLLISION: &str = "agent-ix.typescript-backend.IDENTIFIER_COLLISION";
+const CONTRACT: &str = "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION";
+const LOSS: &str = "agent-ix.compiler.UNDECLARED_LOSS";
+const COMPILER: &str = "ix://agent-ix/filament-core-data/compiler";
+
+pub(super) fn declared(read: &ReadIr) -> Vec<Located> {
+    let Some(document) = Document::read(&read.bundle) else {
+        return Vec::new();
+    };
+    let mut diagnostics = Vec::new();
+    for (position, definition) in array(read.document(), "types").iter().enumerate() {
+        let at = index("/ir/types", position);
+        let owner = text(definition, "identity");
+        let mut rule_sites = vec![(at.clone(), definition)];
+        rule_sites.extend(
+            array(definition, "fields")
+                .iter()
+                .enumerate()
+                .map(|(position, field)| (index(&child(&at, "fields"), position), field)),
+        );
+        for (pointer, subject) in rule_sites {
+            for (position, constraint) in array(subject, "constraints").iter().enumerate() {
+                let constraint_at = index(&child(&pointer, "constraints"), position);
+                let keyword = text(constraint, "keyword");
+                let operand = constraint
+                    .get("operands")
+                    .and_then(|operands| operands.get("name"))
+                    .and_then(Json::as_str)
+                    .unwrap_or_default();
+                if keyword == "format" && format_check(operand).is_none() {
+                    let pointer = child(&child(&constraint_at, "operands"), "name");
+                    diagnostics.push(diagnostic(
+                        read,
+                        FORMAT,
+                        owner,
+                        pointer,
+                        "format-constraint",
+                        operand,
+                    ));
+                }
+                let applies = constraint
+                    .get("appliesTo")
+                    .and_then(Json::as_str)
+                    .unwrap_or_else(|| text(subject, "identity"));
+                let duration = match document.resolve(applies) {
+                    Some(Resolved::Native(scalar)) => scalar == "duration",
+                    Some(Resolved::Node(node)) => text(node, "scalar") == "duration",
+                    None => false,
+                };
+                if order(keyword).is_some() && duration {
+                    let pointer = child(&constraint_at, "keyword");
+                    diagnostics.push(diagnostic(
+                        read,
+                        DURATION_ORDER,
+                        owner,
+                        pointer,
+                        "duration-order",
+                        keyword,
+                    ));
+                }
+            }
+        }
+        let mut held = Vec::new();
+        for (collection, member) in [("fields", "typeRef"), ("variants", "payloadType")] {
+            held.extend(array(definition, collection).iter().enumerate().map(
+                |(position, node)| {
+                    let pointer = child(&index(&child(&at, collection), position), member);
+                    (pointer, text(node, member))
+                },
+            ));
+        }
+        if text(definition, "kind") != "reference" {
+            held.extend(
+                ["target", "items", "values"]
+                    .map(|member| (child(&at, member), text(definition, member))),
+            );
+        }
+        for (pointer, identity) in held {
+            if document
+                .type_of(identity)
+                .and_then(|node| node.get("abstract"))
+                .and_then(Json::as_bool)
+                == Some(true)
+            {
+                diagnostics.push(diagnostic(
+                    read,
+                    ABSTRACT,
+                    owner,
+                    pointer,
+                    "abstract-type-held",
+                    identity,
+                ));
+            }
+        }
+    }
+    diagnostics
+}
+
+pub(super) fn generated_names(read: &ReadIr, model: &Model<'_>) -> Vec<Located> {
+    let defined: HashMap<_, _> = model
+        .entries
+        .iter()
+        .map(|entry| (entry.name.as_str(), text(entry.authored, "identity")))
+        .collect();
+    let mut diagnostics = Vec::new();
+    for entry in &model.entries {
+        let owner = text(entry.authored, "identity");
+        let state_name = matches!(
+            &entry.form,
+            Form::Record {
+                states: Some(_),
+                ..
+            }
+        )
+        .then(|| format!("{}State", entry.name));
+        let equality_name = model
+            .equality(entry)
+            .map(|_| format!("{}Equals", entry.name));
+        for name in [state_name, equality_name].into_iter().flatten() {
+            if let Some(clash) = defined.get(name.as_str()) {
+                let detail = format!("{name} is minted by {owner} and by {clash}");
+                diagnostics.push(diagnostic(
+                    read,
+                    COLLISION,
+                    owner,
+                    type_pointer(read, owner),
+                    "identifier-collision",
+                    &detail,
+                ));
+            }
+        }
+    }
+    diagnostics
+}
+
+pub(super) fn model(read: &ReadIr, error: ModelError<'_>) -> Vec<Located> {
+    match error {
+        ModelError::Names(collisions) => collisions
+            .into_iter()
+            .map(|collision| {
+                let owner = collision.owners[0];
+                let detail = format!(
+                    "{} is minted by {}",
+                    collision.identifier,
+                    collision.owners.join(", ")
+                );
+                diagnostic(
+                    read,
+                    COLLISION,
+                    owner,
+                    type_pointer(read, owner),
+                    "identifier-collision",
+                    &detail,
+                )
+            })
+            .collect(),
+        ModelError::InheritedField { identity, name } => vec![diagnostic(
+            read,
+            COLLISION,
+            identity,
+            type_pointer(read, identity),
+            "inherited-field-collision",
+            &format!("two effective fields are named {name}; neither redefines the other"),
+        )],
+        ModelError::Unsupported { identity, kind } => vec![diagnostic(
+            read,
+            LOSS,
+            identity,
+            type_pointer(read, identity),
+            "type-kind",
+            kind,
+        )],
+        ModelError::Invalid => vec![diagnostic(
+            read,
+            CONTRACT,
+            COMPILER,
+            "/ir".to_owned(),
+            "admitted document",
+            "model construction failed",
+        )],
+    }
+}
+
+pub(super) fn package(read: &ReadIr, error: PackageError<'_>) -> Located {
+    match error {
+        PackageError::Validator(error) => diagnostic(
+            read,
+            LOSS,
+            error.identity,
+            type_pointer(read, error.identity),
+            error.feature,
+            "validator generation refused",
+        ),
+        error => diagnostic(
+            read,
+            CONTRACT,
+            COMPILER,
+            "/ir/package".to_owned(),
+            "package",
+            &error.to_string(),
+        ),
+    }
+}
+
+fn type_pointer(read: &ReadIr, identity: &str) -> String {
+    array(read.document(), "types")
+        .iter()
+        .position(|node| text(node, "identity") == identity)
+        .map_or_else(
+            || "/ir/types".to_owned(),
+            |position| index("/ir/types", position),
+        )
+}
+
+fn diagnostic(
+    read: &ReadIr,
+    code: &'static str,
+    owner: &str,
+    pointer: String,
+    feature: &str,
+    detail: &str,
+) -> Located {
+    let message = format!(
+        "{pointer}: the TypeScript target cannot represent {feature} on {owner} ({detail})"
+    );
+    let locus = locus_for(&read.bundle, &pointer);
+    Located {
+        code,
+        owner: owner.to_owned(),
+        pointer,
+        message,
+        blocking: true,
+        severity: Severity::Error,
+        locus,
+    }
+}

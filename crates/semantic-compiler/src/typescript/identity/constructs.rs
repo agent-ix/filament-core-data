@@ -14,11 +14,11 @@ const TYPE_STRINGS: &str = "Partial<Record<ExportedTypeName, readonly string[]>>
 const TYPE_TRUE: &str = "Partial<Record<ExportedTypeName, true>>";
 
 #[implements("FR-067-AC-19", "FR-067-AC-20")]
-pub(super) fn render(output: &mut String, model: &Model<'_>, field_names: &BTreeMap<&str, &str>) {
+pub(super) fn render(output: &mut String, model: &Model<'_>) {
     let populations = array(model.document, "populations");
     let mut tables: BTreeMap<&str, Table> = BTreeMap::new();
     let mut construct_without_identity = false;
-    let field_name = |identity| field_names.get(identity).copied().unwrap_or(identity);
+    let field_name = |identity| model.field_names.get(identity).copied().unwrap_or(identity);
     for entry in &model.entries {
         let node = entry.authored;
         let declaration = model.declaration(node);

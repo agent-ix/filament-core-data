@@ -36,12 +36,6 @@ struct Tables {
 #[implements("FR-067-AC-1", "FR-067-AC-2", "FR-067-AC-3", "FR-067-AC-21")]
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut tables = Tables::default();
-    let field_names: BTreeMap<_, _> = model
-        .entries
-        .iter()
-        .flat_map(|entry| array(entry.authored, "fields"))
-        .map(|field| (text(field, "identity"), text(field, "name")))
-        .collect();
     for entry in &model.entries {
         let id = entry.name.as_str();
         let authored = entry.authored;
@@ -70,7 +64,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
                 let names = array(authored, "identityFields")
                     .iter()
                     .filter_map(Json::as_str)
-                    .filter_map(|identity| field_names.get(identity).copied());
+                    .filter_map(|identity| model.field_names.get(identity).copied());
                 tables
                     .type_identity_fields
                     .insert(id.to_owned(), string_list(names));
@@ -256,7 +250,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
         )
         .expect("write into String");
     }
-    constructs::render(&mut output, model, &field_names);
+    constructs::render(&mut output, model);
     output
 }
 

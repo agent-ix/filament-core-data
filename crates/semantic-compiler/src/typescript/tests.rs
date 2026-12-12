@@ -264,6 +264,143 @@ fn native_construct_metadata_carries_members_operation_frames_and_population_kin
 }
 
 #[test]
+#[trace("FR-064-AC-25", "FR-068-AC-28")]
+fn construct_equality_and_target_losses_follow_the_declared_identity() {
+    let read =
+        read_ir(CONSTRUCTS.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
+    let package = super::generate(&read);
+    assert_eq!(package.files.len(), 7, "{:?}", package.diagnostics);
+    assert!(package.diagnostics.iter().all(|entry| !entry.blocking));
+    execute_package(
+        &package.files,
+        r#"
+import assert from "node:assert/strict";
+import { OrderEquals, OrderLineEquals } from "./compiled/index.js";
+assert.equal(OrderEquals({ id: "first" }, { id: "first", note: "changed" }), true);
+assert.equal(OrderEquals({ id: "first" }, { id: "second" }), false);
+assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { quantity: 2, sku: "one" }), true);
+assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { sku: "one", quantity: 3 }), false);
+"#,
+    );
+
+    let original: Value = serde_json::from_str(CONSTRUCTS).expect("constructs fixture");
+    for display_name in ["OrderLifecycleState", "OrderEquals", "OrderLineEquals"] {
+        let mut input = original.clone();
+        input["types"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|entry| entry["displayName"] == "OrderStatus")
+            .unwrap()["displayName"] = display_name.into();
+        let read =
+            read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+        assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
+        let refused = super::generate(&read);
+        assert!(refused.files.is_empty());
+        let [finding] = refused.diagnostics.as_slice() else {
+            panic!("{:?}", refused.diagnostics);
+        };
+        assert_eq!(
+            finding.code,
+            "agent-ix.typescript-backend.IDENTIFIER_COLLISION"
+        );
+        assert!(finding.message.contains(display_name));
+        assert!(finding.locus.is_some());
+    }
+    let mut held = original.clone();
+    let types = held["types"].as_array_mut().unwrap();
+    let party = types
+        .iter()
+        .find(|entry| entry["displayName"] == "Party")
+        .unwrap()["identity"]
+        .clone();
+    types
+        .iter_mut()
+        .find(|entry| entry["displayName"] == "Order")
+        .unwrap()["fields"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|field| field["name"] == "status")
+        .unwrap()["typeRef"] = party.clone();
+    let read = read_ir(held.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
+    let refused = super::generate(&read);
+    assert!(refused.files.is_empty());
+    let [finding] = refused.diagnostics.as_slice() else {
+        panic!("{:?}", refused.diagnostics);
+    };
+    assert_eq!(
+        finding.code,
+        "agent-ix.typescript-backend.ABSTRACT_TYPE_HELD"
+    );
+    assert!(finding.pointer.ends_with("/typeRef"));
+    assert!(finding.locus.is_some());
+
+    let mut referring = original;
+    let types = referring["types"].as_array_mut().unwrap();
+    let origin = types
+        .iter()
+        .find(|entry| entry["displayName"] == "Party")
+        .unwrap()["origin"]
+        .clone();
+    types.push(serde_json::json!({"identity": "ix://agent-ix/orders/PartyRef", "displayName": "PartyRef", "kind": "reference", "target": party, "roles": [], "unknownPolicy": "reject", "origin": origin, "extensions": [], "constraints": []}));
+    let read =
+        read_ir(referring.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    let observed = super::generate(&read);
+    assert_eq!(observed.files.len(), 7, "{:?}", observed.diagnostics);
+}
+
+#[test]
+#[trace("FR-068-AC-28")]
+fn format_and_duration_order_are_target_losses_without_admission_errors() {
+    let mut input: Value = serde_json::from_str(INPUT).expect("fixture JSON");
+    let types = input["types"].as_array_mut().expect("types");
+    let count = types
+        .iter_mut()
+        .find(|node| node["displayName"] == "Count")
+        .expect("Count");
+    count["scalar"] = "duration".into();
+    count["constraints"][0]["operands"]["value"] = "PT1S".into();
+    let mut format = count["constraints"][0].clone();
+    format["identity"] = "ix://agent-ix/conformance/constraint/text-custom-format".into();
+    format["appliesTo"] = "ix://agent-ix/conformance/Text".into();
+    format["keyword"] = "format".into();
+    format["operands"] = serde_json::json!({"name": "agent-ix:unknown-format"});
+    types
+        .iter_mut()
+        .find(|node| node["displayName"] == "Text")
+        .expect("Text")["constraints"] = vec![format].into();
+    let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
+    let refused = super::generate(&read);
+    assert!(refused.files.is_empty());
+    let mut codes = refused
+        .diagnostics
+        .iter()
+        .map(|finding| {
+            assert!(finding.blocking);
+            assert!(finding.locus.is_some());
+            (finding.code, finding.owner.as_str())
+        })
+        .collect::<Vec<_>>();
+    codes.sort_unstable();
+    assert_eq!(
+        codes,
+        [
+            (
+                "agent-ix.typescript-backend.DURATION_ORDER_NOT_REPRESENTABLE",
+                "ix://agent-ix/conformance/Count"
+            ),
+            (
+                "agent-ix.typescript-backend.FORMAT_NOT_IMPLEMENTED",
+                "ix://agent-ix/conformance/Text"
+            ),
+        ]
+    );
+}
+
+#[test]
 #[trace("FR-065-AC-23")]
 fn private_package_compiles_and_validates_through_its_named_barrel() {
     let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
