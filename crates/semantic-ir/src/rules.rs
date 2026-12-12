@@ -1351,6 +1351,7 @@ struct ReferenceContext<'a, 'b> {
 }
 
 impl ReferenceContext<'_, '_> {
+    #[implements("FR-050-AC-19")]
     fn is_selected_export(&self, reference: &str) -> bool {
         matches!(self.exports, Some(ImportedExports::Selected(exports)) if exports.contains(reference))
     }
@@ -1381,6 +1382,7 @@ impl ReferenceContext<'_, '_> {
 }
 
 #[implements("FR-028-AC-14")]
+#[implements("FR-050-AC-19")]
 fn per_type<'a>(
     document: &Document<'a>,
     exports: Option<ImportedExports<'a>>,
