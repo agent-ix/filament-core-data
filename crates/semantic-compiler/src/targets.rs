@@ -600,6 +600,7 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
     Ok(findings)
 }
 
+#[implements("FR-148-AC-8")]
 fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
     let tuple_kinds: HashSet<_> = array(ir, "constructs")
         .iter()
