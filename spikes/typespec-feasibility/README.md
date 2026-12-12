@@ -26,9 +26,22 @@ The experiment must preserve four evidence layers:
 4. `evidence/` — exact tools, commands, results, limitations, compatibility,
    clean-run fingerprint, recommendation inputs, and validation.
 
-The one-command interface is `pnpm run spike:typespec`. It regenerates only
-inside this directory or a caller-supplied temporary output. `--check` compares
-fresh output with the checked-in evidence without rewriting it.
+From the repository root, install the Node dependencies from `pnpm-lock.yaml`
+and provision the repository-local Python 3.13 environment from `poetry.lock`:
+
+```sh
+pnpm install --frozen-lockfile
+POETRY_VIRTUALENVS_IN_PROJECT=true poetry env use python3.13
+POETRY_VIRTUALENVS_IN_PROJECT=true poetry sync --only python-backend
+```
+
+The Rust compiler and the crates named in `generated/custom/rust/Cargo.lock`
+must be available in the local Cargo cache for the offline Rust checks. The
+runner uses the repository's `.venv` for Python generation and consumers.
+
+Run `pnpm run spike:typespec:check` from the repository root to regenerate in a
+temporary directory and compare the results with the checked-in evidence.
+`pnpm run spike:typespec` updates the retained output in this directory.
 
 The acceptance report classifies every capability as `pass`, `partial`,
 `fail`, or `not-applicable`. The spike never publishes, updates a catalog,

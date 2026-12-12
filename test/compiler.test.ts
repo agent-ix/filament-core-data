@@ -37,8 +37,8 @@ import {
  * TC-375, TC-376, TC-377, TC-378, TC-379, TC-380, TC-381, TC-383, TC-384,
  * TC-385, TC-386, TC-387, TC-388, TC-389, TC-390, TC-391, TC-392, TC-393,
  * TC-394, TC-395, TC-396, TC-397.
- * TC-370 and TC-382 are blocked on issue #42 (the retained evidence records the
- * minting host's tool versions and the generated Python models need >= 3.11).
+ * TC-370 runs through the documented `pnpm run spike:typespec:check` entry
+ * point. TC-382 covers the local Cargo cache prerequisite.
  * Acceptance criteria: FR-041-AC-1..13, FR-042-AC-1..11,
  * FR-043-AC-1..8, FR-044-AC-2..12, NFR-017-AC-1..7, NFR-018-AC-1..7.
  * Constraints: FR-041-CON-1..5, FR-042-CON-1..5,
