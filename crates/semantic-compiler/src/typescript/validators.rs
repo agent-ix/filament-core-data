@@ -2,6 +2,7 @@ use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::{to_document_string, Json};
 use agent_ix_semantic_ir::number::ecma_number_to_string;
+use ix_trace_rs::implements;
 
 use super::model::{text, Entry, Form, IntegerBounds, Model};
 
@@ -24,6 +25,7 @@ pub(super) struct Unsupported<'a> {
     pub(super) feature: &'a str,
 }
 
+#[implements("FR-066-AC-33")]
 pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     let mut body = String::new();
     let mut names = Vec::new();
