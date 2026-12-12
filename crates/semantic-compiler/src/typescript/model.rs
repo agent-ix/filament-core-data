@@ -1,0 +1,376 @@
+use std::collections::{BTreeSet, HashMap};
+use std::fmt;
+
+use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::rules::{Document, Resolved};
+use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
+use agent_ix_semantic_ir::vocabulary::Shape;
+
+use super::names::{reserve, Collision};
+use crate::{array, ReadIr};
+
+const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wire-form";
+
+pub(super) struct Model<'a> {
+    pub(super) entries: Vec<Entry<'a>>,
+}
+
+pub(super) struct Entry<'a> {
+    pub(super) name: String,
+    pub(super) authored: &'a Json,
+    pub(super) form: Form<'a>,
+}
+
+pub(super) enum Form<'a> {
+    Scalar {
+        scalar: &'a str,
+        primitive: &'static str,
+    },
+    Record {
+        fields: Vec<Member<'a>>,
+        states: Option<Vec<&'a str>>,
+    },
+    Alias(String),
+    Enum(Vec<&'a str>),
+    Union {
+        variants: Vec<Variant<'a>>,
+        untagged: bool,
+    },
+    Sequence(String),
+    Map(String),
+    Reference(&'a str),
+    Interface(Vec<Operation<'a>>),
+    Namespace,
+}
+
+pub(super) struct Variant<'a> {
+    pub(super) name: &'a str,
+    pub(super) payload: Option<String>,
+}
+
+pub(super) struct Member<'a> {
+    pub(super) authored: &'a Json,
+    pub(super) name: &'a str,
+    pub(super) element: String,
+    pub(super) optional: bool,
+    pub(super) nullable: bool,
+    pub(super) collection: bool,
+}
+
+pub(super) struct Operation<'a> {
+    pub(super) name: &'a str,
+    pub(super) params: Vec<Member<'a>>,
+    pub(super) returns: Option<Member<'a>>,
+}
+
+#[derive(Debug)]
+pub(super) enum ModelError<'a> {
+    Invalid,
+    Names(Vec<Collision<'a>>),
+    Unsupported { identity: &'a str, kind: &'a str },
+    InheritedField { identity: &'a str, name: &'a str },
+}
+
+impl fmt::Display for ModelError<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Invalid => formatter.write_str("TypeScript requires admitted Semantic IR"),
+            Self::Names(collisions) => {
+                let descriptions = collisions
+                    .iter()
+                    .map(|collision| {
+                        format!(
+                            "{} is minted by {}",
+                            collision.identifier,
+                            collision.owners.join(", ")
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                formatter.write_str(&descriptions.join("\n"))
+            }
+            Self::Unsupported { identity, kind } => write!(
+                formatter,
+                "TypeScript has no `{kind}` declaration for {identity}"
+            ),
+            Self::InheritedField { identity, name } => write!(
+                formatter,
+                "two effective fields on {identity} are named {name}"
+            ),
+        }
+    }
+}
+
+struct Resolver<'a> {
+    document: Document<'a>,
+    names: HashMap<&'a str, String>,
+    shapes: HashMap<(&'a str, &'a str), Shape>,
+}
+
+pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
+    if read.diagnostics().iter().any(|finding| finding.blocking) {
+        return Err(ModelError::Invalid);
+    }
+    let document = Document::read(&read.bundle).ok_or(ModelError::Invalid)?;
+    let definitions = ordered(array(read.document(), "types"));
+    let names = reserve(
+        definitions
+            .iter()
+            .map(|node| (text(node, "identity"), text(node, "displayName"))),
+    )
+    .map_err(ModelError::Names)?;
+    let shapes = array(read.document(), "constructs")
+        .iter()
+        .filter_map(|entry| {
+            let kind = entry.get("kind")?;
+            let shape = Shape::parse(text(entry.get("construct")?, "shape"))?;
+            Some(((text(kind, "module"), text(kind, "name")), shape))
+        })
+        .collect();
+    let resolver = Resolver {
+        document,
+        names,
+        shapes,
+    };
+    let entries = definitions
+        .into_iter()
+        .map(|entry| resolver.entry(entry))
+        .collect::<Result<_, _>>()?;
+    Ok(Model { entries })
+}
+
+impl<'a> Resolver<'a> {
+    fn entry(&self, authored: &'a Json) -> Result<Entry<'a>, ModelError<'a>> {
+        let identity = text(authored, "identity");
+        let name = self.names[identity].clone();
+        let kind = self.kind(authored);
+        let form = match kind {
+            "scalar" => {
+                let scalar = text(authored, "scalar");
+                Form::Scalar {
+                    scalar,
+                    primitive: self.primitive(identity, scalar),
+                }
+            }
+            "record" | "state_machine" => {
+                let fields = self.fields(authored)?;
+                let states = (kind == "state_machine").then(|| {
+                    array(authored, "states")
+                        .iter()
+                        .map(|state| text(state, "name"))
+                        .collect()
+                });
+                Form::Record { fields, states }
+            }
+            "alias" => match self.document.resolve(identity) {
+                Some(Resolved::Node(node)) if text(node, "kind") == "scalar" => {
+                    Form::Alias(self.primitive(identity, text(node, "scalar")).to_owned())
+                }
+                Some(Resolved::Native(scalar)) => {
+                    Form::Alias(self.primitive(identity, scalar).to_owned())
+                }
+                _ => Form::Alias(self.element(text(authored, "target"))),
+            },
+            "enum" => Form::Enum(
+                ordered(array(authored, "variants"))
+                    .into_iter()
+                    .map(|variant| text(variant, "name"))
+                    .collect(),
+            ),
+            "union" => Form::Union {
+                variants: ordered(array(authored, "variants"))
+                    .into_iter()
+                    .map(|variant| Variant {
+                        name: text(variant, "name"),
+                        payload: variant
+                            .get("payloadType")
+                            .and_then(Json::as_str)
+                            .map(|target| self.element(target)),
+                    })
+                    .collect(),
+                untagged: extension(authored, WIRE_FORM)
+                    .is_some_and(|payload| text(payload, "wireForm") == "untagged"),
+            },
+            "reference" => Form::Reference(text(authored, "target")),
+            "sequence" => Form::Sequence(self.element(text(authored, "items"))),
+            "map" => Form::Map(self.element(text(authored, "values"))),
+            "interface" => Form::Interface(
+                ordered(array(authored, "operations"))
+                    .into_iter()
+                    .map(|operation| Operation {
+                        name: text(operation, "name"),
+                        params: ordered(array(operation, "params"))
+                            .into_iter()
+                            .map(|parameter| self.member(parameter))
+                            .collect(),
+                        returns: operation.get("returns").map(|returns| self.member(returns)),
+                    })
+                    .collect(),
+            ),
+            "namespace" => Form::Namespace,
+            _ => return Err(ModelError::Unsupported { identity, kind }),
+        };
+        Ok(Entry {
+            name,
+            authored,
+            form,
+        })
+    }
+
+    fn kind(&self, node: &'a Json) -> &'a str {
+        let Some(kind) = node.get("kind") else {
+            return "";
+        };
+        self.shapes
+            .get(&(text(kind, "module"), text(kind, "name")))
+            .map_or_else(
+                || kind.as_str().unwrap_or_default(),
+                |shape| match shape {
+                    Shape::Record | Shape::Sequence => "record",
+                    Shape::StateMachine => "state_machine",
+                    Shape::Enumeration => "enum",
+                    Shape::Interface => "interface",
+                    Shape::Namespace => "namespace",
+                    Shape::Alias => "alias",
+                    Shape::Tuple => "tuple",
+                },
+            )
+    }
+
+    fn fields(&self, definition: &'a Json) -> Result<Vec<Member<'a>>, ModelError<'a>> {
+        let mut nodes = vec![definition];
+        let mut seen = BTreeSet::new();
+        let mut fields = Vec::new();
+        while let Some(parent) = nodes.pop() {
+            if !seen.insert(text(parent, "identity")) {
+                continue;
+            }
+            fields.extend(array(parent, "fields"));
+            nodes.extend(
+                array(parent, "supertypes")
+                    .iter()
+                    .filter_map(Json::as_str)
+                    .filter_map(|identity| self.document.type_of(identity)),
+            );
+        }
+        let redefined: BTreeSet<_> = fields
+            .iter()
+            .filter_map(|field| field.get("redefines").and_then(Json::as_str))
+            .collect();
+        fields.retain(|field| !redefined.contains(text(field, "identity")));
+        fields.sort_unstable_by_key(|field| text(field, "identity"));
+        let mut names = BTreeSet::new();
+        let mut members = Vec::new();
+        for field in fields {
+            let name = text(field, "name");
+            if !names.insert(name) {
+                return Err(ModelError::InheritedField {
+                    identity: text(definition, "identity"),
+                    name,
+                });
+            }
+            members.push(self.member(field));
+        }
+        Ok(members)
+    }
+
+    fn member(&self, authored: &'a Json) -> Member<'a> {
+        let bounds = authored.get("multiplicity");
+        Member {
+            authored,
+            name: text(authored, "name"),
+            element: self.element(text(authored, "typeRef")),
+            optional: text(authored, "presence") == "optional",
+            nullable: authored.get("nullable").and_then(Json::as_bool) == Some(true),
+            collection: bounds
+                .and_then(|bounds| bounds.get("upper"))
+                .and_then(Json::as_i64)
+                .is_none_or(|upper| upper > 1),
+        }
+    }
+
+    fn element(&self, identity: &str) -> String {
+        if let Some(name) = self.names.get(identity) {
+            return name.clone();
+        }
+        match self.document.resolve(identity) {
+            Some(Resolved::Native(scalar)) => primitive(scalar, false),
+            _ => "never",
+        }
+        .to_owned()
+    }
+
+    fn primitive(&self, identity: &'a str, scalar: &str) -> &'static str {
+        primitive(scalar, scalar == "integer" && self.wide_integer(identity))
+    }
+
+    fn wide_integer(&self, mut identity: &'a str) -> bool {
+        let mut seen = BTreeSet::new();
+        let (mut lower, mut upper) = (None::<i128>, None::<i128>);
+        while let Some(node) = self
+            .document
+            .type_of(identity)
+            .filter(|_| seen.insert(identity))
+        {
+            for bound in array(node, "constraints") {
+                let Some(value) = bound
+                    .get("operands")
+                    .and_then(|object| object.get("value"))
+                    .and_then(Json::as_str)
+                    .and_then(|text| text.parse::<i128>().ok())
+                else {
+                    continue;
+                };
+                match text(bound, "keyword") {
+                    "min" | "exclusiveMin" => {
+                        let value = value
+                            .saturating_add(i128::from(text(bound, "keyword") == "exclusiveMin"));
+                        lower = Some(lower.map_or(value, |lower| lower.max(value)));
+                    }
+                    "max" | "exclusiveMax" => {
+                        let value = value
+                            .saturating_sub(i128::from(text(bound, "keyword") == "exclusiveMax"));
+                        upper = Some(upper.map_or(value, |upper| upper.min(value)));
+                    }
+                    _ => {}
+                }
+            }
+            if self.kind(node) != "alias" {
+                break;
+            }
+            identity = text(node, "target");
+        }
+        let safe = i128::from(MAX_SAFE_INTEGER);
+        [lower, upper]
+            .into_iter()
+            .flatten()
+            .any(|bound| !(-safe..=safe).contains(&bound))
+    }
+}
+
+fn primitive(scalar: &str, wide: bool) -> &'static str {
+    match scalar {
+        "integer" if wide => "string",
+        "integer" | "float32" | "float64" => "number",
+        "boolean" => "boolean",
+        "decimal" | "string" | "bytes" | "date" | "datetime" | "duration" | "uuid" => "string",
+        "any" => "unknown",
+        _ => "never",
+    }
+}
+
+pub(super) fn text<'a>(node: &'a Json, member: &str) -> &'a str {
+    node.get(member).and_then(Json::as_str).unwrap_or_default()
+}
+
+fn ordered(nodes: &[Json]) -> Vec<&Json> {
+    let mut nodes: Vec<_> = nodes.iter().collect();
+    nodes.sort_unstable_by_key(|node| text(node, "identity"));
+    nodes
+}
+
+pub(super) fn extension<'a>(node: &'a Json, identity: &str) -> Option<&'a Json> {
+    array(node, "extensions")
+        .iter()
+        .find(|entry| text(entry, "identity") == identity)?
+        .get("payload")
+}

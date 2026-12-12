@@ -1,0 +1,264 @@
+use std::fmt::Write;
+
+use agent_ix_semantic_ir::json::{to_document_string, Json};
+
+use super::model::{extension, text, Entry, Form, Member, Model, Operation, Variant};
+
+const DOC: &str = "ix://agent-ix/semantic-core/ext/doc";
+
+pub(super) fn render(model: &Model<'_>) -> String {
+    let mut source = String::from(concat!(
+        "/**\n * The property that discriminates every generated union.\n",
+        " * Exported as one constant so that a `switch` over it narrows the default arm to `never`, and so that a ruling on agent-ix/filament-core-data#58 — which records that the published contract states no JSON wire form for a discriminated union — moves one declaration rather than every union.\n",
+        " */\nexport const UNION_DISCRIMINANT = \"kind\";\n",
+    ));
+    for entry in &model.entries {
+        if !matches!(entry.form, Form::Namespace) {
+            source.push('\n');
+            declaration(&mut source, entry);
+        }
+    }
+    source
+}
+
+fn declaration(output: &mut String, entry: &Entry<'_>) {
+    let name = &entry.name;
+    let mut note = String::new();
+    match &entry.form {
+        Form::Scalar { scalar, .. } => note.push_str(match *scalar {
+            "bytes" => "Base64 as RFC 4648 §4 defines it. A declared decision of this backend, not settled contract: agent-ix/filament-core-data#58 records that the published record states no wire form for the `bytes` kernel scalar.",
+            "date" => "An RFC 3339 full-date.",
+            "datetime" => "An RFC 3339 date-time.",
+            "duration" => "An ISO 8601 duration.",
+            "uuid" => "A UUID in its canonical hyphenated form.",
+            _ => "",
+        }),
+        Form::Reference(target) => write!(note, "An opaque reference to `{target}`. Construct one with `{name}Of`; a plain string is not assignable.").expect("write into String"),
+        _ => {}
+    }
+    jsdoc(output, "", [doc(entry.authored), &note]);
+    match &entry.form {
+        Form::Scalar { primitive, .. } => writeln!(output, "export type {name} = {primitive};"),
+        Form::Alias(target) => writeln!(output, "export type {name} = {target};"),
+        Form::Enum(variants) => writeln!(
+            output,
+            "export type {name} = {};",
+            alternatives(variants.iter().map(|variant| literal(variant)))
+        ),
+        Form::Union { variants, untagged } => {
+            union(output, name, variants, *untagged);
+            Ok(())
+        }
+        Form::Sequence(element) => writeln!(output, "export type {name} = readonly {element}[];"),
+        Form::Map(value) => writeln!(
+            output,
+            "export type {name} = {{\n\treadonly [key: string]: {value};\n}};"
+        ),
+        Form::Reference(_) => reference(output, name),
+        Form::Record { fields, states } => {
+            record(output, entry, fields);
+            if let Some(states) = states {
+                writeln!(
+                    output,
+                    "\n/** The states of `{name}`. */\nexport type {name}State = {};",
+                    alternatives(states.iter().map(|state| literal(state)))
+                )
+                .expect("write into String");
+            }
+            Ok(())
+        }
+        Form::Interface(operations) => {
+            let mut body = String::new();
+            for operation in operations {
+                method(&mut body, operation);
+            }
+            interface(output, name, &body)
+        }
+        Form::Namespace => unreachable!("namespace has no TypeScript declaration"),
+    }
+    .expect("write into String");
+}
+
+fn interface(output: &mut String, name: &str, body: &str) -> std::fmt::Result {
+    if body.is_empty() {
+        writeln!(output, "export interface {name} {{}}")
+    } else {
+        writeln!(output, "export interface {name} {{\n{body}}}")
+    }
+}
+
+fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
+    let policy = text(entry.authored, "unknownPolicy");
+    let open = matches!(policy, "preserve" | "surface");
+    let mut body = String::new();
+    if open {
+        let note = format!(
+            "Unknown members are admitted: this record declares `unknownPolicy: \"{policy}\"`."
+        );
+        jsdoc(&mut body, "\t", [note.as_str()]);
+        writeln!(
+            body,
+            "\treadonly __unknownPolicy?: {policy};",
+            policy = literal(policy)
+        )
+        .expect("write into String");
+    }
+    for field in fields {
+        let unit = field
+            .authored
+            .get("unit")
+            .and_then(Json::as_str)
+            .map_or_else(String::new, |unit| format!("Unit: {unit}."));
+        let default_kind = text(field.authored, "defaultKind");
+        let default = if default_kind.is_empty() || default_kind == "none" {
+            String::new()
+        } else {
+            let value =
+                to_document_string(field.authored.get("defaultValue").unwrap_or(&Json::Null));
+            format!("Default ({default_kind}): {value}.")
+        };
+        jsdoc(&mut body, "\t", [doc(field.authored), &unit, &default]);
+        writeln!(
+            body,
+            "\treadonly {}{}: {};",
+            property(field.name),
+            optional(field),
+            member_type(field, false)
+        )
+        .expect("write into String");
+    }
+    if open {
+        body.push_str("\treadonly [key: string]: unknown;\n");
+    }
+    interface(output, &entry.name, &body).expect("write into String");
+}
+
+fn union(output: &mut String, name: &str, variants: &[Variant<'_>], untagged: bool) {
+    if variants.is_empty() || untagged {
+        let items = variants
+            .iter()
+            .map(|variant| variant.payload.as_deref().unwrap_or("never").to_owned());
+        writeln!(output, "export type {name} = {};", alternatives(items))
+            .expect("write into String");
+        return;
+    }
+    write!(output, "export type {name} =").expect("write into String");
+    for variant in variants {
+        write!(output, "\n\t| {{ readonly kind: {}", literal(variant.name))
+            .expect("write into String");
+        if let Some(payload) = &variant.payload {
+            write!(output, "; readonly value: {payload}").expect("write into String");
+        }
+        output.push_str(" }");
+    }
+    output.push_str(";\n");
+}
+
+fn reference(output: &mut String, name: &str) -> std::fmt::Result {
+    writeln!(output, "declare const {name}Brand: unique symbol;")?;
+    writeln!(
+        output,
+        "export type {name} = string & {{ readonly [{name}Brand]: never }};"
+    )?;
+    writeln!(output, "function {name}Is(value: string): value is {name} {{\n\treturn typeof value === \"string\";\n}}")?;
+    writeln!(output, "export function {name}Of(value: string): {name} {{\n\tif ({name}Is(value)) return value;\n\tthrow new Error(\"unreachable: every string brands as {name}\");\n}}")
+}
+
+fn method(output: &mut String, operation: &Operation<'_>) {
+    let params = operation
+        .params
+        .iter()
+        .map(|param| {
+            format!(
+                "{}{}: {}",
+                property(param.name),
+                optional(param),
+                member_type(param, false)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let returns = operation
+        .returns
+        .as_ref()
+        .map_or_else(|| "void".to_owned(), |result| member_type(result, true));
+    writeln!(
+        output,
+        "\t{}({params}): {returns};",
+        property(operation.name)
+    )
+    .expect("write into String");
+}
+
+fn member_type(member: &Member<'_>, returns: bool) -> String {
+    let mut result = if member.collection {
+        format!("readonly {}[]", member.element)
+    } else {
+        member.element.clone()
+    };
+    let lower = member
+        .authored
+        .get("multiplicity")
+        .and_then(|multiplicity| multiplicity.get("lower"))
+        .and_then(Json::as_i64);
+    if returns && !member.collection && lower == Some(0) {
+        result.push_str(" | undefined");
+    }
+    if member.nullable {
+        result.push_str(" | null");
+    }
+    result
+}
+
+fn optional(member: &Member<'_>) -> &'static str {
+    if member.optional {
+        "?"
+    } else {
+        ""
+    }
+}
+
+fn property(name: &str) -> String {
+    let mut characters = name.chars();
+    let starts = characters
+        .next()
+        .is_some_and(|character| character.is_ascii_alphabetic() || matches!(character, '_' | '$'));
+    if starts
+        && characters
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '$'))
+    {
+        name.to_owned()
+    } else {
+        literal(name)
+    }
+}
+
+fn literal(value: &str) -> String {
+    serde_json::to_string(value).expect("encode JSON string")
+}
+
+fn alternatives(items: impl Iterator<Item = String>) -> String {
+    let items = items.collect::<Vec<_>>();
+    if items.is_empty() {
+        "never".to_owned()
+    } else {
+        items.join(" | ")
+    }
+}
+
+fn doc(node: &Json) -> &str {
+    extension(node, DOC).map_or("", |payload| text(payload, "text"))
+}
+
+fn jsdoc<'a>(output: &mut String, indent: &str, lines: impl IntoIterator<Item = &'a str>) {
+    let mut lines = lines.into_iter().filter(|line| !line.is_empty()).peekable();
+    if lines.peek().is_none() {
+        return;
+    }
+    writeln!(output, "{indent}/**").expect("write into String");
+    for line in lines.flat_map(|line| line.split('\n')) {
+        let content = format!("{indent} * {}", line.replace("*/", "*\\/"));
+        writeln!(output, "{}", content.trim_end()).expect("write into String");
+    }
+    writeln!(output, "{indent} */").expect("write into String");
+}

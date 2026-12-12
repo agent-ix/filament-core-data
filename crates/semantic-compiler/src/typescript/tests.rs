@@ -1,0 +1,93 @@
+use ix_trace_rs::trace;
+use serde_json::Value;
+
+use crate::{read_ir, ImportedExports};
+
+use super::{model, types};
+
+const INPUT: &str =
+    include_str!("../../../../test/fixtures/backends/typescript/input/semantic-ir.json");
+const FROZEN: &str =
+    include_str!("../../../../test/fixtures/backends/typescript/expected/types.ts");
+const CONSTRUCTS: &str =
+    include_str!("../../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json");
+
+fn render(input: &str) -> String {
+    let document = read_ir(input.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
+    assert!(
+        document.diagnostics().is_empty(),
+        "{:?}",
+        document.diagnostics()
+    );
+    let model = model::resolve(&document).unwrap_or_else(|error| panic!("{error}"));
+    types::render(&model)
+}
+
+#[test]
+#[trace("FR-064-AC-7", "FR-064-AC-8", "FR-064-AC-15", "FR-064-AC-29")]
+fn declaration_fixture_matches_the_current_typescript_projection() {
+    let current = FROZEN
+        .split_once("\n\n")
+        .expect("license header")
+        .1
+        .replace(
+            "export type Millis = Count;",
+            "export type Millis = number;",
+        );
+    let result = render(INPUT);
+    assert_eq!(result, current);
+    let mut permuted: Value = serde_json::from_str(INPUT).expect("fixture JSON");
+    permuted["types"].as_array_mut().expect("types").reverse();
+    assert_eq!(render(&permuted.to_string()), result);
+}
+
+#[test]
+#[trace("FR-064-AC-28")]
+fn integer_alias_width_preserves_the_target_and_exact_safe_boundary() {
+    let mut input: Value = serde_json::from_str(INPUT).expect("fixture JSON");
+    let nodes = input["types"].as_array().expect("types");
+    let base = nodes
+        .iter()
+        .find(|node| node["displayName"] == "Count")
+        .expect("Count");
+    let mut max = base["constraints"][0].clone();
+    max["identity"] = "ix://agent-ix/conformance/constraint/millis-max".into();
+    max["keyword"] = "max".into();
+    max["appliesTo"] = "ix://agent-ix/conformance/Millis".into();
+    max["diagnosticCode"] = "agent-ix.conformance.MILLIS_MAX".into();
+    let alias = nodes
+        .iter()
+        .position(|node| node["displayName"] == "Millis")
+        .expect("Millis");
+    for (bound, expected) in [
+        ("18446744073709551615", "string"),
+        ("9007199254740991", "number"),
+        ("100", "number"),
+    ] {
+        max["operands"]["value"] = bound.into();
+        input["types"][alias]["constraints"] = vec![max.clone()].into();
+        let result = render(&input.to_string());
+        assert!(result.contains("export type Count = number;"));
+        assert!(result.contains(&format!("export type Millis = {expected};")));
+    }
+}
+
+#[test]
+#[trace("FR-064-AC-25")]
+fn construct_projection_carries_declared_method_states_and_effective_fields() {
+    let result = render(CONSTRUCTS);
+    let (_, order) = result
+        .split_once("export interface Order {\n")
+        .expect("Order declaration");
+    let (order, _) = order.split_once("}\n").expect("Order declaration end");
+    assert_eq!(order.matches("readonly id: UUID;").count(), 1);
+    assert_eq!(
+        order
+            .matches("readonly labels?: readonly String[];")
+            .count(),
+        1
+    );
+    assert!(result.contains("export interface OrderRepository {\n\tfindById(id: UUID): Order | undefined;\n\tsave(order: Order): Order;\n}"));
+    assert!(result.contains("export type OrderLifecycleState = \"placed\" | \"shipped\";"));
+    assert!(!result.contains("export interface Ordering"));
+}
