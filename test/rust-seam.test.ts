@@ -159,8 +159,9 @@ describe("TC-683 published single-line paths", () => {
 				terminator,
 				`a${terminator}b`,
 				`a${terminator}`,
+				`a${terminator}/b`,
 				`a${terminator}/../b`,
-				`a${terminator}\b`,
+				`a${terminator}\\b`,
 			]),
 		];
 		for (const field of fields) {
