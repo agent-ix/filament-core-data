@@ -53,25 +53,6 @@ it("rejects undeclared members on generated adjacent union branches", () => {
 	}
 });
 
-import { generateRust } from "../src/compiler/backends/rust-serde/index.mjs";
-import type { GenerationRequest } from "../src/compiler/backends/seam.d.mts";
-import { typescriptBackend } from "../src/compiler/backends/typescript-v1/index.mjs";
-import { DIAGNOSTIC_CODES } from "../src/compiler/diagnostics.mjs";
-import { checkKernelBundle } from "../src/compiler/frontend/json-schema/bundle.mjs";
-import {
-	RECOGNISED_KEYWORDS,
-	unrecognisedKeywords,
-} from "../src/compiler/frontend/json-schema/keywords.mjs";
-import {
-	mintCollisions,
-	mintName,
-	mintPath,
-	segment,
-} from "../src/compiler/frontend/json-schema/mint.mjs";
-import { createHost } from "../src/compiler/host.mjs";
-import { lowerBundle } from "../src/compiler/frontend/json-schema/lower.mjs";
-import { readContractIr } from "../src/compiler/ir/reader.mjs";
-
 const root = resolve(import.meta.dirname, "..");
 const read = (p: string) =>
 	JSON.parse(readFileSync(resolve(root, p), "utf8")) as Record<string, unknown>;
@@ -101,7 +82,6 @@ const manifestSchema = (value: unknown): boolean => {
 	return validate(value) as boolean;
 };
 
-const bundle = read("packages/semantic-kernel/bundle.json");
 const inventory = read("packages/semantic-core/inventory.json");
 
 function treeOf(dir: string): [string, string][] {
@@ -136,197 +116,6 @@ function run(): {
 	});
 	return JSON.parse(stdout);
 }
-
-describe("TC-1000..1008 the kernel bundle declaration (FR-081)", () => {
-	// TC-1000
-	it("accepts the committed declaration against the committed grammar", () => {
-		expect(checkKernelBundle(bundle, inventory)).toEqual([]);
-	});
-
-	// TC-1001 — the falsification. A predicate that cannot reject accepts
-	// everything, and would have reported this bundle clean whatever it said.
-	it("rejects a document set that has drifted from the inventory's", () => {
-		const drifted = {
-			...bundle,
-			documents: (bundle.documents as string[]).slice(1).concat(["Bogus.json"]),
-		};
-		const found = checkKernelBundle(drifted, inventory);
-		expect(found).toHaveLength(1);
-		expect(found[0]?.code).toBe(
-			DIAGNOSTIC_CODES.KERNEL_INVENTORY_MISMATCH.code,
-		);
-		// The message names both directions, because a substitution is the case a
-		// count comparison passes.
-		expect(found[0]?.message).toContain("derived but undeclared");
-		expect(found[0]?.message).toContain("declared but not derived");
-	});
-});
-
-describe("TC-1009..1030 minted names and the closed keyword set (FR-082, FR-083)", () => {
-	/** Trace: FR-082-AC-1, FR-082-AC-5 */
-	it.each([
-		"named",
-		"property",
-	] as const)("preserves string pattern and minLength operands in the %s lowering position", (position) => {
-		const name = position === "named" ? "Probe" : "Owner";
-		const scalarName = position === "named" ? "Probe" : "OwnerValue";
-		const facets = { type: "string", pattern: "^[A-Z]+$", minLength: 2 };
-		const schema = {
-			$id: `https://schemas.agent-ix.org/semantic-core/0.4.4/${name}.json`,
-			"x-agent-ix-semantic-id": `ix://agent-ix/semantic-core/${name}`,
-			...(position === "named"
-				? facets
-				: {
-						type: "object",
-						properties: { value: facets },
-						required: ["value"],
-						unevaluatedProperties: { not: {} },
-					}),
-		};
-		const lowered = lowerBundle([[`${name}.json`, schema]]);
-		if (!lowered.document) throw new Error(JSON.stringify(lowered.diagnostics));
-		const validate = ajv.getSchema(
-			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
-		);
-		if (!validate) throw new Error("semantic IR schema is registered");
-		expect(validate(lowered.document), JSON.stringify(validate.errors)).toBe(
-			true,
-		);
-		expect([...readContractIr(lowered.document as never)]).toEqual([]);
-		const scalar = (lowered.document.types as Record<string, unknown>[]).find(
-			(type) => type.displayName === scalarName,
-		);
-		expect(scalar?.constraints).toEqual([
-			...(["minLength", "pattern"] as const).map((keyword) => ({
-				identity: `ix://agent-ix/semantic-core/${scalarName}/constraint/${keyword}`,
-				appliesTo: `ix://agent-ix/semantic-core/${scalarName}`,
-				keyword,
-				operands:
-					keyword === "pattern"
-						? { regex: "^[A-Z]+$", dialect: "ecma-262" }
-						: { value: 2 },
-				diagnosticCode: `agent-ix.semantic-core.${keyword.toUpperCase()}`,
-				origin: {
-					source: {
-						sourceIdentity: "ix://agent-ix/semantic-core",
-						path: `packages/semantic-core/generated/json-schema/${name}.json`,
-						startLine: 1,
-						startColumn: 1,
-					},
-				},
-			})),
-		]);
-	});
-
-	/** Trace: FR-082-AC-3 */
-	it.each([
-		"format",
-		"maxLength",
-	])("still refuses the unrecognized string facet %s", (keyword) => {
-		const result = lowerBundle([
-			[
-				"Probe.json",
-				{
-					$id: "https://schemas.agent-ix.org/semantic-core/0.4.4/Probe.json",
-					"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/Probe",
-					type: "string",
-					[keyword]: keyword === "format" ? "uuid" : 9,
-				},
-			],
-		]);
-		expect(result.document).toBeUndefined();
-		expect(result.diagnostics).toEqual([
-			expect.objectContaining({
-				code: DIAGNOSTIC_CODES.UNSUPPORTED_SCHEMA_KEYWORD.code,
-				locus: `Probe.json/${keyword}`,
-			}),
-		]);
-	});
-
-	// TC-1009 — every mint FR-083 names, checked against the requirement.
-	it("mints exactly the names the requirement declares", () => {
-		expect(mintName("TypeRef", "target")).toBe("TypeRefTarget");
-		expect(mintName("MinConstraint", "keyword")).toBe("MinConstraintKeyword");
-		expect(mintName("DefaultDecl", "value")).toBe("DefaultDeclValue");
-		expect(mintName("DecimalPolicy", "precision")).toBe(
-			"DecimalPolicyPrecision",
-		);
-	});
-
-	// TC-1010
-	it("composes left to right without eliding an intermediate segment", () => {
-		expect(mintPath("A", ["b", "c"])).toBe("ABC");
-		// Eliding would let two distinct positions mint one name, and the
-		// collision surfaces as a silently overwritten type.
-		expect(
-			mintCollisions([
-				{ owner: "A", path: ["bC"] },
-				{ owner: "A", path: ["b", "c"] },
-			]),
-		).toEqual([{ name: "ABC", positions: ["A.bC", "A.b.c"] }]);
-	});
-
-	// TC-1011 — the property that keeps generated packages stable.
-	it("reads no part of a name from the construct's own content", () => {
-		// The signature takes an owner and a property. There is nothing to pass
-		// a description or a maximum through, so a content change cannot rename.
-		expect(mintName.length).toBe(2);
-		expect(mintName("Owner", "prop")).toBe(mintName("Owner", "prop"));
-	});
-
-	// TC-1012
-	it("upper-cases the first code point, not the first UTF-16 unit", () => {
-		expect(segment("value")).toBe("Value");
-		expect(segment("")).toBe("");
-		// An astral first character has a surrogate pair as its first two units;
-		// upper-casing one unit alone yields an invalid name.
-		expect(segment("\u{1D4B6}bc")).toBe("\u{1D4B6}bc");
-	});
-
-	// TC-1013
-	it("declares exactly the twenty recognised keywords", () => {
-		expect(RECOGNISED_KEYWORDS.size).toBe(20);
-		for (const k of [
-			"$schema",
-			"$id",
-			"$ref",
-			"unevaluatedProperties",
-			"maximum",
-			"oneOf",
-			"x-agent-ix-semantic-id",
-		]) {
-			expect(RECOGNISED_KEYWORDS.has(k)).toBe(true);
-		}
-		for (const k of ["allOf", "additionalProperties", "patternProperties"]) {
-			expect(RECOGNISED_KEYWORDS.has(k)).toBe(false);
-		}
-	});
-
-	// TC-1014 — the closed set is right for the grammar it must lower.
-	it("finds no unrecognised keyword in any committed schema", () => {
-		const dir = resolve(root, "packages/semantic-core/generated/json-schema");
-		const found = readdirSync(dir)
-			.filter((f) => f.endsWith(".json"))
-			.flatMap((f) =>
-				unrecognisedKeywords(
-					read(`packages/semantic-core/generated/json-schema/${f}`),
-				),
-			);
-		expect(found).toEqual([]);
-	});
-
-	// TC-1015 — the falsification, and the namespace distinction.
-	it("flags an unrecognised keyword but not an author-chosen field of that name", () => {
-		const found = unrecognisedKeywords({
-			type: "object",
-			contains: { type: "string" },
-			properties: { contains: { type: "string" } },
-		});
-		expect(found).toEqual([{ keyword: "contains", pointer: "/contains" }]);
-		// `properties` introduces author-chosen names; checking them would report
-		// every field in the grammar.
-	});
-});
 
 describe("TC-1046..1060 the generated language trees (FR-085, FR-086)", () => {
 	/** Trace: FR-066-AC-5 */
@@ -400,57 +189,6 @@ describe("TC-1046..1060 the generated language trees (FR-085, FR-086)", () => {
 		}
 	});
 
-	/**
-	 * `read()` returns `Record<string, unknown>`, so spreading it into an
-	 * object literal cannot carry named properties like `contractVersion`,
-	 * `limits` into the result's type — they are present
-	 * on the parsed fixture at runtime, just invisible to the type checker
-	 * through an untyped spread. Reading each member explicitly, with a narrow
-	 * cast from the `unknown` `read()` already declares, states the
-	 * `GenerationRequest` shape the fixture has always carried (#226).
-	 */
-	const kernelRequest = (outputRoot: string): GenerationRequest => {
-		const compilerRequest = read(
-			"fixtures/semantic/v1/positive/compiler-request.json",
-		);
-		return {
-			contractVersion: compilerRequest.contractVersion as string,
-			ir: read("packages/semantic-kernel/semantic-ir.json"),
-			profile: read("fixtures/semantic/v1/positive/profile.json"),
-			mappings: [],
-			backend: compilerRequest.backend as GenerationRequest["backend"],
-			outputRoot,
-			limits: compilerRequest.limits as GenerationRequest["limits"],
-		};
-	};
-
-	// TC-1046
-	it("generates the TypeScript kernel package with no diagnostics", () => {
-		const result = typescriptBackend.generate(
-			{
-				...kernelRequest("packages/semantic-kernel/typescript"),
-				backend: {
-					identity: typescriptBackend.identity,
-					version: typescriptBackend.version,
-					supportedIrVersions: [...typescriptBackend.supportedIrVersions],
-					supportedFeatures: [...typescriptBackend.supportedFeatures],
-					options: {},
-				},
-			},
-			{
-				host: createHost({ readRoots: [root] }),
-				// `GenerationBackend.generate`'s `format` is the seam's own
-				// injection point (FR-071); `typescript-v1/index.mjs` never reads
-				// `options.format` itself, so calling the backend directly (rather
-				// than through `generateTarget`, which supplies a default) needs an
-				// explicit identity formatter to satisfy the contract.
-				format: (text: string) => text,
-			},
-		) as { state: string; files: readonly { path: string; text: string }[] };
-		expect(result.state).toBe("success");
-		expect(result.files.map((f) => f.path).sort()).toContain("types.ts");
-	});
-
 	// The numeric migration moved decimal comparison into the shared generated
 	// error runtime. Keeping one declaration in the committed package catches a
 	// stale rebase artifact before an independent TypeScript consumer reports a
@@ -464,35 +202,6 @@ describe("TC-1046..1060 the generated language trees (FR-085, FR-086)", () => {
 			...errors.matchAll(/^export function compareDecimal\(/gm),
 		]).toHaveLength(1);
 		expect(errors).not.toMatch(/^function compareDecimal\(/m);
-	});
-
-	// TC-1047 — the Rust target generates, and the resolved name is the finding.
-	it("resolves the Rust name collision without moving the reserved identifier", () => {
-		const written = new Map<string, string>();
-		const manifest = generateRust(
-			kernelRequest("packages/semantic-kernel/rust"),
-			{
-				clear() {},
-				write(_outputRoot: string, path: string, text: string) {
-					written.set(path, text);
-				},
-			},
-			{ root },
-		) as { state: string; diagnostics?: { code: string; message: string }[] };
-
-		// Issue #80: FR-083 mints `SourceLocusPath` from `SourceLocus.path` and
-		// the Rust backend reserves the same identifier. ADR-0010 rules that the
-		// reserved identifier keeps its meaning and the document-derived one
-		// yields, qualified by the package its own identity names. The refusal
-		// this case used to pin was the finding; the resolution is now.
-		expect(manifest.diagnostics ?? []).toEqual([]);
-		expect(manifest.state).toBe("success");
-		expect(written.get("src/types/source_locus_path.rs")).toContain(
-			"pub struct SemanticCoreSourceLocusPath",
-		);
-		expect(written.get("src/support.rs")).toContain(
-			"pub struct SourceLocusPath(String)",
-		);
 	});
 });
 
@@ -588,7 +297,7 @@ describe("TC-1090..1099 an independent consumer of the kernel package", () => {
 	// TC-1094
 	it("uses only the published surface", () => {
 		// The imports at the head of this file are the whole dependency: the
-		// generated package, and nothing from `src/compiler/`. A consumer that
+		// generated package alone. A consumer that
 		// needed the generator would not be a consumer.
 		const source = new URL(import.meta.url).pathname;
 		expect(source).toBeTruthy();

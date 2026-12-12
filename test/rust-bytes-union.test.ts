@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
-import { emitCrate } from "../src/compiler/backends/rust-serde/crate.mjs";
+import { generateFiles } from "./native-compiler-cli";
 
 const prefix = `ix:${"/"}${"/"}agent-ix/detector`;
 
@@ -57,6 +57,14 @@ function defaultProbe(name: string, typeRef: string) {
 	};
 }
 
+const origin = {
+	source: {
+		sourceIdentity: prefix + "/source/typespec",
+		path: "model.tsp",
+		startLine: 1,
+		startColumn: 1,
+	},
+};
 const document = {
 	contractVersion: "2.0.0",
 	canonicalization: { algorithm: "rfc8785-v1" },
@@ -211,27 +219,55 @@ const document = {
 				...field,
 			})),
 		},
-	],
+	].map((type) => ({
+		...type,
+		origin,
+		constraints: type.constraints.map((constraint) => ({
+			...constraint,
+			origin,
+			diagnosticCode: "agent-ix.fixture." + constraint.keyword,
+		})),
+		...("fields" in type
+			? {
+					fields: type.fields?.map((field) => ({
+						defaultKind: "none",
+						...field,
+						multiplicity: {
+							ordered: false,
+							unique: false,
+							...field.multiplicity,
+						},
+						origin,
+						...("constraints" in field && Array.isArray(field.constraints)
+							? {
+									constraints: field.constraints.map((constraint) => ({
+										...constraint,
+										origin,
+										diagnosticCode: "agent-ix.fixture." + constraint.keyword,
+									})),
+								}
+							: {}),
+					})),
+				}
+			: {}),
+		...("variants" in type
+			? { variants: type.variants?.map((variant) => ({ ...variant, origin })) }
+			: {}),
+	})),
 	occurrences: [],
 	extensions: [],
+	constructs: [],
 };
 
 /** Trace: TC-646, TC-648, TC-649, TC-653, TC-1863, TC-1864, FR-032-AC-9, FR-054-AC-4, FR-054-AC-5, FR-054-AC-9, FR-054-AC-22, FR-106-AC-1, FR-106-AC-2. */
 it("TC-648 / TC-653 generated Rust preserves presence and unconstrained defaults alongside Bytes and unions", () => {
-	const result = emitCrate(
-		{ ir: document, outputRoot: "generated/rust", limits: {} } as never,
-		{ licenseText: "" },
-	);
-	expect(result.diagnostics.filter((entry) => entry.blocking)).toEqual([]);
-	expect(result.state).toBe("success");
-	expect(result.files.get("Cargo.toml")).toContain(
-		'serde = { version = "=1.0.228"',
-	);
-	expect(result.files.get("Cargo.toml")).not.toContain("serde_json");
+	const files = generateFiles("rust", document);
+	expect(files.get("Cargo.toml")).toContain('serde = { version = "=1.0.228"');
+	expect(files.get("Cargo.toml")).not.toContain("serde_json");
 
 	const directory = mkdtempSync(join(tmpdir(), "fcd-rust-bytes-union-"));
 	try {
-		for (const [relative, text] of result.files) {
+		for (const [relative, text] of files) {
 			const path = join(directory, relative);
 			mkdirSync(dirname(path), { recursive: true });
 			writeFileSync(path, text);

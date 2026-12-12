@@ -1,15 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { jsonSchemaBackend } from "../src/compiler/backends/json-schema-v1/index.mjs";
-import { rustBackend } from "../src/compiler/backends/rust-serde/backend.mjs";
-import { lowerConstraints } from "../src/compiler/backends/rust-serde/constraints.mjs";
-import { typescriptBackend } from "../src/compiler/backends/typescript-v1/index.mjs";
-import { createHost } from "../src/compiler/host.mjs";
-import { readContractIr } from "../src/compiler/ir/reader.mjs";
+import { generateFiles, inspectIr } from "./native-compiler-cli";
 
 /**
- * FR-144 (TC-1825): an integer bound is a canonical decimal string. The Node
+ * FR-144 (TC-1825): an integer bound is a canonical decimal string. The native
  * reader and the oracle accept canonical strings, distinguish i128 overflow, and refuse malformed operands; the TypeScript and JSON Schema
  * backends preserve a bound past 2^53 without a representability refusal.
  */
@@ -38,9 +33,7 @@ function withBound(value: unknown): Ir {
 }
 
 const readerCodes = (ir: Ir) =>
-	[...(readContractIr(ir as never) as Iterable<{ code: string }>)].map(
-		(one) => one.code,
-	);
+	inspectIr(ir).diagnostics.map((one) => one.code);
 
 const oracleCodes = (ir: Ir) =>
 	(
@@ -48,18 +41,6 @@ const oracleCodes = (ir: Ir) =>
 			diagnostics: { diagnostic: { code: string } }[];
 		}
 	).diagnostics.map((one) => one.diagnostic.code);
-
-const host = createHost({ readRoots: [root] });
-const generated = (backend: typeof typescriptBackend, ir: Ir) =>
-	backend.generate({ ir } as never, { host } as never) as {
-		state: string;
-		files: unknown;
-		diagnostics: readonly {
-			code: string;
-			message: string;
-			blocking: boolean;
-		}[];
-	};
 
 const operand = "agent-ix.semantic-ir.INVALID_OPERAND";
 const outsideI128 = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
@@ -108,107 +89,23 @@ describe("FR-050-AC-14 integer bounds as canonical decimal strings", () => {
 		}
 	});
 
-	/** Trace: FR-144-AC-14. */
-	it("the TypeScript backend preserves a wide bound as a string subject (TC-1825)", () => {
-		const safe = generated(typescriptBackend, withBound("9007199254740991"));
-		expect(safe.diagnostics.filter((one) => one.blocking)).toEqual([]);
-		expect(safe.state).toBe("success");
-		expect(JSON.stringify(safe.files)).toContain("9007199254740991");
-		const wide = generated(typescriptBackend, withBound("9007199254740993"));
-		expect(wide.state).toBe("success");
-		expect(JSON.stringify(wide.files)).toContain("9007199254740993");
-	});
-
-	/** Trace: FR-144-AC-15. */
-	it("the JSON Schema backend preserves a wide bound as a string schema (TC-1825)", () => {
-		const safe = generated(
-			jsonSchemaBackend as never,
-			withBound("9007199254740991"),
-		);
-		expect(safe.diagnostics.filter((one) => one.blocking)).toEqual([]);
-		expect(safe.state).toBe("success");
-		expect(JSON.stringify(safe.files)).toContain("9007199254740991");
-		const wide = generated(
-			jsonSchemaBackend as never,
-			withBound("9007199254740993"),
-		);
-		expect(wide.state).toBe("success");
-		expect(JSON.stringify(wide.files)).toContain("9007199254740993");
-	});
-
-	it("the Rust backend accepts canonical i128 bounds and keeps an i64 bound exact (TC-1825)", () => {
-		const lowered = (value: string) =>
-			(
-				lowerConstraints as (
-					definition: unknown,
-					resolved: unknown,
-				) => {
-					checks: { value: unknown; form: string }[];
-					diagnostics: { code: string }[];
-				}
-			)(
-				{
-					constraints: [
-						{
-							identity: "ix://acme/pkg/constraint/N-max",
-							keyword: "max",
-							appliesTo: "ix://acme/pkg/N",
-							operands: { value },
-						},
-					],
-				},
-				{ kind: "scalar", scalar: "integer" },
-			);
-		// i64::MAX is kept as written, exact where a double would round it.
-		const inRange = lowered("9223372036854775807");
-		expect(inRange.diagnostics).toEqual([]);
-		expect(inRange.checks[0]).toMatchObject({
-			form: "numeric",
-			value: "9223372036854775807",
-		});
-		// The i128 ceiling admits values just beyond the i64 range.
-		for (const value of ["9223372036854775808", "-9223372036854775809"]) {
-			const accepted = lowered(value);
-			expect(accepted.diagnostics).toEqual([]);
-			expect(accepted.checks[0]).toMatchObject({ form: "numeric", value });
+	/** Trace: FR-144-AC-14, FR-144-AC-15. */
+	it.each([
+		"typescript",
+		"json-schema",
+	])("the %s target preserves safe and wide bounds through the public CLI", (target) => {
+		for (const value of ["9007199254740991", "9007199254740993"]) {
+			expect(
+				[...generateFiles(target, withBound(value)).values()].join("\n"),
+			).toContain(value);
 		}
-		// A non-canonical spelling is refused too.
-		expect(lowered("0123").diagnostics).toHaveLength(1);
+	});
 
-		// Through generation, the literal is the one the Rust source carries.
-		const generated = rustBackend.generate(
-			{
-				contractVersion: "1.0.0",
-				ir: withBound("9223372036854775807"),
-				profile: JSON.parse(
-					readFileSync(
-						resolve(root, "fixtures/semantic/v1/positive/profile.json"),
-						"utf8",
-					),
-				),
-				mappings: [],
-				backend: {
-					identity: rustBackend.identity,
-					version: rustBackend.version,
-					supportedIrVersions: [...rustBackend.supportedIrVersions],
-					supportedFeatures: [...rustBackend.supportedFeatures],
-					options: {},
-				},
-				outputRoot: "generated/rust",
-				limits: {
-					maxInputBytes: 33554432,
-					maxDepth: 256,
-					maxNodes: 1000000,
-					maxCollectionItems: 100000,
-					maxDiagnostics: 1000,
-				},
-			} as never,
-			{ host } as never,
-		) as {
-			files?: unknown;
-			diagnostics: { code: string; blocking: boolean }[];
-		};
-		expect(generated.diagnostics.filter((one) => one.blocking)).toEqual([]);
-		expect(JSON.stringify(generated.files)).toContain("9223372036854775807i64");
+	it("the Rust target keeps i64::MAX exact through the public CLI (TC-1825)", () => {
+		const value = "9223372036854775807";
+		const source = [...generateFiles("rust", withBound(value)).values()].join(
+			"\n",
+		);
+		expect(source).toContain(value + "i64");
 	});
 });

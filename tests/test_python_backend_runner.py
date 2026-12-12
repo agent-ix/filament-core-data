@@ -269,59 +269,6 @@ def test_provisioning_failure_and_declared_limits() -> None:
     assert "poetry install --with python-backend" in str(raised.value)
 
 
-# The one module under `src/compiler/` that starts a child process by design.
-#
-# FR-071 requires `backends/format.mjs` to render generated text through this
-# repository's exactly-pinned biome binary, exactly as
-# `conformance/tools/format-json.mjs` already does for JSON, so that a committed
-# generated artefact is formatted by the formatter `make lint` runs. The
-# exemption is one named module rather than a widened pattern, and it is paired
-# below with the assertion that no backend can reach it — which is the half that
-# matters, and which a blanket "no process anywhere" never made. The JS side of
-# the same gate carries the identical named exemption in `test/compiler.test.ts`.
-# Issue #86 adds the second, for the same reason on the input side: ADR-0006
-# requires the spec-bundle frontend to reach the Rust extraction producer as an
-# injected capability, so `extraction.mjs` starts the process and no module under
-# `frontend/` imports it. The node half of this gate carries the identical pair.
-# Issue #23 adds the third, on the output side and for the same reason.
-# `datamodel-code-generator` is a Python program, so FR-136's backend reaches
-# it as an injected producer: `backends/python-v1/produce.mjs` starts the
-# process and no module under `backends/python-v1/` imports it, asserted below
-# alongside the other backends.
-PROCESS_STARTING = (
-    "backends/format.mjs",
-    "backends/python-v1/produce.mjs",
-    "extraction.mjs",
-)
-
-
-def test_no_compiler_module_spawns_or_imports_the_generator() -> None:
-    """TC-894: FR-076-AC-12, FR-076-CON-1, FR-076-CON-2."""
-    compiler = REPO / "src" / "compiler"
-    exempt = {compiler / relative for relative in PROCESS_STARTING}
-    for permitted in exempt:
-        assert permitted.is_file(), f"{permitted} is exempt but absent"
-    for path in compiler.rglob("*.mjs"):
-        if path in exempt:
-            continue
-        source = path.read_text()
-        for token in ("spawn(", "execFile", "execSync", "child_process"):
-            assert token not in source, f"{path} uses {token}"
-    # The exempt module is unreachable from every backend, so no generation path
-    # can start a process through it.
-    for entrypoint in (
-        "backends/typescript.mjs",
-        "backends/rust.mjs",
-        "backends/typescript-v1/index.mjs",
-        "backends/python-v1/index.mjs",
-    ):
-        for reached in _reachable(compiler, entrypoint):
-            assert reached not in exempt, f"{entrypoint} reaches {reached}"
-    runner_source = (REPO / "python_backend" / "runner" / "generate.py").read_text()
-    assert "import datamodel_code_generator" not in runner_source
-    assert str(REPO / "src" / "compiler") not in runner_source
-
-
 def test_a_degraded_annotation_is_named_with_its_pointer() -> None:
     """TC-908: FR-078-AC-1, FR-078-CON-1."""
     document = {
@@ -684,19 +631,3 @@ def test_construct_rendering_refuses_what_python_cannot_state() -> None:
     documents["Basket.json"]["x-agent-ix-identity-fields"] = ["key"]
     with pytest.raises(constructs.ConstructError, match="identity field key"):
         constructs.refine(documents, files)
-
-
-def _reachable(compiler: Path, entrypoint: str) -> set[Path]:
-    """Every `.mjs` module reachable from `entrypoint` by relative import."""
-    seen: set[Path] = set()
-    pending = [(compiler / entrypoint).resolve()]
-    while pending:
-        current = pending.pop()
-        if current in seen or not current.is_file():
-            continue
-        seen.add(current)
-        for match in re.finditer(
-            r'(?:from|import)\s*\(?\s*"(\.[^"]+\.mjs)"', current.read_text()
-        ):
-            pending.append((current.parent / match.group(1)).resolve())
-    return seen

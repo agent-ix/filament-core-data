@@ -3,10 +3,18 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
-import { emitCrate } from "../src/compiler/backends/rust-serde/crate.mjs";
+import { generateFiles } from "./native-compiler-cli";
 
 const prefix = `ix:${"/"}${"/"}agent-ix/nonempty`;
 
+const origin = {
+	source: {
+		sourceIdentity: prefix + "/source/typespec",
+		path: "model.tsp",
+		startLine: 1,
+		startColumn: 1,
+	},
+};
 const document = {
 	contractVersion: "2.0.0",
 	canonicalization: { algorithm: "rfc8785-v1" },
@@ -26,6 +34,7 @@ const document = {
 			identity: `${prefix}/type/Run`,
 			displayName: "Run",
 			kind: "record",
+			origin,
 			roles: [],
 			constraints: [],
 			extensions: [],
@@ -35,13 +44,17 @@ const document = {
 					identity: `${prefix}/Run/id`,
 					name: "id",
 					typeRef: `ix:${"/"}${"/"}filament/native/String`,
-					multiplicity: { lower: 1, upper: 1 },
+					multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
 					presence: "required",
 					nullable: false,
+					defaultKind: "none",
+					origin,
 					constraints: [
 						{
 							identity: `${prefix}/constraint/Run-id-nonEmpty`,
 							keyword: "nonEmpty",
+							origin,
+							diagnosticCode: "agent-ix.fixture.nonEmpty",
 							operands: {},
 							appliesTo: `${prefix}/Run/id`,
 						},
@@ -51,13 +64,17 @@ const document = {
 					identity: `${prefix}/Run/group`,
 					name: "group",
 					typeRef: `ix:${"/"}${"/"}filament/native/String`,
-					multiplicity: { lower: 0, upper: 1 },
+					multiplicity: { lower: 0, upper: 1, ordered: false, unique: false },
 					presence: "optional",
 					nullable: false,
+					defaultKind: "none",
+					origin,
 					constraints: [
 						{
 							identity: `${prefix}/constraint/Run-group-nonEmpty`,
 							keyword: "nonEmpty",
+							origin,
+							diagnosticCode: "agent-ix.fixture.nonEmpty",
 							operands: {},
 							appliesTo: `${prefix}/Run/group`,
 						},
@@ -68,15 +85,12 @@ const document = {
 	],
 	occurrences: [],
 	extensions: [],
+	constructs: [],
 };
 
 it("a nonEmpty check on a native-typed field is emitted without a stray borrow and compiles", () => {
-	const result = emitCrate(
-		{ ir: document, outputRoot: "generated/rust", limits: {} } as never,
-		{ licenseText: "" },
-	);
-	expect(result.diagnostics.filter((entry) => entry.blocking)).toEqual([]);
-	const source = [...result.files.entries()]
+	const files = generateFiles("rust", document);
+	const source = [...files.entries()]
 		.filter(([path]) => path.endsWith(".rs"))
 		.map(([, text]) => text)
 		.join("\n");
@@ -86,13 +100,13 @@ it("a nonEmpty check on a native-typed field is emitted without a stray borrow a
 
 	const directory = mkdtempSync(join(tmpdir(), "fcd-rust-nonempty-"));
 	try {
-		for (const [relative, text] of result.files) {
+		for (const [relative, text] of files) {
 			const path = join(directory, relative);
 			mkdirSync(dirname(path), { recursive: true });
 			writeFileSync(path, text);
 		}
 		try {
-			execFileSync("cargo", ["check", "--offline"], {
+			execFileSync("cargo", ["check", "--offline", "-j", "4"], {
 				cwd: directory,
 				encoding: "utf8",
 				stdio: "pipe",
