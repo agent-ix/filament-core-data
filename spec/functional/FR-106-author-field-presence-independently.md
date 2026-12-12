@@ -43,8 +43,8 @@ lowers. Issue #93 carries the rule as the additive contract revision `2.0.0`.
 - `Field.presence` SHALL admit exactly `required` and `optional`.
 - A frontend SHALL set `Field.presence` from the source's authored presence and
   SHALL NOT compute it from `multiplicity.lower`.
-- A frontend that cannot preserve independent presence in a source form SHALL
-  record a named loss at the field's locus wherever its fallback is lossy.
+- When a source form requires a lossy presence fallback, the frontend SHALL
+  record a named loss at the field's locus.
   FR-093 defines the legacy spec-bundle fallback and its loss for unbounded
   collections with lower bound zero and no authored presence.
 - A reader SHALL validate presence and multiplicity as separate checks: an absent
