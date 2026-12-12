@@ -122,6 +122,6 @@ The kernel document carries no source, manifest, or lock digest in these blocks.
 - **Upstream**: FR-081 (the kernel bundle declaration), FR-082 (the lowering whose document this requirement stamps and whose closed keyword set it enforces), [FR-083](./FR-083-mint-names-for-anonymous-constructs.md) (the minted identities the register rows and the refusals name), [FR-048](./FR-048-build-and-verify-the-lock-and-fingerprint.md), [FR-049](./FR-049-emit-stable-source-located-diagnostics.md), [FR-050](./FR-050-validate-and-normalize-the-emitted-ir.md)
 - **Downstream**: FR-085, FR-086, FR-087, FR-088, and FR-090
 - **Constrained by**: NFR-028, NFR-029, NFR-030
-- **Verified by**: `test/semantic-kernel.test.ts`, driven through `scripts/build-semantic-kernel.mjs` and its `--check` verb
+- **Verified by**: `test/kernel-presence.test.ts`, `test/semantic-kernel.test.ts`, and `scripts/build-semantic-kernel.mjs --check`
 - **Read and never edited**: every document under `schema/**`, every file under `packages/semantic-core/**`, `fixtures/**`, `conformance/**`, `src/compiler/backends/**`, `src/compiler/cli.mjs`, and `package.json`
 - **Representability repairs**: FR-106 and FR-139 own the previously narrowed collection and value domains.
