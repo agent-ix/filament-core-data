@@ -1,4 +1,7 @@
+use ix_trace_rs::implements;
+
 // The fixed source emitted as errors.ts. It imports no consumer or host code.
+#[implements("FR-066-AC-32")]
 pub(super) fn source() -> &'static str {
     RUNTIME
 }
