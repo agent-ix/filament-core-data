@@ -33,9 +33,10 @@ relationships:
 ## Description
 
 This requirement answers Linear AGE-2229, rows 1, 2, 3 and 5. Row 4
-(rationals, and quantities with units) is not decided there and this
-requirement carries nothing for it: the IR keeps its opaque UCUM `unit`
-symbol (FR-027) and declares no rational scalar.
+(rationals and quantities with units) has separate requirements.
+[FR-142](./FR-142-declare-one-construct-per-object-type.md) carries Rational
+value type declarations and [FR-146](./FR-146-carry-clock-fields-and-a-dimension-and-unit-graph.md)
+covers the unit graph and quantity fields.
 
 The semantic IR at contract `2.0.0` SHALL carry four numeric scalars, each
 exact and unambiguous:
@@ -470,7 +471,7 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 |---|---|---|---|
 | FR-144-CON-1 | The independent implementations SHALL agree on diagnostic codes and pointers within each input layer: the Rust, Node and Python readers and the oracle on IR codes and IR pointers for document cases; generated validators, their conformance adapters and the independent instance oracle on the full codes and instance pointers named by FR-050's numeric instance table for instance cases (FR-050-CON-1). | Correctness | Differential test |
 | FR-144-CON-2 | No reader, frontend, or backend SHALL hold a decimal value as a binary double at any step, nor an integer value until an exact check has placed it within ±(2^53 - 1), where every integer is a binary double exactly; a safe subject's bounds and instance values are then held as doubles (the TypeScript `number`, the JSON Schema `minimum`/`maximum`). | Correctness | Inspection |
-| FR-144-CON-3 | This requirement SHALL NOT carry a rational scalar, a quantity type, unit algebra, dimension checks, or unit conversions; AGE-2229 row 4 is undecided. | Scope | Inspection |
+| FR-144-CON-3 | The literal encodings of this requirement apply only to integer, decimal, float32 and float64. Rational value types and quantities follow FR-142 and FR-146. | Scope | Inspection |
 | FR-144-CON-4 | FCD SHALL reference FSL's and FSpec's numeric rules by requirement id only, with none of their files or vectors copied into this repository. | Integrity | Inspection |
 
 ## Acceptance Criteria

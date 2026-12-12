@@ -1054,6 +1054,7 @@ const TYPE_MEMBERS: &[&str] = &[
     "extensions",
     "unknownPolicy",
     "scalar",
+    "unit",
     "decimal",
     "fields",
     "variants",
@@ -1101,6 +1102,7 @@ const TYPE_REQUIRED: &[&str] = &[
     "unknownPolicy",
 ];
 
+/// Implements: FR-142-AC-18.
 fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, f: &mut Findings) {
     if !expect_object(definition, at, "a type definition", f) {
         return;
@@ -1135,6 +1137,18 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
             None
         }
     };
+    let declaration_position = construct.and_then(|(module, name)| table.position(module, name));
+    let rational = definition.get("scalar").and_then(Json::as_str) == Some("rational");
+    let rational_value_type = rational
+        && declaration_position
+            .and_then(|position| table.entries[position].declaration.as_ref())
+            .is_some_and(|declaration| declaration.meaning == VALUE_TYPE_MEANING);
+    if definition.has("unit") && !rational_value_type {
+        f.push(
+            &child(at, "unit"),
+            "a type-level unit is carried by a Rational value type only",
+        );
+    }
     expect_enum(
         definition.get("unknownPolicy"),
         &child(at, "unknownPolicy"),
@@ -1167,7 +1181,12 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         let constraints_at = child(at, "constraints");
         if expect_array(constraints, &constraints_at, "constraints", f) {
             for (position, constraint) in constraints.as_array().unwrap_or(&[]).iter().enumerate() {
-                constraint_schema(constraint, &index(&constraints_at, position), f);
+                constraint_schema(
+                    constraint,
+                    &index(&constraints_at, position),
+                    rational_value_type,
+                    f,
+                );
             }
         }
     }
@@ -1198,7 +1217,7 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
     option_schema(definition, at, kind, f);
     map_schema(definition, at, kind, f);
     match construct {
-        Some((module, name)) => match table.position(module, name) {
+        Some((module, name)) => match declaration_position {
             Some(found) => {
                 let entry = &mut table.entries[found];
                 entry.used = true;
@@ -1294,13 +1313,15 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         }
     }
 
-    expect_enum(
-        definition.get("scalar"),
-        &child(at, "scalar"),
-        SCALARS,
-        "scalar",
-        f,
-    );
+    if !rational_value_type {
+        expect_enum(
+            definition.get("scalar"),
+            &child(at, "scalar"),
+            SCALARS,
+            "scalar",
+            f,
+        );
+    }
     expect_enum(
         definition.get("textProfile"),
         &child(at, "textProfile"),
@@ -1971,7 +1992,7 @@ fn field_schema(field: &Json, at: &str, f: &mut Findings) {
         let constraints_at = child(at, "constraints");
         if expect_array(constraints, &constraints_at, "constraints", f) {
             for (position, constraint) in constraints.as_array().unwrap_or(&[]).iter().enumerate() {
-                constraint_schema(constraint, &index(&constraints_at, position), f);
+                constraint_schema(constraint, &index(&constraints_at, position), false, f);
             }
         }
     }
@@ -2664,7 +2685,8 @@ const CONSTRAINT_MEMBERS: &[&str] = &[
     "origin",
 ];
 
-fn constraint_schema(constraint: &Json, at: &str, f: &mut Findings) {
+/// Implements: FR-142-AC-18.
+fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: &mut Findings) {
     if !expect_object(constraint, at, "a constraint", f) {
         return;
     }
@@ -2700,6 +2722,16 @@ fn constraint_schema(constraint: &Json, at: &str, f: &mut Findings) {
             return;
         }
     };
+    if rational_value_type
+        && matches!(
+            keyword,
+            "minNumerator" | "maxNumerator" | "minDenominator" | "maxDenominator"
+        )
+    {
+        // Filament decides the operand form and value after checking the
+        // complete set of bounds.
+        return;
+    }
     let operands = constraint.get("operands");
     let operands_at = child(at, "operands");
     let operands = match operands {

@@ -72,6 +72,13 @@ function asArray(value) {
 	return Array.isArray(value) ? value.filter(isObject) : [];
 }
 
+const RATIONAL_BOUND_KEYWORDS = new Set([
+	"minNumerator",
+	"maxNumerator",
+	"minDenominator",
+	"maxDenominator",
+]);
+
 /**
  * The contract 2.0.0 `constructs` table and each type's conformance to its
  * construct declaration (FR-142): the checks the published JSON Schema cannot
@@ -118,9 +125,33 @@ function checkConstructs(document, definitions, raise, locusOf) {
 	});
 
 	const construct = constructOnlyMembers();
+	const rationalValueTypes = new Set();
 	definitions.forEach((definition, position) => {
 		const at = `/ir/types/${position}`;
-		if (!isConstructKind(definition.kind)) {
+		const label = isConstructKind(definition.kind)
+			? kindLabel(definition.kind)
+			: undefined;
+		const entry = entries.find((one) => one.label === label);
+		const declaration = entry?.declaration;
+		const rational = definition.scalar === "rational";
+		const rationalValueType =
+			rational && declaration?.meaning === VALUE_TYPE_MEANING;
+		if (rationalValueType) rationalValueTypes.add(definition);
+		else {
+			if (rational)
+				invalid(
+					`${at}/scalar`,
+					"the Rational scalar requires the value-type construct meaning",
+					definition,
+				);
+			if (Object.hasOwn(definition, "unit"))
+				invalid(
+					`${at}/unit`,
+					"a type-level unit is carried by a Rational value type only",
+					definition,
+				);
+		}
+		if (label === undefined) {
 			for (const member of construct)
 				if (Object.hasOwn(definition, member))
 					invalid(
@@ -130,8 +161,6 @@ function checkConstructs(document, definitions, raise, locusOf) {
 					);
 			return;
 		}
-		const label = kindLabel(definition.kind);
-		const entry = entries.find((one) => one.label === label);
 		if (entry === undefined) {
 			invalid(
 				`${at}/kind`,
@@ -140,7 +169,6 @@ function checkConstructs(document, definitions, raise, locusOf) {
 			);
 			return;
 		}
-		const declaration = entry.declaration;
 		entry.used = true;
 		if (declaration === undefined) return;
 		const name = definition.kind.name;
@@ -203,6 +231,7 @@ function checkConstructs(document, definitions, raise, locusOf) {
 				entry.at,
 				`constructs declares ${entry.label}, and no type definition or population is of that kind`,
 			);
+	return rationalValueTypes;
 }
 
 /**
@@ -1066,6 +1095,18 @@ export function readContractIr(document, options = {}) {
 		for (const [constraintIndex, constraint] of asArray(
 			definition.constraints,
 		).entries()) {
+			if (rationalValueTypes.has(definition)) {
+				// The schema checks the envelope. Filament interprets its bounds.
+				const keyword = String(constraint.keyword);
+				if (isKeyword(keyword) || RATIONAL_BOUND_KEYWORDS.has(keyword))
+					continue;
+				raise(
+					DIAGNOSTIC_CODES.UNKNOWN_CONSTRAINT_KEYWORD,
+					`${fragment(keyword)} is outside the closed constraint vocabulary`,
+					locusOf(constraint) ?? locusOf(definition),
+				);
+				continue;
+			}
 			checkConstraint(
 				constraint,
 				definition,
@@ -1256,7 +1297,8 @@ export function readContractIr(document, options = {}) {
 		]) {
 			for (const entry of entries) {
 				const identity = String(entry.identity);
-				if (memberIdentities.has(identity)) {
+				const duplicate = memberIdentities.has(identity);
+				if (duplicate) {
 					raise(
 						DIAGNOSTIC_CODES.DUPLICATE_IDENTITY,
 						`the ${label} identity ${fragment(identity)} is declared twice`,
@@ -1264,16 +1306,55 @@ export function readContractIr(document, options = {}) {
 					);
 				}
 				memberIdentities.add(identity);
+				checkRationalIdentity(entry, definition, duplicate);
 			}
+		}
+		if (rationalBoundIdentities.size > 0) {
+			for (const operation of operations)
+				for (const parameter of asArray(operation.params))
+					checkRationalIdentity(parameter, operation);
+			for (const group of ["states", "transitions", "steps"])
+				for (const entry of asArray(definition[group]))
+					checkRationalIdentity(entry, definition);
 		}
 	};
 
-	checkConstructs(document, definitions, raise, locusOf);
+	const rationalValueTypes = checkConstructs(
+		document,
+		definitions,
+		raise,
+		locusOf,
+	);
+	// FR-142-AC-18 keeps bound identities in the shared document namespace.
+	// Track these identities only, so other declarations retain their existing
+	// duplicate checks.
+	const rationalBoundIdentities = new Set();
+	for (const definition of rationalValueTypes) {
+		for (const constraint of asArray(definition.constraints))
+			if (
+				typeof constraint.identity === "string" &&
+				RATIONAL_BOUND_KEYWORDS.has(constraint.keyword)
+			)
+				rationalBoundIdentities.add(constraint.identity);
+	}
+	const seenRationalIdentities = new Set();
+	const checkRationalIdentity = (node, owner, alreadyReported = false) => {
+		const { identity } = node;
+		if (!rationalBoundIdentities.has(identity)) return;
+		if (seenRationalIdentities.has(identity) && !alreadyReported)
+			raise(
+				DIAGNOSTIC_CODES.DUPLICATE_IDENTITY,
+				`the Rational bound identity ${fragment(identity)} is declared twice`,
+				locusOf(node) ?? locusOf(owner),
+			);
+		seenRationalIdentities.add(identity);
+	};
 
 	const identities = new Set();
 	for (const [definitionIndex, definition] of definitions.entries()) {
 		const identity = String(definition.identity);
-		if (identities.has(identity)) {
+		const duplicate = identities.has(identity);
+		if (duplicate) {
 			raise(
 				DIAGNOSTIC_CODES.DUPLICATE_IDENTITY,
 				`the type identity ${fragment(identity)} is declared twice`,
@@ -1281,7 +1362,13 @@ export function readContractIr(document, options = {}) {
 			);
 		}
 		identities.add(identity);
+		checkRationalIdentity(definition, definition, duplicate);
 		checkDefinition(definition, definitionIndex);
+	}
+	if (rationalBoundIdentities.size > 0) {
+		for (const group of ["populations", "occurrences"])
+			for (const entry of asArray(document[group]))
+				checkRationalIdentity(entry, entry);
 	}
 
 	// A document too deep to canonicalise cannot be normalized, so the bound

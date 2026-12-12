@@ -179,6 +179,34 @@
 			},
 			"additionalProperties": false
 		},
+		"rationalBoundConstraint": {
+			"description": "The structural envelope of a Rational bound. Filament validates the operand after checking the bound set.",
+			"type": "object",
+			"required": [
+				"identity",
+				"keyword",
+				"operands",
+				"appliesTo",
+				"diagnosticCode",
+				"origin"
+			],
+			"properties": {
+				"identity": { "$ref": "common.schema.json#/$defs/semanticIdentity" },
+				"keyword": {
+					"enum": [
+						"minNumerator",
+						"maxNumerator",
+						"minDenominator",
+						"maxDenominator"
+					]
+				},
+				"operands": true,
+				"appliesTo": { "$ref": "common.schema.json#/$defs/semanticIdentity" },
+				"diagnosticCode": { "type": "string", "minLength": 1 },
+				"origin": { "$ref": "common.schema.json#/$defs/origin" }
+			},
+			"additionalProperties": false
+		},
 		"constraint": {
 			"oneOf": [
 				{
@@ -914,10 +942,7 @@
 					"$ref": "common.schema.json#/$defs/origin"
 				},
 				"constraints": {
-					"type": "array",
-					"items": {
-						"$ref": "#/$defs/constraint"
-					}
+					"type": "array"
 				},
 				"extensions": {
 					"type": "array",
@@ -941,8 +966,12 @@
 						"datetime",
 						"duration",
 						"uuid",
-						"any"
+						"any",
+						"rational"
 					]
+				},
+				"unit": {
+					"description": "A Rational value type's unit. Filament validates and resolves it."
 				},
 				"decimal": {
 					"$ref": "#/$defs/decimalPolicy"
@@ -1089,6 +1118,35 @@
 				}
 			},
 			"allOf": [
+				{
+					"if": {
+						"required": ["scalar"],
+						"properties": { "scalar": { "const": "rational" } }
+					},
+					"then": {
+						"properties": {
+							"kind": { "$ref": "#/$defs/constructKind" },
+							"constraints": {
+								"type": "array",
+								"items": {
+									"anyOf": [
+										{ "$ref": "#/$defs/rationalBoundConstraint" },
+										{ "$ref": "#/$defs/constraint" }
+									]
+								}
+							}
+						}
+					},
+					"else": {
+						"properties": {
+							"unit": false,
+							"constraints": {
+								"type": "array",
+								"items": { "$ref": "#/$defs/constraint" }
+							}
+						}
+					}
+				},
 				{
 					"if": {
 						"type": "object",

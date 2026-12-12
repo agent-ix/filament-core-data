@@ -1,0 +1,111 @@
+{
+	"contractVersion": "2.0.0",
+	"canonicalization": { "algorithm": "rfc8785-v1" },
+	"source": {
+		"identity": "ix://acme/numeric/source",
+		"version": "1",
+		"dialect": "spec-bundle"
+	},
+	"package": {
+		"identity": "acme/numeric",
+		"version": "1",
+		"mappingVersions": ["1.0.0"],
+		"profileVersions": []
+	},
+	"constructs": [
+		{
+			"kind": { "module": "acme/numeric", "name": "numeric_type" },
+			"moduleVersion": "1.0.0",
+			"construct": {
+				"identity": "value",
+				"shape": "record",
+				"meaning": "filament.meaning.model.value-type/v1",
+				"members": {}
+			}
+		}
+	],
+	"types": [
+		{
+			"identity": "ix://acme/numeric/Ratio",
+			"displayName": "Ratio",
+			"kind": { "module": "acme/numeric", "name": "numeric_type" },
+			"scalar": "rational",
+			"unit": "ix://filament/unit/metre",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://acme/numeric/source",
+					"path": "Ratio.md",
+					"startLine": 1,
+					"startColumn": 1
+				}
+			},
+			"constraints": [
+				{
+					"identity": "ix://acme/numeric/Ratio/minNumerator",
+					"keyword": "minNumerator",
+					"operands": { "value": "-9223372036854775808" },
+					"appliesTo": "ix://acme/numeric/Ratio",
+					"diagnosticCode": "bound.minNumerator",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://acme/numeric/source",
+							"path": "Ratio.md",
+							"startLine": 2,
+							"startColumn": 1
+						}
+					}
+				},
+				{
+					"identity": "ix://acme/numeric/Ratio/maxNumerator",
+					"keyword": "maxNumerator",
+					"operands": { "value": 9007199254740992 },
+					"appliesTo": "ix://acme/numeric/Ratio",
+					"diagnosticCode": "bound.maxNumerator",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://acme/numeric/source",
+							"path": "Ratio.md",
+							"startLine": 3,
+							"startColumn": 1
+						}
+					}
+				},
+				{
+					"identity": "ix://acme/numeric/Ratio/minDenominator",
+					"keyword": "minDenominator",
+					"operands": { "value": 1 },
+					"appliesTo": "ix://acme/numeric/Ratio",
+					"diagnosticCode": "bound.minDenominator",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://acme/numeric/source",
+							"path": "Ratio.md",
+							"startLine": 4,
+							"startColumn": 1
+						}
+					}
+				},
+				{
+					"identity": "ix://acme/numeric/Ratio/maxDenominator",
+					"keyword": "maxDenominator",
+					"operands": { "value": "9223372036854775807" },
+					"appliesTo": "ix://acme/numeric/Ratio",
+					"diagnosticCode": "bound.maxDenominator",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://acme/numeric/source",
+							"path": "Ratio.md",
+							"startLine": 5,
+							"startColumn": 1
+						}
+					}
+				}
+			],
+			"extensions": [],
+			"unknownPolicy": "reject"
+		}
+	],
+	"occurrences": [],
+	"extensions": []
+}

@@ -767,8 +767,7 @@ impl<'a> Document<'a> {
                     }
                 }
             }
-            if let Some(constraints_items) = definition.get("constraints").and_then(Json::as_array)
-            {
+            if let Some(constraints_items) = ir_owned_type_constraints(definition) {
                 visit_constraints(
                     constraints_items,
                     &child(&type_at, "constraints"),
@@ -1496,7 +1495,7 @@ fn per_type(document: &Document<'_>, sink: &mut Sink<'_>) {
                 }
             }
         }
-        if let Some(constraints) = definition.get("constraints").and_then(Json::as_array) {
+        if let Some(constraints) = ir_owned_type_constraints(definition) {
             let constraints_at = child(&type_at, "constraints");
             for (member, constraint) in constraints.iter().enumerate() {
                 constraint_rules(document, constraint, &index(&constraints_at, member), sink);
@@ -2279,6 +2278,18 @@ fn decimal_within_policy(text: &str, (precision, scale): (u32, u32)) -> bool {
     let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
     let integer_digits = if whole == "0" { 0 } else { whole.len() as u32 };
     integer_digits <= precision.saturating_sub(scale) && fraction.len() as u32 <= scale
+}
+
+/// Implements: FR-142-AC-18.
+///
+/// The schema has already confirmed that the Rational scalar belongs to the
+/// value-type meaning. Filament interprets those constraints, including their
+/// subjects. Their identities still participate in document-wide uniqueness.
+fn ir_owned_type_constraints(definition: &Json) -> Option<&[Json]> {
+    if definition.get("scalar").and_then(Json::as_str) == Some("rational") {
+        return None;
+    }
+    definition.get("constraints").and_then(Json::as_array)
 }
 
 fn constraint_rules(
