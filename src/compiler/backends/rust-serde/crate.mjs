@@ -2465,11 +2465,18 @@ function renderRecord(type, model, byIdentity, diagnostics) {
 			attributes.push("default");
 		}
 		if (
-			field.presence === "optional" &&
 			field.nullable &&
 			!(field.serdeAttributes ?? []).some((one) => one.startsWith("with ="))
 		) {
-			attributes.push('deserialize_with = "crate::support::present_or_absent"');
+			if (field.presence === "optional") {
+				attributes.push(
+					'deserialize_with = "crate::support::present_or_absent"',
+				);
+			} else if (!field.collection) {
+				// A direct Nullable deserializer treats Serde's missing-field
+				// sentinel like JSON null. A wire attribute requires the member.
+				attributes.push('deserialize_with = "serde::Deserialize::deserialize"');
+			}
 		}
 		attributes.push(
 			...(field.serdeAttributes ?? []).filter((one) =>
