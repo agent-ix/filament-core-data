@@ -11,6 +11,7 @@ use agent_ix_semantic_ir::json::{to_document_string, Json};
 use agent_ix_semantic_schema::{
     COMMON, CONSUMER_POLICY, MAPPING, PACKAGE_MANIFEST, PROFILE, SEMANTIC_IR,
 };
+use ix_trace_rs::implements;
 use jsonschema::{error::ValidationErrorKind, ValidationError, Validator};
 
 use crate::{array, embedded_schema};
@@ -54,6 +55,7 @@ pub(super) enum RelationshipAdmission {
     },
 }
 
+#[implements("FR-068-AC-14", "FR-068-AC-29")]
 pub(super) fn check_relationships(
     bundle: &Json,
     limits: &Limits,
