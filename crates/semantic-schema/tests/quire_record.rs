@@ -95,6 +95,31 @@ fn tc_1924_enterprise_profile_is_domain_owned_and_exact() {
 }
 
 #[test]
+#[trace("TC-1902", "FR-149-AC-5", "FR-150-AC-3")]
+fn tc_1902_offline_manifest_accepts_a_profile_and_python_implements_together() {
+    let validate = validator(MODULE_MANIFEST);
+    let mut module = json!({
+        "manifest_version":"1.0.0", "name":"product-strategy", "version":"0.2.0",
+        "core_record":{
+            "version":"1.0.0",
+            "profile":{"owner":"agent-ix/spec-objects-enterprise","id":"enterprise","version":"1.0.0"}
+        },
+        "traceability":{"trace_tags":{"implements":[{
+            "name":"python-implements-decorator", "language":"python",
+            "syntax":"python_decorator", "pattern":"(x)"
+        }]}}
+    });
+    validate
+        .validate(&module)
+        .expect("profile and matching decorator");
+    module["traceability"]["trace_tags"]["implements"][0]["language"] = json!("rust");
+    assert!(
+        !validate.is_valid(&module),
+        "Rust cannot use a Python decorator"
+    );
+}
+
+#[test]
 #[trace("TC-1924", "FR-150-AC-3")]
 fn tc_1924_manifest_accepts_optional_exact_pins_only() {
     let validate = validator(MODULE_MANIFEST);
