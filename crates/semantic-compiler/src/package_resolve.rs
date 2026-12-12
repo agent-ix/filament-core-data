@@ -16,6 +16,9 @@ use crate::package_document::{
 use crate::package_files::{PackageFileError, PackageFiles};
 use crate::package_graph::{collect_selection, SelectionError};
 
+mod profile;
+pub use profile::{select_profile, SelectedProfile};
+
 const MANIFEST: &str = "package-manifest.json";
 
 /// A native package resolution failure and its context.
@@ -23,9 +26,9 @@ const MANIFEST: &str = "package-manifest.json";
 pub enum ResolveError {
     /// A declared file or directory was refused by the bounded filesystem layer.
     File(PackageFileError),
-    /// The root package document did not validate.
-    Manifest {
-        /// The manifest path.
+    /// A package, profile or mapping document did not validate.
+    Document {
+        /// The authored path.
         path: PathBuf,
         /// Schema or parsing details.
         error: PackageDocumentError,
@@ -45,7 +48,7 @@ impl fmt::Display for ResolveError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::File(error) => write!(out, "cannot read package inputs: {error:?}"),
-            Self::Manifest { path, error } => match error {
+            Self::Document { path, error } => match error {
                 PackageDocumentError::Invalid(findings) => {
                     for (index, finding) in findings.iter().enumerate() {
                         if index > 0 {
@@ -76,9 +79,11 @@ impl fmt::Display for ResolveError {
                 for finding in findings {
                     writeln!(
                         out,
-                        "{} ix://{}/source/manifest {MANIFEST}:{}:{} {}",
+                        "{} ix://{}/source/{} {}:{}:{} {}",
                         finding.code,
                         finding.package,
+                        finding.source,
+                        finding.path,
                         finding.position.line,
                         finding.position.column,
                         finding.message
@@ -97,7 +102,11 @@ pub struct PackageGraphFinding {
     pub code: &'static str,
     /// Owning package identity.
     pub package: String,
-    /// RFC 6901 pointer in `package-manifest.json`.
+    /// The package-relative path.
+    pub path: String,
+    /// The source identity suffix.
+    pub source: &'static str,
+    /// RFC 6901 pointer in the authored document.
     pub pointer: String,
     /// Source coordinates of that pointer.
     pub position: Position,
@@ -116,6 +125,8 @@ fn finding(
         position: document.locate(&pointer),
         code,
         package: package.to_owned(),
+        path: MANIFEST.to_owned(),
+        source: "manifest",
         pointer,
         message,
     }
@@ -141,6 +152,7 @@ pub struct ResolvedPackages {
     pub packages: Vec<ResolvedPackage>,
     /// Index of the declared root in `packages`.
     pub root: usize,
+    root_text: String,
 }
 
 impl ResolvedPackages {
@@ -169,7 +181,7 @@ pub fn resolve_packages(
         .map_err(ResolveError::File)?;
     let root_manifest =
         admit_document(DocumentKind::Manifest, &root_text, limits).map_err(|error| {
-            ResolveError::Manifest {
+            ResolveError::Document {
                 path: root_files.root().join(MANIFEST),
                 error,
             }
@@ -205,6 +217,7 @@ pub fn resolve_packages(
     let mut result = ResolvedPackages {
         packages: Vec::with_capacity(selected.len()),
         root: 0,
+        root_text: String::new(),
     };
     for selection in selected {
         let (directory, manifest) = match selection.candidate {
@@ -221,6 +234,7 @@ pub fn resolve_packages(
             manifest: manifest.clone(),
         });
     }
+    result.root_text = root_text;
     Ok(result)
 }
 
@@ -376,7 +390,7 @@ fn discover_manifests(
 
 #[cfg(test)]
 mod tests {
-    use super::{resolve_packages, ResolveError};
+    use super::{resolve_packages, select_profile, ResolveError};
     use agent_ix_semantic_ir::json::ReadLimits;
     use ix_trace_rs::trace;
     use std::path::Path;
@@ -464,5 +478,44 @@ mod tests {
         assert!(findings
             .iter()
             .any(|finding| finding.code == "agent-ix.compiler.DUPLICATE_EXPORT"));
+    }
+
+    #[test]
+    #[trace("FR-047-AC-9", "FR-047-AC-14")]
+    fn locates_invalid_profile_references_and_strict_mapping_loss() {
+        let root = fixture("profile-defects").join("root/root");
+        let graph = resolve_packages(&root, &[], LIMITS, 10).unwrap();
+        let Err(ResolveError::Graph { findings, .. }) = select_profile(&graph, None, LIMITS) else {
+            panic!("the fixture selects an unknown mapping and target");
+        };
+        assert_eq!(
+            findings
+                .iter()
+                .map(|finding| (finding.code, finding.pointer.as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("agent-ix.compiler.UNKNOWN_TARGET", "/profiles/0/targets/0"),
+                (
+                    "agent-ix.compiler.UNKNOWN_MAPPING",
+                    "/profiles/0/mappings/0"
+                ),
+            ]
+        );
+        let Err(ResolveError::Graph { findings, .. }) =
+            select_profile(&graph, Some("unknown"), LIMITS)
+        else {
+            panic!("the nominated profile does not exist");
+        };
+        assert_eq!(findings[0].code, "agent-ix.compiler.UNKNOWN_PROFILE");
+
+        let root = fixture("strict-loss").join("root/root");
+        let graph = resolve_packages(&root, &[], LIMITS, 10).unwrap();
+        let Err(ResolveError::Graph { findings, .. }) = select_profile(&graph, None, LIMITS) else {
+            panic!("the selected mapping declares data loss under a strict profile");
+        };
+        assert_eq!(findings[0].code, "agent-ix.compiler.UNDECLARED_LOSS");
+        assert_eq!(findings[0].path, "mappings/markdown.json");
+        assert_eq!(findings[0].pointer, "/transformation/preservation");
+        assert_eq!(findings[0].position.line, 22);
     }
 }
