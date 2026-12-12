@@ -4,8 +4,8 @@
 //! `docs/semantic-data-system/contracts-v1.md`, and
 //! `conformance/diagnostic-codes.json`, and from nothing else.
 //! `crates/semantic-ir/RULES.md` beside this file records the derivation source
-//! of each one, and FR-059-CON-1 forbids this crate to read or link
-//! `conformance/oracle/` or `src/compiler/ir/`.
+//! of each one. FR-059-CON-1 requires this crate to remain independent of the
+//! compiler frontend and the conformance oracle.
 //!
 //! ```
 //! use agent_ix_semantic_ir::{decide, json::parse};

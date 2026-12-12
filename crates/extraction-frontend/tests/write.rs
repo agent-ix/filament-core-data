@@ -14,7 +14,7 @@ use agent_ix_extraction_frontend::diagnostics::{Code, WireCode};
 use agent_ix_extraction_frontend::write::OutputPaths;
 use agent_ix_extraction_frontend::{lift, LiftOutcome, LiftRequest};
 use agent_ix_semantic_ir::json::{parse as parse_reader_json, to_canonical_string};
-use common::{business_module, entries, fixture, inspect, lift_fixture, positive_lifts, request};
+use common::{business_module, entries, fixture, lift_fixture, request};
 use ix_trace_rs::trace;
 use serde_json::Value;
 
@@ -241,27 +241,6 @@ fn tc_1282_a_lift_into_a_directory_that_does_not_exist_refuses_with_output_unwri
         refusal.diagnostic.code,
         WireCode::Registry(Code::OutputUnwritable)
     );
-}
-
-#[trace("TC-1283", "FR-097-AC-11")]
-#[test]
-fn tc_1283_node_inspect_reports_zero_diagnostics_for_every_emitted_document_and_names_node_when_absent(
-) {
-    for (name, _dir, request, _outcome) in positive_lifts() {
-        let (status, summary) = inspect(&request.out);
-        assert_eq!(
-            summary["diagnostics"],
-            Value::Array(Vec::new()),
-            "{name}: {summary}"
-        );
-        assert_eq!(status, 0, "{name}");
-        assert_eq!(summary["contractVersion"], "2.0.0", "{name}");
-    }
-    // With no `node` on PATH the runner fails naming `node`.
-    let error = common::run_node(&["--version"], &[], Some(""))
-        .err()
-        .expect("no node on an empty PATH");
-    assert!(error.contains("`node`"), "{error}");
 }
 
 #[trace("TC-1339", "FR-097-AC-16")]

@@ -11,9 +11,8 @@
 //! [`sort_node_lists`] orders every identity-keyed set by `identity` under a
 //! code-point comparison, except a type's `fields` and `supertypes` and an
 //! operation's `params`, whose
-//! array order is authored and significant — the set FR-050's `normalizeIr` declares
-//! (`IDENTITY_SETS` of `src/compiler/ir/normalize.mjs`), so that
-//! `normalizeIr` of the written document is the identity on its bytes
+//! array order is authored and significant. The native reader's normalization
+//! of the written document preserves those canonical bytes
 //! (FR-097-AC-5). FR-097 lists the type-level lists and `params`; the
 //! extension lists of a field and of a parameter, `occurrences` and the
 //! top-level `extensions` are sets under FR-050 as well, and are sorted

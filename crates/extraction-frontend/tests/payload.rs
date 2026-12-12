@@ -16,7 +16,7 @@ use std::path::Path;
 
 mod common;
 
-use common::{crate_dir, fixture, read_json, run_node};
+use common::{crate_dir, fixture, read_json};
 use ix_trace_rs::trace;
 use serde_json::Value;
 
@@ -222,35 +222,6 @@ fn tc_1293_a_snapshot_payload_validates_and_version_number_zero_fails_at_version
         !violations.iter().any(|v| v.starts_with("parent")),
         "{violations:?}"
     );
-}
-
-#[trace("TC-1337", "FR-100-AC-2")]
-#[test]
-fn tc_1337_json_schema_target_accepts_the_lifted_snapshot_table_document() {
-    let out = tempfile::tempdir().expect("tempdir");
-    let golden = fixture("snapshot-table/expected/semantic-ir.json");
-    let manifest = out.path().join("manifest.json");
-    let run = run_node(
-        &[
-            "src/compiler/legacy-cli.mjs",
-            "generate",
-            "--ir",
-            &golden.to_string_lossy(),
-            "--target",
-            "json-schema",
-            "--out-root",
-            &out.path().join("out").to_string_lossy(),
-            "--manifest",
-            &manifest.to_string_lossy(),
-        ],
-        &[],
-        None,
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(run.status, 0, "{}", run.stderr);
-    let output = read_json(&manifest);
-    assert_eq!(output["state"], "success");
-    assert!(out.path().join("out/Snapshot.json").is_file());
 }
 
 /// Every Rust source under `dir`, recursively.

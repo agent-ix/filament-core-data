@@ -131,14 +131,9 @@ fn materialize_field_array(fields: &Json) -> Json {
 /// `nullable` is `true` only where the authored member is the JSON literal
 /// `true` (fcd#187): any other value — absent, `null`, `false`, a non-zero
 /// number, a non-empty string, an array or an object — materializes `false`.
-/// This is the same rule JS (`src/compiler/ir/normalize.mjs`), TypeScript
-/// (`src/compiler/backends/typescript-v1/canonical.mjs`), and Python
-/// (`tests/semantic_ir_reader.py`) apply as `=== true` / `is True`; ECMAScript
-/// truthiness coercion (where `1` or `"yes"` also read as nullable) was a
-/// defect unique to this reader; a schema-valid `2.0.0` document already
-/// requires `nullable` to be a JSON boolean, so this rule only has visible
-/// effect on a document the schema layer has already rejected, which
-/// `normalized` still runs on because the harness compares it unconditionally.
+/// A schema-valid `2.0.0` document requires a JSON boolean. The conformance
+/// harness also compares normalization of schema-invalid documents, so this
+/// function tests the literal value without truthiness coercion.
 fn materialize_field(field: &Json) -> Json {
     let members = match field.as_object() {
         Some(members) => members,

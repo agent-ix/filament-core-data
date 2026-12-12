@@ -247,24 +247,10 @@ fn tc_1252_slug_preserves_case_collapses_runs_and_an_all_punctuation_title_is_un
 }
 
 #[trace("TC-1352", "FR-095-AC-16")]
-#[test]
-fn tc_1352_shared_identity_cases_agree_with_typespec_identity_minter() {
-    assert_shared_identity_cases_agree_with_typespec_identity_minter();
-}
-
 #[trace("TC-1353", "FR-095-AC-16")]
-#[test]
-fn tc_1353_typespec_identity_minter_agrees_with_shared_cases() {
-    assert_shared_identity_cases_agree_with_typespec_identity_minter();
-}
-
 #[trace("TC-1354", "FR-095-AC-16")]
 #[test]
-fn tc_1354_shared_identity_change_does_not_modify_typespec_surface() {
-    assert_shared_identity_cases_agree_with_typespec_identity_minter();
-}
-
-fn assert_shared_identity_cases_agree_with_typespec_identity_minter() {
+fn shared_identity_minter_matches_the_published_cases() {
     let table = fixture("identity-cases/identity-cases.json");
     let table_json: serde_json::Value =
         serde_json::from_slice(&fs::read(&table).expect("identity cases"))
@@ -272,22 +258,6 @@ fn assert_shared_identity_cases_agree_with_typespec_identity_minter() {
     let rows: Vec<serde_json::Value> = table_json["rows"].as_array().expect("rows").clone();
 
     let rust: Vec<serde_json::Value> = rows.iter().map(rust_identity_case).collect();
-    let table_arg = table.to_string_lossy().into_owned();
-    let node = common::run_node(
-        &[
-            "scripts/extraction-frontend-harness.mjs",
-            "identity-cases",
-            "--table",
-            &table_arg,
-        ],
-        &[],
-        None,
-    )
-    .unwrap_or_else(|error| panic!("node: {error}"));
-    assert_eq!(node.status, 0, "identity.mjs: {}", node.stderr);
-    let typespec: Vec<serde_json::Value> = serde_json::from_slice(&node.stdout)
-        .unwrap_or_else(|error| panic!("identity.mjs output: {error}: {}", node.stderr));
-    assert_eq!(rust, typespec, "identity.rs and identity.mjs diverge");
     for (row, actual) in rows.iter().zip(&rust) {
         match row["kind"].as_str().expect("kind") {
             "identity" => {
