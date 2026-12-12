@@ -325,7 +325,10 @@ pub fn generate_with_producer(
         max_nodes: limit("maxNodes", defaults.max_nodes),
         max_collection_items: limit("maxCollectionItems", defaults.max_collection_items),
     };
-    if target == Target::TypeScript {
+    // The compiler owns refusals for shapes that no target renders. Admit
+    // those documents through the shared reader before any target can project.
+    let unsupported = unrendered_shape(ir, &target.backend());
+    if target == Target::TypeScript && unsupported.is_none() {
         return generate_typescript(ir, limits, max_diagnostics, format);
     }
     let admitted = match read_ir_with_limits(
@@ -344,7 +347,7 @@ pub fn generate_with_producer(
             admitted.diagnostics().to_vec(),
         ));
     }
-    if let Some(finding) = unrendered_shape(admitted.document(), &target.backend()) {
+    if let Some(finding) = unsupported {
         return Ok(result(
             target,
             State::Unsupported,

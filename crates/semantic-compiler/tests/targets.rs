@@ -67,6 +67,58 @@ fn parse_request(request: &serde_json::Value) -> Json {
     parse(&request.to_string()).expect("compiler JSON")
 }
 
+#[trace("TC-1895", "FR-148-AC-8")]
+#[test]
+fn native_targets_refuse_admitted_option_shapes_before_projection() {
+    use std::{fs, process::Command};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let output = scratch.path().join("output");
+    let mut document: serde_json::Value = serde_json::from_str(DOMAIN).unwrap();
+    let types = document["types"].as_array_mut().unwrap();
+    let mut option = types[0].clone();
+    option.as_object_mut().unwrap().remove("scalar");
+    option["identity"] = "ix://agent-ix/config-service/OptionalCount".into();
+    option["displayName"] = "OptionalCount".into();
+    option["kind"] = "option".into();
+    option["inner"] = "ix://filament/native/Integer".into();
+    let mut clock_alias = option.clone();
+    clock_alias.as_object_mut().unwrap().remove("inner");
+    clock_alias["identity"] = "ix://agent-ix/config-service/ClockAlias".into();
+    clock_alias["displayName"] = "ClockAlias".into();
+    clock_alias["kind"] = "alias".into();
+    clock_alias["target"] = "ix://filament/native/Clock".into();
+    types.extend([option, clock_alias]);
+    fs::write(&input, serde_json::to_vec(&document).unwrap()).unwrap();
+
+    for target in Target::ALL {
+        let generated = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .args(["generate", "--target", target.registration().0, "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(&output)
+            .output()
+            .unwrap();
+        assert_eq!(
+            generated.status.code(),
+            Some(1),
+            "{target:?}: {generated:?}"
+        );
+        assert!(!output.exists(), "{target:?}");
+        let manifest: serde_json::Value = serde_json::from_slice(&generated.stdout).unwrap();
+        assert_eq!(manifest["state"], "unsupported", "{target:?}: {manifest}");
+        assert_eq!(manifest["files"], serde_json::json!([]));
+        let diagnostics = manifest["diagnostics"].as_array().unwrap();
+        assert_eq!(diagnostics.len(), 1, "{target:?}: {manifest}");
+        assert_eq!(diagnostics[0]["blocking"], true);
+        assert_eq!(
+            diagnostics[0]["code"],
+            "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE"
+        );
+    }
+}
+
 #[trace("FR-071-AC-2", "FR-071-AC-3", "FR-071-AC-4", "FR-138-AC-1")]
 #[test]
 fn native_cli_writes_sysml_and_manifest_only_after_admission() {
