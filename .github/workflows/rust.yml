@@ -1,12 +1,6 @@
 name: Rust
 
-# The Rust gates (issue #60). Until this workflow existed they ran in no lane at
-# all: `build-test.yml` delegates to agent-ix/nodejs-actions, which installs
-# Node and runs `make install` and `make test` with no Rust toolchain, so
-# `cargo clippy`, `cargo fmt --check` and every Rust test suite were unreachable
-# from CI. `.github/**` was a prohibited changed path for issues #21, #22 and
-# #23, so none of the three tickets that introduced Rust was permitted to add a
-# Rust job; #60 lifts that fence explicitly.
+# Run the full Rust gates on both supported runner platforms.
 #
 # `workflow_dispatch` is the only trigger, deliberately and by standing policy.
 # Do not add `push` or `pull_request` here. Correctness is gated locally before
@@ -43,40 +37,12 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install Node
-        uses: actions/setup-node@v4
         with:
-          node-version: 22
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-
-      # Fixture checks under `scripts/` and the pinned TypeSpec host use Node.
-      - name: Install Node dependencies
-        run: make install
-
-      - name: Install the workspace toolchain
-        run: rustup show active-toolchain || rustup toolchain install
-
-      # Provisioning, which is not a gate.
-      #
-      # `.cargo/config.toml` sets `net.offline = true` for the whole repository,
-      # because FR-061-CON-1 forbids contacting a registry to resolve as well as
-      # to publish and NFR-022 measures the gates' network calls at zero. That
-      # property is about the gates. A runner that has never seen this
-      # repository has an empty registry, so something has to populate it once,
-      # before any gate runs — and the honest way to do that is a named step
-      # that is visibly not a gate, rather than by relaxing the setting the
-      # gates run under.
-      #
-      # `CARGO_NET_OFFLINE=false` therefore applies to this step alone. Every
-      # target after it inherits the committed `offline = true`, so a gate that
-      # reaches the network still fails, which is the property NFR-022 asserts.
-      - name: Provision the cargo registry
-        env:
-          CARGO_NET_OFFLINE: "false"
-        run: cargo fetch --locked
+          fetch-depth: 0
+      - uses: ./.github/actions/install-test-dependencies
+        with:
+          npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
+      - uses: ./.github/actions/warm-test-cargo-cache
 
       - name: Rust gates
         run: make test-rust
