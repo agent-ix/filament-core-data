@@ -3,6 +3,7 @@ use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::{to_document_string, Json};
 use agent_ix_semantic_ir::vocabulary::{Identity, Member, Presence};
+use ix_trace_rs::implements;
 
 use super::{get, list, literal, map, object, string_list, text, value, Model, Table};
 use crate::array;
@@ -12,6 +13,7 @@ const TYPE_STRING: &str = "Partial<Record<ExportedTypeName, string>>";
 const TYPE_STRINGS: &str = "Partial<Record<ExportedTypeName, readonly string[]>>";
 const TYPE_TRUE: &str = "Partial<Record<ExportedTypeName, true>>";
 
+#[implements("FR-067-AC-19", "FR-067-AC-20")]
 pub(super) fn render(output: &mut String, model: &Model<'_>, field_names: &BTreeMap<&str, &str>) {
     let populations = array(model.document, "populations");
     let mut tables: BTreeMap<&str, Table> = BTreeMap::new();
