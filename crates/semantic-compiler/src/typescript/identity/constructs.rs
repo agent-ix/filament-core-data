@@ -92,8 +92,8 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
                 list(array(node, "vocabulary").iter(), "\t", |term, at| {
                     object(
                         [
-                            ("term", literal(text(term, "term"))),
                             ("doc", literal(text(term, "doc"))),
+                            ("term", literal(text(term, "term"))),
                         ],
                         at,
                     )
@@ -137,7 +137,11 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
             "The supertype identities each type specializes, in declared order.",
             TYPE_STRINGS,
         ),
-        ("TYPE_ABSTRACT", "The types declared abstract.", TYPE_TRUE),
+        (
+            "TYPE_ABSTRACT",
+            "The types declared abstract: no instance is of the type alone.",
+            TYPE_TRUE,
+        ),
         (
             "TYPE_OWNER",
             "The owner type identity of each nested entity.",
@@ -158,10 +162,14 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
             "The value objects, compared by value with `<Name>Equals`.",
             TYPE_STRING,
         ),
-        ("TYPE_IMMUTABLE", "The immutable constructs.", TYPE_TRUE),
+        (
+            "TYPE_IMMUTABLE",
+            "The events: an event is a record of what occurred and is never changed.",
+            TYPE_TRUE,
+        ),
         (
             "TYPE_STATES",
-            "The state names of each state machine.",
+            "The state names of each state machine; `<Name>State` is their union.",
             TYPE_STRINGS,
         ),
         (
@@ -224,17 +232,17 @@ fn project_transition(owner: &Json, node: &Json, indent: &str) -> String {
             .map_or(identity, |entry| text(entry, "name"))
     };
     let mut fields = vec![
-        ("identity", literal(text(node, "identity"))),
+        ("emits", strings(node, "emits")),
         ("from", literal(short_name("states", text(node, "from")))),
+        ("identity", literal(text(node, "identity"))),
         ("to", literal(short_name("states", text(node, "to")))),
         (
             "trigger",
             literal(short_name("operations", text(node, "trigger"))),
         ),
-        ("emits", strings(node, "emits")),
     ];
     if let Some(guard) = node.get("guard").and_then(Json::as_str) {
-        fields.push(("guard", literal(guard)));
+        fields.insert(2, ("guard", literal(guard)));
     }
     object(fields, indent)
 }
@@ -242,11 +250,11 @@ fn project_transition(owner: &Json, node: &Json, indent: &str) -> String {
 fn project_step(node: &Json, indent: &str) -> String {
     object(
         [
+            ("consumes", strings(node, "consumes")),
+            ("emits", strings(node, "emits")),
             ("identity", literal(text(node, "identity"))),
             ("name", literal(text(node, "name"))),
             ("stepKind", literal(text(node, "stepKind"))),
-            ("consumes", strings(node, "consumes")),
-            ("emits", strings(node, "emits")),
         ],
         indent,
     )

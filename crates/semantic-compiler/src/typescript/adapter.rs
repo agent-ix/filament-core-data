@@ -77,7 +77,13 @@ fn decision(bundle: &Json) -> Result<Option<(Vec<Located>, bool)>, String> {
         MemberAdmission::Checked {
             diagnostics,
             blocked,
-            ..
-        } => Ok(Some((diagnostics, blocked))),
+            suppressions,
+            omitted: 0,
+        } => {
+            // The target records absent-input suppressions internally. The
+            // conformance wire format only compares diagnostics and state.
+            drop(suppressions);
+            Ok(Some((diagnostics, blocked)))
+        }
     }
 }

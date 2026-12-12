@@ -193,6 +193,7 @@ fn native_registry_matches_published_target_vocabulary() {
                 Target::JsonSchema
                     | Target::Rust
                     | Target::SysmlTextual
+                    | Target::TypeScript
                     | Target::PythonPydantic
                     | Target::PythonDataclass
             )
@@ -304,6 +305,8 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
     old_version["ir"]["contractVersion"] = "1.0.0".into();
     let mut unsupported = valid.clone();
     unsupported["ir"]["types"][2]["abstract"] = true.into();
+    let mut exhausted = valid.clone();
+    exhausted["limits"]["maxNodes"] = 1.into();
 
     for (request, target, state, pointer, code) in [
         (
@@ -321,11 +324,11 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
             "agent-ix.compiler.UNKNOWN_CONTRACT_VERSION",
         ),
         (
-            &valid,
+            &exhausted,
             Target::TypeScript,
             State::Unavailable,
             "",
-            "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED",
+            "agent-ix.compiler.LIMIT_MAX_NODES",
         ),
         (
             &unsupported,

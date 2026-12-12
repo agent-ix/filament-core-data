@@ -387,6 +387,7 @@ fn check_atom<'a>(
         scalar,
         wide,
         uniqueness: uniqueness(subject),
+        native_field: matches!(subject, Subject::Native { .. }),
     };
     if local.own_wire {
         let bounds = local

@@ -5,7 +5,6 @@ use std::thread;
 
 use ix_trace_rs::implements;
 
-
 use super::read_bounded;
 
 const STDOUT_LIMIT: usize = 64 * 1024 * 1024;

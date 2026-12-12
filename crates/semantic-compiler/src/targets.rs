@@ -1,12 +1,12 @@
 //! Schema-checked native generation. The seam returns text and a manifest.
 
 use crate::{
-    array, embedded_schema, json_schema, read_ir_with_limits, rust_serde, sysml, ImportedExports,
-    IrLimits,
+    array, embedded_schema, json_schema, read_ir_with_limits, rust_serde, sysml, typescript,
+    ImportedExports, IrLimits,
 };
 use agent_ix_semantic_ir::{
     diag::{child, index, Located, Severity},
-    json::{to_document_string, Json},
+    json::{parse_with, to_document_string, Json, JsonError, JsonErrorKind, ReadLimits},
 };
 use agent_ix_semantic_schema::{COMMON, COMPILER_REQUEST, MAPPING, PROFILE, SEMANTIC_IR};
 use ix_trace_rs::implements;
@@ -66,6 +66,7 @@ impl Target {
             Self::JsonSchema
                 | Self::Rust
                 | Self::SysmlTextual
+                | Self::TypeScript
                 | Self::PythonPydantic
                 | Self::PythonDataclass
         )
@@ -139,7 +140,7 @@ pub enum State {
     Invalid,
     /// The target cannot represent the admitted document.
     Unsupported,
-    /// The named target has no native implementation yet.
+    /// The target could not finish evaluation.
     Unavailable,
 }
 
@@ -304,37 +305,23 @@ pub fn generate_with_producer(
             .and_then(|value| usize::try_from(value).ok())
             .unwrap_or(default)
     };
+    let max_diagnostics = limit("maxDiagnostics", 1000);
     let limits = IrLimits {
         max_input_bytes: limit("maxInputBytes", defaults.max_input_bytes),
         max_depth: limit("maxDepth", defaults.max_depth),
         max_nodes: limit("maxNodes", defaults.max_nodes),
         max_collection_items: limit("maxCollectionItems", defaults.max_collection_items),
     };
+    if target == Target::TypeScript {
+        return generate_typescript(ir, limits, max_diagnostics, format);
+    }
     let admitted = match read_ir_with_limits(
         to_document_string(ir).as_bytes(),
         ImportedExports::Unknown,
         limits,
     ) {
         Ok(admitted) => admitted,
-        Err(error) => {
-            let code = match error.kind {
-                agent_ix_semantic_ir::json::JsonErrorKind::InputBytes { .. } => {
-                    "agent-ix.compiler.LIMIT_MAX_INPUT_BYTES"
-                }
-                agent_ix_semantic_ir::json::JsonErrorKind::Depth { .. } => {
-                    "agent-ix.compiler.LIMIT_MAX_DEPTH"
-                }
-                agent_ix_semantic_ir::json::JsonErrorKind::Malformed => {
-                    "agent-ix.compiler.INVALID_REQUEST"
-                }
-            };
-            return Ok(result(
-                target,
-                State::Invalid,
-                Vec::new(),
-                vec![diagnostic("/ir".to_owned(), code, error.to_string())],
-            ));
-        }
+        Err(error) => return Ok(read_refusal(target, error)),
     };
     if admitted.diagnostics().iter().any(|entry| entry.blocking) {
         return Ok(result(
@@ -419,6 +406,49 @@ pub fn generate_with_producer(
     };
     findings.extend(rendered.diagnostics);
     Ok(result(target, State::Success, vec![file], findings))
+}
+
+fn generate_typescript(
+    ir: &Json,
+    limits: IrLimits,
+    max_diagnostics: usize,
+    mut format: impl FnMut(&str, &str) -> String,
+) -> Result<Generation, String> {
+    let document = match parse_with(
+        &to_document_string(ir),
+        ReadLimits {
+            max_bytes: limits.max_input_bytes,
+            max_depth: Some(limits.max_depth),
+        },
+    ) {
+        Ok(document) => document,
+        Err(error) => return Ok(read_refusal(Target::TypeScript, error)),
+    };
+    let bundle = Json::Object(vec![("ir".to_owned(), document)]);
+    let mut projected = typescript::generate(&bundle, limits, max_diagnostics)?;
+    for file in &mut projected.files {
+        file.text = format(&file.text, &file.path);
+    }
+    Ok(result(
+        Target::TypeScript,
+        projected.state,
+        projected.files,
+        projected.diagnostics,
+    ))
+}
+
+fn read_refusal(target: Target, error: JsonError) -> Generation {
+    let code = match error.kind {
+        JsonErrorKind::InputBytes { .. } => "agent-ix.compiler.LIMIT_MAX_INPUT_BYTES",
+        JsonErrorKind::Depth { .. } => "agent-ix.compiler.LIMIT_MAX_DEPTH",
+        JsonErrorKind::Malformed => "agent-ix.compiler.INVALID_REQUEST",
+    };
+    result(
+        target,
+        State::Invalid,
+        Vec::new(),
+        vec![diagnostic("/ir".to_owned(), code, error.to_string())],
+    )
 }
 
 #[implements("FR-056-AC-5", "FR-056-AC-14")]

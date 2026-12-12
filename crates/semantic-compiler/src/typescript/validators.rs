@@ -507,6 +507,7 @@ fn constraints_with_unique<'a>(
             scalar: entry.validation.scalar.unwrap_or_default(),
             wide: entry.validation.wide(),
             uniqueness,
+            native_field: false,
         },
         "\t",
         "pointer",
@@ -518,6 +519,7 @@ struct ConstraintDomain<'a> {
     scalar: &'a str,
     wide: bool,
     uniqueness: &'a str,
+    native_field: bool,
 }
 
 fn emit_constraints<'a>(
@@ -537,10 +539,15 @@ fn emit_constraints<'a>(
         };
         let condition = negated(&condition);
         let code = literal(text(constraint, "diagnosticCode"));
-        let message = literal(&format!(
-            "the {keyword} constraint {} is not satisfied",
-            text(constraint, "identity")
-        ));
+        let message = if domain.native_field {
+            format!("the {keyword} constraint is not satisfied")
+        } else {
+            format!(
+                "the {keyword} constraint {} is not satisfied",
+                text(constraint, "identity")
+            )
+        };
+        let message = literal(&message);
         writeln!(
             output,
             "{indent}if ({condition}) {{\n{indent}\tfail(errors, {pointer}, {code}, {message});\n{indent}}}"

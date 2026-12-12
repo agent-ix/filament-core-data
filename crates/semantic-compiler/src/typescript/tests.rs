@@ -21,7 +21,7 @@ fn render(input: &str) -> String {
         "{:?}",
         document.diagnostics()
     );
-    let model = model::resolve(&document).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&document.bundle).unwrap_or_else(|error| panic!("{error}"));
     types::render(&model)
 }
 
@@ -105,7 +105,7 @@ fn generated_scalar_validators_compile_with_precise_integer_checks() {
         .expect("Millis")["constraints"] = vec![max].into();
     let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
     let checks = validators::render(&model)
         .unwrap_or_else(|error| panic!("{}: {}", error.identity, error.feature));
     assert!(
@@ -127,7 +127,7 @@ fn generated_scalar_validators_compile_with_precise_integer_checks() {
 #[trace("FR-066-AC-34")]
 fn generated_aggregate_validators_compile_for_the_existing_model_fixture() {
     let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid JSON");
-    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
     let checks = validators::render(&model)
         .unwrap_or_else(|error| panic!("{}: {}", error.identity, error.feature));
     for name in ["Node", "TextMap", "TextList", "Payload", "NodeRef"] {
@@ -192,7 +192,7 @@ fn generated_aggregate_validators_check_native_scalar_operands() {
     }
     let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
     let checks = validators::render(&model)
         .unwrap_or_else(|error| panic!("{}: {}", error.identity, error.feature));
     for call in [
@@ -215,7 +215,7 @@ fn generated_aggregate_validators_check_native_scalar_operands() {
 #[trace("FR-067-AC-21")]
 fn native_identity_metadata_carries_the_fixture_contract_without_imports() {
     let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid JSON");
-    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
     let source = identity::render(&model);
     for detail in [
         "Node: \"ix://agent-ix/conformance/Node\"",
@@ -242,7 +242,7 @@ fn native_identity_metadata_carries_the_fixture_contract_without_imports() {
 fn native_construct_metadata_carries_members_operation_frames_and_population_kind() {
     let read =
         read_ir(CONSTRUCTS.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
-    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
     let source = identity::render(&model);
     for detail in [
         "Order: [\"id\"]",
@@ -268,7 +268,7 @@ fn native_construct_metadata_carries_members_operation_frames_and_population_kin
 fn construct_equality_and_target_losses_follow_the_declared_identity() {
     let read =
         read_ir(CONSTRUCTS.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
-    let package = super::generate(&read);
+    let package = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
     assert_eq!(package.files.len(), 7, "{:?}", package.diagnostics);
     assert!(package.diagnostics.iter().all(|entry| !entry.blocking));
     execute_package(
@@ -295,7 +295,7 @@ assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { sku: "one", quantity
         let read =
             read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
         assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-        let refused = super::generate(&read);
+        let refused = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
         assert!(refused.files.is_empty());
         let [finding] = refused.diagnostics.as_slice() else {
             panic!("{:?}", refused.diagnostics);
@@ -325,7 +325,7 @@ assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { sku: "one", quantity
         .unwrap()["typeRef"] = party.clone();
     let read = read_ir(held.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-    let refused = super::generate(&read);
+    let refused = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
     assert!(refused.files.is_empty());
     let [finding] = refused.diagnostics.as_slice() else {
         panic!("{:?}", refused.diagnostics);
@@ -347,7 +347,7 @@ assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { sku: "one", quantity
     types.push(serde_json::json!({"identity": "ix://agent-ix/orders/PartyRef", "displayName": "PartyRef", "kind": "reference", "target": party, "roles": [], "unknownPolicy": "reject", "origin": origin, "extensions": [], "constraints": []}));
     let read =
         read_ir(referring.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
-    let observed = super::generate(&read);
+    let observed = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
     assert_eq!(observed.files.len(), 7, "{:?}", observed.diagnostics);
 }
 
@@ -373,7 +373,7 @@ fn format_and_duration_order_are_target_losses_without_admission_errors() {
         .expect("Text")["constraints"] = vec![format].into();
     let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-    let refused = super::generate(&read);
+    let refused = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
     assert!(refused.files.is_empty());
     let mut codes = refused
         .diagnostics
@@ -404,7 +404,7 @@ fn format_and_duration_order_are_target_losses_without_admission_errors() {
 #[trace("FR-065-AC-23")]
 fn private_package_compiles_and_validates_through_its_named_barrel() {
     let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
-    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
     let files = package::render(&model).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(
         files
@@ -555,7 +555,7 @@ fn field_local_constraints_run_at_the_field_with_the_effective_wire() {
     }
     let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
     let files = package::render(&model).unwrap_or_else(|error| panic!("{error}"));
     let types = &files
         .iter()

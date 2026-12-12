@@ -8,7 +8,7 @@ use agent_ix_semantic_ir::vocabulary::{Declaration, Identity, Shape};
 use ix_trace_rs::implements;
 
 use super::names::{reserve, Collision};
-use crate::{array, ReadIr};
+use crate::array;
 
 const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wire-form";
 
@@ -204,19 +204,17 @@ struct Resolver<'a> {
 }
 
 #[implements("FR-064-AC-14", "FR-064-AC-19", "FR-064-AC-29")]
-pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
-    if read.diagnostics().iter().any(|finding| finding.blocking) {
-        return Err(ModelError::Invalid);
-    }
-    let document = Document::read(&read.bundle).ok_or(ModelError::Invalid)?;
-    let definitions = ordered(array(read.document(), "types"));
+pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
+    let ir = bundle.get("ir").ok_or(ModelError::Invalid)?;
+    let document = Document::read(bundle).ok_or(ModelError::Invalid)?;
+    let definitions = ordered(array(ir, "types"));
     let names = reserve(
         definitions
             .iter()
             .map(|node| (text(node, "identity"), text(node, "displayName"))),
     )
     .map_err(ModelError::Names)?;
-    let constructs = array(read.document(), "constructs")
+    let constructs = array(ir, "constructs")
         .iter()
         .filter_map(|entry| {
             Some((
@@ -252,7 +250,7 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
         .collect::<Result<_, _>>()?;
     Ok(Model {
         entries,
-        document: read.document(),
+        document: ir,
         constructs: resolver.constructs,
         semantic: resolver.document,
         field_names,

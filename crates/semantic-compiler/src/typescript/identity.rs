@@ -107,7 +107,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
         );
         tables.type_clauses.insert(
             id.to_owned(),
-            list(ordered(authored, "clauses"), "\t", clause),
+            list(array(authored, "clauses").iter(), "\t", clause),
         );
         tables.type_variants.insert(
             id.to_owned(),
@@ -157,13 +157,17 @@ pub(super) fn render(model: &Model<'_>) -> String {
         ),
         (
             "TYPE_UNKNOWN_POLICY",
-            "The unknown-member policy each exported type declares.",
+            "The unknown-member policy each exported type declares.\n\n\
+             It is carried for all eight kinds, including the seven on which it has no\n\
+             validation effect, because it is contract data the document states and this\n\
+             package declares nothing dropped.",
             "Record<ExportedTypeName, string>",
             tables.type_policy,
         ),
         (
             "TYPE_IDENTITY_FIELDS",
-            "The names of the fields that tell an entity's instances apart, in declared order.",
+            "The names of the fields that tell an entity's instances apart, in declared\n\
+             order. A type that is not an entity has no entry.",
             "Partial<Record<ExportedTypeName, readonly string[]>>",
             tables.type_identity_fields,
         ),
@@ -197,36 +201,6 @@ pub(super) fn render(model: &Model<'_>) -> String {
             "Partial<Record<ExportedFieldKey, string>>",
             tables.field_units,
         ),
-        (
-            "TYPE_OPERATIONS",
-            "The operations each type declares, as data.",
-            "Record<ExportedTypeName, readonly OperationDescriptor[]>",
-            tables.type_operations,
-        ),
-        (
-            "TYPE_CLAUSES",
-            "The clauses each type declares, with their text carried opaquely.",
-            "Record<ExportedTypeName, readonly ClauseDescriptor[]>",
-            tables.type_clauses,
-        ),
-        (
-            "TYPE_VARIANTS",
-            "The enum and union members, including their semantic identities.",
-            "Record<ExportedTypeName, readonly VariantDescriptor[]>",
-            tables.type_variants,
-        ),
-        (
-            "TYPE_CONSTRAINTS",
-            "The constraints each type carries, including their semantic identities.",
-            "Record<ExportedTypeName, readonly ConstraintDescriptor[]>",
-            tables.type_constraints,
-        ),
-        (
-            "FIELD_DEFAULT",
-            "The declared default of each exported field.",
-            "Record<ExportedFieldKey, DefaultDescriptor>",
-            tables.field_defaults,
-        ),
     ] {
         map(&mut output, name, description, kind, values);
     }
@@ -244,11 +218,50 @@ pub(super) fn render(model: &Model<'_>) -> String {
             list(array(model.document, "occurrences").iter(), "", occurrence),
         ),
     ] {
-        writeln!(
-            output,
-            "/** {description} */\nexport const {name} = {values} as const satisfies {kind};\n"
-        )
-        .expect("write into String");
+        declaration(&mut output, name, description, kind, &values);
+    }
+    for (name, description, kind, values) in [
+        (
+            "TYPE_OPERATIONS",
+            "The operations each type declares, as data.\n\n\
+             No executable function is generated for an operation. The generated surface\n\
+             is data, and rendering an operation as a readonly descriptor is not the\n\
+             degradation `contracts-v1.md` prohibits — that is a fall back to `any`, a\n\
+             generic map, or an empty model, and this is none of those.",
+            "Record<ExportedTypeName, readonly OperationDescriptor[]>",
+            tables.type_operations,
+        ),
+        (
+            "TYPE_CLAUSES",
+            "The clauses each type declares, with their text carried opaquely.\n\n\
+             The text is never parsed here: `agent-ix/filament-contract-ir#52` owns clause\n\
+             semantics and the IR itself carries the text without parsing it.",
+            "Record<ExportedTypeName, readonly ClauseDescriptor[]>",
+            tables.type_clauses,
+        ),
+        (
+            "TYPE_VARIANTS",
+            "The enum and union members, including their semantic identities.",
+            "Record<ExportedTypeName, readonly VariantDescriptor[]>",
+            tables.type_variants,
+        ),
+        (
+            "TYPE_CONSTRAINTS",
+            "The constraints each type carries, including their semantic identities.",
+            "Record<ExportedTypeName, readonly ConstraintDescriptor[]>",
+            tables.type_constraints,
+        ),
+        (
+            "FIELD_DEFAULT",
+            "The declared default of each exported field.\n\n\
+             A `representation` or `migration` default appears here even though the\n\
+             generated validator applies only a `semantic` one, so a consumer can see a\n\
+             default the semantic contract declines to substitute.",
+            "Record<ExportedFieldKey, DefaultDescriptor>",
+            tables.field_defaults,
+        ),
+    ] {
+        map(&mut output, name, description, kind, values);
     }
     constructs::render(&mut output, model);
     output
@@ -274,10 +287,26 @@ fn union<'a>(
 }
 
 fn map(output: &mut String, name: &str, description: &str, kind: &str, values: Table) {
-    let values = object(values, "");
+    declaration(output, name, description, kind, &object(values, ""));
+}
+
+fn declaration(output: &mut String, name: &str, description: &str, kind: &str, values: &str) {
+    if description.contains('\n') {
+        output.push_str("/**\n");
+        for line in description.lines() {
+            if line.is_empty() {
+                output.push_str(" *\n");
+            } else {
+                writeln!(output, " * {line}").expect("write into String");
+            }
+        }
+        output.push_str(" */\n");
+    } else {
+        writeln!(output, "/** {description} */").expect("write into String");
+    }
     writeln!(
         output,
-        "/** {description} */\nexport const {name} = {values} as const satisfies {kind};\n"
+        "export const {name} = {values} as const satisfies {kind};\n"
     )
     .expect("write into String");
 }

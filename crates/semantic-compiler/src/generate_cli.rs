@@ -22,7 +22,6 @@ use crate::{read_json_flag as flag_document, read_wire_flag, value};
 #[path = "generate_output.rs"]
 mod generate_output;
 
-#[cfg(test)]
 mod formatter;
 
 pub(crate) struct GenerateArgs {
@@ -115,6 +114,14 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
             "supportedFeatures":["record", "enum", "alias", "scalar"], "options":{}})
     } else if arguments.target == Target::Rust {
         agent_ix_semantic_compiler::rust_serde::backend()
+    } else if arguments.target == Target::TypeScript {
+        json!({"identity":"ix://agent-ix/filament-core-data/backend/typescript", "version":"0.1.0",
+            "supportedIrVersions":["2.0.0"],
+            "supportedFeatures":["scalar", "record", "enum", "union", "alias", "sequence",
+                "map", "reference", "supertypes", "feature-redefinition", "operation-contract",
+                "populations", "recursion", "multiplicity", "nullability", "unknown-policy",
+                "constraint", "relationship", "extension", "occurrence", "runtime-validation",
+                "identity-metadata"], "options":{}})
     } else if arguments.target == Target::JsonSchema || arguments.target.python_profile().is_some()
     {
         let identity = if arguments.target == Target::JsonSchema {
@@ -228,13 +235,18 @@ pub(crate) fn run(arguments: GenerateArgs, stdout: &mut impl Write) -> Result<u8
         .target
         .python_profile()
         .map(|_| &mut run_producer as &mut Producer<'_>);
-    let generation = generate_with_producer(
+    let mut generation = generate_with_producer(
         arguments.target,
         &request,
         |text, _path| text.to_owned(),
         producer,
     )
     .map_err(|error| (1, error))?;
+    if arguments.target == Target::TypeScript {
+        for file in &mut generation.files {
+            file.text = formatter::pinned(&file.text, &file.path).map_err(|error| (1, error))?;
+        }
+    }
     for diagnostic in &generation.diagnostics {
         eprintln!("{}", diagnostic_line(diagnostic));
     }
