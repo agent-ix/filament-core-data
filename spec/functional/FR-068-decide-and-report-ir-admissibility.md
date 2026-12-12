@@ -261,6 +261,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-29 | The independent Rust TypeScript admission implementation validates the published input bundle schema before deciding the relationship rules. An inverted bound on either relationship end reports `INVALID_MULTIPLICITY` on that end's `upper` member with the relationship identity and locus. A structural violation prevents the relationship decision. | Test |
 | FR-068-AC-30 | Independent native TypeScript declaration checks report duplicate declaration identities, unresolved declared-name uses, duplicate field names, and dangling operation clause references at their published input pointers. A closed alias cycle takes precedence over the configured alias expansion limit. | Test |
 | FR-068-AC-31 | Independent native TypeScript constraint and package checks report inapplicable keywords, malformed operands and patterns, missing imports, package cycles, unresolved mappings, undeclared losses, and unknown required extensions at the pointers stated by the published cases. A missing package input records a suppression. | Test |
+| FR-068-AC-32 | The native TypeScript generation API and default generate command decide admission through the same independent reader as the TypeScript conformance process. Invalid IR and resource stops emit no target files. An admitted document proceeds to TypeScript representability checks and the target formatter. | Integration |
 
 ## Dependencies
 
