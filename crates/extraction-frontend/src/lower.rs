@@ -88,6 +88,7 @@ use crate::enumeration::{lower_enum, lower_tuple, positions_rows, stray_payloads
 use crate::extract::Extractions;
 use crate::identity::{alias_display_name, id_segment, slug, PackageIdentity};
 use crate::limits::{check_bundle, check_extraction, Limits};
+use crate::native_binding::lower_native_binding;
 use crate::resolve::{ArtifactRef, Outcome, Resolution, Resolutions, Resolved, Site};
 use crate::rows::{field_rows, locate, operation_rows, RowLocus};
 /// `losses.json`, byte for byte.
@@ -262,8 +263,7 @@ pub struct TypeDefinition {
     pub scalar: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decimal: Option<DecimalPolicy>,
-    /// Unused by this frontend, which mints no `alias`, `sequence` or
-    /// `map` kind.
+    /// The target of an alias or a value type bound to a native.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
     /// FR-148: the one type reference an option value type wraps; absent on
@@ -1358,6 +1358,7 @@ pub fn lower_bundle(
                         &resolutions.resolutions,
                         &ctx,
                     )?;
+                    lower_native_binding(document, object_type, &mut lowering.definition, &ctx)?;
                     Ok(lowering)
                 },
             )
