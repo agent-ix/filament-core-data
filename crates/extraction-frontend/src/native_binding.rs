@@ -15,8 +15,10 @@ use crate::lower::{
 };
 use crate::scalars::KernelScalar;
 
-// FSL's `read_text_value_type` enforces the same limit at model intake.
+// FSL's `read_text_value_type` applies this ceiling only to `maxLength`.
 const TEXT_MAX_LENGTH: u64 = 1_048_576;
+// FR-144's upper limit for a JSON integer counter, including a length operand.
+const MAX_IR_COUNTER: u64 = 9_007_199_254_740_991;
 
 #[implements("FR-143-AC-13", "FR-143-AC-15")]
 pub(crate) fn lower_native_binding(
@@ -113,7 +115,7 @@ pub(crate) fn lower_native_binding(
         ("Text", bounds) => {
             let Some(operands) = text_operands(bounds) else {
                 return Err(blocked(
-                    "its Text binding must give canonical unsigned lengths [min,max;profile] up to 1048576 and a supported profile",
+                    "its Text binding must give canonical unsigned JSON counter lengths [min,max;profile], max at most 1048576, and a supported profile",
                     locus,
                 ));
             };
@@ -168,7 +170,7 @@ fn text_operands(cell: &str) -> Option<[(&'static str, &'static str, Value); 3]>
     let (lower, upper) = integer_pair(bounds)?;
     let min: u64 = lower.parse().ok()?;
     let max: u64 = upper.parse().ok()?;
-    if min > TEXT_MAX_LENGTH || max > TEXT_MAX_LENGTH {
+    if min > MAX_IR_COUNTER || max > TEXT_MAX_LENGTH {
         return None;
     }
     if !matches!(

@@ -211,6 +211,11 @@ fn tc_1913_lifts_exact_native_forms() {
         "| Rational | [-9223372036854775808,9223372036854775807;1,9223372036854775807] |",
     );
     write_type("ZeroDenominator", "| Rational | [0,10;0,0] |");
+    write_type("ReversedText", "| Text | [1048577,1048576;nfc] |");
+    write_type(
+        "CounterCeiling",
+        "| Text | [9007199254740991,1048576;nfc] |",
+    );
     for (id, profile) in profiles {
         write_type(id, &format!("| Text | [0,1048576;{profile}] |"));
     }
@@ -248,6 +253,21 @@ fn tc_1913_lifts_exact_native_forms() {
                 ("maxNumerator", json!({ "value": numerator_max })),
                 ("minDenominator", json!({ "value": denominator_min })),
                 ("maxDenominator", json!({ "value": denominator_max })),
+            ],
+        );
+    }
+    for (id, min) in [
+        ("ReversedText", 1_048_577_u64),
+        ("CounterCeiling", 9_007_199_254_740_991),
+    ] {
+        assert_scalar(
+            &document,
+            id,
+            "string",
+            [
+                ("minLength", json!({ "value": min })),
+                ("maxLength", json!({ "value": 1_048_576 })),
+                ("format", json!({ "name": "text-profile:nfc" })),
             ],
         );
     }
@@ -323,6 +343,7 @@ fn tc_1913_refuses_unrepresentable_native_forms_at_the_row() {
         "| Text | [01,10;nfc] |",
         "| Text | [1,10;utf8] |",
         "| Text | [1,1048577;nfc] |",
+        "| Text | [9007199254740992,1048576;nfc] |",
         "| Float32 | [nearest-even] |",
         "| Float64 | [toward-zero] |",
         "| Decimal | [-100,100;0,4;exact] |",
