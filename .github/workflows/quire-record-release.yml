@@ -1,0 +1,85 @@
+name: Quire Record Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact version already committed on main"
+        required: true
+        type: string
+      first_publish:
+        description: "Bootstrap 1.0.0 with the organization npm token"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: quire-record-release
+
+jobs:
+  stage:
+    if: >-
+      github.repository == 'agent-ix/filament-core-data' &&
+      github.ref == 'refs/heads/main' &&
+      (!inputs.first_publish || inputs.version == '1.0.0')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Warm the pinned Cargo cache
+        env:
+          CARGO_NET_OFFLINE: "false"
+        run: cargo fetch --locked
+      - name: Test the embedded record and profile pin
+        run: cargo test --locked --offline -j 4 -p agent-ix-semantic-schema --features release-tools --test quire_record -- --test-threads=4
+      - name: Regenerate the schema and verify the packed bytes
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: cargo run --locked --offline -j 4 -p agent-ix-semantic-schema --features release-tools --bin quire-record-release -- "$RELEASE_VERSION" "$RUNNER_TEMP/record"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quire-record
+          path: ${{ runner.temp }}/record/quire-record.tgz
+          if-no-files-found: error
+
+  bootstrap:
+    needs: stage
+    if: inputs.first_publish && inputs.version == '1.0.0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org/
+      - uses: actions/download-artifact@v4
+        with:
+          name: quire-record
+      - name: Publish the first version
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --ignore-scripts --access public ./quire-record.tgz
+
+  trusted:
+    needs: stage
+    if: ${{ !inputs.first_publish }}
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          name: quire-record
+      - name: Publish with npm Trusted Publishing
+        run: npm publish --ignore-scripts --access public ./quire-record.tgz
