@@ -6,6 +6,7 @@ mod loss;
 mod model;
 mod names;
 mod package;
+mod reader;
 mod runtime;
 mod types;
 mod validators;
