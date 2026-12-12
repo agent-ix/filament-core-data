@@ -148,6 +148,7 @@ type's spelling.
 | FR-046-AC-18 | A declaration reached through an imported package carries a generated origin naming the frontend and that package's source identity, not a `..` path. | Test |
 | FR-046-AC-19 | A lowering that would emit a document failing `semantic-ir.schema.json` returns `ir: null` with the validation diagnostics, proven by a fault-injected lowering. | Test |
 | FR-046-AC-20 | The native checker produces a versioned checked graph for the unchanged assurance fixture. The graph retains raw names, relative source spans, ordered children, resolved references, decorator arguments and checker diagnostics. An unsupported packet version, an out-of-root symlink, an authored JavaScript or URL import, or a request or response exceeding its limit is refused. | Test |
+| FR-046-AC-21 | The native lowering emits the existing records-and-scalars and scalars-and-records packages with the same normalized Semantic IR and admitted package versions. A checked declaration or decorator whose native lowering is unavailable blocks generation with its authored locus. | Test |
 
 ## Dependencies
 
