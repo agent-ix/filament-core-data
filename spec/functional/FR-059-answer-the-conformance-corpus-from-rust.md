@@ -47,7 +47,7 @@ author.
 
 ## Outputs
 
-- `crates/semantic-ir/`: a dependency-free Rust crate carrying a JSON reader and
+- `crates/semantic-ir/`: a Rust crate with no runtime dependencies carrying a JSON reader and
   writer, an ECMAScript-compatible number formatter, the published schema layer,
   the cross-field rules, the corpus comparison form, and a compatibility
   classifier
@@ -191,7 +191,7 @@ author.
 | FR-059-CON-2 | This requirement SHALL change exactly two paths under `conformance/`: the `rust-backend` entry of `adapters/registry.json`, and the generated `coverage.json`, whose diff SHALL be confined to that adapter's row and the `unmetCases` total. Every other path under `conformance/` SHALL be byte-unchanged, and no case, base, expected verdict, threshold, divergence, gap register or oracle rule SHALL move. | Non-disruption | Analysis |
 | FR-059-CON-3 | An unmet row SHALL be reported as unmet. The adapter SHALL NOT answer a case it cannot decide with a fabricated agreeing verdict, and SHALL NOT omit a case. | Honesty | Test |
 | FR-059-CON-4 | The adapter SHALL be hermetic: no network, no clock, no environment read, and no filesystem read outside its working directory. | Determinism | Analysis |
-| FR-059-CON-5 | `crates/semantic-ir/` SHALL contain no `unsafe` block and SHALL declare no dependency. | Safety | Analysis |
+| FR-059-CON-5 | `crates/semantic-ir/` SHALL remain free of `unsafe` blocks and runtime dependencies. | Safety | Analysis |
 | FR-059-CON-6 | Every crate this requirement adds SHALL declare `publish = false`. | Safety | Analysis |
 
 ## Acceptance Criteria

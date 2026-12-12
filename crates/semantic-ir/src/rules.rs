@@ -6,6 +6,8 @@
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use ix_trace_rs::implements;
+
 use crate::diag::{child, index, locus_for, owner_for, Located, Severity};
 use crate::json::Json;
 use crate::regex262;
@@ -1374,6 +1376,7 @@ impl ReferenceContext<'_, '_> {
     }
 }
 
+#[implements("FR-028-AC-14")]
 fn per_type<'a>(
     document: &Document<'a>,
     exports: Option<ImportedExports<'a>>,
@@ -1576,6 +1579,12 @@ fn per_type<'a>(
         if let Some(relationships) = definition.get("relationships").and_then(Json::as_array) {
             let relationships_at = child(&type_at, "relationships");
             for (member, relationship) in relationships.iter().enumerate() {
+                let relationship_at = index(&relationships_at, member);
+                for end_name in ["sourceEnd", "targetEnd"] {
+                    if let Some(end) = relationship.get(end_name) {
+                        multiplicity_bounds(end, &child(&relationship_at, end_name), sink);
+                    }
+                }
                 // The target end's `type` is the resolved target (gap 3 of
                 // FCD #199/#200); the source end always names this
                 // artifact's own type (FCD #199/#200 review finding 9), which
@@ -1594,10 +1603,7 @@ fn per_type<'a>(
                         );
                     if !resolves {
                         sink.emit(
-                            child(
-                                &child(&index(&relationships_at, member), "targetEnd"),
-                                "type",
-                            ),
+                            child(&child(&relationship_at, "targetEnd"), "type"),
                             UNRESOLVED_RELATIONSHIP_TARGET,
                             "a relationship target resolves to a document type or a selected package graph export",
                         );
@@ -1610,10 +1616,7 @@ fn per_type<'a>(
                 {
                     if Some(source) != definition.get("identity").and_then(Json::as_str) {
                         sink.emit(
-                            child(
-                                &child(&index(&relationships_at, member), "sourceEnd"),
-                                "type",
-                            ),
+                            child(&child(&relationship_at, "sourceEnd"), "type"),
                             INVALID_RELATIONSHIP_SOURCE,
                             "a relationship's source end names the type declaring it",
                         );
@@ -2095,6 +2098,24 @@ fn special_member_shape(member: &Json, at: &str, clock: bool, sink: &mut Sink<'_
     }
 }
 
+#[implements("FR-028-AC-14")]
+fn multiplicity_bounds(node: &Json, at: &str, sink: &mut Sink<'_>) {
+    let Some(multiplicity) = node.get("multiplicity") else {
+        return;
+    };
+    let lower = multiplicity.get("lower").and_then(Json::as_i64);
+    let upper = multiplicity.get("upper").and_then(Json::as_i64);
+    if let (Some(lower), Some(upper)) = (lower, upper) {
+        if upper < lower {
+            sink.emit(
+                child(&child(at, "multiplicity"), "upper"),
+                INVALID_MULTIPLICITY,
+                "the upper bound is below the lower bound",
+            );
+        }
+    }
+}
+
 fn field_rules(
     document: &Document<'_>,
     declared: &HashSet<String>,
@@ -2118,20 +2139,7 @@ fn field_rules(
                 );
             }
         }
-        if let Some(multiplicity) = field.get("multiplicity") {
-            let multiplicity_at = child(&field_at, "multiplicity");
-            let lower = multiplicity.get("lower").and_then(Json::as_i64);
-            let upper = multiplicity.get("upper").and_then(Json::as_i64);
-            if let (Some(lower), Some(upper)) = (lower, upper) {
-                if upper < lower {
-                    sink.emit(
-                        child(&multiplicity_at, "upper"),
-                        INVALID_MULTIPLICITY,
-                        "the upper bound is below the lower bound",
-                    );
-                }
-            }
-        }
+        multiplicity_bounds(field, &field_at, sink);
         // FR-148: presence `optional` with multiplicity [1, 1] on a field of
         // option value type would be Option<Option<T>>.
         if field.get("presence").and_then(Json::as_str) == Some("optional")

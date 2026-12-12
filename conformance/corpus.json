@@ -916,6 +916,18 @@
 			"class": "negative"
 		},
 		{
+			"id": "REL-008",
+			"path": "conformance/cases/relationship/REL-008.json",
+			"family": "relationship",
+			"class": "negative"
+		},
+		{
+			"id": "REL-009",
+			"path": "conformance/cases/relationship/REL-009.json",
+			"family": "relationship",
+			"class": "negative"
+		},
+		{
 			"id": "SCAL-001",
 			"path": "conformance/cases/scalar/SCAL-001.json",
 			"family": "scalar",
