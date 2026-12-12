@@ -1295,12 +1295,7 @@ function checkDefaultDecl(
 				"the property is present with the value undefined",
 			);
 		} else if (member.value === null) {
-			fail(
-				errors,
-				at,
-				CODES.NULL_NOT_PERMITTED,
-				"the property is null and the field is not nullable",
-			);
+			// A null value is accepted: the field is nullable.
 		} else {
 			checkDefaultDeclValue(member.value, at, errors, surfaced, depth + 1);
 		}
@@ -1333,32 +1328,16 @@ export function validateDefaultDecl(
 
 function prepareDefaultDeclValue(value: unknown, depth: number): unknown {
 	if (depth > MAX_VALIDATION_DEPTH) return value;
-	if (!isPlainObject(value)) return value;
-	const out: Record<string, unknown> = Object.create(null);
-	let accessor = false;
-	const declared: readonly string[] = [];
-	const carried: Record<string, unknown> = Object.create(null);
-	let carriedAny = false;
-	for (const key of ownKeys(value)) {
-		if (declared.includes(key)) continue;
-		const member = ownMember(value, key);
-		if (member.state !== "value") continue;
-		carried[key] = member.value;
-		carriedAny = true;
-	}
-	if (carriedAny) {
-		out["__unknown"] = carried;
-	}
-	return accessor ? out : { ...out };
+	return value;
 }
 
 function checkDefaultDeclValue(
-	candidate: unknown,
+	_candidate: unknown,
 	pointer: string,
 	errors: ValidationError[],
 	_surfaced: ValidationError[],
 	depth: number,
-): candidate is DefaultDeclValue {
+): _candidate is DefaultDeclValue {
 	const before = errors.length;
 	if (depth > MAX_VALIDATION_DEPTH) {
 		fail(
@@ -1369,8 +1348,13 @@ function checkDefaultDeclValue(
 		);
 		return false;
 	}
-	if (!isPlainObject(candidate)) {
-		fail(errors, pointer, CODES.NOT_AN_OBJECT, "the value is not an object");
+	if (!true) {
+		fail(
+			errors,
+			pointer,
+			CODES.SHAPE_MISMATCH,
+			"the value is of the wrong type",
+		);
 		return false;
 	}
 	return errors.length === before;
@@ -6367,7 +6351,7 @@ function checkOperationDecl(
 				"the member is an accessor and is not read",
 			);
 		} else if (member.state === "absent") {
-			// An absent optional property is accepted.
+			fail(errors, at, CODES.MISSING_REQUIRED, "the property is absent");
 		} else if (member.value === undefined) {
 			fail(
 				errors,

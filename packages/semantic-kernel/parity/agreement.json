@@ -9,19 +9,19 @@
 	],
 	"packages": ["json-schema", "typescript", "python", "rust"],
 	"documents": 115,
-	"agreeing": 108,
+	"agreeing": 113,
 	"byProperty": {
 		"serialized-member-names": {
 			"documents": 96,
-			"agreeing": 92
+			"agreeing": 96
 		},
 		"round-trip": {
 			"documents": 70,
-			"agreeing": 65
+			"agreeing": 69
 		},
 		"presence-versus-null": {
 			"documents": 11,
-			"agreeing": 8
+			"agreeing": 9
 		},
 		"unknown-member-states": {
 			"documents": 6,
@@ -29,7 +29,7 @@
 		},
 		"defaults": {
 			"documents": 8,
-			"agreeing": 3
+			"agreeing": 7
 		},
 		"relation-semantics": {
 			"documents": 11,
@@ -467,7 +467,7 @@
 			"class": "positive",
 			"properties": ["defaults", "serialized-member-names", "round-trip"],
 			"decidedBy": 4,
-			"agreement": false,
+			"agreement": true,
 			"decisions": {
 				"json-schema": {
 					"resultState": "success",
@@ -475,8 +475,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"typescript": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				},
 				"python": {
@@ -485,8 +485,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"rust": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				}
 			}
@@ -497,7 +497,7 @@
 			"class": "positive",
 			"properties": ["defaults", "serialized-member-names", "round-trip"],
 			"decidedBy": 4,
-			"agreement": false,
+			"agreement": true,
 			"decisions": {
 				"json-schema": {
 					"resultState": "success",
@@ -505,8 +505,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"typescript": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				},
 				"python": {
@@ -515,8 +515,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"rust": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				}
 			}
@@ -527,7 +527,7 @@
 			"class": "positive",
 			"properties": ["defaults", "serialized-member-names", "round-trip"],
 			"decidedBy": 4,
-			"agreement": false,
+			"agreement": true,
 			"decisions": {
 				"json-schema": {
 					"resultState": "success",
@@ -535,8 +535,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"typescript": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				},
 				"python": {
@@ -545,8 +545,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"rust": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				}
 			}
@@ -595,8 +595,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"typescript": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				},
 				"python": {
@@ -606,7 +606,7 @@
 				},
 				"rust": {
 					"resultState": "success",
-					"agreesWithContract": false,
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				}
 			}
@@ -677,7 +677,7 @@
 			"class": "positive",
 			"properties": ["serialized-member-names", "defaults", "round-trip"],
 			"decidedBy": 4,
-			"agreement": false,
+			"agreement": true,
 			"decisions": {
 				"json-schema": {
 					"resultState": "success",
@@ -685,8 +685,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"typescript": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				},
 				"python": {
@@ -695,8 +695,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"rust": {
-					"resultState": "invalid",
-					"agreesWithContract": false,
+					"resultState": "success",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				}
 			}
@@ -2094,7 +2094,7 @@
 			"class": "negative",
 			"properties": ["presence-versus-null"],
 			"decidedBy": 4,
-			"agreement": false,
+			"agreement": true,
 			"decisions": {
 				"json-schema": {
 					"resultState": "invalid",
@@ -2102,8 +2102,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"typescript": {
-					"resultState": "success",
-					"agreesWithContract": false,
+					"resultState": "invalid",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				},
 				"python": {
@@ -2112,8 +2112,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"rust": {
-					"resultState": "success",
-					"agreesWithContract": false,
+					"resultState": "invalid",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				}
 			}

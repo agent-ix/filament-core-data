@@ -215,7 +215,7 @@ construct's disposition is written down rather than decided at the keyboard.
 |---|---|---|
 | collection | `multiplicity`: a collection iff `upper` is absent or `upper > 1` | `Vec<T>` when a collection, `T` otherwise |
 | nullability | `nullable` | `Nullable<X>` around the result when true |
-| presence | `presence`, equivalently `multiplicity.lower >= 1` | `Option<Y>` around the result when `optional` |
+| presence | `presence` | `Option<Y>` around the result when `optional` |
 
 - The eight combinations of the three axes SHALL produce exactly these eight
   Rust member types and these serde attributes, and no two of the eight SHALL
@@ -225,7 +225,7 @@ construct's disposition is written down rather than decided at the keyboard.
 |---|---|---|---|---|
 | no | no | required | `T` | none |
 | no | no | optional | `Option<T>` | `default`, `skip_serializing_if = "Option::is_none"` |
-| no | yes | required | `Nullable<T>` | none |
+| no | yes | required | `Nullable<T>` | explicit deserializer on the wire field when no specialized wire adapter applies |
 | no | yes | optional | `Option<Nullable<T>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` |
 | yes | no | required | `Vec<T>` | none |
 | yes | no | optional | `Option<Vec<T>>` | `default`, `skip_serializing_if = "Option::is_none"` |
@@ -255,6 +255,9 @@ construct's disposition is written down rather than decided at the keyboard.
   `multiplicity.ordered` in the field's metadata constant.
 - Where `defaultKind` is `semantic`, the backend SHALL emit a serde `default`
   drawn from `defaultValue`.
+- For an unconstrained singleton or an array of unconstrained elements, the
+  backend SHALL render the semantic default with the existing Rust value
+  carrier for the field, preserving nested JSON values and its field wrappers.
 - Where the field's subject is numeric, the backend SHALL read `defaultValue` in its [FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md) IR spelling, parse it exactly into the subject's Rust type, and serialize it in the subject's instance wire form, so `"42"` on a safe `integer` field is the `i64` `42` and `"1.5"` on a `decimal(5, 2)` field is written `"1.50"`.
 - If `defaultValue` is not a JSON value the field's mapped Rust type admits,
   then the backend SHALL raise a blocking
@@ -357,12 +360,12 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-1 | Every one of the eight `kind` values selects its table row, keyed on `kind` alone, verified by generating from a document declaring one type of each kind and matching the emitted declaration form. | Test (TC-645) |
 | FR-054-AC-2 | Each of the twelve kernel scalars maps to its declared Rust base. | Test (TC-646) |
 | FR-054-AC-3 | Each of the eight combinations of collection × nullable × presence produces exactly the Rust member type and serde attribute set the composition table states, the eight are pairwise distinct, and boundedness changes none of them. | Test (TC-647) |
-| FR-054-AC-4 | For a field that is both `optional` and `nullable`, an absent member deserializes to `None`, a present `null` deserializes to `Some(Nullable::Null)`, the two are distinguishable, and each re-serializes to the bytes it came from. | Test (TC-648) |
+| FR-054-AC-4 | For an optional nullable singleton with no semantic default, an absent member deserializes to `None`, and a written null to `Some(Nullable::Null)`; both round-trip distinctly. A required nullable singleton with no semantic default admits written null and refuses omission. | Test (TC-648) |
 | FR-054-AC-5 | A `union` whose variants carry payloads round-trips as `{"kind":"a","value":"x"}`, a variant with no `payloadType` round-trips as the unit variant `{"kind":"b"}`, the externally tagged form `{"a":"x"}` is refused, as are `{"kind":"b","value":"x"}` and `{"kind":"b","value":null}` on the unit variant, and a `payloadType` on an `enum` variant raises `PAYLOAD_ON_ENUM_VARIANT`. | Test (TC-649) |
 | FR-054-AC-6 | A record whose `unknownPolicy` is `reject` fails to deserialize an unknown member; `preserve` retains it with no diagnostic; `surface` retains it and reports one `UNKNOWN_MEMBER_SURFACED`; an `enum` or `union` under `preserve` or `surface` deserializes an unrecognised variant into the catch-all and re-serializes it unchanged, and under `reject` refuses it; the declared policy of each of the five inert kinds appears verbatim in its metadata constant; and no unknown member ever becomes a default value of a known field. | Test (TC-650) |
 | FR-054-AC-7 | A direct self-reference, a two-record cycle, a cycle closing through an `alias` target, a cycle closing through a `union` variant `payloadType`, and a cycle through a `sequence` each generate a crate that compiles, and the boxed edge set is identical across two runs. | Test (TC-651) |
 | FR-054-AC-8 | `relationships`, `operations`, `clauses`, `roles`, `origin`, and `occurrences` survive generation into metadata with every member the IR carried, checked by reading the metadata back and comparing to the input document. | Test (TC-652) |
-| FR-054-AC-9 | `defaultKind: "semantic"` emits a serde default that applies on an absent member; `representation` and `migration` emit no serde default and appear only in metadata; a `defaultValue` the mapped type does not admit raises `UNREPRESENTABLE_DEFAULT_VALUE`. | Test (TC-653) |
+| FR-054-AC-9 | `defaultKind: "semantic"` emits a serde default that applies on an absent member; `representation` and `migration` emit no serde default and appear only in metadata; a `defaultValue` the mapped type does not admit raises `UNREPRESENTABLE_DEFAULT_VALUE`. Native and package-local unconstrained singletons round-trip null, scalars, arrays, and objects as defaults, and written null bypasses a non-null default on a nullable singleton. A collection default preserves its array of unconstrained elements. | Test (TC-653) |
 | FR-054-AC-10 | A field whose `multiplicity.upper` is `0` raises `UNSUPPORTED_MULTIPLICITY`. | Test (TC-654) |
 | FR-054-AC-11 | `mapping-table.json`, the rows this requirement states, and the rendered `docs/semantic-data-system/rust-backend.md` agree exactly in all three directions, checked by a script that parses the requirement's tables rather than by eye, and run by `make lint` in `--check` mode. | Analysis (TC-655) |
 | FR-054-AC-12 | A construct with no mapping row and no named refusal raises a blocking diagnostic and writes no file, demonstrated by removing a row and re-running. | Test (TC-656) |

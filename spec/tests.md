@@ -922,13 +922,13 @@ active test cases for those criteria.
 | TC-1025 | Minting the bundle with its documents supplied in reversed order | Snapshot | P0 | FR-083-AC-9, FR-083-AC-10, FR-083-AC-11 |
 | TC-1026 | Every identity in types | Snapshot | P0 | FR-083-AC-12, FR-083-AC-13, FR-083-AC-14 |
 | TC-1027 | Over 256 mutated bundles mintAll returns a mint table or a refusal and never throws | Property | P0 | FR-083-AC-15, FR-083-AC-16 |
-| TC-1028 | Close KERNEL_LOSSES at exactly the two declared rows and put it in bijection with the loss codes it adds to DIAGNOSTIC_CODES, asserted in both directi | Static | P0 | FR-084-CON-1, FR-084-CON-2, FR-084-CON-3 |
+| TC-1028 | KERNEL_LOSSES is closed with zero active entries and matches the registered kernel loss codes in both directions | Static | P0 | FR-084-CON-1, FR-084-CON-2, FR-084-CON-3 |
 | TC-1029 | The kernel representability module does not throw for any input | Static | P0 | FR-084-CON-6 |
 | TC-1030 | NOT relax, reorder, or reword any existing member of DIAGNOSTIC_CODES | Static | P0 | FR-084-CON-7, FR-084-CON-8, FR-084-CON-9 |
-| TC-1031 | The emitted kernel IR validates against schema/semantic/v1/semantic-ir.schema.json at contractVersion 2.0.0, carrying every required member of source | Property | P0 | FR-084-AC-1, FR-084-AC-2, FR-084-AC-3 |
-| TC-1032 | Source.version, package.version | Property | P0 | FR-084-AC-4, FR-084-AC-5, FR-084-AC-6 |
-| TC-1033 | The TypeScript, Rust, Python | Snapshot | P0 | FR-084-AC-8, FR-084-AC-9 |
-| TC-1034 | Lowering the committed bundle emits exactly one agent-ix.compiler.KERNEL_UNCONSTRAINED_VALUE located at DefaultDecl.json's value, naming the minted De | Unit | P0 | FR-084-AC-10, FR-084-AC-11, FR-084-AC-12 |
+| TC-1031 | The frozen kernel loss register and the generated loss file are empty and in bijection with the registered loss codes | Unit | P0 | FR-084-AC-9 |
+| TC-1032 | The kernel loss bijection check reports a registered code with no corresponding loss row | Unit | P0 | FR-084-AC-9 |
+| TC-1033 | A construct missing from the kernel loss register is refused with UNSUPPORTED_LOSS | Unit | P0 | FR-084-AC-14 |
+| TC-1034 | The retired unconstrained-value and required-collection-presence codes are absent from the compiler diagnostic registry | Unit | P0 | FR-084-AC-12 |
 | TC-1035 | A synthetic document carrying a keyword outside the closed set | Unit | P0 | FR-084-AC-13, FR-084-AC-14, FR-084-AC-15 |
 | TC-1036 | No caller-supplied option, environment variable, or flag turns any refusal in AC-13, AC-14, or AC-15 into a document | Property | P0 | FR-084-AC-16, FR-084-AC-17, FR-084-AC-18 |
 | TC-1037 | Over 512 mutated bundles representability.mjs does not throw, each returns an answer | Snapshot | P0 | FR-084-AC-19, FR-084-AC-20, FR-084-AC-21 |
@@ -1219,8 +1219,8 @@ active test cases for those criteria.
 | TC-1551 | The target declares a one-way round trip and no module of this repository reads a .sysml file | Static | P1 | FR-138-AC-7, FR-138-CON-2 |
 | TC-1552 | A default of a number, string, boolean, null and array each round-trips through the IR without narrowing to an object | Unit | P0 | FR-139-AC-1 |
 | TC-1553 | An unconstrained value and a zero-field record produce distinct IR documents and distinct generated declarations, and compare unequal at every layer: the IR node, the normalized bytes, the compatibility report, the JSON Schema declaration and the Rust declaration; the spec-bundle lift emits the `any` scalar | Unit | P0 | FR-139-AC-2, FR-139-CON-1 |
-| TC-1554 | Every document valid under the prior contract version validates byte-unchanged under the revised one | Integration | P0 | FR-139-AC-3, FR-139-CON-2 |
-| TC-1555 | A prior-version reader refuses a document carrying the new declaration with the published later-revision diagnostic and never reads it as a record | Unit | P0 | FR-139-AC-4 |
+| TC-1554 | A valid 2.0.0 document preserves its zero-field record through IR reading and normalization | Integration | P0 | FR-139-AC-3 |
+| TC-1555 | The IR schema rejects a document with contractVersion 1.1.0 at /contractVersion and the direct reader refuses it before inspecting declarations | Unit | P0 | FR-139-AC-4 |
 | TC-1556 | A backend unable to carry the declaration records a named loss naming the construct and its locus, and emits no narrowed substitute | Unit | P0 | FR-139-AC-5, FR-139-CON-3 |
 | TC-1557 | The contract document states the normative reading, and no emitter is the only place it can be found | Manual | P1 | FR-139-AC-6 |
 | TC-1558 | The compiler-frontend slot reports available and answers every corpus case | Integration | P0 | FR-140-AC-1 |
@@ -1850,7 +1850,6 @@ active test cases for those criteria.
 | ERR-063 | A TypeSpec declaration extends a built-in scalar outside the mapping | `UNSUPPORTED_SCALAR_BASE` at the declaration locus | TC-434 |
 | ERR-064 | A declaration matches no row of the structural-kind table | `UNSUPPORTED_DECLARATION` at the declaration locus | TC-433 |
 | ERR-066 | `@multiplicity` declares an upper bound below its lower bound | `INVALID_MULTIPLICITY` at the decorator locus | TC-438 |
-| ERR-067 | `@multiplicity` contradicts the property's own optionality | `MULTIPLICITY_CONTRADICTS_OPTIONALITY` at the decorator locus | TC-438 |
 | ERR-068 | `@unit` is applied to a field that does not resolve to a scalar | `UNIT_ON_NON_SCALAR` at the decorator locus | TC-439 |
 | ERR-069 | `@defaultKind` is applied to a property with no declared default | `DEFAULT_KIND_WITHOUT_VALUE` at the decorator locus | TC-440 |
 | ERR-070 | A decorator argument fails its declared shape or pattern | `INVALID_DECORATOR_ARGUMENT` at the decorator locus | TC-415 |

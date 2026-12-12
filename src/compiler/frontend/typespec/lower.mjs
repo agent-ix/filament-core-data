@@ -924,7 +924,7 @@ export function lowerProgram(options) {
 	// to a declaration in this one.
 	const importedExports = new Set(options.importedExports ?? []);
 
-	/** Lowers one model property (or operation parameter) to an IR field node. */
+	/** Implements: FR-046-AC-5, FR-046-AC-6. */
 	const lowerField = (declaration, property, identityParts, ownerParts) => {
 		const at = context.locusOf(property);
 		const fieldIdentity = mintIdentity(packageIdentity, "field", [
@@ -1098,15 +1098,6 @@ export function lowerProgram(options) {
 				);
 				return undefined;
 			}
-			const impliedOptional = declared.lower === 0;
-			if (!authoredPresence && impliedOptional !== Boolean(property.optional)) {
-				context.raise(
-					DIAGNOSTIC_CODES.MULTIPLICITY_CONTRADICTS_OPTIONALITY,
-					`@multiplicity declares lower ${declared.lower} on a property marked ${property.optional ? "optional" : "required"}; the two must agree`,
-					decoratorLocus(declared, property),
-				);
-				return undefined;
-			}
 			multiplicity = { lower: declared.lower };
 			if (declared.upper !== undefined) multiplicity.upper = declared.upper;
 		} else if (item) {
@@ -1235,8 +1226,12 @@ export function lowerProgram(options) {
 			multiplicity,
 			presence:
 				authoredPresence?.presence ??
-				(multiplicity.lower >= 1 ? "required" : "optional"),
-			nullable: nullable.nullable,
+				(property.optional ? "optional" : "required"),
+			nullable:
+				nullable.nullable ||
+				(!isCollection &&
+					nullable.type?.kind === "Intrinsic" &&
+					nullable.type.name === "unknown"),
 			defaultKind: "none",
 			origin: context.originOf(property),
 			extensions: extensions.sort(byIdentity),

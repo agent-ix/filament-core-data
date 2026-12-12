@@ -41,9 +41,9 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         name: "params",
         rust_name: "params",
         type_ref: "ix://agent-ix/semantic-core/FieldDecl",
-        rust_type: "Option<Vec<crate::FieldDecl>>",
-        row: "field:collection/non-null/optional",
-        presence: "optional",
+        rust_type: "Vec<crate::FieldDecl>",
+        row: "field:collection/non-null/required",
+        presence: "required",
         nullable: false,
         multiplicity: crate::identity::MultiplicityMeta {
             lower: 0,
@@ -187,8 +187,7 @@ pub struct OperationDecl {
     /// params
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/OperationDecl/params.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub params: Option<Vec<crate::FieldDecl>>,
+    pub params: Vec<crate::FieldDecl>,
     /// returns
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/OperationDecl/returns.
@@ -215,8 +214,7 @@ pub struct OperationDecl {
 #[serde(deny_unknown_fields)]
 struct OperationDeclWire {
     name: crate::Identifier,
-    #[serde(default)]
-    params: Option<Vec<crate::FieldDecl>>,
+    params: Vec<crate::FieldDecl>,
     #[serde(default)]
     returns: Option<crate::TypeRef>,
     #[serde(default)]
@@ -231,7 +229,7 @@ impl OperationDecl {
     /// this constructor.
     pub fn try_new(
         name: crate::Identifier,
-        params: Option<Vec<crate::FieldDecl>>,
+        params: Vec<crate::FieldDecl>,
         returns: Option<crate::TypeRef>,
         pre: Option<Vec<crate::ClauseRef>>,
         post: Option<Vec<crate::ClauseRef>>,

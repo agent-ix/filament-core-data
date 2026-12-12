@@ -46,7 +46,8 @@ no semantic value is inferred from a declaration's spelling.
 
 ### Vocabulary and delivery
 
-- The library SHALL declare exactly these decorators and no others: `@role`, `@unknownPolicy`, `@unit`, `@multiplicity`, `@collection`, `@defaultKind`, `@identityField`, `@decimal`, `@relationship`, `@operations`, `@pre`, `@post`, `@clause`, `@semanticReference`, and `@semanticExtension`.
+- The library SHALL declare exactly these decorators: `@role`, `@unknownPolicy`, `@unit`, `@multiplicity`, `@presence`, `@collection`, `@defaultKind`, `@identityField`, `@decimal`, `@relationship`, `@operations`, `@pre`, `@post`, `@clause`, `@semanticReference`, and `@semanticExtension`.
+- `@presence` SHALL accept exactly `"required"` or `"optional"` and override syntactic optionality for presence alone (FR-046 and FR-106).
 - The frontend SHALL make the library available by passing its absolute `main.tsp` path in the TypeSpec compiler's `additionalImports`, so that a compiled package neither imports the library nor names a path outside its own root.
 - `@role`, `@relationship`, `@clause`, `@pre`, `@post`, and `@semanticExtension` SHALL be repeatable.
 - If a single-valued decorator is applied twice to one target, then the frontend SHALL raise `agent-ix.compiler.DUPLICATE_DECORATOR` at the second application's locus, carrying the first application's locus as a related locus.
@@ -112,7 +113,7 @@ no semantic value is inferred from a declaration's spelling.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-053-AC-1 | The library declares exactly the fifteen named decorators; a test reading `main.tsp` fails when a sixteenth appears. | Test |
+| FR-053-AC-1 | The library declares exactly the sixteen named decorators, including `@presence`. | Test |
 | FR-053-AC-2 | A package compiles against the library with no `import` statement of its own and no path containing `..`, driven through `additionalImports`. | Test |
 | FR-053-AC-3 | A second application of each single-valued decorator raises `DUPLICATE_DECORATOR` at the second locus with the first as a related locus. | Test |
 | FR-053-AC-4 | Every declared argument pattern rejects at least one malformed value with `INVALID_DECORATOR_ARGUMENT` at the decorator's line and column, and accepts at least one well-formed value. | Test |

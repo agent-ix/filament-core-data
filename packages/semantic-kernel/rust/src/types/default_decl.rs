@@ -41,10 +41,10 @@ pub const FIELDS: &[crate::identity::FieldMeta] = &[
         name: "value",
         rust_name: "value",
         type_ref: "ix://agent-ix/semantic-core/DefaultDeclValue",
-        rust_type: "Option<crate::DefaultDeclValue>",
-        row: "field:single/non-null/optional",
+        rust_type: "Option<crate::support::Nullable<crate::DefaultDeclValue>>",
+        row: "field:single/nullable/optional",
         presence: "optional",
-        nullable: false,
+        nullable: true,
         multiplicity: crate::identity::MultiplicityMeta {
             lower: 0,
             upper: Some(1),
@@ -81,7 +81,7 @@ pub struct DefaultDecl {
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/DefaultDecl/value.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub value: Option<crate::DefaultDeclValue>,
+    pub value: Option<crate::support::Nullable<crate::DefaultDeclValue>>,
 }
 
 /// The deserialization shape of `DefaultDecl`.
@@ -93,8 +93,8 @@ pub struct DefaultDecl {
 #[serde(deny_unknown_fields)]
 struct DefaultDeclWire {
     kind: crate::DefaultKind,
-    #[serde(default)]
-    value: Option<crate::DefaultDeclValue>,
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
+    value: Option<crate::support::Nullable<crate::DefaultDeclValue>>,
 }
 
 impl DefaultDecl {
@@ -103,7 +103,7 @@ impl DefaultDecl {
     /// this constructor.
     pub fn try_new(
         kind: crate::DefaultKind,
-        value: Option<crate::DefaultDeclValue>,
+        value: Option<crate::support::Nullable<crate::DefaultDeclValue>>,
     ) -> Result<Self, crate::support::ValidationError> {
         Ok(Self { kind, value })
     }

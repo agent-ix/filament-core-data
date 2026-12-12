@@ -85,7 +85,7 @@ construction, not by claim.
 |---|---|---|---|---|
 | `[object Object]` | `T` | — | the composed member type | — |
 | `[object Object]` | `Option<T>` | `default`, `skip_serializing_if = "Option::is_none"` | the composed member type | — |
-| `[object Object]` | `Nullable<T>` | — | the composed member type | — |
+| `[object Object]` | `Nullable<T>` | `deserialize_with = "serde::Deserialize::deserialize"` | an explicit deserializer for the wire field requires the key before Nullable reads its value | — |
 | `[object Object]` | `Option<Nullable<T>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null distinguishable | — |
 | `[object Object]` | `Vec<T>` | — | the composed member type; boundedness does not change it | — |
 | `[object Object]` | `Option<Vec<T>>` | `default`, `skip_serializing_if = "Option::is_none"` | the composed member type; boundedness does not change it | — |

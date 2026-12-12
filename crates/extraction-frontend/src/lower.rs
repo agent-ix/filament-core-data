@@ -32,9 +32,8 @@
 //! # Declared losses
 //!
 //! A `JsonObject` cell lowers to the native scalar `any` with no loss
-//! (FR-139). A `0..*` collection lowers to `presence: optional` and one
-//! `DECLARED_LOSS` naming `required-collection-presence`, because the
-//! source row authors no presence (FR-106-AC-5); an extraction with
+//! (FR-139). A `0..*` collection with no authored presence defaults to
+//! `optional` and emits `required-collection-presence` (FR-106-AC-5). An extraction with
 //! `availability.fields.lossy` names `lossy-extraction`. Each row is
 //! registered in `losses.json` ([`Loss`]).
 //!
@@ -75,8 +74,8 @@ use agent_ix_semantic_ir::vocabulary::{
 use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{
-    AvailabilityState, Constraint, DecimalPolicy, Multiplicity, PopulationDecl, SemanticExtraction,
-    SemanticSeverity,
+    AvailabilityState, Constraint, DecimalPolicy, Multiplicity, PopulationDecl,
+    Presence as AuthoredPresence, SemanticExtraction, SemanticSeverity,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -145,7 +144,7 @@ pub enum UnknownPolicy {
     Reject,
 }
 
-/// `field.presence`, authored by this frontend independently of multiplicity.
+/// The presence of an emitted field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Presence {
@@ -154,10 +153,7 @@ pub enum Presence {
 }
 
 impl Presence {
-    /// The presence a multiplicity column authors: `required` when `lower >=
-    /// 1`, `optional` otherwise. A `0..*` collection additionally raises the
-    /// `required-collection-presence` loss, because the column cannot say
-    /// whether the member must appear (FR-106-AC-5).
+    /// The legacy fallback where the engine supplies no authored presence.
     pub fn of(multiplicity: &Multiplicity) -> Self {
         if multiplicity.lower >= 1 {
             Presence::Required
@@ -782,6 +778,7 @@ fn head_origin(ctx: &ArtifactContext<'_>) -> Origin {
 /// `resolutions` are the FR-092 classifications of this artifact's fields
 /// (entries of other artifacts are ignored); `rows` are the declaration
 /// rows [`crate::rows::field_rows`] re-read from the document.
+#[implements("FR-093-AC-8")]
 pub fn lower_record(
     extraction: &SemanticExtraction,
     resolutions: &[Resolved],
@@ -804,6 +801,11 @@ pub fn lower_record(
         );
     }
     let decls = extraction.fields.as_deref().unwrap_or(&[]);
+    let field_features = extraction
+        .model
+        .as_ref()
+        .and_then(|model| model.field_features.as_deref())
+        .unwrap_or_default();
     let mut fields = Vec::with_capacity(decls.len());
     let mut aliases = Vec::new();
     let mut codes: BTreeMap<String, Locus> = BTreeMap::new();
@@ -822,7 +824,19 @@ pub fn lower_record(
                 continue;
             }
         };
-        let mut field = lower_field(decl, resolved, identity, locus.clone(), ctx, &mut sink)?;
+        let authored_presence = field_features
+            .iter()
+            .find(|feature| feature.field == decl.name)
+            .and_then(|feature| feature.presence);
+        let mut field = lower_field(
+            decl,
+            authored_presence,
+            resolved,
+            identity,
+            locus.clone(),
+            ctx,
+            &mut sink,
+        )?;
         if decl.constraints.as_deref().is_some_and(|c| !c.is_empty()) {
             let kind = resolved.and_then(ResolvedKind::of);
             let mut constraints = Vec::new();
@@ -911,13 +925,13 @@ pub fn lower_record(
 /// Lower one `FieldDecl` at `locus` to an IR `field` (FR-093 "The fields",
 /// "Declared losses") under the already-minted `identity`: `typeRef` from
 /// the FR-092 `resolved` classification, multiplicity default `{1,1}`,
-/// presence from `lower`, nullable default `false`, `defaultKind: none`,
-/// the `identity-field` and `decimal-policy` extensions, and the declared
-/// loss for a `0..*` collection. Shared by a
-/// record's the Properties table rows and an operation's parameter rows
-/// (FR-094 "Operations"); constraints are the caller's.
+/// authored or legacy presence, nullable default `false`, and `defaultKind: none`.
+/// Both Properties rows and operation parameters use the same lowering.
+#[implements("FR-093-AC-8")]
+#[implements("FR-106-AC-5")]
 pub(crate) fn lower_field(
     decl: &quire_rs::semantic::FieldDecl,
+    authored_presence: Option<AuthoredPresence>,
     resolved: Option<&Resolution>,
     identity: String,
     locus: Locus,
@@ -935,15 +949,20 @@ pub(crate) fn lower_field(
             .clone()
             .unwrap_or_else(Multiplicity::one),
     );
-    if multiplicity.lower == 0 && multiplicity.upper.is_none() {
+    if authored_presence.is_none() && multiplicity.lower == 0 && multiplicity.upper.is_none() {
         sink.push(Loss::RequiredCollectionPresence.diagnostic(
             &format!(
-                "field {} is a 0..* collection whose authored presence is optional",
+                "field {} is a 0..* collection with no authored presence and defaults to optional",
                 decl.name
             ),
             locus.clone(),
         ));
     }
+    let presence = match authored_presence {
+        Some(AuthoredPresence::Required) => Presence::Required,
+        Some(AuthoredPresence::Optional) => Presence::Optional,
+        None => Presence::of(&multiplicity),
+    };
     let mut extensions = Vec::new();
     if decl.identity == Some(true) {
         extensions.push(Extension {
@@ -958,7 +977,7 @@ pub(crate) fn lower_field(
         name: decl.name.clone(),
         type_ref,
         decimal: decl.type_ref.decimal.clone(),
-        presence: Presence::of(&multiplicity),
+        presence,
         nullable: decl.nullable.unwrap_or(false),
         default_kind: DefaultKind::None,
         origin: Origin::Source(locus),
@@ -1369,7 +1388,7 @@ pub fn lower_bundle(
                     )
                     .map_err(LowerError::Blocked)?;
                     let clauses = lower_clauses(&extracted.extraction, &ctx)?;
-                    let operations = lower_operations(
+                    let (operations, operation_diagnostics) = lower_operations(
                         &extracted.extraction,
                         &resolutions.resolutions,
                         &operation_rows(
@@ -1381,6 +1400,7 @@ pub fn lower_bundle(
                     lowering.definition.relationships = Some(relationships);
                     lowering.definition.clauses = Some(clauses);
                     lowering.definition.operations = Some(operations);
+                    lowering.diagnostics.extend(operation_diagnostics);
                     // FR-143: the construct the object type names.
                     shape(
                         object,

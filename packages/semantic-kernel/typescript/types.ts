@@ -70,16 +70,10 @@ export type DecimalPolicyScale = number;
 
 export interface DefaultDecl {
 	readonly kind: DefaultKind;
-	readonly value?: DefaultDeclValue;
+	readonly value?: DefaultDeclValue | null;
 }
 
-export interface DefaultDeclValue {
-	/**
-	 * Unknown members are admitted: this record declares `unknownPolicy: "preserve"`.
-	 */
-	readonly __unknownPolicy?: "preserve";
-	readonly [key: string]: unknown;
-}
+export type DefaultDeclValue = unknown;
 
 export type DefaultKind = "migration" | "representation" | "semantic";
 
@@ -281,7 +275,7 @@ export type NonEmptyConstraintKeyword = "nonEmpty";
 
 export interface OperationDecl {
 	readonly name: Identifier;
-	readonly params?: readonly FieldDecl[];
+	readonly params: readonly FieldDecl[];
 	readonly post?: readonly ClauseRef[];
 	readonly pre?: readonly ClauseRef[];
 	readonly returns?: TypeRef;

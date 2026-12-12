@@ -388,8 +388,10 @@
 				"presence": "required"
 			},
 			"rustForm": "Nullable<T>",
-			"serdeAttributes": [],
-			"mechanism": "the composed member type",
+			"serdeAttributes": [
+				"deserialize_with = \"serde::Deserialize::deserialize\""
+			],
+			"mechanism": "an explicit deserializer for the wire field requires the key before Nullable reads its value",
 			"diagnosticCode": null
 		},
 		{

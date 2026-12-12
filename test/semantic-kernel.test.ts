@@ -72,11 +72,6 @@ import {
 	mintPath,
 	segment,
 } from "../src/compiler/frontend/json-schema/mint.mjs";
-import {
-	checkLossBijection,
-	decide,
-	KERNEL_LOSSES,
-} from "../src/compiler/frontend/json-schema/representability.mjs";
 import { createHost } from "../src/compiler/host.mjs";
 import { lowerBundle } from "../src/compiler/frontend/json-schema/lower.mjs";
 import { readContractIr } from "../src/compiler/ir/reader.mjs";
@@ -334,46 +329,6 @@ describe("TC-1009..1030 minted names and the closed keyword set (FR-082, FR-083)
 		expect(found).toEqual([{ keyword: "contains", pointer: "/contains" }]);
 		// `properties` introduces author-chosen names; checking them would report
 		// every field in the grammar.
-	});
-});
-
-describe("TC-1031..1045 the closed loss register (FR-084)", () => {
-	// TC-1031
-	it("closes the register at exactly two rows in bijection with their codes", () => {
-		expect(KERNEL_LOSSES).toHaveLength(2);
-		expect(checkLossBijection()).toEqual({
-			codesWithoutRow: [],
-			rowsWithoutCode: [],
-		});
-	});
-
-	// TC-1032 — both directions, because they are different defects.
-	it("detects a code with no row", () => {
-		const found = checkLossBijection({
-			X: { code: "agent-ix.compiler.KERNEL_MADE_UP" },
-		});
-		expect(found.codesWithoutRow).toEqual(["agent-ix.compiler.KERNEL_MADE_UP"]);
-	});
-
-	// TC-1033
-	it("names each declared loss and refuses anything else", () => {
-		expect(decide("DefaultDecl.value").outcome).toBe("declared-loss");
-		expect(decide("OperationDecl.params").outcome).toBe("declared-loss");
-
-		const refused = decide("Something.undeclared");
-		expect(refused.outcome).toBe("refused");
-		expect(refused.diagnostic.code).toBe("agent-ix.compiler.UNSUPPORTED_LOSS");
-		// "Proceed and mention it" is the outcome the closed register exists to
-		// make unavailable.
-		expect(refused.diagnostic.message).toContain(
-			"refuses rather than degrading",
-		);
-	});
-
-	// TC-1034
-	it("freezes the register so a caller cannot widen it at run time", () => {
-		expect(Object.isFrozen(KERNEL_LOSSES)).toBe(true);
-		expect(Object.isFrozen(KERNEL_LOSSES[0])).toBe(true);
 	});
 });
 

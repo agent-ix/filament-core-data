@@ -1077,6 +1077,7 @@ function mapMethod(operation, owner, context, version) {
 	};
 }
 
+/** Implements: FR-106-AC-1, FR-106-AC-2, FR-054-AC-4. */
 function mapField(field, owner, context, _version) {
 	const { raise, graph } = context;
 	const locus = field.origin?.source ?? owner.origin?.source;
@@ -1107,7 +1108,7 @@ function mapField(field, owner, context, _version) {
 
 	const collection = isCollection(multiplicity);
 	const nullable = field.nullable === true;
-	const optional = multiplicity.lower === 0;
+	const optional = field.presence === "optional";
 
 	const resolvedField = resolveKind(context.byIdentity, field.typeRef) ?? {
 		kind: "scalar",
@@ -1183,10 +1184,18 @@ function mapField(field, owner, context, _version) {
 		integerRustType({
 			constraints: [...inheritedFieldConstraints, ...(field.constraints ?? [])],
 		});
-	if (optional && nullable && !wideNativeInteger) {
-		serdeAttributes.push(
-			'deserialize_with = "crate::support::present_or_absent"',
-		);
+	if (nullable && !wideNativeInteger) {
+		if (optional) {
+			serdeAttributes.push(
+				'deserialize_with = "crate::support::present_or_absent"',
+			);
+		} else if (!collection) {
+			// An explicit deserializer keeps Serde from passing its
+			// missing-field sentinel to Nullable's JSON null handling.
+			serdeAttributes.push(
+				'deserialize_with = "serde::Deserialize::deserialize"',
+			);
+		}
 	}
 	if (wideNativeInteger) {
 		const moduleName =

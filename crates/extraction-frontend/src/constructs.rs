@@ -759,6 +759,11 @@ fn unlowered_model_feature(
     let admits_all = |members: &[Member]| members.iter().copied().all(admits);
     let enumeration = !population_construct
         && declaration.is_some_and(|declaration| declaration.shape == Shape::Enumeration);
+    let lowers_fields = !population_construct
+        && declaration.is_none_or(|declaration| {
+            !matches!(declaration.shape, Shape::Enumeration | Shape::Tuple)
+                && !forbids(declaration, Member::Fields)
+        });
     // Every member of the engine's record: a new one fails to compile here
     // until it is decided.
     let ModelDeclarations {
@@ -798,7 +803,11 @@ fn unlowered_model_feature(
             admits(Member::Abstract),
         ),
         (
-            field_features.is_some(),
+            field_features.iter().flatten().any(|feature| {
+                feature.subsets.is_some()
+                    || feature.redefines.is_some()
+                    || (feature.presence.is_some() && !lowers_fields)
+            }),
             "Presence, Subsets or Redefines cells",
             false,
         ),

@@ -58,13 +58,10 @@ blocking code carries severity `error`; nothing is a blocking `info`.
 | `agent-ix.compiler.INVALID_PROFILE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.INVALID_REQUEST` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.KERNEL_INVENTORY_MISMATCH` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
-| `agent-ix.compiler.KERNEL_REQUIRED_COLLECTION_PRESENCE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
-| `agent-ix.compiler.KERNEL_UNCONSTRAINED_VALUE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.LIMIT_MAX_COLLECTION_ITEMS` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.LIMIT_MAX_DEPTH` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.LIMIT_MAX_INPUT_BYTES` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.LIMIT_MAX_NODES` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
-| `agent-ix.compiler.MULTIPLICITY_CONTRADICTS_OPTIONALITY` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.PACKAGE_CYCLE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.PATH_ESCAPE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.SOURCE_OUTSIDE_PACKAGE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |

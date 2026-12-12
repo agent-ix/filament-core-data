@@ -1,4 +1,4 @@
-/** The closed representability register (FR-084). Exactly two rows. */
+/** The closed representability register (FR-084). */
 
 export interface LossRow {
 	readonly id: string;

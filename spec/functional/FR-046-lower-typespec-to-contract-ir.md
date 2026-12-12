@@ -78,7 +78,7 @@ type's spelling.
 - If a declaration matches no row of the classification table, then the frontend SHALL raise `agent-ix.compiler.UNSUPPORTED_DECLARATION` at its locus.
 - Where a field, indexer, variant, or operation parameter is typed by a TypeSpec built-in scalar directly, the frontend SHALL emit one package-local kernel scalar definition `ix://<package identity>/<KernelScalar>` (no slot segment of its own) carrying the extension `ix://agent-ix/semantic-core/ext/kernel-scalar` (version `1.0.0`, `required: false`, payload `{ name }`), matching FR-034, and SHALL reference it, directly or through the alias FR-053 mints for a constrained or width-typed member.
 - The kernel scalar names are those FR-032 closes: `boolean` lowers to `Boolean`, `integer` to `Integer`, `decimal` to `Decimal`, `float32` to `Float32`, `float64` to `Float64`, `string` to `String`, `bytes` to `Bytes`, `datetime` to `Timestamp`, `duration` to `Duration`, and `uuid` to `UUID`.
-- No TypeSpec built-in maps to `uuid` or to `JsonObject`, so those two rows are unreachable from this frontend and the table records them as such; `JsonObject` is a record in the IR rather than a scalar, and FR-034 lowers it in the semantic-core path.
+- The TypeSpec intrinsic `unknown` SHALL resolve to the native `JsonObject` reference, which denotes the unconstrained scalar `any` (FR-139). No TypeSpec built-in maps to `uuid`.
 - If a built-in with no kernel scalar — `plainDate`, whose IR scalar is `date` — is used directly as a member type, then the frontend SHALL raise `agent-ix.compiler.UNSUPPORTED_SCALAR_BASE` naming the absent kernel scalar, because a package-local definition it cannot name is not a definition; declaring a package scalar over it remains available and lowers normally.
 
 ### Roles, unknown policy, and fields
@@ -89,10 +89,10 @@ type's spelling.
 - The frontend SHALL derive a field's `multiplicity` as `{ lower: 0 }` when the property type is a collection and the property is optional, `{ lower: 1 }` when it is a collection and required, `{ lower: 0, upper: 1 }` when it is single-valued and optional, and `{ lower: 1, upper: 1 }` when it is single-valued and required.
 - The frontend SHALL set `multiplicity.ordered` and `multiplicity.unique` on every field: from `@collection(ordered, unique)`'s arguments where that decorator is applied, `false` otherwise, regardless of whether the property is single-valued or a collection.
 - Where `@multiplicity(lower, upper?)` is applied, the frontend SHALL use its arguments in place of the derived bounds.
-- If `@multiplicity` declares `lower >= 1` on an optional property, or `lower = 0` on a required one, then the frontend SHALL raise `agent-ix.compiler.MULTIPLICITY_CONTRADICTS_OPTIONALITY` at the decorator's locus rather than choosing one of the two.
+
 - If `@multiplicity` declares `upper < lower`, then the frontend SHALL raise `agent-ix.semantic-ir.INVALID_MULTIPLICITY` at the decorator's locus.
-- The frontend SHALL set `presence` to `required` when `multiplicity.lower >= 1` and to `optional` otherwise.
-- The frontend SHALL set `nullable` to `true` if and only if the property's declared type is a union one of whose variants is the TypeSpec intrinsic `null`, and SHALL NOT read the spelling of a type name to decide it.
+- The frontend SHALL take `presence` from `@presence` when supplied, otherwise from whether the property is syntactically optional. An authored multiplicity is independent of either source of presence.
+- The frontend SHALL set `nullable` for a union with the TypeSpec intrinsic `null` and for a single-valued field whose declared type is the TypeSpec intrinsic `unknown`. It SHALL read the type graph for those cases.
 - The frontend SHALL set `defaultKind` to `none` and omit `defaultValue` where the property declares no TypeSpec default.
 - Where a property declares a TypeSpec default, the frontend SHALL set `defaultValue` to that value and `defaultKind` to `semantic`, or to the argument of `@defaultKind` where one is applied.
 - If `@defaultKind` is applied to a property with no TypeSpec default, then the frontend SHALL raise `agent-ix.compiler.DEFAULT_KIND_WITHOUT_VALUE` at the decorator's locus.
@@ -130,9 +130,9 @@ type's spelling.
 | FR-046-AC-2 | Every row of the structural-kind table is exercised by a declaration in the fixture package and yields the stated `kind` and additional members; a model matching two rows takes the earlier one. | Test |
 | FR-046-AC-3 | Every row of the built-in scalar mapping yields the stated IR `scalar`, and a declaration extending an unmapped built-in raises `UNSUPPORTED_SCALAR_BASE` at its locus. | Test |
 | FR-046-AC-4 | A record named `AuditEvent` with no `@role` has `roles: []`, and a record named `Thing` with `@role("agent-ix:event")` has `roles: ["agent-ix:event"]`; neither value depends on the name. | Test |
-| FR-046-AC-5 | A property typed `Text \| null` is `nullable: true` and a property typed `NullableText` (a declared alias of `Text`) is `nullable: false`, proving nullability is read from the type graph and not from the spelling. | Test |
-| FR-046-AC-6 | The four multiplicity derivations (collection/single × optional/required) and the `@multiplicity` override each produce the stated bounds, and `presence` is derived from `lower` in every case. | Test |
-| FR-046-AC-7 | `@collection(ordered: true, unique: true)` on a single-valued property emits `multiplicity.ordered: true` and `multiplicity.unique: true` alongside its `upper: 1` bound; a property with no `@collection` emits both as `false`; `@multiplicity(2, 1)` raises `INVALID_MULTIPLICITY`, and `@multiplicity(1)` on an optional property raises `MULTIPLICITY_CONTRADICTS_OPTIONALITY`, each at the decorator's line and column. | Test |
+| FR-046-AC-5 | `Text \| null` and single-valued `unknown` fields are nullable. A non-null scalar named `NullableText` is non-nullable. | Test |
+| FR-046-AC-6 | The four unannotated multiplicity defaults and the `@multiplicity` override produce their stated bounds. Required-empty and optional-nonempty collections preserve their independent presence both with `@presence` and with syntactic optionality alone. | Test |
+| FR-046-AC-7 | Single-valued fields emit `ordered: false` and `unique: false`, and an unannotated collection emits both as `false`. An inverted `@multiplicity(2, 1)` raises `INVALID_MULTIPLICITY` at the decorator. | Test |
 | FR-046-AC-8 | `@unit("s")` on a field resolving through an alias to a scalar is emitted; `@unit("s")` on a field resolving to a record raises `UNIT_ON_NON_SCALAR` at the decorator's locus. | Test |
 | FR-046-AC-9 | A property with a TypeSpec default emits `defaultKind: "semantic"` and that `defaultValue`; `@defaultKind("migration")` overrides the kind; `@defaultKind` without a default raises `DEFAULT_KIND_WITHOUT_VALUE`. | Test |
 | FR-046-AC-10 | A field typed by a built-in scalar directly mints no package-local definition; its `typeRef` names the kernel scalar's native reference over the closed FR-032 set (gap 1 of FCD #199/#200), and the kernel-name table is complete against FR-032 with the rows this frontend cannot reach recorded as such. | Test |

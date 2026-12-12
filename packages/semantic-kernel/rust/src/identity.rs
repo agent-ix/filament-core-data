@@ -442,10 +442,10 @@ pub const TYPES: &[TypeMeta] = &[
     crate::identity::TypeMeta {
         identity: "ix://agent-ix/semantic-core/DefaultDeclValue",
         display_name: "DefaultDeclValue",
-        kind: "record",
+        kind: "scalar",
         rust_name: "DefaultDeclValue",
         roles: &[],
-        unknown_policy: "preserve",
+        unknown_policy: "reject",
         origin: crate::identity::OriginMeta {
             source: Some(crate::identity::SourceLocusMeta {
                 source_identity: "ix://agent-ix/semantic-core",
@@ -457,7 +457,7 @@ pub const TYPES: &[TypeMeta] = &[
             }),
             generated: None,
         },
-        fields: crate::types::default_decl_value::FIELDS,
+        fields: &[],
         relationships: &[],
         operations: &[],
         clauses: &[],

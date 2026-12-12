@@ -32,12 +32,13 @@
 
 use std::collections::BTreeSet;
 
+use ix_trace_rs::implements;
 use quire_rs::semantic::{
     ClauseRef, DecimalPolicy, Multiplicity, OperationDecl, SemanticExtraction,
 };
 use serde::Serialize;
 
-use crate::diagnostics::Locus;
+use crate::diagnostics::{Diagnostic, Locus};
 use crate::lower::{lower_field, ArtifactContext, Field, LowerError, Origin, Sink};
 use crate::resolve::{Resolved, Site, RETURNS};
 use crate::rows::{locate, OperationLocus};
@@ -174,13 +175,15 @@ fn clause_ids(refs: &[ClauseRef]) -> Vec<String> {
 /// Lower every `OperationDecl` of `extraction` to an operation (FR-094
 /// "Operations"). `resolutions` are the FR-092 classifications of the
 /// record's parameter and return tokens; `rows` are the operations'
-/// loci re-read from the document.
+/// loci re-read from the document. The result carries any non-blocking
+/// parameter diagnostics with the operations.
+#[implements("FR-093-AC-8")]
 pub fn lower_operations(
     extraction: &SemanticExtraction,
     resolutions: &[Resolved],
     rows: &[OperationLocus],
     ctx: &ArtifactContext<'_>,
-) -> Result<Vec<Operation>, LowerError> {
+) -> Result<(Vec<Operation>, Vec<Diagnostic>), LowerError> {
     let decls = extraction.operations.as_deref().unwrap_or(&[]);
     let mut sink = Sink::default();
     let mut out = Vec::with_capacity(decls.len());
@@ -238,7 +241,11 @@ pub fn lower_operations(
             origin: Origin::Source(heading),
         });
     }
-    sink.finish_with(out)
+    if sink.blocked {
+        Err(LowerError::Blocked(sink.diagnostics))
+    } else {
+        Ok((out, sink.diagnostics))
+    }
 }
 
 /// The parameters of one operation as FR-093 fields under
@@ -274,7 +281,9 @@ fn lower_params(
                 continue;
             }
         };
-        out.push(lower_field(param, resolved, identity, locus, ctx, sink)?);
+        out.push(lower_field(
+            param, None, resolved, identity, locus, ctx, sink,
+        )?);
     }
     Ok(out)
 }

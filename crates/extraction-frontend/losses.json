@@ -1,10 +1,10 @@
 {
-	"$comment": "The closed register of representability losses the spec-bundle extraction frontend declares (FR-093 \"Declared losses\"). Every DECLARED_LOSS diagnostic names exactly one `code` of this register; a loss with no row fails the crate's own test (FR-093-CON-3). IR v1.2 represents unconstrained values directly, so an unconstrained value is not a loss; a source that authors no presence beyond its multiplicity column is (FR-106-AC-5).",
+	"$comment": "The closed register of representability losses the spec-bundle extraction frontend declares (FR-093). Every DECLARED_LOSS diagnostic names one code of this register. IR 2.0.0 represents unconstrained values directly and carries independently authored presence.",
 	"losses": [
 		{
 			"code": "required-collection-presence",
-			"construct": "a `0..*` (or `*`) collection field: the multiplicity column is the only presence the source authors, and it cannot say whether the member must appear and may be empty",
-			"lowering": "`presence: optional`, the presence a lower bound of `0` authors; a required-but-possibly-empty collection is not expressible in the source",
+			"construct": "an unbounded collection with lower bound zero for which the engine supplies no authored presence, including parameters without a presence authoring surface",
+			"lowering": "the legacy default of `presence: optional`, because the source did not state whether the member must appear",
 			"owner": "ix://agent-ix/filament-core-data/FR-106",
 			"diagnostic": "agent-ix.extraction-frontend.DECLARED_LOSS"
 		},
