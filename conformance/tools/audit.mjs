@@ -8,12 +8,9 @@
  */
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-import { ROOT } from "../corpus.mjs";
 
 const register = JSON.parse(
-	readFileSync(join(ROOT, "divergences.json"), "utf8"),
+	readFileSync(new URL("../divergences.json", import.meta.url), "utf8"),
 );
 const today = new Date().toISOString().slice(0, 10);
 const expired = register.divergences.filter((entry) => entry.reviewBy < today);

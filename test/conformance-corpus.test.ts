@@ -6,10 +6,21 @@
  * gate over it. It imports the corpus, never the other way round.
  */
 
-import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+	copyFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+
 /* The corpus is untyped ESM JavaScript by design (NFR-016): it stays consumable
    from any runtime and adds no build step, so the suite reads it through a
    loader that types it loosely rather than through generated declarations. */
@@ -1042,50 +1053,64 @@ describe("TC-302..313 the differential harness (FR-037)", () => {
 	});
 
 	it("TC-306 a registered divergence that no run reproduces fails", () => {
-		const registerPath = join(CONF, "divergences.json");
-		const original = readFileSync(registerPath, "utf8");
-		try {
-			execFileSync("node", [
-				"-e",
-				`const fs=require('fs');const p=${JSON.stringify(registerPath)};const d=JSON.parse(fs.readFileSync(p,'utf8'));d.divergences.push({id:'DIV-TEST',case:'ENV-001',adapter:'typescript-backend',code:'agent-ix.semantic-ir.SCHEMA_VIOLATION',owner:'test',owningIssue:'agent-ix/filament-core-data#20',severity:'low',verdict:'corpus-defect',rationale:'seeded by TC-306',reviewBy:'2099-01-01'});fs.writeFileSync(p, JSON.stringify(d,null,'\\t')+'\\n');`,
-			]);
-			const report = run() as { problems: { kind: string }[] };
-			expect(
-				report.problems.some((one) => one.kind === "unreproduced-divergence"),
-			).toBe(true);
-		} finally {
-			execFileSync("node", [
-				"-e",
-				`require('fs').writeFileSync(${JSON.stringify(registerPath)}, ${JSON.stringify(original)});`,
-			]);
-		}
+		const register = read(join(CONF, "divergences.json")) as {
+			divergences: Json[];
+		};
+		register.divergences.push({
+			id: "DIV-TEST",
+			case: "ENV-001",
+			adapter: "typescript-backend",
+			code: "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			owner: "test",
+			owningIssue: "agent-ix/filament-core-data#20",
+			severity: "low",
+			verdict: "corpus-defect",
+			rationale: "seeded by TC-306",
+			reviewBy: "2099-01-01",
+		});
+		const report = run({ divergences: register }) as {
+			exitCode: number;
+			problems: { kind: string; message: string }[];
+		};
+		expect(report.exitCode).toBe(1);
+		expect(report.problems).toContainEqual(
+			expect.objectContaining({
+				kind: "unreproduced-divergence",
+				message: "divergence DIV-TEST is registered but no run reproduces it",
+			}),
+		);
 	});
 
 	it("TC-306 the audit target reports an entry whose review date has passed", () => {
-		const registerPath = join(CONF, "divergences.json");
-		const original = readFileSync(registerPath, "utf8");
+		const register = read(join(CONF, "divergences.json")) as {
+			divergences: Json[];
+		};
+		register.divergences.push({
+			id: "DIV-OLD",
+			case: "ENV-001",
+			adapter: "typescript-backend",
+			code: "x",
+			owner: "test",
+			owningIssue: "agent-ix/filament-core-data#20",
+			severity: "low",
+			verdict: "contract-gap",
+			rationale: "seeded by TC-306",
+			reviewBy: "2000-01-01",
+		});
+		const scratch = mkdtempSync(join(tmpdir(), "fcd-divergence-audit-"));
 		try {
-			execFileSync("node", [
-				"-e",
-				`const fs=require('fs');const p=${JSON.stringify(registerPath)};const d=JSON.parse(fs.readFileSync(p,'utf8'));d.divergences.push({id:'DIV-OLD',case:'ENV-001',adapter:'typescript-backend',code:'x',owner:'test',owningIssue:'agent-ix/filament-core-data#20',severity:'low',verdict:'contract-gap',rationale:'seeded by TC-306',reviewBy:'2000-01-01'});fs.writeFileSync(p, JSON.stringify(d,null,'\\t')+'\\n');`,
-			]);
-			let failed = false;
-			let output = "";
-			try {
-				output = execFileSync("node", [join(CONF, "tools", "audit.mjs")], {
-					encoding: "utf8",
-				});
-			} catch (error) {
-				failed = true;
-				output = String((error as { stdout?: string }).stdout ?? "");
-			}
-			expect(failed).toBe(true);
-			expect(output).toContain("DIV-OLD");
+			mkdirSync(join(scratch, "tools"));
+			const audit = join(scratch, "tools", "audit.mjs");
+			copyFileSync(join(CONF, "tools", "audit.mjs"), audit);
+			writeFileSync(
+				join(scratch, "divergences.json"),
+				JSON.stringify(register),
+			);
+			const result = spawnSync(process.execPath, [audit], { encoding: "utf8" });
+			expect(result.status, result.stderr).toBe(1);
+			expect(result.stdout).toContain("expired DIV-OLD:");
 		} finally {
-			execFileSync("node", [
-				"-e",
-				`require('fs').writeFileSync(${JSON.stringify(registerPath)}, ${JSON.stringify(original)});`,
-			]);
+			rmSync(scratch, { recursive: true, force: true });
 		}
 	});
 
