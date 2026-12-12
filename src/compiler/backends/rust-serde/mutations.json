@@ -150,7 +150,7 @@
 				"field:single/nullable/optional",
 				"field:collection/nullable/optional"
 			],
-			"site": "push('deserialize_with = \"crate::support::present_or_absent\"')",
+			"site": "one.startsWith(\"deserialize_with =\")",
 			"detectedBy": [
 				"TC-727 the corpus bases emit the bytes the pristine emitter produced",
 				"TC-725 the eight field-axis rows produce the member type and the serde attributes the table states"

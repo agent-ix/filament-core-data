@@ -94,6 +94,11 @@ export const OPERATORS = Object.freeze([
 				/push\(\s*'deserialize_with = "crate::support::present_or_absent"',?\s*\)/,
 				'push("default")',
 			],
+			// The wire struct now selects the attribute from the mapped field.
+			[
+				/one\.startsWith\("deserialize_with ="\)/,
+				'(one.startsWith("deserialize_with =") && !one.includes("crate::support::present_or_absent"))',
+			],
 		],
 	},
 	{
