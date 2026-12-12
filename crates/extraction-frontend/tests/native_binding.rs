@@ -47,6 +47,8 @@ fn tc_1911_lifts_native_targets_and_exact_integer_bounds() {
         ("Flag", "| Boolean | none |"),
         ("Total", "| Integer | none |"),
         ("Wide", "| Int | [-9007199254740993,9007199254740993] |"),
+        ("Domain", "| Int | [-170141183460469231731687303715884105728,170141183460469231731687303715884105727] |"),
+        ("Reversed", "| Int | [9,0] |"),
     ] {
         let artifact = COUNT.replace("Count", id).replace(COUNT_ROW, row);
         fs::write(request.bundle_root.join(format!("spec/{id}.md")), artifact)
@@ -83,6 +85,12 @@ fn tc_1911_lifts_native_targets_and_exact_integer_bounds() {
     for (id, lower, upper) in [
         ("Count", "0", "9"),
         ("Wide", "-9007199254740993", "9007199254740993"),
+        (
+            "Domain",
+            "-170141183460469231731687303715884105728",
+            "170141183460469231731687303715884105727",
+        ),
+        ("Reversed", "9", "0"),
     ] {
         let definition = type_named(&document, id);
         let constraints = definition["constraints"]
@@ -112,6 +120,9 @@ fn tc_1911_refuses_bindings_it_cannot_preserve() {
     for row in [
         "",
         "| Int | [0,9] |\n| Int | [0,8] |",
+        "| Int | [0,9] |\n\n| Native Type | Constraint |\n| --- | --- |\n| Int | [0,8] |",
+        "| Int | [0,9] |\n\n## Binding\n\n| Native Type | Constraint |\n| --- | --- |\n| Int | [0,8] |",
+        "| Int | [0,9] |\n\n## 2. bInDiNg\n\n| Native Type | Constraint |\n| --- | --- |\n| Int | [0,8] |",
         "| Int | [0,09] |",
         "| Integer | [0,9] |",
         "| Text | [1,64;nfc] |",
@@ -132,6 +143,38 @@ fn tc_1911_refuses_bindings_it_cannot_preserve() {
             diagnostics[0].code,
             WireCode::Registry(Code::ArtifactNotLowered)
         );
+        assert!(!request.out.exists(), "{row:?}");
+    }
+}
+
+#[trace("FR-143-AC-13", "TC-1911")]
+#[test]
+fn tc_1911_refuses_out_of_range_integer_bounds_at_the_row() {
+    for row in [
+        "| Int | [-170141183460469231731687303715884105729,0] |",
+        "| Int | [0,170141183460469231731687303715884105728] |",
+    ] {
+        let tmp = tempfile::tempdir().expect("scratch");
+        let request = request(tmp.path());
+        fs::write(
+            request.bundle_root.join("spec/Count.md"),
+            COUNT.replace(COUNT_ROW, row),
+        )
+        .expect("write out-of-range binding");
+        let outcome = lift(&request);
+        let LiftOutcome::Blocked { diagnostics } = outcome else {
+            panic!("binding {row:?} must block: {outcome:?}");
+        };
+        let [diagnostic] = diagnostics.as_slice() else {
+            panic!("expected one diagnostic for {row:?}: {diagnostics:?}");
+        };
+        assert_eq!(
+            diagnostic.code,
+            WireCode::Registry(Code::ArtifactNotLowered)
+        );
+        let locus = diagnostic.locus.as_ref().expect("binding row locus");
+        assert_eq!(locus.path, "spec/Count.md");
+        assert_eq!(locus.start_line, 13);
         assert!(!request.out.exists(), "{row:?}");
     }
 }
