@@ -443,6 +443,7 @@ impl Lowerer<'_> {
         self.direct_width_reference(owner, site, name, target, (owner.span.as_ref(), span))
     }
 
+    #[implements("FR-053-AC-20")]
     fn direct_width_reference(
         &mut self,
         owner: &Node,
@@ -794,6 +795,7 @@ impl Lowerer<'_> {
         }));
     }
 
+    #[implements("FR-053-AC-19")]
     fn parameter_width_alias(
         &mut self,
         (owner, operation, parameter): (&str, &str, &str),
