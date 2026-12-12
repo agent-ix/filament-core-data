@@ -1,0 +1,28 @@
+{
+	"name": "@agent-ix/quire-record",
+	"version": "1.0.0",
+	"description": "Shared Quire record metadata, JSON Schema and domain classification profiles.",
+	"license": "AGPL-3.0-or-later",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/agent-ix/filament-core-data.git",
+		"directory": "packages/quire-record"
+	},
+	"tspMain": "main.tsp",
+	"exports": {
+		".": {
+			"typespec": "./main.tsp"
+		},
+		"./CoreRecord.json": "./generated/json-schema/CoreRecord.json",
+		"./profiles/enterprise.json": "./profiles/enterprise.json"
+	},
+	"files": [
+		"main.tsp",
+		"generated/json-schema/CoreRecord.json",
+		"profiles/enterprise.json"
+	],
+	"peerDependencies": {
+		"@typespec/compiler": "1.15.0",
+		"@typespec/json-schema": "1.15.0"
+	}
+}

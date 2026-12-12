@@ -25,3 +25,30 @@ is also available. Both commands check for Poetry and an executable
 for Python subprocesses. The named Node, Python, Rust, and SysML test targets
 use the same prerequisite check. The SysML pilot check also requires the pinned
 pilot and JRE under `SYSML_PILOT_CACHE` and reports any missing artifacts.
+
+## Quire record
+
+The [Quire record package](packages/quire-record/README.md) carries shared
+metadata and domain profiles independently of semantic-core. After
+`pnpm install --frozen-lockfile`, regenerate its schema with
+`pnpm exec tsp compile packages/quire-record` and
+`pnpm exec biome format --write packages/quire-record/generated`.
+Run `cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin quire-record-release -- 1.0.0 target/record`
+to verify and stage the npm archive locally. Use the version committed
+in `packages/quire-record/package.json` and in the model's schema ID.
+
+The release owner dispatches **Quire Record Release** on main.
+
+1. Grant this repository access to the organization `NPM_TOKEN` secret.
+   Select **first_publish** and enter `1.0.0-rc.0`. This one-time bootstrap
+   changes only the npm version in a temporary package. It uses the
+   `bootstrap` dist-tag and keeps the 1.0.0 schema ID.
+2. Confirm the prerelease on npm and configure the package's GitHub trusted
+   publisher for `agent-ix/filament-core-data`, workflow
+   `quire-record-release.yml`, without an environment.
+3. From the same main revision, dispatch again with `1.0.0` and
+   **first_publish** off. Verify the trusted publication and the `latest`
+   version on npm. Use this OIDC path for all later committed versions.
+
+Record each released commit with a separate `quire-record-vX.Y.Z` tag.
+A tag alone never triggers publication.

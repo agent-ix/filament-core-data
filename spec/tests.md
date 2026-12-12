@@ -1155,7 +1155,7 @@ active test cases for those criteria.
 | TC-1394 | A rust request with no injected host returns state invalid with at least one diagnostic and zero files | Unit | P1 | FR-130-AC-7 |
 | TC-1395 | The registered rust backend module imports no file-system module, and the seam's rust entry resolves to it as implemented | Unit | P1 | FR-130-AC-8, FR-130-CON-2 |
 | TC-1396 | make test-rust names rust and extraction-frontend-test; make rust names check, build, clippy, test and conformance; make test-node names neither rust nor cargo | Unit | P0 | NFR-038-AC-1, NFR-038-AC-5 |
-| TC-1397 | Every workflow declares workflow_dispatch and no push, pull_request or schedule trigger | Unit | P0 | NFR-038-AC-2 |
+| TC-1397 | Every workflow declares workflow_dispatch and no push, pull_request or schedule trigger | Unit | P0 | NFR-038-AC-2, FR-150-AC-5 |
 | TC-1398 | The Rust lane's matrix names ubuntu-latest and macos-latest with fail-fast false, so a single-platform defect reports rather than cancelling its sibling | Unit | P0 | NFR-038-AC-3 |
 | TC-1399 | rust-clippy runs --workspace --no-deps with -D warnings, so every member is linted and no dependency's lints are reported | Unit | P0 | NFR-038-AC-4 |
 | TC-1400 | Both platforms upload their generated crates and an empty upload is an error, so the cross-platform comparison has evidence to run over | Unit | P1 | NFR-038-AC-6 |
@@ -1411,13 +1411,18 @@ active test cases for those criteria.
 | TC-1899 | `lexicon`, `observable_verbs`, `vacuous_predicates`, `ambiguity_terms` and `property_idioms` accept their stated entry shapes and refuse a missing `definition`, a wrong member type, an unknown idiom `shape`, and an extra member on an ambiguity term only. | Unit | P0 | FR-149-AC-2 |
 | TC-1900 | `grammar_severity` accepts `<grammar>:<check>` keys with `off`, `warning` or `error` and refuses a malformed key or an unknown level. | Unit | P0 | FR-149-AC-3 |
 | TC-1901 | `verification_catalog` accepts a full entry and refuses a missing or blank `class`, an empty `name`, an undeclared member and wrongly typed `applicability` or `tooling`. | Unit | P0 | FR-149-AC-4 |
-| TC-1902 | `traceability` accepts a block exercising every member and refuses an undeclared member, an empty `section`, a malformed obligation source, relation, marker, status or document reference. | Unit | P0 | FR-149-AC-5 |
+| TC-1902 | `traceability` accepts Rust attribute and Python decorator implementations in a full block and refuses mismatched syntax, syntax on markers, an undeclared member, an empty `section`, a malformed obligation source, relation, marker, status or document reference. | Unit | P0 | FR-149-AC-5 |
 | TC-1903 | A locator `assert` accepts each of `optional_columns`, `max_rows`, `matches`, `choices`, `column_choices`, `column_patterns`, `from_vocabulary` and `column_vocabularies` and refuses a value of the wrong type. | Unit | P0 | FR-149-AC-6 |
 | TC-1904 | An `edge_types` entry accepts boolean `composite` and `symmetric` and refuses a non-boolean. | Unit | P0 | FR-149-AC-7 |
 | TC-1905 | `lint_rules` accepts the three `type`-tagged rules with a string `pattern` and refuses an untagged rule, an unknown `type`, an object `pattern` on any rule type, a `table_column_values` rule missing `column` or `allowed`, and a `section_body_pattern` rule missing `pattern`. | Unit | P0 | FR-149-AC-8 |
 | TC-1906 | `plain_language_profiles` and `clause_sets` are accepted and an undeclared profile member, a zero limit and a non-list `clause_sets` are refused. | Unit | P0 | FR-149-AC-9 |
 | TC-1907 | A required relation accepts `where: {field, values}` and refuses an extra `where` member, a missing `field` or `values`, an empty `values`, a blank `field` and a blank `values` entry. | Unit | P0 | FR-149-AC-10 |
 | TC-1908 | Entries of `artifact_types`, `object_types` and `archetypes` accept `record_validation: {schema, locate_absence_at}` and each refuses a missing or empty `schema`, a missing or empty `locate_absence_at` and an unknown member. | Unit | P0 | FR-149-AC-11 |
+| TC-1922 | Check the open record, required type, optional strings, UUID and date formats under Draft 2020-12. | Unit | P0 | FR-150-AC-1 |
+| TC-1923 | Check edge targets, omitted and supplied verbs, malformed entries and extension keys. | Unit | P0 | FR-150-AC-2 |
+| TC-1924 | Validate optional module pins, exact versions and profile ownership and values. | Unit | P0 | FR-150-AC-3 |
+| TC-1925 | Pack the module, compare generated and embedded bytes, and refuse release drift. | Integration | P0 | FR-150-AC-4 |
+| TC-1926 | Stage 1.0.0-rc.0 and stable from one source, compare the contracts and reject every other version override. | Integration | P0 | FR-150-AC-5 |
 | TC-1819 | A `@relationship` whose decorator `category` disagrees with the loaded edge vocabulary's declared `category` for that verb is refused `EDGE_CATEGORY_MISMATCH` | Unit | P1 | FR-094-AC-16 |
 
 ## Option Permutation Matrix

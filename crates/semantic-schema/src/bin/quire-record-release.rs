@@ -1,0 +1,236 @@
+//! FR-150. Pack only the checked-in version after reproducing the schema.
+use std::env;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use agent_ix_semantic_schema::{CORE_RECORD, ENTERPRISE_PROFILE};
+use ix_trace_rs::implements;
+use serde_json::Value;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+const SCHEMA: &str = "generated/json-schema/CoreRecord.json";
+const PROFILE: &str = "profiles/enterprise.json";
+const BOOTSTRAP: &str = "1.0.0-rc.0";
+
+fn output(command: &mut Command) -> Result<Vec<u8>> {
+    let result = command.output()?;
+    if !result.status.success() {
+        return Err(format!(
+            "{command:?} exited with {}\n{}{}",
+            result.status,
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        )
+        .into());
+    }
+    Ok(result.stdout)
+}
+
+#[implements("FR-150-AC-4")]
+fn check_projection(root: &Path, package: &Path, scratch: &Path, expected: &str) -> Result<()> {
+    output(
+        Command::new(root.join("node_modules/.bin/tsp"))
+            .current_dir(root)
+            .arg("compile")
+            .arg(package)
+            .arg("--option")
+            .arg(format!(
+                "@typespec/json-schema.emitter-output-dir={}",
+                scratch.display()
+            )),
+    )?;
+    let generated = scratch.join("CoreRecord.json");
+    if fs::read_dir(scratch)?.count() != 1 {
+        return Err("expected only CoreRecord.json from the TypeSpec emitter".into());
+    }
+    let formatted = output(
+        Command::new(root.join("node_modules/.bin/biome"))
+            .current_dir(root)
+            .args(["format", "--stdin-file-path=CoreRecord.json"])
+            .stdin(File::open(generated)?),
+    )?;
+    if formatted != expected.as_bytes() {
+        return Err("regenerated CoreRecord.json differs from the Rust embedding".into());
+    }
+    Ok(())
+}
+
+#[implements("FR-150-AC-5")]
+fn contract_version(version: &str) -> &str {
+    match version {
+        BOOTSTRAP => "1.0.0",
+        stable => stable,
+    }
+}
+
+#[implements("FR-150-AC-5")]
+fn package_to_pack(package: &Path, scratch: &Path, version: &str) -> Result<PathBuf> {
+    let mut manifest: Value = serde_json::from_slice(&fs::read(package.join("package.json"))?)?;
+    if manifest["version"] != contract_version(version) {
+        return Err("requested version does not match the committed contract".into());
+    }
+    if version != BOOTSTRAP {
+        return Ok(package.to_owned());
+    }
+    let staged = scratch.join("package");
+    fs::create_dir_all(staged.join("generated/json-schema"))?;
+    fs::create_dir(staged.join("profiles"))?;
+    for path in ["main.tsp", "README.md", SCHEMA, PROFILE] {
+        fs::copy(package.join(path), staged.join(path))?;
+    }
+    manifest["version"] = Value::from(BOOTSTRAP);
+    fs::write(staged.join("package.json"), serde_json::to_vec(&manifest)?)?;
+    Ok(staged)
+}
+
+#[implements("FR-150-AC-4")]
+fn check_archive(archive: &Path, version: &str) -> Result<()> {
+    let read = |name: &str| {
+        output(
+            Command::new("tar")
+                .arg("-xOzf")
+                .arg(archive)
+                .arg(format!("package/{name}")),
+        )
+    };
+    let manifest: Value = serde_json::from_slice(&read("package.json")?)?;
+    if manifest["name"] != "@agent-ix/quire-record"
+        || manifest["version"] != version
+        || manifest["tspMain"] != "main.tsp"
+        || manifest["exports"]["."]["typespec"] != "./main.tsp"
+        || manifest["exports"]["./CoreRecord.json"] != format!("./{SCHEMA}")
+        || manifest["exports"]["./profiles/enterprise.json"] != format!("./{PROFILE}")
+    {
+        return Err("expected the requested quire-record version and public exports".into());
+    }
+    if read(SCHEMA)? != CORE_RECORD.as_bytes()
+        || read(PROFILE)? != ENTERPRISE_PROFILE.as_bytes()
+        || read("main.tsp")? != include_bytes!("../../../../packages/quire-record/main.tsp")
+    {
+        return Err("packed Quire record files differ from their sources".into());
+    }
+    let schema: Value = serde_json::from_str(CORE_RECORD)?;
+    let contract = contract_version(version);
+    if schema["$id"]
+        != format!("https://schemas.agent-ix.org/quire-record/{contract}/CoreRecord.json")
+    {
+        return Err("CoreRecord.json does not declare the requested version".into());
+    }
+    jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .build(&schema)?;
+    Ok(())
+}
+
+#[implements("FR-150-AC-4")]
+fn stage(version: &str, destination: &Path) -> Result<()> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()?;
+    let package = root.join("packages/quire-record");
+    fs::create_dir_all(destination)?;
+    let scratch = tempfile::tempdir_in(destination.canonicalize()?)?;
+    check_projection(&root, &package, scratch.path(), CORE_RECORD)?;
+    let package = package_to_pack(&package, scratch.path(), version)?;
+    let pack = output(
+        Command::new("npm")
+            .current_dir(&package)
+            .args(["pack", "--ignore-scripts", "--json", "--pack-destination"])
+            .arg(scratch.path()),
+    )?;
+    let packed: Value = serde_json::from_slice(&pack)?;
+    let filename = packed[0]["filename"]
+        .as_str()
+        .ok_or("npm pack returned no filename")?;
+    let archive = scratch.path().join(filename);
+    check_archive(&archive, version)?;
+    fs::rename(archive, destination.join("quire-record.tgz"))?;
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    let [version, destination] = args.as_slice() else {
+        return Err("usage: quire-record-release <version> <output-directory>".into());
+    };
+    stage(version, Path::new(destination))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    #[test]
+    #[trace("TC-1925", "FR-150-AC-4")]
+    fn tc_1925_packs_the_checked_record_and_rejects_version_drift() {
+        let destination = tempfile::tempdir().unwrap();
+        let manifest: Value = serde_json::from_str(include_str!(
+            "../../../../packages/quire-record/package.json"
+        ))
+        .unwrap();
+        stage(manifest["version"].as_str().unwrap(), destination.path()).unwrap();
+        let archive = destination.path().join("quire-record.tgz");
+        let error = check_archive(&archive, "0.0.0").unwrap_err();
+        assert!(
+            error.to_string().contains("requested quire-record version"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    #[trace("TC-1926", "FR-150-AC-5")]
+    fn tc_1926_bootstrap_changes_only_the_npm_version() {
+        let destination = tempfile::tempdir().unwrap();
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/quire-record");
+        let original = fs::read(source.join("package.json")).unwrap();
+        stage(BOOTSTRAP, destination.path()).unwrap();
+        let archive = destination.path().join("quire-record.tgz");
+        let packed = output(
+            Command::new("tar")
+                .arg("-xOzf")
+                .arg(&archive)
+                .arg("package/package.json"),
+        )
+        .unwrap();
+        let mut expected: Value = serde_json::from_slice(&original).unwrap();
+        assert_eq!(expected["version"], "1.0.0");
+        expected["version"] = Value::from("1.0.0-rc.0");
+        assert_eq!(serde_json::from_slice::<Value>(&packed).unwrap(), expected);
+        assert_eq!(fs::read(source.join("package.json")).unwrap(), original);
+        for invalid in ["1.0.0-rc.1", "1.0.1", "latest"] {
+            assert!(package_to_pack(&source, destination.path(), invalid).is_err());
+        }
+        let other = destination.path().join("future");
+        fs::create_dir(&other).unwrap();
+        fs::write(other.join("package.json"), r#"{"version":"1.1.0"}"#).unwrap();
+        let error = package_to_pack(&other, destination.path(), BOOTSTRAP).unwrap_err();
+        assert!(error.to_string().contains("committed contract"), "{error}");
+    }
+
+    #[test]
+    #[trace("TC-1925", "FR-150-AC-4")]
+    fn tc_1925_rejects_a_stale_projection() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .unwrap();
+        let scratch = tempfile::tempdir().unwrap();
+        let stale = format!("{CORE_RECORD} ");
+        let error = check_projection(
+            &root,
+            &root.join("packages/quire-record"),
+            scratch.path(),
+            &stale,
+        )
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("regenerated CoreRecord.json differs"),
+            "{error}"
+        );
+    }
+}
