@@ -12,51 +12,13 @@
 	],
 	"adjudication": [
 		{
-			"cause": "ir-unconstrained-value::rust::decision",
-			"wrongSide": "rust",
-			"property": "decision",
-			"issue": "agent-ix/filament-core-data#78",
-			"documents": ["PAR-0015", "PAR-0016", "PAR-0017", "PAR-0022"],
-			"why": "`DefaultDecl.value` is `{}` in the schema — any JSON value — and IR v1.1 has no any-type, so it lowers to a record with no fields. packages/semantic-kernel/losses.json records this as `unconstrained-value`; #78 is the expressiveness gap and #93 the v1.2 fix."
-		},
-		{
-			"cause": "ir-unconstrained-value::typescript::decision",
-			"wrongSide": "typescript",
-			"property": "decision",
-			"issue": "agent-ix/filament-core-data#78",
-			"documents": ["PAR-0015", "PAR-0016", "PAR-0017", "PAR-0019", "PAR-0022"],
-			"why": "`DefaultDecl.value` is `{}` in the schema — any JSON value — and IR v1.1 has no any-type, so it lowers to a record with no fields. packages/semantic-kernel/losses.json records this as `unconstrained-value`; #78 is the expressiveness gap and #93 the v1.2 fix."
-		},
-		{
-			"cause": "ir-required-collection-presence::rust::decision",
-			"wrongSide": "rust",
-			"property": "decision",
-			"issue": "agent-ix/filament-core-data#78",
-			"documents": ["PAR-0068"],
-			"why": "`OperationDecl.params` is required-but-possibly-empty, which IR v1.1 cannot express, so it lowers to optional and the package admits a document omitting it. packages/semantic-kernel/losses.json records this as `required-collection-presence`; #78 is the expressiveness gap and #93 the v1.2 fix."
-		},
-		{
-			"cause": "ir-required-collection-presence::typescript::decision",
-			"wrongSide": "typescript",
-			"property": "decision",
-			"issue": "agent-ix/filament-core-data#78",
-			"documents": ["PAR-0068"],
-			"why": "`OperationDecl.params` is required-but-possibly-empty, which IR v1.1 cannot express, so it lowers to optional and the package admits a document omitting it. packages/semantic-kernel/losses.json records this as `required-collection-presence`; #78 is the expressiveness gap and #93 the v1.2 fix."
-		},
-		{
 			"cause": "null-erased-on-serialization::python::serialized-member-names",
 			"wrongSide": "python",
 			"property": "serialized-member-names",
 			"issue": "agent-ix/filament-core-data#129",
-			"documents": ["PAR-0019"],
-			"why": "An authored `null` on an unconstrained member is erased on the way back out — Rust by `skip_serializing_if = \"Option::is_none\"`, Python by `exclude_none=True` in the documented serialization path — so the round trip drops a member the contract preserves."
-		},
-		{
-			"cause": "null-erased-on-serialization::rust::serialized-member-names",
-			"wrongSide": "rust",
-			"property": "serialized-member-names",
-			"issue": "agent-ix/filament-core-data#129",
-			"documents": ["PAR-0019"],
+			"documents": [
+				"PAR-0019"
+			],
 			"why": "An authored `null` on an unconstrained member is erased on the way back out — Rust by `skip_serializing_if = \"Option::is_none\"`, Python by `exclude_none=True` in the documented serialization path — so the round trip drops a member the contract preserves."
 		},
 		{
@@ -64,7 +26,9 @@
 			"wrongSide": "python",
 			"property": "decision",
 			"issue": "agent-ix/filament-core-data#129",
-			"documents": ["PAR-0024"],
+			"documents": [
+				"PAR-0024"
+			],
 			"why": "A non-nullable optional member typed `str | None` accepts a written `null`, which the published schema refuses: optional and nullable are the same type in the generated package."
 		},
 		{
@@ -72,7 +36,9 @@
 			"wrongSide": "rust",
 			"property": "decision",
 			"issue": "agent-ix/filament-core-data#129",
-			"documents": ["PAR-0024"],
+			"documents": [
+				"PAR-0024"
+			],
 			"why": "A non-nullable optional Rust member is represented as `Option<T>`, so serde accepts a written `null` where the published schema permits only absence."
 		}
 	],

@@ -939,6 +939,7 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 			['@unknownPolicy("maybe")', "unknownPolicy"],
 			['@unit("a b")', "unit"],
 			['@defaultKind("guess")', "defaultKind"],
+			['@presence("sometimes")', "presence"],
 			['@relationship("has", "invented", "ix://agent-ix/x/Y")', "relationship"],
 			['@clause("shouting", "id", "text")', "clause"],
 			['@semanticReference("not-an-identity")', "semanticReference"],
@@ -949,7 +950,12 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 			["@decimal(0, 0)", "decimal"],
 		];
 		for (const [application, label] of bad) {
-			const onProperty = ["unit", "defaultKind", "decimal"].includes(label);
+			const onProperty = [
+				"unit",
+				"defaultKind",
+				"decimal",
+				"presence",
+			].includes(label);
 			const source = onProperty
 				? [
 						"using AgentIx.Semantic.Decorators;",
