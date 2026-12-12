@@ -3600,7 +3600,7 @@ fn tc_1787_no_business_kind_name_is_a_literal_in_source() {
     files.retain(|path| path.file_name().is_none_or(|name| name != "tests.rs"));
     assert!(files.len() > 100, "{} source files", files.len());
 
-    // Permit exact lines for core vocabulary and the inline Rust metadata test.
+    // Permit exact lines for core vocabulary and inline Rust test fixtures.
     // The compatibility report uses `population` for a top-level IR node.
     const ALLOWED: &[(&str, &str)] = &[
         (
@@ -3618,6 +3618,10 @@ fn tc_1787_no_business_kind_name_is_a_literal_in_source() {
         (
             "crates/semantic-compiler/src/rust_serde/identity.rs",
             r#"has_fields: matches!(*kind, "record" | "entity"),"#,
+        ),
+        (
+            "crates/semantic-compiler/src/rust_serde/project.rs",
+            r#"let alternate = serde_json::json!({ "module": "agent-ix/values", "name": "entity" });"#,
         ),
     ];
     let hits: Vec<String> = kind_name_literals(&root, &files, &names)
