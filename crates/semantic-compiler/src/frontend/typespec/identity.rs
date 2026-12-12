@@ -1,6 +1,6 @@
 //! Located TypeSpec identity claims before Semantic IR emission.
 
-use super::{integer_width, member_shape, Node, NodeId, Packet, Span};
+use super::{indexer_kind, integer_width, member_shape, Node, NodeId, Packet, Span};
 use agent_ix_extraction_frontend::{slug, PackageIdentity, Unsluggable};
 use ix_trace_rs::implements;
 use std::collections::BTreeMap;
@@ -29,7 +29,7 @@ pub struct IdentityPlan {
     pub types: BTreeMap<NodeId, String>,
     /// Record field identities by owning type and member checker node.
     pub fields: BTreeMap<(NodeId, NodeId), String>,
-    /// Width alias identities by owning type and field checker node.
+    /// Width aliases by owning type and site. An indexer uses its model as the site.
     pub width_aliases: BTreeMap<(NodeId, NodeId), String>,
 }
 
@@ -150,34 +150,81 @@ pub fn plan_identities(
             continue;
         };
         plan.types.insert(node.id, identity);
-        if node.kind != "Model" || node.indexer.is_some() {
-            continue;
-        }
-        for field in node.members.iter().filter_map(|id| packet.nodes.get(*id)) {
-            let (Some(name), Some(span)) = (field.name.as_deref(), field.span.as_ref()) else {
-                continue;
-            };
-            let Some(identity) = claims.collect(package.field_identity(&slugged, name), span, None)
-            else {
-                continue;
-            };
-            plan.fields.insert((node.id, field.id), identity);
-            if member_shape(packet, field)
-                .is_some_and(|(target, _, _)| integer_width(target).is_some())
-            {
-                if let Some(alias) =
-                    claims.collect(package.alias_identity(&slugged, name), span, None)
-                {
-                    plan.width_aliases.insert((node.id, field.id), alias);
-                }
-            }
-        }
+        plan.member_claims(packet, package, node, &slugged, span, &mut claims);
     }
     let diagnostics = claims.validate();
     if diagnostics.is_empty() {
         Ok(plan)
     } else {
         Err(diagnostics)
+    }
+}
+
+impl IdentityPlan {
+    fn member_claims<'a>(
+        &mut self,
+        packet: &'a Packet,
+        package: &PackageIdentity,
+        owner: &Node,
+        owner_slug: &str,
+        owner_span: &'a Span,
+        claims: &mut Claims<'a>,
+    ) {
+        let mut width_claim = |claims: &mut Claims<'a>, site, name: &str, span| {
+            if let Some(alias) =
+                claims.collect(package.alias_identity(owner_slug, name), span, None)
+            {
+                self.width_aliases.insert((owner.id, site), alias);
+            }
+        };
+        if let Some(indexer) = owner.indexer.as_ref() {
+            if let Some((_, member)) = packet.nodes.get(indexer.key).and_then(indexer_kind) {
+                if packet
+                    .nodes
+                    .get(indexer.value)
+                    .and_then(integer_width)
+                    .is_some()
+                {
+                    width_claim(claims, owner.id, member, owner_span);
+                }
+            }
+            return;
+        }
+        for member in owner.members.iter().filter_map(|id| packet.nodes.get(*id)) {
+            let Some(name) = member.name.as_deref() else {
+                continue;
+            };
+            if owner.kind == "Union" {
+                if member
+                    .type_ref
+                    .and_then(|target| packet.nodes.get(target))
+                    .and_then(integer_width)
+                    .is_some()
+                {
+                    width_claim(
+                        claims,
+                        member.id,
+                        name,
+                        member.span.as_ref().unwrap_or(owner_span),
+                    );
+                }
+            } else if owner.kind == "Model" {
+                let Some(span) = member.span.as_ref() else {
+                    continue;
+                };
+                let Some(identity) =
+                    claims.collect(package.field_identity(owner_slug, name), span, None)
+                else {
+                    continue;
+                };
+                self.fields.insert((owner.id, member.id), identity);
+                if member_shape(packet, member)
+                    .is_some_and(|(target, _, _)| integer_width(target).is_some())
+                {
+                    width_claim(claims, member.id, name, span);
+                }
+            }
+        }
     }
 }
 

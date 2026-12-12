@@ -9,6 +9,106 @@ use std::{fs, path::Path, process::Command};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
+#[trace("FR-046-AC-3", "FR-053-AC-18")]
+#[test]
+fn native_typespec_retains_exact_union_and_indexer_width_aliases() {
+    const PACKAGE: &str = "ix://agent-ix/records-and-scalars";
+    let fixture = tempfile::tempdir().unwrap();
+    fs::create_dir(fixture.path().join("types")).unwrap();
+    fs::write(
+        fixture.path().join("package-manifest.json"),
+        include_bytes!("../../../test/fixtures/compiler/shared/typespec/records-and-scalars/package-manifest.json"),
+    ).unwrap();
+    let input = Path::new("types/main.tsp");
+    fs::write(
+        fixture.path().join(input),
+        concat!(
+            "namespace AgentIx.Semantic;\n",
+            "model Alpha { width: int16; }\n",
+            "union Reading { small: int8, wide: uint16, label: string }\n",
+            "model Samples is Array<int64>;\n",
+            "model Weights is Record<uint64>;\n",
+        ),
+    )
+    .unwrap();
+    let graph = resolve_packages(fixture.path(), &[], ReadLimits::default(), 1000).unwrap();
+    let output = compile(&graph, None, input, IrLimits::default()).unwrap();
+    assert!(
+        output.diagnostics().is_empty(),
+        "{:?}",
+        output.diagnostics()
+    );
+    let ir: serde_json::Value = serde_json::from_str(&output.normalized().unwrap()).unwrap();
+    let types = ir["types"].as_array().unwrap();
+    let mint = |name: &str| format!("{PACKAGE}/{name}");
+    let declaration = |name: &str| {
+        types
+            .iter()
+            .find(|ty| ty["identity"] == mint(name))
+            .unwrap()
+    };
+    let reading = declaration("Reading");
+    for (site, alias, lower, upper, line) in [
+        ("Reading-small", "ReadingSmall", "-128", "127", 3),
+        ("Reading-wide", "ReadingWide", "0", "65535", 3),
+        (
+            "Samples-items",
+            "SamplesItems",
+            "-9223372036854775808",
+            "9223372036854775807",
+            4,
+        ),
+        (
+            "Weights-values",
+            "WeightsValues",
+            "0",
+            "18446744073709551615",
+            5,
+        ),
+    ] {
+        let width = declaration(alias);
+        assert_eq!(width["displayName"], alias);
+        assert_eq!(width["kind"], "alias");
+        assert_eq!(width["target"], mint("Integer"));
+        assert_eq!(width["origin"]["source"]["path"], "types/main.tsp");
+        assert_eq!(width["origin"]["source"]["startLine"], line);
+        let constraints = width["constraints"].as_array().unwrap();
+        assert_eq!(constraints.len(), 2);
+        for (bound, (keyword, operand)) in constraints.iter().zip([("min", lower), ("max", upper)])
+        {
+            assert_eq!(bound["keyword"], keyword);
+            assert_eq!(
+                bound["identity"],
+                mint(&format!("constraint/{site}-{keyword}"))
+            );
+            assert_eq!(bound["appliesTo"], mint(alias));
+            assert_eq!(bound["operands"]["value"], operand);
+            assert_eq!(bound["origin"], width["origin"]);
+        }
+    }
+    assert_eq!(declaration("Integer")["scalar"], "integer");
+    assert_eq!(declaration("Integer")["constraints"], serde_json::json!([]));
+    assert_eq!(declaration("Integer")["origin"], reading["origin"]);
+    assert_eq!(
+        declaration("Alpha")["fields"][0]["typeRef"],
+        mint("AlphaWidth")
+    );
+    let variants = reading["variants"].as_array().unwrap();
+    for (name, payload) in [
+        ("small", mint("ReadingSmall")),
+        ("wide", mint("ReadingWide")),
+        ("label", "ix://filament/native/String".to_owned()),
+    ] {
+        let variant = variants
+            .iter()
+            .find(|variant| variant["name"] == name)
+            .unwrap();
+        assert_eq!(variant["payloadType"], payload);
+    }
+    assert_eq!(declaration("Samples")["items"], mint("SamplesItems"));
+    assert_eq!(declaration("Weights")["values"], mint("WeightsValues"));
+}
+
 #[trace("FR-094-AC-20")]
 #[test]
 fn native_typespec_preserves_source_bounds_and_locates_inverted_ranges() {

@@ -551,6 +551,17 @@ fn integer_width(node: &Node) -> Option<(i128, i128)> {
     }
 }
 
+fn indexer_kind(key: &Node) -> Option<(&'static str, &'static str)> {
+    if !key.standard {
+        return None;
+    }
+    match key.name.as_deref() {
+        Some("integer") => Some(("sequence", "items")),
+        Some("string") => Some(("map", "values")),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

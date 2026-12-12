@@ -292,3 +292,52 @@ fn native_identity_plan_orders_authored_and_width_alias_collisions_by_source() {
         Some("ix://agent-ix/identity-probe/NoteRevision")
     );
 }
+
+#[trace("FR-053-AC-10", "FR-053-AC-18")]
+#[test]
+fn native_identity_plan_refuses_union_and_indexer_width_aliases_before_emission() {
+    use agent_ix_extraction_frontend::PackageIdentity;
+    use agent_ix_semantic_compiler::frontend::typespec::identity::plan_identities;
+
+    let package = PackageIdentity::new("agent-ix", "identity-probe");
+    for (alias, generated, generated_column) in [
+        ("ReadingSmall", "union Reading { small: int8 };", 17),
+        ("SamplesItems", "model Samples is Array<int8>;", 7),
+        ("WeightsValues", "model Weights is Record<uint16>;", 7),
+    ] {
+        let authored = format!("scalar {alias} extends int32;");
+        for (first, second, primary_column, related_column) in [
+            (authored.as_str(), generated, generated_column, 8),
+            (generated, authored.as_str(), 8, generated_column),
+        ] {
+            let packet =
+                checked_source(&format!("namespace AgentIx.Semantic;\n{first}\n{second}\n"));
+            let errors =
+                plan_identities(&packet, &package).expect_err("duplicate semantic identity");
+            let [error] = errors.as_slice() else {
+                panic!("{errors:?}")
+            };
+            assert_eq!(error.code, "agent-ix.semantic-ir.DUPLICATE_IDENTITY");
+            assert!(error
+                .message
+                .contains(&format!("ix://agent-ix/identity-probe/{alias}")));
+            assert_eq!(
+                (
+                    error.span.path.as_str(),
+                    error.span.start_line,
+                    error.span.start_column
+                ),
+                ("main.tsp", 3, primary_column),
+            );
+            let related = error.related.as_ref().expect("earlier claimant");
+            assert_eq!(
+                (
+                    related.path.as_str(),
+                    related.start_line,
+                    related.start_column
+                ),
+                ("main.tsp", 2, related_column),
+            );
+        }
+    }
+}

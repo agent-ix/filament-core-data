@@ -3,8 +3,8 @@
 use super::{
     check,
     identity::{plan_identities, IdentityFinding, IdentityPlan},
-    integer_width, member_shape, CheckedValue, CheckerDiagnostic, CheckerError, CheckerLimits,
-    CheckerRequest, Decorator, Node, Packet, Severity, Span,
+    indexer_kind, integer_width, member_shape, CheckedValue, CheckerDiagnostic, CheckerError,
+    CheckerLimits, CheckerRequest, Decorator, Node, Packet, Severity, Span,
 };
 use crate::{
     package_files::PackageFileError,
@@ -139,6 +139,9 @@ fn lower(
         .collect();
     declarations.sort_by(|left, right| left.name.cmp(&right.name));
     lower.bind_interfaces(&declarations);
+    // Declaration-level value sites choose the shared Integer origin before
+    // record fields, preserving the frontend's two-pass attribution.
+    declarations.sort_by_key(|node| node.kind == "Model" && node.indexer.is_none());
     for node in declarations {
         if let Some(identity) = lower.plan.types.get(&node.id).cloned() {
             if let Some(definition) = lower.definition(node, &identity) {
@@ -372,27 +375,19 @@ impl Lowerer<'_> {
             );
             return None;
         }
-        let (kind, member) = match key.name.as_deref() {
-            Some("integer") => ("sequence", "items"),
-            Some("string") => ("map", "values"),
-            _ => {
-                self.refuse(
-                    node.span.as_ref(),
-                    UNSUPPORTED,
-                    "the checked indexer key has no native lowering",
-                );
-                return None;
-            }
-        };
-        if integer_width(target).is_some() {
+        let Some((kind, member)) = indexer_kind(key) else {
             self.refuse(
                 node.span.as_ref(),
                 UNSUPPORTED,
-                "the checked indexer needs a native width alias",
+                "the checked indexer key has no native lowering",
             );
             return None;
-        }
-        Some((kind, member, self.reference(target, node.span.as_ref())?))
+        };
+        Some((
+            kind,
+            member,
+            self.value_site_reference(node, node, member, target)?,
+        ))
     }
 
     fn variant(&mut self, owner: &Node, variant: &Node, union: bool) -> Option<Value> {
@@ -426,17 +421,34 @@ impl Lowerer<'_> {
         let mut result = json!({"identity": identity, "name": name, "origin": self.origin(origin)});
         if union {
             let target = variant.type_ref.and_then(|id| self.packet.nodes.get(id))?;
-            if integer_width(target).is_some() {
-                self.refuse(
-                    span,
-                    UNSUPPORTED,
-                    "the checked union variant needs a native width alias",
-                );
-                return None;
-            }
-            result["payloadType"] = self.reference(target, span)?.into();
+            result["payloadType"] = self
+                .value_site_reference(owner, variant, name, target)?
+                .into();
         }
         Some(result)
+    }
+
+    fn value_site_reference(
+        &mut self,
+        owner: &Node,
+        site: &Node,
+        name: &str,
+        target: &Node,
+    ) -> Option<String> {
+        let Some(bounds) = integer_width(target) else {
+            return self.reference(target, site.span.as_ref().or(owner.span.as_ref()));
+        };
+        let alias = self.plan.width_aliases.get(&(owner.id, site.id))?.clone();
+        let (_, display_name) = alias.rsplit_once('/')?;
+        self.width_alias(
+            (owner.name.as_deref()?, name),
+            owner.span.as_ref()?,
+            &alias,
+            bounds,
+            &Applications::new(),
+            Some(display_name),
+        )?;
+        Some(alias)
     }
 
     fn reference(&mut self, target: &Node, span: Option<&Span>) -> Option<String> {
@@ -532,7 +544,7 @@ impl Lowerer<'_> {
         let type_ref =
             if let Some(alias) = self.plan.width_aliases.get(&(owner.id, field.id)).cloned() {
                 let bounds = integer_width(target)?;
-                self.width_alias(owner_name, name, span, &alias, bounds, &uses)?;
+                self.width_alias((owner_name, name), span, &alias, bounds, &uses, None)?;
                 alias
             } else {
                 self.reference(target, Some(span))?
@@ -681,12 +693,12 @@ impl Lowerer<'_> {
 
     fn width_alias(
         &mut self,
-        owner_name: &str,
-        field: &str,
+        (owner_name, field): (&str, &str),
         span: &Span,
         identity: &str,
         bounds: (i128, i128),
         uses: &Applications<'_>,
+        display_name: Option<&str>,
     ) -> Option<()> {
         let integer = self.package.type_identity("Integer").ok()?;
         let origin = self.origin(span);
@@ -734,13 +746,19 @@ impl Lowerer<'_> {
                 "appliesTo": identity, "diagnosticCode": diagnostic_code(&self.package, owner_name, field, keyword), "origin": origin
             }));
         }
-        sort_identities(&mut constraints);
-        let mut chars = field.chars();
-        let name = format!(
-            "{owner_name}{}{}",
-            chars.next()?.to_ascii_uppercase(),
-            chars.as_str()
-        );
+        let name = if let Some(display_name) = display_name {
+            display_name.to_owned()
+        } else {
+            // Existing field aliases use identity order. Union and indexer
+            // value sites emit the lower bound before the upper bound.
+            sort_identities(&mut constraints);
+            let mut chars = field.chars();
+            format!(
+                "{owner_name}{}{}",
+                chars.next()?.to_ascii_uppercase(),
+                chars.as_str()
+            )
+        };
         self.generated.insert(identity.to_owned(), json!({
             "identity": identity, "displayName": name, "kind": "alias", "target": integer,
             "constraints": constraints, "extensions": [], "roles": [], "unknownPolicy": "reject", "origin": origin
