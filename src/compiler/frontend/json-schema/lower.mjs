@@ -285,31 +285,20 @@ function diag(entry, message, locus_) {
 	return { code: entry.code, message, locus: locus_ };
 }
 
-/**
- * `multiplicity` and the `presence` derived from it.
- *
- * `presence` is never stated independently: it is `required` exactly when
- * `lower >= 1`. fcd#179 deleted `PRESENCE_MULTIPLICITY_MISMATCH`, the FR-050
- * reader rule that used to re-derive the same relation and report a
- * disagreement; contract `2.0.0` authors `presence` independently (FR-106)
- * and this lowerer, having no authored presence to read from its JSON Schema
- * source, still derives one so the emitted document carries a value.
- */
+/** Implements: FR-082-AC-10, FR-082-AC-11. */
 export function multiplicityOf(schema, isRequired) {
+	const presence = isRequired ? "required" : "optional";
 	if (schema && schema.type === "array") {
-		// Whether or not the property is named in `required`: an array-typed
-		// member's lower bound is its `minItems`, and IR v1.1 has no way to say
-		// "must be present and may be empty".
 		const lower = typeof schema.minItems === "number" ? schema.minItems : 0;
 		return {
 			multiplicity: { lower, ordered: false, unique: false },
-			presence: lower >= 1 ? "required" : "optional",
+			presence,
 		};
 	}
 	const lower = isRequired ? 1 : 0;
 	return {
 		multiplicity: { lower, upper: 1, ordered: false, unique: false },
-		presence: lower >= 1 ? "required" : "optional",
+		presence,
 	};
 }
 
@@ -320,7 +309,7 @@ export function multiplicityOf(schema, isRequired) {
  * `field.typeRef` is a single identity, so no field may carry an inline shape:
  * an anonymous construct has to become its own named type or it cannot be
  * referenced at all.
- * Criterion references: FR-082-AC-1, FR-082-AC-5.
+ * Implements: FR-082-AC-5, FR-082-AC-8.
  */
 function lowerProperty(owner, property, schema, isRequired, out, minted, file) {
 	const at = `/properties/${property}`;
@@ -364,6 +353,7 @@ function lowerProperty(owner, property, schema, isRequired, out, minted, file) {
 
 	/** @type {string | null} */
 	let typeRef = null;
+	let nullable = false;
 	if (
 		schema &&
 		Object.hasOwn(schema, "oneOf") &&
@@ -522,12 +512,8 @@ function lowerProperty(owner, property, schema, isRequired, out, minted, file) {
 		typeof schema === "object" &&
 		Object.keys(schema).length === 0
 	) {
-		// The unconstrained property. `JsonObject` narrows "any JSON value" to
-		// "any JSON object": IR v1.1 has no any-type, so this is a declared
-		// representability loss rather than a faithful lowering, and it is
-		// recorded as one instead of being repaired by editing a published
-		// schema.
-		typeRef = mint({ kind: "record", fields: [], unknownPolicy: "preserve" });
+		typeRef = mint({ kind: "scalar", scalar: "any" });
+		nullable = true;
 	} else if (barePrimitive(schema) && schema.type !== "string") {
 		typeRef = mint({ kind: "scalar", scalar: SCALAR_OF[schema.type] });
 	} else if (schema && schema.type === "string") {
@@ -554,10 +540,7 @@ function lowerProperty(owner, property, schema, isRequired, out, minted, file) {
 		name: property,
 		typeRef,
 		presence,
-		// Stated, never defaulted: the JSON Schema carries no nullability or
-		// default-kind, and recording "none" says the contract has none rather
-		// than that the lowering did not look.
-		nullable: false,
+		nullable,
 		defaultKind: "none",
 		origin: locus(file),
 		multiplicity,

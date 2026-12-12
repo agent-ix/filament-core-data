@@ -1077,6 +1077,7 @@ function mapMethod(operation, owner, context, version) {
 	};
 }
 
+/** Implements: FR-106-AC-1, FR-106-AC-2, FR-054-AC-4. */
 function mapField(field, owner, context, _version) {
 	const { raise, graph } = context;
 	const locus = field.origin?.source ?? owner.origin?.source;
@@ -1107,7 +1108,7 @@ function mapField(field, owner, context, _version) {
 
 	const collection = isCollection(multiplicity);
 	const nullable = field.nullable === true;
-	const optional = multiplicity.lower === 0;
+	const optional = field.presence === "optional";
 
 	const resolvedField = resolveKind(context.byIdentity, field.typeRef) ?? {
 		kind: "scalar",

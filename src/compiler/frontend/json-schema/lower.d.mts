@@ -9,7 +9,7 @@ export interface LowerDiagnostic {
 export declare function identityOf(name: string): string;
 export declare function nameFromUrl(url: string): string;
 
-/** `multiplicity`, and the `presence` derived from it by `lower >= 1`. */
+/** Item counts and the property presence declared by the owning schema. */
 export declare function multiplicityOf(
 	schema: Record<string, unknown> | undefined,
 	isRequired: boolean,

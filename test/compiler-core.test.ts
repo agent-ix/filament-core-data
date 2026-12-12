@@ -807,7 +807,7 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 	const libraryRoot = resolve(compilerRoot, "frontend/typespec/lib");
 
 	/** Traces: TC-412, TC-428; FR-053-AC-1, FR-053-CON-2. */
-	it("declares exactly fifteen decorators", () => {
+	it("declares exactly sixteen decorators", () => {
 		const declarations = [
 			...read(resolve(libraryRoot, "main.tsp")).matchAll(
 				/^extern dec (\w+)\(/gm,
@@ -862,16 +862,24 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 		expect(entry?.related).toHaveLength(1);
 	}, 60000);
 
-	/** Traces: TC-1373; FR-106-AC-1, FR-106-CON-1. */
-	it("lowers @presence independently of multiplicity in contract 2.0.0", async () => {
+	/** Trace: TC-1373, FR-046-AC-5, FR-046-AC-6, FR-106-AC-1, FR-106-AC-2. */
+	it.each([
+		"syntax",
+		"decorator",
+	])("lowers presence independently of multiplicity from %s", async (source) => {
 		const result = await compileSource(
 			[
 				"using AgentIx.Semantic.Decorators;",
 				"namespace AgentIx.Semantic;",
 				"scalar Text extends string;",
 				"model Thing {",
-				'  @multiplicity(0) @presence("required") values: Text[];',
-				'  @multiplicity(1) @presence("optional") tags?: Text[];',
+				source === "syntax"
+					? "  @multiplicity(0) values: Text[];"
+					: '  @multiplicity(0) @presence("required") values?: Text[];',
+				source === "syntax"
+					? "  @multiplicity(1) tags?: Text[];"
+					: '  @multiplicity(1) @presence("optional") tags: Text[];',
+				"  arbitrary?: unknown;",
 				"}",
 			].join("\n"),
 		);
@@ -898,6 +906,11 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 			unique: false,
 		});
 		expect(tags.presence).toBe("optional");
+		expect(named("arbitrary")).toMatchObject({
+			typeRef: "ix://filament/native/JsonObject",
+			presence: "optional",
+			nullable: true,
+		});
 
 		// The payload level: a present empty collection is admitted and an
 		// absent required member is refused, through the rendered schema.
@@ -916,6 +929,7 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 		expect(validate({})).toBe(false);
 		expect(validate({ values: [], tags: ["a"] })).toBe(true);
 		expect(validate({ values: [], tags: [] })).toBe(false);
+		expect(validate({ values: [], arbitrary: null })).toBe(true);
 	}, 60000);
 
 	/** Traces: TC-415, TC-604; FR-053-AC-4. */
@@ -2024,7 +2038,7 @@ describe("TypeSpec structural lowering (FR-046)", () => {
 			DIAGNOSTIC_CODES.INVALID_MULTIPLICITY.code,
 		);
 
-		const contradiction = await compileSource(
+		const independent = await compileSource(
 			[
 				"using AgentIx.Semantic.Decorators;",
 				"namespace AgentIx.Semantic;",
@@ -2032,9 +2046,7 @@ describe("TypeSpec structural lowering (FR-046)", () => {
 				"model Thing { @multiplicity(1, 1) id?: Text; }",
 			].join("\n"),
 		);
-		expect(codesOf(contradiction.diagnostics as never)).toContain(
-			DIAGNOSTIC_CODES.MULTIPLICITY_CONTRADICTS_OPTIONALITY.code,
-		);
+		expect(codesOf(independent.diagnostics as never)).toEqual([]);
 
 		// The lower boundary is accepted, on an optional property so the bounds
 		// and the optionality agree.
@@ -6823,10 +6835,7 @@ describe("issue #11 kernel diagnostic codes (FR-081, FR-082, FR-084)", () => {
 		);
 	});
 
-	// Every code this repository registers must be emitted by a test in this
-	// file (FR-049's closing gate). Issue #11 adds six, and fires each one here
-	// from the module that raises it, rather than asserting the code exists.
-	it("fires each of the five kernel codes from the module that raises it", async () => {
+	it("fires each kernel projection diagnostic from the module that raises it", async () => {
 		const bundle = await import(
 			"../src/compiler/frontend/json-schema/bundle.mjs"
 		);
@@ -6860,18 +6869,16 @@ describe("issue #11 kernel diagnostic codes (FR-081, FR-082, FR-084)", () => {
 		]) as { diagnostics?: readonly Diagnostic[] };
 		note(shapeRun.diagnostics ?? []);
 
-		// The two declared losses.
+		// A deliberately unrepresented shape is refused by the closed register.
 		note([
-			representability.decide("DefaultDecl.value").diagnostic,
-			representability.decide("OperationDecl.params").diagnostic,
+			representability.decide("Probe.unsupported").diagnostic,
 		] as never as readonly Diagnostic[]);
 
 		for (const code of [
 			"agent-ix.compiler.KERNEL_INVENTORY_MISMATCH",
 			"agent-ix.compiler.UNSUPPORTED_SCHEMA_KEYWORD",
 			"agent-ix.compiler.UNSUPPORTED_SCHEMA_SHAPE",
-			"agent-ix.compiler.KERNEL_UNCONSTRAINED_VALUE",
-			"agent-ix.compiler.KERNEL_REQUIRED_COLLECTION_PRESENCE",
+			"agent-ix.compiler.UNSUPPORTED_LOSS",
 		]) {
 			expect(observedCodes.has(code), code).toBe(true);
 		}

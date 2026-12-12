@@ -1,42 +1,38 @@
 //! DefaultDeclValue
 //!
 //! Semantic identity: ix://agent-ix/semantic-core/DefaultDeclValue.
+//!
+//! Unknown policy: `reject`, which is inert for a
+//! `scalar` — the kind has no unknown member for a policy to govern. The
+//! declared value is carried verbatim in this type's metadata constant.
 
 use serde::{Deserialize, Serialize};
-
-/// The fields of `DefaultDeclValue`, in the order the contract declares them.
-pub const FIELDS: &[crate::identity::FieldMeta] = &[];
 
 /// DefaultDeclValue
 ///
 /// Semantic identity: ix://agent-ix/semantic-core/DefaultDeclValue.
 #[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct DefaultDeclValue {
-    /// The members the contract did not declare, retained under this
-    /// record's `preserve` unknown policy.
-    #[serde(flatten)]
-    pub unknown_members: crate::support::UnknownMembers,
-}
-
-/// The deserialization shape of `DefaultDeclValue`.
-///
-/// It exists so that `Deserialize` can route through `try_new`: serde has
-/// no post-deserialization hook, and a value that skipped the constructor
-/// would be a value the contract's constraints never saw.
-#[derive(Deserialize)]
-struct DefaultDeclValueWire {
-    #[serde(flatten)]
-    unknown_members: crate::support::UnknownMembers,
-}
+#[serde(transparent)]
+pub struct DefaultDeclValue(crate::support::SemanticValue);
 
 impl DefaultDeclValue {
-    /// Builds the record, enforcing every bound and uniqueness rule the
-    /// contract declares on its members. Deserialization routes through
-    /// this constructor.
+    /// Builds the value, enforcing every constraint the contract declares
+    /// on it. Deserialization routes through this constructor, so a value
+    /// that violates a constraint cannot arrive from the wire either.
     pub fn try_new(
-        unknown_members: crate::support::UnknownMembers,
+        value: crate::support::SemanticValue,
     ) -> Result<Self, crate::support::ValidationError> {
-        Ok(Self { unknown_members })
+        Ok(Self(value))
+    }
+
+    /// The wrapped value.
+    pub fn get(&self) -> &crate::support::SemanticValue {
+        &self.0
+    }
+
+    /// The wrapped value, consuming the newtype.
+    pub fn into_inner(self) -> crate::support::SemanticValue {
+        self.0
     }
 
     /// The non-blocking diagnostics this value carries.
@@ -50,7 +46,7 @@ impl<'de> Deserialize<'de> for DefaultDeclValue {
     where
         D: serde::Deserializer<'de>,
     {
-        let wire = DefaultDeclValueWire::deserialize(deserializer)?;
-        Self::try_new(wire.unknown_members).map_err(serde::de::Error::custom)
+        let inner = <crate::support::SemanticValue as Deserialize>::deserialize(deserializer)?;
+        Self::try_new(inner).map_err(serde::de::Error::custom)
     }
 }

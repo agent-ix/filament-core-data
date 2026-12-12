@@ -1,45 +1,11 @@
 /**
- * The closed representability register (FR-084).
- *
- * Exactly two rows, in bijection with the two loss codes. Both directions are
- * asserted, because a register drifts in both: a code with no row is a loss
- * nothing describes, and a row with no code is a description nothing reports.
- *
- * The register's value is entirely in being *closed*. An open register is a
- * place to put anything the lowering could not represent, which converts every
- * future unrepresentable construct from a refusal into a footnote. So a
- * construct no row names refuses under `UNSUPPORTED_LOSS` and is never
- * reported as a declared loss.
+ * The closed representability register (FR-084). A construct outside it
+ * refuses under UNSUPPORTED_LOSS.
  */
-
 import { DIAGNOSTIC_CODES } from "../../diagnostics.mjs";
 
-/**
- * The two declared losses, closed.
- *
- * Each states what was lost and why it is not repaired here. Neither is
- * repaired by editing a published schema: the schemas are the contract, and a
- * lowering that edits its input to make itself faithful has stopped measuring
- * the contract.
- */
-export const KERNEL_LOSSES = Object.freeze([
-	Object.freeze({
-		id: "unconstrained-value",
-		code: DIAGNOSTIC_CODES.KERNEL_UNCONSTRAINED_VALUE.code,
-		construct: "DefaultDecl.value",
-		owner: "ix://agent-ix/semantic-core/DefaultDecl",
-		lost: "any JSON value narrowed to any JSON object",
-		why: "`DefaultDecl.value` is `unknown` in main.tsp and `{}` in DefaultDecl.json, and IR v1.1 has no any-type. The JsonObject lowering — kind record, fields [], unknownPolicy preserve — is the closest representable shape, and it admits strictly less than the schema does.",
-	}),
-	Object.freeze({
-		id: "required-collection-presence",
-		code: DIAGNOSTIC_CODES.KERNEL_REQUIRED_COLLECTION_PRESENCE.code,
-		construct: "OperationDecl.params",
-		owner: "ix://agent-ix/semantic-core/OperationDecl",
-		lost: "required-but-possibly-empty collapsed to optional",
-		why: "`OperationDecl.params` is named in required and carries no minItems, so it lowers to lower 0 and its derived presence is optional. IR v1.1 cannot express 'the member must be present and may be empty'.",
-	}),
-]);
+/** The current kernel bundle has no declared losses. */
+export const KERNEL_LOSSES = Object.freeze([]);
 
 /** The loss codes, derived from the register rather than restated beside it. */
 export const KERNEL_LOSS_CODES = Object.freeze(

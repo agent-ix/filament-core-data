@@ -666,7 +666,7 @@
 					"name": "value",
 					"typeRef": "ix://agent-ix/semantic-core/DefaultDeclValue",
 					"presence": "optional",
-					"nullable": false,
+					"nullable": true,
 					"defaultKind": "none",
 					"origin": {
 						"source": {
@@ -688,7 +688,7 @@
 		{
 			"identity": "ix://agent-ix/semantic-core/DefaultDeclValue",
 			"displayName": "DefaultDeclValue",
-			"kind": "record",
+			"kind": "scalar",
 			"roles": [],
 			"origin": {
 				"source": {
@@ -700,8 +700,8 @@
 			},
 			"constraints": [],
 			"extensions": [],
-			"unknownPolicy": "preserve",
-			"fields": []
+			"unknownPolicy": "reject",
+			"scalar": "any"
 		},
 		{
 			"identity": "ix://agent-ix/semantic-core/DefaultKind",
@@ -3087,7 +3087,7 @@
 					"identity": "ix://agent-ix/semantic-core/OperationDecl/params",
 					"name": "params",
 					"typeRef": "ix://agent-ix/semantic-core/FieldDecl",
-					"presence": "optional",
+					"presence": "required",
 					"nullable": false,
 					"defaultKind": "none",
 					"origin": {
