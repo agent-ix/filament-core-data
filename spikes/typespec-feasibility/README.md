@@ -32,7 +32,7 @@ and provision the repository-local Python 3.13 environment from `poetry.lock`:
 ```sh
 pnpm install --frozen-lockfile
 POETRY_VIRTUALENVS_IN_PROJECT=true poetry env use python3.13
-POETRY_VIRTUALENVS_IN_PROJECT=true poetry sync --only python-backend
+POETRY_VIRTUALENVS_IN_PROJECT=true poetry install
 ```
 
 The Rust compiler and the crates named in `generated/custom/rust/Cargo.lock`
