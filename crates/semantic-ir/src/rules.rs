@@ -1351,6 +1351,10 @@ struct ReferenceContext<'a, 'b> {
 }
 
 impl ReferenceContext<'_, '_> {
+    fn is_selected_export(&self, reference: &str) -> bool {
+        matches!(self.exports, Some(ImportedExports::Selected(exports)) if exports.contains(reference))
+    }
+
     /// Implements: FR-050-AC-18.
     fn resolves(&mut self, reference: &str, rule: &'static str, declaration: &Json) -> bool {
         match self.exports {
@@ -1480,7 +1484,9 @@ fn per_type<'a>(
             if let Some(target) = definition.get("target").and_then(Json::as_str) {
                 if special_type_ref(target) {
                     // The shared type-position traversal owns these refusals.
-                } else if !resolves(&declared, target) {
+                } else if !(resolves(&declared, target)
+                    || (!is_alias && references.is_selected_export(target)))
+                {
                     sink.emit(
                         child(&type_at, "target"),
                         UNRESOLVED_TYPE_REF,

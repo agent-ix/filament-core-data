@@ -202,7 +202,76 @@ fn native_typespec_refuses_the_unresolved_reference_in_unchanged_assurance() {
     assert_eq!(diagnostic.code, "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF");
     assert_eq!(diagnostic.pointer, "/ir/types/0/target");
     assert_eq!(diagnostic.owner, "ix://agent-ix/assurance/ActorRef");
-    assert!(diagnostic.locus.is_some());
+    let locus = diagnostic
+        .locus
+        .as_ref()
+        .expect("authored reference location");
+    assert_eq!(
+        locus.get("path").and_then(|path| path.as_str()),
+        Some("types/main.tsp")
+    );
+    let locus = agent_ix_semantic_ir::json::to_document_string(locus);
+    let locus: serde_json::Value = serde_json::from_str(&locus).expect("source locus");
+    assert_eq!(locus["startLine"], 47);
+    assert_eq!(locus["startColumn"], 7);
+}
+
+#[trace("FR-050-AC-19", "FR-046-AC-21")]
+#[test]
+fn native_typespec_admits_a_reference_to_a_selected_package_export() {
+    let original = Path::new(ROOT).join("../../test/fixtures/compiler/packages/assurance");
+    let scratch = tempfile::tempdir().expect("isolated package registry");
+    let root = scratch.path().join("assurance");
+    let registry = scratch.path().join("registry");
+    let core = registry.join("core");
+    fs::create_dir_all(root.join("types")).expect("assurance source root");
+    fs::create_dir_all(core.join("types")).expect("dependency source root");
+    fs::copy(original.join("types/main.tsp"), root.join("types/main.tsp"))
+        .expect("unchanged assurance source");
+    let mut manifest: serde_json::Value = serde_json::from_slice(
+        &fs::read(original.join("package-manifest.json")).expect("assurance manifest"),
+    )
+    .expect("assurance manifest JSON");
+    manifest["imports"] = serde_json::json!([{
+        "packageIdentity": "agent-ix/core",
+        "versionConstraint": "1.0.0",
+        "exports": ["Actor"],
+        "capabilities": []
+    }]);
+    fs::write(
+        root.join("package-manifest.json"),
+        serde_json::to_vec(&manifest).unwrap(),
+    )
+    .expect("assurance manifest with Actor import");
+    let mut candidate: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../test/fixtures/compiler/cases/order-independent/registry-a/core/package-manifest.json"
+    )).expect("core manifest JSON");
+    candidate["exports"][0]["typeIdentity"] = serde_json::json!("ix://agent-ix/core/Actor");
+    fs::write(
+        core.join("package-manifest.json"),
+        serde_json::to_vec(&candidate).unwrap(),
+    )
+    .expect("core manifest with matching Actor export");
+
+    let packages = resolve_packages(&root, &[registry], ReadLimits::default(), 1000)
+        .expect("selected core package");
+    let profile = select_profile(&packages, None, ReadLimits::default()).expect("profile");
+    let actual = compile(
+        &packages,
+        profile.as_ref(),
+        Path::new("types/main.tsp"),
+        IrLimits::default(),
+    )
+    .expect("admitted assurance with a selected Actor export");
+    let expected = read_ir(
+        include_bytes!("fixtures/typespec/assurance.json"),
+        ImportedExports::Selected(&packages.imported_exports()),
+    )
+    .expect("selected incumbent assurance");
+    assert_eq!(
+        actual.normalized().expect("native IR"),
+        expected.normalized().expect("expected IR")
+    );
 }
 
 #[trace("FR-046-AC-21")]

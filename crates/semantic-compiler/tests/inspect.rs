@@ -12,6 +12,42 @@ const CORE: &str = include_str!("../../../conformance/bases/core-2-0.json");
 const UNRESOLVED_RELATIONSHIP: &str = "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET";
 const UNRESOLVED_FIELD: &str = "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF";
 
+#[trace("FR-050-AC-19")]
+#[test]
+fn native_reference_targets_require_an_explicit_matching_export() {
+    let foreign = patched(
+        r#"[{"op":"replace","path":"/ir/types/7/target","value":"ix://other-org/dependency/Node"}]"#,
+    );
+    let original = document(&foreign);
+    let strict = decide(&foreign);
+    assert_eq!(strict.result_state, ResultState::Invalid);
+    assert_eq!(strict.diagnostics[0].pointer, "/ir/types/7/target");
+    let empty = HashSet::new();
+    let unrelated = HashSet::from(["ix://other-org/dependency/Text".to_owned()]);
+    for exports in [
+        ImportedExports::Unknown,
+        ImportedExports::Selected(&empty),
+        ImportedExports::Selected(&unrelated),
+    ] {
+        let refused = read_ir(original.as_bytes(), exports).expect("valid JSON");
+        let [finding] = refused.diagnostics() else {
+            panic!("{:?}", refused.diagnostics());
+        };
+        assert_eq!(finding.code, UNRESOLVED_FIELD);
+        assert_eq!(finding.pointer, "/ir/types/7/target");
+        assert!(refused.suppressions().is_empty());
+    }
+    let selected = HashSet::from(["ix://other-org/dependency/Node".to_owned()]);
+    let admitted =
+        read_ir(original.as_bytes(), ImportedExports::Selected(&selected)).expect("valid JSON");
+    assert!(
+        admitted.diagnostics().is_empty(),
+        "{:?}",
+        admitted.diagnostics()
+    );
+    assert!(admitted.suppressions().is_empty());
+}
+
 fn fixture() -> Json {
     parse(CORE).expect("core fixture parses")
 }
