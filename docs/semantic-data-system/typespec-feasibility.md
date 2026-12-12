@@ -74,6 +74,10 @@ pnpm exec tsp compile spikes/typespec-feasibility/main.tsp --emit @agent-ix/type
 node src/compiler/cli.mjs emit-ir --entrypoint spikes/typespec-feasibility/main.tsp --generator @agent-ix/typespec-semantic-ir-emitter-spike@0.0.0 --out generated/custom/semantic-ir.json
 ```
 
+PLAT-17 retired that command. Replay uses the archived prototype artifact and
+its TypeScript and Rust source. The supported `compile` command writes
+Semantic IR 2.0.0.
+
 ### Host reproducibility
 
 [Issue #42](https://github.com/agent-ix/filament-core-data/issues/42) recorded

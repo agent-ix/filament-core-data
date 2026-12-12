@@ -17,11 +17,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { Field, Schema, Utf8 } from "apache-arrow";
 import protobuf from "protobufjs";
-import {
-	emitRust,
-	emitTypeScript,
-	normalizeJsonSchemaForPython,
-} from "../../../src/compiler/index.mjs";
+import { normalizeJsonSchemaForPython } from "../../../src/compiler/backends/python-schema.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const spike = resolve(scriptDirectory, "..");
@@ -243,12 +239,17 @@ function generate(output, python) {
 		protoPath,
 		resolve(output, "generated/official/protobuf/semantic.proto"),
 	);
-	cpSync(irPath, resolve(output, "generated/custom/semantic-ir.json"));
+	for (const artifact of [
+		"semantic-ir.json",
+		"typescript/index.ts",
+		"rust/src/lib.rs",
+	]) {
+		const path = `generated/custom/${artifact}`;
+		const destination = resolve(output, path);
+		mkdirSync(dirname(destination), { recursive: true });
+		cpSync(resolve(spike, path), destination);
+	}
 	const ir = json(irPath);
-	write(
-		resolve(output, "generated/custom/typescript/index.ts"),
-		emitTypeScript(ir),
-	);
 	const pythonSchema = resolve(
 		output,
 		"generated/custom/python/input.schema.json",
@@ -292,7 +293,6 @@ function generate(output, python) {
 		"--output-model-type",
 		"dataclasses.dataclass",
 	]);
-	write(resolve(output, "generated/custom/rust/src/lib.rs"), emitRust(ir));
 	writeJson(
 		resolve(output, "generated/fixtures/representative.json"),
 		fixture(),
