@@ -38,6 +38,8 @@ pub struct RecordField<'a> {
     pub scalar: Option<&'a str>,
     /// The primitive reached by the constraint checks, where known.
     pub primitive: Option<&'a str>,
+    /// Precision and scale for a directly represented Decimal.
+    pub decimal: Option<(u64, u64)>,
     /// Number of accessors needed to reach the constrained element.
     pub wrapper_depth: usize,
     /// Per-element constraints inherited from the declaration or authored here.
@@ -316,7 +318,8 @@ fn constructor(model: &Record<'_>, output: &mut Vec<String>, retained: bool) {
         output.push(format!("    ) -> {RETURN} {{"));
     }
     let mut impossible = false;
-    for field in model.fields {
+    for (index, field) in model.fields.iter().enumerate() {
+        validation::normalize_decimal(field, index, output);
         impossible |= validation::render(model.constant, field, output);
     }
     if !impossible {
@@ -711,6 +714,7 @@ mod tests {
                                 element,
                                 scalar: *scalar,
                                 primitive: None,
+                                decimal: None,
                                 wrapper_depth: *wrapper_depth,
                                 constraints,
                             }

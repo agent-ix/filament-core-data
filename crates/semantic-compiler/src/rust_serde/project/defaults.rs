@@ -89,6 +89,14 @@ pub(super) fn render(
         if element == "crate::support::SemanticValue" {
             return semantic_value(value);
         }
+        if let (Some(scalar_name), Some(primitive)) = (element_scalar, primitive) {
+            if element == primitive {
+                return scalar(scalar_name, value, primitive);
+            }
+        }
+        if element_scalar == Some("decimal") && element == "crate::support::Decimal" {
+            return scalar("decimal", value, element);
+        }
         let target = target?;
         match target.kind {
             "enum" | "enumeration" => {

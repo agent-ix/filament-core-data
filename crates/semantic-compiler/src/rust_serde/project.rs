@@ -454,7 +454,7 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> Result<String, Locat
 /// Projects all files of a Rust crate or returns diagnostics with an empty file set.
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let types = Types::new(ir);
-    let mut diagnostics = crate::json_schema::advisories(ir, "Rust");
+    let mut diagnostics = Vec::new();
     let omitted: BTreeSet<_> = allowed_omissions.iter().copied().collect();
     let mut entries = Vec::new();
     for (index, node) in list(ir, "types").iter().enumerate() {
@@ -588,6 +588,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         });
     }
     files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+    diagnostics.extend(crate::json_schema::advisories(ir, "Rust"));
     Projection { files, diagnostics }
 }
 
@@ -610,6 +611,51 @@ mod tests {
             }
         }
         paths
+    }
+
+    #[trace("FR-054-AC-9", "FR-054-AC-21", "FR-144-AC-18")]
+    #[test]
+    fn native_numeric_defaults_render_in_the_declared_wire_representation() {
+        let fixture = include_str!("../../../../conformance/bases/minimal-2-0.json");
+        let mut bundle: serde_json::Value = serde_json::from_str(fixture).unwrap();
+        let types = bundle["ir"]["types"].as_array_mut().unwrap();
+        let leaf = types
+            .iter_mut()
+            .find(|node| node["displayName"] == "Leaf")
+            .unwrap();
+        let fields = leaf["fields"].as_array_mut().unwrap();
+        let mut total = fields[0].clone();
+        fields[0]["typeRef"] = "ix://filament/native/Integer".into();
+        fields[0]["defaultKind"] = "semantic".into();
+        fields[0]["defaultValue"] = "42".into();
+        total["identity"] = "ix://agent-ix/conformance/Leaf/total".into();
+        total["name"] = "total".into();
+        total["typeRef"] = "ix://filament/native/Decimal".into();
+        total["decimal"] = serde_json::json!({"precision": 5, "scale": 2});
+        total["defaultKind"] = "semantic".into();
+        total["defaultValue"] = "1.5".into();
+        fields.push(total);
+        let bytes = serde_json::to_vec(&bundle["ir"]).unwrap();
+        let read = read_ir(&bytes, ImportedExports::Unknown).unwrap();
+        assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
+        let projected = project(read.document(), &[]);
+        assert!(
+            projected.diagnostics.is_empty(),
+            "{:?}",
+            projected.diagnostics
+        );
+        let file = &projected
+            .files
+            .iter()
+            .find(|file| file.path == "src/types/leaf.rs")
+            .unwrap()
+            .text;
+        assert!(file.contains("fn default_id() -> i64 {\n    42i64"));
+        assert!(file.contains(
+            "fn default_total() -> crate::support::Decimal {\n    String::from(\"1.5\")"
+        ));
+        assert!(file.contains("decimal_normalize(&value, 5usize, 2usize)"));
+        assert!(file.contains("let total = normalize_decimal_1(total)?;"));
     }
 
     #[trace("FR-056-AC-5", "FR-056-AC-14", "FR-060-AC-4", "FR-060-AC-10")]

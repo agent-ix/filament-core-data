@@ -290,3 +290,79 @@ pub(super) fn render(constant: &str, field: &RecordField<'_>, output: &mut Vec<S
     ));
     error.is_some()
 }
+
+/// Applies a Decimal policy before checking or retaining the wire value.
+#[implements("FR-144-AC-18")]
+pub(super) fn normalize_decimal(field: &RecordField<'_>, index: usize, output: &mut Vec<String>) {
+    let Some((precision, scale)) = field
+        .decimal
+        .filter(|_| field.scalar == Some("decimal") && field.element == "crate::support::Decimal")
+    else {
+        return;
+    };
+    let member = field.identifier;
+    let normalize = format!("normalize_decimal_{index}");
+    output.push(format!("        let {normalize} = |value: String| {{"));
+    output.push(format!(
+        "            crate::support::decimal_normalize(&value, {precision}usize, {scale}usize)"
+    ));
+    output.push("                .ok_or_else(|| {".to_owned());
+    let args = [
+        rust_string(field.text("identity")),
+        rust_string("decimal"),
+        rust_string(field.text("name")),
+        rust_string("the declared decimal policy"),
+        "&value".to_owned(),
+    ];
+    output.extend(call(
+        "                    ",
+        "crate::support::ValidationError::with_input",
+        &args,
+        "",
+    ));
+    output.push("                })".to_owned());
+    output.push("        };".to_owned());
+
+    let normalizer = if field.nullable {
+        let nullable = format!("normalize_nullable_decimal_{index}");
+        output.push(format!("        let {nullable} = |value| match value {{"));
+        output.push(
+            "            crate::support::Nullable::Null => Ok(crate::support::Nullable::Null),"
+                .to_owned(),
+        );
+        output.push("            crate::support::Nullable::Value(value) => {".to_owned());
+        output.push(format!(
+            "                {normalize}(value).map(crate::support::Nullable::Value)"
+        ));
+        output.push("            }".to_owned());
+        output.push("        };".to_owned());
+        nullable
+    } else {
+        normalize
+    };
+
+    if field.collection {
+        if field.optional {
+            output.push(format!("        let {member} = match {member} {{"));
+            output.push("            Some(items) => Some(".to_owned());
+            output.push("                items".to_owned());
+            output.push("                    .into_iter()".to_owned());
+            output.push(format!("                    .map({normalizer})"));
+            output.push("                    .collect::<Result<Vec<_>, _>>()?,".to_owned());
+            output.push("            ),".to_owned());
+            output.push("            None => None,".to_owned());
+            output.push("        };".to_owned());
+        } else {
+            output.push(format!("        let {member} = {member}"));
+            output.push("            .into_iter()".to_owned());
+            output.push(format!("            .map({normalizer})"));
+            output.push("            .collect::<Result<Vec<_>, _>>()?;".to_owned());
+        }
+    } else if field.optional {
+        output.push(format!(
+            "        let {member} = {member}.map({normalizer}).transpose()?;"
+        ));
+    } else {
+        output.push(format!("        let {member} = {normalizer}({member})?;"));
+    }
+}

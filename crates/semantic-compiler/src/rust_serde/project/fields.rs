@@ -22,6 +22,7 @@ struct Mapped<'a> {
     element: String,
     scalar: Option<&'a str>,
     primitive: Option<&'static str>,
+    decimal: Option<(u64, u64)>,
     wrapper_depth: usize,
     constraints: Vec<Constraint<'a>>,
 }
@@ -40,6 +41,7 @@ impl<'a> Mapped<'a> {
             element: &self.element,
             scalar: self.scalar,
             primitive: self.primitive,
+            decimal: self.decimal,
             wrapper_depth: self.wrapper_depth,
             constraints: &self.constraints,
         }
@@ -70,6 +72,14 @@ fn map<'a>(
             .as_str()
             .or_else(|| native_scalar(subject.reference))
     });
+    let decimal = terminal
+        .and_then(|node| node.get("decimal"))
+        .or_else(|| field.get("decimal"))
+        .and_then(|policy| {
+            let precision = u64::try_from(get(policy, "precision").as_i64()?).ok()?;
+            let scale = u64::try_from(get(policy, "scale").as_i64()?).ok()?;
+            Some((precision, scale))
+        });
     let own = list(field, "constraints");
     let all = inherited
         .as_ref()
@@ -142,6 +152,7 @@ fn map<'a>(
         element,
         scalar,
         primitive,
+        decimal,
         wrapper_depth,
         constraints,
     })
@@ -159,9 +170,28 @@ pub(super) fn render(
         .enumerate()
         .map(|(index, field)| map(context, entry, field, index))
         .collect::<Result<_, _>>()?;
+    let immutable = context
+        .types
+        .declaration(entry.node)
+        .is_some_and(|declaration| declaration.immutable);
     let claims = fields
         .iter()
-        .map(|field| (field.identifier.as_str(), field.identity));
+        .map(|field| (field.identifier.as_str(), field.identity))
+        .chain(
+            immutable
+                .then_some([
+                    (
+                        "try_new",
+                        "ix://agent-ix/filament-core-data/rust-backend/reserved/try_new",
+                    ),
+                    (
+                        "validate",
+                        "ix://agent-ix/filament-core-data/rust-backend/reserved/validate",
+                    ),
+                ])
+                .into_iter()
+                .flatten(),
+        );
     if let Some(collision) = names::collisions(claims).first() {
         return Err(rust_error!(
             "NAME_COLLISION",
@@ -217,10 +247,6 @@ pub(super) fn render(
     } else {
         abstract_traits(context, entry, &fields)?
     };
-    let immutable = context
-        .types
-        .declaration(entry.node)
-        .is_some_and(|declaration| declaration.immutable);
     let fields = fields.iter().map(Mapped::declaration).collect::<Vec<_>>();
 
     Ok(render_construct_record(
