@@ -188,15 +188,20 @@ fn official_checker_refuses_an_authored_url_import() {
         r#"import "https://example.invalid/checked.tsp";"#,
     )
     .expect("source");
-    refused(
-        check(&CheckerRequest {
-            root: directory.path().to_owned(),
-            imports: Vec::new(),
-            entrypoint: "main.tsp".into(),
-            limits: CheckerLimits::default(),
-        }),
-        "PATH_ESCAPE",
-    );
+    let packet = check(&CheckerRequest {
+        root: directory.path().to_owned(),
+        imports: Vec::new(),
+        entrypoint: "main.tsp".into(),
+        limits: CheckerLimits::default(),
+    })
+    .expect("the checker refuses an unsupported import");
+    assert!(packet.nodes.is_empty());
+    let [finding] = packet.diagnostics.as_slice() else {
+        panic!("{:?}", packet.diagnostics);
+    };
+    assert_eq!(finding.code, "import-not-found");
+    assert_eq!(finding.severity, Severity::Error);
+    assert_eq!(finding.span.as_ref().map(|span| span.start_line), Some(1));
 }
 
 fn checked_source(text: &str) -> Packet {
