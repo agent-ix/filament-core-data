@@ -6927,7 +6927,9 @@ describe("diagnostic coverage (FR-049 closing gate)", () => {
 				{
 					identity: "ix://probe/Record",
 					kind: "record",
-					fields: [field("ix://filament/native/Integer", { defaultValue: 1.5 })],
+					fields: [
+						field("ix://filament/native/Integer", { defaultValue: 1.5 }),
+					],
 				},
 			],
 		};

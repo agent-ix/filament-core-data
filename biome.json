@@ -16,6 +16,8 @@
 			"!test/fixtures/backends/typescript/expected/**",
 			"!spikes/typespec-feasibility/generated/**",
 			"!spikes/typespec-feasibility/evidence/**",
+			"!packages/semantic-core/docs/images/figures.manifest.json",
+			"!schema/docs/images/figures.manifest.json",
 			"!test/fixtures/compiler/compatibility/cases/**",
 			"!test/fixtures/compiler/evolution/**"
 		]

@@ -70,21 +70,26 @@ test-python: python-test-env-check
 	poetry run pytest -q
 
 .PHONY: lint
-lint: lint-node lint-python
+lint:
+	$(MAKE) --keep-going lint-node lint-python
 
 .PHONY: lint-node
 lint-node:
-	pnpm run lint
-	node scripts/build-rust-backend-docs.mjs --check
-	node src/compiler/backends/rust-serde/cli.mjs register --check
-	node src/compiler/backends/rust-serde/cli.mjs mutations --check
+	node scripts/run-lint.mjs --rust-backend
 
 # Issue #23 (SR-105 FND-1191). `ruff` and `black` were pinned dev dependencies
 # that no target ran, so their findings accumulated unseen. `make lint` is the
 # entry point the CI action calls, so it is where they belong.
 .PHONY: lint-python
 lint-python:
+	$(MAKE) --keep-going lint-ruff lint-black
+
+.PHONY: lint-ruff
+lint-ruff:
 	poetry run ruff check python_backend tests scripts
+
+.PHONY: lint-black
+lint-black:
 	poetry run black --check python_backend tests scripts
 
 .PHONY: typecheck
