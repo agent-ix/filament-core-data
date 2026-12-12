@@ -342,6 +342,10 @@ rust: rust-check rust-build rust-clippy rust-test rust-conformance rust-install-
 test-rust: python-test-env-check
 	$(MAKE) rust extraction-frontend-test spec-to-targets
 
+.PHONY: rust-deep
+rust-deep: rust-toolchain-check
+	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test rust_backend_deep -- --include-ignored --test-threads=4 --nocapture
+
 # The semantic kernel (issue #11). `semantic-kernel` writes every generated
 # artifact; `semantic-kernel-check` writes nothing and fails if any would
 # change. Generation only: publication passes agent-ix/quoin#290.

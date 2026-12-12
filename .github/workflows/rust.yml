@@ -20,6 +20,11 @@ name: Rust
 
 on:
   workflow_dispatch:
+    inputs:
+      deep:
+        description: "Also run native Rust/Serde properties, fuzz cases and mutation probes"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -75,6 +80,10 @@ jobs:
 
       - name: Rust gates
         run: make test-rust
+
+      - name: Deep Rust/Serde checks
+        if: ${{ inputs.deep }}
+        run: make rust-deep
 
       # The cross-platform question #21 asks. Each platform uploads the crates it
       # generated; comparing two runs is a separate deliberate act rather than
