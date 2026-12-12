@@ -1611,6 +1611,44 @@ fn tc_1912_lift_refuses_unresolved_native_and_repeated_population_members() {
     }
 }
 
+#[trace("TC-1912", "FR-143-AC-14")]
+#[test]
+fn tc_1912_lift_refuses_a_population_member_removed_by_construct_rules() {
+    let directory = tempfile::tempdir().expect("tempdir");
+    let request = population_request(directory.path(), true);
+    let order = request.bundle_root.join("spec/functional/FR-001-order.md");
+    let original = fs::read_to_string(&order).expect("Order artifact");
+    let edited = original.replace("  - target: NE_001\n    type: contains\n", "");
+    assert_ne!(
+        edited, original,
+        "remove Shipment's only owner relationship"
+    );
+    fs::write(order, edited).expect("remove owner relationship");
+    write_population(
+        &request.bundle_root,
+        "PO_001",
+        "OpenOrders",
+        "open",
+        &["Shipment"],
+    );
+
+    let result = lift(&request);
+    let LiftOutcome::Blocked { diagnostics } = result else {
+        panic!("an unlowered member must block its population: {result:?}");
+    };
+    assert!(
+        diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == WireCode::Registry(Code::ArtifactNotLowered)
+                && diagnostic.message.contains("population member")
+                && diagnostic.locus.as_ref().is_some_and(|locus| {
+                    locus.path == "spec/functional/PO_001.md" && locus.start_line == 16
+                })
+        }),
+        "{diagnostics:?}"
+    );
+    assert!(!request.out.exists());
+}
+
 /// The business fixture lowered after `mutate` edits the engine's records:
 /// the seam for a record the frontend re-checks but no authored text reaches,
 /// because the engine refuses that text first.
