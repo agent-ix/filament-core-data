@@ -112,7 +112,7 @@ describe("SysML v2 textual target", () => {
 			execFileSync(
 				process.execPath,
 				[
-					resolve(root, "src/compiler/cli.mjs"),
+					resolve(root, "src/compiler/legacy-cli.mjs"),
 					"generate",
 					"--ir",
 					input,

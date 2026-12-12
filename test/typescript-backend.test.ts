@@ -45,7 +45,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = resolve(root, "test/fixtures/backends/typescript");
 const expected = resolve(fixture, "expected");
 const tsc = resolve(root, "node_modules/.bin/tsc");
-const generator = resolve(root, "src/compiler/cli.mjs");
+const generator = resolve(root, "src/compiler/legacy-cli.mjs");
 const fixtureIr = resolve(fixture, "input/semantic-ir.json");
 const instances = resolve(fixture, "instances");
 const admissionSchemas = SCHEMA_FILES.map((path) =>

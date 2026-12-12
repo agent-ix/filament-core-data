@@ -232,7 +232,7 @@ fn tc_1337_json_schema_target_accepts_the_lifted_snapshot_table_document() {
     let manifest = out.path().join("manifest.json");
     let run = run_node(
         &[
-            "src/compiler/cli.mjs",
+            "src/compiler/legacy-cli.mjs",
             "generate",
             "--ir",
             &golden.to_string_lossy(),

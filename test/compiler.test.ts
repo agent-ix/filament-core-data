@@ -430,7 +430,7 @@ describe("promoted semantic-IR emitter (FR-041)", () => {
 			"compile.mjs",
 			"identity.mjs",
 			"index.mjs",
-			"cli.mjs",
+			"legacy-cli.mjs",
 			"backends/typescript.mjs",
 			"backends/rust.mjs",
 			"backends/type-names.mjs",
@@ -562,7 +562,7 @@ describe("promoted language backends (FR-042)", () => {
 				`${path} spawns a process`,
 			).not.toMatch(/spawn\(|execFile|execSync|child_process/);
 		}
-		for (const impure of ["cli.mjs", "identity.mjs", ...PROCESS_STARTING]) {
+		for (const impure of ["legacy-cli.mjs", "identity.mjs", ...PROCESS_STARTING]) {
 			expect(reachable.has(impure), impure).toBe(false);
 		}
 		// And the one permitted module is unreachable from the contract backend

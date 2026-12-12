@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The compiler command line (FR-052).
+ * Frozen JavaScript command line for independent comparison and historical tests.
  *
  * `compile`, `inspect`, and `diff` are the contract path. `generate` is the
  * generation path.
@@ -34,15 +34,15 @@ import { REPO_ROOT } from "./packages/graph.mjs";
 import { compilePackage } from "./pipeline.mjs";
 
 const USAGE = `Usage:
-  node src/compiler/cli.mjs compile --package <dir> [--package-path <dir>]... [--profile <name>]
+  node src/compiler/legacy-cli.mjs compile --package <dir> [--package-path <dir>]... [--profile <name>]
                                     [--dialect <dialect>] [--entrypoint <relative path>]
                                     [--limits <file>]
                                     --out <file> [--diagnostics <file>]
-  node src/compiler/cli.mjs inspect --ir <file> [--json] [--package <dir>]
-  node src/compiler/cli.mjs diff --old <ir> --new <ir> --out <file>
+  node src/compiler/legacy-cli.mjs inspect --ir <file> [--json] [--package <dir>]
+  node src/compiler/legacy-cli.mjs diff --old <ir> --new <ir> --out <file>
                                  [--consumer-policy <file>]... [--consumer-evidence <status>]
                                  [--target-result <target>=<disposition>]...
-  node src/compiler/cli.mjs generate --ir <file> [--target <target>] --out-root <dir>
+  node src/compiler/legacy-cli.mjs generate --ir <file> [--target <target>] --out-root <dir>
                                      [--profile <file>] [--manifest <file>] [--limits <file>]
 
 Exit codes: 0 success, 1 a blocking diagnostic or a breaking aggregate, 2 a usage error.`;

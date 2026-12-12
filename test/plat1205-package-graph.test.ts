@@ -190,7 +190,7 @@ describe("direct resolved package graph", () => {
 		const retired = spawnSync(
 			process.execPath,
 			[
-				resolve(repository, "src/compiler/cli.mjs"),
+				resolve(repository, "src/compiler/legacy-cli.mjs"),
 				"compile",
 				"--package",
 				packageRoot,

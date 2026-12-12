@@ -24,10 +24,9 @@ relationships:
 
 ## Description
 
-The compiler SHALL expose its contract path through the existing
-`src/compiler/cli.mjs` command and through the narrow build interface, so that a
-package author, a conformance run, and a downstream generator all reach the same
-code by the same three verbs.
+The compiler SHALL expose its contract path through `semantic-compiler` and the
+Make build interface. These routes serve package authors, conformance runs and
+downstream generators.
 
 ## Inputs
 
@@ -39,7 +38,8 @@ code by the same three verbs.
 
 ## Outputs
 
-- The extended `src/compiler/cli.mjs`
+- The `semantic-compiler` executable. The frozen JavaScript comparison command
+  is `src/compiler/legacy-cli.mjs`.
 - `src/compiler/pipeline.mjs`: `compilePackage(request)`, the orchestration behind the `compile` verb
 - `src/compiler/inspect.mjs`: `inspectIr(document, { importedExports })`, `formatInspection(summary)`, and `inspectionJson(summary)`
 - An extended `src/compiler/index.mjs` narrow interface, adding `runFrontend`, `compilePackage`, `readContractIr`, `normalizeIr`, `inspectIr`, `diffSemanticContract`, `readIrAsContract`, and `CONTRACT_IR_VERSION`

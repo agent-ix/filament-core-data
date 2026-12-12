@@ -1259,7 +1259,7 @@ fn tc_1749_backends_render_every_construct_kind_and_refuse_none() {
         let manifest_path = dir.path().join(format!("{target}.manifest.json"));
         let run = run_node(
             &[
-                "src/compiler/cli.mjs",
+                "src/compiler/legacy-cli.mjs",
                 "generate",
                 "--ir",
                 &ir.to_string_lossy(),

@@ -656,7 +656,7 @@ async function generatedNumericValidators(
 	const compiled = resolve(directory, "compiled");
 	const irPath = resolve(directory, "numeric.json");
 	writeFileSync(irPath, `${JSON.stringify(ir)}\n`, "utf8");
-	const generator = resolve("src/compiler/cli.mjs");
+	const generator = resolve("src/compiler/legacy-cli.mjs");
 	const tsc = resolve("node_modules/.bin/tsc");
 	execFileSync(
 		process.execPath,

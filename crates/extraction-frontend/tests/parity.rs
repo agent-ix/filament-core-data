@@ -1,5 +1,5 @@
 //! FR-098 "Cross-frontend parity": the `cases.json` record, the
-//! `records-and-scalars` comparison against `node src/compiler/cli.mjs
+//! `records-and-scalars` comparison against `node src/compiler/legacy-cli.mjs
 //! compile`, and the projection's own properties.
 //!
 //! The shared case is authored in both dialects. Under the documented
@@ -125,12 +125,12 @@ fn tc_1290_the_three_existing_cases_are_single_dialect_with_a_scalar_reason_and_
     }
 }
 
-/// `node src/compiler/cli.mjs compile` over the TypeSpec half, as JSON.
+/// `node src/compiler/legacy-cli.mjs compile` over the TypeSpec half, as JSON.
 /// `Err` names `node` when it cannot be started.
 fn compile_typespec(package: &Path, out: &Path) -> Result<Value, String> {
     let run = run_node(
         &[
-            "src/compiler/cli.mjs",
+            "src/compiler/legacy-cli.mjs",
             "compile",
             "--package",
             &package.to_string_lossy(),
@@ -297,7 +297,7 @@ fn tc_1291_both_halves_of_the_shared_case_project_and_an_absent_node_is_named() 
     // Absent node: the failure names `node`.
     let empty = tempfile::tempdir().expect("tempdir");
     let error = run_node(
-        &["src/compiler/cli.mjs", "compile"],
+        &["src/compiler/legacy-cli.mjs", "compile"],
         &[],
         Some(&empty.path().to_string_lossy()),
     )

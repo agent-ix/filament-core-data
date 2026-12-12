@@ -318,12 +318,12 @@ pub fn normalize_ir(bytes: &[u8]) -> Vec<u8> {
     run.stdout
 }
 
-/// `node src/compiler/cli.mjs inspect --ir <path> --json`: the exit status
+/// `node src/compiler/legacy-cli.mjs inspect --ir <path> --json`: the exit status
 /// and the parsed summary.
 pub fn inspect(path: &Path) -> (i32, Value) {
     let path = path.to_string_lossy().into_owned();
     let run = run_node(
-        &["src/compiler/cli.mjs", "inspect", "--ir", &path, "--json"],
+        &["src/compiler/legacy-cli.mjs", "inspect", "--ir", &path, "--json"],
         &[],
         None,
     )

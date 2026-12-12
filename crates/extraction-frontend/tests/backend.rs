@@ -7,7 +7,7 @@
 //! conformance bases: through the `rust-generate` verb of
 //! `scripts/extraction-frontend-harness.mjs`, which builds the request as
 //! `cli.mjs` `requestFor` does and exits non-zero on a blocking diagnostic
-//! (SR-170 FND-1500). The generic `node src/compiler/cli.mjs generate
+//! (SR-170 FND-1500). The generic `node src/compiler/legacy-cli.mjs generate
 //! --target rust` is `BACKEND_NOT_IMPLEMENTED` (filament-core-data#21) and
 //! is measured, not relied on.
 //!
@@ -104,7 +104,7 @@ fn generate(target: &str, out_root: &Path) -> (i32, String, Vec<Value>) {
     let manifest = out_root.join("m.json");
     let run = run_node(
         &[
-            "src/compiler/cli.mjs",
+            "src/compiler/legacy-cli.mjs",
             "generate",
             "--ir",
             &golden.to_string_lossy(),

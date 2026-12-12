@@ -127,7 +127,7 @@ in the test suite.
 | FR-097-AC-8 | A lift run with a different `CARGO_TARGET_DIR`, working directory, `HOME`, and `LC_ALL` produces the same bytes as TC-1279 and as the committed golden. | Test (TC-1280) |
 | FR-097-AC-9 | A lift that raises a blocking diagnostic leaves a pre-existing `<out>` byte-unchanged, writes `<out>.diagnostics.json`, and leaves no other new file in the output directory. | Test (TC-1281) |
 | FR-097-AC-10 | A lift into a directory that does not exist refuses with `OUTPUT_UNWRITABLE` naming the path and exits `2`. | Test (TC-1282) |
-| FR-097-AC-11 | `node src/compiler/cli.mjs inspect --ir` reports zero diagnostics for every emitted fixture document, and the test fails naming `node` when it is absent. | Test (TC-1283) |
+| FR-097-AC-11 | `node src/compiler/legacy-cli.mjs inspect --ir` reports zero diagnostics for every emitted fixture document, and the test fails naming `node` when it is absent. | Test (TC-1283) |
 | FR-097-AC-12 | `decide` returns success with zero diagnostics for every emitted positive fixture document, asserted from the lift's own verdict and again by the test calling `decide` on the written bytes. | Test (TC-1284) |
 | FR-097-AC-13 | A lift with `--out` under the bundle root, and one with `--out` under a module root, each refuse with `OUTPUT_UNWRITABLE` naming the path before any document is loaded and write nothing. | Test (TC-1340) |
 | FR-097-AC-14 | A warning-only lift with no `--diagnostics` option writes `<out>` and `<out>.diagnostics.json`; the two are the only new files in the output directory. | Test (TC-1341) |

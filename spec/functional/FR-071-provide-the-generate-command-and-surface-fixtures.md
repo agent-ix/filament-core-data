@@ -51,7 +51,7 @@ surface did not grow" is a checked fact rather than a review opinion.
 - `src/compiler/backends/typescript-v1/emit.d.mts` declaring `emitTypeScriptPackage` and its request and result shapes
 - `src/compiler/backends/format.mjs` exporting `biomeFormatter(host)`, the injected formatter that renders generated text through the pinned `@biomejs/biome` binary
 - `src/compiler/backends/format.d.mts` declaring that surface
-- The `generate` verb added to the existing `src/compiler/cli.mjs`, whose four existing verbs are unchanged
+- The native compiler's `generate` command
 - `make generate-typescript` and `make generate-typescript-check` targets
 - `test/fixtures/backends/typescript/tsconfig.json`, the strict configuration the generated package and the type-level fixtures are checked under
 - `test/fixtures/backends/typescript/bundle-surface/**`, the entry modules and the committed reachable-symbol record

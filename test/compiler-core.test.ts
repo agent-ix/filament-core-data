@@ -119,7 +119,7 @@ const compilerRoot = resolve(root, "src/compiler");
 const fixtures = resolve(root, "test/fixtures/compiler");
 const assurance = resolve(fixtures, "packages/assurance");
 const cases = resolve(fixtures, "cases");
-const cli = resolve(compilerRoot, "cli.mjs");
+const cli = resolve(compilerRoot, "legacy-cli.mjs");
 
 type Json = Record<string, unknown>;
 
@@ -2720,7 +2720,7 @@ describe("package graph resolution (FR-047)", () => {
 				resolve(compilerRoot, "compat", path),
 			),
 			resolve(compilerRoot, "pipeline.mjs"),
-			resolve(compilerRoot, "cli.mjs"),
+			resolve(compilerRoot, "legacy-cli.mjs"),
 			resolve(compilerRoot, "json-locus.mjs"),
 			resolve(compilerRoot, "host.mjs"),
 		].filter((path) => path.endsWith(".mjs"));
@@ -4948,7 +4948,7 @@ describe("compatibility (FR-051)", () => {
 
 	/**
 	 * `diffSemanticContract` is a direct CLI entry point with no schema check
-	 * ahead of it (`diff` in `src/compiler/cli.mjs` reads `--old`/`--new` from
+	 * ahead of it (`diff` in `src/compiler/legacy-cli.mjs` reads `--old`/`--new` from
 	 * disk directly), so a document naming a contract this compiler does not
 	 * support must not be silently classified as though it were 2.0.0. The
 	 * report schema's closed `family` enum has no honest home for a refusal,
