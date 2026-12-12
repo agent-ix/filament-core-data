@@ -78,7 +78,7 @@ fn type_meta(identity: &str) -> Option<&'static TypeMeta> {
 /// The `Root` type's metadata, which carries the relationship, the operation
 /// and the clause this consumer reads.
 fn root() -> &'static TypeMeta {
-    match type_meta("ix://agent-ix/conformance/type/Root") {
+    match type_meta("ix://agent-ix/conformance/Root") {
         Some(meta) => meta,
         None => panic!("the generated crate declares no Root type"),
     }
@@ -86,7 +86,7 @@ fn root() -> &'static TypeMeta {
 
 /// One role, read from the generated type metadata.
 pub fn value_role() -> &'static str {
-    match type_meta("ix://agent-ix/conformance/type/Text") {
+    match type_meta("ix://agent-ix/conformance/Text") {
         Some(meta) => match meta.roles.first() {
             Some(role) => role,
             None => panic!("the generated Text metadata carries no role"),
@@ -147,7 +147,7 @@ mod tests {
         assert!(relationship.composite);
         assert_eq!(
             relationship.target_end.type_ref,
-            "ix://agent-ix/conformance/type/Node"
+            "ix://agent-ix/conformance/Node"
         );
 
         let operation = resize_operation();
