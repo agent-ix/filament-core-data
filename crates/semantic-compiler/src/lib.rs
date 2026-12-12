@@ -12,6 +12,7 @@ pub mod package_files;
 pub mod package_graph;
 pub mod package_resolve;
 pub mod package_version;
+pub mod rust_serde;
 pub mod sysml;
 pub mod targets;
 
