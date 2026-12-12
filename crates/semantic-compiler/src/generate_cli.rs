@@ -1,15 +1,21 @@
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::thread;
 
 use agent_ix_extraction_frontend::write::write_atomic;
 use agent_ix_semantic_compiler::{
     sysml,
-    targets::{generate_target, State, Target},
+    targets::{generate_with_producer, Producer, State, Target},
     IrLimits,
 };
-use agent_ix_semantic_ir::{diag::Located, json::Json};
+use agent_ix_semantic_ir::{
+    diag::Located,
+    json::{to_document_string, Json},
+};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
@@ -103,8 +109,14 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
     let backend = if arguments.target == Target::SysmlTextual {
         json!({"identity":sysml::IDENTITY, "version":sysml::VERSION, "supportedIrVersions":["2.0.0"],
             "supportedFeatures":["record", "enum", "alias", "scalar"], "options":{}})
-    } else if arguments.target == Target::JsonSchema {
-        json!({"identity":agent_ix_semantic_compiler::json_schema::IDENTITY, "version":"0.1.0",
+    } else if arguments.target == Target::JsonSchema || arguments.target.python_profile().is_some()
+    {
+        let identity = if arguments.target == Target::JsonSchema {
+            agent_ix_semantic_compiler::json_schema::IDENTITY
+        } else {
+            "ix://agent-ix/filament-core-data/backend/python"
+        };
+        json!({"identity":identity, "version":"0.1.0",
             "supportedIrVersions":["2.0.0"], "supportedFeatures":["scalar", "record", "enum", "union", "alias", "sequence", "map", "reference", "multiplicity", "nullability", "constraint", "unknown-policy", "extension", "identity-metadata"], "options":{}})
     } else {
         json!({"identity":format!("ix://agent-ix/filament-core-data/backend/{target}"), "version":"0.0.0",
@@ -166,11 +178,87 @@ fn diagnostic_line(diagnostic: &Located) -> String {
     )
 }
 
+fn qualified_python(request: &Json) -> Result<BTreeMap<String, String>, String> {
+    const STDOUT_LIMIT: usize = 256 * 1024 * 1024;
+    const STDERR_LIMIT: usize = 64 * 1024;
+    #[derive(serde::Deserialize)]
+    struct Reply {
+        files: BTreeMap<String, String>,
+    }
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut child = Command::new("poetry")
+        .args(["run", "python", "-m", "python_backend.runner.seam"])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| error.to_string())?;
+    let (Some(mut stdin), Some(stdout), Some(stderr)) =
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("producer pipes are unavailable".to_owned());
+    };
+    let request = to_document_string(request);
+    let output = thread::scope(|scope| -> Result<Vec<u8>, String> {
+        let stdout = scope.spawn(move || read_bounded(stdout, STDOUT_LIMIT));
+        let stderr = scope.spawn(move || read_bounded(stderr, STDERR_LIMIT));
+        let written = stdin.write_all(request.as_bytes());
+        drop(stdin);
+        let status = child.wait().map_err(|error| error.to_string())?;
+        let stdout = stdout
+            .join()
+            .map_err(|_| "producer stdout reader panicked")??;
+        let stderr = stderr
+            .join()
+            .map_err(|_| "producer stderr reader panicked")??;
+        if !status.success() {
+            let reason = String::from_utf8_lossy(&stderr).trim().to_owned();
+            return Err(if reason.is_empty() {
+                status.to_string()
+            } else {
+                reason
+            });
+        }
+        written.map_err(|error| error.to_string())?;
+        Ok(stdout)
+    })?;
+    serde_json::from_slice::<Reply>(&output)
+        .map(|reply| reply.files)
+        .map_err(|error| error.to_string())
+}
+
+fn read_bounded(reader: impl Read, limit: usize) -> Result<Vec<u8>, String> {
+    let mut output = Vec::new();
+    reader
+        .take(limit as u64 + 1)
+        .read_to_end(&mut output)
+        .map_err(|error| error.to_string())?;
+    if output.len() > limit {
+        Err(format!("producer output exceeded {limit} bytes"))
+    } else {
+        Ok(output)
+    }
+}
+
 #[implements("FR-071-AC-3", "FR-071-AC-5", "FR-071-AC-7")]
 pub(crate) fn run(arguments: GenerateArgs, stdout: &mut impl Write) -> Result<u8, (u8, String)> {
     let request = generation_request(&arguments)?;
-    let generation = generate_target(arguments.target, &request, |text, _path| text.to_owned())
-        .map_err(|error| (1, error))?;
+    let mut run_producer = qualified_python;
+    let producer = arguments
+        .target
+        .python_profile()
+        .map(|_| &mut run_producer as &mut Producer<'_>);
+    let generation = generate_with_producer(
+        arguments.target,
+        &request,
+        |text, _path| text.to_owned(),
+        producer,
+    )
+    .map_err(|error| (1, error))?;
     for diagnostic in &generation.diagnostics {
         eprintln!("{}", diagnostic_line(diagnostic));
     }

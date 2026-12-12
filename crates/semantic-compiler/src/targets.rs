@@ -13,6 +13,9 @@ use jsonschema::{error::ValidationErrorKind, Validator};
 use serde::Serialize;
 use std::{collections::HashSet, fmt, str::FromStr, sync::OnceLock};
 
+mod python;
+pub use python::Producer;
+
 const COMPILER: &str = "ix://agent-ix/filament-core-data/compiler";
 
 /// One of the published generation targets.
@@ -57,13 +60,26 @@ impl Target {
 
     /// Whether this native compiler has a renderer for the selected target.
     pub const fn is_implemented(self) -> bool {
-        matches!(self, Self::JsonSchema | Self::SysmlTextual)
+        matches!(
+            self,
+            Self::JsonSchema | Self::SysmlTextual | Self::PythonPydantic | Self::PythonDataclass
+        )
+    }
+
+    /// The qualified external producer profile, for either Python target.
+    pub const fn python_profile(self) -> Option<&'static str> {
+        match self {
+            Self::PythonPydantic => Some("pydantic_v2_basemodel"),
+            Self::PythonDataclass => Some("pydantic_v2_dataclass"),
+            _ => None,
+        }
     }
 
     fn backend(self) -> String {
         match self {
             Self::JsonSchema => json_schema::IDENTITY.to_owned(),
             Self::SysmlTextual => sysml::IDENTITY.to_owned(),
+            Self::PythonPydantic | Self::PythonDataclass => python::IDENTITY.to_owned(),
             _ => format!(
                 "ix://agent-ix/filament-core-data/backend/{}",
                 self.registration().0
@@ -233,7 +249,19 @@ impl Generation {
 pub fn generate_target(
     target: Target,
     request: &Json,
+    format: impl FnMut(&str, &str) -> String,
+) -> Result<Generation, String> {
+    generate_with_producer(target, request, format, None)
+}
+
+/// Generates after validating the request, using an explicit producer for Python.
+///
+/// The producer is invoked only after the native schema projection succeeds.
+pub fn generate_with_producer(
+    target: Target,
+    request: &Json,
     mut format: impl FnMut(&str, &str) -> String,
+    producer: Option<&mut Producer<'_>>,
 ) -> Result<Generation, String> {
     let instance =
         serde_json::from_str(&to_document_string(request)).map_err(|error| error.to_string())?;
@@ -318,6 +346,16 @@ pub fn generate_target(
     }
 
     let mut findings = admitted.diagnostics().to_vec();
+    if let Some(profile) = target.python_profile() {
+        return python::render(
+            target,
+            profile,
+            admitted.document(),
+            findings,
+            producer,
+            format,
+        );
+    }
     if target == Target::JsonSchema {
         let projected = json_schema::project(admitted.document());
         findings.extend(projected.diagnostics);

@@ -140,9 +140,11 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
         semantic_identities: vec![format!("ix://{package}")],
         text: pretty(&manifest.into_json()),
     });
-    diagnostics = view::advisories(ir);
+    diagnostics = advisories(ir, "JSON Schema");
     JsonSchemaProjection { files, diagnostics }
 }
+
+pub(crate) use view::advisories;
 
 fn required_extension(ir: &Json) -> Option<&Json> {
     let mut nodes = Vec::from([ir]);

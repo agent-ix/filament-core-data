@@ -1,6 +1,6 @@
 use agent_ix_semantic_compiler::{
     sysml,
-    targets::{generate_target, State, Target},
+    targets::{generate_target, generate_with_producer, State, Target},
 };
 use agent_ix_semantic_ir::json::{parse, to_document_string, Json};
 use agent_ix_semantic_schema::{COMMON, OUTPUT_MANIFEST};
@@ -147,10 +147,62 @@ fn native_registry_matches_published_target_vocabulary() {
         assert!(owner.starts_with("agent-ix/filament-core-data#"));
         assert_eq!(
             target.is_implemented(),
-            matches!(target, Target::JsonSchema | Target::SysmlTextual)
+            matches!(
+                target,
+                Target::JsonSchema
+                    | Target::SysmlTextual
+                    | Target::PythonPydantic
+                    | Target::PythonDataclass
+            )
         );
     }
     assert!("spec-bundle".parse::<Target>().is_err());
+}
+
+#[trace("FR-136-AC-2", "FR-136-AC-3", "FR-136-AC-4", "FR-136-AC-6", "FR-063-AC-23")]
+#[test]
+fn python_targets_receive_the_native_schema_bundle_through_one_effect() {
+    let request = parse_request(&request());
+    for (target, profile) in [
+        (Target::PythonPydantic, "pydantic_v2_basemodel"),
+        (Target::PythonDataclass, "pydantic_v2_dataclass"),
+    ] {
+        let mut calls = 0;
+        let mut produce = |input: &Json| {
+            calls += 1;
+            assert_eq!(input.get("profileId").and_then(Json::as_str), Some(profile));
+            assert!(input
+                .get("documents")
+                .unwrap()
+                .get("ConfigRevision.json")
+                .is_some());
+            assert!(input.get("documents").unwrap().get("index.json").is_none());
+            assert!(input.get("index").is_some());
+            Ok(std::collections::BTreeMap::from([(
+                "model/__init__.py".to_owned(),
+                String::new(),
+            )]))
+        };
+        let generation = generate_with_producer(
+            target,
+            &request,
+            |text, _| text.to_owned(),
+            Some(&mut produce),
+        )
+        .unwrap();
+        assert_eq!(generation.state, State::Success);
+        assert_eq!(generation.files[0].media_type, "text/x-python");
+        assert_eq!(
+            generation.files[0].semantic_identities,
+            ["ix://agent-ix/config-service"]
+        );
+        assert_eq!(calls, 1);
+        let manifest = generation.manifest_json().unwrap();
+        assert!(manifest_validator().is_valid(&serde_json::from_str(&manifest).unwrap()));
+        let unavailable = generate_target(target, &request, |text, _| text.to_owned()).unwrap();
+        assert_eq!(unavailable.state, State::Unavailable);
+        assert!(unavailable.files.is_empty());
+    }
 }
 
 #[trace(

@@ -649,7 +649,7 @@ fn annotated(schema: &mut Object, node: &Json) {
     copy_nonempty(schema, node, "constraints", "x-agent-ix-constraints");
 }
 
-pub(super) fn advisories(ir: &Json) -> Vec<Located> {
+pub(crate) fn advisories(ir: &Json, backend: &str) -> Vec<Located> {
     let mut pointers = BTreeMap::new();
     for (index, ty) in list(ir, "types").iter().enumerate() {
         let at = format!("/ir/types/{index}");
@@ -700,7 +700,7 @@ pub(super) fn advisories(ir: &Json) -> Vec<Located> {
         .enumerate().filter_map(|(offset, member)| {
             let pointer = pointers.remove(member)?;
             let issue = 159 + offset;
-            let message = format!("{pointer}: the JSON Schema backend carries {member} as data and enforces none (declared loss, agent-ix/filament-core-data#{issue})");
+            let message = format!("{pointer}: the {backend} backend carries {member} as data and enforces none (declared loss, agent-ix/filament-core-data#{issue})");
             Some(Located { pointer, code: "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED", message, owner: COMPILER.to_owned(), blocking: false, severity: Severity::Info, locus: None })
         }).collect()
 }
