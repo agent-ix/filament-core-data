@@ -114,7 +114,7 @@
 			"artifacts": [
 				"docs/semantic-data-system/contracts-v1.md",
 				"crates/semantic-ir/src/diag.rs",
-				"src/compiler/backends/typescript-v1/admit.mjs",
+				"crates/semantic-compiler/src/typescript/reader.rs",
 				"conformance/oracle/oracle.mjs"
 			],
 			"finding": "The published rule uses a valid addressed origin, then the nearest valid ancestor origin, and finally a valid enclosing clause span. The Rust reader checks only origins. The TypeScript backend reader and oracle can choose a clause span before an ancestor origin. The Python-backend adapter can attach a locus whose path the published schema refuses, including paths with drive prefixes or line terminators.",

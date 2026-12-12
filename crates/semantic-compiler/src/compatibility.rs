@@ -16,7 +16,7 @@ use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-const FAMILY_MAP: &str = include_str!("../../../src/compiler/compat/family-map.json");
+const FAMILY_MAP: &str = include_str!("../data/compatibility-family-map.json");
 const UNKNOWN_SOURCE: &str = "ix://agent-ix/unknown/source";
 
 /// Compatibility dispositions in ascending order of restrictiveness.

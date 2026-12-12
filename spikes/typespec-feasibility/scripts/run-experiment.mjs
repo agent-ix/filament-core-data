@@ -17,7 +17,6 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { Field, Schema, Utf8 } from "apache-arrow";
 import protobuf from "protobufjs";
-import { normalizeJsonSchemaForPython } from "../../../src/compiler/backends/python-schema.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const spike = resolve(scriptDirectory, "..");
@@ -243,6 +242,7 @@ function generate(output, python) {
 		"semantic-ir.json",
 		"typescript/index.ts",
 		"rust/src/lib.rs",
+		"python/input.schema.json",
 	]) {
 		const path = `generated/custom/${artifact}`;
 		const destination = resolve(output, path);
@@ -259,7 +259,6 @@ function generate(output, python) {
 		output,
 		"generated/custom/python/models_dataclass.py",
 	);
-	writeJson(pythonSchema, normalizeJsonSchemaForPython(json(schemaPath)));
 	const pythonGeneratorArguments = [
 		"-m",
 		"datamodel_code_generator",

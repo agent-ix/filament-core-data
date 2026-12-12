@@ -6,10 +6,8 @@ use serde::Deserialize;
 use super::literals::{const_item, rust_string, Literal};
 use super::patterns::{lower, Instruction, Pattern};
 
-const PRELUDE: &str =
-    include_str!("../../../../src/compiler/backends/rust-serde/support-template.rs");
-const PATTERNS: &str =
-    include_str!("../../../../src/compiler/backends/rust-serde/published-patterns.json");
+const PRELUDE: &str = include_str!("../../data/rust-serde/support-template.rs");
+const PATTERNS: &str = include_str!("../../data/rust-serde/published-patterns.json");
 
 #[derive(Deserialize)]
 struct PublishedPatterns {

@@ -7,7 +7,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-const TABLE: &str = include_str!("../../../../src/compiler/backends/rust-serde/mapping-table.json");
+const TABLE: &str = include_str!("../../data/rust-serde/mapping-table.json");
 const SAFE_INTEGER: i128 = agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER as i128;
 
 #[derive(Deserialize)]

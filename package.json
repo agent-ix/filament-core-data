@@ -8,7 +8,7 @@
 	"type": "module",
 	"packageManager": "pnpm@10.33.4",
 	"scripts": {
-		"build": "tsc -p tsconfig.build.json",
+		"build": "cargo build --locked -j 4 -p agent-ix-semantic-compiler",
 		"test": "vitest run",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint": "node scripts/run-lint.mjs",

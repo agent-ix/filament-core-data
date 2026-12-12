@@ -60,7 +60,7 @@
 				"--",
 				"conformance-typescript"
 			],
-			"rationale": "The Rust TypeScript target answers materialized cases with its own admission rules, normalization, and compatibility classifier. Its results use RFC 6901 pointers. The frozen JavaScript adapter remains available as a comparison command through a registry override."
+			"rationale": "The Rust TypeScript target answers materialized cases with its own admission rules, normalization, and compatibility classifier. Its results use RFC 6901 pointers."
 		},
 		{
 			"id": "python-backend",

@@ -1,4 +1,4 @@
-import "./lib.mjs";
+import "./checker-binding.mjs";
 
 /**
  * The Agent IX semantic decorator vocabulary (FR-053).

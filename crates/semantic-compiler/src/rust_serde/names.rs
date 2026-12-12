@@ -8,8 +8,7 @@ use ix_trace_rs::implements;
 use serde::Deserialize;
 use unicode_ident::{is_xid_continue, is_xid_start};
 
-const WORDS: &str =
-    include_str!("../../../../src/compiler/backends/rust-serde/reserved-words.json");
+const WORDS: &str = include_str!("../../data/rust-serde/reserved-words.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

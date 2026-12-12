@@ -2,10 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
-import { sysmlBackend } from "../src/compiler/backends/sysml-v2/index.mjs";
-import { createHost } from "../src/compiler/host.mjs";
-import { schemaValidators } from "../src/compiler/schema-validate.mjs";
+import { execFileSync, spawnSync } from "node:child_process";
 
 const root = resolve(import.meta.dirname, "..");
 const seed = JSON.parse(
@@ -68,7 +65,19 @@ const kernel = {
 const domainPath =
 	"fixtures/semantic/v1/positive/sysml-config-domain-bundle.json";
 const domain = JSON.parse(readFileSync(resolve(root, domainPath), "utf8"));
-const validators = schemaValidators(createHost({ readRoots: [root] }), root);
+const compiler = process.env.SEMANTIC_COMPILER_BIN;
+const cargo = [
+	"run",
+	"--quiet",
+	"--locked",
+	"-j",
+	"4",
+	"-p",
+	"agent-ix-semantic-compiler",
+	"--bin",
+	"semantic-compiler",
+	"--",
+];
 const scratch = mkdtempSync(join(tmpdir(), "sysml-pilot-check-"));
 try {
 	const paths = [];
@@ -76,23 +85,31 @@ try {
 		["kernel", kernel],
 		["config-domain", domain],
 	]) {
-		const errors = validators.errors("semantic-ir.schema.json", ir);
-		if (errors.length > 0) {
+		const input = join(scratch, `${name}.json`);
+		const output = join(scratch, name);
+		writeFileSync(input, JSON.stringify(ir));
+		const manifest = JSON.parse(
+			execFileSync(
+				compiler ?? "cargo",
+				[
+					...(compiler ? [] : cargo),
+					"generate",
+					"--ir",
+					input,
+					"--out-root",
+					output,
+					"--target",
+					"sysml-v2-textual",
+				],
+				{ cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+			),
+		);
+		if (manifest.state !== "success" || manifest.files.length === 0) {
 			throw new Error(
-				`${name} is not an accepted semantic IR document: ${JSON.stringify(errors)}`,
+				`${name} projection refused: ${JSON.stringify(manifest.diagnostics)}`,
 			);
 		}
-		const result = sysmlBackend.generate({ ir });
-		if (result.state !== "success" || result.files.length === 0) {
-			throw new Error(
-				`${name} projection refused: ${JSON.stringify(result.diagnostics)}`,
-			);
-		}
-		for (const [index, file] of result.files.entries()) {
-			const path = join(scratch, `${name}-${index}.sysml`);
-			writeFileSync(path, file.text);
-			paths.push(path);
-		}
+		paths.push(...manifest.files.map((file) => join(output, file.path)));
 	}
 	const python = process.env.SYSML_PILOT_PYTHON ?? "poetry";
 	const args = process.env.SYSML_PILOT_PYTHON

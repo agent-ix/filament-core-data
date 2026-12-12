@@ -15,6 +15,6 @@
 		"allowJs": true,
 		"checkJs": false
 	},
-	"include": ["src", "test", "scripts"],
+	"include": ["test", "scripts"],
 	"exclude": ["test/fixtures/backends/typescript"]
 }

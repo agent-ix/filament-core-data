@@ -18,20 +18,27 @@ import { fileURLToPath } from "node:url";
 const VERSION = 1;
 const MAX_REQUEST = 64 * 1024;
 const decoratorSource = fileURLToPath(
-	new URL("../../../src/compiler/frontend/typespec/lib/main.tsp", import.meta.url),
+	new URL("./lib/main.tsp", import.meta.url),
 );
-const decoratorModule = resolve(dirname(decoratorSource), "lib.mjs");
+const decoratorModule = resolve(
+	dirname(decoratorSource),
+	"checker-binding.mjs",
+);
 
-// Only TypeSpec's declaration signatures participate in checking. The legacy
-// implementations are never loaded; Rust reads the checked applications.
+// TypeSpec checks the declaration signatures and Rust reads the checked applications.
 function transportDecorators(text) {
 	const declaration = parse(text);
 	const names = declaration.statements
-		.filter((statement) => statement.kind === SyntaxKind.DecoratorDeclarationStatement)
+		.filter(
+			(statement) =>
+				statement.kind === SyntaxKind.DecoratorDeclarationStatement,
+		)
 		.map((statement) => statement.id.sv);
 	return {
 		$decorators: {
-			"AgentIx.Semantic.Decorators": Object.fromEntries(names.map((name) => [name, () => {}])),
+			"AgentIx.Semantic.Decorators": Object.fromEntries(
+				names.map((name) => [name, () => {}]),
+			),
 		},
 	};
 }
@@ -46,7 +53,9 @@ function validateRequest(request) {
 		MANIFEST.version !== "1.15.0" ||
 		!Array.isArray(request.roots) ||
 		request.roots.length === 0 ||
-		request.roots.some((root) => typeof root !== "string" || !isAbsolute(root)) ||
+		request.roots.some(
+			(root) => typeof root !== "string" || !isAbsolute(root),
+		) ||
 		typeof request.entrypoint !== "string" ||
 		!isAbsolute(request.entrypoint) ||
 		!boundedInteger(request.maxInputBytes, 128 * 1024 * 1024) ||
@@ -78,12 +87,17 @@ function byteBudget(limit) {
 
 function within(root, path) {
 	const fromRoot = relative(root, path);
-	return fromRoot !== ".." && !fromRoot.startsWith(`..${sep}`) && !isAbsolute(fromRoot);
+	return (
+		fromRoot !== ".." &&
+		!fromRoot.startsWith(`..${sep}`) &&
+		!isAbsolute(fromRoot)
+	);
 }
 
 function sourceSpan(target, roots, locateId = false) {
 	const location = getSourceLocation(target, { locateId });
-	if (!location?.file || location.pos < 0 || location.end < location.pos) return undefined;
+	if (!location?.file || location.pos < 0 || location.end < location.pos)
+		return undefined;
 	const root = roots.findIndex((root) => within(root, location.file.path));
 	if (root < 0) return undefined;
 	const file = relative(roots[root], location.file.path).split(sep).join("/");
@@ -104,7 +118,14 @@ function deny(code) {
 	throw new Error(code);
 }
 
-function checkingHost(request, roots, tool, decoratorFile, binding, implementations) {
+function checkingHost(
+	request,
+	roots,
+	tool,
+	decoratorFile,
+	binding,
+	implementations,
+) {
 	const readRoots = [...roots, tool, dirname(decoratorFile)];
 	const claimBytes = byteBudget(request.maxInputBytes);
 	function allowed(path, candidates) {
@@ -133,14 +154,17 @@ function checkingHost(request, roots, tool, decoratorFile, binding, implementati
 			// TypeSpec also probes ancestor package directories during import
 			// resolution; do not open them or expose their metadata.
 			if (!allowed(resolve(path), readRoots)) {
-				throw Object.assign(new Error("declared root has no such path"), { code: "ENOENT" });
+				throw Object.assign(new Error("declared root has no such path"), {
+					code: "ENOENT",
+				});
 			}
 			return NodeHost.stat(await canonical(path));
 		},
 		realpath: canonical,
 		async getJsImport(path) {
 			const requested = resolve(path);
-			if (requested !== binding && !within(tool, requested)) deny("UNTRUSTED_MODULE");
+			if (requested !== binding && !within(tool, requested))
+				deny("UNTRUSTED_MODULE");
 			const real = await canonical(requested);
 			if (real === binding) return implementations;
 			if (!within(tool, real)) deny("UNTRUSTED_MODULE");
@@ -167,8 +191,12 @@ function compare(left, right) {
 }
 
 function spanOrder(left, right) {
-	return left.root - right.root || compare(left.path, right.path) ||
-		left.startLine - right.startLine || left.startColumn - right.startColumn;
+	return (
+		left.root - right.root ||
+		compare(left.path, right.path) ||
+		left.startLine - right.startLine ||
+		left.startColumn - right.startColumn
+	);
 }
 
 function graph(program, roots, limits) {
@@ -177,8 +205,19 @@ function graph(program, roots, limits) {
 		const span = sourceSpan(node, roots, true);
 		if (span !== undefined) declarations.push({ node, span });
 	};
-	navigateProgram(program, { model: add, scalar: add, enum: add, union: add, interface: add, operation: add });
-	declarations.sort((left, right) => spanOrder(left.span, right.span) || compare(left.node.kind, right.node.kind));
+	navigateProgram(program, {
+		model: add,
+		scalar: add,
+		enum: add,
+		union: add,
+		interface: add,
+		operation: add,
+	});
+	declarations.sort(
+		(left, right) =>
+			spanOrder(left.span, right.span) ||
+			compare(left.node.kind, right.node.kind),
+	);
 	const ids = new Map();
 	const pending = [];
 	function id(type) {
@@ -208,17 +247,32 @@ function graph(program, roots, limits) {
 			case "ArrayValue":
 				return { kind: entity.valueKind, items: entity.values.map(value) };
 			case "ObjectValue":
-				return { kind: entity.valueKind, fields: Array.from(entity.properties, ([name, member]) => [name, value(member.value)]) };
+				return {
+					kind: entity.valueKind,
+					fields: Array.from(entity.properties, ([name, member]) => [
+						name,
+						value(member.value),
+					]),
+				};
 			case "ScalarValue":
-				return { kind: entity.valueKind, type: id(entity.scalar), items: entity.value.args.map(value) };
+				return {
+					kind: entity.valueKind,
+					type: id(entity.scalar),
+					items: entity.value.args.map(value),
+				};
 			default:
-				return { kind: "Unsupported", checkerKind: entity.valueKind ?? entity.entityKind ?? "unknown" };
+				return {
+					kind: "Unsupported",
+					checkerKind: entity.valueKind ?? entity.entityKind ?? "unknown",
+				};
 		}
 	}
 	function decorators(type) {
 		return (type.decorators ?? []).map((application) => ({
 			name: application.definition?.name,
-			namespace: application.definition?.namespace && getNamespaceFullName(application.definition.namespace),
+			namespace:
+				application.definition?.namespace &&
+				getNamespaceFullName(application.definition.namespace),
 			span: sourceSpan(application.node, roots),
 			arguments: application.args.map((argument) => ({
 				value: value(argument.value),
@@ -233,10 +287,18 @@ function graph(program, roots, limits) {
 					members: members(type.properties),
 					base: id(type.baseModel),
 					source: id(type.sourceModel),
-					indexer: type.indexer && { key: id(type.indexer.key), value: id(type.indexer.value) },
+					indexer: type.indexer && {
+						key: id(type.indexer.key),
+						value: id(type.indexer.value),
+					},
 				};
 			case "ModelProperty":
-				return { type: id(type.type), source: id(type.sourceProperty), optional: type.optional, default: value(type.defaultValue) };
+				return {
+					type: id(type.type),
+					source: id(type.sourceProperty),
+					optional: type.optional,
+					default: value(type.defaultValue),
+				};
 			case "Scalar":
 				return { base: id(type.baseScalar) };
 			case "Enum":
@@ -250,7 +312,11 @@ function graph(program, roots, limits) {
 			case "Interface":
 				return { members: members(type.operations) };
 			case "Operation":
-				return { members: members(type.parameters.properties), type: id(type.returnType), source: id(type.sourceOperation) };
+				return {
+					members: members(type.parameters.properties),
+					type: id(type.returnType),
+					source: id(type.sourceOperation),
+				};
 			case "Tuple":
 				return { members: type.values.map(id) };
 			default:
@@ -292,15 +358,31 @@ function checkerDiagnostic(entry, roots) {
 
 async function check(request) {
 	validateRequest(request);
-	const roots = await Promise.all(request.roots.map((path) => NodeHost.realpath(path)));
+	const roots = await Promise.all(
+		request.roots.map((path) => NodeHost.realpath(path)),
+	);
 	const tool = await NodeHost.realpath(NodeHost.getExecutionRoot());
 	const decoratorFile = await NodeHost.realpath(decoratorSource);
 	const binding = await NodeHost.realpath(decoratorModule);
-	const implementations = transportDecorators(await readFile(decoratorFile, "utf8"));
+	const implementations = transportDecorators(
+		await readFile(decoratorFile, "utf8"),
+	);
 	if (!within(roots[0], request.entrypoint)) deny("PATH_ESCAPE");
-	const host = checkingHost(request, roots, tool, decoratorFile, binding, implementations);
-	const program = await compile(host, request.entrypoint, { noEmit: true, additionalImports: [decoratorFile] });
-	const diagnostics = program.diagnostics.map((entry) => checkerDiagnostic(entry, roots));
+	const host = checkingHost(
+		request,
+		roots,
+		tool,
+		decoratorFile,
+		binding,
+		implementations,
+	);
+	const program = await compile(host, request.entrypoint, {
+		noEmit: true,
+		additionalImports: [decoratorFile],
+	});
+	const diagnostics = program.diagnostics.map((entry) =>
+		checkerDiagnostic(entry, roots),
+	);
 	if (diagnostics.some((entry) => entry.severity === "error")) {
 		return { version: VERSION, diagnostics, roots: [], nodes: [] };
 	}
@@ -308,9 +390,14 @@ async function check(request) {
 }
 
 try {
-	const request = JSON.parse((await readBounded(process.stdin, byteBudget(MAX_REQUEST))).toString("utf8"));
+	const request = JSON.parse(
+		(await readBounded(process.stdin, byteBudget(MAX_REQUEST))).toString(
+			"utf8",
+		),
+	);
 	const output = JSON.stringify(await check(request));
-	if (Buffer.byteLength(output) > request.maxOutputBytes) deny("LIMIT_MAX_OUTPUT_BYTES");
+	if (Buffer.byteLength(output) > request.maxOutputBytes)
+		deny("LIMIT_MAX_OUTPUT_BYTES");
 	process.stdout.write(output);
 } catch (error) {
 	process.stderr.write(`${String(error?.message ?? error).slice(0, 4096)}\n`);

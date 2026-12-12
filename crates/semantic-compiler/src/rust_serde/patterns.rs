@@ -7,8 +7,7 @@ use std::sync::OnceLock;
 use ix_trace_rs::implements;
 use serde::Deserialize;
 
-const PROVED: &str =
-    include_str!("../../../../src/compiler/backends/rust-serde/proved-validators.json");
+const PROVED: &str = include_str!("../../data/rust-serde/proved-validators.json");
 const MAX_INSTRUCTIONS: usize = 200_000;
 const DIGIT: &[(u16, u16)] = &[(0x30, 0x39)];
 const WORD: &[(u16, u16)] = &[(0x30, 0x39), (0x41, 0x5a), (0x5f, 0x5f), (0x61, 0x7a)];
