@@ -742,7 +742,7 @@ computed by `quire matrix` from those trace tags.
 | TC-680 | An unregistered lookahead pattern raises UNSUPPORTED_PATTERN and writes no file | Unit | P0 | FR-057-AC-4, FR-057-CON-2 |
 | TC-681 | The generated matcher agrees with an ECMA-262 engine over the declared pattern set | Property | P0 | FR-057-AC-5 |
 | TC-682 | SourceLocusPath decides exactly the language the published locus pattern denotes | Property | P0 | FR-057-AC-6 |
-| TC-683 | The published and intended locus-path predicates differ, and the divergence is recorded | Unit | P0 | FR-057-AC-7, FR-057-CON-5 |
+| TC-683 | The published path fields and Rust and Node reject every line terminator, and valid generated Rust paths are traversal-free | Unit | P0 | FR-057-AC-7, FR-057-CON-5 |
 | TC-684 | The matcher stays inside its step bound over a catastrophic-backtracking catalogue | Fuzz | P0 | FR-057-AC-8, FR-057-CON-4 |
 | TC-685 | ValidationError names the constraint, keyword, path and operand and bounds echoed input | Unit | P1 | FR-057-AC-9 |
 | TC-686 | An unregistered format name is refused | Unit | P1 | FR-057-AC-10 |
@@ -2053,8 +2053,8 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | EC-071 | A collection is optional with an unbounded upper and a lower of zero | FR-054 | TC-647 | An empty collection and an absent collection become indistinguishable |
 | EC-072 | Two record fields differ only in a separator, so both render one snake_case identifier | FR-055 | TC-662 | A counter suffix is appended and the generated name then depends on document order |
 | EC-073 | A field is named for a Rust keyword that has no raw-identifier form | FR-055 | TC-659 | The emitter renames the field and the wire name silently changes |
-| EC-074 | A published pattern uses ECMAScript lookaheads whose `.` cannot cross a line terminator | FR-057 | TC-682, TC-683 | The validator enforces the intended language rather than the published one, and the two diverge unnoticed |
-| EC-075 | A locus path embeds a line terminator before a parent-directory segment | FR-057 | TC-683 | A traversal guard that the published pattern does not actually apply is assumed to be applied |
+| EC-074 | A published path contains an ECMAScript line terminator | FR-057 | TC-682, TC-683 | Admission and diagnostic projection must reject the path |
+| EC-075 | A locus path embeds a line terminator before a parent-directory segment | FR-057 | TC-683 | The traversal guard can be bypassed if the preceding terminator is accepted |
 | EC-076 | A pattern in the supported subset nests quantifiers so a backtracking matcher blows up | FR-057 | TC-684 | Generation or validation hangs on an untrusted document |
 | EC-077 | A type declares unknownPolicy preserve and the retained member's name collides with a known field's wire name | FR-054 | TC-650 | An unknown member overwrites a known field or silently disappears |
 | EC-078 | A required extension names a capability the crate does not admit | FR-061 | TC-722 | An unsupported capability is accepted and the consumer proceeds on a contract it cannot honour |
