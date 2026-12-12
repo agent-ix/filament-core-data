@@ -26,7 +26,7 @@
 [package]
 name = "agent-ix-semantic-schema"
 version = "0.3.1"
-description = "Compile-time access to filament-core-data's published JSON Schema v1 contract and semantic-core's generated JSON Schema for Rust consumers (e.g. quire-rs)."
+description = "Compile-time access to the semantic v1 contracts, semantic-core grammar and Quire record schemas and profiles."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -35,6 +35,11 @@ publish = false
 [[bin]]
 name = "semantic-core-release"
 path = "src/bin/semantic-core-release.rs"
+required-features = ["release-tools"]
+
+[[bin]]
+name = "quire-record-release"
+path = "src/bin/quire-record-release.rs"
 required-features = ["release-tools"]
 
 [features]

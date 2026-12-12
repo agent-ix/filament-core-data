@@ -1,5 +1,4 @@
-//! Compile-time embedded copies of `schema/semantic/v1/*.schema.json` and
-//! `packages/semantic-core/generated/json-schema/*.json`.
+//! Embedded semantic contracts, semantic-core grammar and Quire records (FR-150).
 //!
 //! Every constant below is `include_str!`-ed directly from this repository's
 //! own tree — the single canonical location for each family. There is no
@@ -12,6 +11,14 @@
 //! (`@agent-ix/semantic-core`) but had no cargo route at all.
 
 #![forbid(unsafe_code)]
+
+/// Open Quire record schema. Enable format assertions for UUIDs and dates.
+pub const CORE_RECORD: &str =
+    include_str!("../../../packages/quire-record/generated/json-schema/CoreRecord.json");
+
+/// Enterprise-owned classification profile. Match owner, ID and version together.
+pub const ENTERPRISE_PROFILE: &str =
+    include_str!("../../../packages/quire-record/profiles/enterprise.json");
 
 /// `common.schema.json`: SemVer, digests, identities, origins, extensions,
 /// diagnostics, and result states shared by every other document here.

@@ -25,6 +25,25 @@
 		"description": {
 			"type": "string"
 		},
+		"core_record": {
+			"description": "Exact Quire record and domain profile pins. The loader resolves the tuple offline.",
+			"type": "object",
+			"required": ["version", "profile"],
+			"additionalProperties": false,
+			"properties": {
+				"version": { "$ref": "#/$defs/RecordVersion" },
+				"profile": {
+					"type": "object",
+					"required": ["owner", "id", "version"],
+					"additionalProperties": false,
+					"properties": {
+						"owner": { "type": "string", "pattern": "\\S" },
+						"id": { "type": "string", "pattern": "\\S" },
+						"version": { "$ref": "#/$defs/RecordVersion" }
+					}
+				}
+			}
+		},
 		"nav": {
 			"type": "object",
 			"description": "Optional navigation metadata (FR-039). Drives the global menu's object-category entry for this module.",
@@ -307,6 +326,10 @@
 		}
 	},
 	"$defs": {
+		"RecordVersion": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+		},
 		"PlainLanguageProfile": {
 			"type": "object",
 			"description": "One plain_language_profiles body (quire-rs PlainLanguageProfile, deny_unknown_fields). The profile id is the map key.",
