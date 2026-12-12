@@ -214,7 +214,7 @@ fn constructor<'a>(
     if !constraints.is_empty() {
         lines.push("        {".to_owned());
         for (index, constraint) in constraints.iter().enumerate() {
-            lines.extend(checks::render(subject, constraint, index));
+            lines.extend(checks::render(subject, constraint, index, 12));
         }
         lines.push("        }".to_owned());
     }

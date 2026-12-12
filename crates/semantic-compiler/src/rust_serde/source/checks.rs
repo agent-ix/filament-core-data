@@ -7,6 +7,7 @@ use crate::rust_serde::patterns::Pattern;
 use crate::rust_serde::support::instruction_literal;
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::number::ecma_number_to_string;
+use ix_trace_rs::implements;
 
 /// The authored diagnostic identity and lowered operand.
 pub struct Constraint<'a> {
@@ -202,7 +203,30 @@ fn condition(
     lines
 }
 
-pub fn render(subject: &Subject<'_>, check: &Constraint<'_>, index: usize) -> Vec<String> {
+#[implements("FR-060-AC-3")]
+fn matcher_condition(program: &str, expression: &str, indentation: usize) -> Vec<String> {
+    let call = format!("if crate::support::matches_pattern({program}, {expression})");
+    if indentation + width(&call) <= 100 {
+        vec![
+            format!("            {call}"),
+            "                != crate::support::MatchOutcome::Matched".to_owned(),
+        ]
+    } else {
+        vec![
+            "            if crate::support::matches_pattern(".to_owned(),
+            format!("                {program},"),
+            format!("                {expression},"),
+            "            ) != crate::support::MatchOutcome::Matched".to_owned(),
+        ]
+    }
+}
+
+pub fn render(
+    subject: &Subject<'_>,
+    check: &Constraint<'_>,
+    index: usize,
+    indentation: usize,
+) -> Vec<String> {
     let expression = subject.value;
     let mut value = expression
         .strip_prefix('&')
@@ -338,14 +362,11 @@ pub fn render(subject: &Subject<'_>, check: &Constraint<'_>, index: usize) -> Ve
         }
         Check::Pattern(regex, pattern) => {
             let mut lines = match pattern {
-                Pattern::Program(_) => vec![
-                    format!(
-                        "            if crate::support::matches_pattern({}_PATTERN_{index}, {})",
-                        subject.constant,
-                        string()
-                    ),
-                    "                != crate::support::MatchOutcome::Matched".to_owned(),
-                ],
+                Pattern::Program(_) => matcher_condition(
+                    &format!("{}_PATTERN_{index}", subject.constant),
+                    &string(),
+                    indentation,
+                ),
                 Pattern::Proved(validator) => vec![
                     format!(
                         "            if crate::support::{validator}::try_new({value}.to_string())"
@@ -421,6 +442,47 @@ pub fn render(subject: &Subject<'_>, check: &Constraint<'_>, index: usize) -> Ve
                 .map(str::to_owned),
             );
             lines
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::matcher_condition;
+    use ix_trace_rs::trace;
+
+    #[trace("FR-060-AC-3")]
+    #[test]
+    fn matcher_call_wraps_at_the_rendered_fields_indentation() {
+        let cases = [
+            (
+                "CLAUSE_REF_LANGUAGE_PATTERN_0",
+                "(language).get().as_str()",
+                8,
+                2,
+            ),
+            (
+                "CLAUSE_REF_CLAUSE_ID_PATTERN_0",
+                "(clause_id).get().as_str()",
+                8,
+                4,
+            ),
+            (
+                "CLAUSE_REF_LANGUAGE_PATTERN_0",
+                "(language).get().as_str()",
+                12,
+                4,
+            ),
+        ];
+        for (program, expression, indentation, expected) in cases {
+            let lines = matcher_condition(program, expression, indentation);
+            assert_eq!(lines.len(), expected);
+            if expected == 4 {
+                assert_eq!(
+                    lines[3],
+                    "            ) != crate::support::MatchOutcome::Matched"
+                );
+            }
         }
     }
 }

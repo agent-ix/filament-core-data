@@ -188,7 +188,7 @@ fn element_checks(
             }
         }
         output.extend(
-            checks::render(&subject, constraint, index)
+            checks::render(&subject, constraint, index, indentation.len())
                 .into_iter()
                 .map(|line| match indentation.len() {
                     8 => line.strip_prefix("    ").unwrap_or(&line).to_owned(),

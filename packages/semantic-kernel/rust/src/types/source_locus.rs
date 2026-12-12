@@ -290,8 +290,10 @@ impl SourceLocus {
         end_line: Option<crate::SourceLocusEndLine>,
         end_column: Option<crate::SourceLocusEndColumn>,
     ) -> Result<Self, crate::support::ValidationError> {
-        if crate::support::matches_pattern(SOURCE_LOCUS_SOURCE_IDENTITY_PATTERN_0, (source_identity).get().as_str())
-            != crate::support::MatchOutcome::Matched
+        if crate::support::matches_pattern(
+            SOURCE_LOCUS_SOURCE_IDENTITY_PATTERN_0,
+            (source_identity).get().as_str(),
+        ) != crate::support::MatchOutcome::Matched
         {
             return Err(crate::support::ValidationError::with_input(
                 "ix://agent-ix/semantic-core/SemanticId/constraint/pattern",
