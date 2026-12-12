@@ -1,5 +1,6 @@
 //! Lower the binding cells of a native value type through Quire's locators.
 
+use agent_ix_semantic_ir::rules::is_canonical_integer;
 use agent_ix_semantic_ir::vocabulary::{Shape, VALUE_TYPE_MEANING};
 use ix_trace_rs::implements;
 use quire_rs::extract::locator::{eval_locator, eval_locator_located, Locator, LocatorPrimitive};
@@ -80,7 +81,7 @@ pub(crate) fn lower_native_binding(
                 .and_then(|bounds| bounds.strip_suffix(']'))
                 .and_then(|bounds| bounds.split_once(','));
             let Some((lower, upper)) =
-                bounds.filter(|(lo, hi)| canonical_integer(lo) && canonical_integer(hi))
+                bounds.filter(|(lo, hi)| is_canonical_integer(lo) && is_canonical_integer(hi))
             else {
                 return Err(blocked(
                     "its Int binding must give canonical bounds [lo,hi]",
@@ -202,13 +203,4 @@ fn binding_cell(doc: &QuireDocument, locator: &Locator) -> Option<(String, usize
         return None;
     };
     Some((value, found.line?))
-}
-
-#[implements("FR-143-AC-13")]
-fn canonical_integer(value: &str) -> bool {
-    if value == "0" {
-        return true;
-    }
-    let digits = value.strip_prefix('-').unwrap_or(value);
-    matches!(digits.as_bytes(), [b'1'..=b'9', rest @ ..] if rest.iter().all(u8::is_ascii_digit))
 }

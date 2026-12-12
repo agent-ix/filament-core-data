@@ -124,6 +124,9 @@ fn tc_1911_refuses_bindings_it_cannot_preserve() {
         "| Int | [0,9] |\n\n## Binding\n\n| Native Type | Constraint |\n| --- | --- |\n| Int | [0,8] |",
         "| Int | [0,9] |\n\n## 2. bInDiNg\n\n| Native Type | Constraint |\n| --- | --- |\n| Int | [0,8] |",
         "| Int | [0,09] |",
+        "| Int | [0,+9] |",
+        "| Int | [-0,9] |",
+        "| Int | [0, 9] |",
         "| Integer | [0,9] |",
         "| Text | [1,64;nfc] |",
     ] {
