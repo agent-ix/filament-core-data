@@ -35,7 +35,7 @@ it("refuses a zero-exit checker with no package acceptance", () => {
 	);
 	expect(run.status).toBe(1);
 	expect(run.stderr).toContain(
-		"the pilot did not report acceptance for every emitted package",
+		"the pilot did not report acceptance for emitted package",
 	);
 	expect(run.stdout).not.toContain("pilot accepted all");
 }, 120_000);

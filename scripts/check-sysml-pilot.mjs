@@ -115,42 +115,36 @@ try {
 			paths: manifest.files.map((file) => join(output, file.path)),
 		});
 	}
-	const paths = projections.flatMap((projection) => projection.paths);
 	const python = process.env.SYSML_PILOT_PYTHON ?? "poetry";
+	const checker = resolve(root, "scripts/check-sysml-pilot.py");
 	const args = process.env.SYSML_PILOT_PYTHON
-		? [resolve(root, "scripts/check-sysml-pilot.py"), ...paths]
-		: [
-				"run",
-				"python",
-				resolve(root, "scripts/check-sysml-pilot.py"),
-				...paths,
-			];
-	const check = spawnSync(python, args, {
-		cwd: root,
-		encoding: "utf8",
-		stdio: ["ignore", "pipe", "inherit"],
-		env: process.env,
-	});
-	if (check.error) throw check.error;
-	process.stdout.write(check.stdout);
-	if (check.status !== 0) {
-		process.exitCode = check.status ?? 1;
-	} else {
-		// The pinned checker reports each input in argument order.
+		? [checker]
+		: ["run", "python", checker];
+	for (const path of projections.flatMap((projection) => projection.paths)) {
+		// Each checker process reports acceptance for its own input package.
+		const check = spawnSync(python, [...args, path], {
+			cwd: root,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "inherit"],
+			env: process.env,
+		});
+		if (check.error) throw check.error;
+		process.stdout.write(check.stdout);
+		if (check.status !== 0) {
+			process.exitCode = check.status ?? 1;
+			break;
+		}
 		const prefix = "FR-138-AC-3 pilot accepted ";
 		const accepted = check.stdout
 			.split(/\r?\n/)
 			.filter((line) => line.startsWith(prefix));
-		if (
-			accepted.length !== paths.length ||
-			paths.some(
-				(path, index) => accepted[index] !== `${prefix}${basename(path)}`,
-			)
-		) {
+		if (accepted.length !== 1 || accepted[0] !== `${prefix}${basename(path)}`) {
 			throw new Error(
-				"the pilot did not report acceptance for every emitted package",
+				`the pilot did not report acceptance for emitted package ${path}`,
 			);
 		}
+	}
+	if (!process.exitCode) {
 		for (const { name, paths } of projections) {
 			console.log(
 				`FR-138-AC-3 pilot accepted all ${paths.length} emitted package(s) from ${name}`,
