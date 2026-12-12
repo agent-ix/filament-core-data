@@ -3,12 +3,15 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
 
+use ix_trace_rs::implements;
+
 
 use super::read_bounded;
 
 const STDOUT_LIMIT: usize = 64 * 1024 * 1024;
 const STDERR_LIMIT: usize = 64 * 1024;
 
+#[implements("FR-071-AC-15", "FR-071-AC-21")]
 pub(super) fn pinned(text: &str, path: &str) -> Result<String, String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let binary = root.join("node_modules/.bin/biome");
