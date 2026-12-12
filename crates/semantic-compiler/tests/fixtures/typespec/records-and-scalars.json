@@ -12,9 +12,7 @@
 		"identity": "agent-ix/records-and-scalars",
 		"version": "1.0.0",
 		"mappingVersions": [],
-		"profileVersions": [
-			"1.0.0"
-		]
+		"profileVersions": ["1.0.0"]
 	},
 	"constructs": [],
 	"types": [
