@@ -13,7 +13,10 @@
 
 use std::collections::BTreeMap;
 
-use quire_rs::semantic::{extract_semantic, RequiredSections, SemanticContext, SemanticExtraction};
+use quire_rs::semantic::{
+    extract_semantic, RelationVocabulary, RequiredSections, SemanticContext, SemanticExtraction,
+    LOCATED_RELATIONSHIPS_TOKEN, RELATIONSHIPS_TOKEN,
+};
 
 use crate::bundle::{Bundle, Document, ObjectType};
 use crate::diagnostics::{Code, Diagnostic, Locus};
@@ -47,12 +50,35 @@ pub(crate) fn context_for(
     document: &Document,
     object_type: &ObjectType,
 ) -> SemanticContext {
-    let context = SemanticContext::new(
+    let mut context = SemanticContext::new(
         object_type.semantic.clone(),
         document.path(),
         bundle.index().clone(),
     )
     .with_source_identity(bundle.package().source_identity());
+    let mappings = &object_type.semantic.mappings;
+    if [RELATIONSHIPS_TOKEN, LOCATED_RELATIONSHIPS_TOKEN]
+        .iter()
+        .all(|&token| mappings.iter().any(|mapping| mapping == token))
+    {
+        context = context
+            .with_object_type(&object_type.archetype.name)
+            .with_relation_vocabulary(RelationVocabulary::from_registry(
+                bundle.registry(),
+                &object_type.archetype,
+            ));
+        if let Some(schema) = object_type.archetype.data_schema.as_deref() {
+            let empty = BTreeMap::new();
+            context = context.with_data_schema(schema).with_record_schema(
+                schema,
+                object_type
+                    .archetype
+                    .data_schema_documents
+                    .as_deref()
+                    .unwrap_or(&empty),
+            );
+        }
+    }
     match object_type.archetype.body_extraction() {
         Some(dsl) => context.with_body_extraction(dsl),
         None => context,

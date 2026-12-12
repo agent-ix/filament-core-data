@@ -290,6 +290,18 @@ impl PackageIdentity {
         ))
     }
 
+    /// `ix://<org>/<name>/relationship/<record id>-<authored name>`.
+    pub fn located_relationship_identity(
+        &self,
+        record: &str,
+        name: &str,
+    ) -> Result<String, Unsluggable> {
+        Ok(self.node(
+            NodeKind::Relationship,
+            &format!("{}-{}", id_segment(record)?, id_segment(name)?),
+        ))
+    }
+
     /// `<owner type identity>/<operation>`: an operation is a member of its
     /// receiver type, the same nesting rule as [`Self::field_identity`].
     pub fn operation_identity(&self, record: &str, op: &str) -> Result<String, Unsluggable> {

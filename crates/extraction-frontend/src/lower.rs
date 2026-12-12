@@ -1385,6 +1385,7 @@ pub fn lower_bundle(
                         bundle,
                         &resolutions.outcomes,
                         &ctx,
+                        &extracted.extraction,
                     )
                     .map_err(LowerError::Blocked)?;
                     let clauses = lower_clauses(&extracted.extraction, &ctx)?;

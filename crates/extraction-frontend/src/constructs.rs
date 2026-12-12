@@ -27,8 +27,8 @@
 //! declaration no construct member lowers — FR-075 generalization, abstract
 //! types, field features, effect frames and unsupported `Members` tables,
 //! a model table for a member the declaration forbids, and FR-076
-//! relationship rows, extracted or not (this frontend supplies the engine
-//! no relation vocabulary) — so that nothing authored is silently lost. An
+//! relationship rows without a usable located carrier — so that nothing
+//! authored is silently lost. An
 //! unavailable `model` is refused the same way.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,7 +40,7 @@ use ix_trace_rs::implements;
 use quire_rs::semantic::{
     AvailabilityState, ConnectionDirection, EnumValueDecl, FeatureKind, FeatureOrderDecl,
     ModelDeclarations, Multiplicity, PortDirection, SemanticExtraction, StepDecl, SupertypeDecl,
-    TermDecl, TransitionDecl,
+    TermDecl, TransitionDecl, SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION,
 };
 use serde::Serialize;
 
@@ -55,7 +55,7 @@ use crate::lower::{
 use crate::resolve::{Resolution, Resolved, Site};
 use crate::scalars::KernelScalar;
 
-/// The frontmatter verb whose targets a namespace-shaped construct groups.
+/// The verb whose targets a namespace-shaped construct groups.
 const NAMESPACE_MEMBERSHIP: &str = "contains";
 /// The frontmatter verb whose targets a construct persists.
 const PERSISTENCE: &str = "persists";
@@ -706,15 +706,27 @@ pub(crate) fn unlowered_declaration(
             ));
         }
     }
-    if extraction
-        .relations
-        .as_deref()
-        .is_some_and(|r| !r.is_empty())
-    {
+    if extraction.relations.as_deref().is_some_and(|rows| {
+        rows.iter().any(|row| {
+            extraction.format_version != SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION
+                || row.located.is_none()
+        })
+    }) {
         return Some(
-            "it declares relationship rows (quire-rs FR-076), which this frontend does not lower (filament-core-data#156)"
+            "it declares relationship rows (quire-rs FR-076) without the located carrier"
                 .to_string(),
         );
+    }
+    if extraction
+        .relations
+        .as_ref()
+        .is_some_and(|rows| !rows.is_empty())
+        && declaration.is_some_and(|declaration| {
+            matches!(declaration.shape, Shape::Enumeration | Shape::Tuple)
+                || declaration.meaning == POPULATION_MEANING
+        })
+    {
+        return Some("it declares relationships, and the construct carries none".to_string());
     }
     if extraction
         .operation_expressions
@@ -1428,6 +1440,8 @@ fn refusal_rule(
         .iter()
         .find(|r| refused.contains(&r.target_end.type_ref))
     {
+        let Origin::Source(locus) = &edge.origin;
+        item.head = locus.clone();
         return Some(format!(
             "its `{}` relationship targets {}, which lowers to nothing",
             edge.source_end.role.as_deref().unwrap_or(""),

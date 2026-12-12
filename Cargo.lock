@@ -879,8 +879,8 @@ checksum = "a1d01941d82fa2ab50be1e79e6714289dd7cde78eba4c074bc5a4374f650dfe0"
 
 [[package]]
 name = "quire-rs"
-version = "0.64.1"
-source = "git+https://github.com/agent-ix/quire-rs?rev=1ee3800e7c5fab09aa6de2c0a54d645bf7478099#1ee3800e7c5fab09aa6de2c0a54d645bf7478099"
+version = "0.67.0"
+source = "git+https://github.com/agent-ix/quire-rs?rev=fc027f6ff3f06454e35810b2a25e7badf4fd7ee3#fc027f6ff3f06454e35810b2a25e7badf4fd7ee3"
 dependencies = [
  "agent-ix-semantic-schema",
  "globset",
