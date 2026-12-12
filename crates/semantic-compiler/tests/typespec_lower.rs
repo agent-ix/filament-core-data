@@ -121,12 +121,27 @@ fn native_typespec_lowering_matches_existing_checked_fixtures() {
     }
 }
 
-#[trace("FR-046-AC-1", "FR-046-AC-2", "FR-053-AC-12")]
+#[trace("FR-046-AC-2", "FR-053-AC-12")]
 #[test]
-fn native_typespec_lowers_the_unchanged_assurance_fixture() {
-    let root = Path::new(ROOT).join("../../test/fixtures/compiler/packages/assurance");
+fn native_typespec_matches_assurance_with_a_resolved_reference() {
+    let original = Path::new(ROOT).join("../../test/fixtures/compiler/packages/assurance");
+    let root = tempfile::tempdir().expect("temporary assurance package");
+    std::fs::create_dir(root.path().join("types")).expect("source root");
+    std::fs::copy(
+        original.join("package-manifest.json"),
+        root.path().join("package-manifest.json"),
+    )
+    .expect("manifest");
+    const EXTERNAL: &str = "ix://agent-ix/core/Actor";
+    const LOCAL: &str = "ix://agent-ix/assurance/Project";
+    let source = std::fs::read_to_string(original.join("types/main.tsp")).expect("source");
+    std::fs::write(
+        root.path().join("types/main.tsp"),
+        source.replace(EXTERNAL, LOCAL),
+    )
+    .expect("localized source");
     let packages =
-        resolve_packages(&root, &[], ReadLimits::default(), 1000).expect("package graph");
+        resolve_packages(root.path(), &[], ReadLimits::default(), 1000).expect("package graph");
     let profile = select_profile(&packages, None, ReadLimits::default()).expect("profile");
     let actual = compile(
         &packages,
@@ -135,11 +150,9 @@ fn native_typespec_lowers_the_unchanged_assurance_fixture() {
         IrLimits::default(),
     )
     .expect("native assurance");
-    let expected = read_ir(
-        include_bytes!("fixtures/typespec/assurance.json"),
-        ImportedExports::Unknown,
-    )
-    .expect("incumbent assurance");
+    let incumbent = include_str!("fixtures/typespec/assurance.json").replace(EXTERNAL, LOCAL);
+    let expected =
+        read_ir(incumbent.as_bytes(), ImportedExports::Unknown).expect("incumbent assurance");
     assert!(
         actual.diagnostics().is_empty(),
         "{:?}",
@@ -164,6 +177,32 @@ fn native_typespec_lowers_the_unchanged_assurance_fixture() {
         }
         assert_eq!(actual, expected);
     }
+}
+
+#[trace("FR-046-AC-19", "FR-050-AC-17")]
+#[test]
+fn native_typespec_refuses_the_unresolved_reference_in_unchanged_assurance() {
+    let root = Path::new(ROOT).join("../../test/fixtures/compiler/packages/assurance");
+    let packages =
+        resolve_packages(&root, &[], ReadLimits::default(), 1000).expect("package graph");
+    let profile = select_profile(&packages, None, ReadLimits::default()).expect("profile");
+    let error = compile(
+        &packages,
+        profile.as_ref(),
+        Path::new("types/main.tsp"),
+        IrLimits::default(),
+    )
+    .expect_err("unresolved ActorRef");
+    let CompileError::Admission(diagnostics) = error else {
+        panic!("{error:?}");
+    };
+    let [diagnostic] = diagnostics.as_slice() else {
+        panic!("{diagnostics:?}");
+    };
+    assert_eq!(diagnostic.code, "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF");
+    assert_eq!(diagnostic.pointer, "/ir/types/0/target");
+    assert_eq!(diagnostic.owner, "ix://agent-ix/assurance/ActorRef");
+    assert!(diagnostic.locus.is_some());
 }
 
 #[trace("FR-046-AC-21")]
