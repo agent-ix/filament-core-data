@@ -31,6 +31,41 @@ fn cli(path: &Path) -> Command {
     command
 }
 
+#[trace("FR-052-AC-19")]
+#[test]
+fn native_inspect_uses_the_named_package_for_reference_admission() {
+    let dir = tempfile::tempdir().unwrap();
+    let package = dir.path().join("package");
+    fs::create_dir(&package).unwrap();
+    let manifest = include_str!(
+        "../../../test/fixtures/compiler/cases/minimal/root/minimal/package-manifest.json"
+    );
+    let input = dir.path().join("foreign.json");
+    let foreign = patched(
+        r#"[{"op":"replace","path":"/ir/types/8/relationships/0/targetEnd/type","value":"ix://other-org/dependency/Node"}]"#,
+    );
+    fs::write(&input, document(&foreign)).unwrap();
+
+    let missing = cli(&input).arg("--package").arg(&package).output().unwrap();
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(String::from_utf8(missing.stderr)
+        .unwrap()
+        .contains("package-manifest.json"));
+
+    fs::write(package.join("package-manifest.json"), manifest).unwrap();
+    let admitted = cli(&input).output().unwrap();
+    assert_eq!(admitted.status.code(), Some(0));
+    assert!(String::from_utf8(admitted.stdout)
+        .unwrap()
+        .contains("suppressed"));
+    let resolved = cli(&input).arg("--package").arg(&package).output().unwrap();
+    assert_eq!(resolved.status.code(), Some(1));
+    let summary = String::from_utf8(resolved.stdout).unwrap();
+    assert!(summary.contains(UNRESOLVED_RELATIONSHIP));
+    assert!(!summary.contains("suppressed"));
+    assert!(resolved.stderr.is_empty());
+}
+
 #[trace("FR-050-AC-1", "FR-052-AC-7", "FR-052-AC-8")]
 #[test]
 fn native_inspect_is_deterministic_and_lists_types() {

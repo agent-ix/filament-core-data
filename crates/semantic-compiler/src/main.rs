@@ -1,8 +1,11 @@
 #![forbid(unsafe_code)]
 
 use agent_ix_semantic_compiler::frontend::{run_spec_bundle, Dialect, LiftOutcome, LiftRequest};
-use agent_ix_semantic_compiler::{inspect::inspect_ir, read_ir, ImportedExports, MAX_IR_BYTES};
-use agent_ix_semantic_ir::json::JsonErrorKind;
+use agent_ix_semantic_compiler::package_resolve::resolve_packages;
+use agent_ix_semantic_compiler::{
+    inspect::inspect_ir, read_ir, ImportedExports, IrLimits, MAX_IR_BYTES,
+};
+use agent_ix_semantic_ir::json::{JsonErrorKind, ReadLimits};
 use ix_trace_rs::implements;
 use std::env;
 use std::ffi::OsString;
@@ -11,10 +14,11 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]";
+const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]";
 
 struct InspectArgs {
     path: PathBuf,
+    package: Option<PathBuf>,
     json: bool,
 }
 
@@ -38,16 +42,19 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
 
 fn inspect_args(mut args: impl Iterator<Item = OsString>) -> Result<InspectArgs, String> {
     let mut path = None;
+    let mut package = None;
     let mut json = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--ir") => path = Some(value(&mut args, "--ir")?.into()),
+            Some("--package") => package = Some(value(&mut args, "--package")?.into()),
             Some("--json") => json = true,
             _ => return Err(format!("unknown flag: {}", flag.to_string_lossy())),
         }
     }
     Ok(InspectArgs {
         path: path.ok_or("--ir is required")?,
+        package,
         json,
     })
 }
@@ -107,11 +114,28 @@ fn read_file(path: &Path) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-#[implements("FR-052-AC-9", "FR-052-AC-17")]
+#[implements("FR-052-AC-9", "FR-052-AC-17", "FR-052-AC-19")]
 fn inspect(options: InspectArgs, output: &mut impl Write) -> Result<u8, (u8, String)> {
     let path = options.path.display();
     let bytes = read_file(&options.path).map_err(|error| (2, format!("--ir {path}: {error}")))?;
-    let document = read_ir(&bytes, ImportedExports::Unknown).map_err(|error| match error.kind {
+    let limits = IrLimits::default();
+    let exports = options
+        .package
+        .as_deref()
+        .map(|root| {
+            let limits_json = ReadLimits {
+                max_bytes: limits.max_input_bytes,
+                max_depth: Some(limits.max_depth),
+            };
+            resolve_packages(root, &[], limits_json, limits.max_nodes)
+                .map(|graph| graph.imported_exports())
+                .map_err(|error| (1, format!("--package {}: {error}", root.display())))
+        })
+        .transpose()?;
+    let context = exports
+        .as_ref()
+        .map_or(ImportedExports::Unknown, ImportedExports::Selected);
+    let document = read_ir(&bytes, context).map_err(|error| match error.kind {
         JsonErrorKind::Malformed => (2, format!("--ir {path}: {error}")),
         JsonErrorKind::InputBytes { .. } => (
             1,

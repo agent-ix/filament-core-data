@@ -69,6 +69,7 @@ code by the same three verbs.
 - `inspect` SHALL print a deterministic summary — contract version, package identity and version, source dialect and per-kind type counts, followed by one line per type giving identity, kind, and the counts of its fields, constraints, relationships, operations, and clauses — sorted by identity.
 - `inspect --json` SHALL print the same record as canonical JSON.
 - `inspect` SHALL pass `importedExports` from `--package` where given, and the marker `unknown` otherwise, and SHALL print the suppressions the reader reports.
+- If the native compiler cannot resolve the package supplied to `inspect`, then it SHALL report that failure and exit 1.
 - `inspect` SHALL report a document's reader diagnostics rather than failing silently on an invalid document.
 - `diff` SHALL write the compatibility report to `--out`.
 - If the aggregate disposition is `breaking` or `invalid`, then `diff` SHALL exit non-zero.
@@ -106,6 +107,7 @@ code by the same three verbs.
 | FR-052-AC-16 | Every path the CLI creates during a fixture compile is a caller-named path or its `.tmp` sibling. | Integration |
 | FR-052-AC-17 | Native inspect reports a schema-invalid document with a located diagnostic and exit 1. Unreadable or malformed JSON input reports the named file and exits 2. Successful text and canonical JSON inspections include every diagnostic suppression the reader reports. | Test |
 | FR-052-AC-18 | Native `compile --dialect spec-bundle` forwards ordered repeated `--module` flags and preserves the FR-099 output and exit behavior. A missing module or a flag inapplicable to that route is a usage error. | Test |
+| FR-052-AC-19 | Native `inspect --package` supplies the resolved graph's exports to admission. A valid package with no imports makes a foreign relationship fail instead of suppressing the check. A refused package reports its path and exits 1. | Test |
 
 ## PLAT-1205 retirement
 

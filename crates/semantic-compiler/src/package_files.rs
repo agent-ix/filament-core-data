@@ -42,6 +42,11 @@ pub struct PackageFiles {
 }
 
 impl PackageFiles {
+    /// The canonical directory used for filesystem access.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Resolves the explicitly authorized directory to its actual path.
     pub fn new(root: &Path, max_input_bytes: usize) -> Result<Self, PackageFileError> {
         let root = root.canonicalize().map_err(|error| io_error(root, error))?;
