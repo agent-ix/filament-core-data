@@ -24,7 +24,7 @@ object and an optional `unit`.
 
 - A `field.multiplicity { lower, upper?, ordered, unique }` object
 - A `field.unit` string on scalar-typed fields that declare one
-- A validation diagnostic when the derived views disagree with the multiplicity
+- A validation diagnostic at the field when an upper bound is less than its lower bound
 
 ## Behavior
 
