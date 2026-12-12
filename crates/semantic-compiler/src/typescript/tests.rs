@@ -1,9 +1,11 @@
+use std::{fs, path::Path, process::Command};
+
 use ix_trace_rs::trace;
 use serde_json::Value;
 
 use crate::{read_ir, ImportedExports};
 
-use super::{model, types};
+use super::{model, runtime, types};
 
 const INPUT: &str =
     include_str!("../../../../test/fixtures/backends/typescript/input/semantic-ir.json");
@@ -21,6 +23,48 @@ fn render(input: &str) -> String {
     );
     let model = model::resolve(&document).unwrap_or_else(|error| panic!("{error}"));
     types::render(&model)
+}
+
+#[test]
+#[trace("FR-066-AC-32")]
+fn generated_validation_runtime_compiles_with_no_imports() {
+    let source = runtime::source();
+    for declaration in [
+        "export type ValidationResult<T> =",
+        "export function ownMember(value: object, key: string): Member",
+        "export function copyAccessor(",
+        "export function compareDecimal(left: string, right: string): number",
+        "export function isUniqueFloat32Collection(value: unknown): boolean",
+        "export const MAX_VALIDATION_DEPTH = 256;",
+        "export const VALIDATION_CODES = {",
+    ] {
+        assert!(source.contains(declaration), "{declaration}");
+    }
+    assert_eq!(source.matches("agent-ix.typescript-backend.").count(), 23);
+    assert!(source.lines().all(|line| !line.starts_with("import ")));
+
+    let output = tempfile::tempdir().expect("generated sources");
+    let module = output.path().join("errors.ts");
+    fs::write(&module, source).expect("generated fixed runtime");
+    let compiler = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/.bin/tsc");
+    let result = Command::new(compiler)
+        .args([
+            "--noEmit",
+            "--strict",
+            "--noUnusedLocals",
+            "--target",
+            "ES2022",
+            "--skipLibCheck",
+        ])
+        .arg(module)
+        .output()
+        .expect("pinned TypeScript compiler installed by repository checks");
+    assert!(
+        result.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&result.stdout),
+        String::from_utf8_lossy(&result.stderr)
+    );
 }
 
 #[test]
