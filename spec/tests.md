@@ -922,7 +922,7 @@ active test cases for those criteria.
 | TC-1025 | Minting the bundle with its documents supplied in reversed order | Snapshot | P0 | FR-083-AC-9, FR-083-AC-10, FR-083-AC-11 |
 | TC-1026 | Every identity in types | Snapshot | P0 | FR-083-AC-12, FR-083-AC-13, FR-083-AC-14 |
 | TC-1027 | Over 256 mutated bundles mintAll returns a mint table or a refusal and never throws | Property | P0 | FR-083-AC-15, FR-083-AC-16 |
-| TC-1028 | Close KERNEL_LOSSES at exactly the two declared rows and put it in bijection with the loss codes it adds to DIAGNOSTIC_CODES, asserted in both directi | Static | P0 | FR-084-CON-1, FR-084-CON-2, FR-084-CON-3 |
+| TC-1028 | KERNEL_LOSSES is closed with zero active entries and matches the registered kernel loss codes in both directions | Static | P0 | FR-084-CON-1, FR-084-CON-2, FR-084-CON-3 |
 | TC-1029 | The kernel representability module does not throw for any input | Static | P0 | FR-084-CON-6 |
 | TC-1030 | NOT relax, reorder, or reword any existing member of DIAGNOSTIC_CODES | Static | P0 | FR-084-CON-7, FR-084-CON-8, FR-084-CON-9 |
 | TC-1031 | The frozen kernel loss register and the generated loss file are empty and in bijection with the registered loss codes | Unit | P0 | FR-084-AC-9 |
