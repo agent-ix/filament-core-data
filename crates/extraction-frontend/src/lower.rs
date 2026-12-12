@@ -70,6 +70,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use agent_ix_semantic_ir::vocabulary::Shape;
+use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{
     AvailabilityState, Constraint, DecimalPolicy, Multiplicity, SemanticExtraction,
@@ -1108,6 +1109,7 @@ pub struct Lowered {
 /// Every node this frontend mints carries a `source` origin (gap 1 of FCD
 /// #199/#200 removed the last generated one), so no generator version is
 /// taken.
+#[implements("FR-143-AC-13")]
 pub fn lower_bundle(
     bundle: &Bundle,
     extractions: &Extractions,
