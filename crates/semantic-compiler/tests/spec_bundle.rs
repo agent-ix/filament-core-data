@@ -123,11 +123,23 @@ fn native_spec_bundle_preserves_blocked_and_refused_outcomes() {
         assert_eq!(refused.status.code(), Some(2), "{refused:?}");
         let stderr = String::from_utf8(refused.stderr).expect("UTF-8 diagnostics");
         assert!(
-            stderr.contains(&ordered[0].to_string_lossy().into_owned()),
+            stderr.contains(
+                ordered[0]
+                    .file_name()
+                    .expect("module name")
+                    .to_str()
+                    .expect("UTF-8 name")
+            ),
             "{stderr}"
         );
         assert!(
-            !stderr.contains(&ordered[1].to_string_lossy().into_owned()),
+            !stderr.contains(
+                ordered[1]
+                    .file_name()
+                    .expect("module name")
+                    .to_str()
+                    .expect("UTF-8 name")
+            ),
             "{stderr}"
         );
     }
