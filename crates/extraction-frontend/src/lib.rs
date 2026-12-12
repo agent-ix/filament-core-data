@@ -42,6 +42,7 @@ pub mod identity;
 pub mod lift;
 pub mod limits;
 pub mod lower;
+mod native_binding;
 pub mod resolve;
 pub mod rows;
 pub mod scalars;

@@ -2161,7 +2161,9 @@ fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
 
 /// A canonical decimal integer: `0`, or an optional `-` and digits with no
 /// leading zero. No `+`, no spaces, no `-0`.
-fn is_canonical_integer(text: &str) -> bool {
+///
+/// This checks spelling under FR-144-AC-2. The caller checks the operand range.
+pub fn is_canonical_integer(text: &str) -> bool {
     let digits = text.strip_prefix('-').unwrap_or(text);
     match digits.as_bytes() {
         [b'0'] => !text.starts_with('-'),

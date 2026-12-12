@@ -1,0 +1,44 @@
+manifest_version: 1.0.0
+name: fixture-native-binding
+version: 0.1.0
+semantic:
+  contract_version: 1.0.0
+  package: fixture/native-binding
+  exports: [value_type]
+  imports: {}
+  targets: [json-schema]
+  mappings: [typed-table]
+  compatibility_posture: strict
+  legacy_forms: warning
+archetypes: []
+grammars: []
+artifact_types: []
+lint_rules: []
+object_types:
+  - name: value_type
+    construct:
+      identity: value
+      shape: record
+      members:
+        fields: forbidden
+        operations: forbidden
+        clauses: forbidden
+        relationships: forbidden
+      rules: [identity_field_forbidden, no_fields, no_operations]
+      meaning: filament.meaning.model.value-type/v1
+    body_extraction:
+      yield_pattern:
+        match:
+          native_type:
+            from: table_row
+            under_section: Binding
+            column: Native Type
+            required: true
+            assert:
+              columns: [Native Type, Constraint]
+              min_rows: 1
+          constraint:
+            from: table_row
+            under_section: Binding
+            column: Constraint
+            required: true

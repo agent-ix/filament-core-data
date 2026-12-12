@@ -348,7 +348,7 @@ pub struct DeclarationError {
 }
 
 /// The meaning whose non-alias construct types may carry an optional target.
-pub(crate) const VALUE_TYPE_MEANING: &str = "filament.meaning.model.value-type/v1";
+pub const VALUE_TYPE_MEANING: &str = "filament.meaning.model.value-type/v1";
 
 fn error(pointer: impl Into<String>, message: impl Into<String>) -> DeclarationError {
     DeclarationError {
