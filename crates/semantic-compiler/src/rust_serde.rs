@@ -8,4 +8,5 @@ mod literals;
 pub mod names;
 pub mod patterns;
 pub mod rows;
+pub mod source;
 pub mod support;

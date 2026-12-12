@@ -78,7 +78,7 @@ fn member(name: &str, fields: Vec<(&'static str, Literal)>) -> Literal {
 // Preserve the metadata renderer's object enumeration semantics. JavaScript
 // enumerates index keys first, then keeps the relative insertion order of the
 // remaining keys. The shared RFC 8785 serializer is used for scalar tokens.
-fn metadata_json(node: &Json) -> String {
+pub(super) fn metadata_json(node: &Json) -> String {
     match node {
         Json::Object(members) => {
             let index = |key: &str| {

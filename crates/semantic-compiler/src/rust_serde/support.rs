@@ -125,7 +125,7 @@ fn add_string(lines: &mut Vec<String>, name: &str, value: &str) {
     ));
 }
 
-fn instruction_literal(path: &str, instruction: Instruction) -> Literal {
+pub(super) fn instruction_literal(path: &str, instruction: Instruction) -> Literal {
     match instruction {
         Instruction::Char(byte) => Literal::atom(format!("{path}::Char({byte})")),
         Instruction::Any => Literal::atom(format!("{path}::Any")),

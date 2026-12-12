@@ -145,7 +145,7 @@ pub fn docs(
     parts
 }
 
-fn escape_doc(value: &str) -> String {
+pub(super) fn escape_doc(value: &str) -> String {
     let overflow = value.chars().nth(200).is_some();
     let mut output = String::new();
     let take = if overflow { 199 } else { 200 };

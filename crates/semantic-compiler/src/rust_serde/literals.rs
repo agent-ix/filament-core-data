@@ -129,8 +129,40 @@ impl Literal {
     }
 }
 
-fn width(value: &str) -> usize {
+pub(super) fn width(value: &str) -> usize {
     value.encode_utf16().count()
+}
+
+pub(super) fn call(indent: &str, head: &str, arguments: &[String], suffix: &str) -> Vec<String> {
+    let joined = arguments.join(", ");
+    let inline = format!("{indent}{head}({joined}){suffix}");
+    let nested = head.rsplit_once('(');
+    let enclosing = nested.map_or(0, |(_, inner)| width(inner) + 2 + width(&joined));
+    if width(&joined) <= 60 && enclosing <= 60 && width(&inline) <= MAX_WIDTH {
+        return vec![inline];
+    }
+    if let Some((outer, inner)) = nested {
+        let item = format!("{indent}{INDENT}{inner}({joined}),");
+        if width(&joined) <= 60
+            && width(indent) + width(head) + 1 > MAX_WIDTH
+            && width(&item) <= MAX_WIDTH
+        {
+            let suffix = suffix.strip_prefix(')').unwrap_or(suffix);
+            return vec![
+                format!("{indent}{outer}("),
+                item,
+                format!("{indent}){suffix}"),
+            ];
+        }
+    }
+    let mut lines = vec![format!("{indent}{head}(")];
+    lines.extend(
+        arguments
+            .iter()
+            .map(|arg| format!("{indent}{INDENT}{arg},")),
+    );
+    lines.push(format!("{indent}){suffix}"));
+    lines
 }
 
 fn field_body(fields: &[(&str, Literal)]) -> String {
