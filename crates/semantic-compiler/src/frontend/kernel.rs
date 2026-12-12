@@ -7,7 +7,9 @@ use agent_ix_semantic_ir::{
 use ix_trace_rs::implements;
 use std::collections::BTreeSet;
 
+mod artifact;
 mod lower;
+pub use artifact::artifact_json;
 pub use lower::lower_bundle;
 
 const INVENTORY_MISMATCH: &str = "agent-ix.compiler.KERNEL_INVENTORY_MISMATCH";
@@ -271,5 +273,6 @@ mod tests {
         )
         .unwrap();
         assert!(!checked.diagnostics().iter().any(|finding| finding.blocking));
+        assert_eq!(artifact_json(&lowered).unwrap(), archived);
     }
 }

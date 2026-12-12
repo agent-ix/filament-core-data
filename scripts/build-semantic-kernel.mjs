@@ -2,11 +2,8 @@
 /**
  * The semantic kernel build (FR-081, FR-082, FR-084, FR-088).
  *
- * The sole file-system boundary. Every module it calls is pure: this script
- * reads the declaration and its inputs, hands values to predicates, and writes
- * what they return. Nothing under `src/compiler/frontend/json-schema/` touches
- * `node:fs`, so every case those predicates decide can be constructed in a
- * test rather than arranged on disk.
+ * The Rust compiler reads and lowers the enumerated projection. This script
+ * stages the kernel artifacts and compares their bytes in check mode.
  *
  * `--check` writes nothing and exits non-zero if any artifact would change.
  * That is the staleness gate: a generated tree that outlives the source it was
@@ -18,6 +15,7 @@
  * or a PyPI upload.
  */
 
+import { execFileSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
@@ -39,8 +37,6 @@ import {
 } from "../src/compiler/backends/rust-serde/index.mjs";
 import { biomeFormatter } from "../src/compiler/backends/format.mjs";
 import { typescriptBackend } from "../src/compiler/backends/typescript-v1/index.mjs";
-import { checkKernelBundle } from "../src/compiler/frontend/json-schema/bundle.mjs";
-import { lowerBundle } from "../src/compiler/frontend/json-schema/lower.mjs";
 import {
 	checkLossBijection,
 	KERNEL_LOSSES,
@@ -57,17 +53,12 @@ const serialize = (value) => `${JSON.stringify(value, null, "\t")}\n`;
 function main(argv) {
 	const check = argv.includes("--check");
 	const declaration = readJson(join(KERNEL, "bundle.json"));
-	const inventory = readJson(
-		join(ROOT, "packages/semantic-core/inventory.json"),
-	);
 
 	// The declaration is checked before anything is generated from it. A build
 	// that generated first and validated afterwards would leave a tree on disk
 	// that its own declaration rejects.
-	const bundleDiagnostics = checkKernelBundle(declaration, inventory);
 	const bijection = checkLossBijection();
 	const problems = [
-		...bundleDiagnostics,
 		...bijection.codesWithoutRow.map((code) => ({
 			code,
 			message: `loss code ${code} has no KERNEL_LOSSES row`,
@@ -85,23 +76,52 @@ function main(argv) {
 		return;
 	}
 
-	const documents = readdirSync(SCHEMA_DIR)
-		.filter((name) => name.endsWith(".json"))
+	const compiler = process.env.SEMANTIC_COMPILER_BIN;
+	const invocation = [
+		...(compiler
+			? []
+			: [
+					"run",
+					"--quiet",
+					"--offline",
+					"--locked",
+					"-j",
+					"4",
+					"-p",
+					"agent-ix-semantic-compiler",
+					"--bin",
+					"semantic-compiler",
+					"--",
+				]),
+		"kernel-ir",
+		"--bundle",
+		join(KERNEL, "bundle.json"),
+		"--inventory",
+		join(ROOT, "packages/semantic-core/inventory.json"),
+		"--schema-root",
+		SCHEMA_DIR,
+	];
+	let irText;
+	try {
+		irText = execFileSync(compiler ?? "cargo", invocation, {
+			cwd: ROOT,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "inherit"],
+			maxBuffer: 16 * 1024 * 1024,
+		});
+	} catch (error) {
+		console.error(error.message);
+		process.exitCode = error.status || 1;
+		return;
+	}
+	const ir = JSON.parse(irText);
+	const documents = [...declaration.documents]
 		.sort()
 		.map((name) => [name, readJson(join(SCHEMA_DIR, name))]);
 
-	const lowered = lowerBundle(documents);
-	if (lowered.diagnostics) {
-		for (const d of lowered.diagnostics) {
-			process.stderr.write(`${d.code}: ${d.message}\n`);
-		}
-		process.exitCode = 1;
-		return;
-	}
-
 	/** @type {[string, string][]} */
 	const artifacts = [
-		["semantic-ir.json", serialize(lowered.document)],
+		["semantic-ir.json", irText],
 		["losses.json", serialize({ losses: KERNEL_LOSSES })],
 		[
 			// The json-schema target is an index over the documents the grammar
@@ -129,7 +149,7 @@ function main(argv) {
 	// be a second contract, and the corpus judges only the first.
 	const tsRequest = {
 		contractVersion: "1.0.0",
-		ir: lowered.document,
+		ir,
 		profile: readJson(join(ROOT, "fixtures/semantic/v1/positive/profile.json")),
 		mappings: [],
 		backend: {
@@ -188,7 +208,7 @@ function main(argv) {
 	// of a branch being added there (FR-086-CON-1).
 	const rustRequest = {
 		contractVersion: "1.0.0",
-		ir: lowered.document,
+		ir,
 		profile: RUST_PROFILE,
 		mappings: [],
 		backend: RUST_BACKEND,
@@ -267,7 +287,7 @@ function main(argv) {
 	process.stdout.write(
 		check
 			? `semantic kernel: ${artifacts.length} artifact(s) current\n`
-			: `semantic kernel: ${artifacts.length} artifact(s) written, ${lowered.document.types.length} type definitions\n`,
+			: `semantic kernel: ${artifacts.length} artifact(s) written, ${ir.types.length} type definitions\n`,
 	);
 }
 

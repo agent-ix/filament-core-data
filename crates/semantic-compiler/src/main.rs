@@ -4,6 +4,7 @@ mod compile_cli;
 mod corpus_cli;
 mod diff_cli;
 mod generate_cli;
+mod kernel_cli;
 
 use agent_ix_semantic_compiler::package_resolve::resolve_packages;
 use agent_ix_semantic_compiler::{
@@ -32,6 +33,7 @@ enum Command {
     Diff(diff_cli::DiffArgs),
     Compile(compile_cli::CompileArgs),
     Conformance(PathBuf),
+    KernelIr(kernel_cli::KernelArgs),
 }
 
 #[implements("FR-052-AC-11")]
@@ -42,6 +44,7 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
         Some("compile") => compile_cli::parse_args(args).map(Command::Compile),
         Some("generate") => generate_cli::parse_args(args).map(Command::Generate),
         Some("diff") => diff_cli::parse_args(args).map(Command::Diff),
+        Some("kernel-ir") => kernel_cli::parse_args(args).map(Command::KernelIr),
         Some("conformance") => {
             let directory = value(&mut args, "conformance input directory")?;
             if args.next().is_some() {
@@ -175,6 +178,9 @@ fn main() -> ExitCode {
         Command::Diff(arguments) => command_exit(diff_cli::run(arguments)),
         Command::Conformance(directory) => {
             command_exit(corpus_cli::run(&directory, &mut io::stdout().lock()))
+        }
+        Command::KernelIr(arguments) => {
+            command_exit(kernel_cli::run(&arguments, &mut io::stdout().lock()))
         }
     }
 }
