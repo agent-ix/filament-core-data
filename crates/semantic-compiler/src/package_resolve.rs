@@ -1,18 +1,20 @@
 //! Filesystem and admission stages for native package resolution.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use agent_ix_semantic_ir::json::positions::Position;
 use agent_ix_semantic_ir::json::ReadLimits;
+use ix_trace_rs::implements;
 use serde_json::Value;
 
 use crate::package_document::{
     admit_document, DocumentKind, PackageDocument, PackageDocumentError,
 };
 use crate::package_files::{PackageFileError, PackageFiles};
-use crate::package_graph::{select_packages, SelectionError};
+use crate::package_graph::{collect_selection, SelectionError};
 
 const MANIFEST: &str = "package-manifest.json";
 
@@ -30,6 +32,13 @@ pub enum ResolveError {
     },
     /// The requested package versions could not form one graph.
     Selection(SelectionError),
+    /// The selected packages do not satisfy the import and export rules.
+    Graph {
+        /// Version selection and cycle failures.
+        selection: Vec<SelectionError>,
+        /// Invalid imports and duplicate exports in reachable manifests.
+        findings: Vec<PackageGraphFinding>,
+    },
 }
 
 impl fmt::Display for ResolveError {
@@ -56,8 +65,59 @@ impl fmt::Display for ResolveError {
                 }
                 _ => write!(out, "{}: {error:?}", path.display()),
             },
-            Self::Selection(error) => write!(out, "cannot select package imports: {error:?}"),
+            Self::Selection(error) => write!(out, "{} {error:?}", error.code()),
+            Self::Graph {
+                selection,
+                findings,
+            } => {
+                for error in selection {
+                    writeln!(out, "{} {error:?}", error.code())?;
+                }
+                for finding in findings {
+                    writeln!(
+                        out,
+                        "{} ix://{}/source/manifest {MANIFEST}:{}:{} {}",
+                        finding.code,
+                        finding.package,
+                        finding.position.line,
+                        finding.position.column,
+                        finding.message
+                    )?;
+                }
+                Ok(())
+            }
         }
+    }
+}
+
+/// One located defect in a selected package manifest.
+#[derive(Debug)]
+pub struct PackageGraphFinding {
+    /// Stable compiler diagnostic code.
+    pub code: &'static str,
+    /// Owning package identity.
+    pub package: String,
+    /// RFC 6901 pointer in `package-manifest.json`.
+    pub pointer: String,
+    /// Source coordinates of that pointer.
+    pub position: Position,
+    /// The invalid requirement or conflicting declaration.
+    pub message: String,
+}
+
+fn finding(
+    document: &PackageDocument<'_>,
+    package: &str,
+    pointer: String,
+    code: &'static str,
+    message: String,
+) -> PackageGraphFinding {
+    PackageGraphFinding {
+        position: document.locate(&pointer),
+        code,
+        package: package.to_owned(),
+        pointer,
+        message,
     }
 }
 
@@ -74,7 +134,7 @@ pub struct ResolvedPackage {
     pub manifest: Value,
 }
 
-/// The selected native graph, before profile and export requirement validation.
+/// The selected native graph, before profile and mapping selection.
 #[derive(Debug)]
 pub struct ResolvedPackages {
     /// Package entries in identity order.
@@ -124,8 +184,24 @@ pub fn resolve_packages(
             documents.push(document);
         }
     }
-    let selected =
-        select_packages(&root_manifest, &documents, max_nodes).map_err(ResolveError::Selection)?;
+    let (selected, selection) = collect_selection(&root_manifest, &documents, max_nodes)
+        .map_err(ResolveError::Selection)?;
+    let manifests = selected
+        .iter()
+        .map(|selection| {
+            let document = selection
+                .candidate
+                .map_or(&root_manifest, |index| &documents[index]);
+            (selection.identity, document)
+        })
+        .collect();
+    let findings = validate_edges(&manifests);
+    if !selection.is_empty() || !findings.is_empty() {
+        return Err(ResolveError::Graph {
+            selection,
+            findings,
+        });
+    }
     let mut result = ResolvedPackages {
         packages: Vec::with_capacity(selected.len()),
         root: 0,
@@ -146,6 +222,122 @@ pub fn resolve_packages(
         });
     }
     Ok(result)
+}
+
+fn rows<'a>(value: &'a Value, key: &str) -> &'a [Value] {
+    value[key].as_array().map(Vec::as_slice).unwrap_or_default()
+}
+
+#[implements("FR-047-AC-8", "FR-047-AC-10")]
+fn validate_edges(manifests: &BTreeMap<&str, &PackageDocument<'_>>) -> Vec<PackageGraphFinding> {
+    let mut findings = Vec::new();
+    let mut by_identity = BTreeMap::new();
+    for (&package, document) in manifests {
+        let mut names = HashSet::new();
+        for (index, export) in rows(&document.value, "exports").iter().enumerate() {
+            let name = export["name"].as_str().unwrap_or_default();
+            let identity = export["typeIdentity"].as_str().unwrap_or_default();
+            if !names.insert(name) {
+                findings.push(finding(
+                    document,
+                    package,
+                    format!("/exports/{index}/name"),
+                    "agent-ix.compiler.DUPLICATE_EXPORT",
+                    format!("export name {name} is declared twice"),
+                ));
+            }
+            match by_identity.entry(identity) {
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(package);
+                }
+                std::collections::btree_map::Entry::Occupied(entry) => {
+                    findings.push(finding(
+                        document,
+                        package,
+                        format!("/exports/{index}/typeIdentity"),
+                        "agent-ix.compiler.DUPLICATE_EXPORT",
+                        format!("type {identity} was already declared by {}", entry.get()),
+                    ));
+                }
+            }
+        }
+    }
+    for (&package, document) in manifests {
+        for (index, import) in rows(&document.value, "imports").iter().enumerate() {
+            let target = import["packageIdentity"].as_str().unwrap_or_default();
+            let Some(target_document) = manifests.get(target) else {
+                continue;
+            };
+            check_import(
+                document,
+                package,
+                index,
+                import,
+                target,
+                target_document,
+                &mut findings,
+            );
+        }
+    }
+    findings
+}
+
+fn check_import(
+    document: &PackageDocument<'_>,
+    package: &str,
+    index: usize,
+    import: &Value,
+    target: &str,
+    target_document: &PackageDocument<'_>,
+    findings: &mut Vec<PackageGraphFinding>,
+) {
+    for (position, name) in rows(import, "exports")
+        .iter()
+        .filter_map(Value::as_str)
+        .enumerate()
+    {
+        let export = rows(&target_document.value, "exports")
+            .iter()
+            .find(|export| export["name"].as_str() == Some(name));
+        let (code, message) = match export {
+            None => (
+                "agent-ix.compiler.IMPORT_EXPORT_MISSING",
+                format!("{target} declares no export named {name}"),
+            ),
+            Some(export) if export["visibility"].as_str() == Some("private") => (
+                "agent-ix.compiler.IMPORT_EXPORT_PRIVATE",
+                format!("{target} declares {name} private"),
+            ),
+            Some(_) => continue,
+        };
+        findings.push(finding(
+            document,
+            package,
+            format!("/imports/{index}/exports/{position}"),
+            code,
+            message,
+        ));
+    }
+    let offered: HashSet<_> = rows(&target_document.value, "profiles")
+        .iter()
+        .flat_map(|profile| rows(&profile["options"], "capabilities"))
+        .filter_map(Value::as_str)
+        .collect();
+    for (position, capability) in rows(import, "capabilities")
+        .iter()
+        .filter_map(Value::as_str)
+        .enumerate()
+    {
+        if !offered.contains(capability) {
+            findings.push(finding(
+                document,
+                package,
+                format!("/imports/{index}/capabilities/{position}"),
+                "agent-ix.compiler.IMPORT_CAPABILITY_MISSING",
+                format!("no profile of {target} declares capability {capability}"),
+            ));
+        }
+    }
 }
 
 fn discover_manifests(
@@ -180,4 +372,97 @@ fn discover_manifests(
         }
     }
     Ok(manifests)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{resolve_packages, ResolveError};
+    use agent_ix_semantic_ir::json::ReadLimits;
+    use ix_trace_rs::trace;
+    use std::path::Path;
+
+    const LIMITS: ReadLimits = ReadLimits {
+        max_bytes: 65536,
+        max_depth: Some(32),
+    };
+
+    fn fixture(name: &str) -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test/fixtures/compiler/cases")
+            .join(name)
+    }
+
+    #[test]
+    #[trace("FR-047-AC-8", "FR-047-AC-14")]
+    fn reports_selection_and_export_defects_together_at_the_declaring_manifest() {
+        let directory = fixture("import-defects");
+        let error = resolve_packages(
+            &directory.join("root/root"),
+            &[directory.join("registry")],
+            LIMITS,
+            10,
+        )
+        .unwrap_err();
+        let ResolveError::Graph {
+            selection,
+            findings,
+        } = error
+        else {
+            panic!("expected import diagnostics, got {error:?}");
+        };
+        let selection_codes = selection
+            .iter()
+            .map(|error| error.code())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            selection_codes,
+            [
+                "agent-ix.compiler.IMPORT_NOT_FOUND",
+                "agent-ix.compiler.IMPORT_VERSION_UNSATISFIED"
+            ]
+        );
+        let declarations = findings
+            .iter()
+            .map(|finding| (finding.code, finding.pointer.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            declarations,
+            [
+                (
+                    "agent-ix.compiler.IMPORT_EXPORT_MISSING",
+                    "/imports/2/exports/0"
+                ),
+                (
+                    "agent-ix.compiler.IMPORT_EXPORT_PRIVATE",
+                    "/imports/3/exports/0"
+                ),
+                (
+                    "agent-ix.compiler.IMPORT_CAPABILITY_MISSING",
+                    "/imports/4/capabilities/0"
+                ),
+            ]
+        );
+        assert!(findings
+            .iter()
+            .all(|finding| finding.package == "agent-ix/root" && finding.position.line > 1));
+    }
+
+    #[test]
+    #[trace("FR-047-AC-10")]
+    fn refuses_duplicate_exports_in_the_selected_filesystem_graph() {
+        let directory = fixture("duplicate-export");
+        let error = resolve_packages(
+            &directory.join("root/root"),
+            &[directory.join("registry")],
+            LIMITS,
+            10,
+        )
+        .unwrap_err();
+        let ResolveError::Graph { findings, .. } = error else {
+            panic!("expected export diagnostics, got {error:?}");
+        };
+        assert!(findings
+            .iter()
+            .any(|finding| finding.code == "agent-ix.compiler.DUPLICATE_EXPORT"));
+    }
 }

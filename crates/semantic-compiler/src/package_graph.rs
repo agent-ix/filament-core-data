@@ -13,6 +13,8 @@ use crate::package_version::{select_version, VersionConstraint};
 pub struct RequirementSite {
     /// The package making the import.
     pub package: String,
+    /// The package named by the import.
+    pub target: String,
     /// The authored constraint spelling.
     pub constraint: String,
     /// Pointer to the constraint in the package manifest.
@@ -49,6 +51,21 @@ pub enum SelectionError {
     Unstable,
     /// The selected graph exceeds the package budget.
     LimitMaxNodes,
+}
+
+impl SelectionError {
+    /// The compiler diagnostic identifier for this refusal.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::InvalidManifest => "agent-ix.compiler.INVALID_MANIFEST",
+            Self::Unsupported(_) => "agent-ix.compiler.UNSUPPORTED_VERSION_CONSTRAINT",
+            Self::Missing(_) => "agent-ix.compiler.IMPORT_NOT_FOUND",
+            Self::Unsatisfied(_) => "agent-ix.compiler.IMPORT_VERSION_UNSATISFIED",
+            Self::Conflict(_) | Self::Unstable => "agent-ix.compiler.IMPORT_VERSION_CONFLICT",
+            Self::Cycles(_) => "agent-ix.compiler.PACKAGE_CYCLE",
+            Self::LimitMaxNodes => "agent-ix.compiler.LIMIT_MAX_NODES",
+        }
+    }
 }
 
 struct Manifest<'a> {
@@ -100,6 +117,18 @@ pub fn select_packages<'a>(
     candidates: &'a [PackageDocument<'_>],
     max_nodes: usize,
 ) -> Result<Vec<SelectedPackage<'a>>, SelectionError> {
+    let (packages, refused) = collect_selection(root, candidates, max_nodes)?;
+    match refused.into_iter().next() {
+        Some(error) => Err(error),
+        None => Ok(packages),
+    }
+}
+
+pub(crate) fn collect_selection<'a>(
+    root: &'a PackageDocument<'_>,
+    candidates: &'a [PackageDocument<'_>],
+    max_nodes: usize,
+) -> Result<(Vec<SelectedPackage<'a>>, Vec<SelectionError>), SelectionError> {
     let root = Manifest::from_document(root)?;
     let candidates = candidates
         .iter()
@@ -139,18 +168,18 @@ pub fn select_packages<'a>(
             }
         }
         if next == selected {
-            if let Some(error) = errors.into_iter().next() {
-                return Err(error);
+            if let Err(error) = reject_cycles(&root, &candidates, &selected) {
+                errors.push(error);
             }
-            reject_cycles(&root, &candidates, &selected)?;
-            return Ok(selected
+            let packages = selected
                 .into_iter()
                 .map(|(identity, candidate)| SelectedPackage {
                     identity,
                     version: candidate.map_or(root.version, |index| candidates[index].version),
                     candidate,
                 })
-                .collect());
+                .collect();
+            return Ok((packages, errors));
         }
         selected = next;
     }
@@ -262,6 +291,7 @@ fn reachable_requirements<'a>(
                 .or_default()
                 .push(RequirementSite {
                     package: manifest.identity.to_owned(),
+                    target: target.to_owned(),
                     constraint: constraint.to_owned(),
                     pointer: format!("/imports/{index}/versionConstraint"),
                 });
