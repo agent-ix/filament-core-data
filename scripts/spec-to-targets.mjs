@@ -246,7 +246,7 @@ const inputSha256 = createHash("sha256").update(irBytes).digest("hex");
 const failures = [];
 const rows = [];
 
-/** Trace: FR-131-AC-9. TC-1586. */
+/** Implements: FR-131-AC-9. */
 function assertLiftBytes() {
 	assert.deepEqual(
 		readFileSync(irPath),
