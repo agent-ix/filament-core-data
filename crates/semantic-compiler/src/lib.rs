@@ -14,6 +14,8 @@ use ix_trace_rs::implements;
 /// Maximum accepted Semantic IR bytes under the default compiler limits.
 pub const MAX_IR_BYTES: usize = 16 * 1024 * 1024;
 
+static NULL: Json = Json::Null;
+
 /// The parsed original IR together with its admission findings.
 #[derive(Debug)]
 pub struct ReadIr {
@@ -24,7 +26,7 @@ pub struct ReadIr {
 impl ReadIr {
     /// The document as submitted, before materialization or serialization.
     pub fn document(&self) -> &Json {
-        self.bundle.get("ir").unwrap_or(&Json::Null)
+        self.bundle.get("ir").unwrap_or(&NULL)
     }
 
     /// Ordered diagnostics from admission.

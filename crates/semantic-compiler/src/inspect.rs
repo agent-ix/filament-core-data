@@ -1,6 +1,6 @@
 //! Text and canonical JSON inspections of the original Semantic IR.
 
-use crate::ReadIr;
+use crate::{ReadIr, NULL};
 use agent_ix_semantic_ir::json::{to_canonical_string, Json};
 use ix_trace_rs::implements;
 use std::collections::BTreeMap;
@@ -156,7 +156,7 @@ fn array<'a>(node: &'a Json, key: &str) -> &'a [Json] {
 }
 
 fn member<'a>(node: &'a Json, key: &str) -> &'a Json {
-    node.get(key).unwrap_or(&Json::Null)
+    node.get(key).unwrap_or(&NULL)
 }
 
 fn label<'a>(node: &'a Json, key: &str) -> &'a str {
