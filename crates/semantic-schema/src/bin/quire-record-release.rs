@@ -57,6 +57,7 @@ fn check_projection(root: &Path, package: &Path, scratch: &Path, expected: &str)
     Ok(())
 }
 
+#[implements("FR-150-AC-5")]
 fn contract_version(version: &str) -> &str {
     match version {
         BOOTSTRAP => "1.0.0",
@@ -64,6 +65,7 @@ fn contract_version(version: &str) -> &str {
     }
 }
 
+#[implements("FR-150-AC-5")]
 fn package_to_pack(package: &Path, scratch: &Path, version: &str) -> Result<PathBuf> {
     let mut manifest: Value = serde_json::from_slice(&fs::read(package.join("package.json"))?)?;
     if manifest["version"] != contract_version(version) {
