@@ -124,6 +124,32 @@ fn generated_scalar_validators_compile_with_precise_integer_checks() {
 }
 
 #[test]
+#[trace("FR-066-AC-34")]
+fn generated_aggregate_validators_compile_for_the_existing_model_fixture() {
+    let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let checks = validators::render(&model)
+        .unwrap_or_else(|error| panic!("{}: {}", error.identity, error.feature));
+    for name in ["Node", "TextMap", "TextList", "Payload", "NodeRef"] {
+        assert!(checks.contains(&format!("export function validate{name}(input: unknown)")));
+    }
+    for expression in [
+        "out[\"status\"] = \"draft\";",
+        "CODES.MISSING_REQUIRED",
+        "CODES.EXPLICIT_UNDEFINED",
+        "CODES.NULL_NOT_PERMITTED",
+        "checkNodeRef(member.value[index], join(at, String(index)), errors, surfaced, depth + 1)",
+    ] {
+        assert!(checks.contains(expression), "{expression}");
+    }
+    assert_compiles(&[
+        ("errors.ts", runtime::source()),
+        ("types.ts", &types::render(&model)),
+        ("validators.ts", &checks),
+    ]);
+}
+
+#[test]
 #[trace("FR-064-AC-7", "FR-064-AC-8", "FR-064-AC-15", "FR-064-AC-29")]
 fn declaration_fixture_matches_the_current_typescript_projection() {
     let current = FROZEN

@@ -76,6 +76,7 @@ pub(super) enum Form<'a> {
 pub(super) struct Variant<'a> {
     pub(super) name: &'a str,
     pub(super) payload: Option<String>,
+    pub(super) type_ref: Option<&'a str>,
 }
 
 pub(super) struct Member<'a> {
@@ -223,12 +224,13 @@ impl<'a> Resolver<'a> {
             "union" => Form::Union {
                 variants: ordered(array(authored, "variants"))
                     .into_iter()
-                    .map(|variant| Variant {
-                        name: text(variant, "name"),
-                        payload: variant
-                            .get("payloadType")
-                            .and_then(Json::as_str)
-                            .map(|target| self.element(target)),
+                    .map(|variant| {
+                        let type_ref = variant.get("payloadType").and_then(Json::as_str);
+                        Variant {
+                            name: text(variant, "name"),
+                            payload: type_ref.map(|target| self.element(target)),
+                            type_ref,
+                        }
                     })
                     .collect(),
                 untagged: extension(authored, WIRE_FORM)

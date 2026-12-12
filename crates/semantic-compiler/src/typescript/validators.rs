@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::{to_document_string, Json};
@@ -6,16 +7,25 @@ use ix_trace_rs::implements;
 
 use super::model::{text, Entry, Form, IntegerBounds, Model};
 
+mod aggregates;
+
 const HELPERS: &[&str] = &[
     "VALIDATION_CODES as CODES",
     "MAX_VALIDATION_DEPTH",
     "base64OctetLength",
     "codePointLength",
     "compareDecimal",
+    "copyAccessor",
     "decimalWithinPolicy",
     "fail",
     "isBase64",
     "isCanonicalDecimal",
+    "isPlainObject",
+    "isUniqueCollection",
+    "isUniqueFloat32Collection",
+    "join",
+    "ownKeys",
+    "ownMember",
     "sortErrors",
 ];
 
@@ -29,13 +39,16 @@ pub(super) struct Unsupported<'a> {
 pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     let mut body = String::new();
     let mut names = Vec::new();
-    for entry in &model.entries {
-        if matches!(entry.form, Form::Interface(_) | Form::Namespace)
-            || entry.authored.get("abstract").and_then(Json::as_bool) == Some(true)
-        {
-            continue;
-        }
-        render_one(&mut body, entry)?;
+    let entries = model.entries.iter().filter(|entry| {
+        !matches!(entry.form, Form::Interface(_) | Form::Namespace)
+            && entry.authored.get("abstract").and_then(Json::as_bool) != Some(true)
+    });
+    let targets: Targets<'_, 'a> = entries
+        .clone()
+        .map(|entry| (text(entry.authored, "identity"), entry))
+        .collect();
+    for entry in entries {
+        render_one(&mut body, entry, &targets)?;
         names.push(entry.name.as_str());
     }
     let mut source = String::from(concat!(
@@ -82,20 +95,23 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     Ok(source)
 }
 
-fn render_one<'a>(output: &mut String, entry: &Entry<'a>) -> Result<(), Unsupported<'a>> {
+type Targets<'model, 'source> = HashMap<&'source str, &'model Entry<'source>>;
+
+fn render_one<'a>(
+    output: &mut String,
+    entry: &Entry<'a>,
+    targets: &Targets<'_, 'a>,
+) -> Result<(), Unsupported<'a>> {
     let name = &entry.name;
     let identity = text(entry.authored, "identity");
     let mut check = String::new();
+    let mut prepare = String::new();
+    let mut finish = true;
     match &entry.form {
         Form::Scalar { scalar, .. } => scalar_check(&mut check, entry, scalar, false)?,
         Form::Alias(_) => match entry.validation.scalar {
             Some(scalar) => scalar_check(&mut check, entry, scalar, true)?,
-            None => {
-                return Err(Unsupported {
-                    identity,
-                    feature: "non-scalar alias validator",
-                })
-            }
+            None => aggregates::alias(entry, targets, &mut prepare, &mut check)?,
         },
         Form::Enum(variants) => {
             guard(
@@ -128,12 +144,16 @@ fn render_one<'a>(output: &mut String, entry: &Entry<'a>) -> Result<(), Unsuppor
             );
             constraints(&mut check, entry)?;
         }
-        _ => {
-            return Err(Unsupported {
-                identity,
-                feature: "validator form",
-            })
+        Form::Sequence(_) => aggregates::sequence(entry, targets, &mut prepare, &mut check)?,
+        Form::Map(_) => aggregates::map(entry, targets, &mut prepare, &mut check)?,
+        Form::Record { fields, .. } => {
+            aggregates::record(entry, fields, targets, &mut prepare, &mut check)?
         }
+        Form::Union { variants, untagged } => {
+            aggregates::union(variants, *untagged, targets, &mut prepare, &mut check)?;
+            finish = !untagged;
+        }
+        _ => unreachable!("no validation entry for instanceless type"),
     }
 
     let candidate = if check.contains("candidate") {
@@ -141,14 +161,23 @@ fn render_one<'a>(output: &mut String, entry: &Entry<'a>) -> Result<(), Unsuppor
     } else {
         "_candidate"
     };
-    let before = check.contains("return false;")
+    let before = finish
+        && !check.is_empty()
         && !entry
             .validation
             .bounds
             .as_ref()
             .is_some_and(IntegerBounds::empty);
-    writeln!(output, "function prepare{name}(value: unknown, depth: number): unknown {{\n\tif (depth > MAX_VALIDATION_DEPTH) return value;\n\treturn value;\n}}\n").expect("write into String");
-    writeln!(output, "function check{name}(\n\t{candidate}: unknown,\n\tpointer: string,\n\terrors: ValidationError[],\n\t_surfaced: ValidationError[],\n\tdepth: number,\n): {candidate} is {name} {{").expect("write into String");
+    let surfaced = if check.contains("surfaced") {
+        "surfaced"
+    } else {
+        "_surfaced"
+    };
+    if prepare.is_empty() {
+        prepare.push_str("\treturn value;\n");
+    }
+    writeln!(output, "function prepare{name}(value: unknown, depth: number): unknown {{\n\tif (depth > MAX_VALIDATION_DEPTH) return value;\n{prepare}}}\n").expect("write into String");
+    writeln!(output, "function check{name}(\n\t{candidate}: unknown,\n\tpointer: string,\n\terrors: ValidationError[],\n\t{surfaced}: ValidationError[],\n\tdepth: number,\n): {candidate} is {name} {{").expect("write into String");
     if before {
         output.push_str("\tconst before = errors.length;\n");
     }
@@ -156,7 +185,7 @@ fn render_one<'a>(output: &mut String, entry: &Entry<'a>) -> Result<(), Unsuppor
     output.push_str(&check);
     if before {
         output.push_str("\treturn errors.length === before;\n");
-    } else if !check.contains("return false;") {
+    } else if finish && !check.contains("return false;") {
         output.push_str("\treturn true;\n");
     }
     output.push_str("}\n\n");
@@ -367,10 +396,11 @@ fn condition(entry: &Entry<'_>, keyword: &str, constraint: &Json) -> Option<Stri
             _ => format!("candidate {operator} {literal}"),
         });
     }
-    let length = if scalar == "bytes" {
-        "base64OctetLength(candidate)"
-    } else {
-        "codePointLength(candidate)"
+    let length = match &entry.form {
+        Form::Sequence(_) => "candidate.length",
+        Form::Map(_) => "ownKeys(candidate).length",
+        _ if scalar == "bytes" => "base64OctetLength(candidate)",
+        _ => "codePointLength(candidate)",
     };
     Some(match keyword {
         "minLength" => format!("{length} >= {}", js_value(operands.get("value")?)),
@@ -382,6 +412,7 @@ fn condition(entry: &Entry<'_>, keyword: &str, constraint: &Json) -> Option<Stri
         ),
         "format" => format!("{}.test(candidate)", format_check(text(operands, "name"))?),
         "enumValues" => enum_condition(scalar, wide, operands.get("values")?.as_array()?)?,
+        "unique" => "isUniqueCollection(candidate)".to_owned(),
         _ => return None,
     })
 }
