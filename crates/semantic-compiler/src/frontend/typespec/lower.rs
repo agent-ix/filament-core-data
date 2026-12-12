@@ -428,6 +428,7 @@ impl Lowerer<'_> {
         Some(result)
     }
 
+    #[implements("FR-053-AC-18")]
     fn value_site_reference(
         &mut self,
         owner: &Node,

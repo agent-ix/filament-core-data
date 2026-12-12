@@ -161,6 +161,7 @@ pub fn plan_identities(
 }
 
 impl IdentityPlan {
+    #[implements("FR-053-AC-18")]
     fn member_claims<'a>(
         &mut self,
         packet: &'a Packet,
