@@ -369,6 +369,8 @@ export function scratchCopy(root, label) {
 		join(root, "src", "compiler", "ir", "applicability.mjs"),
 		applicability,
 	);
+	const relativeWirePath = join("src", "compiler", "relative-wire-path.mjs");
+	cpSync(join(root, relativeWirePath), join(base, relativeWirePath));
 	// The construct list, which the mapping reads for the kinds it renders.
 	const constructs = join(base, "src", "compiler", "constructs.mjs");
 	cpSync(join(root, "src", "compiler", "constructs.mjs"), constructs);
