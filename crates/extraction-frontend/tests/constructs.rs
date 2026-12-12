@@ -3623,6 +3623,10 @@ fn tc_1787_no_business_kind_name_is_a_literal_in_source() {
             "crates/semantic-compiler/src/rust_serde/project.rs",
             r#"let alternate = serde_json::json!({ "module": "agent-ix/values", "name": "entity" });"#,
         ),
+        (
+            "crates/semantic-compiler/src/rust_serde/project.rs",
+            r#".find(|declaration| declaration["kind"]["name"] == "value_object")"#,
+        ),
     ];
     let hits: Vec<String> = kind_name_literals(&root, &files, &names)
         .into_iter()
