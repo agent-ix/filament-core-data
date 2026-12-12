@@ -107,7 +107,7 @@ code by the same three verbs.
 | FR-052-AC-17 | Native inspect reports a schema-invalid document with a located diagnostic and exit 1. Unreadable or malformed JSON input reports the named file and exits 2. Successful text and canonical JSON inspections include every diagnostic suppression the reader reports. | Test |
 | FR-052-AC-18 | Native `compile --dialect spec-bundle` forwards ordered repeated `--module` flags and preserves the FR-099 output and exit behavior. A missing module or a flag inapplicable to that route is a usage error. | Test |
 | FR-052-AC-19 | Native `inspect --package` supplies the resolved graph's exports to admission. A valid package with no imports makes a foreign relationship fail instead of suppressing the check. A refused package reports its path and exits 1. | Test |
-| FR-052-AC-20 | Native TypeSpec `compile` admits the checked records-and-scalars package and writes identical normalized IR bytes on repeated runs. An authored empty identity slug reports `UNSLUGGABLE_NAME` at its source span and leaves the output unchanged. | Test |
+| FR-052-AC-20 | Native TypeSpec `compile` admits the checked records-and-scalars package and writes identical normalized IR bytes when the package is relocated and invoked by its relative path outside the repository. An authored empty identity slug reports `UNSLUGGABLE_NAME` at its source span and leaves the output unchanged. | Test |
 | FR-052-AC-21 | Invoking native `emit-ir` exits 2 and writes no output. The committed `spikes/typespec-feasibility/generated/custom/semantic-ir.json` remains readable as the frozen 1.0 prototype artifact. | Test |
 
 ## PLAT-1205 retirement

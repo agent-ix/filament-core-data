@@ -76,6 +76,7 @@ fn native_compile_command_admits_typespec_and_preserves_output_on_refusal() {
     let diagnostics = scratch.path().join("diagnostics.json");
     let invoke = |root: &Path| {
         Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .current_dir(scratch.path())
             .args(["compile", "--package"])
             .arg(root)
             .args(["--entrypoint", "types/main.tsp", "--out"])
@@ -98,8 +99,15 @@ fn native_compile_command_admits_typespec_and_preserves_output_on_refusal() {
         expected.normalized().unwrap()
     );
     assert_eq!(fs::read(&diagnostics).unwrap(), b"[]\n");
-    assert_eq!(invoke(&fixture).status.code(), Some(0));
+    let relocated = scratch.path().join("relocated package");
+    fs::create_dir_all(relocated.join("types")).unwrap();
+    for relative in ["package-manifest.json", "types/main.tsp"] {
+        fs::copy(fixture.join(relative), relocated.join(relative)).unwrap();
+    }
+    let moved = invoke(Path::new("relocated package"));
+    assert_eq!(moved.status.code(), Some(0), "{moved:?}");
     assert_eq!(fs::read(&output).unwrap(), bytes);
+    assert_eq!(fs::read(&diagnostics).unwrap(), b"[]\n");
 
     let refused = scratch.path().join("refused");
     fs::create_dir_all(refused.join("types")).unwrap();
