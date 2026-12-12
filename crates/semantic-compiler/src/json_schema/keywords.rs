@@ -1,0 +1,433 @@
+use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::number::ecma_number_to_string;
+use agent_ix_semantic_ir::rules::is_canonical_integer;
+use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
+
+use super::{get, list, object, string, Object};
+
+const SAFE: i128 = MAX_SAFE_INTEGER as i128;
+
+pub(super) fn format(name: &str) -> Option<&'static str> {
+    match name {
+        "agent-ix:uuid" | "uuid" => Some("uuid"),
+        "agent-ix:date" | "date" => Some("date"),
+        "agent-ix:date-time" | "date-time" => Some("date-time"),
+        "agent-ix:duration" | "duration" => Some("duration"),
+        "agent-ix:email" | "iana:email" | "email" => Some("email"),
+        "agent-ix:uri" | "iana:uri" | "uri" => Some("uri"),
+        _ => None,
+    }
+}
+
+pub(super) fn native(reference: &str) -> Option<&'static str> {
+    let name = reference.strip_prefix(agent_ix_semantic_ir::rules::NATIVE_PREFIX)?;
+    Some(match name {
+        "UUID" => "uuid",
+        "Boolean" => "boolean",
+        "Integer" => "integer",
+        "Decimal" => "decimal",
+        "Float32" => "float32",
+        "Float64" => "float64",
+        "String" => "string",
+        "Timestamp" => "datetime",
+        "Duration" => "duration",
+        "Bytes" => "bytes",
+        "JsonObject" => "any",
+        _ => return None,
+    })
+}
+
+pub(super) fn scalar(name: &str) -> Option<Object> {
+    let shape = |kind| Object::new([("type", string(kind))]);
+    Some(match name {
+        "boolean" | "string" => shape(name),
+        "integer" => integer(std::iter::empty()),
+        "number" | "float64" => shape("number"),
+        "float32" => Object::new([
+            ("type", string("number")),
+            ("exclusiveMinimum", number(float_boundary(-f32::MAX, true))),
+            ("exclusiveMaximum", number(float_boundary(f32::MAX, false))),
+        ]),
+        "decimal" => Object::new([
+            ("type", string("string")),
+            ("pattern", string(r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?$")),
+        ]),
+        "bytes" => Object::new([
+            ("type", string("string")),
+            ("contentEncoding", string("base64")),
+        ]),
+        "date" | "duration" | "uuid" | "datetime" => Object::new([
+            ("type", string("string")),
+            (
+                "format",
+                string(if name == "datetime" {
+                    "date-time"
+                } else {
+                    name
+                }),
+            ),
+        ]),
+        _ => return None,
+    })
+}
+
+fn number(value: f64) -> Json {
+    Json::Number(ecma_number_to_string(value))
+}
+
+fn signed(value: i128) -> Json {
+    Json::Number(value.to_string())
+}
+
+fn next_float(value: f32, direction: i8) -> f32 {
+    if value == 0.0 {
+        return if direction < 0 {
+            -f32::from_bits(1)
+        } else {
+            f32::from_bits(1)
+        };
+    }
+    let bits = if (direction < 0) == (value > 0.0) {
+        value.to_bits() - 1
+    } else {
+        value.to_bits() + 1
+    };
+    f32::from_bits(bits)
+}
+
+fn float_boundary(value: f32, lower: bool) -> f64 {
+    let next = f64::from(next_float(value, if lower { -1 } else { 1 }));
+    let rounded = f64::from(value);
+    if next.is_finite() {
+        return (rounded + next) / 2.0;
+    }
+    let finite = f64::from(next_float(value, if lower { 1 } else { -1 }));
+    rounded + (rounded - finite) / 2.0
+}
+
+fn float_constraint(schema: &mut Object, keyword: &str, value: f64) {
+    let rounded = value as f32;
+    let lower = is_lower(keyword);
+    let accepted = match keyword {
+        "exclusiveMin" => next_float(rounded, 1),
+        "exclusiveMax" => next_float(rounded, -1),
+        _ => rounded,
+    };
+    if !accepted.is_finite() {
+        schema.set("not", object([]));
+        return;
+    }
+    let boundary = float_boundary(accepted, lower);
+    let (inclusive, exclusive) = if lower {
+        ("minimum", "exclusiveMinimum")
+    } else {
+        ("maximum", "exclusiveMaximum")
+    };
+    let inclusive_new = boundary as f32 == accepted;
+    let current = schema
+        .get(inclusive)
+        .and_then(Json::as_f64)
+        .map(|x| (x, true))
+        .or_else(|| {
+            schema
+                .get(exclusive)
+                .and_then(Json::as_f64)
+                .map(|x| (x, false))
+        });
+    if current.is_some_and(|(value, inclusive_old)| {
+        !(if lower {
+            boundary > value
+        } else {
+            boundary < value
+        }) && !(boundary == value && inclusive_old && !inclusive_new)
+    }) {
+        return;
+    }
+    schema.remove(inclusive);
+    schema.remove(exclusive);
+    schema.set(
+        if inclusive_new { inclusive } else { exclusive },
+        number(boundary),
+    );
+}
+
+pub(super) fn is_bound(keyword: &str) -> bool {
+    matches!(keyword, "min" | "max" | "exclusiveMin" | "exclusiveMax")
+}
+
+fn is_lower(keyword: &str) -> bool {
+    matches!(keyword, "min" | "exclusiveMin")
+}
+
+fn unsigned_at_most(max: u128) -> String {
+    let text = max.to_string();
+    let mut alternatives = vec!["0".to_owned()];
+    for length in 1..text.len() {
+        alternatives.push(format!("[1-9][0-9]{{{}}}", length - 1));
+    }
+    for (position, digit) in text.bytes().enumerate() {
+        let digit = digit - b'0';
+        if digit == 0 || (position == 0 && digit == 1) {
+            continue;
+        }
+        let start = usize::from(position == 0);
+        alternatives.push(format!(
+            "{}[{start}-{}][0-9]{{{}}}",
+            &text[..position],
+            digit - 1,
+            text.len() - position - 1
+        ));
+    }
+    alternatives.push(text);
+    format!("(?:{})", alternatives.join("|"))
+}
+
+fn integer_pattern(lower: i128, upper: i128) -> String {
+    let mut alternatives = Vec::new();
+    if lower < 0 {
+        let smallest = if upper < 0 { upper.unsigned_abs() } else { 1 };
+        let excluded = unsigned_at_most(smallest - 1);
+        let bounded = unsigned_at_most(lower.unsigned_abs());
+        alternatives.push(format!("-(?!{excluded}$){bounded}"));
+    }
+    if upper >= 0 {
+        let positive = unsigned_at_most(upper.unsigned_abs());
+        if lower > 0 {
+            let excluded = unsigned_at_most(lower.unsigned_abs() - 1);
+            alternatives.push(format!("(?!(?:{excluded})$){positive}"));
+        } else {
+            alternatives.push(positive);
+        }
+    }
+    format!("^(?:{})$", alternatives.join("|"))
+}
+
+pub(super) fn integer<'a>(constraints: impl Iterator<Item = &'a Json>) -> Object {
+    let mut lower: Option<i128> = None;
+    let mut upper: Option<i128> = None;
+    for constraint in constraints {
+        let Some(bound) = get(constraint, "operands")
+            .get("value")
+            .and_then(Json::as_str)
+            .filter(|value| is_canonical_integer(value))
+            .and_then(|value| value.parse::<i128>().ok())
+        else {
+            continue;
+        };
+        let keyword = get(constraint, "keyword").as_str().unwrap_or_default();
+        match keyword {
+            "min" | "exclusiveMin" => {
+                let Some(bound) = bound.checked_add(i128::from(keyword == "exclusiveMin")) else {
+                    return Object::new([("not", object([]))]);
+                };
+                lower = Some(lower.map_or(bound, |value| value.max(bound)));
+            }
+            "max" | "exclusiveMax" => {
+                let Some(bound) = bound.checked_sub(i128::from(keyword == "exclusiveMax")) else {
+                    return Object::new([("not", object([]))]);
+                };
+                upper = Some(upper.map_or(bound, |value| value.min(bound)));
+            }
+            _ => {}
+        }
+    }
+    let lower = lower.unwrap_or(-SAFE);
+    let upper = upper.unwrap_or(SAFE);
+    if lower >= -SAFE && upper <= SAFE {
+        Object::new([
+            ("type", string("integer")),
+            ("minimum", signed(lower)),
+            ("maximum", signed(upper)),
+        ])
+    } else {
+        Object::new([
+            ("type", string("string")),
+            ("pattern", string(integer_pattern(lower, upper))),
+        ])
+    }
+}
+
+pub(super) fn decimal(policy: &Json) -> Object {
+    let shape = Object::new([("type", string("string"))]);
+    let (Some(precision), Some(scale)) = (
+        get(policy, "precision").as_i64(),
+        get(policy, "scale").as_i64(),
+    ) else {
+        return shape;
+    };
+    if precision < scale || scale < 0 {
+        return shape;
+    }
+    let digits = precision - scale;
+    let whole = if digits == 0 {
+        "0".to_owned()
+    } else {
+        format!("(?:0|[1-9][0-9]{{0,{}}})", digits - 1)
+    };
+    let fraction = if scale > 0 {
+        format!(r"(?:\.[0-9]{{1,{scale}}})?")
+    } else {
+        String::new()
+    };
+    let mut negative = Vec::new();
+    if digits > 0 {
+        negative.push(format!("[1-9][0-9]{{0,{}}}{fraction}", digits - 1));
+    }
+    if scale > 0 {
+        negative.push(format!(r"0\.(?=[0-9]*[1-9])[0-9]{{1,{scale}}}"));
+    }
+    Object::new([
+        ("type", string("string")),
+        (
+            "pattern",
+            string(format!(
+                "^(?:{whole}{fraction}|-(?:{}))$",
+                negative.join("|")
+            )),
+        ),
+    ])
+}
+
+fn decimal_enum(values: &Json, policy: &Json) -> Option<String> {
+    let scale = get(policy, "scale")
+        .as_i64()
+        .and_then(|value| usize::try_from(value).ok())
+        .unwrap_or(38);
+    let mut patterns = Vec::new();
+    for value in values.as_array().unwrap_or_default() {
+        let Some(value) = value.as_str() else {
+            continue;
+        };
+        let (sign, value) = value
+            .strip_prefix('-')
+            .map_or(("", value), |unsigned| ("-", unsigned));
+        let (whole, fraction) = match value.split_once('.') {
+            Some((whole, fraction))
+                if !fraction.is_empty() && fraction.bytes().all(|digit| digit.is_ascii_digit()) =>
+            {
+                (whole, fraction.trim_end_matches('0'))
+            }
+            Some(_) => continue,
+            None => (value, ""),
+        };
+        if !is_canonical_integer(whole)
+            || whole.starts_with('-')
+            || (sign == "-" && whole == "0" && fraction.is_empty())
+            || fraction.len() > scale
+        {
+            continue;
+        }
+        let trailing = scale - fraction.len();
+        let fraction_pattern = if !fraction.is_empty() {
+            format!(r"\.{fraction}0{{0,{trailing}}}")
+        } else if trailing > 0 {
+            format!(r"(?:\.0{{1,{trailing}}})?")
+        } else {
+            String::new()
+        };
+        patterns.push(format!("{sign}{whole}{fraction_pattern}"));
+    }
+    (!patterns.is_empty()).then(|| format!("^(?:{})$", patterns.join("|")))
+}
+
+pub(super) fn constraint(
+    schema: &mut Object,
+    entry: &Json,
+    kind: &str,
+    scalar: Option<&str>,
+    policy: &Json,
+) {
+    let keyword = get(entry, "keyword").as_str().unwrap_or_default();
+    let operands = get(entry, "operands");
+    let value = get(operands, "value");
+    match keyword {
+        "nonEmpty" => {
+            let key = match kind {
+                "sequence" => "minItems",
+                "map" => "minProperties",
+                _ => "minLength",
+            };
+            if schema.get(key).is_none() {
+                schema.set(key, signed(1));
+            }
+        }
+        "unique" => schema.set("uniqueItems", Json::Bool(true)),
+        "enumValues" => {
+            let values = get(operands, "values");
+            match scalar {
+                Some("float32") => {
+                    let branches: Vec<_> = values
+                        .as_array()
+                        .unwrap_or_default()
+                        .iter()
+                        .filter_map(|value| {
+                            let value = match value {
+                                Json::Number(_) => value.as_f64()?,
+                                _ => return None,
+                            };
+                            let mut branch = Object::new([("type", string("number"))]);
+                            float_constraint(&mut branch, "min", value);
+                            float_constraint(&mut branch, "max", value);
+                            Some(branch.into_json())
+                        })
+                        .collect();
+                    if !branches.is_empty() {
+                        schema.set("anyOf", Json::Array(branches));
+                        schema.remove("enum");
+                    }
+                }
+                Some("decimal") => {
+                    if let Some(pattern) = decimal_enum(values, policy) {
+                        schema.set("pattern", string(pattern));
+                    } else {
+                        schema.set("enum", values.clone());
+                    }
+                }
+                Some("integer") if schema.get("type").and_then(Json::as_str) == Some("integer") => {
+                    schema.set("enum", numeric_enum(list(operands, "values")));
+                }
+                _ => schema.set("enum", values.clone()),
+            }
+        }
+        "pattern" => schema.set("pattern", get(operands, "regex").clone()),
+        "format" => {
+            if let Some(format) = get(operands, "name").as_str().and_then(format) {
+                schema.set("format", string(format));
+            }
+        }
+        "minLength" | "maxLength" => schema.set(keyword, value.clone()),
+        keyword if is_bound(keyword) && scalar != Some("integer") => {
+            let parsed = value
+                .as_f64()
+                .or_else(|| value.as_str().and_then(|text| text.parse().ok()));
+            if let Some(parsed) = parsed {
+                if scalar == Some("float32") {
+                    float_constraint(schema, keyword, parsed);
+                    return;
+                }
+                let key = match keyword {
+                    "min" => "minimum",
+                    "max" => "maximum",
+                    "exclusiveMin" => "exclusiveMinimum",
+                    _ => "exclusiveMaximum",
+                };
+                schema.set(key, number(parsed));
+            }
+        }
+        _ => {}
+    }
+}
+
+pub(super) fn numeric_enum(values: &[Json]) -> Json {
+    Json::Array(
+        values
+            .iter()
+            .map(|value| {
+                let number_value = value
+                    .as_f64()
+                    .or_else(|| value.as_str().and_then(|text| text.parse().ok()));
+                number_value.map_or(Json::Null, number)
+            })
+            .collect(),
+    )
+}

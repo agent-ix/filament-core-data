@@ -1,0 +1,143 @@
+use agent_ix_semantic_ir::json::parse;
+use ix_trace_rs::trace;
+use serde_json::Value;
+
+use super::project;
+
+const CONFIG: &str =
+    include_str!("../../../../fixtures/semantic/v1/positive/config-version-v2.json");
+const LIFTED: &str =
+    include_str!("../../../extraction-frontend/fixtures/snapshot-table/expected/semantic-ir.json");
+const CONSTRUCTS: &str =
+    include_str!("../../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json");
+
+#[trace("FR-100-AC-2", "FR-100-AC-5", "FR-100-AC-7", "FR-100-AC-8")]
+#[test]
+fn lifted_record_uses_declared_filename_and_preserves_field_identity() {
+    let ir = parse(LIFTED).expect("lifted IR");
+    let generated = project(&ir);
+    assert!(generated.diagnostics.iter().all(|entry| !entry.blocking));
+    let file = generated
+        .files
+        .iter()
+        .find(|file| file.path == "Snapshot.json")
+        .expect("Snapshot");
+    assert_eq!(
+        file.semantic_identities,
+        ["ix://agent-ix/docs-service/FR-006"]
+    );
+    assert_eq!(file.media_type, "application/schema+json");
+    let value: Value = serde_json::from_str(&file.text).expect("schema");
+    assert_eq!(value["type"], "object");
+    assert_eq!(value["x-agent-ix-kind"], "entity");
+    assert!(value["$id"].as_str().unwrap().ends_with("/Snapshot.json"));
+    assert_eq!(
+        value["x-agent-ix-identity-fields"],
+        serde_json::json!(["id"])
+    );
+    assert_eq!(value["properties"].as_object().unwrap().len(), 7);
+    assert_eq!(value["required"].as_array().unwrap().len(), 6);
+    let index = generated.files.last().expect("index");
+    assert_eq!(index.path, "index.json");
+    assert_eq!(index.semantic_identities, ["ix://agent-ix/docs-service"]);
+    assert_eq!(index.media_type, "application/json");
+}
+
+#[trace("FR-100-AC-1", "FR-100-AC-10")]
+#[test]
+fn existing_manifest_and_construct_fixture_projects_deterministically() {
+    for text in [CONFIG, CONSTRUCTS] {
+        let ir = parse(text).expect("fixture IR");
+        let generated = project(&ir);
+        assert!(generated.diagnostics.iter().all(|entry| !entry.blocking));
+        let repeated = project(&ir);
+        let file_text = |projection: &super::JsonSchemaProjection| {
+            projection
+                .files
+                .iter()
+                .map(|file| (file.path.to_owned(), file.text.to_owned()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(file_text(&generated), file_text(&repeated));
+        let index: Value = serde_json::from_str(&generated.files.last().unwrap().text).unwrap();
+        for (file, entry) in generated
+            .files
+            .iter()
+            .zip(index["schemas"].as_array().unwrap())
+        {
+            let schema: Value = serde_json::from_str(&file.text).unwrap();
+            assert!(file.text.ends_with("\n"));
+            assert_eq!(entry["path"], file.path);
+            assert_eq!(entry["identity"], file.semantic_identities[0]);
+            assert_eq!(entry["$id"], schema["$id"]);
+            assert_eq!(
+                schema["x-agent-ix-semantic-id"],
+                file.semantic_identities[0]
+            );
+        }
+        assert_eq!(
+            generated.files.len(),
+            ir.get("types").unwrap().as_array().unwrap().len() + 1
+        );
+    }
+}
+
+#[trace("FR-100-AC-9")]
+#[test]
+fn case_insensitive_and_reserved_file_names_block_projection() {
+    for (first, second, expected) in [
+        ("Status", "status", "compared case-insensitively"),
+        ("index", "Status", "collides with the backend's index.json"),
+    ] {
+        let document = serde_json::json!({
+            "package": {"identity": "agent-ix/fixture"},
+            "types": [
+                {"identity": "ix://agent-ix/fixture/type/A", "displayName": first, "kind": "scalar", "scalar": "string"},
+                {"identity": "ix://agent-ix/fixture/type/B", "displayName": second, "kind": "scalar", "scalar": "string"}
+            ]
+        });
+        let generated = project(&parse(&document.to_string()).unwrap());
+        assert!(generated.files.is_empty());
+        assert_eq!(generated.diagnostics.len(), 1);
+        assert!(generated.diagnostics[0].blocking);
+        assert!(generated.diagnostics[0].message.contains(expected));
+        assert!(generated.diagnostics[0]
+            .message
+            .contains("ix://agent-ix/fixture/type/A"));
+    }
+}
+
+#[trace("FR-100-AC-12")]
+#[test]
+fn exact_numeric_keyword_forms_keep_wide_strings_and_decimal_aliases() {
+    let constraint = |keyword: &str, value: &str| {
+        parse(&serde_json::json!({"keyword": keyword, "operands": {"value": value}}).to_string())
+            .unwrap()
+    };
+    let bounds = [
+        constraint("min", "0"),
+        constraint("max", "18446744073709551615"),
+    ];
+    let integer = super::keywords::integer(bounds.iter()).into_json();
+    let schema: Value = serde_json::from_str(&super::pretty(&integer)).unwrap();
+    assert_eq!(schema["type"], "string");
+    assert!(schema.get("maximum").is_none());
+    let validator = jsonschema::draft202012::new(&schema).expect("wide integer schema");
+    assert!(validator.is_valid(&serde_json::json!("18446744073709551615")));
+    assert!(!validator.is_valid(&serde_json::json!("18446744073709551616")));
+    assert!(!validator.is_valid(&serde_json::json!("-1")));
+    let bound = constraint("exclusiveMax", "100");
+    let safe = super::keywords::integer([&bound].into_iter()).into_json();
+    let schema: Value = serde_json::from_str(&super::pretty(&safe)).unwrap();
+    assert_eq!(schema["maximum"], 99);
+
+    let policy = parse(r#"{"precision":5,"scale":2}"#).unwrap();
+    let mut decimal = super::keywords::decimal(&policy);
+    let entry = parse(r#"{"keyword":"enumValues","operands":{"values":["1.1"]}}"#).unwrap();
+    super::keywords::constraint(&mut decimal, &entry, "scalar", Some("decimal"), &policy);
+    let schema: Value = serde_json::from_str(&super::pretty(&decimal.into_json())).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).expect("decimal enum pattern");
+    assert!(validator.is_valid(&serde_json::json!("1.10")));
+    assert!(validator.is_valid(&serde_json::json!("1.1")));
+    assert!(!validator.is_valid(&serde_json::json!("1.2")));
+}

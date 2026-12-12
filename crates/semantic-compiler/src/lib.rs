@@ -6,6 +6,7 @@ mod embedded_schema;
 pub mod compatibility;
 pub mod frontend;
 pub mod inspect;
+pub mod json_schema;
 pub mod package_document;
 pub mod package_files;
 pub mod package_graph;
