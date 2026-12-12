@@ -24,17 +24,6 @@
 			"status": "open"
 		},
 		{
-			"id": "GAP-004",
-			"title": "The named canonical form is not defined",
-			"artifacts": ["docs/semantic-data-system/contracts-v1.md"],
-			"finding": "`contracts-v1.md` names `RFC8785-JCS-with-identity-sorted-sets-v1` and `package-lock.schema.json` fixes it as a constant, but no artifact defines what an identity-sorted set is or how it is serialized.",
-			"consequence": "Two conforming implementations can produce different fingerprints for the same input, which defeats the determinism the fingerprint exists to prove.",
-			"corpusDisposition": "The corpus names its own comparison form `rfc8785-v1` and states in `README.md` that it is not the fingerprint form, so no reader mistakes one for the other.",
-			"owningIssue": "agent-ix/filament-core-data#9",
-			"discoveredBy": "agent-ix/filament-core-data#20",
-			"status": "open"
-		},
-		{
 			"id": "GAP-005",
 			"title": "Three constructs issue #20 names have no IR node",
 			"artifacts": [
@@ -117,6 +106,22 @@
 			"corpusDisposition": "Ruled by ADR-0009 (accepted): a target — a relationship's or a `reference`-kind definition's — resolves to a document type, a lock export, or an export named by a declared manifest import, and is refused otherwise. `contracts-v1.md` now states that rule for both kinds. The oracle's reading is upheld; the `assurance` fixture is defective because it declares `\"imports\": []` while naming a type from another package, not because the contract lacked a way to say so. No schema change. REF-001..004 stay as authored and no `corpusVersion` bump is owed: read against the ruling, all four expected results are the rule rather than a pre-ruling reading of it. The row stays `open` because the issue #19 reader does not implement the rule — `readContractIr` resolves a field's `typeRef` and never a definition's own `target`, `items` or `values` — which `conformance/divergences.json` records against ALIAS-002, REF-002, SEQMAP-002, UNION-002 and IDENT-005. Issue #52 carried the fixture repair and is closed. Issue #19 was also closed, but without implementing this rule; the reader repair is now tracked as PLAT-859 (Linear), not issue #19.",
 			"owningIssue": "agent-ix/filament-core-data#59",
 			"discoveredBy": "agent-ix/filament-core-data#20",
+			"status": "open"
+		},
+		{
+			"id": "GAP-012",
+			"title": "Readers and the oracle choose different diagnostic source loci",
+			"artifacts": [
+				"docs/semantic-data-system/contracts-v1.md",
+				"crates/semantic-ir/src/diag.rs",
+				"src/compiler/backends/typescript-v1/admit.mjs",
+				"conformance/oracle/oracle.mjs"
+			],
+			"finding": "The published rule uses a valid addressed origin, then the nearest valid ancestor origin, and finally a valid enclosing clause span. The Rust reader checks only origins. The TypeScript backend reader and oracle can choose a clause span before an ancestor origin. The oracle's locus check also accepts some candidates the published schema refuses, including a drive-letter path.",
+			"consequence": "The same code at the same document location can carry a different source locus in different readers, so the differential comparison can disagree.",
+			"corpusDisposition": "PLAT-226 publishes the severity register and the locus rule without editing corpus expectations. Reader alignment and differential cases are tracked in PLAT-2175.",
+			"owningIssue": "agent-ix/filament-core-data#376",
+			"discoveredBy": "agent-ix/filament-core-data#61",
 			"status": "open"
 		}
 	]

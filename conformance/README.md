@@ -19,7 +19,7 @@ implementer of the thing it checks is not an oracle.
 | `oracle/` | The verdict engine, the pinned schema layer, the canonical-JSON and patch dialect, and the import API |
 | `adapters/registry.json` | The four declared adapter slots and who owns each |
 | `runner/differential.mjs` | The harness |
-| `diagnostic-codes.json` | Every code the oracle may emit, its layer, and the contract clause that obliges it |
+| `diagnostic-codes.json` | The authoritative severity of each registered code, its deciding layer, and its contract clause |
 | `defects.json` | Defects found in an implementation the corpus judges |
 | `contract-gaps.json` | Disagreements with the published contract, recorded rather than repaired |
 | `divergences.json` | Adapter divergences the run suppresses, each with an owner and a verdict |
@@ -81,6 +81,9 @@ Normalized documents carry exactly `{"algorithm":"rfc8785-v1"}` in their
 is refused.
 The supplementary-plane golden and its expected metadata live at
 `test/fixtures/compiler/rfc8785/normalized-supplementary-plane.json`. The corpus publishes no package-lock fingerprint form.
+This resolves the former GAP-004. [FR-145](../spec/functional/FR-145-name-the-normalized-ir-canonicalization.md)
+defines the normalized form, and the separate package-lock fingerprint has
+been retired.
 
 ## Versioning
 
