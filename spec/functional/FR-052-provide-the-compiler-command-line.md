@@ -32,6 +32,7 @@ code by the same three verbs.
 ## Inputs
 
 - `compile --package <dir> [--package-path <dir>]... [--profile <name>] --out <file> [--diagnostics <file>] [--dialect <dialect>] [--limits <file>]`
+- Native `compile --dialect spec-bundle --package <bundle root> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]`
 - `inspect --ir <file> [--json] [--package <dir>]`
 - `diff --old <ir> --new <ir> --out <file> [--old-profile <file>] [--new-profile <file>] [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...`
 - A `--limits` file valid against `schema/semantic/v1/compiler-request.schema.json#/properties/limits`
@@ -62,6 +63,7 @@ code by the same three verbs.
 - If a compile produces a blocking diagnostic, then `compile` SHALL leave a pre-existing `--out` file byte-unchanged and SHALL create no file at that path where none existed.
 - `compile` SHALL write sorted diagnostics as a JSON array to `--diagnostics` when given, and to standard error as one line per diagnostic otherwise.
 - `compile` SHALL default `--dialect` to `typespec` and `--profile` to the manifest's single profile.
+- Native `compile --dialect spec-bundle` SHALL take a bundle directory as its `--package` and require at least one explicit `--module` root. It SHALL pass repeated module flags in command-line order and report the same byte outputs, refusals, diagnostics and status codes as the [FR-099](./FR-099-provide-the-extraction-frontend-command-line.md) lift. TypeSpec package profile, search-path, entrypoint and limits flags are inapplicable to this route.
 - If the manifest declares more than one profile and the caller names none, then `compile` SHALL raise `agent-ix.compiler.AMBIGUOUS_PROFILE`.
 - `compile` SHALL apply `DEFAULT_LIMITS` where `--limits` is absent, and the file's values where it is present.
 - `inspect` SHALL print a deterministic summary — contract version, package identity and version, source dialect and per-kind type counts, followed by one line per type giving identity, kind, and the counts of its fields, constraints, relationships, operations, and clauses — sorted by identity.
@@ -103,6 +105,7 @@ code by the same three verbs.
 | FR-052-AC-15 | `compilePackage` runs its five phases in the declared order and stops at the first blocking phase, asserted by an instrumented phase recorder; `compiler-request.schema.json` has no `lockFingerprint` required or property member and refuses a request carrying it. | Unit |
 | FR-052-AC-16 | Every path the CLI creates during a fixture compile is a caller-named path or its `.tmp` sibling. | Integration |
 | FR-052-AC-17 | Native inspect reports a schema-invalid document with a located diagnostic and exit 1. Unreadable or malformed JSON input reports the named file and exits 2. Successful text and canonical JSON inspections include every diagnostic suppression the reader reports. | Test |
+| FR-052-AC-18 | Native `compile --dialect spec-bundle` forwards ordered repeated `--module` flags and preserves the FR-099 output and exit behavior. A missing module or a flag inapplicable to that route is a usage error. | Test |
 
 ## PLAT-1205 retirement
 
