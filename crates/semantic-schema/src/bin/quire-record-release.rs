@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 use agent_ix_semantic_schema::{CORE_RECORD, ENTERPRISE_PROFILE};
+use ix_trace_rs::implements;
 use serde_json::Value;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -26,6 +27,7 @@ fn output(command: &mut Command) -> Result<Vec<u8>> {
     Ok(result.stdout)
 }
 
+#[implements("FR-150-AC-4")]
 fn check_projection(root: &Path, package: &Path, scratch: &Path, expected: &str) -> Result<()> {
     output(
         Command::new(root.join("node_modules/.bin/tsp"))
@@ -54,6 +56,7 @@ fn check_projection(root: &Path, package: &Path, scratch: &Path, expected: &str)
     Ok(())
 }
 
+#[implements("FR-150-AC-4")]
 fn check_archive(archive: &Path, version: &str) -> Result<()> {
     let read = |name: &str| {
         output(
@@ -91,6 +94,7 @@ fn check_archive(archive: &Path, version: &str) -> Result<()> {
     Ok(())
 }
 
+#[implements("FR-150-AC-4")]
 fn stage(version: &str, destination: &Path) -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
