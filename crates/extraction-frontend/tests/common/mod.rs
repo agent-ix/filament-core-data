@@ -285,8 +285,6 @@ pub fn copy_tree(src: &Path, dst: &Path) {
     }
 }
 
-/// The parsed JSON of `path`.
-
 /// The offset of the first differing byte of `a` and `b`, when they differ.
 pub fn first_difference(a: &[u8], b: &[u8]) -> Option<usize> {
     a.iter()
