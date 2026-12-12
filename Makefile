@@ -197,11 +197,12 @@ generate-typescript-check:
 # -----------------------------------------------------------------------------
 # Contract compiler (issue #19)
 # -----------------------------------------------------------------------------
-# The contract path: resolve a package graph, build and verify its lock, run the
-# selected frontend, validate, and write one versioned IR document. `emit-ir`
-# above stays the frozen issue #4 prototype route.
+# Resolve packages, run the Rust compiler's selected frontend, admit its IR and
+# write the selected outputs. The feasibility spike's prototype is separate.
 
-PACKAGE ?= test/fixtures/compiler/packages/assurance
+SEMANTIC_COMPILER ?= cargo run --quiet --locked -j 4 -p agent-ix-semantic-compiler --bin semantic-compiler --
+PACKAGE ?= test/fixtures/compiler/shared/typespec/records-and-scalars
+PACKAGE_PATHS ?=
 COMPILE_OUT ?= dist/compiler/semantic-ir.json
 IR ?= $(COMPILE_OUT)
 PROFILE ?= default
@@ -209,15 +210,15 @@ ENTRY ?= types/main.tsp
 
 .PHONY: compiler-compile
 compiler-compile:
-	node src/compiler/cli.mjs compile --package $(PACKAGE) --profile $(PROFILE) --entrypoint $(ENTRY) --out $(COMPILE_OUT)
+	$(SEMANTIC_COMPILER) compile --package "$(PACKAGE)" $(foreach root,$(PACKAGE_PATHS),--package-path "$(root)") $(if $(PROFILE),--profile "$(PROFILE)",) --entrypoint "$(ENTRY)" --out "$(COMPILE_OUT)"
 
 .PHONY: compiler-inspect
 compiler-inspect:
-	node src/compiler/cli.mjs inspect --ir $(IR) --package $(PACKAGE)
+	$(SEMANTIC_COMPILER) inspect --ir "$(IR)" --package "$(PACKAGE)"
 
 .PHONY: compiler-diff
 compiler-diff:
-	node src/compiler/cli.mjs diff --old $(OLD) --new $(NEW) --out $(DIFF_OUT)
+	$(SEMANTIC_COMPILER) diff --old "$(OLD)" --new "$(NEW)" --out "$(DIFF_OUT)"
 
 # -----------------------------------------------------------------------------
 # Rust/Serde semantic codegen backend (issue #21)
