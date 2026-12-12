@@ -13,6 +13,15 @@
 			"value": "ix://agent-ix/conformance/relationship/node-references-node"
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/8/relationships/0/targetEnd/multiplicity",
+			"value": {
+				"lower": 0,
+				"ordered": true,
+				"unique": true
+			}
+		},
+		{
 			"op": "replace",
 			"path": "/ir/types/8/relationships/0/targetEnd/multiplicity",
 			"value": {

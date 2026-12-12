@@ -10,7 +10,7 @@ import {
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
@@ -795,6 +795,11 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 
 		// AC-14. Each perturbed generation is compared against the committed
 		// bytes, so agreeing with them is agreeing with each other.
+		// Keep Cargo and rustup bootstrapped while the generator sees a new HOME.
+		const toolchainEnv = {
+			CARGO_HOME: process.env.CARGO_HOME || join(homedir(), ".cargo"),
+			RUSTUP_HOME: process.env.RUSTUP_HOME || join(homedir(), ".rustup"),
+		};
 		const perturbations: NodeJS.ProcessEnv[] = [
 			{ TZ: "UTC" },
 			{ TZ: "Pacific/Kiritimati" },
@@ -810,7 +815,7 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 					"--tree",
 					resolve(scratchRoot, "d"),
 				],
-				env,
+				{ ...toolchainEnv, ...env },
 			);
 			expect(result.ok, `${JSON.stringify(env)}: ${result.output}`).toBe(true);
 		}

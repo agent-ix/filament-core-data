@@ -1,8 +1,9 @@
 /** FR-138-AC-3: emit kernel and domain packages for the pinned pilot. */
+
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { basename, join, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const seed = JSON.parse(
@@ -80,7 +81,7 @@ const cargo = [
 ];
 const scratch = mkdtempSync(join(tmpdir(), "sysml-pilot-check-"));
 try {
-	const paths = [];
+	const projections = [];
 	for (const [name, ir] of [
 		["kernel", kernel],
 		["config-domain", domain],
@@ -109,24 +110,47 @@ try {
 				`${name} projection refused: ${JSON.stringify(manifest.diagnostics)}`,
 			);
 		}
-		paths.push(...manifest.files.map((file) => join(output, file.path)));
+		projections.push({
+			name,
+			paths: manifest.files.map((file) => join(output, file.path)),
+		});
 	}
 	const python = process.env.SYSML_PILOT_PYTHON ?? "poetry";
+	const checker = resolve(root, "scripts/check-sysml-pilot.py");
 	const args = process.env.SYSML_PILOT_PYTHON
-		? [resolve(root, "scripts/check-sysml-pilot.py"), ...paths]
-		: [
-				"run",
-				"python",
-				resolve(root, "scripts/check-sysml-pilot.py"),
-				...paths,
-			];
-	const check = spawnSync(python, args, {
-		cwd: root,
-		stdio: "inherit",
-		env: process.env,
-	});
-	if (check.error) throw check.error;
-	if (check.status !== 0) process.exitCode = check.status ?? 1;
+		? [checker]
+		: ["run", "python", checker];
+	for (const path of projections.flatMap((projection) => projection.paths)) {
+		// Each checker process reports acceptance for its own input package.
+		const check = spawnSync(python, [...args, path], {
+			cwd: root,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "inherit"],
+			env: process.env,
+		});
+		if (check.error) throw check.error;
+		process.stdout.write(check.stdout);
+		if (check.status !== 0) {
+			process.exitCode = check.status ?? 1;
+			break;
+		}
+		const prefix = "FR-138-AC-3 pilot accepted ";
+		const accepted = check.stdout
+			.split(/\r?\n/)
+			.filter((line) => line.startsWith(prefix));
+		if (accepted.length !== 1 || accepted[0] !== `${prefix}${basename(path)}`) {
+			throw new Error(
+				`the pilot did not report acceptance for emitted package ${path}`,
+			);
+		}
+	}
+	if (!process.exitCode) {
+		for (const { name, paths } of projections) {
+			console.log(
+				`FR-138-AC-3 pilot accepted all ${paths.length} emitted package(s) from ${name}`,
+			);
+		}
+	}
 } finally {
 	rmSync(scratch, { recursive: true, force: true });
 }
