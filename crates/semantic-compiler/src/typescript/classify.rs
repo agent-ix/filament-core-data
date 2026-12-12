@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use agent_ix_semantic_ir::json::{try_to_canonical_string, Json};
+use ix_trace_rs::implements;
 
 use super::normalized::materialize;
 use crate::{array, NULL};
@@ -74,6 +75,7 @@ const FIELD_MEMBERS: &[&str] = &[
     "extensions",
 ];
 
+#[implements("FR-069-AC-28")]
 pub(super) fn classify(
     before: &Json,
     after: &Json,

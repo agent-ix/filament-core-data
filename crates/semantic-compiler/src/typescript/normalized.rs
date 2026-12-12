@@ -1,5 +1,7 @@
 use agent_ix_semantic_ir::json::{try_to_canonical_string, Json};
+use ix_trace_rs::implements;
 
+#[implements("FR-069-AC-27")]
 pub(super) fn comparison_bytes(authored: &Json) -> Result<String, String> {
     try_to_canonical_string(&materialize(authored)).map_err(|error| error.to_string())
 }
