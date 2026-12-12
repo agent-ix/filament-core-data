@@ -204,7 +204,7 @@ function emitConsumers(output) {
 	);
 }
 
-function generate(output) {
+function generate(output, python) {
 	mkdirSync(output, { recursive: true });
 	const officialRaw = resolve(output, ".raw-official");
 	const customRaw = resolve(output, ".raw-custom");
@@ -271,7 +271,6 @@ function generate(output) {
 		resolve(output, "generated/custom/typescript/index.ts"),
 		emitTypeScript(ir),
 	);
-	const python = ensurePython();
 	const pythonSchema = resolve(
 		output,
 		"generated/custom/python/input.schema.json",
@@ -399,22 +398,15 @@ function generate(output) {
 	return ir;
 }
 
-function ensurePython() {
-	const environment = resolve(spike, ".venv");
-	const python = resolve(environment, "bin/python");
-	if (!existsSync(python)) run("python3", ["-m", "venv", environment]);
-	const probeArguments = [
-		"-c",
-		"import importlib.metadata, pydantic; print(importlib.metadata.version('datamodel-code-generator') + '/' + pydantic.__version__)",
-	];
-	let probe = run(python, probeArguments, { allowFailure: true });
-	if (probe.exitCode !== 0) {
-		run(resolve(environment, "bin/pip"), [
-			"install",
-			"pydantic",
-			"datamodel-code-generator",
-		]);
-		probe = run(python, probeArguments);
+function pythonInterpreter() {
+	const python = resolve(root, ".venv/bin/python");
+	const setup =
+		"Install the repository's Poetry-locked Python backend dependencies with Python 3.13; see the spike README.";
+	if (!existsSync(python))
+		throw new Error(`Missing repository .venv. ${setup}`);
+	const version = run(python, ["--version"]).stdout.trim();
+	if (!version.startsWith("Python 3.13.")) {
+		throw new Error(`Unsupported repository interpreter: ${version}. ${setup}`);
 	}
 	return python;
 }
@@ -457,7 +449,7 @@ function capability(
 	};
 }
 
-function validate(output) {
+function validate(output, python) {
 	const schema = json(
 		resolve(output, "generated/official/json-schema/semantic.json"),
 	);
@@ -537,7 +529,6 @@ function validate(output) {
 			: resolve(typescriptOutput, fallbackConsumer),
 	]);
 
-	const python = ensurePython();
 	run(python, ["-B", resolve(output, "generated/custom/python/consumer.py")], {
 		env: { PYTHONDONTWRITEBYTECODE: "1" },
 	});
@@ -918,9 +909,10 @@ function compare(expected, actual) {
 }
 
 try {
+	const python = pythonInterpreter();
 	const first = resolve(experimentRoot, "first");
-	generate(first);
-	validate(first);
+	generate(first, python);
+	validate(first, python);
 	const retained = ["generated", "evidence", "report.md"];
 	if (checkMode) {
 		for (const path of retained)

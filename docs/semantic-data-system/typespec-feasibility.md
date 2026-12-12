@@ -76,17 +76,19 @@ node src/compiler/cli.mjs emit-ir --entrypoint spikes/typespec-feasibility/main.
 
 ### Host reproducibility
 
-`pnpm run spike:typespec:check` cannot pass off the workstation that minted the
-evidence, for two measured reasons recorded in
-[issue #42](https://github.com/agent-ix/filament-core-data/issues/42):
+[Issue #42](https://github.com/agent-ix/filament-core-data/issues/42) recorded
+three sources of host-dependent replay failures.
 
-1. The generated Rust package pinned only `serde` and `serde_json`, so its
-   retained `Cargo.lock` was regenerated on every run and drifted whenever a
-   transitive crate published. **Issue #27 fixes this** by seeding the committed
-   lockfile instead of resolving afresh; it changes no committed byte.
-2. The generated Python models target 3.13 and import `StrEnum`, so a host whose
-   `python3` is 3.10 cannot import them. The required floor is undeclared.
+1. Rust transitive dependencies drifted when a run generated a new lockfile.
+   Issue #27 seeded the retained `Cargo.lock` for the offline locked checks.
+2. Observed Node, Rust and Python versions appeared in the compared evidence.
+   The toolchain inventory was later retired in
+   [PR #252](https://github.com/agent-ix/filament-core-data/pull/252).
+3. The Python models target 3.13 and import `StrEnum`, which Python 3.10
+   lacks. The runner uses the repository-local Python 3.13 environment
+   provisioned from `poetry.lock` for generation and for both consumers.
 
-Because of 2, the promotion is verified per component — the semantic IR,
-TypeScript, Rust and Python-input bytes are each compared against the committed
-issue #4 goldens — rather than by a full replay.
+`pnpm run spike:typespec:check` replays the spike in temporary output and
+compares it with the retained evidence. The
+[spike README](../../spikes/typespec-feasibility/README.md) records the
+locked installs and the prerequisites for the check.

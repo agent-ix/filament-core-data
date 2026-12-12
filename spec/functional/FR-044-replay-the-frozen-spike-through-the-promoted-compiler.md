@@ -40,6 +40,7 @@ retained-evidence file, the delta this requirement records.
 - The spike SHALL obtain its semantic IR from the promoted compiler CLI.
 - The spike SHALL stamp the historical generator identity `@agent-ix/typespec-semantic-ir-emitter-spike@0.0.0` into that IR, so `generated/custom/semantic-ir.json` stays byte-identical to the issue #4 record.
 - The spike SHALL obtain its TypeScript, Rust, and Python-input outputs from the promoted backends.
+- The spike SHALL run Python generation and the Python consumers with the repository-local Python 3.13 environment provisioned from `poetry.lock`. If that environment is missing or uses an unsupported Python version, the spike SHALL fail with provisioning instructions before generation.
 - The spike SHALL copy the committed `Cargo.lock` into each freshly generated Rust package before running `cargo check --offline --locked`, so the retained transitive versions are verified rather than replaced.
 - If no committed `Cargo.lock` exists while the runner is in `--check` mode, then the runner SHALL fail naming the missing lockfile rather than generate one, because generating one is a silent rebaseline.
 - Where the runner is in generate mode and no committed lockfile exists, the runner SHALL generate one once.
@@ -57,13 +58,13 @@ retained-evidence file, the delta this requirement records.
 | FR-044-CON-2 | The maintainer SHALL NOT regenerate the committed `Cargo.lock`; seeding it is the determinism fix, and rewriting it would discard the transitive versions the issue #4 evidence was minted against. | Reproducibility | Lockfile seeding test and review |
 | FR-044-CON-3 | No `file:` or `link:` dependency specifier SHALL remain anywhere in the repository after the promotion. | Maintainability | Dependency inspection |
 | FR-044-CON-4 | `cargo check --offline --locked` resolves from the local cargo cache and consults no index, so seeding the lockfile pins the transitive set but does not fetch it; the maintainer SHALL record a host whose cache lacks a pinned crate as an unmet host prerequisite rather than regenerate the lockfile. | Reproducibility | Host prerequisite inspection |
-| FR-044-CON-5 | A full green `pnpm run spike:typespec:check` additionally requires the host floor recorded in issue #42; the maintainer SHALL NOT edit retained evidence to make the check pass on a non-conforming host. | Integrity | Issue #42 |
+| FR-044-CON-5 | The maintainer SHALL NOT edit retained evidence to make the check pass on a host that lacks the documented replay prerequisites. | Integrity | Review and host prerequisite inspection |
 
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-044-AC-1 | On a host meeting the issue #42 floor, `pnpm run spike:typespec:check` exits zero on the promotion branch. Blocked on issue #42; the per-component byte-identity in FR-041-AC-2, FR-042-AC-1, FR-042-AC-2 and FR-043-AC-1 is the evidence available without it. | Test |
+| FR-044-AC-1 | With the locked Node and Python dependencies and the retained Rust crates available locally, `pnpm run spike:typespec:check` exits zero after matching the regenerated evidence byte for byte. | Test (TC-370) |
 | FR-044-AC-2 | The committed `evidence/custom.json` carries exactly the keys of the frozen issue #4 record transcribed into the test. Only `command` differs and it equals the promoted command specified in Behavior. | Test |
 | FR-044-AC-3 | The runner seeds the generated Rust package with the committed `Cargo.lock`. An offline locked check leaves the seeded file byte-identical. | Test |
 | FR-044-AC-4 | With no committed lockfile present, the runner in `--check` mode exits non-zero naming the missing lockfile instead of generating one. | Test |
