@@ -82,10 +82,12 @@ or test document is outside the lift even when it carries an `object` key.
 against the supplied module manifests. The extraction frontend consumes that
 extraction and lowers each object artifact to the construct and rules its
 module declares. The type identity is `ix://<org>/<name>/<artifact id>`, with
-the artifact ID carried verbatim. The declared name, taken from `name` or
-falling back to `title`, becomes `displayName`. Code generators derive the
-target-language type or class name from that declared name using their naming
-rules. [FR-093](../../../spec/functional/FR-093-lower-field-declarations-to-ir-fields.md) ·
+the artifact ID carried verbatim. For `displayName`, the frontend uses
+`name` when it is a semantic-core `Identifier`, or `title` when it is a valid
+`Identifier` and `name` is absent or invalid. If neither qualifies, the frontend
+refuses the artifact with `UNNAMEABLE_ARTIFACT` at its frontmatter. Code generators
+derive the target-language type or class name from `displayName` using their
+naming rules. [FR-093](../../../spec/functional/FR-093-lower-field-declarations-to-ir-fields.md) ·
 [FR-095](../../../spec/functional/FR-095-mint-package-identity-and-provenance.md) ·
 [FR-143](../../../spec/functional/FR-143-lift-object-type-artifacts-to-their-constructs.md)
 
