@@ -1288,7 +1288,7 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 	});
 
 	/** Traces: TC-1817; FR-094-AC-14, FR-094-CON-2. */
-	it("derives a relationship's targetEnd.role and composite from the registry, not the decorator", () => {
+	it("derives a relationship's targetEnd.role and composite from the registry, not the decorator", async () => {
 		// The decorator resolves the verb and lowering uses the inverse it records.
 		const artifact = (compiled.ir as never as { types: Json[] }).types.find(
 			(type) => type.identity === "ix://agent-ix/assurance/Artifact",
@@ -1317,7 +1317,33 @@ describe("semantic vocabulary and identity minting (FR-053)", () => {
 		for (const relationship of relationships) {
 			expect((relationship.sourceEnd as Json).role).toBeTruthy();
 		}
-	});
+
+		const lowered = await compileSource(
+			[
+				"using AgentIx.Semantic.Decorators;",
+				"namespace AgentIx.Semantic;",
+				"model Member { id: string; }",
+				'@relationship("contains", "structural", "ix://agent-ix/probe/Member", 0, 1)',
+				'@relationship("triggers", "behavioral", "ix://agent-ix/probe/Member", 0, 1)',
+				"model Owner { id: string; }",
+			].join("\n"),
+		);
+		expect(lowered.diagnostics).toEqual([]);
+		const owner = (lowered.ir as { types: Json[] }).types.find(
+			(type) => type.identity === "ix://agent-ix/probe/Owner",
+		);
+		const ownerRelationships = owner?.relationships as Json[];
+		const contains = ownerRelationships.find(
+			(relationship) => (relationship.sourceEnd as Json).role === "contains",
+		);
+		expect(contains?.composite).toBe(true);
+		expect(contains?.targetEnd).toHaveProperty("role", PART_OF);
+		const triggers = ownerRelationships.find(
+			(relationship) => (relationship.sourceEnd as Json).role === "triggers",
+		);
+		expect(triggers?.composite).toBe(false);
+		expect(triggers?.targetEnd).not.toHaveProperty("role");
+	}, 60000);
 
 	/** Traces: TC-1818; FR-094-AC-14. */
 	it("refuses a relationship verb the loaded edge vocabulary does not declare", async () => {
