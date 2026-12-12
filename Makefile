@@ -530,9 +530,9 @@ endif
 spec-to-targets: rust-toolchain-check
 	rm -rf $(SPEC_PIPELINE_STAGING)
 	mkdir -p $(SPEC_PIPELINE_STAGING)/business $(SPEC_PIPELINE_STAGING)/architecture
-	$(EXTRACTION_RUN) lift --bundle $(SPEC_PIPELINE_BUNDLE) $(foreach module,$(MODULES),--module $(module)) --out $(SPEC_PIPELINE_STAGING)/business/semantic-ir.json
+	$(SEMANTIC_COMPILER) compile --dialect spec-bundle --package "$(SPEC_PIPELINE_BUNDLE)" $(foreach module,$(MODULES),--module "$(module)") --out "$(SPEC_PIPELINE_STAGING)/business/semantic-ir.json"
 	node scripts/spec-to-targets.mjs $(SPEC_PIPELINE_STAGING)/business/semantic-ir.json $(SPEC_PIPELINE_STAGING)/business --compile
-	$(EXTRACTION_RUN) lift --bundle $(EXTRACTION_FIXTURES)/architecture $(foreach module,$(ARCHITECTURE_MODULES),--module $(module)) --out $(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json
+	$(SEMANTIC_COMPILER) compile --dialect spec-bundle --package "$(EXTRACTION_FIXTURES)/architecture" $(foreach module,$(ARCHITECTURE_MODULES),--module "$(module)") --out "$(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json"
 	node scripts/spec-to-targets.mjs $(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json $(SPEC_PIPELINE_STAGING)/architecture --compile
 
 .PHONY: extraction-frontend-deny
