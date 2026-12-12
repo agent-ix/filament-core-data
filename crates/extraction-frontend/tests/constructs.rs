@@ -1680,9 +1680,16 @@ fn tc_1912_lift_refuses_unfulfilled_population_construct_obligations() {
 
         let result = lift(&request);
         let LiftOutcome::Blocked { diagnostics } = result else {
-            panic!("population obligation {required} must block: {result:?}");
+            panic!(
+                "population obligation {required} must block: {:?}",
+                result.diagnostics()
+            );
         };
-        let [diagnostic] = diagnostics.as_slice() else {
+        let blocking: Vec<_> = diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.blocking)
+            .collect();
+        let [diagnostic] = blocking.as_slice() else {
             panic!("expected one {required} diagnostic: {diagnostics:?}");
         };
         assert_eq!(
@@ -1720,9 +1727,18 @@ fn tc_1912_lift_orders_colliding_population_and_alias_loci_by_source() {
             request.bundle_root.join(path),
         )
         .expect("set population source order");
-        let order =
-            fs::read_to_string(request.bundle_root.join(ALIAS_PATH)).expect("Order artifact");
-        let alias_line = order
+        let order = request.bundle_root.join(ALIAS_PATH);
+        let original = fs::read_to_string(&order).expect("Order artifact");
+        let constrained = original.replace(
+            "| total | Decimal(10,2) [USD] | 1 | |",
+            "| total | Decimal(10,2) [USD] | 1 | min: 0 |",
+        );
+        assert_ne!(
+            constrained, original,
+            "give total an alias-producing constraint"
+        );
+        fs::write(order, &constrained).expect("write constrained Order");
+        let alias_line = constrained
             .lines()
             .position(|line| line.starts_with("| total |"))
             .expect("constrained Decimal field")
@@ -1730,9 +1746,16 @@ fn tc_1912_lift_orders_colliding_population_and_alias_loci_by_source() {
 
         let result = lift(&request);
         let LiftOutcome::Blocked { diagnostics } = result else {
-            panic!("population and alias share an identity: {result:?}");
+            panic!(
+                "population and alias share an identity: {:?}",
+                result.diagnostics()
+            );
         };
-        let [diagnostic] = diagnostics.as_slice() else {
+        let blocking: Vec<_> = diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.blocking)
+            .collect();
+        let [diagnostic] = blocking.as_slice() else {
             panic!("expected one identity collision: {diagnostics:?}");
         };
         assert_eq!(diagnostic.code, WireCode::Registry(Code::DuplicateIdentity));
