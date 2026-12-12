@@ -161,7 +161,13 @@ fn field_named<'a>(record: &'a Value, name: &str) -> &'a Value {
 /// SCHEMA_VIOLATION at every `multiplicity` the reader saw.
 fn ir_document(lift: &Lift) -> Value {
     let envelope = Envelope::new(&lift.bundle, &[]);
-    let doc = assemble(&envelope, &lift.lowered.types, &lift.lowered.constructs).expect("assemble");
+    let doc = assemble(
+        &envelope,
+        &lift.lowered.types,
+        &lift.lowered.populations,
+        &lift.lowered.constructs,
+    )
+    .expect("assemble");
     json!({ "ir": doc })
 }
 
@@ -249,8 +255,14 @@ fn tc_1220_table_root_and_fence_root_lower_to_byte_identical_types_and_fields_fo
     // document rather than comparing a normalized document against a raw one.
     let mut fence_doc = ir_document(&table);
     let fence_envelope = Envelope::new(&fence.bundle, &[]);
-    fence_doc["ir"]["types"] =
-        assemble(&fence_envelope, &fence.lowered.types, &[]).expect("assemble")["types"].clone();
+    fence_doc["ir"]["types"] = assemble(
+        &fence_envelope,
+        &fence.lowered.types,
+        &fence.lowered.populations,
+        &[],
+    )
+    .expect("assemble")["types"]
+        .clone();
     let table_doc = ir_document(&table);
     let n =
         |doc: &Value| normalized(&parse_json(&serde_json::to_string(doc).expect("s")).expect("p"));

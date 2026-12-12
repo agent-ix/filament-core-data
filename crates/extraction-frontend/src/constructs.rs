@@ -25,7 +25,7 @@
 //!
 //! `unlowered_declaration` refuses an artifact whose extraction carries a
 //! declaration no construct member lowers — FR-075 generalization, abstract
-//! types, field features, effect frames, populations and `Members` tables,
+//! types, field features, effect frames and unsupported `Members` tables,
 //! a model table for a member the declaration forbids, and FR-076
 //! relationship rows, extracted or not (this frontend supplies the engine
 //! no relation vocabulary) — so that nothing authored is silently lost. An
@@ -33,7 +33,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use agent_ix_semantic_ir::vocabulary::{Declaration, Member, Presence, Rule, Shape};
+use agent_ix_semantic_ir::vocabulary::{
+    Declaration, Member, Presence, Rule, Shape, POPULATION_MEANING,
+};
 use ix_trace_rs::implements;
 use quire_rs::semantic::{
     AvailabilityState, ConnectionDirection, EnumValueDecl, FeatureKind, FeatureOrderDecl,
@@ -743,6 +745,7 @@ pub(crate) fn unlowered_declaration(
 /// lower: `values` lower on an enumeration shape only, and a model table
 /// lowers where the declaration does not forbid its member.
 #[implements("FR-143-AC-6")]
+#[implements("FR-143-AC-14")]
 fn unlowered_model_feature(
     declaration: Option<&Declaration>,
     model: &ModelDeclarations,
@@ -800,7 +803,11 @@ fn unlowered_model_feature(
             "Modifies, Creates or Deletes lines",
             false,
         ),
-        (population.is_some(), "a population `Members` table", false),
+        (
+            population.is_some(),
+            "a population `Members` table",
+            declaration.is_some_and(|declaration| declaration.meaning == POPULATION_MEANING),
+        ),
         (members.is_some(), "a `Members` table", false),
         (values.is_some(), "a `Values` table", enumeration),
         (states.is_some(), "a `States` table", admits(Member::States)),

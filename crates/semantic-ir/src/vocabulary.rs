@@ -350,6 +350,9 @@ pub struct DeclarationError {
 /// The meaning whose non-alias construct types may carry an optional target.
 pub const VALUE_TYPE_MEANING: &str = "filament.meaning.model.value-type/v1";
 
+/// The meaning an embedded construct declares for an instance population.
+pub const POPULATION_MEANING: &str = "filament.meaning.model.population/v1";
+
 fn error(pointer: impl Into<String>, message: impl Into<String>) -> DeclarationError {
     DeclarationError {
         pointer: pointer.into(),
