@@ -30,7 +30,10 @@ version = "0.1.0"
 dependencies = [
  "agent-ix-extraction-frontend",
  "agent-ix-semantic-ir",
+ "agent-ix-semantic-schema",
  "ix-trace-rs 0.1.0",
+ "jsonschema",
+ "serde_json",
  "tempfile",
 ]
 
