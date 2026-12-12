@@ -1,15 +1,13 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::fs;
 use std::io::{Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 
-use agent_ix_extraction_frontend::write::{stage_output, StagedOutput};
 use agent_ix_semantic_compiler::{
     sysml,
-    targets::{generate_with_producer, Producer, State, Target},
+    targets::{generate_with_producer, Producer, Target},
     IrLimits,
 };
 use agent_ix_semantic_ir::{
@@ -20,6 +18,9 @@ use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
 use crate::{read_json_flag as flag_document, read_wire_flag, value};
+
+#[path = "generate_output.rs"]
+mod generate_output;
 
 #[cfg(test)]
 mod formatter;
@@ -113,9 +114,7 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
         json!({"identity":sysml::IDENTITY, "version":sysml::VERSION, "supportedIrVersions":["2.0.0"],
             "supportedFeatures":["record", "enum", "alias", "scalar"], "options":{}})
     } else if arguments.target == Target::Rust {
-        json!({"identity":agent_ix_semantic_compiler::rust_serde::IDENTITY, "version":"0.1.0",
-            "supportedIrVersions":["2.0.0"],
-            "supportedFeatures":["kind:scalar", "kind:record", "kind:enum", "kind:union", "kind:alias", "kind:sequence", "kind:map", "kind:reference"], "options":{}})
+        agent_ix_semantic_compiler::rust_serde::backend()
     } else if arguments.target == Target::JsonSchema || arguments.target.python_profile().is_some()
     {
         let identity = if arguments.target == Target::JsonSchema {
@@ -138,36 +137,6 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
     };
     members.push(("ir".to_owned(), ir));
     Ok(inner)
-}
-
-fn output_path(root: &Path, relative: &Path) -> Result<PathBuf, (u8, String)> {
-    let refusal = || {
-        (
-            1,
-            format!("output path escapes its root: {}", relative.display()),
-        )
-    };
-    let mut parent = root.to_owned();
-    let file = relative.file_name().ok_or_else(refusal)?;
-    for component in relative.components() {
-        if !matches!(component, Component::Normal(_)) {
-            return Err(refusal());
-        }
-    }
-    if let Some(relative_parent) = relative.parent() {
-        for part in relative_parent.components() {
-            parent.push(part);
-            match fs::symlink_metadata(&parent) {
-                Ok(metadata) if metadata.is_dir() => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    fs::create_dir(&parent)
-                        .map_err(|error| (1, format!("{}: {error}", parent.display())))?;
-                }
-                _ => return Err(refusal()),
-            }
-        }
-    }
-    Ok(parent.join(file))
 }
 
 fn diagnostic_line(diagnostic: &Located) -> String {
@@ -272,45 +241,16 @@ pub(crate) fn run(arguments: GenerateArgs, stdout: &mut impl Write) -> Result<u8
     let manifest = generation
         .manifest_json()
         .map_err(|error| (1, error.to_string()))?;
-    let blocked = generation.state != State::Success
-        || generation
-            .diagnostics
-            .iter()
-            .any(|finding| finding.blocking);
-    let mut staged = Vec::new();
-    if !blocked && !generation.files.is_empty() {
-        fs::create_dir_all(&arguments.out_root)
-            .map_err(|error| (1, format!("{}: {error}", arguments.out_root.display())))?;
-        for file in generation.files {
-            let path = output_path(&arguments.out_root, Path::new(&file.path))?;
-            staged.push(stage(&path, file.text.as_bytes())?);
-        }
-    }
-    if let Some(path) = &arguments.manifest {
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            fs::create_dir_all(parent)
-                .map_err(|error| (1, format!("{}: {error}", parent.display())))?;
-        }
-        staged.push(stage(path, manifest.as_bytes())?);
-    }
-    for (path, output) in staged {
-        output
-            .commit()
-            .map_err(|error| (1, format!("{}: {error}", path.display())))?;
-    }
+    generate_output::write(
+        &generation,
+        &arguments.out_root,
+        &manifest,
+        arguments.manifest.as_deref(),
+    )?;
     if arguments.manifest.is_none() {
         stdout
             .write_all(manifest.as_bytes())
             .map_err(|error| (1, error.to_string()))?;
     }
-    Ok(u8::from(blocked))
-}
-
-fn stage(path: &Path, bytes: &[u8]) -> Result<(PathBuf, StagedOutput), (u8, String)> {
-    stage_output(path, bytes)
-        .map(|output| (path.to_owned(), output))
-        .map_err(|error| (1, format!("{}: {error}", path.display())))
+    Ok(u8::from(generate_output::blocked(&generation)))
 }

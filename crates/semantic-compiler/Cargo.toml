@@ -1,5 +1,6 @@
 [package]
 name = "agent-ix-semantic-compiler"
+default-run = "semantic-compiler"
 version = "0.1.0"
 description = "Compiler for the Filament Semantic IR."
 edition.workspace = true

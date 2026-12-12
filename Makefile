@@ -208,10 +208,8 @@ compiler-diff:
 # -----------------------------------------------------------------------------
 # Rust/Serde semantic codegen backend (issue #21)
 # -----------------------------------------------------------------------------
-# The generator is JavaScript under `src/compiler/backends/rust-serde/`; the
-# reader, the conformance adapter and the two consumers are Rust under
-# `crates/`. These targets call `node` and `cargo` directly: `package.json` is a
-# prohibited path under NFR-023, so nothing here adds a script there.
+# Corpus generation uses the native compiler. The independent comparator and
+# backend catalogue checks still run through the existing Node harness.
 #
 # CARGO_TARGET_DIR is set on every target rather than left to `.cargo/config.toml`,
 # because the environment variable takes precedence over the config key and the
@@ -230,18 +228,24 @@ compiler-diff:
 # NFR-023 prohibits.
 export CARGO_TARGET_DIR := $(CURDIR)/node_modules/.cache/rust-target
 RUST_OUT ?= $(CARGO_TARGET_DIR)/generated
+RUST_CORPUS_BASES := $(CURDIR)/conformance/bases
+RUST_CORPUS_GENERATOR := $(CARGO_TARGET_DIR)/debug/rust-serde-corpus
 
 .PHONY: rust-toolchain-check
 rust-toolchain-check:
 	@command -v cargo >/dev/null || { echo "cargo is not on PATH: the Rust gates cannot run, and this is a failure rather than a skip"; exit 1; }
 	@command -v rustfmt >/dev/null || { echo "rustfmt is not on PATH: the FR-060 formatter gate cannot run, and this is a failure rather than a skip"; exit 1; }
 
+.PHONY: rust-corpus-tool
+rust-corpus-tool: rust-toolchain-check
+	cargo build --offline --locked -j 4 -p agent-ix-semantic-compiler --bin rust-serde-corpus
+
 .PHONY: rust-generate
-rust-generate: rust-toolchain-check
-	node src/compiler/backends/rust-serde/cli.mjs generate --out $(RUST_OUT)
+rust-generate: rust-corpus-tool
+	"$(RUST_CORPUS_GENERATOR)" --bases "$(RUST_CORPUS_BASES)" --out "$(RUST_OUT)"
 
 # The goldens under `test/fixtures/rust-serde/goldens/` are transcribed once, by
-# `cli.mjs generate --out` writing into them. `rust-check` never writes there:
+# `rust-goldens` writing into them. `rust-check` never writes there:
 # it regenerates into a scratch directory under CARGO_TARGET_DIR and compares,
 # so the check cannot pass by comparing a file to itself and cannot leave the
 # tree dirty (FR-060-CON-1).
@@ -257,21 +261,21 @@ RUST_GOLDEN_SCRATCH := $(CARGO_TARGET_DIR)/golden-write
 RUST_CHECK_SCRATCH := $(CARGO_TARGET_DIR)/golden-check
 
 .PHONY: rust-goldens
-rust-goldens:
+rust-goldens: rust-corpus-tool
 	rm -rf $(GOLDENS) $(RUST_GOLDEN_SCRATCH)
 	mkdir -p $(GOLDENS) $(RUST_GOLDEN_SCRATCH)
-	node src/compiler/backends/rust-serde/cli.mjs generate --out $(RUST_GOLDEN_SCRATCH)
+	"$(RUST_CORPUS_GENERATOR)" --bases "$(RUST_CORPUS_BASES)" --out "$(RUST_GOLDEN_SCRATCH)"
 	for crate in $(RUST_GOLDEN_SCRATCH)/*/; do cp -r "$${crate%/}" $(GOLDENS)/; done
 
 .PHONY: rust-check
-rust-check: rust-toolchain-check
+rust-check: rust-corpus-tool
 	node src/compiler/backends/rust-serde/cli.mjs check
 	rm -rf $(RUST_CHECK_SCRATCH)
 	mkdir -p $(RUST_CHECK_SCRATCH)
-	node src/compiler/backends/rust-serde/cli.mjs generate --out $(RUST_CHECK_SCRATCH)
-	for crate in $(GOLDENS)/*/; do diff -ru "$$crate" "$(RUST_CHECK_SCRATCH)/$$(basename $$crate)"; done
+	"$(RUST_CORPUS_GENERATOR)" --bases "$(RUST_CORPUS_BASES)" --out "$(RUST_CHECK_SCRATCH)"
+	diff -ru -x '*.output-manifest.json' "$(GOLDENS)" "$(RUST_CHECK_SCRATCH)"
 	node scripts/build-rust-backend-goldens.mjs --manifests $(RUST_CHECK_SCRATCH)
-	node scripts/build-rust-backend-goldens.mjs --determinism
+	node scripts/build-rust-backend-goldens.mjs --determinism "$(RUST_CORPUS_GENERATOR)"
 	node scripts/build-rust-backend-goldens.mjs --rustfmt
 
 .PHONY: rust-docs

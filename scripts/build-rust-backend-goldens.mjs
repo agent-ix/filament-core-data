@@ -8,7 +8,7 @@
  * copy of itself (FR-060-CON-2).
  *
  * Usage:
- *   --determinism     two runs, then TZ, LANG, PWD and HOME perturbations
+ *   --determinism [generator]   two runs, then TZ, LANG, PWD and HOME perturbations
  *   --rustfmt         rustfmt --check over every committed golden crate
  *   --manifests <dir> the file list in each generated manifest is sorted
  */
@@ -54,12 +54,17 @@ function walk(dir, prefix = "") {
 // The determinism evidence
 // ---------------------------------------------------------------------------
 
-/** Runs `cli.mjs generate` into a fresh directory and returns its bytes. */
+/** Runs generation into a fresh directory and returns its bytes. */
 function generateInto(label, { env = {}, cwd = ROOT } = {}) {
 	const target = targetDir();
 	mkdirSync(target, { recursive: true });
 	const out = mkdtempSync(join(target, "determinism-"));
-	const result = spawnSync(process.execPath, [CLI, "generate", "--out", out], {
+	const generator = process.argv[3];
+	const command = generator ?? process.execPath;
+	const args = generator
+		? ["--bases", join(ROOT, "conformance", "bases"), "--out", out]
+		: [CLI, "generate", "--out", out];
+	const result = spawnSync(command, args, {
 		cwd,
 		encoding: "utf8",
 		env: { ...process.env, ...env },

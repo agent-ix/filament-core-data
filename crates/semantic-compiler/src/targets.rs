@@ -133,6 +133,8 @@ impl FromStr for Target {
 pub enum State {
     /// The target emitted all supported files.
     Success,
+    /// The target emitted files after admission reported nonblocking findings.
+    Lossy,
     /// The request or its IR was refused.
     Invalid,
     /// The target cannot represent the admitted document.
