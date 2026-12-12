@@ -32,6 +32,10 @@ model Basket {
   @presence("optional") @multiplicity(1) authoredOptional: string[];
   @multiplicity(0) syntaxRequired: string[];
   @multiplicity(1) syntaxOptional?: string[];
+  requiredCollection: string[];
+  optionalCollection?: string[];
+  requiredSingleton: string;
+  optionalSingleton?: string;
 }
 "#,
     )
@@ -51,22 +55,30 @@ model Basket {
         .find(|ty| ty["displayName"] == "Basket")
         .expect("Basket declaration");
     let fields = basket["fields"].as_array().expect("Basket fields");
-    for (name, presence, lower) in [
-        ("authoredRequired", "required", 0),
-        ("authoredOptional", "optional", 1),
-        ("syntaxRequired", "required", 0),
-        ("syntaxOptional", "optional", 1),
+    for (name, presence, lower, upper) in [
+        ("authoredRequired", "required", 0, None),
+        ("authoredOptional", "optional", 1, None),
+        ("syntaxRequired", "required", 0, None),
+        ("syntaxOptional", "optional", 1, None),
+        ("requiredCollection", "required", 1, None),
+        ("optionalCollection", "optional", 0, None),
+        ("requiredSingleton", "required", 1, Some(1)),
+        ("optionalSingleton", "optional", 0, Some(1)),
     ] {
         let field = fields
             .iter()
             .find(|field| field["name"] == name)
             .expect(name);
         assert_eq!(field["presence"], presence, "{name}");
+        let multiplicity = &field["multiplicity"];
+        assert_eq!(multiplicity["lower"], lower, "{name}");
         assert_eq!(
-            field["multiplicity"],
-            serde_json::json!({"lower": lower, "ordered": false, "unique": false}),
+            multiplicity.get("upper"),
+            upper.map(serde_json::Value::from).as_ref(),
             "{name}"
         );
+        assert_eq!(multiplicity["ordered"], false, "{name}");
+        assert_eq!(multiplicity["unique"], false, "{name}");
     }
 }
 
