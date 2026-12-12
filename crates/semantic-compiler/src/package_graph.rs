@@ -19,6 +19,17 @@ pub struct RequirementSite {
     pub pointer: String,
 }
 
+/// One located import in a directed package cycle.
+#[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct CycleEdge {
+    /// The package that declared the import.
+    pub package: String,
+    /// The package named by the import.
+    pub target: String,
+    /// Pointer to the import in its manifest.
+    pub pointer: String,
+}
+
 /// A refusal raised before validating the selected graph's exports and profiles.
 #[derive(Debug, Eq, PartialEq)]
 pub enum SelectionError {
@@ -32,6 +43,8 @@ pub enum SelectionError {
     Unsatisfied(RequirementSite),
     /// Requirements with individual matches cannot all use one version.
     Conflict(Vec<RequirementSite>),
+    /// Each cycle starts at its least package identity and follows its imports.
+    Cycles(Vec<Vec<CycleEdge>>),
     /// Manifest versions did not settle to a single reproducible selection.
     Unstable,
     /// The selected graph exceeds the package budget.
@@ -79,8 +92,8 @@ pub struct SelectedPackage<'a> {
 ///
 /// Candidates are listed in search-directory order. If a selected version
 /// changes, the next pass recomputes requirements from reachable manifests,
-/// dropping requirements from the displaced version. Exports, cycles and
-/// profile compatibility are validated by later graph phases.
+/// dropping requirements from the displaced version. Exports and profile
+/// compatibility are validated by later graph phases.
 #[implements("FR-047-AC-1", "FR-047-AC-2", "FR-047-AC-11", "FR-047-AC-16")]
 pub fn select_packages<'a>(
     root: &'a PackageDocument<'_>,
@@ -129,6 +142,7 @@ pub fn select_packages<'a>(
             if let Some(error) = errors.into_iter().next() {
                 return Err(error);
             }
+            reject_cycles(&root, &candidates, &selected)?;
             return Ok(selected
                 .into_iter()
                 .map(|(identity, candidate)| SelectedPackage {
@@ -141,6 +155,90 @@ pub fn select_packages<'a>(
         selected = next;
     }
     Err(SelectionError::Unstable)
+}
+
+#[implements("FR-047-AC-4", "FR-047-AC-5")]
+fn reject_cycles(
+    root: &Manifest<'_>,
+    candidates: &[Manifest<'_>],
+    selected: &BTreeMap<&str, Option<usize>>,
+) -> Result<(), SelectionError> {
+    let mut adjacency = BTreeMap::new();
+    for (&identity, &candidate) in selected {
+        let manifest = candidate.map_or(root, |index| &candidates[index]);
+        let mut edges = manifest
+            .imports
+            .iter()
+            .enumerate()
+            .filter_map(|(index, item)| {
+                let target = item["packageIdentity"].as_str()?;
+                selected.contains_key(target).then_some((target, index))
+            })
+            .collect::<Vec<_>>();
+        edges.sort_unstable();
+        edges.dedup_by_key(|edge| edge.0);
+        adjacency.insert(identity, edges);
+    }
+
+    let mut done = BTreeSet::new();
+    let mut cycles = BTreeSet::new();
+    for &start in adjacency.keys() {
+        if done.contains(start) {
+            continue;
+        }
+        let mut stack = vec![(start, adjacency[start].iter(), None)];
+        let mut active = BTreeMap::from([(start, 0)]);
+        while let Some((identity, edges, _)) = stack.last_mut() {
+            let from = *identity;
+            let Some(&(target, import)) = edges.next() else {
+                done.insert(from);
+                active.remove(from);
+                stack.pop();
+                continue;
+            };
+            if let Some(&cycle_start) = active.get(target) {
+                let cycle = cycle_from(&stack[cycle_start..], (from, target, import));
+                cycles.insert(cycle);
+            } else if !done.contains(target) {
+                active.insert(target, stack.len());
+                stack.push((target, adjacency[target].iter(), Some((from, import))));
+            }
+        }
+    }
+    if cycles.is_empty() {
+        Ok(())
+    } else {
+        Err(SelectionError::Cycles(cycles.into_iter().collect()))
+    }
+}
+
+type TraversalFrame<'graph, 'manifest> = (
+    &'manifest str,
+    std::slice::Iter<'graph, (&'manifest str, usize)>,
+    Option<(&'manifest str, usize)>,
+);
+
+fn cycle_from(frames: &[TraversalFrame<'_, '_>], closing: (&str, &str, usize)) -> Vec<CycleEdge> {
+    let edges = frames
+        .iter()
+        .skip(1)
+        .filter_map(|(target, _, previous)| previous.map(|(from, import)| (from, *target, import)));
+    let mut cycle = edges
+        .chain([closing])
+        .map(|(package, target, import)| CycleEdge {
+            package: package.to_owned(),
+            target: target.to_owned(),
+            pointer: format!("/imports/{import}"),
+        })
+        .collect::<Vec<_>>();
+    if let Some((offset, _)) = cycle
+        .iter()
+        .enumerate()
+        .min_by(|(_, left), (_, right)| left.package.cmp(&right.package))
+    {
+        cycle.rotate_left(offset);
+    }
+    cycle
 }
 
 fn reachable_requirements<'a>(
@@ -287,5 +385,35 @@ mod tests {
                 ("agent-ix/root", "1.0.0", "/imports/0/versionConstraint"),
             ]
         );
+    }
+
+    #[test]
+    #[trace("FR-047-AC-4")]
+    fn reports_the_same_located_cycle_when_entering_at_either_package() {
+        let a = include_str!(
+            "../../../test/fixtures/compiler/cases/package-cycle/registry/a/package-manifest.json"
+        );
+        let b = include_str!(
+            "../../../test/fixtures/compiler/cases/package-cycle/registry/b/package-manifest.json"
+        );
+        let mut previous = None;
+        for (root, child) in [(a, b), (b, a)] {
+            let root = manifest(root);
+            let child = [manifest(child)];
+            let Err(SelectionError::Cycles(cycles)) = select_packages(&root, &child, 10) else {
+                panic!("the fixtures contain a directed cycle");
+            };
+            assert_eq!(cycles.len(), 1);
+            let cycle = &cycles[0];
+            assert_eq!(cycle.len(), 2);
+            assert_eq!(cycle[0].package, "agent-ix/a");
+            assert_eq!(cycle[0].target, "agent-ix/b");
+            assert_eq!(cycle[1].target, "agent-ix/a");
+            assert!(cycle.iter().all(|edge| edge.pointer == "/imports/0"));
+            if let Some(previous) = previous.as_ref() {
+                assert_eq!(&cycles, previous);
+            }
+            previous = Some(cycles);
+        }
     }
 }
