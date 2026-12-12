@@ -2836,6 +2836,7 @@ function renderFieldChecks(type, field) {
 	return lines;
 }
 
+/** Implements: FR-144-AC-24. */
 function renderInlineFieldChecks(type, field) {
 	const prefix = `${type.constantName}_${field.ident.toUpperCase()}`;
 	const subject = {
@@ -2938,7 +2939,7 @@ function renderInlineFieldChecks(type, field) {
 		if (implicitIntegerRange === undefined) return [];
 		const indent = " ".repeat(extraIndent);
 		const rustInteger = rustIntegerTypeFor({ inner: field.elementType });
-		const owned = expression.startsWith("*") ? expression : `*${expression}`;
+		const owned = expression.startsWith("&") ? expression.slice(1) : expression;
 		const emit = (keyword, value, operator) => [
 			`${indent}if ${owned} ${operator} ${value}${rustInteger} {`,
 			...callLines(
