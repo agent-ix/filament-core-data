@@ -57,8 +57,8 @@ import {
 } from "./rust-format.mjs";
 import { renderProgram, SUPPORT_PRELUDE } from "./support-source.mjs";
 
-/** The exact `serde` version the generated crate pins. */
-export const SERDE_VERSION = "1.0.229";
+/** The generated crate's exact `serde` pin, available in the workspace's offline supply. */
+export const SERDE_VERSION = "1.0.228";
 
 /** The edition and MSRV a generated crate declares. */
 export const CRATE_EDITION = "2021";

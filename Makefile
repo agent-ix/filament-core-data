@@ -526,10 +526,8 @@ extraction-frontend-check: rust-toolchain-check
 # so it is not folded into the overridable `SPEC_PIPELINE_BUNDLE` var and is
 # staged into its own subdirectory. Its module roots are read out of the
 # bundle's own `modules.json` rather than repeated here, so the two cannot
-# drift apart. `--compile` is passed for `architecture` alone: it proves the
-# generated output actually builds (cargo, tsc, a Python import, an Ajv
-# compile), which `business`'s own run of this gate has never required and
-# does not gain here (that gap is filament-core-data#198).
+# drift apart. Both bundles compile or import the generated outputs after
+# lift and generation.
 
 SPEC_PIPELINE_BUNDLE ?= $(EXTRACTION_FIXTURES)/business
 SPEC_PIPELINE_STAGING := $(CARGO_TARGET_DIR)/spec-to-targets
@@ -543,7 +541,7 @@ spec-to-targets: rust-toolchain-check
 	rm -rf $(SPEC_PIPELINE_STAGING)
 	mkdir -p $(SPEC_PIPELINE_STAGING)/business $(SPEC_PIPELINE_STAGING)/architecture
 	$(EXTRACTION_RUN) lift --bundle $(SPEC_PIPELINE_BUNDLE) $(foreach module,$(MODULES),--module $(module)) --out $(SPEC_PIPELINE_STAGING)/business/semantic-ir.json
-	node scripts/spec-to-targets.mjs $(SPEC_PIPELINE_STAGING)/business/semantic-ir.json $(SPEC_PIPELINE_STAGING)/business
+	node scripts/spec-to-targets.mjs $(SPEC_PIPELINE_STAGING)/business/semantic-ir.json $(SPEC_PIPELINE_STAGING)/business --compile
 	$(EXTRACTION_RUN) lift --bundle $(EXTRACTION_FIXTURES)/architecture $(foreach module,$(ARCHITECTURE_MODULES),--module $(module)) --out $(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json
 	node scripts/spec-to-targets.mjs $(SPEC_PIPELINE_STAGING)/architecture/semantic-ir.json $(SPEC_PIPELINE_STAGING)/architecture --compile
 
