@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod compile_cli;
+mod corpus_cli;
 mod diff_cli;
 mod generate_cli;
 
@@ -30,6 +31,7 @@ enum Command {
     Generate(generate_cli::GenerateArgs),
     Diff(diff_cli::DiffArgs),
     Compile(compile_cli::CompileArgs),
+    Conformance(PathBuf),
 }
 
 #[implements("FR-052-AC-11")]
@@ -40,6 +42,13 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
         Some("compile") => compile_cli::parse_args(args).map(Command::Compile),
         Some("generate") => generate_cli::parse_args(args).map(Command::Generate),
         Some("diff") => diff_cli::parse_args(args).map(Command::Diff),
+        Some("conformance") => {
+            let directory = value(&mut args, "conformance input directory")?;
+            if args.next().is_some() {
+                return Err("conformance takes one materialized input directory".to_owned());
+            }
+            Ok(Command::Conformance(directory.into()))
+        }
         _ => Err(format!("unknown command: {}", command.to_string_lossy())),
     }
 }
@@ -164,6 +173,9 @@ fn main() -> ExitCode {
             command_exit(generate_cli::run(arguments, &mut io::stdout().lock()))
         }
         Command::Diff(arguments) => command_exit(diff_cli::run(arguments)),
+        Command::Conformance(directory) => {
+            command_exit(corpus_cli::run(&directory, &mut io::stdout().lock()))
+        }
     }
 }
 
