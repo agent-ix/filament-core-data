@@ -260,6 +260,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-28 | Native TypeScript generation returns zero files for an unknown format, a duration ordering constraint, an abstract type used as a value, or a collision with a derived public identifier. Each target diagnostic carries its registered code, owning identity, and input locus when present. References may point at abstract types. | Test |
 | FR-068-AC-29 | The independent Rust TypeScript admission implementation validates the published input bundle schema before deciding the relationship rules. An inverted bound on either relationship end reports `INVALID_MULTIPLICITY` on that end's `upper` member with the relationship identity and locus. A structural violation prevents the relationship decision. | Test |
 | FR-068-AC-30 | Independent native TypeScript declaration checks report duplicate declaration identities, unresolved declared-name uses, duplicate field names, and dangling operation clause references at their published input pointers. A closed alias cycle takes precedence over the configured alias expansion limit. | Test |
+| FR-068-AC-31 | Independent native TypeScript constraint and package checks report inapplicable keywords, malformed operands and patterns, missing imports, package cycles, unresolved mappings, undeclared losses, and unknown required extensions at the pointers stated by the published cases. A missing package input records a suppression. | Test |
 
 ## Dependencies
 
