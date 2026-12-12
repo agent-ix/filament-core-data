@@ -123,6 +123,30 @@
 			"owningIssue": "agent-ix/filament-core-data#376",
 			"discoveredBy": "agent-ix/filament-core-data#61",
 			"status": "open"
+		},
+		{
+			"id": "GAP-013",
+			"title": "Generated Python benchmark models retain the earlier path pattern",
+			"artifacts": [
+				"schema/semantic/v1/common.schema.json",
+				"schema/semantic/v1/compiler-request.schema.json",
+				"schema/semantic/v1/output-manifest.schema.json",
+				"python_backend/generated/msgspec_struct/common_schema.py",
+				"python_backend/generated/msgspec_struct/compiler_request_schema.py",
+				"python_backend/generated/msgspec_struct/output_manifest_schema.py",
+				"python_backend/generated/pydantic_v2_basemodel/common_schema.py",
+				"python_backend/generated/pydantic_v2_basemodel/compiler_request_schema.py",
+				"python_backend/generated/pydantic_v2_basemodel/output_manifest_schema.py",
+				"python_backend/generated/pydantic_v2_dataclass/common_schema.py",
+				"python_backend/generated/pydantic_v2_dataclass/compiler_request_schema.py",
+				"python_backend/generated/pydantic_v2_dataclass/output_manifest_schema.py"
+			],
+			"finding": "The former published patterns for `sourceLocus.path`, compiler request `outputRoot`, and output manifest `files[].path` used line-limited lookaheads that missed backslashes and parent-directory segments after a line terminator. PLAT-230 resolved the published schema behavior by refusing LF, CR, U+2028, and U+2029 anywhere in all three fields. The checked-in generated Python benchmark models still embed the former pattern.",
+			"consequence": "A benchmark model enforcing the embedded pattern with a lookahead-capable engine can admit paths that readers of the current published schemas reject.",
+			"corpusDisposition": "The corpus and the Python schema reader use the corrected published pattern. The nine benchmark artifacts are tracked separately in PLAT-2177. GAP-002 covers RE2 lookahead support and GAP-012 covers diagnostic projection.",
+			"owningIssue": "agent-ix/filament-core-data#381",
+			"discoveredBy": "agent-ix/filament-core-data#382",
+			"status": "open"
 		}
 	]
 }
