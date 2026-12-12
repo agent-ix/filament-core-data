@@ -6,4 +6,5 @@ pub mod identity;
 mod literals;
 pub mod names;
 pub mod patterns;
+pub mod rows;
 pub mod support;
