@@ -25,8 +25,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-ix-semantic-compiler"
+version = "0.1.0"
+dependencies = [
+ "agent-ix-semantic-ir",
+ "ix-trace-rs 0.1.0",
+ "tempfile",
+]
+
+[[package]]
 name = "agent-ix-semantic-ir"
 version = "0.1.2"
+dependencies = [
+ "ix-trace-rs 0.1.0",
+]
 
 [[package]]
 name = "agent-ix-semantic-schema"

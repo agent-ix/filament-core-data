@@ -1,0 +1,19 @@
+[package]
+name = "agent-ix-semantic-compiler"
+version = "0.1.0"
+description = "Compiler for the Filament Semantic IR."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "semantic-compiler"
+path = "src/main.rs"
+
+[dependencies]
+agent-ix-semantic-ir = { path = "../semantic-ir" }
+ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.1" }
+
+[dev-dependencies]
+tempfile = "=3.27.0"
