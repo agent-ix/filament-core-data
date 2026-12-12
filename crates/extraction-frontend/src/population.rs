@@ -40,7 +40,7 @@ impl PopulationSource<'_> {
         package: &PackageIdentity,
         outcomes: &Outcomes,
         emitted_types: &BTreeSet<&str>,
-    ) -> Result<Population, Diagnostic> {
+    ) -> Result<Population, Box<Diagnostic>> {
         let artifact = &self.artifact;
         let source_identity = package.source();
         let locus = |span: &SourceLocus| {
@@ -63,7 +63,7 @@ impl PopulationSource<'_> {
         let origin = locus(&self.declaration.extent_span);
         let identity = package
             .type_identity(&artifact.id)
-            .map_err(|error| error.diagnostic(origin.clone()))?;
+            .map_err(|error| Box::new(error.diagnostic(origin.clone())))?;
         let mut members = BTreeMap::new();
         for member in &self.declaration.members {
             let target = member.type_ref.target.as_str();
@@ -76,17 +76,21 @@ impl PopulationSource<'_> {
             let Some(member_identity) =
                 member_identity.filter(|identity| emitted_types.contains(identity.as_str()))
             else {
-                return Err(refuse(
+                return Err(Box::new(refuse(
                     &format!("its population member `{target}` names no emitted type"),
                     at,
-                ));
+                )));
             };
             if let Some(earlier) = members.insert(member_identity.clone(), at.clone()) {
-                return Err(refuse(
-                    &format!("its population resolves more than one member to `{member_identity}`"),
-                    at,
-                )
-                .with_related(earlier));
+                return Err(Box::new(
+                    refuse(
+                        &format!(
+                            "its population resolves more than one member to `{member_identity}`"
+                        ),
+                        at,
+                    )
+                    .with_related(earlier),
+                ));
             }
         }
         Ok(Population {

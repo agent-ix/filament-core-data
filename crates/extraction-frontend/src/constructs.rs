@@ -750,11 +750,15 @@ fn unlowered_model_feature(
     declaration: Option<&Declaration>,
     model: &ModelDeclarations,
 ) -> Option<&'static str> {
-    let admits =
-        |member: Member| declaration.is_some_and(|declaration| !forbids(declaration, member));
+    let population_construct =
+        declaration.is_some_and(|declaration| declaration.meaning == POPULATION_MEANING);
+    let admits = |member: Member| {
+        !population_construct
+            && declaration.is_some_and(|declaration| !forbids(declaration, member))
+    };
     let admits_all = |members: &[Member]| members.iter().copied().all(admits);
-    let enumeration =
-        declaration.is_some_and(|declaration| declaration.shape == Shape::Enumeration);
+    let enumeration = !population_construct
+        && declaration.is_some_and(|declaration| declaration.shape == Shape::Enumeration);
     // Every member of the engine's record: a new one fails to compile here
     // until it is decided.
     let ModelDeclarations {
@@ -806,7 +810,7 @@ fn unlowered_model_feature(
         (
             population.is_some(),
             "a population `Members` table",
-            declaration.is_some_and(|declaration| declaration.meaning == POPULATION_MEANING),
+            population_construct,
         ),
         (members.is_some(), "a `Members` table", false),
         (values.is_some(), "a `Values` table", enumeration),

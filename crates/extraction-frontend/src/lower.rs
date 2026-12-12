@@ -69,11 +69,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use agent_ix_semantic_ir::vocabulary::{Shape, POPULATION_MEANING};
+use agent_ix_semantic_ir::vocabulary::{Declaration, Shape, POPULATION_MEANING};
 use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{
-    AvailabilityState, Constraint, DecimalPolicy, Multiplicity, SemanticExtraction,
+    AvailabilityState, Constraint, DecimalPolicy, Multiplicity, PopulationDecl, SemanticExtraction,
     SemanticSeverity,
 };
 use serde::{Deserialize, Serialize};
@@ -1244,20 +1244,9 @@ pub fn lower_bundle(
             // FR-091 raised `UNKNOWN_OBJECT_TYPE`; nothing was extracted.
             continue;
         };
-        let ctx = ArtifactContext {
-            package: &package,
-            id: document.id(),
-            path: document.path(),
-            display_name: &artifact.display_name,
-            roles: roles(&object_type.module, object, object_type.archetype.roles()),
-            construct: object_type.construct.as_ref(),
-        };
-        let declaration = object_type
+        if let Some(construct) = object_type
             .construct
             .as_ref()
-            .map(|construct| &construct.declaration);
-        if let Some(construct) = ctx
-            .construct
             .filter(|construct| construct.declaration.meaning == POPULATION_MEANING)
         {
             // A population does not define a type for any of the other
@@ -1281,6 +1270,15 @@ pub fn lower_bundle(
             }
             continue;
         }
+        let ctx = ArtifactContext {
+            package: &package,
+            id: document.id(),
+            path: document.path(),
+            display_name: &artifact.display_name,
+            roles: roles(&object_type.module, object, object_type.archetype.roles()),
+            construct: object_type.construct.as_ref(),
+        };
+        let declaration = ctx.construct.map(|construct| &construct.declaration);
         let outcome = if declaration.is_some_and(|d| d.shape == Shape::Enumeration) {
             if let Some(rule) = unlowered_declaration(declaration, &extracted.extraction) {
                 own.push(refusal(document.id(), document.path(), object, &rule, head));
@@ -1440,7 +1438,7 @@ pub fn lower_bundle(
                     .or_insert_with(|| source.construct.clone());
                 populations.push(population);
             }
-            Err(diagnostic) => own.push(diagnostic),
+            Err(diagnostic) => own.push(*diagnostic),
         }
     }
 
@@ -1458,8 +1456,8 @@ pub fn lower_bundle(
 #[implements("FR-143-AC-14")]
 fn population_declaration<'a>(
     extraction: &'a SemanticExtraction,
-    construct: &agent_ix_semantic_ir::vocabulary::Declaration,
-) -> Result<&'a quire_rs::semantic::PopulationDecl, String> {
+    construct: &Declaration,
+) -> Result<&'a PopulationDecl, String> {
     if let Some(rule) = unlowered_declaration(Some(construct), extraction) {
         return Err(rule);
     }
