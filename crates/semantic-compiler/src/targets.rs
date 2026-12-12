@@ -120,7 +120,7 @@ pub enum State {
 /// One output file and its semantic reconciliation.
 pub struct File {
     /// Target-relative path, guaranteed by the seam.
-    pub path: &'static str,
+    pub path: String,
     /// Media type of the emitted text.
     pub media_type: &'static str,
     /// The declarations represented by this file.
@@ -183,7 +183,7 @@ impl Generation {
                 .files
                 .iter()
                 .map(|file| ManifestFile {
-                    path: file.path,
+                    path: &file.path,
                     media_type: file.media_type,
                     semantic_identities: &file.semantic_identities,
                 })
@@ -337,7 +337,7 @@ pub fn generate_target(
         }
     }
     let file = File {
-        path: file.path,
+        path: file.path.to_owned(),
         media_type: file.media_type,
         semantic_identities: file.semantic_identities,
         text: format(&file.text, file.path),

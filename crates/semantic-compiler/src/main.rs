@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod diff_cli;
 mod generate_cli;
 
 use agent_ix_semantic_compiler::frontend::{run_spec_bundle, Dialect, LiftOutcome, LiftRequest};
@@ -7,7 +8,7 @@ use agent_ix_semantic_compiler::package_resolve::resolve_packages;
 use agent_ix_semantic_compiler::{
     inspect::inspect_ir, read_ir, ImportedExports, IrLimits, MAX_IR_BYTES,
 };
-use agent_ix_semantic_ir::json::{JsonErrorKind, ReadLimits};
+use agent_ix_semantic_ir::json::{parse_with, JsonErrorKind, ReadLimits};
 use ix_trace_rs::implements;
 use std::env;
 use std::ffi::OsString;
@@ -16,7 +17,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]\n       semantic-compiler generate --ir <file> --out-root <dir> [--target <target>] [--profile <file>] [--limits <file>] [--manifest <file>]";
+const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]\n       semantic-compiler generate --ir <file> --out-root <dir> [--target <target>] [--profile <file>] [--limits <file>] [--manifest <file>]\n       semantic-compiler diff --old <ir> --new <ir> --out <file> [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...";
 
 struct InspectArgs {
     path: PathBuf,
@@ -27,6 +28,7 @@ struct InspectArgs {
 enum Command {
     Inspect(InspectArgs),
     Generate(generate_cli::GenerateArgs),
+    Diff(diff_cli::DiffArgs),
     Compile {
         dialect: Dialect,
         request: LiftRequest,
@@ -40,6 +42,7 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
         Some("inspect") => inspect_args(args).map(Command::Inspect),
         Some("compile") => compile_args(args),
         Some("generate") => generate_cli::parse_args(args).map(Command::Generate),
+        Some("diff") => diff_cli::parse_args(args).map(Command::Diff),
         _ => Err(format!("unknown command: {}", command.to_string_lossy())),
     }
 }
@@ -116,6 +119,22 @@ fn read_file(path: &Path) -> io::Result<Vec<u8>> {
         .take(MAX_IR_BYTES as u64 + 1)
         .read_to_end(&mut bytes)?;
     Ok(bytes)
+}
+
+fn read_json_flag(path: &Path, label: &str) -> Result<serde_json::Value, (u8, String)> {
+    let refusal = |message| (2, format!("{label} {}: {message}", path.display()));
+    let bytes = read_file(path).map_err(|error| refusal(error.to_string()))?;
+    let text = std::str::from_utf8(&bytes).map_err(|error| refusal(error.to_string()))?;
+    let limits = IrLimits::default();
+    parse_with(
+        text,
+        ReadLimits {
+            max_bytes: limits.max_input_bytes,
+            max_depth: Some(limits.max_depth),
+        },
+    )
+    .map_err(|error| refusal(error.to_string()))?;
+    serde_json::from_str(text).map_err(|error| refusal(error.to_string()))
 }
 
 #[implements("FR-052-AC-9", "FR-052-AC-17", "FR-052-AC-19")]
@@ -201,16 +220,21 @@ fn main() -> ExitCode {
         },
         Command::Compile { dialect, request } => ExitCode::from(compile(dialect, &request)),
         Command::Generate(arguments) => {
-            match generate_cli::run(arguments, &mut io::stdout().lock()) {
-                Ok(status) => ExitCode::from(status),
-                Err((status, message)) => {
-                    eprintln!("{message}");
-                    if status == 2 {
-                        eprintln!("{USAGE}");
-                    }
-                    ExitCode::from(status)
-                }
+            command_exit(generate_cli::run(arguments, &mut io::stdout().lock()))
+        }
+        Command::Diff(arguments) => command_exit(diff_cli::run(arguments)),
+    }
+}
+
+fn command_exit(result: Result<u8, (u8, String)>) -> ExitCode {
+    match result {
+        Ok(status) => ExitCode::from(status),
+        Err((status, message)) => {
+            eprintln!("{message}");
+            if status == 2 {
+                eprintln!("{USAGE}");
             }
+            ExitCode::from(status)
         }
     }
 }

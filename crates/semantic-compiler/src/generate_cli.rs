@@ -9,11 +9,10 @@ use agent_ix_semantic_compiler::{
     targets::{generate_target, State, Target},
     IrLimits,
 };
-use agent_ix_semantic_ir::json::{parse_with, ReadLimits};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
-use crate::{read_file, value};
+use crate::{read_json_flag as flag_document, value};
 
 pub(crate) struct GenerateArgs {
     ir: PathBuf,
@@ -56,22 +55,6 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
         limits,
         manifest,
     })
-}
-
-fn flag_document(path: &Path, label: &str) -> Result<Value, (u8, String)> {
-    let refusal = |message| (2, format!("{label} {}: {message}", path.display()));
-    let bytes = read_file(path).map_err(|error| refusal(error.to_string()))?;
-    let text = std::str::from_utf8(&bytes).map_err(|error| refusal(error.to_string()))?;
-    let limits = IrLimits::default();
-    parse_with(
-        text,
-        ReadLimits {
-            max_bytes: limits.max_input_bytes,
-            max_depth: Some(limits.max_depth),
-        },
-    )
-    .map_err(|error| refusal(error.to_string()))?;
-    serde_json::from_str(text).map_err(|error| refusal(error.to_string()))
 }
 
 fn default_profile(target: Target) -> Value {
@@ -191,7 +174,7 @@ pub(crate) fn run(arguments: GenerateArgs, stdout: &mut impl Write) -> Result<u8
             .map_err(|error| (1, format!("{}: {error}", arguments.out_root.display())))?;
     }
     for file in generation.files {
-        let path = output_path(&arguments.out_root, Path::new(file.path))?;
+        let path = output_path(&arguments.out_root, Path::new(&file.path))?;
         write_atomic(&path, file.text.as_bytes())
             .map_err(|error| (1, format!("{}: {error}", path.display())))?;
     }
