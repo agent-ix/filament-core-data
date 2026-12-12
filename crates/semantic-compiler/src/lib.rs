@@ -28,6 +28,9 @@ use ix_trace_rs::implements;
 /// Maximum accepted Semantic IR bytes under the default compiler limits.
 pub const MAX_IR_BYTES: usize = 16 * 1024 * 1024;
 
+/// Maximum number of reported diagnostics before the truncation warning.
+pub const DEFAULT_MAX_DIAGNOSTICS: usize = 1_000;
+
 /// The size limits for admitting one direct Semantic IR document.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct IrLimits {

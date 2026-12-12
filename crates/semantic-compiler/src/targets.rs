@@ -2,7 +2,7 @@
 
 use crate::{
     array, embedded_schema, json_schema, read_ir_with_limits, rust_serde, sysml, typescript,
-    ImportedExports, IrLimits,
+    ImportedExports, IrLimits, DEFAULT_MAX_DIAGNOSTICS,
 };
 use agent_ix_semantic_ir::{
     diag::{child, index, Located, Severity},
@@ -318,7 +318,7 @@ pub fn generate_with_producer(
             .and_then(|value| usize::try_from(value).ok())
             .unwrap_or(default)
     };
-    let max_diagnostics = limit("maxDiagnostics", 1000);
+    let max_diagnostics = limit("maxDiagnostics", DEFAULT_MAX_DIAGNOSTICS);
     let limits = IrLimits {
         max_input_bytes: limit("maxInputBytes", defaults.max_input_bytes),
         max_depth: limit("maxDepth", defaults.max_depth),

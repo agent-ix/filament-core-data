@@ -14,7 +14,7 @@ use agent_ix_semantic_schema::{
 use ix_trace_rs::implements;
 use jsonschema::{error::ValidationErrorKind, ValidationError, Validator};
 
-use crate::{array, embedded_schema};
+use crate::{array, embedded_schema, DEFAULT_MAX_DIAGNOSTICS};
 
 mod local;
 mod package;
@@ -38,7 +38,7 @@ impl Default for Limits {
         Self {
             max_nodes: 1_000_000,
             max_collection_items: 100_000,
-            max_diagnostics: 1000,
+            max_diagnostics: DEFAULT_MAX_DIAGNOSTICS,
             max_alias_depth: 256,
         }
     }

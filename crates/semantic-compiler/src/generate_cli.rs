@@ -8,7 +8,7 @@ use std::thread;
 use agent_ix_semantic_compiler::{
     sysml,
     targets::{generate_with_producer, Producer, Target},
-    IrLimits,
+    IrLimits, DEFAULT_MAX_DIAGNOSTICS,
 };
 use agent_ix_semantic_ir::{
     diag::Located,
@@ -98,7 +98,7 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
     let defaults = IrLimits::default();
     let mut limits = json!({"maxInputBytes": defaults.max_input_bytes, "maxDepth": defaults.max_depth,
         "maxNodes": defaults.max_nodes, "maxCollectionItems": defaults.max_collection_items,
-        "maxDiagnostics": 1000});
+        "maxDiagnostics": DEFAULT_MAX_DIAGNOSTICS});
     if let Some(path) = arguments.limits.as_deref() {
         let supplied = flag_document(path, "--limits")?;
         let supplied = supplied

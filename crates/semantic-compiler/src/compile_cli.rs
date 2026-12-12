@@ -9,7 +9,7 @@ use agent_ix_semantic_compiler::package_document::PackageDocumentError;
 use agent_ix_semantic_compiler::package_resolve::{
     resolve_packages, select_profile, ResolveError, ResolvedPackages,
 };
-use agent_ix_semantic_compiler::IrLimits;
+use agent_ix_semantic_compiler::{IrLimits, DEFAULT_MAX_DIAGNOSTICS};
 use agent_ix_semantic_ir::diag::Located;
 use agent_ix_semantic_ir::json::{to_document_string, ReadLimits};
 use ix_trace_rs::implements;
@@ -126,7 +126,7 @@ fn run_bundle(request: &LiftRequest) -> u8 {
 
 fn input_limits(path: Option<&Path>) -> Result<(IrLimits, usize), (u8, String)> {
     let mut defaults = IrLimits::default();
-    let mut max_diagnostics = 1000;
+    let mut max_diagnostics = DEFAULT_MAX_DIAGNOSTICS;
     let Some(path) = path else {
         return Ok((defaults, max_diagnostics));
     };
