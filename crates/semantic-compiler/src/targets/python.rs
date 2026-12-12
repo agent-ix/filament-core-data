@@ -14,7 +14,13 @@ const PRODUCER_FAILURE: &str = "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION";
 /// The qualified producer effect accepts a JSON Schema bundle and returns text files.
 pub type Producer<'a> = dyn FnMut(&Json) -> Result<BTreeMap<String, String>, String> + 'a;
 
-#[implements("FR-136-AC-2", "FR-136-AC-3", "FR-136-AC-4", "FR-136-AC-5", "FR-136-AC-6")]
+#[implements(
+    "FR-136-AC-2",
+    "FR-136-AC-3",
+    "FR-136-AC-4",
+    "FR-136-AC-5",
+    "FR-136-AC-6"
+)]
 pub(super) fn render(
     target: Target,
     profile: &str,
