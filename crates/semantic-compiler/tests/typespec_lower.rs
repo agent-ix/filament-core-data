@@ -5,9 +5,66 @@ use agent_ix_semantic_compiler::{
 };
 use agent_ix_semantic_ir::json::ReadLimits;
 use ix_trace_rs::trace;
-use std::path::Path;
+use std::{fs, path::Path, process::Command};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
+
+#[trace("FR-052-AC-20", "FR-052-AC-2", "FR-052-AC-3")]
+#[test]
+fn native_compile_command_admits_typespec_and_preserves_output_on_refusal() {
+    let fixture =
+        Path::new(ROOT).join("../../test/fixtures/compiler/shared/typespec/records-and-scalars");
+    let scratch = tempfile::tempdir().unwrap();
+    let output = scratch.path().join("ir.json");
+    let diagnostics = scratch.path().join("diagnostics.json");
+    let invoke = |root: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .args(["compile", "--package"])
+            .arg(root)
+            .args(["--entrypoint", "types/main.tsp", "--out"])
+            .arg(&output)
+            .arg("--diagnostics")
+            .arg(&diagnostics)
+            .output()
+            .unwrap()
+    };
+    let first = invoke(&fixture);
+    assert_eq!(first.status.code(), Some(0), "{first:?}");
+    let bytes = fs::read(&output).unwrap();
+    let expected = read_ir(
+        include_bytes!("fixtures/typespec/records-and-scalars.json"),
+        ImportedExports::Unknown,
+    )
+    .unwrap();
+    assert_eq!(
+        std::str::from_utf8(&bytes).unwrap().trim_end(),
+        expected.normalized().unwrap()
+    );
+    assert_eq!(fs::read(&diagnostics).unwrap(), b"[]\n");
+    assert_eq!(invoke(&fixture).status.code(), Some(0));
+    assert_eq!(fs::read(&output).unwrap(), bytes);
+
+    let refused = scratch.path().join("refused");
+    fs::create_dir_all(refused.join("types")).unwrap();
+    fs::copy(
+        fixture.join("package-manifest.json"),
+        refused.join("package-manifest.json"),
+    )
+    .unwrap();
+    fs::write(
+        refused.join("types/main.tsp"),
+        "namespace AgentIx.Semantic;\nmodel _ {}\n",
+    )
+    .unwrap();
+    let failure = invoke(&refused);
+    assert_eq!(failure.status.code(), Some(1), "{failure:?}");
+    assert_eq!(fs::read(&output).unwrap(), bytes);
+    let findings: serde_json::Value =
+        serde_json::from_slice(&fs::read(&diagnostics).unwrap()).unwrap();
+    assert_eq!(findings[0]["code"], "agent-ix.compiler.UNSLUGGABLE_NAME");
+    assert_eq!(findings[0]["locus"]["path"], "types/main.tsp");
+    assert_eq!(findings[0]["locus"]["startLine"], 2);
+}
 
 #[trace("FR-046-AC-21")]
 #[test]
@@ -64,33 +121,84 @@ fn native_typespec_lowering_matches_existing_checked_fixtures() {
     }
 }
 
-#[trace("FR-046-AC-21")]
+#[trace("FR-046-AC-1", "FR-046-AC-2", "FR-053-AC-12")]
 #[test]
-fn native_typespec_refuses_unhandled_assurance_declarations_with_their_locations() {
+fn native_typespec_lowers_the_unchanged_assurance_fixture() {
     let root = Path::new(ROOT).join("../../test/fixtures/compiler/packages/assurance");
     let packages =
         resolve_packages(&root, &[], ReadLimits::default(), 1000).expect("package graph");
-    let profile = select_profile(&packages, None, ReadLimits::default()).expect("package profile");
+    let profile = select_profile(&packages, None, ReadLimits::default()).expect("profile");
+    let actual = compile(
+        &packages,
+        profile.as_ref(),
+        Path::new("types/main.tsp"),
+        IrLimits::default(),
+    )
+    .expect("native assurance");
+    let expected = read_ir(
+        include_bytes!("fixtures/typespec/assurance.json"),
+        ImportedExports::Unknown,
+    )
+    .expect("incumbent assurance");
+    assert!(
+        actual.diagnostics().is_empty(),
+        "{:?}",
+        actual.diagnostics()
+    );
+    let actual = actual.normalized().expect("admitted native assurance");
+    let expected = expected.normalized().expect("admitted incumbent assurance");
+    if actual != expected {
+        let actual: serde_json::Value = serde_json::from_str(&actual).expect("native IR");
+        let expected: serde_json::Value = serde_json::from_str(&expected).expect("baseline IR");
+        assert_eq!(
+            actual["types"].as_array().map(Vec::len),
+            expected["types"].as_array().map(Vec::len)
+        );
+        for (actual, expected) in actual["types"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .zip(expected["types"].as_array().into_iter().flatten())
+        {
+            assert_eq!(actual, expected, "{}", expected["identity"]);
+        }
+        assert_eq!(actual, expected);
+    }
+}
+
+#[trace("FR-046-AC-21")]
+#[test]
+fn native_typespec_refuses_unhandled_decorators_at_their_locations() {
+    let root = tempfile::tempdir().expect("package");
+    std::fs::create_dir(root.path().join("types")).expect("source root");
+    std::fs::write(
+        root.path().join("package-manifest.json"),
+        include_bytes!("../../../test/fixtures/compiler/shared/typespec/records-and-scalars/package-manifest.json"),
+    ).expect("manifest");
+    std::fs::write(
+        root.path().join("types/main.tsp"),
+        "using AgentIx.Semantic.Decorators;\nnamespace AgentIx.Semantic;\n@semanticExtension(\"ix://agent-ix/custom/data\", \"1.0.0\", false, \"{}\")\nmodel Note {}\n",
+    ).expect("source");
+    let packages =
+        resolve_packages(root.path(), &[], ReadLimits::default(), 1000).expect("package graph");
+    let profile = select_profile(&packages, None, ReadLimits::default()).expect("profile");
     let error = compile(
         &packages,
         profile.as_ref(),
         Path::new("types/main.tsp"),
         IrLimits::default(),
     )
-    .expect_err("unhandled declarations must block output");
+    .expect_err("unhandled decorator must block output");
     let CompileError::Lowering(findings) = error else {
         panic!("{error:?}");
     };
     assert!(findings
         .iter()
-        .any(|finding| finding.message.contains("@relationship")
+        .any(|finding| finding.message.contains("@semanticExtension")
             && finding
                 .span
                 .as_ref()
-                .is_some_and(|span| span.path == "types/main.tsp" && span.start_line == 53)));
-    assert!(findings
-        .iter()
-        .any(|finding| finding.message.contains("interface") && finding.span.is_some()));
+                .is_some_and(|span| span.path == "types/main.tsp" && span.start_line == 3)));
     assert!(matches!(
         compile(
             &packages,

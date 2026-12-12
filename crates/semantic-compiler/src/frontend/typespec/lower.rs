@@ -17,6 +17,8 @@ use ix_trace_rs::implements;
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::Path};
 
+mod behavior;
+
 const DECORATORS: &str = "AgentIx.Semantic.Decorators";
 const NAMESPACE: &str = "AgentIx.Semantic";
 const UNSUPPORTED: &str = "agent-ix.compiler.UNSUPPORTED_DECLARATION";
@@ -126,6 +128,7 @@ fn lower(
         plan,
         package,
         generated: BTreeMap::new(),
+        operations: BTreeMap::new(),
         diagnostics: Vec::new(),
     };
     let mut types = Vec::new();
@@ -135,17 +138,12 @@ fn lower(
         .filter_map(|id| packet.nodes.get(*id))
         .collect();
     declarations.sort_by(|left, right| left.name.cmp(&right.name));
+    lower.bind_interfaces(&declarations);
     for node in declarations {
         if let Some(identity) = lower.plan.types.get(&node.id).cloned() {
             if let Some(definition) = lower.definition(node, &identity) {
                 types.push(definition);
             }
-        } else if inhabits_package(node) && node.kind == "Interface" {
-            lower.refuse(
-                node.span.as_ref(),
-                UNSUPPORTED,
-                "interface lowering is not available",
-            );
         }
     }
     if types.is_empty() && lower.diagnostics.is_empty() {
@@ -204,6 +202,7 @@ struct Lowerer<'a> {
     source: String,
     plan: IdentityPlan,
     generated: BTreeMap<String, Value>,
+    operations: BTreeMap<String, Vec<&'a Node>>,
     diagnostics: Vec<Finding>,
 }
 
@@ -215,6 +214,8 @@ impl Lowerer<'_> {
             "@role",
             "@unknownPolicy",
             "@semanticReference",
+            "@relationship",
+            "@clause",
             "@doc",
             "@minValue",
             "@maxValue",
@@ -252,6 +253,10 @@ impl Lowerer<'_> {
             "identity": identity, "displayName": name, "roles": roles, "origin": origin,
             "constraints": [], "extensions": extensions(node), "unknownPolicy": policy
         });
+        let clauses = self.clauses(node, &uses);
+        if !clauses.is_empty() {
+            result["clauses"] = clauses.into();
+        }
         match node.kind.as_str() {
             "Model" if uses.contains_key("@semanticReference") => {
                 let application = uses["@semanticReference"][0];
@@ -277,11 +282,19 @@ impl Lowerer<'_> {
                     .members
                     .iter()
                     .filter_map(|id| self.packet.nodes.get(*id))
-                    .filter_map(|field| self.field(node, field))
+                    .filter_map(|field| self.field(node, field, None))
                     .collect();
                 sort_identities(&mut fields);
                 result["kind"] = "record".into();
                 result["fields"] = fields.into();
+                let relationships = self.relationships(node, identity, &uses);
+                if !relationships.is_empty() {
+                    result["relationships"] = relationships.into();
+                }
+                let operations = self.operations_for(node, &result["clauses"]);
+                if !operations.is_empty() {
+                    result["operations"] = operations.into();
+                }
             }
             "Scalar" => {
                 let Some(base) = node.base.and_then(|id| self.packet.nodes.get(id)) else {
@@ -330,6 +343,15 @@ impl Lowerer<'_> {
                 );
                 return None;
             }
+        }
+        if result["kind"] != "record"
+            && (uses.contains_key("@relationship") || self.operations.contains_key(name))
+        {
+            self.refuse(
+                node.span.as_ref(),
+                "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
+                "relationships and operations require a record",
+            );
         }
         let scalar = self.scalar(node);
         result["constraints"] = self
@@ -443,11 +465,8 @@ impl Lowerer<'_> {
         None
     }
 
-    fn field(&mut self, owner: &Node, field: &Node) -> Option<Value> {
-        let (Some(span), Some(identity)) = (
-            field.span.as_ref(),
-            self.plan.fields.get(&(owner.id, field.id)),
-        ) else {
+    fn field(&mut self, owner: &Node, field: &Node, operation: Option<&str>) -> Option<Value> {
+        let Some(span) = field.span.as_ref() else {
             self.refuse(
                 owner.span.as_ref(),
                 "agent-ix.compiler.SOURCE_OUTSIDE_PACKAGE",
@@ -455,9 +474,24 @@ impl Lowerer<'_> {
             );
             return None;
         };
-        let identity = identity.clone();
         let name = field.name.as_deref()?;
         let owner_name = owner.name.as_deref()?;
+        let identity = if let Some(operation) = operation {
+            let owner_slug = slug(owner_name).ok()?;
+            match self.package.param_identity(&owner_slug, operation, name) {
+                Ok(identity) => identity,
+                Err(error) => {
+                    self.refuse(
+                        Some(span),
+                        "agent-ix.compiler.UNSLUGGABLE_NAME",
+                        error.to_string(),
+                    );
+                    return None;
+                }
+            }
+        } else {
+            self.plan.fields.get(&(owner.id, field.id))?.clone()
+        };
         let allowed = [
             "@doc",
             "@identityField",
@@ -487,6 +521,14 @@ impl Lowerer<'_> {
             );
             return None;
         };
+        if operation.is_some() && integer_width(target).is_some() {
+            self.refuse(
+                Some(span),
+                UNSUPPORTED,
+                "the operation parameter requires a native width alias",
+            );
+            return None;
+        }
         let type_ref =
             if let Some(alias) = self.plan.width_aliases.get(&(owner.id, field.id)).cloned() {
                 let bounds = integer_width(target)?;
@@ -627,6 +669,13 @@ impl Lowerer<'_> {
             self.scalar(target),
             Some(span),
         );
+        if operation.is_some() && !constraints.is_empty() {
+            self.refuse(
+                Some(span),
+                UNSUPPORTED,
+                "the operation parameter requires operation-scoped constraints",
+            );
+        }
         if !constraints.is_empty() {
             result["constraints"] = constraints.into();
         }
@@ -826,7 +875,10 @@ impl Lowerer<'_> {
         }
         for (name, applications) in &mut uses {
             applications.sort_by(|left, right| left.span.cmp(&right.span));
-            if *name != "@role" {
+            if !matches!(
+                *name,
+                "@role" | "@relationship" | "@clause" | "@pre" | "@post" | "@semanticExtension"
+            ) {
                 for repeated in applications.iter().skip(1) {
                     self.diagnostics.push(Finding {
                         code: "agent-ix.compiler.DUPLICATE_DECORATOR",
