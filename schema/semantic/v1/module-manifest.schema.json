@@ -1677,17 +1677,26 @@
 					"type": "string"
 				},
 				"syntax": {
-					"enum": ["rust_attribute"],
-					"description": "A complete outer Rust attribute attached to a declaration; Rust only."
+					"enum": ["rust_attribute", "python_decorator"],
+					"description": "A Rust attribute or Python decorator attached to a declaration in the corresponding language."
 				}
 			},
-			"not": {
-				"required": ["syntax"],
-				"properties": {
-					"language": {
-						"enum": ["python", "typescript", "ts"]
+			"if": { "required": ["syntax"] },
+			"then": {
+				"anyOf": [
+					{
+						"properties": {
+							"language": { "const": "rust" },
+							"syntax": { "const": "rust_attribute" }
+						}
+					},
+					{
+						"properties": {
+							"language": { "const": "python" },
+							"syntax": { "const": "python_decorator" }
+						}
 					}
-				}
+				]
 			}
 		}
 	}

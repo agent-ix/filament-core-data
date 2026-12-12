@@ -480,26 +480,36 @@ describe("traceability", () => {
 		);
 	});
 
-	/// Trace: FR-149-AC-5
-	it("accepts syntax only on an implements form for Rust", () => {
-		const form = {
-			name: "i",
-			language: "rust",
-			pattern: "(x)",
-			syntax: "rust_attribute",
-		};
+	/// Trace: FR-149-AC-5, TC-1902
+	it("accepts only matching Rust and Python syntax on implements forms", () => {
+		const form = { name: "i", pattern: "(x)" };
+		for (const [language, syntax] of [
+			["rust", "rust_attribute"],
+			["python", "python_decorator"],
+		]) {
+			const valid = { ...form, language, syntax };
+			accepts(trace({ trace_tags: { implements: [valid] } }));
+			rejects(
+				trace({ trace_tags: { markers: [valid] } }),
+				`${T}/trace_tags/markers/0`,
+				"additionalProperties",
+			);
+			for (const other of ["rust", "python", "typescript", "ts"]) {
+				if (other === language) continue;
+				const mismatch = { ...valid, language: other };
+				rejects(
+					trace({ trace_tags: { implements: [mismatch] } }),
+					`${T}/trace_tags/implements/0`,
+					"anyOf",
+				);
+			}
+		}
 		rejects(
-			trace({ trace_tags: { markers: [form] } }),
-			`${T}/trace_tags/markers/0`,
-			"additionalProperties",
-		);
-		rejects(
-			trace({ trace_tags: { implements: [{ ...form, language: "python" }] } }),
-			`${T}/trace_tags/implements/0`,
-			"not",
-		);
-		rejects(
-			trace({ trace_tags: { implements: [{ ...form, syntax: "decorator" }] } }),
+			trace({
+				trace_tags: {
+					implements: [{ ...form, language: "python", syntax: "decorator" }],
+				},
+			}),
 			`${T}/trace_tags/implements/0/syntax`,
 			"enum",
 		);
