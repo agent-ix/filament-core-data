@@ -508,7 +508,10 @@ describe("FR-146 independent reader special member policy", () => {
 	});
 	it("TC-1866 and TC-1868 refuse an unknown keyword on a clock or quantity subject as on any subject", () => {
 		// FR-146-AC-21: exact reader assertions below.
-		for (const appliesTo of ["ix://filament/native/Clock", "ix://filament/unit/ms"]) {
+		for (const appliesTo of [
+			"ix://filament/native/Clock",
+			"ix://filament/unit/ms",
+		]) {
 			const document = clock();
 			document.types[0].constraints = [{ keyword: "notAKeyword", appliesTo }];
 			expect(observed(document)).toEqual([

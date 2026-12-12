@@ -32,7 +32,8 @@ const common = execFileSync("git", ["rev-parse", "--git-common-dir"], {
 	encoding: "utf8",
 }).trim();
 const repo = resolve(
-	process.env.FSPEC_REPO ?? resolve(common, "..", "..", "filament-specification"),
+	process.env.FSPEC_REPO ??
+		resolve(common, "..", "..", "filament-specification"),
 );
 const vectorsPath = resolve(repo, FILE);
 const available = existsSync(vectorsPath);
