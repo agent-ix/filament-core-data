@@ -1,10 +1,12 @@
 //! The native TypeScript target's resolved model and renderers.
 
+mod classify;
 mod identity;
 mod identity_header;
 mod loss;
 mod model;
 mod names;
+mod normalized;
 mod package;
 mod reader;
 mod runtime;

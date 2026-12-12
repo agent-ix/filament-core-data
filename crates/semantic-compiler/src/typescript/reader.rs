@@ -306,6 +306,8 @@ fn finish(
 
 #[cfg(test)]
 mod tests {
+    use std::{fs, path::Path};
+
     use agent_ix_semantic_ir::{json::parse, patch::apply};
     use ix_trace_rs::trace;
 
@@ -598,5 +600,79 @@ mod tests {
                 ("unknown-required-extension", "consumerPolicy")
             ]
         );
+    }
+
+    #[test]
+    #[trace("FR-068-AC-29", "FR-068-AC-30", "FR-068-AC-31")]
+    fn independent_type_script_admission_matches_the_published_corpus() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let manifest =
+            parse(include_str!("../../../../conformance/corpus.json")).expect("corpus manifest");
+        let core = parse(CORE).expect("core base");
+        let package = parse(include_str!(
+            "../../../../conformance/bases/package-2-0.json"
+        ))
+        .expect("package base");
+        let minimal = parse(include_str!(
+            "../../../../conformance/bases/minimal-2-0.json"
+        ))
+        .expect("minimal base");
+        let mut checked = 0;
+        let mut differences = Vec::new();
+        for entry in crate::array(&manifest, "cases") {
+            let path = entry.get("path").and_then(|value| value.as_str()).unwrap();
+            let document = fs::read_to_string(root.join(path))
+                .unwrap_or_else(|error| panic!("{path}: {error}"));
+            let case = parse(&document).expect("published case JSON");
+            let base = match case.get("base").and_then(|value| value.as_str()).unwrap() {
+                "core-2-0" => &core,
+                "package-2-0" => &package,
+                "minimal-2-0" => &minimal,
+                other => panic!("unexpected published base {other}"),
+            };
+            let bundle = apply(base, crate::array(&case, "ops")).expect("materialized case bundle");
+            let observed = check_document_members(&bundle, &Limits::default()).unwrap();
+            let MemberAdmission::Checked {
+                diagnostics,
+                blocked,
+                omitted: 0,
+                ..
+            } = observed
+            else {
+                panic!("{path}: {observed:?}");
+            };
+            let state = if blocked { "invalid" } else { "success" };
+            let expected = case.get("expected").unwrap();
+            let expected_state = expected
+                .get("resultState")
+                .and_then(|value| value.as_str())
+                .unwrap();
+            let want: Vec<_> = crate::array(expected, "diagnostics")
+                .iter()
+                .map(|row| {
+                    (
+                        row.get("pointer").unwrap().as_str().unwrap(),
+                        row.get("diagnostic")
+                            .unwrap()
+                            .get("code")
+                            .unwrap()
+                            .as_str()
+                            .unwrap(),
+                    )
+                })
+                .collect();
+            let have: Vec<_> = diagnostics
+                .iter()
+                .map(|finding| (finding.pointer.as_str(), finding.code))
+                .collect();
+            if state != expected_state || have != want {
+                differences.push(format!(
+                    "{path}: expected {expected_state} {want:?}, computed {state} {have:?}"
+                ));
+            }
+            checked += 1;
+        }
+        assert!(checked >= 116, "{checked} conformance cases");
+        assert!(differences.is_empty(), "{}", differences.join("\n"));
     }
 }

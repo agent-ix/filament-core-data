@@ -1,0 +1,536 @@
+use std::collections::{BTreeMap, HashSet};
+
+use agent_ix_semantic_ir::json::{try_to_canonical_string, Json};
+
+use super::normalized::materialize;
+use crate::{array, NULL};
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) enum Classification {
+    Patch,
+    Additive,
+    Conditional,
+    Unknown,
+    Breaking,
+    Invalid,
+}
+
+impl Classification {
+    pub(super) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Patch => "patch",
+            Self::Additive => "additive",
+            Self::Conditional => "conditional",
+            Self::Unknown => "unknown",
+            Self::Breaking => "breaking",
+            Self::Invalid => "invalid",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum VariantPolicy {
+    Corpus,
+    Contract,
+}
+
+type Declarations<'a> = BTreeMap<&'a str, &'a Json>;
+
+struct Context<'a> {
+    before_types: Declarations<'a>,
+    after_types: Declarations<'a>,
+    optional_addition: Classification,
+    variant_addition: Classification,
+}
+
+const TYPE_MEMBERS: &[&str] = &[
+    "identity",
+    "displayName",
+    "kind",
+    "scalar",
+    "target",
+    "items",
+    "values",
+    "unknownPolicy",
+    "origin",
+    "extensions",
+    "constraints",
+    "variants",
+    "relationships",
+    "operations",
+    "fields",
+];
+const FIELD_MEMBERS: &[&str] = &[
+    "identity",
+    "name",
+    "typeRef",
+    "presence",
+    "nullable",
+    "defaultKind",
+    "defaultValue",
+    "unit",
+    "origin",
+    "multiplicity",
+    "extensions",
+];
+
+pub(super) fn classify(
+    before: &Json,
+    after: &Json,
+    consumer: Option<&Json>,
+    blocked: bool,
+    variants: VariantPolicy,
+) -> Classification {
+    if blocked {
+        return Classification::Invalid;
+    }
+    let before = materialize(before);
+    let after = materialize(after);
+    let accepts_unknown = consumer
+        .and_then(|policy| text(policy, "unknownExtensions"))
+        .is_some_and(|policy| matches!(policy, "preserve" | "surface"));
+    let optional = if accepts_unknown {
+        Classification::Additive
+    } else {
+        Classification::Conditional
+    };
+    let variant = match (variants, accepts_unknown) {
+        (VariantPolicy::Contract, false) => Classification::Breaking,
+        _ => optional,
+    };
+    let context = Context {
+        before_types: indexed(array(&before, "types")),
+        after_types: indexed(array(&after, "types")),
+        optional_addition: optional,
+        variant_addition: variant,
+    };
+    let mut rank = Classification::Patch;
+    for member in ["source", "package"] {
+        if changed(get(&before, member), get(&after, member), &["identity"]) {
+            rank = rank.max(Classification::Breaking);
+        }
+        let modeled: &[&str] = if member == "source" {
+            &["identity", "version", "dialect"]
+        } else {
+            &["identity", "version", "mappingVersions", "profileVersions"]
+        };
+        if residue_changed(get(&before, member), get(&after, member), modeled) {
+            rank = rank.max(Classification::Unknown);
+        }
+    }
+    if residue_changed(
+        &before,
+        &after,
+        &[
+            "contractVersion",
+            "extensions",
+            "types",
+            "source",
+            "package",
+        ],
+    ) {
+        rank = rank.max(Classification::Unknown);
+    }
+    rank.max(extensions(&before, &after)).max(walk(
+        &context.before_types,
+        &context.after_types,
+        |before, after| match (before, after) {
+            (Some(before), Some(after)) => context.definition(before, after),
+            (Some(_), None) => Classification::Breaking,
+            (None, Some(_)) => Classification::Additive,
+            (None, None) => Classification::Patch,
+        },
+    ))
+}
+
+impl Context<'_> {
+    fn definition(&self, before: &Json, after: &Json) -> Classification {
+        let mut rank = if residue_changed(before, after, TYPE_MEMBERS) {
+            Classification::Unknown
+        } else {
+            Classification::Patch
+        };
+        if changed(
+            before,
+            after,
+            &["displayName", "kind", "scalar", "target", "items", "values"],
+        ) {
+            return Classification::Breaking;
+        }
+        if changed(before, after, &["unknownPolicy"]) {
+            rank = rank.max(if text(after, "unknownPolicy") == Some("reject") {
+                Classification::Breaking
+            } else {
+                Classification::Conditional
+            });
+        }
+        let constraints = compare_members(
+            before,
+            after,
+            "constraints",
+            Some(Classification::Conditional),
+            Classification::Conditional,
+            |left, right| {
+                if same(Some(left), Some(right)) {
+                    Classification::Patch
+                } else {
+                    Classification::Conditional
+                }
+            },
+        );
+        let variants = compare_members(
+            before,
+            after,
+            "variants",
+            None,
+            self.variant_addition,
+            |left, right| {
+                if changed(left, right, &["name", "payloadType"]) {
+                    Classification::Breaking
+                } else {
+                    Classification::Patch
+                }
+            },
+        );
+        let relationships = compare_members(
+            before,
+            after,
+            "relationships",
+            None,
+            Classification::Conditional,
+            |left, right| {
+                if same(Some(left), Some(right)) {
+                    Classification::Patch
+                } else {
+                    Classification::Breaking
+                }
+            },
+        );
+        let operations = compare_members(
+            before,
+            after,
+            "operations",
+            None,
+            Classification::Additive,
+            |left, right| self.operation(left, right),
+        );
+        rank.max(extensions(before, after))
+            .max(constraints)
+            .max(variants)
+            .max(relationships)
+            .max(operations)
+            .max(self.fields(before, after, "fields"))
+    }
+
+    fn fields(&self, before: &Json, after: &Json, member: &str) -> Classification {
+        walk(
+            &indexed(array(before, member)),
+            &indexed(array(after, member)),
+            |before, after| match (before, after) {
+                (Some(left), Some(right)) => self.field(left, right, member == "fields"),
+                (Some(_), None) => Classification::Breaking,
+                (None, Some(added)) if text(added, "presence") == Some("optional") => {
+                    self.optional_addition
+                }
+                (None, Some(_)) => Classification::Breaking,
+                (None, None) => Classification::Patch,
+            },
+        )
+    }
+
+    fn field(&self, before: &Json, after: &Json, check_residue: bool) -> Classification {
+        if changed(before, after, &["name", "nullable", "unit"]) {
+            return Classification::Breaking;
+        }
+        let mut rank = if check_residue && residue_changed(before, after, FIELD_MEMBERS) {
+            Classification::Unknown
+        } else {
+            Classification::Patch
+        };
+        if changed(before, after, &["presence"]) {
+            rank = rank.max(if text(after, "presence") == Some("required") {
+                Classification::Breaking
+            } else {
+                Classification::Additive
+            });
+        }
+        if changed(before, after, &["defaultKind", "defaultValue"]) {
+            rank = rank.max(Classification::Conditional);
+        }
+        if changed(before, after, &["typeRef"]) {
+            let left = representation(&self.before_types, text(before, "typeRef"));
+            let right = representation(&self.after_types, text(after, "typeRef"));
+            if !left.same(right) {
+                return Classification::Breaking;
+            }
+        }
+        let lower = get(before, "multiplicity");
+        let upper = get(after, "multiplicity");
+        if changed(lower, upper, &["upper"]) {
+            return Classification::Breaking;
+        }
+        if changed(lower, upper, &["ordered", "unique"]) {
+            rank = rank.max(Classification::Conditional);
+        }
+        rank.max(extensions(before, after))
+    }
+
+    fn operation(&self, before: &Json, after: &Json) -> Classification {
+        if changed(before, after, &["name", "returns", "pre", "post"]) {
+            return Classification::Breaking;
+        }
+        self.fields(before, after, "params")
+    }
+}
+
+fn compare_members(
+    before: &Json,
+    after: &Json,
+    member: &str,
+    removal: Option<Classification>,
+    addition: Classification,
+    paired: impl Fn(&Json, &Json) -> Classification,
+) -> Classification {
+    walk(
+        &indexed(array(before, member)),
+        &indexed(array(after, member)),
+        |before, after| match (before, after) {
+            (Some(left), Some(right)) => paired(left, right),
+            (Some(_), None) => removal.unwrap_or(Classification::Breaking),
+            (None, Some(_)) => addition,
+            (None, None) => Classification::Patch,
+        },
+    )
+}
+
+fn extensions(before: &Json, after: &Json) -> Classification {
+    let required = |value: &Json| value.get("required").and_then(Json::as_bool) == Some(true);
+    walk(
+        &indexed(array(before, "extensions")),
+        &indexed(array(after, "extensions")),
+        |before, after| match (before, after) {
+            (Some(left), Some(right)) if same(Some(left), Some(right)) => Classification::Patch,
+            (Some(left), Some(right)) if required(right) && !required(left) => {
+                Classification::Breaking
+            }
+            (Some(_), Some(_)) => Classification::Conditional,
+            (Some(_), None) => Classification::Breaking,
+            (None, Some(added)) if required(added) => Classification::Breaking,
+            (None, Some(_)) => Classification::Additive,
+            (None, None) => Classification::Patch,
+        },
+    )
+}
+
+fn walk(
+    before: &Declarations<'_>,
+    after: &Declarations<'_>,
+    evaluate: impl Fn(Option<&Json>, Option<&Json>) -> Classification,
+) -> Classification {
+    let compared = before
+        .iter()
+        .map(|(identity, node)| evaluate(Some(node), after.get(identity).copied()));
+    let added = after
+        .iter()
+        .filter(|(identity, _)| !before.contains_key(**identity))
+        .map(|(_, node)| evaluate(None, Some(node)));
+    compared.chain(added).max().unwrap_or(Classification::Patch)
+}
+
+fn indexed(nodes: &[Json]) -> Declarations<'_> {
+    let mut index = BTreeMap::new();
+    for node in nodes {
+        if let Some(identity) = text(node, "identity") {
+            index.entry(identity).or_insert(node);
+        }
+    }
+    index
+}
+
+#[derive(Clone, Copy)]
+enum Representation<'a> {
+    Defined(&'a Json),
+    Missing,
+    Cycle,
+}
+
+impl Representation<'_> {
+    fn same(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Defined(left), Self::Defined(right)) => !changed(
+                left,
+                right,
+                &["kind", "scalar", "target", "items", "values"],
+            ),
+            (Self::Missing, Self::Missing) | (Self::Cycle, Self::Cycle) => true,
+            _ => false,
+        }
+    }
+}
+
+fn representation<'a>(types: &Declarations<'a>, first: Option<&str>) -> Representation<'a> {
+    let mut seen = HashSet::new();
+    let mut identity = first;
+    while let Some(current) = identity {
+        if !seen.insert(current) {
+            return Representation::Cycle;
+        }
+        let Some(node) = types.get(current) else {
+            return Representation::Missing;
+        };
+        if text(node, "kind") != Some("alias") {
+            return Representation::Defined(node);
+        }
+        identity = text(node, "target");
+    }
+    Representation::Missing
+}
+
+fn residue_changed(before: &Json, after: &Json, modeled: &[&str]) -> bool {
+    let read = |value: &Json| {
+        value.as_object().map_or(0, |members| {
+            members
+                .iter()
+                .filter(|(key, _)| !modeled.contains(&key.as_str()))
+                .count()
+        })
+    };
+    if read(before) != read(after) {
+        return true;
+    }
+    before
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(key, _)| !modeled.contains(&key.as_str()))
+        .any(|(key, value)| !same(Some(value), after.get(key)))
+}
+
+fn changed(before: &Json, after: &Json, members: &[&str]) -> bool {
+    members
+        .iter()
+        .any(|key| !same(before.get(key), after.get(key)))
+}
+
+fn get<'a>(node: &'a Json, member: &str) -> &'a Json {
+    node.get(member).unwrap_or(&NULL)
+}
+fn text<'a>(node: &'a Json, member: &str) -> Option<&'a str> {
+    node.get(member).and_then(Json::as_str)
+}
+
+fn same(before: Option<&Json>, after: Option<&Json>) -> bool {
+    match (before, after) {
+        (None, None) => true,
+        (Some(left), Some(right)) => {
+            if left == right {
+                return true;
+            }
+            match (
+                try_to_canonical_string(left),
+                try_to_canonical_string(right),
+            ) {
+                (Ok(left), Ok(right)) => left == right,
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use agent_ix_semantic_ir::{json::parse, patch::apply};
+    use ix_trace_rs::trace;
+
+    use super::{classify, Classification, VariantPolicy};
+    use crate::array;
+    use crate::typescript::reader::{check_document_members, Limits, MemberAdmission};
+
+    #[test]
+    #[trace("FR-069-AC-17", "FR-069-AC-25", "FR-069-AC-28")]
+    fn independent_type_script_classifier_covers_all_published_pairs() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let manifest =
+            parse(include_str!("../../../../conformance/corpus.json")).expect("corpus manifest");
+        let core =
+            parse(include_str!("../../../../conformance/bases/core-2-0.json")).expect("core base");
+        let package = parse(include_str!(
+            "../../../../conformance/bases/package-2-0.json"
+        ))
+        .expect("package base");
+        let mut compared = 0;
+        let mut differences = Vec::new();
+        for entry in array(&manifest, "cases") {
+            let path = entry.get("path").and_then(|value| value.as_str()).unwrap();
+            let document = fs::read_to_string(root.join(path))
+                .unwrap_or_else(|error| panic!("{path}: {error}"));
+            let case = parse(&document).expect("published case JSON");
+            if case.get("kind").and_then(|value| value.as_str()) != Some("compatibility") {
+                continue;
+            }
+            let base = |member| match case.get(member).and_then(|value| value.as_str()).unwrap() {
+                "core-2-0" => &core,
+                "package-2-0" => &package,
+                other => panic!("unexpected published base {other}"),
+            };
+            let before =
+                apply(base("beforeBase"), array(&case, "beforeOps")).expect("previous case bundle");
+            let after = apply(base("base"), array(&case, "ops")).expect("current case bundle");
+            let refused = [&before, &after].iter().any(|bundle| {
+                match check_document_members(bundle, &Limits::default()).unwrap() {
+                    MemberAdmission::Checked { blocked, .. } => blocked,
+                    MemberAdmission::Unavailable(stop) => panic!("{stop:?}"),
+                }
+            });
+            let policy = after.get("consumerPolicy");
+            let decision = classify(
+                before.get("ir").unwrap(),
+                after.get("ir").unwrap(),
+                policy,
+                refused,
+                VariantPolicy::Corpus,
+            );
+            let expected = case
+                .get("expected")
+                .unwrap()
+                .get("classification")
+                .and_then(|value| value.as_str())
+                .unwrap();
+            if decision.as_str() != expected {
+                differences.push(format!(
+                    "{path}: expected {expected}, computed {}",
+                    decision.as_str()
+                ));
+            }
+            if path.ends_with("ENUM-004.json") || path.ends_with("UNION-004.json") {
+                assert_eq!(
+                    classify(
+                        before.get("ir").unwrap(),
+                        after.get("ir").unwrap(),
+                        None,
+                        refused,
+                        VariantPolicy::Contract
+                    ),
+                    Classification::Breaking
+                );
+                let soft = parse(r#"{"unknownExtensions":"preserve"}"#).unwrap();
+                assert_eq!(
+                    classify(
+                        before.get("ir").unwrap(),
+                        after.get("ir").unwrap(),
+                        Some(&soft),
+                        refused,
+                        VariantPolicy::Contract
+                    ),
+                    Classification::Additive
+                );
+            }
+            compared += 1;
+        }
+        assert!(compared >= 24, "{compared} compatibility pairs");
+        assert!(differences.is_empty(), "{}", differences.join("\n"));
+    }
+}
