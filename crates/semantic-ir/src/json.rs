@@ -506,13 +506,17 @@ fn parse_document<'a>(
 
 /// An array or object the reader has opened and not yet closed.
 enum Open {
-    Array(Vec<Json>),
+    Array {
+        items: Vec<Json>,
+        position: Option<usize>,
+    },
     /// An object whose members are read in their authored order.
     Object {
         members: Vec<(String, Json)>,
         name: String,
         key: usize,
         duplicate_offsets: Option<Vec<usize>>,
+        position: Option<usize>,
     },
 }
 
@@ -572,25 +576,20 @@ impl Reader<'_, '_> {
         Ok((name, offset))
     }
 
-    fn record_position(&mut self, open: &[Open]) {
-        let Some(positions) = self.positions.as_mut() else {
-            return;
-        };
-        let mut pointer = String::new();
-        for node in open {
-            pointer.push('/');
-            match node {
-                Open::Array(items) => {
-                    let _ = write!(pointer, "{}", items.len());
-                }
-                Open::Object { name, .. } => pointer.push_str(&crate::diag::token(name)),
+    fn record_position(&mut self, parent: Option<&Open>) -> Option<usize> {
+        let positions = self.positions.as_mut()?;
+        match parent {
+            Some(Open::Object {
+                name,
+                key,
+                position,
+                ..
+            }) => positions.record_child((*position)?, name.clone(), *key, self.pos),
+            Some(Open::Array { items, position }) => {
+                positions.record_child((*position)?, items.len().to_string(), self.pos, self.pos)
             }
+            None => Some(positions.record_root(self.pos)),
         }
-        let key = match open.last() {
-            Some(Open::Object { key, .. }) => *key,
-            _ => self.pos,
-        };
-        positions.record(pointer, key, self.pos);
     }
 
     /// Reads one document, keeping each array and object it opens on `open`.
@@ -607,7 +606,7 @@ impl Reader<'_, '_> {
                     });
                 }
             }
-            self.record_position(&open);
+            let position = self.record_position(open.last());
             let mut value = match self.peek() {
                 None => return self.err("an empty document"),
                 Some(b'n') => self.literal("null", Json::Null)?,
@@ -621,7 +620,10 @@ impl Reader<'_, '_> {
                         self.pos += 1;
                         Json::Array(Vec::new())
                     } else {
-                        open.push(Open::Array(Vec::new()));
+                        open.push(Open::Array {
+                            items: Vec::new(),
+                            position,
+                        });
                         continue 'value;
                     }
                 }
@@ -639,6 +641,7 @@ impl Reader<'_, '_> {
                             name,
                             key: offset,
                             duplicate_offsets,
+                            position,
                         });
                         continue 'value;
                     }
@@ -651,7 +654,7 @@ impl Reader<'_, '_> {
             loop {
                 match open.last_mut() {
                     None => return Ok(value),
-                    Some(Open::Array(items)) => {
+                    Some(Open::Array { items, .. }) => {
                         items.push(value);
                         self.skip_whitespace();
                         match self.peek() {
@@ -662,7 +665,7 @@ impl Reader<'_, '_> {
                             Some(b']') => {
                                 self.pos += 1;
                                 value = match open.pop() {
-                                    Some(Open::Array(items)) => Json::Array(items),
+                                    Some(Open::Array { items, .. }) => Json::Array(items),
                                     _ => return self.err("an array closed out of order"),
                                 };
                             }

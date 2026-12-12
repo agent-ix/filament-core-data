@@ -25,6 +25,7 @@ pub enum Token {
 struct Offsets {
     key: usize,
     value: usize,
+    children: HashMap<String, usize>,
 }
 
 /// Source positions for the RFC 6901 pointers present in a parsed document.
@@ -34,38 +35,72 @@ struct Offsets {
 pub struct Positions<'a> {
     source: &'a str,
     lines: Vec<usize>,
-    offsets: HashMap<String, Offsets>,
+    offsets: Vec<Offsets>,
 }
 
 impl Positions<'_> {
-    pub(super) fn record(&mut self, pointer: String, key: usize, value: usize) {
+    pub(super) fn record_root(&mut self, at: usize) -> usize {
+        self.push(at, at)
+    }
+
+    pub(super) fn record_child(
+        &mut self,
+        parent: usize,
+        name: String,
+        key: usize,
+        value: usize,
+    ) -> Option<usize> {
+        if let Some(&position) = self.offsets.get(parent)?.children.get(&name) {
+            return Some(position);
+        }
+        let position = self.push(key, value);
         self.offsets
-            .entry(pointer)
-            .or_insert(Offsets { key, value });
+            .get_mut(parent)?
+            .children
+            .insert(name, position);
+        Some(position)
+    }
+
+    fn push(&mut self, key: usize, value: usize) -> usize {
+        let index = self.offsets.len();
+        self.offsets.push(Offsets {
+            key,
+            value,
+            children: HashMap::new(),
+        });
+        index
     }
 
     /// Finds the token at a pointer, falling back to the nearest present ancestor.
     ///
     /// Implements: FR-047-AC-7.
-    pub fn locate(&self, mut pointer: &str, token: Token) -> Position {
-        loop {
-            if let Some(offsets) = self.offsets.get(pointer) {
-                let offset = match token {
-                    Token::Key => offsets.key,
-                    Token::Value => offsets.value,
+    pub fn locate(&self, pointer: &str, token: Token) -> Position {
+        let Some(mut offsets) = self.offsets.first() else {
+            return Position { line: 1, column: 1 };
+        };
+        if let Some(path) = pointer.strip_prefix('/') {
+            for segment in path.split('/') {
+                let name = segment.replace("~1", "/").replace("~0", "~");
+                let Some(child) = offsets
+                    .children
+                    .get(&name)
+                    .and_then(|index| self.offsets.get(*index))
+                else {
+                    break;
                 };
-                let line = self.lines.partition_point(|start| *start <= offset);
-                let column = self.source[self.lines[line - 1]..offset]
-                    .encode_utf16()
-                    .count()
-                    + 1;
-                return Position { line, column };
+                offsets = child;
             }
-            let Some((parent, _)) = pointer.rsplit_once('/') else {
-                return Position { line: 1, column: 1 };
-            };
-            pointer = parent;
         }
+        let offset = match token {
+            Token::Key => offsets.key,
+            Token::Value => offsets.value,
+        };
+        let line = self.lines.partition_point(|start| *start <= offset);
+        let column = self.source[self.lines[line - 1]..offset]
+            .encode_utf16()
+            .count()
+            + 1;
+        Position { line, column }
     }
 }
 
@@ -79,7 +114,7 @@ pub fn parse_with_positions(
     let mut positions = Positions {
         source: input,
         lines: Vec::new(),
-        offsets: HashMap::new(),
+        offsets: Vec::new(),
     };
     let document = parse_document(input, limits, false, Some(&mut positions))?;
     positions.lines.push(0);
