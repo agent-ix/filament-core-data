@@ -242,6 +242,7 @@ contract itself rather than against an erased TypeScript type.
 | FR-066-AC-31 | A Float32 unique field and a Float32 sequence with a `unique` constraint each pass the differential check only when JSON Schema generation returns the FR-100 blocking refusal with zero files and the TypeScript validator rejects `[0.1, 0.10000000149011612]` and `[0, -0]` while accepting `[0.1, 0.2]`. Seeding a weaker emitted schema or suppressing an instance disagreement outside this refusal class makes the check fail. | Test |
 | FR-066-AC-32 | The native TypeScript generator's fixed `errors.ts` carries the structural codes, validation result types, decimal and Float32 helpers, and accessor-safe own member operations. The generated runtime compiles without external imports. | Test |
 | FR-066-AC-33 | Native TypeScript scalar, scalar-alias and enumeration validators compile with strict unused-variable checks. Safe integer checks retain their structural codes, wide integer aliases compare exact decimal strings, and failures carry the authored constraint diagnostic code. | Test |
+| FR-066-AC-34 | The native validators for the existing TypeScript model fixture compile with strict unused-variable checks and retain the named record, map, sequence, union and reference validators. Record preparation applies the declared semantic default and member validation distinguishes absent, undefined, and null input. | Test |
 
 ## Dependencies
 
