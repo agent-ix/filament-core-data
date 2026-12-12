@@ -11,6 +11,8 @@ import { jsonSchemaBackend } from "../src/compiler/backends/json-schema-v1/index
 import {
 	type BackendGeneration,
 	generateTarget,
+	type GenerationBackend,
+	type GenerationRequest,
 } from "../src/compiler/backends/seam.mjs";
 import {
 	admitIr,
@@ -26,6 +28,34 @@ const schemas = SCHEMA_FILES.map((path) =>
 );
 const host = createHost({ readRoots: [root] });
 const minimal = () => loadBase("minimal-2-0");
+const profile = JSON.parse(
+	readFileSync(
+		resolve(root, "fixtures/semantic/v1/positive/profile.json"),
+		"utf8",
+	),
+);
+
+function requestFor(
+	backend: GenerationBackend,
+	ir: GenerationRequest["ir"],
+	limits: GenerationRequest["limits"],
+): GenerationRequest {
+	return {
+		contractVersion: "1.0.0",
+		ir,
+		profile,
+		mappings: [],
+		backend: {
+			identity: backend.identity,
+			version: backend.version,
+			supportedIrVersions: [...backend.supportedIrVersions],
+			supportedFeatures: [...backend.supportedFeatures],
+			options: {},
+		},
+		outputRoot: "generated",
+		limits: { ...DEFAULT_LIMITS, ...limits },
+	};
+}
 
 describe("IR admission resource limits", () => {
 	/** Traces: FR-068-AC-14, FR-068-AC-18. */
@@ -58,6 +88,11 @@ describe("IR admission resource limits", () => {
 			diagnostics: [],
 			suppressions: [],
 		});
+		// Schema compilation would fail without the bundle schema. A resource
+		// refusal is decided before that work starts.
+		expect(
+			admitIr(bundle, { schemas: [], limits: { maxNodes: 66 } }).resultState,
+		).toBe("unavailable");
 	});
 
 	/** Traces: FR-068-AC-14, FR-068-AC-22. */
@@ -110,26 +145,7 @@ describe("IR admission resource limits", () => {
 	] as const)("leaves the %s generation sink untouched on a resource stop", (target, backend) => {
 		const format = vi.fn((text: string) => text);
 		const manifest = generateTarget(
-			{
-				contractVersion: "1.0.0",
-				ir: minimal().ir,
-				profile: JSON.parse(
-					readFileSync(
-						resolve(root, "fixtures/semantic/v1/positive/profile.json"),
-						"utf8",
-					),
-				),
-				mappings: [],
-				backend: {
-					identity: backend.identity,
-					version: backend.version,
-					supportedIrVersions: [...backend.supportedIrVersions],
-					supportedFeatures: [...backend.supportedFeatures],
-					options: {},
-				},
-				outputRoot: "generated",
-				limits: { ...DEFAULT_LIMITS, maxCollectionItems: 1 },
-			},
+			requestFor(backend, minimal().ir, { maxCollectionItems: 1 }),
 			{ target, host, format },
 		);
 		expect(manifest.state).toBe("unavailable");
@@ -151,8 +167,8 @@ describe("IR admission resource limits", () => {
 		const ir = minimal().ir;
 		ir.types.push(structuredClone(ir.types[0]));
 		const result = backend.generate(
-			{ ir, limits: { ...DEFAULT_LIMITS, maxDiagnostics: 0 } } as never,
-			{ host },
+			requestFor(backend, ir, { maxDiagnostics: 0 }),
+			{ host, format: (text) => text },
 		) as BackendGeneration;
 		expect(result.state).toBe("invalid");
 		expect(result.files).toEqual([]);
