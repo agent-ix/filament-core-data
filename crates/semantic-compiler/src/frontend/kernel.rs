@@ -5,6 +5,8 @@ use agent_ix_semantic_ir::{
     json::Json,
 };
 use ix_trace_rs::implements;
+#[cfg(test)]
+use ix_trace_rs::trace;
 use std::collections::BTreeSet;
 
 mod artifact;
@@ -15,6 +17,8 @@ pub use lower::lower_bundle;
 const INVENTORY_MISMATCH: &str = "agent-ix.compiler.KERNEL_INVENTORY_MISMATCH";
 const UNSUPPORTED_KEYWORD: &str = "agent-ix.compiler.UNSUPPORTED_SCHEMA_KEYWORD";
 const UNSUPPORTED_SHAPE: &str = "agent-ix.compiler.UNSUPPORTED_SCHEMA_SHAPE";
+const LOSS_ROWS: &[serde_json::Value] = &[];
+const COMPILER_DIAGNOSTICS: &str = include_str!("../../data/diagnostics.json");
 const INVENTORY_BUCKETS: [&str; 5] = ["models", "unions", "wireUnions", "enums", "scalars"];
 const KEYWORDS: &[&str] = &[
     "$id",
@@ -48,6 +52,60 @@ pub struct Diagnostic {
     pub message: String,
     /// Input filename and JSON Pointer, or just a pointer for the declaration.
     pub locus: String,
+}
+
+/// Render the checked loss register for the kernel bundle.
+#[implements("FR-084-AC-9")]
+pub fn loss_artifact() -> Result<String, String> {
+    let diagnostics: serde_json::Value =
+        serde_json::from_str(COMPILER_DIAGNOSTICS).map_err(|error| error.to_string())?;
+    let entries = diagnostics["entries"]
+        .as_array()
+        .ok_or("compiler diagnostic register has no entries array")?;
+    check_loss_bijection(entries, LOSS_ROWS)?;
+    artifact_json(&serde_json::json!({ "losses": LOSS_ROWS })).map_err(|error| error.to_string())
+}
+
+fn check_loss_bijection(
+    entries: &[serde_json::Value],
+    rows: &[serde_json::Value],
+) -> Result<(), String> {
+    let registered: BTreeSet<_> = entries
+        .iter()
+        .filter_map(|entry| entry["code"].as_str())
+        .filter(|code| {
+            *code != INVENTORY_MISMATCH
+                && code
+                    .strip_prefix("agent-ix.compiler.")
+                    .is_some_and(|name| name.starts_with("KERNEL_"))
+        })
+        .collect();
+    let declared: BTreeSet<_> = rows
+        .iter()
+        .map(|row| row["code"].as_str().ok_or("kernel loss row has no code"))
+        .collect::<Result<_, _>>()?;
+    if registered == declared && rows.len() == declared.len() {
+        return Ok(());
+    }
+    let missing: Vec<_> = registered.difference(&declared).collect();
+    let unregistered: Vec<_> = declared.difference(&registered).collect();
+    Err(format!(
+        "kernel loss register must have exactly one row per registered code; codes without rows: {missing:?}; unregistered rows: {unregistered:?}"
+    ))
+}
+
+#[cfg(test)]
+#[trace("FR-084-AC-9")]
+#[test]
+fn kernel_loss_artifact_matches_the_empty_bijective_register() {
+    assert_eq!(
+        loss_artifact().unwrap(),
+        include_str!("../../../../packages/semantic-kernel/losses.json")
+    );
+    let code = format!("{}.KERNEL_TEST_LOSS", "agent-ix.compiler");
+    let unpaired = serde_json::json!({ "code": code });
+    let error = check_loss_bijection(&[unpaired], LOSS_ROWS).unwrap_err();
+    assert!(error.contains(&format!("codes without rows: [{code:?}]")));
 }
 
 fn names<'a>(document: &'a Json, member: &str) -> impl Iterator<Item = &'a str> {

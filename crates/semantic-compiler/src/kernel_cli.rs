@@ -1,5 +1,5 @@
 use agent_ix_semantic_compiler::{
-    frontend::kernel::{artifact_json, check_inventory, lower_bundle, Diagnostic},
+    frontend::kernel::{artifact_json, check_inventory, loss_artifact, lower_bundle, Diagnostic},
     IrLimits,
 };
 use agent_ix_semantic_ir::json::Json;
@@ -77,6 +77,14 @@ fn format_diagnostic(diagnostic: Diagnostic) -> String {
         "{} {}: {}",
         diagnostic.code, diagnostic.locus, diagnostic.message
     )
+}
+
+pub(crate) fn losses(output: &mut impl Write) -> Result<u8, (u8, String)> {
+    let artifact = loss_artifact().map_err(|error| (1, error))?;
+    output
+        .write_all(artifact.as_bytes())
+        .map_err(|error| (1, error.to_string()))?;
+    Ok(0)
 }
 
 #[implements("FR-081-AC-3", "FR-082-AC-1", "FR-082-AC-26")]

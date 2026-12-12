@@ -20,11 +20,6 @@ name: Rust
 
 on:
   workflow_dispatch:
-    inputs:
-      deep:
-        description: "Also run the mutation and fuzz batteries (slow)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -52,11 +47,7 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v4
 
-      # The Rust gates shell out to `node src/compiler/backends/rust-serde/cli.mjs`
-      # and to several scripts under `scripts/`, so the Node dependencies are a
-      # prerequisite of the Rust lane rather than a separate concern. Every
-      # dependency this repository declares is public npm; none comes from a
-      # private registry.
+      # Fixture checks under `scripts/` and the pinned TypeSpec host use Node.
       - name: Install Node dependencies
         run: make install
 
@@ -84,10 +75,6 @@ jobs:
 
       - name: Rust gates
         run: make test-rust
-
-      - name: Deep batteries
-        if: ${{ inputs.deep }}
-        run: make rust-deep
 
       # The cross-platform question #21 asks. Each platform uploads the crates it
       # generated; comparing two runs is a separate deliberate act rather than

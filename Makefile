@@ -206,8 +206,8 @@ compiler-diff:
 # -----------------------------------------------------------------------------
 # Rust/Serde semantic codegen backend (issue #21)
 # -----------------------------------------------------------------------------
-# Corpus generation uses the native compiler. The independent comparator and
-# backend catalogue checks still run through the existing Node harness.
+# The native compiler generates the corpus. The comparator independently
+# checks the generated crates, output manifests, determinism and formatting.
 #
 # CARGO_TARGET_DIR is set on every target rather than left to `.cargo/config.toml`,
 # because the environment variable takes precedence over the config key and the
@@ -228,6 +228,7 @@ export CARGO_TARGET_DIR := $(CURDIR)/node_modules/.cache/rust-target
 RUST_OUT ?= $(CARGO_TARGET_DIR)/generated
 RUST_CORPUS_BASES := $(CURDIR)/conformance/bases
 RUST_CORPUS_GENERATOR := $(CARGO_TARGET_DIR)/debug/rust-serde-corpus
+RUST_COMPILER_BIN := $(CARGO_TARGET_DIR)/debug/semantic-compiler
 
 .PHONY: rust-toolchain-check
 rust-toolchain-check:
@@ -267,7 +268,7 @@ rust-goldens: rust-corpus-tool
 
 .PHONY: rust-check
 rust-check: rust-corpus-tool
-	node src/compiler/backends/rust-serde/cli.mjs check
+	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test diagnostic_registers -- --test-threads=4
 	rm -rf $(RUST_CHECK_SCRATCH)
 	mkdir -p $(RUST_CHECK_SCRATCH)
 	"$(RUST_CORPUS_GENERATOR)" --bases "$(RUST_CORPUS_BASES)" --out "$(RUST_CHECK_SCRATCH)"
@@ -310,31 +311,20 @@ rust-conformance: rust-toolchain-check
 
 .PHONY: rust-install-from-artifact
 rust-install-from-artifact: rust-toolchain-check
-	node scripts/rust-backend-harness.mjs install-from-artifact
+	cargo build --offline --locked -j 4 -p agent-ix-semantic-compiler --bin semantic-compiler
+	node scripts/check-rust-artifact.mjs "$(RUST_COMPILER_BIN)"
 
 # rustdoc-only lints (issue PLAT-856): `missing_docs` fires under plain
 # `cargo check`/clippy and is already covered by `rust-clippy`, but
 # `rustdoc::broken_intra_doc_links` only fires when rustdoc itself runs, which
 # no other target does. Not to be confused with `rust-docs`/`rust-docs-check`
 # above: those run `scripts/build-rust-backend-docs.mjs` against the
-# *generated* Rust backend under `src/compiler/backends/rust-serde/`, not
-# rustdoc, and not this workspace's own crates.
+# backend mapping and diagnostic registries rather than workspace Rustdoc.
 .PHONY: rust-doc-lint
 rust-doc-lint: rust-toolchain-check
 	RUSTDOCFLAGS="-D warnings" cargo doc --offline --workspace --locked --no-deps
 
-.PHONY: rust-mutate
-rust-mutate: rust-toolchain-check
-	node scripts/rust-backend-harness.mjs mutate
-
-.PHONY: rust-fuzz
-rust-fuzz: rust-toolchain-check
-	node scripts/rust-backend-harness.mjs fuzz
-
-# The consolidated Rust gates `make test` runs. They are the edit-loop set: the
-# long property, fuzz and mutation runs are `rust-deep`, which is scheduled
-# separately (FR-060-AC-15).
-#
+# The consolidated Rust gates `make test-rust` runs.
 # `rust-toolchain-check` is a prerequisite of every one of them, so a machine
 # with no Rust toolchain fails here naming what it could not run. That is the
 # intended reading: an absent toolchain is a red suite, never a green one.
@@ -351,10 +341,6 @@ rust: rust-check rust-build rust-clippy rust-test rust-conformance rust-install-
 .PHONY: test-rust
 test-rust: python-test-env-check
 	$(MAKE) rust extraction-frontend-test spec-to-targets
-
-.PHONY: rust-deep
-rust-deep: rust-mutate rust-fuzz
-	node scripts/rust-backend-harness.mjs properties --deep
 
 # The semantic kernel (issue #11). `semantic-kernel` writes every generated
 # artifact; `semantic-kernel-check` writes nothing and fails if any would

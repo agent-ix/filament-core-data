@@ -35,6 +35,7 @@ enum Command {
     Conformance(PathBuf),
     ConformanceTypeScript(PathBuf),
     KernelIr(kernel_cli::KernelArgs),
+    KernelLosses,
 }
 
 #[implements("FR-052-AC-11")]
@@ -46,6 +47,7 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
         Some("generate") => generate_cli::parse_args(args).map(Command::Generate),
         Some("diff") => diff_cli::parse_args(args).map(Command::Diff),
         Some("kernel-ir") => kernel_cli::parse_args(args).map(Command::KernelIr),
+        Some("kernel-losses") if args.next().is_none() => Ok(Command::KernelLosses),
         Some("conformance") => {
             let directory = value(&mut args, "conformance input directory")?;
             if args.next().is_some() {
@@ -199,6 +201,7 @@ fn main() -> ExitCode {
         Command::KernelIr(arguments) => {
             command_exit(kernel_cli::run(&arguments, &mut io::stdout().lock()))
         }
+        Command::KernelLosses => command_exit(kernel_cli::losses(&mut io::stdout().lock())),
     }
 }
 

@@ -1,0 +1,125 @@
+{
+	"owner": "ix://agent-ix/filament-core-data/rust-backend",
+	"entries": [
+		{
+			"code": "agent-ix.rust-backend.UNSUPPORTED_CONSTRUCT",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a construct selects no mapping row and no named refusal"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNSUPPORTED_PATTERN",
+			"severity": "error",
+			"blocking": true,
+			"rule": "an ECMA-262 pattern is neither expressible in the declared subset nor a proved-validator registry key"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNSUPPORTED_SCALAR",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a kind: \"scalar\" names a value outside the nine kernel scalars"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNSUPPORTED_MULTIPLICITY",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a field's multiplicity.upper is 0, so the member may never be present and has no Rust form that serde round-trips"
+		},
+		{
+			"code": "agent-ix.rust-backend.PAYLOAD_ON_ENUM_VARIANT",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a kind: \"enum\" variant carries a payloadType, which the schema permits and no contract rule reconciles with the kind"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNORDERED_SUBJECT",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a bound keyword names a subject the contract does not order — an ISO 8601 duration at this revision"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a defaultValue is not a value the field's mapped Rust type admits"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNKNOWN_FORMAT",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a format operand names a format the generated registry does not carry"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNRENDERABLE_NAME",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a name derives no legal Rust identifier, and the backend refuses rather than dropping the characters it cannot carry"
+		},
+		{
+			"code": "agent-ix.rust-backend.NAME_COLLISION",
+			"severity": "error",
+			"blocking": true,
+			"rule": "two semantic identities derive one identifier in one declared scope"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNSAFE_OUTPUT_ROOT",
+			"severity": "error",
+			"blocking": true,
+			"rule": "the request's outputRoot violates the published relative path rule"
+		},
+		{
+			"code": "agent-ix.rust-backend.LIMIT_EXCEEDED",
+			"severity": "error",
+			"blocking": true,
+			"rule": "an input exceeds one of the five declared limits; the message names which"
+		},
+		{
+			"code": "agent-ix.rust-backend.DECLARED_LOSS",
+			"severity": "warning",
+			"blocking": false,
+			"rule": "the backend drops a construct the profile lists in allowedOmissions"
+		},
+		{
+			"code": "agent-ix.rust-backend.UNKNOWN_MEMBER_SURFACED",
+			"severity": "warning",
+			"blocking": false,
+			"rule": "a record whose unknownPolicy is surface retained an unknown member at runtime"
+		},
+		{
+			"code": "agent-ix.rust-backend.DIAGNOSTIC_LIMIT_REACHED",
+			"severity": "warning",
+			"blocking": false,
+			"rule": "the diagnostic count reached the request's maxDiagnostics"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a required extension whose identity the crate does not declare, or which names a capability the crate does not admit; the admitted set is empty because GAP-007 records that no published artifact lets a consumer declare one, and issue #69 carries the fixture's disagreeing spelling"
+		},
+		{
+			"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a constraint keyword does not apply to its resolved subject"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_OPERAND",
+			"severity": "error",
+			"blocking": true,
+			"rule": "an operand's JSON type is not one the subject's Rust type admits"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"severity": "error",
+			"blocking": true,
+			"rule": "a typeRef, appliesTo, items, values, payloadType or target resolves to nothing"
+		},
+		{
+			"code": "agent-ix.semantic-ir.UNDECLARED_LOSS",
+			"severity": "error",
+			"blocking": true,
+			"rule": "the backend would drop a construct the profile does not list in allowedOmissions"
+		}
+	]
+}

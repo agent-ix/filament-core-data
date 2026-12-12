@@ -1,6 +1,6 @@
 {
 	"contractVersion": "1.0.0",
-	"note": "The published patterns the generated crate enforces on its own support types, extracted from the schema rather than retyped. `cli.mjs check` re-reads the schema and fails when a value here has drifted from it.",
+	"note": "The published patterns the generated crate enforces on its own support types, extracted from the schema rather than retyped. `make rust-check` re-reads the schema and fails when a value here has drifted from it.",
 	"patterns": {
 		"semanticIdentity": {
 			"regex": "^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$",

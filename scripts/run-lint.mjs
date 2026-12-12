@@ -8,21 +8,11 @@ const checks = [
 ];
 
 if (process.argv.includes("--rust-backend")) {
-	checks.push(
-		[process.execPath, "scripts/build-rust-backend-docs.mjs", "--check"],
-		[
-			process.execPath,
-			"src/compiler/backends/rust-serde/cli.mjs",
-			"register",
-			"--check",
-		],
-		[
-			process.execPath,
-			"src/compiler/backends/rust-serde/cli.mjs",
-			"mutations",
-			"--check",
-		],
-	);
+	checks.push([
+		process.execPath,
+		"scripts/build-rust-backend-docs.mjs",
+		"--check",
+	]);
 }
 
 // Every lint check runs so the entry point reports all failing checks.

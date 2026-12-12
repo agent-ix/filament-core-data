@@ -29,10 +29,6 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import {
-	checkLossBijection,
-	KERNEL_LOSSES,
-} from "../src/compiler/frontend/json-schema/representability.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const KERNEL = join(ROOT, "packages/semantic-kernel");
@@ -72,28 +68,6 @@ function main(argv) {
 	const check = argv.includes("--check");
 	const declaration = readJson(join(KERNEL, "bundle.json"));
 
-	// The declaration is checked before anything is generated from it. A build
-	// that generated first and validated afterwards would leave a tree on disk
-	// that its own declaration rejects.
-	const bijection = checkLossBijection();
-	const problems = [
-		...bijection.codesWithoutRow.map((code) => ({
-			code,
-			message: `loss code ${code} has no KERNEL_LOSSES row`,
-		})),
-		...bijection.rowsWithoutCode.map((code) => ({
-			code,
-			message: `KERNEL_LOSSES row ${code} has no registered code`,
-		})),
-	];
-	if (problems.length > 0) {
-		for (const problem of problems) {
-			process.stderr.write(`${problem.code}: ${problem.message}\n`);
-		}
-		process.exitCode = 1;
-		return;
-	}
-
 	const invocation = [
 		"kernel-ir",
 		"--bundle",
@@ -104,7 +78,9 @@ function main(argv) {
 		SCHEMA_DIR,
 	];
 	let irText;
+	let losses;
 	try {
+		losses = runCompiler(["kernel-losses"]);
 		irText = runCompiler(invocation);
 	} catch (error) {
 		console.error(error.message);
@@ -119,7 +95,7 @@ function main(argv) {
 	/** @type {[string, string][]} */
 	const artifacts = [
 		["semantic-ir.json", irText],
-		["losses.json", serialize({ losses: KERNEL_LOSSES })],
+		["losses.json", losses],
 		[
 			// The json-schema target is an index over the documents the grammar
 			// already publishes, not a copy of them. One copy means no second copy

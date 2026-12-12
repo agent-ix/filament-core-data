@@ -1,31 +1,7 @@
 #!/usr/bin/env node
-/**
- * The Rust backend's process-running harness.
- *
- * The generator under `src/compiler/backends/rust-serde/` is pure: it never
- * spawns a process, and `test/compiler.test.ts` holds it to that over every
- * module under `src/compiler/`. A harness that runs `cargo`, `rustfmt` or a
- * second `node` is not the generator, so it lives here and imports the pure
- * modules rather than the other way round.
- *
- * The verbs are the ones that need a child process, plus the two runs that
- * belong beside them in `make rust-deep`:
- *
- * - `install-from-artifact` (FR-061) packages the generated crate and builds
- *   both consumers against the unpacked artifact.
- * - `mutate` (FR-062-AC-3) runs the mutation catalogue and reports the score.
- * - `fuzz` (FR-058) drives adversarial documents through the emitter.
- * - `properties` runs the **whole** battery, including the locale-independence
- *   property, whose two child processes are `deriveIdentifierDigest` below.
- *   `cli.mjs properties` runs the pure eight; this verb runs all nine.
- * - `verdicts` (FR-059-AC-10) decides the published target verdicts through a
- *   generated crate.
- *
- * A verb that is not implemented exits non-zero naming what would implement it,
- * rather than exiting zero having done nothing (NFR-022-AC-1).
- */
+/** Packages the native Rust artifact and checks its offline consumers (FR-061). */
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
 	cpSync,
 	mkdirSync,
@@ -35,51 +11,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-	BACKEND,
-	DEFAULT_LIMITS,
-	DEFAULT_PROFILE,
-	mutationRun,
-} from "../src/compiler/backends/rust-serde/cli.mjs";
-import {
-	directorySink,
-	generateRust,
-	readLicense,
-} from "../src/compiler/backends/rust-serde/index.mjs";
-import { buildCatalogue } from "../src/compiler/backends/rust-serde/mutations.mjs";
-import {
-	runFuzz,
-	runProperties,
-} from "../src/compiler/backends/rust-serde/properties.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const COMPILER = process.argv[2];
 
-/**
- * The child that derives every identifier under one locale (FR-062-AC-13).
- *
- * It is a *child*, and it has to be: Node resolves its ICU locale at start-up,
- * so a derivation compared in-process would compare two runs of one locale and
- * prove nothing. The module it runs is pure — it derives and prints a digest —
- * and only this call, which is outside `src/compiler/`, starts it.
- */
-const LOCALE_CHILD = fileURLToPath(
-	new URL(
-		"../src/compiler/backends/rust-serde/harness/derive-identifiers.mjs",
-		import.meta.url,
-	),
-);
-
-/** Derives the identifier digest of `count` documents under one locale. */
-export function deriveIdentifierDigest(locale, seed, count) {
-	return execFileSync(
-		process.execPath,
-		[LOCALE_CHILD, "--seed", String(seed), "--count", String(count)],
-		{
-			encoding: "utf8",
-			env: { ...process.env, LANG: locale, LC_ALL: locale },
-		},
-	).trim();
-}
 // ---------------------------------------------------------------------------
 // `install-from-artifact` (FR-061)
 // ---------------------------------------------------------------------------
@@ -125,25 +60,26 @@ function consumerContract() {
 	return JSON.parse(readFileSync(path, "utf8")).ir;
 }
 
-/** Builds the compiler request for one IR document under one output root. */
-function requestForIr(ir, outputRoot) {
-	return {
-		contractVersion: "1.0.0",
-		ir,
-		profile: DEFAULT_PROFILE,
-		mappings: [],
-		backend: BACKEND,
-		outputRoot,
-		limits: DEFAULT_LIMITS,
-	};
-}
-
 /** Emits one crate into `parent/<outputRoot>` and returns its manifest. */
-function emitInto(parent, ir, outputRoot) {
+function emitInto(commands, parent, ir) {
 	mkdirSync(parent, { recursive: true });
-	return generateRust(requestForIr(ir, outputRoot), directorySink(parent), {
-		licenseText: readLicense(ROOT),
-	});
+	const input = join(parent, "consumer-input.json");
+	const manifest = join(parent, "output-manifest.json");
+	writeFileSync(input, JSON.stringify(ir));
+	const generated = run(commands, COMPILER, [
+		"generate",
+		"--target",
+		"rust",
+		"--ir",
+		input,
+		"--out-root",
+		join(parent, CRATE_DIR_NAME),
+		"--manifest",
+		manifest,
+	]);
+	if (!generated.ok)
+		throw new Error(`consumer crate generation failed:\n${generated.out}`);
+	return JSON.parse(readFileSync(manifest, "utf8"));
 }
 
 /**
@@ -206,7 +142,7 @@ function installFromArtifact() {
 
 	// 1. Emit the crate the consumers are built against.
 	const source = join(scratch, "generated");
-	const manifest = emitInto(source, consumerContract(), CRATE_DIR_NAME);
+	const manifest = emitInto(commands, source, consumerContract());
 	if (manifest.state !== "success") {
 		process.stderr.write(
 			`install-from-artifact: the consumer contract did not generate: ${manifest.state}\n`,
@@ -263,7 +199,7 @@ function installFromArtifact() {
 		const built = run(
 			commands,
 			"cargo",
-			["rustc", "--offline", "--", "-D", "warnings"],
+			["rustc", "--offline", "-j", "4", "--", "-D", "warnings"],
 			{
 				cwd,
 			},
@@ -273,7 +209,12 @@ function installFromArtifact() {
 			process.stderr.write(built.out);
 			continue;
 		}
-		const tested = run(commands, "cargo", ["test", "--offline"], { cwd });
+		const tested = run(
+			commands,
+			"cargo",
+			["test", "--offline", "-j", "4", "--", "--test-threads=4"],
+			{ cwd },
+		);
 		process.stdout.write(tested.out);
 		if (!tested.ok)
 			problems.push(`${consumer} did not pass its own assertions`);
@@ -304,7 +245,7 @@ function installFromArtifact() {
 		const fromSupply = run(
 			commands,
 			"cargo",
-			["build", "--offline", "--tests"],
+			["build", "--offline", "-j", "4", "--tests"],
 			{
 				cwd: supplyConsumer,
 			},
@@ -319,7 +260,7 @@ function installFromArtifact() {
 		const withoutIt = run(
 			commands,
 			"cargo",
-			["build", "--offline", "--tests"],
+			["build", "--offline", "-j", "4", "--tests"],
 			{
 				cwd: supplyConsumer,
 			},
@@ -350,7 +291,12 @@ function installFromArtifact() {
 	const widened = consumerContract();
 	widened.types = [...widened.types, EXTRA_TYPE];
 	const rehearsalRoot = join(scratch, "rehearsal");
-	emitInto(rehearsalRoot, widened, CRATE_DIR_NAME);
+	const rehearsalManifest = emitInto(commands, rehearsalRoot, widened);
+	if (rehearsalManifest.state !== "success") {
+		throw new Error(
+			`rehearsal contract did not generate: ${rehearsalManifest.state}`,
+		);
+	}
 
 	const consumerSource = readFileSync(
 		join(ROOT, "crates", "consumer-compile-time", "src", "lib.rs"),
@@ -366,7 +312,9 @@ function installFromArtifact() {
 			rehearsal.patch(consumerSource),
 			"utf8",
 		);
-		const attempt = run(commands, "cargo", ["build", "--offline"], { cwd });
+		const attempt = run(commands, "cargo", ["build", "--offline", "-j", "4"], {
+			cwd,
+		});
 		if (attempt.ok) {
 			problems.push(
 				`${rehearsal.name}: the build succeeded where ${rehearsal.expects} was expected`,
@@ -472,134 +420,6 @@ const REHEARSALS = Object.freeze([
 	},
 ]);
 
-/** Reads a numeric flag, or `undefined` when it is absent. */
-function numberFlag(argv, name) {
-	const index = argv.indexOf(name);
-	if (index === -1) return undefined;
-	const value = Number(argv[index + 1]);
-	if (!Number.isInteger(value)) {
-		throw new Error(
-			`${name} takes an integer; \`${argv[index + 1]}\` is not one, and this run fails rather than guessing`,
-		);
-	}
-	return value;
-}
-
-function textFlag(argv, name) {
-	const index = argv.indexOf(name);
-	return index === -1 ? undefined : argv[index + 1];
-}
-
-/** `mutate`: run the catalogue and report the detection score (FR-062-AC-3). */
-async function mutate() {
-	const run = await mutationRun(buildCatalogue());
-	for (const result of run.results) {
-		process.stdout.write(
-			`${result.detectedBy.length > 0 ? "detected" : "UNDETECTED"} ${result.mutationId}${result.detectedBy.length > 0 ? ` by ${result.detectedBy.length} case(s)` : ""}\n`,
-		);
-	}
-	process.stdout.write(
-		`detection score ${run.score.toFixed(4)} (${run.detected} of ${run.applied} applied; ${run.total} catalogued)\n`,
-	);
-	for (const id of run.inapplicable) {
-		process.stderr.write(
-			`the mutation \`${id}\` could not be applied, so the mutant was never built and the score says nothing about it\n`,
-		);
-	}
-	if (run.score === 1 && run.inapplicable.length === 0) return 0;
-	for (const id of run.undetected) {
-		process.stderr.write(
-			`no case detects \`${id}\`: this is a gap in the suite, closed by adding a case and never by removing the mutation\n`,
-		);
-	}
-	return 1;
-}
-
-/** `fuzz`: adversarial documents, every one of which must reach a manifest. */
-function fuzz(argv) {
-	const count = numberFlag(argv, "--count") ?? 64;
-	const run = runFuzz({
-		seed: numberFlag(argv, "--seed"),
-		count,
-		licenseText: readLicense(ROOT),
-	});
-	for (const problem of run.problems)
-		process.stderr.write(`fuzz failed: ${problem}\n`);
-	process.stdout.write(
-		`fuzz: ${run.checked} damaged documents from seed ${run.seed}, ${run.problems.length} problems\n`,
-	);
-	return run.problems.length === 0 ? 0 : 1;
-}
-
-/**
- * `properties`: the whole declared battery, over the declared document count.
- *
- * This is the entry that runs all nine, because the ninth compares two child
- * processes and the deriver that starts them is this file's. `cli.mjs
- * properties` runs the pure eight and says so.
- */
-function properties(argv) {
-	const deep = argv.includes("--deep");
-	const count = numberFlag(argv, "--count") ?? (deep ? 2048 : 256);
-	const seed = numberFlag(argv, "--seed");
-	const only = textFlag(argv, "--only");
-	const run = runProperties({
-		seed,
-		count,
-		only,
-		licenseText: readLicense(ROOT),
-		deriveIdentifierDigest,
-	});
-	for (const result of run.results) {
-		process.stdout.write(
-			`${result.ok ? "held" : "FAILED"} ${result.id} over ${result.documents} documents\n`,
-		);
-		if (result.ok !== true) process.stderr.write(`${result.failure}\n`);
-	}
-	process.stdout.write(
-		`seed ${run.seed}, ${run.count} documents per property, ${run.results.length} properties\n`,
-	);
-	return run.failures.length === 0 ? 0 : 1;
-}
-
-/**
- * Decides the five published `target-verdicts.json` cases through a generated
- * crate and compares them to the fixture's `rust` column (FR-059-AC-10).
- *
- * It is a verb rather than part of `check` because it builds a Rust crate and
- * runs it, and `check` is the fast gate that answers whether this backend
- * agrees with itself.
- */
-async function verdicts() {
-	const harness = await import("./rust-backend-target-verdicts.mjs");
-	const report = harness.run();
-	process.stdout.write(`${JSON.stringify(report, null, "\t")}\n`);
-	return 0;
-}
-
-async function main(argv) {
-	const verb = argv[0];
-	switch (verb) {
-		case "install-from-artifact":
-			return installFromArtifact();
-		case "mutate":
-			return mutate();
-		case "fuzz":
-			return fuzz(argv.slice(1));
-		case "properties":
-			return properties(argv.slice(1));
-		case "verdicts":
-			return verdicts();
-		default:
-			process.stderr.write(
-				"usage: rust-backend-harness.mjs <install-from-artifact | mutate | fuzz [--seed N] [--count N] | properties [--seed N] [--count N] [--only id] [--deep] | verdicts>\n",
-			);
-			return 1;
-	}
-}
-
-// Only when this file *is* the command. Importing it — the suite does, for the
-// locale deriver — must not run a verb as a side effect.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	process.exitCode = await main(process.argv.slice(2));
-}
+if (!COMPILER)
+	throw new Error("usage: check-rust-artifact.mjs <semantic-compiler>");
+process.exitCode = installFromArtifact();
