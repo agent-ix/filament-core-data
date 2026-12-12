@@ -8,6 +8,7 @@ use ix_trace_rs::implements;
 use super::model::{text, Entry, Form, IntegerBounds, Model};
 
 mod aggregates;
+mod native;
 
 const HELPERS: &[&str] = &[
     "VALIDATION_CODES as CODES",
@@ -43,13 +44,22 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
         !matches!(entry.form, Form::Interface(_) | Form::Namespace)
             && entry.authored.get("abstract").and_then(Json::as_bool) != Some(true)
     });
-    let targets: Targets<'_, 'a> = entries
-        .clone()
-        .map(|entry| (text(entry.authored, "identity"), entry))
-        .collect();
+    let targets = Targets {
+        model,
+        named: entries
+            .clone()
+            .map(|entry| (text(entry.authored, "identity"), entry))
+            .collect(),
+    };
     for entry in entries {
         render_one(&mut body, entry, &targets)?;
         names.push(entry.name.as_str());
+    }
+    if body.contains("checkNative(") {
+        body.insert_str(0, native::HELPER);
+    }
+    if body.contains("isUniqueDecimalCollection(") {
+        body.insert_str(0, native::DECIMAL_UNIQUENESS);
     }
     let mut source = String::from(concat!(
         "/**\n * Runtime validators, one per exported type.\n *\n",
@@ -95,7 +105,91 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     Ok(source)
 }
 
-type Targets<'model, 'source> = HashMap<&'source str, &'model Entry<'source>>;
+struct Targets<'model, 'source> {
+    model: &'model Model<'source>,
+    named: HashMap<&'source str, &'model Entry<'source>>,
+}
+
+enum Subject<'model, 'source> {
+    Named(&'model Entry<'source>),
+    Native {
+        scalar: &'static str,
+        decimal: Option<(i64, i64)>,
+    },
+}
+
+impl<'model, 'source> Targets<'model, 'source> {
+    fn subject(
+        &self,
+        identity: &'source str,
+        constraint_owner: &'source Json,
+    ) -> Result<Subject<'model, 'source>, Unsupported<'source>> {
+        if let Some(entry) = self.named.get(identity) {
+            return Ok(Subject::Named(entry));
+        }
+        let Some(scalar) = self.model.native_scalar(identity) else {
+            return Err(Unsupported {
+                identity,
+                feature: "referenced validator target",
+            });
+        };
+        if identity.ends_with("/Rational") {
+            return Err(Unsupported {
+                identity,
+                feature: "native rational wire",
+            });
+        }
+        let decimal = if scalar == "decimal" {
+            let policy = constraint_owner
+                .get("decimal")
+                .and_then(|policy| {
+                    Some((
+                        policy.get("precision")?.as_i64()?,
+                        policy.get("scale")?.as_i64()?,
+                    ))
+                })
+                .ok_or(Unsupported {
+                    identity,
+                    feature: "native decimal operand policy",
+                })?;
+            Some(policy)
+        } else {
+            None
+        };
+        Ok(Subject::Native { scalar, decimal })
+    }
+}
+
+impl Subject<'_, '_> {
+    fn scalar(&self) -> Option<&str> {
+        match self {
+            Self::Named(entry) => entry.validation.scalar,
+            Self::Native { scalar, .. } => Some(scalar),
+        }
+    }
+
+    fn prepare(&self, value: &str) -> String {
+        match self {
+            Self::Named(entry) => format!("prepare{}({value}, depth + 1)", entry.name),
+            Self::Native { .. } => value.to_owned(),
+        }
+    }
+
+    fn check(&self, value: &str, pointer: &str, errors: &str, surfaced: &str) -> String {
+        match self {
+            Self::Named(entry) => format!(
+                "check{}({value}, {pointer}, {errors}, {surfaced}, depth + 1)",
+                entry.name
+            ),
+            Self::Native { scalar, decimal } => {
+                let policy = decimal.map_or_else(String::new, |(precision, scale)| {
+                    format!(", {precision}, {scale}")
+                });
+                format!("checkNative({value}, {pointer}, {errors}, \"{scalar}\"{policy})")
+            }
+        }
+    }
+}
 
 fn render_one<'a>(
     output: &mut String,
@@ -150,7 +244,14 @@ fn render_one<'a>(
             aggregates::record(entry, fields, targets, &mut prepare, &mut check)?
         }
         Form::Union { variants, untagged } => {
-            aggregates::union(variants, *untagged, targets, &mut prepare, &mut check)?;
+            aggregates::union(
+                entry,
+                variants,
+                *untagged,
+                targets,
+                &mut prepare,
+                &mut check,
+            )?;
             finish = !untagged;
         }
         _ => unreachable!("no validation entry for instanceless type"),
@@ -350,9 +451,17 @@ fn negated(condition: &str) -> String {
 }
 
 fn constraints<'a>(output: &mut String, entry: &Entry<'a>) -> Result<(), Unsupported<'a>> {
+    constraints_with_unique(output, entry, "isUniqueCollection")
+}
+
+fn constraints_with_unique<'a>(
+    output: &mut String,
+    entry: &Entry<'a>,
+    uniqueness: &str,
+) -> Result<(), Unsupported<'a>> {
     for constraint in &entry.validation.constraints {
         let keyword = text(constraint, "keyword");
-        let Some(condition) = condition(entry, keyword, constraint) else {
+        let Some(condition) = condition(entry, keyword, constraint, uniqueness) else {
             return Err(Unsupported {
                 identity: text(constraint, "identity"),
                 feature: keyword,
@@ -373,7 +482,12 @@ fn constraints<'a>(output: &mut String, entry: &Entry<'a>) -> Result<(), Unsuppo
     Ok(())
 }
 
-fn condition(entry: &Entry<'_>, keyword: &str, constraint: &Json) -> Option<String> {
+fn condition(
+    entry: &Entry<'_>,
+    keyword: &str,
+    constraint: &Json,
+    uniqueness: &str,
+) -> Option<String> {
     let operands = constraint.get("operands")?;
     let scalar = entry.validation.scalar.unwrap_or_default();
     let wide = entry
@@ -412,7 +526,7 @@ fn condition(entry: &Entry<'_>, keyword: &str, constraint: &Json) -> Option<Stri
         ),
         "format" => format!("{}.test(candidate)", format_check(text(operands, "name"))?),
         "enumValues" => enum_condition(scalar, wide, operands.get("values")?.as_array()?)?,
-        "unique" => "isUniqueCollection(candidate)".to_owned(),
+        "unique" => format!("{uniqueness}(candidate)"),
         _ => return None,
     })
 }

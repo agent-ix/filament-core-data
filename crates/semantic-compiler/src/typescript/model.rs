@@ -16,11 +16,20 @@ pub(super) struct Model<'a> {
     pub(super) entries: Vec<Entry<'a>>,
     pub(super) document: &'a Json,
     constructs: HashMap<(&'a str, &'a str), Declaration>,
+    semantic: Document<'a>,
 }
 
 impl<'a> Model<'a> {
     pub(super) fn declaration(&self, node: &'a Json) -> Option<&Declaration> {
         self.constructs.get(&construct_key(node)?)
+    }
+
+    pub(super) fn native_scalar(&self, identity: &str) -> Option<&'static str> {
+        identity.strip_prefix(agent_ix_semantic_ir::rules::NATIVE_PREFIX)?;
+        match self.semantic.resolve(identity) {
+            Some(Resolved::Native(scalar)) => Some(scalar),
+            _ => None,
+        }
     }
 }
 
@@ -192,6 +201,7 @@ pub(super) fn resolve(read: &ReadIr) -> Result<Model<'_>, ModelError<'_>> {
         entries,
         document: read.document(),
         constructs: resolver.constructs,
+        semantic: resolver.document,
     })
 }
 

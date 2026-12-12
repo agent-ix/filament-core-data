@@ -2,18 +2,11 @@ use std::fmt::Write;
 
 use agent_ix_semantic_ir::json::Json;
 
-use super::{constraints, guard, js_value, literal, number_operand, Entry, Targets, Unsupported};
+use super::{
+    constraints, constraints_with_unique, guard, js_value, literal, number_operand, Entry, Subject,
+    Targets, Unsupported,
+};
 use crate::typescript::model::{text, Member, Variant};
-
-fn target<'model, 'source>(
-    targets: &Targets<'model, 'source>,
-    identity: &'source str,
-) -> Result<&'model Entry<'source>, Unsupported<'source>> {
-    targets.get(identity).copied().ok_or(Unsupported {
-        identity,
-        feature: "referenced validator target",
-    })
-}
 
 pub(super) fn alias<'a>(
     entry: &Entry<'a>,
@@ -21,13 +14,11 @@ pub(super) fn alias<'a>(
     prepare: &mut String,
     check: &mut String,
 ) -> Result<(), Unsupported<'a>> {
-    let name = &target(targets, text(entry.authored, "target"))?.name;
-    writeln!(prepare, "\treturn prepare{name}(value, depth + 1);").expect("write into String");
-    writeln!(
-        check,
-        "\tif (!check{name}(candidate, pointer, errors, surfaced, depth + 1)) return false;"
-    )
-    .expect("write into String");
+    let subject = targets.subject(text(entry.authored, "target"), entry.authored)?;
+    let prepared = subject.prepare("value");
+    let checked = subject.check("candidate", "pointer", "errors", "surfaced");
+    writeln!(prepare, "\treturn {prepared};").expect("write into String");
+    writeln!(check, "\tif (!{checked}) return false;").expect("write into String");
     constraints(check, entry)
 }
 
@@ -37,21 +28,31 @@ pub(super) fn sequence<'a>(
     prepare: &mut String,
     check: &mut String,
 ) -> Result<(), Unsupported<'a>> {
-    let name = &target(targets, text(entry.authored, "items"))?.name;
-    prepare.push_str("\tif (!Array.isArray(value)) return value;\n");
-    writeln!(
-        prepare,
-        "\treturn value.map((member) => prepare{name}(member, depth + 1));"
-    )
-    .expect("write into String");
+    let subject = targets.subject(text(entry.authored, "items"), entry.authored)?;
+    if matches!(subject, Subject::Named(_)) {
+        prepare.push_str("\tif (!Array.isArray(value)) return value;\n");
+        let prepared = subject.prepare("member");
+        writeln!(prepare, "\treturn value.map((member) => {prepared});")
+            .expect("write into String");
+    }
     guard(
         check,
         "Array.isArray(candidate)",
         "NOT_AN_ARRAY",
         "the value is not an array",
     );
-    writeln!(check, "\tfor (let index = 0; index < candidate.length; index += 1) {{\n\t\tcheck{name}(candidate[index], join(pointer, String(index)), errors, surfaced, depth + 1);\n\t}}").expect("write into String");
-    constraints(check, entry)
+    let checked = subject.check(
+        "candidate[index]",
+        "join(pointer, String(index))",
+        "errors",
+        "surfaced",
+    );
+    writeln!(
+        check,
+        "\tfor (let index = 0; index < candidate.length; index += 1) {{\n\t\t{checked};\n\t}}"
+    )
+    .expect("write into String");
+    constraints_with_unique(check, entry, uniqueness(&subject))
 }
 
 pub(super) fn map<'a>(
@@ -60,7 +61,7 @@ pub(super) fn map<'a>(
     prepare: &mut String,
     check: &mut String,
 ) -> Result<(), Unsupported<'a>> {
-    let name = &target(targets, text(entry.authored, "values"))?.name;
+    let subject = targets.subject(text(entry.authored, "values"), entry.authored)?;
     prepare.push_str(concat!(
         "\tif (!isPlainObject(value)) return value;\n",
         "\tconst out: Record<string, unknown> = Object.create(null);\n",
@@ -74,7 +75,12 @@ pub(super) fn map<'a>(
         "\t\t}\n",
         "\t\tif (member.state !== \"value\") continue;\n",
     ));
-    writeln!(prepare, "\t\tout[key] = prepare{name}(member.value, depth + 1);\n\t}}\n\treturn accessor ? out : {{ ...out }};").expect("write into String");
+    let prepared = subject.prepare("member.value");
+    writeln!(
+        prepare,
+        "\t\tout[key] = {prepared};\n\t}}\n\treturn accessor ? out : {{ ...out }};"
+    )
+    .expect("write into String");
     guard(
         check,
         "isPlainObject(candidate)",
@@ -89,15 +95,13 @@ pub(super) fn map<'a>(
         "\t\t\tcontinue;\n",
         "\t\t}\n",
     ));
-    writeln!(
-        check,
-        "\t\tcheck{name}(member.value, join(pointer, key), errors, surfaced, depth + 1);\n\t}}"
-    )
-    .expect("write into String");
+    let checked = subject.check("member.value", "join(pointer, key)", "errors", "surfaced");
+    writeln!(check, "\t\t{checked};\n\t}}").expect("write into String");
     constraints(check, entry)
 }
 
 pub(super) fn union<'a>(
+    entry: &Entry<'a>,
     variants: &[Variant<'a>],
     untagged: bool,
     targets: &Targets<'_, 'a>,
@@ -105,14 +109,15 @@ pub(super) fn union<'a>(
     check: &mut String,
 ) -> Result<(), Unsupported<'a>> {
     if untagged {
-        for variant in variants.iter().filter_map(|variant| variant.type_ref) {
-            let name = &target(targets, variant)?.name;
-            writeln!(prepare, "\tif (check{name}(value, \"\", [], [], depth + 1)) return prepare{name}(value, depth + 1);").expect("write into String");
-            writeln!(
-                check,
-                "\tif (check{name}(candidate, pointer, [], surfaced, depth + 1)) return true;"
-            )
-            .expect("write into String");
+        for identity in variants.iter().filter_map(|variant| variant.type_ref) {
+            let subject = targets.subject(identity, entry.authored)?;
+            if matches!(subject, Subject::Named(_)) {
+                let prepared = subject.prepare("value");
+                let trial = subject.check("value", "\"\"", "[]", "[]");
+                writeln!(prepare, "\tif ({trial}) return {prepared};").expect("write into String");
+            }
+            let trial = subject.check("candidate", "pointer", "[]", "surfaced");
+            writeln!(check, "\tif ({trial}) return true;").expect("write into String");
         }
         prepare.push_str("\treturn value;\n");
         check.push_str("\tfail(errors, pointer, CODES.SHAPE_MISMATCH, \"the value matches no declared union branch\");\n\treturn false;\n");
@@ -152,8 +157,9 @@ pub(super) fn union<'a>(
         };
         writeln!(check, "\t\t\tfor (const key of ownKeys(candidate)) {{\n\t\t\t\tif ({allowed}) continue;\n\t\t\t\tfail(errors, join(pointer, key), CODES.UNKNOWN_MEMBER, \"the member is not declared by this union variant\");\n\t\t\t}}").expect("write into String");
         if let Some(identity) = variant.type_ref {
-            let name = &target(targets, identity)?.name;
-            writeln!(prepare, "\t\tcase {tag}: {{\n\t\t\tconst out: Record<string, unknown> = {{}};\n\t\t\tcopyAccessor(out, value, \"kind\");\n\t\t\tfor (const key of ownKeys(value)) {{\n\t\t\t\tif (key !== \"kind\" && key !== \"value\") copyAccessor(out, value, key);\n\t\t\t}}\n\t\t\tout.value = prepare{name}(payload.value, depth + 1);\n\t\t\treturn out;\n\t\t}}").expect("write into String");
+            let subject = targets.subject(identity, entry.authored)?;
+            let prepared = subject.prepare("payload.value");
+            writeln!(prepare, "\t\tcase {tag}: {{\n\t\t\tconst out: Record<string, unknown> = {{}};\n\t\t\tcopyAccessor(out, value, \"kind\");\n\t\t\tfor (const key of ownKeys(value)) {{\n\t\t\t\tif (key !== \"kind\" && key !== \"value\") copyAccessor(out, value, key);\n\t\t\t}}\n\t\t\tout.value = {prepared};\n\t\t\treturn out;\n\t\t}}").expect("write into String");
             check.push_str(concat!(
                 "\t\t\tconst payload = ownMember(candidate, \"value\");\n",
                 "\t\t\tif (payload.state !== \"value\") {\n",
@@ -161,7 +167,13 @@ pub(super) fn union<'a>(
                 "\t\t\t\tbreak;\n",
                 "\t\t\t}\n",
             ));
-            writeln!(check, "\t\t\tcheck{name}(payload.value, join(pointer, \"value\"), errors, surfaced, depth + 1);").expect("write into String");
+            let checked = subject.check(
+                "payload.value",
+                "join(pointer, \"value\")",
+                "errors",
+                "surfaced",
+            );
+            writeln!(check, "\t\t\t{checked};").expect("write into String");
         }
         check.push_str("\t\t\tbreak;\n\t\t}\n");
     }
@@ -191,7 +203,7 @@ pub(super) fn record<'a>(
         "the value is not an object",
     );
     for field in fields {
-        let subject = target(targets, text(field.authored, "typeRef"))?;
+        let subject = targets.subject(text(field.authored, "typeRef"), field.authored)?;
         if field
             .authored
             .get("constraints")
@@ -203,8 +215,8 @@ pub(super) fn record<'a>(
                 feature: "field-local constraints",
             });
         }
-        prepare_field(prepare, field, subject);
-        check_field(check, field, subject)?;
+        prepare_field(prepare, field, &subject);
+        check_field(check, field, &subject)?;
     }
     let names = fields
         .iter()
@@ -255,22 +267,26 @@ pub(super) fn record<'a>(
     constraints(check, entry)
 }
 
-fn prepare_field(output: &mut String, field: &Member<'_>, subject: &Entry<'_>) {
+fn prepare_field(output: &mut String, field: &Member<'_>, subject: &Subject<'_, '_>) {
     let member = literal(field.name);
-    let name = &subject.name;
     writeln!(output, "\t{{\n\t\tconst member = ownMember(value, {member});\n\t\tif (member.state === \"value\") {{").expect("write into String");
-    if field.collection {
-        writeln!(output, "\t\t\tout[{member}] = Array.isArray(member.value) ? member.value.map((value) => prepare{name}(value, depth + 1)) : member.value;").expect("write into String");
+    if matches!(subject, Subject::Native { .. }) {
+        writeln!(output, "\t\t\tout[{member}] = member.value;").expect("write into String");
+    } else if field.collection {
+        let prepared = subject.prepare("value");
+        writeln!(output, "\t\t\tout[{member}] = Array.isArray(member.value) ? member.value.map((value) => {prepared}) : member.value;").expect("write into String");
     } else {
-        writeln!(output, "\t\t\tout[{member}] = member.value === null ? member.value : prepare{name}(member.value, depth + 1);").expect("write into String");
+        let prepared = subject.prepare("member.value");
+        writeln!(
+            output,
+            "\t\t\tout[{member}] = member.value === null ? member.value : {prepared};"
+        )
+        .expect("write into String");
     }
     if text(field.authored, "defaultKind") == "semantic" {
         let default = field.authored.get("defaultValue").unwrap_or(&crate::NULL);
-        let safe = subject
-            .validation
-            .bounds
-            .as_ref()
-            .is_some_and(|bounds| !bounds.wide());
+        let safe = subject.scalar() == Some("integer")
+            && !matches!(subject, Subject::Named(entry) if entry.validation.bounds.as_ref().is_some_and(|bounds| bounds.wide()));
         let rendered = if safe {
             match default.as_array() {
                 Some(values) => format!(
@@ -298,10 +314,9 @@ fn prepare_field(output: &mut String, field: &Member<'_>, subject: &Entry<'_>) {
 fn check_field<'a>(
     output: &mut String,
     field: &Member<'a>,
-    subject: &Entry<'_>,
+    subject: &Subject<'_, '_>,
 ) -> Result<(), Unsupported<'a>> {
     let member = literal(field.name);
-    let name = &subject.name;
     writeln!(output, "\t{{\n\t\tconst member = ownMember(candidate, {member});\n\t\tconst at = join(pointer, {member});").expect("write into String");
     output.push_str(concat!(
         "\t\tif (member.state === \"accessor\") {\n",
@@ -340,26 +355,28 @@ fn check_field<'a>(
             writeln!(output, "\t\t\t\tif (member.value.length > {upper}) fail(errors, at, CODES.COLLECTION_TOO_LONG, \"the collection is longer than its declared upper bound\");").expect("write into String");
         }
         if bounds.get("unique").and_then(Json::as_bool) == Some(true) {
-            let check = match subject.validation.scalar {
-                Some("float32") => "isUniqueFloat32Collection",
-                Some("decimal") => {
-                    return Err(Unsupported {
-                        identity: text(field.authored, "identity"),
-                        feature: "decimal collection uniqueness",
-                    })
-                }
-                _ => "isUniqueCollection",
-            };
+            let check = uniqueness(subject);
             writeln!(output, "\t\t\t\tif (!{check}(member.value)) fail(errors, at, CODES.COLLECTION_NOT_UNIQUE, \"two members share a canonical form\");").expect("write into String");
         }
-        writeln!(output, "\t\t\t\tfor (let index = 0; index < member.value.length; index += 1) {{\n\t\t\t\t\tcheck{name}(member.value[index], join(at, String(index)), errors, surfaced, depth + 1);\n\t\t\t\t}}\n\t\t\t}}").expect("write into String");
+        let checked = subject.check(
+            "member.value[index]",
+            "join(at, String(index))",
+            "errors",
+            "surfaced",
+        );
+        writeln!(output, "\t\t\t\tfor (let index = 0; index < member.value.length; index += 1) {{\n\t\t\t\t\t{checked};\n\t\t\t\t}}\n\t\t\t}}").expect("write into String");
     } else {
-        writeln!(
-            output,
-            "\t\t\tcheck{name}(member.value, at, errors, surfaced, depth + 1);"
-        )
-        .expect("write into String");
+        let checked = subject.check("member.value", "at", "errors", "surfaced");
+        writeln!(output, "\t\t\t{checked};").expect("write into String");
     }
     output.push_str("\t\t}\n\t}\n");
     Ok(())
+}
+
+fn uniqueness(subject: &Subject<'_, '_>) -> &'static str {
+    match subject.scalar() {
+        Some("float32") => "isUniqueFloat32Collection",
+        Some("decimal") => "isUniqueDecimalCollection",
+        _ => "isUniqueCollection",
+    }
 }

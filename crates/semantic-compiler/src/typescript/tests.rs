@@ -150,6 +150,68 @@ fn generated_aggregate_validators_compile_for_the_existing_model_fixture() {
 }
 
 #[test]
+#[trace("FR-066-AC-35")]
+fn generated_aggregate_validators_check_native_scalar_operands() {
+    let mut input: Value = serde_json::from_str(INPUT).expect("fixture JSON");
+    let types = input["types"].as_array_mut().expect("fixture types");
+    let count = types
+        .iter()
+        .find(|node| node["displayName"] == "Count")
+        .expect("scalar")["constraints"][0]
+        .clone();
+    let mut unique = count;
+    unique["identity"] = "ix://agent-ix/conformance/constraint/list-unique".into();
+    unique["appliesTo"] = "ix://agent-ix/conformance/TextList".into();
+    unique["keyword"] = "unique".into();
+    unique["operands"] = serde_json::json!({});
+    for declaration in types {
+        match declaration["displayName"].as_str().unwrap_or_default() {
+            "Node" => {
+                declaration["fields"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|node| node["name"] == "id")
+                    .unwrap()["typeRef"] = "ix://filament/native/String".into()
+            }
+            "TextMap" => declaration["values"] = "ix://filament/native/Integer".into(),
+            "TextList" => {
+                declaration["items"] = "ix://filament/native/Float32".into();
+                declaration["constraints"] = vec![unique.clone()].into();
+            }
+            "Payload" => {
+                declaration["variants"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|node| node["name"] == "count")
+                    .unwrap()["payloadType"] = "ix://filament/native/Boolean".into()
+            }
+            _ => {}
+        }
+    }
+    let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+    assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
+    let model = model::resolve(&read).unwrap_or_else(|error| panic!("{error}"));
+    let checks = validators::render(&model)
+        .unwrap_or_else(|error| panic!("{}: {}", error.identity, error.feature));
+    for call in [
+        "checkNative(member.value, at, errors, \"string\")",
+        "checkNative(member.value, join(pointer, key), errors, \"integer\")",
+        "checkNative(candidate[index], join(pointer, String(index)), errors, \"float32\")",
+        "checkNative(payload.value, join(pointer, \"value\"), errors, \"boolean\")",
+        "isUniqueFloat32Collection(candidate)",
+    ] {
+        assert!(checks.contains(call), "{call}");
+    }
+    assert_compiles(&[
+        ("errors.ts", runtime::source()),
+        ("types.ts", &types::render(&model)),
+        ("validators.ts", &checks),
+    ]);
+}
+
+#[test]
 #[trace("FR-067-AC-21")]
 fn native_identity_metadata_carries_the_fixture_contract_without_imports() {
     let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid JSON");
