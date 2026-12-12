@@ -69,7 +69,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use agent_ix_semantic_ir::vocabulary::{Declaration, Member, Presence, Shape, POPULATION_MEANING};
+use agent_ix_semantic_ir::vocabulary::{
+    Declaration, Member, Presence as ConstructPresence, Shape, POPULATION_MEANING,
+};
 use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{
@@ -1461,7 +1463,7 @@ fn population_declaration<'a>(
     if let Some(rule) = construct
         .rules
         .iter()
-        .find(|rule| rule.requires().1 == Presence::Required)
+        .find(|rule| rule.requires().1 == ConstructPresence::Required)
     {
         return Err(format!(
             "it selects the `{}` rule, which requires a type-definition member",
@@ -1470,7 +1472,7 @@ fn population_declaration<'a>(
     }
     if let Some(member) = Member::ALL
         .iter()
-        .find(|&&member| construct.presence(member) == Presence::Required)
+        .find(|&&member| construct.presence(member) == ConstructPresence::Required)
     {
         return Err(format!(
             "it requires the type-definition member `{}`",
