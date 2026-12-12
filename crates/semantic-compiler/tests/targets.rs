@@ -219,7 +219,10 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
 #[test]
 fn native_target_uses_package_identity_when_no_types_are_rendered() {
     let mut request = request();
-    request["ir"]["types"] = serde_json::json!([]);
+    request["ir"]["types"]
+        .as_array_mut()
+        .expect("IR types")
+        .truncate(2);
     let native = parse_request(&request);
     let generation = generate_target(Target::SysmlTextual, &native, |text, _| text.to_owned())
         .expect("generation");
