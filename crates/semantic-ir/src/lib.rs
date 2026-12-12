@@ -37,6 +37,34 @@ pub mod vocabulary;
 
 use crate::diag::{Located, Severity};
 use crate::json::{to_canonical_string, Json};
+use std::collections::HashSet;
+
+/// Import information available to a direct IR reader.
+#[derive(Clone, Copy, Debug)]
+pub enum ImportedExports<'a> {
+    /// No package resolution was supplied.
+    Unknown,
+    /// The exports of the selected imports. An empty set is known to export nothing.
+    Selected(&'a HashSet<String>),
+}
+
+/// A reference check skipped because import resolution was unavailable.
+#[derive(Debug, Eq, PartialEq)]
+pub struct Suppression {
+    /// The diagnostic code of the rule that could not be checked.
+    pub rule: &'static str,
+    /// The identity of the declaration holding the reference.
+    pub identity: String,
+}
+
+/// The admission results for a document and its selected imports.
+#[derive(Debug)]
+pub struct Admission {
+    /// Ordered diagnostics from the first failing layer, or semantic advisories.
+    pub diagnostics: Vec<Located>,
+    /// Reference checks that could not run with the supplied context.
+    pub suppressions: Vec<Suppression>,
+}
 
 /// The three states a verdict can take.
 ///
@@ -87,12 +115,7 @@ pub fn decide(bundle: &Json) -> Verdict {
 
 /// [`decide`] under `limits`, each used as the caller gives it.
 pub fn decide_with(bundle: &Json, limits: rules::RuleLimits) -> Verdict {
-    let mut diagnostics = schema::decide(bundle);
-    if diagnostics.is_empty() {
-        diagnostics = rules::decide_with(bundle, limits);
-        diagnostics.extend(unit_graph::decide(bundle));
-    }
-    order(&mut diagnostics);
+    let Admission { diagnostics, .. } = admit(bundle, limits, None);
     // An `info` diagnostic is advisory: a document carrying only advisories is
     // accepted as it stands.
     let result_state = if diagnostics
@@ -112,6 +135,38 @@ pub fn decide_with(bundle: &Json, limits: rules::RuleLimits) -> Verdict {
         result_state,
         diagnostics,
         normalized: normalize::normalized(bundle),
+    }
+}
+
+/// Admits an IR document wrapped in `{ "ir": … }` against direct-reader context.
+///
+/// Uses the same schema and cross-field rules as [`decide`] without normalizing
+/// the input. Call [`decide`] instead when the input includes corpus package or
+/// policy context and must be evaluated strictly.
+/// Implements: FR-050-AC-17, FR-050-AC-18.
+pub fn admit_direct(
+    bundle: &Json,
+    limits: rules::RuleLimits,
+    exports: ImportedExports<'_>,
+) -> Admission {
+    admit(bundle, limits, Some(exports))
+}
+
+fn admit(
+    bundle: &Json,
+    limits: rules::RuleLimits,
+    exports: Option<ImportedExports<'_>>,
+) -> Admission {
+    let mut diagnostics = schema::decide(bundle);
+    let mut suppressions = Vec::new();
+    if diagnostics.is_empty() {
+        diagnostics = rules::decide_in_context(bundle, limits, exports, &mut suppressions);
+        diagnostics.extend(unit_graph::decide(bundle));
+    }
+    order(&mut diagnostics);
+    Admission {
+        diagnostics,
+        suppressions,
     }
 }
 
