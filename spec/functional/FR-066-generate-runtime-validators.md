@@ -244,6 +244,7 @@ contract itself rather than against an erased TypeScript type.
 | FR-066-AC-33 | Native TypeScript scalar, scalar-alias and enumeration validators compile with strict unused-variable checks. Safe integer checks retain their structural codes, wide integer aliases compare exact decimal strings, and failures carry the authored constraint diagnostic code. | Test |
 | FR-066-AC-34 | The native validators for the existing TypeScript model fixture compile with strict unused-variable checks and retain the named record, map, sequence, union and reference validators. Record preparation applies the declared semantic default and member validation distinguishes absent, undefined, and null input. | Test |
 | FR-066-AC-35 | Native TypeScript validators check direct Boolean, Integer, String and Float32 type references nested in a record, map, union or sequence from the same shared scalar names as native IR admission. A Float32 sequence's uniqueness uses binary32 equivalence. | Test |
+| FR-066-AC-36 | Native TypeScript enforces field-local string length and exact integer bounds at the field pointer using each constraint's diagnostic code. A field-local wide bound changes that field's declared wire type to string and leaves the referenced scalar's declaration unchanged. | Test |
 
 ## Dependencies
 
