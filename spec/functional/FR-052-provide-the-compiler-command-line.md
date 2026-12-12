@@ -30,30 +30,26 @@ downstream generators.
 
 ## Inputs
 
-- `compile --package <dir> [--package-path <dir>]... [--profile <name>] --out <file> [--diagnostics <file>] [--dialect <dialect>] [--limits <file>]`
+- `compile --package <dir> [--entrypoint <file>] [--package-path <dir>]... [--profile <name>] --out <file> [--diagnostics <file>] [--dialect <dialect>] [--limits <file>]`
 - Native `compile --dialect spec-bundle --package <bundle root> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]`
 - `inspect --ir <file> [--json] [--package <dir>]`
-- `diff --old <ir> --new <ir> --out <file> [--old-profile <file>] [--new-profile <file>] [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...`
+- `diff --old <ir> --new <ir> --out <file> [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...`
 - A `--limits` file valid against `schema/semantic/v1/compiler-request.schema.json#/properties/limits`
 
 ## Outputs
 
-- The `semantic-compiler` executable. The frozen JavaScript comparison command
-  is `src/compiler/legacy-cli.mjs`.
-- `src/compiler/pipeline.mjs`: `compilePackage(request)`, the orchestration behind the `compile` verb
-- `src/compiler/inspect.mjs`: `inspectIr(document, { importedExports })`, `formatInspection(summary)`, and `inspectionJson(summary)`
-- An extended `src/compiler/index.mjs` narrow interface, adding `runFrontend`, `compilePackage`, `readContractIr`, `normalizeIr`, `inspectIr`, `diffSemanticContract`, `readIrAsContract`, and `CONTRACT_IR_VERSION`
-- An extended `src/compiler/index.d.mts` declaring every added symbol
+- The `semantic-compiler` executable in `crates/semantic-compiler`.
+- `crates/semantic-compiler/src/compile_cli.rs` orchestrates compilation.
+- `crates/semantic-compiler/src/inspect.rs` renders the text and JSON inspections.
+- `crates/semantic-compiler/src/diff_cli.rs` writes compatibility reports.
 - `make compiler-compile`, `make compiler-inspect`, and `make compiler-diff` targets
 
 ## Behavior
 
 ### The pipeline
 
-- `compilePackage` SHALL run five phases in this order: resolve the package graph (FR-047); canonicalize the resolved package data (FR-048); run the selected frontend through the seam (FR-045); validate the emitted document (FR-050); write the outputs.
-- If a phase produces a blocking diagnostic, then `compilePackage` SHALL stop before the next phase and return the diagnostics accumulated so far.
-- `compilePackage` SHALL return `{ ir, diagnostics, state }`, where `state` is a `resultState` of `common.schema.json` and `ir` is `null` whenever any diagnostic is blocking.
-- `compilePackage` SHALL live in `src/compiler/pipeline.mjs`, not in the frozen `src/compiler/compile.mjs`.
+- TypeSpec compilation SHALL resolve the package graph (FR-047), canonicalize the resolved package data (FR-048), lower the checked source (FR-045 and FR-046), validate the document (FR-050), and write the outputs in that order.
+- If a phase produces a blocking diagnostic, then compilation SHALL stop, report the diagnostics accumulated so far, and leave the output document unwritten.
 
 ### The commands
 
@@ -82,7 +78,7 @@ downstream generators.
 
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
-| FR-052-CON-1 | The narrow interface SHALL export exactly the six FR-041 symbols plus the nine named here, so that a test asserting the export set fails when a sixteenth is added. | Maintainability | Test |
+| FR-052-CON-1 | The former JavaScript module export constraint is retired by PLAT-17. | Maintainability | Inspection |
 | FR-052-CON-2 | This requirement SHALL leave `package.json` `exports`, `main`, `module`, `types`, and `files` unchanged; making the compiler a runtime entry point remains issue #11. | Non-disruption | Analysis |
 | FR-052-CON-3 | The CLI SHALL read no environment variable to decide behavior; every input is a flag or a file. | Determinism | Static analysis |
 | FR-052-CON-4 | The CLI SHALL be the one place that constructs the injected host, passing it down to every module below it. | Security | Static analysis |
@@ -99,10 +95,10 @@ downstream generators.
 | FR-052-AC-9 | `inspect` over an invalid document prints its reader diagnostics and exits `1`; over a valid document with a cross-package relationship and no `--package` it prints the recorded suppression and exits `0`. | Unit |
 | FR-052-AC-10 | `diff` writes a schema-valid report, exits `0` for an additive aggregate and `1` for a breaking one, and passes every `--consumer-policy` and `--target-result` through to the classification. | Integration |
 | FR-052-AC-11 | An unknown command, an unknown flag, a missing required flag, and an unreadable `--limits` file each exit `2` and print the usage text. | Unit |
-| FR-052-AC-12 | The narrow interface declares fifteen symbols that `tsc --noEmit` checks, and a deliberate drift between `index.d.mts` and `index.mjs` fails the typecheck. | Compile |
+| FR-052-AC-12 | Retired with the JavaScript module export surface under PLAT-17. | Inspection |
 | FR-052-AC-13 | `package.json` `exports`, `main`, `module`, `types`, and `files` are byte-unchanged from `origin/main`, and no dependency was added. | Analysis |
 | FR-052-AC-14 | A compile with every environment variable cleared but `PATH` produces identical output. | Integration |
-| FR-052-AC-15 | `compilePackage` runs its five phases in the declared order and stops at the first blocking phase, asserted by an instrumented phase recorder; `compiler-request.schema.json` has no `lockFingerprint` required or property member and refuses a request carrying it. | Unit |
+| FR-052-AC-15 | Compilation runs the declared phases in order and stops at the first blocking phase. `compiler-request.schema.json` has no `lockFingerprint` required or property member and refuses a request carrying it. | Test |
 | FR-052-AC-16 | Every path the CLI creates during a fixture compile is a caller-named path or its `.tmp` sibling. | Integration |
 | FR-052-AC-17 | Native inspect reports a schema-invalid document with a located diagnostic and exit 1. Unreadable or malformed JSON input reports the named file and exits 2. Successful text and canonical JSON inspections include every diagnostic suppression the reader reports. | Test |
 | FR-052-AC-18 | Native `compile --dialect spec-bundle` forwards ordered repeated `--module` flags and preserves the FR-099 output and exit behavior. A missing module or a flag inapplicable to that route is a usage error. | Test |

@@ -111,7 +111,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
   `enumValues` operand list holding a JSON number against an `integer`
   subject, or a bound operand not spelled for its numeric subject by [FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md) — then
   the backend SHALL raise a blocking
-  `agent-ix.rust-backend.INVALID_OPERAND` naming the operand.
+  `agent-ix.semantic-ir.INVALID_OPERAND` naming the operand.
 - Equality for `enumValues` and `unique` over a `float32` or `float64` subject
   SHALL be IEEE-754 equality extended so that `NaN` is equal to no value
   including itself and `-0.0` is equal to `0.0`, stated here because the two
@@ -123,7 +123,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 - `minLength` and `maxLength` SHALL count Unicode scalar values, which is what
   the published schema's own `minLength` counts for a JSON string.
 - If a constraint is not applicable to its resolved subject, then the backend
-  SHALL raise a blocking `agent-ix.rust-backend.CONSTRAINT_NOT_APPLICABLE`
+  SHALL raise a blocking `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE`
   rather than emit no check, because a constraint that is silently dropped is
   indistinguishable in the generated source from a type that never carried one.
 - If a `format` operand names a format the generated registry does not carry,
@@ -207,7 +207,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 |---|---|---|---|
 | FR-057-CON-1 | The generated crate SHALL enforce patterns with code this repository generates, not with an external regex engine. | Portability | Inspection |
 | FR-057-CON-2 | A pattern the backend cannot express exactly SHALL stop generation, never be rewritten, relaxed, or approximated. | Correctness | Test |
-| FR-057-CON-3 | A proved validator SHALL be admitted only with a passing differential harness whose probe alphabet covers every class its pattern discriminates. | Correctness | Test |
+| FR-057-CON-3 | The backend SHALL admit a proved validator only with a passing differential test whose probe alphabet covers every class its pattern distinguishes. | Correctness | Test |
 | FR-057-CON-4 | The generated matcher SHALL terminate on every input within a declared step bound, returning a bound-exceeded error rather than backtracking without limit. | Safety | Test |
 | FR-057-CON-5 | The generated crate SHALL expose the constructor and traversal query as named methods governed by the published path language. | Correctness | Analysis |
 | FR-057-CON-6 | Where an ordering, an equality, or a length is not fixed by the contract, the backend SHALL state the convention it uses rather than inherit one from Rust or from serde. | Correctness | Inspection |

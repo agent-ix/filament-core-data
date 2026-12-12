@@ -45,24 +45,17 @@ a guess in either direction.
 
 ## Outputs
 
-- `src/compiler/backends/seam.mjs` exporting `BACKEND_TARGETS`, `selectBackend(target)`, `isBackendImplemented(target)`, `assertBackendContract(backend)`, and `generateTarget(request, options)`, where `options` carries the injected `format(text, path)` of [FR-071](./FR-071-provide-the-generate-command-and-surface-fixtures.md)
-- `src/compiler/backends/seam.d.mts` declaring every added symbol
-- `src/compiler/backends/typescript-v1/index.mjs` exporting `typescriptBackend`
-- `src/compiler/backends/typescript-v1/index.d.mts`
-- `src/compiler/backends/json-schema-v1/index.mjs` exporting `jsonSchemaBackend`
-- `src/compiler/backends/json-schema-v1/index.d.mts`
-- `src/compiler/backends/typescript-v1/target-contract.json`, the `target-contract.schema.json`-valid declaration for the `typescript` target
-- `src/compiler/backends/json-schema-v1/target-contract.json`, the `target-contract.schema.json`-valid declaration for the `json-schema` target
-- `src/compiler/backends/targets.mjs`, which reads the closed `target` vocabulary from the published `common.schema.json`; it lives outside `backends/typescript-v1/` because no module under a backend directory may touch `node:fs`
-- `src/compiler/backends/targets.d.mts`
+- `crates/semantic-compiler/src/targets.rs` defines `Target`, validates requests and dispatches generation using the formatter supplied by [FR-071](./FR-071-provide-the-generate-command-and-surface-fixtures.md).
+- `crates/semantic-compiler/src/typescript/` and `crates/semantic-compiler/src/json_schema.rs` implement the TypeScript and JSON Schema targets.
+- `crates/semantic-compiler/data/targets/{typescript,json-schema}.json` carries the target declarations.
 - An `output-manifest.schema.json` document for every request, defective or not
 
 ## Behavior
 
 ### The registry
 
-- `BACKEND_TARGETS` SHALL equal the `target` enum read from the published `common.schema.json`, rather than a list restated in code.
-- The seam SHALL register one entry for each of the five declared targets, whether or not that target is implemented.
+- `Target::ALL` SHALL match the closed `target` enum in the published `common.schema.json`.
+- The seam SHALL register one entry for each declared target.
 - `selectBackend` SHALL return `{ backend, implemented }` for a target in the vocabulary.
 - If a caller names a target outside the vocabulary, then `selectBackend` SHALL throw a `TypeError` naming the value and the five permitted targets, because a target outside the closed vocabulary is a defect in the calling program rather than in a compiled input.
 - Every registry entry SHALL name the issue or upstream component that owns its target, whether or not that target has an implementation today.
@@ -116,7 +109,7 @@ a guess in either direction.
 
 ### The declared qualification
 
-- `src/compiler/backends/typescript-v1/target-contract.json` SHALL validate against `schema/semantic/v1/target-contract.schema.json`.
+- `crates/semantic-compiler/data/targets/typescript.json` SHALL validate against `schema/semantic/v1/target-contract.schema.json`.
 - That declaration SHALL carry the same member values as the committed `typescript` row of `fixtures/semantic/v1/positive/target-contracts.json`, which is read and never edited.
 - That declaration SHALL copy the row's `customSourceLicense` of `AGPL-3.0-or-later` verbatim; since `agent-ix/filament-core-data#140` relicensed the programme to `AGPL-3.0-or-later`, that value agrees with the programme's mandate and the disagreement `agent-ix/filament-core-data#57` recorded no longer exists. Silently fixing a published fixture on the way through a backend is how a contract defect stops being visible.
 - The backend SHALL honour the declared `unsupportedFeaturePolicy` of `fail` by emitting no file for a model carrying a representability loss.
@@ -155,7 +148,7 @@ a guess in either direction.
 | FR-063-AC-8 | A stub backend missing any one of `identity`, `version`, `supportedIrVersions`, `supportedFeatures`, or `generate` is rejected by `assertBackendContract`, once per omitted member. | Unit |
 | FR-063-AC-9 | A stub backend returning a file path outside `outputRoot` is rejected by `assertBackendContract`. | Unit |
 | FR-063-AC-10 | A request whose `ir.contractVersion` is `1.0.0` returns `state: "invalid"` with a blocking `agent-ix.compiler.UNKNOWN_CONTRACT_VERSION` diagnostic naming the version seen, before any backend-specific check runs, and emits no file. | Unit |
-| FR-063-AC-11 | `src/compiler/backends/typescript-v1/target-contract.json` validates against `target-contract.schema.json` and its member values equal the committed `typescript` row of `fixtures/semantic/v1/positive/target-contracts.json`. | Test |
+| FR-063-AC-11 | `crates/semantic-compiler/data/targets/typescript.json` validates against `target-contract.schema.json` and its member values equal the committed `typescript` row of `fixtures/semantic/v1/positive/target-contracts.json`. | Test |
 | FR-063-AC-12 | No module under `src/compiler/backends/` imports a module under `src/compiler/frontend/`, and `seam.mjs` imports neither `backends/typescript.mjs` nor `backends/rust.mjs`. | Analysis |
 | FR-063-AC-13 | Every read performed during a fixture generation is observed by the injected host, and a backend that bypasses it fails the seam's own contract test. | Test |
 | FR-063-AC-14 | No module under `src/compiler/backends/typescript-v1/` matches `Date.now`, `new Date`, `process.env`, `process.cwd`, `node:fs`, `node:net`, or `node:https`. | Static |

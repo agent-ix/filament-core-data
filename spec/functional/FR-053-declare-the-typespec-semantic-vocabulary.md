@@ -36,11 +36,9 @@ no semantic value is inferred from a declaration's spelling.
 
 ## Outputs
 
-- `src/compiler/frontend/typespec/lib/main.tsp`: the `extern dec` declarations of namespace `AgentIx.Semantic.Decorators`
-- `src/compiler/frontend/typespec/lib/lib.mjs`: their implementations, exported as `$decorators`
-- `src/compiler/frontend/typespec/lib/package.json`, declaring `"license": "AGPL-3.0-or-later"`
-- `src/compiler/frontend/typespec/identity.mjs`: `mintIdentity(slot, parts, packageIdentity)`, `constraintDiagnosticCode(parts, keyword, packageName)`, and `slug(value)`
-- `src/compiler/frontend/typespec/vocabulary.mjs`: the decorator state readers used by the lowering
+- `crates/semantic-compiler/typespec/lib/main.tsp` declares `extern dec` signatures for `AgentIx.Semantic.Decorators`.
+- `crates/semantic-compiler/typespec/checker.mjs` supplies checker bindings and transports checked decorator applications and source spans.
+- `crates/semantic-compiler/src/frontend/typespec/` validates and lowers decorator applications in Rust, using `PackageIdentity` from `crates/extraction-frontend/src/identity.rs`.
 
 ## Behavior
 

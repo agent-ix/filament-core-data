@@ -38,11 +38,10 @@ refused rather than guessed at.
 
 ## Outputs
 
-- `src/compiler/frontend/seam.mjs` exporting `FRONTEND_DIALECTS`, `selectFrontend(dialect)`, `isImplemented(dialect)`, `assertFrontendContract(dialect, result)`, and `runFrontend(request)`
-- `src/compiler/dialects.mjs`, which reads the closed vocabulary from the published `common.schema.json`; it lives outside `frontend/` because no module under that directory may touch `node:fs`
+- `crates/semantic-compiler/src/frontend.rs` defines the native dialect selector and spec-bundle entry point.
 - A `FrontendResult`: `{ ir, diagnostics }`, where `ir` is `null` whenever any diagnostic is blocking
-- `src/compiler/frontend/typespec/frontend.mjs`, the implemented `typespec` frontend (FR-046, FR-053)
-- `src/compiler/frontend/spec-bundle/frontend.mjs`, the declared-unimplemented `spec-bundle` frontend
+- `crates/semantic-compiler/src/frontend/typespec/` implements the TypeSpec frontend (FR-046, FR-053).
+- `crates/extraction-frontend/` implements the spec-bundle frontend called in process by the Rust compiler.
 - `test/fixtures/compiler/shared/cases.json`, the shared fixture manifest naming, per case, one source tree per dialect and the expected normalized IR
 - `test/fixtures/compiler/shared/**`, the shared source trees those cases name
 

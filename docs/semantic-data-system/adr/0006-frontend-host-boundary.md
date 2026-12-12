@@ -168,6 +168,14 @@ that choice is made rather than hidden.
   for `node:fs` by no test at all; NFR-020-AC-5 checks the code-executing and
   network built-ins but not `node:fs`.
 
+## PLAT-17 implementation
+
+The Rust compiler calls the extraction frontend in process for spec bundles. Its
+TypeSpec adapter invokes the pinned TypeSpec checker and transports checked
+declarations, decorator arguments, and source spans. Rust owns Filament identity,
+lowering, and admission. The sections above record the earlier JavaScript host
+design.
+
 ## Status
 
 Normative. It governs the #86 wiring and any later frontend that reaches an

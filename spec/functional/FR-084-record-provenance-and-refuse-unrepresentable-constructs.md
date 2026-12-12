@@ -29,14 +29,13 @@ The kernel document carries no source, manifest, or lock digest in these blocks.
 - Every inventory-derived document of `packages/semantic-core/generated/json-schema/` and their gating target `make semantic-core-check`
 - `packages/semantic-core/main.tsp`, the authored source, and `packages/semantic-core/inventory.json`, its declaration inventory
 - `packages/semantic-core/kernel-scalars.json`, whose `JsonObject` row prescribes the `record` / `fields: []` / `unknownPolicy: preserve` lowering
-- `src/compiler/diagnostics.mjs`, the closed `DIAGNOSTIC_CODES` registry [FR-049](./FR-049-emit-stable-source-located-diagnostics.md) owns, which every code this requirement emits must join
+- `crates/semantic-compiler/data/diagnostics.json`, the compiler diagnostic registry owned by [FR-049](./FR-049-emit-stable-source-located-diagnostics.md)
 - `crates/semantic-ir/RULES.md`, which documents that contract `2.0.0` authors `presence` independently of `multiplicity.lower` (FR-106); no rule derives one from the other
 - `spec/reviews/21-rust-serde-backend/failure-domain.md` FND-956, which records the adjacent gap that there is no way to say "optional, but non-empty when present"
 
 ## Outputs
 
-- `src/compiler/frontend/json-schema/representability.mjs`, exporting `KERNEL_LOSSES`, the closed register, and `decide(construct)` returning either a register row or a refusal
-- The matching `.d.mts` declarations
+- `crates/semantic-compiler/src/frontend/kernel.rs`, which owns the closed kernel loss register and lowers or refuses the declared bundle
 - The closed compiler diagnostic registry, including `UNSUPPORTED_SCHEMA_KEYWORD`
 - The `source` and `package` blocks of the emitted kernel IR document at `packages/semantic-kernel/semantic-ir.json`
 - `packages/semantic-kernel/losses.json`, the serialized closed loss register, carrying one row per declared loss with its code, its construct, its effect, and the number of the issue filed against the contract owner
@@ -59,7 +58,7 @@ The kernel document carries no source, manifest, or lock digest in these blocks.
 
 ### The closed loss register
 
-- `representability.mjs` SHALL export the frozen `KERNEL_LOSSES` register. The current bundle has no declared losses. `scripts/build-semantic-kernel.mjs` SHALL serialize the register to `packages/semantic-kernel/losses.json`.
+- The current bundle has no declared losses. `scripts/build-semantic-kernel.mjs` SHALL obtain the checked register from `semantic-compiler kernel-losses` and write it to `packages/semantic-kernel/losses.json`.
 - `DefaultDecl.value` and `OperationDecl.params` are represented faithfully under FR-082, FR-139 and FR-106. Their previous advisory diagnostics and register rows are retired.
 - If a future change needs a declared loss, its closed register row SHALL name the construct, registered code, effect and owning issue. An unregistered loss SHALL refuse. The kernel register owns these rows.
 - Diagnostic codes SHALL come from the FR-049 registry.
@@ -72,8 +71,8 @@ The kernel document carries no source, manifest, or lock digest in these blocks.
 - A refusal SHALL emit no IR document and no generated file, so a partial artifact cannot be mistaken for a complete one; the answer is the diagnostic set alone.
 - A refusal SHALL NOT be downgraded to a declared loss, to an advisory, or to a suppression, and SHALL NOT be silenced by a flag, an environment variable, or a caller-supplied option; there is no option that turns a refusal into an approximation.
 - A keyword outside the closed set SHALL NOT be dropped silently, which is the specific failure this arm exists to prevent: a dropped `pattern` or `minimum` produces a generated validator that accepts values the contract forbids, and the package is then wrong rather than incomplete.
-- Every diagnostic this requirement emits SHALL validate against `common.schema.json#/$defs/diagnostic` and SHALL be ordered by the `sortDiagnostics` of `src/compiler/diagnostics.mjs`, which compares by code point and not by a locale-sensitive collation.
-- `representability.mjs` SHALL NOT throw for any bundle; a defect in a read document is a returned diagnostic.
+- Every diagnostic this requirement emits SHALL validate against `common.schema.json#/$defs/diagnostic` and SHALL be ordered by code point independently of locale.
+- A malformed bundle SHALL return a diagnostic or file input error without panicking.
 
 ### What is never edited
 
@@ -111,9 +110,9 @@ The kernel document carries no source, manifest, or lock digest in these blocks.
 | FR-084-AC-14 | An unrepresentable construct refuses under `agent-ix.compiler.UNSUPPORTED_LOSS` when the register has no matching row. | Unit |
 | FR-084-AC-15 | A synthetic enum member whose value carries a code point outside `common.schema.json#/$defs/semanticIdentity` refuses, and no emitted identity is escaped, transliterated, or truncated. | Unit |
 | FR-084-AC-16 | No caller-supplied option, environment variable, or flag turns any refusal in AC-13, AC-14, or AC-15 into a document; every option surface is enumerated in the test and each is exercised. | Test |
-| FR-084-AC-17 | Every diagnostic this requirement emits is a member access on `DIAGNOSTIC_CODES`; no module under `src/compiler/frontend/json-schema/` spells the literal prefix `agent-ix.`. | Static |
+| FR-084-AC-17 | Every compiler diagnostic code emitted by the kernel is present in the published compiler diagnostic registry. | Static |
 | FR-084-AC-18 | `docs/semantic-data-system/compiler-diagnostics.md` matches a fresh run of the diagnostics generator. | Analysis |
-| FR-084-AC-19 | Over 512 mutated bundles `representability.mjs` does not throw, returns an answer, and leaves its argument byte-unchanged. | Fuzz |
+| FR-084-AC-19 | Over 512 mutated bundles the kernel lowering returns a result without panicking and leaves its input unchanged. | Fuzz |
 | FR-084-AC-20 | Any declared loss row names a filed issue against a live contract owner. | Inspection |
 | FR-084-AC-21 | Diagnostic order is byte-identical when the suite is re-run under `LC_ALL=tr_TR.UTF-8` and from a different working directory. | Integration |
 

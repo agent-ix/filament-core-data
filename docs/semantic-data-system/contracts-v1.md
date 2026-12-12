@@ -151,13 +151,10 @@ There is one identity-minting rule, and it is stated here once. FR-034, the
 semantic-core lowering, is its origin: where this section differs from
 FR-034's shorter form (the case-preserving `slug` applied to every part, the
 `variant` slot, the package-identity root, the slugged and lower-cased code
-namespace), this section governs. Its two implementations are the TypeSpec
-frontend (FR-053, `src/compiler/frontend/typespec/identity.mjs`) and the
-spec-bundle extraction frontend (FR-095,
-`crates/extraction-frontend/src/identity.rs`); each implements it unchanged,
-neither widens, narrows, nor restyles it, and an identity is a function of the
-declaration and its package alone — no decorator, frontmatter key, or option
-overrides one. Two frontends reading the same declaration therefore mint the
+namespace), this section governs. The TypeSpec frontend (FR-053) and the
+spec-bundle frontend (FR-095) both call `PackageIdentity` in
+`crates/extraction-frontend/src/identity.rs`. The declaration and its package
+determine its identity. Two frontends reading the same declaration mint the
 same identity, which is what makes their documents comparable (FR-098). The
 shared table `crates/extraction-frontend/fixtures/identity-cases/identity-cases.json`
 (FR-095-AC-16) is authored from this section and is the evidence that both
