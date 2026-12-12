@@ -1,6 +1,6 @@
 //! Lower the binding cells of a native value type through Quire's locators.
 
-use agent_ix_semantic_ir::rules::is_canonical_integer;
+use agent_ix_semantic_ir::rules::{is_canonical_integer, NATIVE_PREFIX};
 use agent_ix_semantic_ir::vocabulary::{Shape, VALUE_TYPE_MEANING};
 use ix_trace_rs::implements;
 use quire_rs::extract::locator::{eval_locator, eval_locator_located, Locator, LocatorPrimitive};
@@ -9,12 +9,16 @@ use serde_json::{Map, Value};
 
 use crate::bundle::{Document, ObjectType};
 use crate::constructs::refusal;
+use crate::diagnostics::Locus;
 use crate::lower::{
     diagnostic_code, ArtifactContext, ConstraintNode, LowerError, Origin, TypeDefinition,
 };
 use crate::scalars::KernelScalar;
 
-#[implements("FR-143-AC-13")]
+// FSL's `read_text_value_type` enforces the same limit at model intake.
+const TEXT_MAX_LENGTH: u64 = 1_048_576;
+
+#[implements("FR-143-AC-13", "FR-143-AC-15")]
 pub(crate) fn lower_native_binding(
     document: &Document,
     object_type: &ObjectType,
@@ -75,14 +79,11 @@ pub(crate) fn lower_native_binding(
         ("Integer", "none") => {
             definition.target = Some(KernelScalar::Integer.native_type_ref());
         }
+        ("Float32" | "Float64", "none" | "[exact]") => {
+            definition.target = Some(format!("{NATIVE_PREFIX}{native}"));
+        }
         ("Int", bounds) => {
-            let bounds = bounds
-                .strip_prefix('[')
-                .and_then(|bounds| bounds.strip_suffix(']'))
-                .and_then(|bounds| bounds.split_once(','));
-            let Some((lower, upper)) =
-                bounds.filter(|(lo, hi)| is_canonical_integer(lo) && is_canonical_integer(hi))
-            else {
+            let Some((lower, upper)) = bracket_contents(bounds).and_then(integer_pair) else {
                 return Err(blocked(
                     "its Int binding must give canonical bounds [lo,hi]",
                     locus,
@@ -95,23 +96,29 @@ pub(crate) fn lower_native_binding(
                 ));
             }
             definition.scalar = Some("integer".to_owned());
-            for (keyword, value) in [("min", lower), ("max", upper)] {
-                let identity = ctx
-                    .package
-                    .type_constraint_identity(ctx.id, keyword)
-                    .map_err(|error| LowerError::Blocked(vec![error.diagnostic(locus.clone())]))?;
-                definition.constraints.push(ConstraintNode {
-                    identity,
-                    keyword: keyword.to_owned(),
-                    operands: Map::from_iter([(
-                        "value".to_owned(),
-                        Value::String(value.to_owned()),
-                    )]),
-                    applies_to: definition.identity.clone(),
-                    diagnostic_code: diagnostic_code(ctx.package, ctx.display_name, "", keyword),
-                    origin: Origin::Source(locus.clone()),
-                });
-            }
+            let operands = [("min", lower), ("max", upper)]
+                .map(|(keyword, value)| (keyword, "value", Value::from(value)));
+            append_constraints(definition, ctx, &locus, operands)?;
+        }
+        ("Rational", bounds) => {
+            let Some(operands) = rational_operands(bounds) else {
+                return Err(blocked(
+                    "its Rational binding must give canonical signed-64 bounds [lo,hi;dmin,dmax] with unsigned denominators",
+                    locus,
+                ));
+            };
+            definition.scalar = Some("rational".to_owned());
+            append_constraints(definition, ctx, &locus, operands)?;
+        }
+        ("Text", bounds) => {
+            let Some(operands) = text_operands(bounds) else {
+                return Err(blocked(
+                    "its Text binding must give canonical unsigned lengths [min,max;profile] up to 1048576 and a supported profile",
+                    locus,
+                ));
+            };
+            definition.scalar = Some("string".to_owned());
+            append_constraints(definition, ctx, &locus, operands)?;
         }
         _ => {
             return Err(blocked(
@@ -119,6 +126,88 @@ pub(crate) fn lower_native_binding(
                 locus,
             ))
         }
+    }
+    Ok(())
+}
+
+fn bracket_contents(cell: &str) -> Option<&str> {
+    cell.strip_prefix('[')?.strip_suffix(']')
+}
+
+fn integer_pair(pair: &str) -> Option<(&str, &str)> {
+    let (lower, upper) = pair.split_once(',')?;
+    (is_canonical_integer(lower) && is_canonical_integer(upper)).then_some((lower, upper))
+}
+
+#[implements("FR-143-AC-15")]
+fn rational_operands(cell: &str) -> Option<[(&'static str, &'static str, Value); 4]> {
+    let (numerators, denominators) = bracket_contents(cell)?.split_once(';')?;
+    let (lower, upper) = integer_pair(numerators)?;
+    let (denominator_min, denominator_max) = integer_pair(denominators)?;
+    if denominator_min.starts_with('-') || denominator_max.starts_with('-') {
+        return None;
+    }
+    let bounds = [
+        ("minNumerator", lower),
+        ("maxNumerator", upper),
+        ("minDenominator", denominator_min),
+        ("maxDenominator", denominator_max),
+    ];
+    if bounds
+        .iter()
+        .any(|(_, value)| value.parse::<i64>().is_err())
+    {
+        return None;
+    }
+    Some(bounds.map(|(keyword, value)| (keyword, "value", Value::from(value))))
+}
+
+#[implements("FR-143-AC-15")]
+fn text_operands(cell: &str) -> Option<[(&'static str, &'static str, Value); 3]> {
+    let (bounds, profile) = bracket_contents(cell)?.split_once(';')?;
+    let (lower, upper) = integer_pair(bounds)?;
+    let min: u64 = lower.parse().ok()?;
+    let max: u64 = upper.parse().ok()?;
+    if min > TEXT_MAX_LENGTH || max > TEXT_MAX_LENGTH {
+        return None;
+    }
+    if !matches!(
+        profile,
+        "unicode-scalars" | "nfc" | "nfd" | "nfkc" | "nfkd" | "binary-utf8"
+    ) {
+        return None;
+    }
+    Some([
+        ("minLength", "value", Value::from(min)),
+        ("maxLength", "value", Value::from(max)),
+        (
+            "format",
+            "name",
+            Value::from(format!("text-profile:{profile}")),
+        ),
+    ])
+}
+
+#[implements("FR-143-AC-13", "FR-143-AC-15")]
+fn append_constraints<const N: usize>(
+    definition: &mut TypeDefinition,
+    ctx: &ArtifactContext<'_>,
+    locus: &Locus,
+    operands: [(&str, &str, Value); N],
+) -> Result<(), LowerError> {
+    for (keyword, member, value) in operands {
+        let identity = ctx
+            .package
+            .type_constraint_identity(ctx.id, keyword)
+            .map_err(|error| LowerError::Blocked(vec![error.diagnostic(locus.clone())]))?;
+        definition.constraints.push(ConstraintNode {
+            identity,
+            keyword: keyword.to_owned(),
+            operands: Map::from_iter([(member.to_owned(), value)]),
+            applies_to: definition.identity.clone(),
+            diagnostic_code: diagnostic_code(ctx.package, ctx.display_name, "", keyword),
+            origin: Origin::Source(locus.clone()),
+        });
     }
     Ok(())
 }
