@@ -56,6 +56,7 @@ from `data_schema`.
 | FR-033-AC-2 | Every element of the FR-006 `FieldDecl[]` fixture validates against `FieldDecl.json` under Ajv strict mode with no alias, with `TypeRef.target` and constraint union values in their adjacent `{ kind, value }` form. | Test |
 | FR-033-AC-3 | Each negative fixture fails against its named model or union schema, and at least one exists per grammar model and union; the adjacent union fixtures include malformed and untagged forms. | Test |
 | FR-033-AC-4 | Regenerating twice yields byte-identical output; a mutated byte makes the `check` script fail naming the file. | Test |
+| FR-033-AC-5 | A staged semantic-core npm archive declares the release version in its package manifest and its TypeSpec namespace. It contains one JSON Schema per inventory declaration, each with a release-versioned `$id`, and every cross-document `$ref` resolves within the archive. Staging leaves committed input and output bytes unchanged and excludes the independently versioned relationship carrier. | Test (TC-1914) |
 
 ## Dependencies
 
