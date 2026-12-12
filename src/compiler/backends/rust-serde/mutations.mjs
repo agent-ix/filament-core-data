@@ -369,6 +369,8 @@ export function scratchCopy(root, label) {
 		join(root, "src", "compiler", "ir", "applicability.mjs"),
 		applicability,
 	);
+	const relativeWirePath = join("src", "compiler", "relative-wire-path.mjs");
+	cpSync(join(root, relativeWirePath), join(base, relativeWirePath));
 	// The construct list, which the mapping reads for the kinds it renders.
 	const constructs = join(base, "src", "compiler", "constructs.mjs");
 	cpSync(join(root, "src", "compiler", "constructs.mjs"), constructs);
@@ -390,10 +392,6 @@ export function scratchCopy(root, label) {
 	const gaps = join(base, "conformance", "contract-gaps.json");
 	mkdirSync(dirname(gaps), { recursive: true });
 	cpSync(join(root, "conformance", "contract-gaps.json"), gaps);
-	// The edge vocabulary data file applicability.mjs reads at load.
-	const vocabulary = join("src", "compiler", "ir", "edge-vocabulary.json");
-	mkdirSync(dirname(join(base, vocabulary)), { recursive: true });
-	cpSync(join(root, vocabulary), join(base, vocabulary));
 	return { base, backend };
 }
 

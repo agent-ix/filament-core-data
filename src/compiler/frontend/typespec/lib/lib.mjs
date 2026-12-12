@@ -11,8 +11,6 @@
  * compiled input is a diagnostic and never an exception (FR-045).
  */
 
-import { EDGE_VOCABULARY } from "../../../ir/applicability.mjs";
-
 export const STATE = {
 	role: Symbol.for("agent-ix.semantic.role"),
 	unknownPolicy: Symbol.for("agent-ix.semantic.unknownPolicy"),
@@ -61,6 +59,34 @@ export const EDGE_CATEGORIES = [
 	"governance",
 	"traceability",
 ];
+
+/** The edge types supplied by the TypeSpec decorator library (FR-094-CON-2). */
+export const EDGE_VOCABULARY = Object.freeze(
+	Object.fromEntries(
+		Object.entries({
+			contains: { category: "structural", inverse: "part_of" },
+			aggregates: { category: "structural", inverse: "part_of" },
+			composes: { category: "structural", inverse: "composed_by" },
+			contained_by: { category: "structural", inverse: "contains" },
+			calls: { category: "behavioral", inverse: "called_by" },
+			triggers: { category: "behavioral" },
+			reads: { category: "dataflow" },
+			writes: { category: "dataflow" },
+			publishes: { category: "dataflow", inverse: "consumed_by" },
+			depends_on: { category: "dependency" },
+			implements: { category: "dependency", inverse: "implemented_by" },
+			persists: { category: "dependency" },
+			operates_on: { category: "realization" },
+			references: { category: "traceability" },
+			traces_to: { category: "traceability" },
+			derives_from: { category: "traceability", inverse: "derives_into" },
+			verifies: { category: "traceability" },
+		}).map(([verb, edge]) => [verb, Object.freeze(edge)]),
+	),
+);
+
+/** The inverse role that identifies a composite relationship. */
+export const PART_OF = "part_of";
 
 /** Decorators a declaration may carry more than once. */
 export const REPEATABLE = new Set([
@@ -243,17 +269,11 @@ const decorators = {
 		single(context, target, "@presence", STATE.presence, { presence });
 	},
 
+	/** Criterion references: FR-094-CON-2, FR-094-AC-16. */
 	relationship(context, target, verb, category, targetIdentity, lower, upper) {
-		// FR-094 "Relationships" (H4 of the FCD #199/#200 review): `verb` is
-		// checked for membership in the loaded edge vocabulary, not merely for
-		// being an identifier — a well-formed verb the registry does not
-		// declare is refused the same as a malformed one, matching the
-		// extraction-frontend's `UNKNOWN_EDGE_VERB` (`crates/extraction-frontend/
-		// src/edges.rs`). `composite` is no longer a decorator argument: it is
-		// derived from the registry's `inverse` at lowering time, so there is
-		// nothing left here for a caller to contradict.
-		let ok = true;
-		const knownVerb = Object.hasOwn(EDGE_VOCABULARY, String(verb));
+		const verbName = String(verb);
+		const knownVerb = Object.hasOwn(EDGE_VOCABULARY, verbName);
+		let ok = knownVerb;
 		if (!knownVerb) {
 			defects(context.program).push({
 				kind: "edge-verb",
@@ -262,7 +282,6 @@ const decorators = {
 				target,
 				node: context.decoratorTarget,
 			});
-			ok = false;
 		}
 		ok =
 			check(
@@ -283,21 +302,28 @@ const decorators = {
 				targetIdentity,
 			) && ok;
 		if (!ok) return;
-		// M5 of the FCD #199/#200 round-3 review: the registry is the source
-		// of the registry's data, and that includes `category`. The Rust
-		// frontend takes `category` from the registry alone
-		// (`crates/extraction-frontend/src/edges.rs`, per FR-094); if this
-		// decorator's own `category` disagreed with the registry's declared
-		// category for `verb`, the two frontends would lower one document to
-		// two different `category` values with no diagnostic. Refuse rather
-		// than silently prefer either source.
-		if (knownVerb && EDGE_VOCABULARY[String(verb)].category !== category) {
+		const edge = EDGE_VOCABULARY[verbName];
+		if (!edge || !EDGE_CATEGORIES.includes(edge.category)) {
+			throw new Error(
+				`Invalid category for TypeSpec edge vocabulary verb ${verbName}`,
+			);
+		}
+		if (
+			edge.inverse !== undefined &&
+			(typeof edge.inverse !== "string" ||
+				!PATTERNS.identifier.test(edge.inverse))
+		) {
+			throw new Error(
+				`Invalid inverse for TypeSpec edge vocabulary verb ${verbName}`,
+			);
+		}
+		if (edge.category !== category) {
 			defects(context.program).push({
 				kind: "edge-category-mismatch",
 				decorator: "@relationship",
 				verb,
 				category,
-				registryCategory: EDGE_VOCABULARY[String(verb)].category,
+				registryCategory: edge.category,
 				target,
 				node: context.decoratorTarget,
 			});
@@ -305,7 +331,8 @@ const decorators = {
 		}
 		repeat(context, target, STATE.relationship, {
 			verb,
-			category,
+			category: edge.category,
+			inverse: edge.inverse,
 			targetIdentity,
 			lower,
 			upper,

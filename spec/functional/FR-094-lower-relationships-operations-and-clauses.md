@@ -44,7 +44,7 @@ why only verbs the object type lists under `allowed_links` are lowered.
 
 - `crates/extraction-frontend/src/edges.rs`: `lower_relationships(record, edges, registries, index) -> Result<Vec<Relationship>, Vec<Diagnostic>>`
 - `crates/extraction-frontend/src/clauses.rs`: `lower_clauses(record, extraction) -> Result<Vec<Clause>, LowerError>` (`UNSLUGGABLE_NAME` when a `clauseId` slugs to the empty string) and `lower_operations(record, extraction, resolutions) -> Result<Vec<Operation>, Vec<Diagnostic>>`
-- `src/compiler/ir/edge-vocabulary.json`: the edge vocabulary (verb to `category` and optional `inverse`) the TypeSpec frontend loads through `src/compiler/ir/applicability.mjs`
+- `src/compiler/frontend/typespec/lib/lib.mjs`: the TypeSpec decorator library's edge vocabulary (verb to `category` and optional `inverse`). The relationship decorator checks the vocabulary and records the resolved entry for lowering.
 - One `relationship`, `operation`, and `clause` node per declaration, each carrying `identity` and `origin`
 
 ## Behavior
