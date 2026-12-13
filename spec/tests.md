@@ -2109,3 +2109,4 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1934 | Both the IR reader and published schema refuse obsolete or unapproved bare clause languages in type clauses and inline operation clauses. | Integration | P0 | FR-028-AC-6 |
 | TC-1935 | Compare bounded Rational admission and normalization across readers, then check all target refusals and unrelated types. | Integration | P0 | FR-142-AC-19 |
 | TC-1941 | Lint a generated wide record, optional nullable member and zero byte bound with warnings denied. | Integration | P0 | FR-060-AC-16 |
+| TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |

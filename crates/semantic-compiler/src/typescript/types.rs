@@ -23,6 +23,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
     source
 }
 
+#[implements("FR-142-AC-20")]
 fn declaration(output: &mut String, entry: &Entry<'_>) {
     let name = &entry.name;
     let mut note = String::new();
@@ -69,8 +70,9 @@ fn declaration(output: &mut String, entry: &Entry<'_>) {
             }
             Ok(())
         }
-        Form::Interface(operations) => {
+        Form::Interface { fields, operations } => {
             let mut body = String::new();
+            properties(&mut body, fields);
             for operation in operations {
                 method(&mut body, operation);
             }
@@ -79,6 +81,20 @@ fn declaration(output: &mut String, entry: &Entry<'_>) {
         Form::Namespace => unreachable!("namespace has no TypeScript declaration"),
     }
     .expect("write into String");
+    // A merged value export exposes declaration properties without requiring
+    // those properties on instances or changing the JSON wire format.
+    let mut members = crate::targets::structural_members(entry.authored).peekable();
+    if members.peek().is_some() {
+        let owner = entry
+            .authored
+            .get("owner")
+            .map(|owner| ("owner", "OWNER", owner));
+        let fields = members
+            .chain(owner)
+            .map(|(key, _, value)| (key, super::identity::value(value, "\t")));
+        let value = super::identity::object(fields, "");
+        writeln!(output, "export const {name} = {value} as const;").expect("write into String");
+    }
 }
 
 fn interface(output: &mut String, name: &str, body: &str) -> std::fmt::Result {
@@ -105,6 +121,15 @@ fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
         )
         .expect("write into String");
     }
+    properties(&mut body, fields);
+    if open {
+        body.push_str("\treadonly [key: string]: unknown;\n");
+    }
+    interface(output, &entry.name, &body).expect("write into String");
+}
+
+#[implements("FR-142-AC-20")]
+fn properties(body: &mut String, fields: &[Member<'_>]) {
     for field in fields {
         let unit = field
             .authored
@@ -119,7 +144,7 @@ fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
                 to_document_string(field.authored.get("defaultValue").unwrap_or(&Json::Null));
             format!("Default ({default_kind}): {value}.")
         };
-        jsdoc(&mut body, "\t", [doc(field.authored), &unit, &default]);
+        jsdoc(body, "\t", [doc(field.authored), &unit, &default]);
         writeln!(
             body,
             "\treadonly {}{}: {};",
@@ -129,10 +154,6 @@ fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
         )
         .expect("write into String");
     }
-    if open {
-        body.push_str("\treadonly [key: string]: unknown;\n");
-    }
-    interface(output, &entry.name, &body).expect("write into String");
 }
 
 fn union(output: &mut String, name: &str, variants: &[Variant<'_>], untagged: bool) {

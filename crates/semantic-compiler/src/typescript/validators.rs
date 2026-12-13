@@ -42,7 +42,7 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     let mut body = String::new();
     let mut names = Vec::new();
     let entries = model.entries.iter().filter(|entry| {
-        !matches!(entry.form, Form::Interface(_) | Form::Namespace)
+        !matches!(entry.form, Form::Interface { .. } | Form::Namespace)
             && entry.authored.get("abstract").and_then(Json::as_bool) != Some(true)
     });
     let targets = Targets {

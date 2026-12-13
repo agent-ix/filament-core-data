@@ -33,7 +33,13 @@ struct Tables {
     field_defaults: Table,
 }
 
-#[implements("FR-067-AC-1", "FR-067-AC-2", "FR-067-AC-3", "FR-067-AC-21")]
+#[implements(
+    "FR-067-AC-1",
+    "FR-067-AC-2",
+    "FR-067-AC-3",
+    "FR-067-AC-21",
+    "FR-142-AC-20"
+)]
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut tables = Tables::default();
     for entry in &model.entries {
@@ -56,7 +62,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
         tables
             .type_policy
             .insert(id.to_owned(), literal(text(authored, "unknownPolicy")));
-        if let Form::Record { fields, .. } = &entry.form {
+        if let Form::Record { fields, .. } | Form::Interface { fields, .. } = &entry.form {
             if model
                 .declaration(authored)
                 .is_some_and(|declaration| declaration.identity == Identity::Identified)
@@ -321,7 +327,10 @@ fn ordered<'a>(node: &'a Json, key: &str) -> Vec<&'a Json> {
     entries
 }
 
-fn object<K: AsRef<str>>(values: impl IntoIterator<Item = (K, String)>, indent: &str) -> String {
+pub(super) fn object<K: AsRef<str>>(
+    values: impl IntoIterator<Item = (K, String)>,
+    indent: &str,
+) -> String {
     let mut result = String::from("{");
     for (key, value) in values {
         let key = key.as_ref();
@@ -365,7 +374,7 @@ fn string_list<'a>(values: impl Iterator<Item = &'a str>) -> String {
     format!("[{}]", values.map(literal).collect::<Vec<_>>().join(", "))
 }
 
-fn value(node: &Json, indent: &str) -> String {
+pub(super) fn value(node: &Json, indent: &str) -> String {
     if let Some(values) = node.as_array() {
         return list(values.iter(), indent, value);
     }

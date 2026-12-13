@@ -188,7 +188,7 @@ fn field_links(types: &Types<'_>, node: &Json, key: &str) -> Vec<Literal> {
         .collect()
 }
 
-#[implements("FR-054-AC-17")]
+#[implements("FR-054-AC-17", "FR-142-AC-20")]
 pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
     let node = entry.node;
     let name = format!("\x60{}\x60", entry.name);
@@ -231,6 +231,21 @@ pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
             "MEMBERS",
             "&[&str]",
             strings(node, "members"),
+        );
+    }
+    for (key, constant, value) in crate::targets::structural_members(node) {
+        let (value, encoding) = match value.as_str() {
+            Some(value) => (atom(value), ""),
+            None => (
+                atom(&agent_ix_semantic_ir::json::to_document_string(value)),
+                " as JSON",
+            ),
+        };
+        item(
+            format!("The declared `{key}` of {name}{encoding}."),
+            constant,
+            "&str",
+            value,
         );
     }
     if let Some(reference) = get(node, "occurrenceField")
@@ -309,6 +324,19 @@ pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
             "&[crate::identity::OperationContractMeta]",
             Literal::Slice(contracts),
         );
+    }
+    if entry.rendering == "record" && crate::targets::structural_members(node).next().is_some() {
+        output.push(format!("impl {} {{", entry.name));
+        for (key, constant, _) in crate::targets::structural_members(node)
+            .chain(node.get("owner").map(|owner| ("owner", "OWNER", owner)))
+        {
+            output.push(format!("    /// The declared `{key}` of {name}."));
+            output.push(format!(
+                "    pub const {constant}: &'static str = {constant};"
+            ));
+        }
+        output.push("}".into());
+        output.push(String::new());
     }
     output
 }
@@ -433,7 +461,7 @@ fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> Project
         })
 }
 
-#[implements("FR-054-AC-20")]
+#[implements("FR-054-AC-20", "FR-142-AC-20")]
 pub(super) fn interface(
     context: &Context<'_>,
     entry: &Entry<'_>,
@@ -443,6 +471,23 @@ pub(super) fn interface(
     let node = entry.node;
     let trait_name = &entry.name;
     output.push(format!("pub trait {trait_name} {{"));
+    let mut names = std::collections::BTreeSet::new();
+    for field in context.types.fields(node) {
+        let identity = text(field, "identity");
+        let name = derive(text(field, "name"), identity, NameCase::Snake)
+            .map_err(|error| name_error(field, entry.pointer(), error))?;
+        if !names.insert(name.clone()) {
+            return Err(rust_error!(
+                "NAME_COLLISION",
+                field,
+                entry.pointer(),
+                format!("the interface member {name} is declared twice")
+            ));
+        }
+        let result = method_type(context, entry, field)?;
+        output.push(format!("    /// Reads `{}`.", escape_doc(identity)));
+        output.push(format!("    fn {name}(&self) -> {result};"));
+    }
     for (index, operation) in list(node, "operations").iter().enumerate() {
         if index != 0 {
             output.push(String::new());
@@ -452,6 +497,14 @@ pub(super) fn interface(
         let name = text(operation, "name");
         let method = derive(name, identity, NameCase::Snake)
             .map_err(|error| name_error(operation, pointer.clone(), error))?;
+        if !names.insert(method.clone()) {
+            return Err(rust_error!(
+                "NAME_COLLISION",
+                operation,
+                pointer,
+                format!("the interface member {method} is declared twice")
+            ));
+        }
         let frame = get(operation, "frame");
         let pure = frame.as_object().is_some()
             && ["modifies", "creates", "deletes"]
