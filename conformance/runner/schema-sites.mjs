@@ -85,18 +85,27 @@ export const EXCLUSIONS = [
 const NOT_STAGED = new Set(["rust-backend"]);
 
 /**
- * Valid `date-time` values every reader admits, and the adapters whose library
- * refuses one. `rfc3339-validator`, which `python-backend` uses, has no leap
- * second and no year 0000, so it refuses exactly those two shapes.
+ * Valid `date-time` values every reader admits.
  */
 const VALID_DATES = [
-	{ value: "2026-12-31T23:59:60Z", refusedBy: ["python-backend"] },
-	{ value: "2026-12-31T18:59:60-05:00", refusedBy: ["python-backend"] },
-	{ value: "2026-12-31T23:59:60.5Z", refusedBy: ["python-backend"] },
-	{ value: "0000-01-01T00:00:00Z", refusedBy: ["python-backend"] },
-	{ value: "2026-01-01T00:00:00.25+01:00", refusedBy: [] },
-	{ value: "2026-01-01t00:00:00z", refusedBy: [] },
+	"2026-12-31T23:59:60Z",
+	"2026-12-31T18:59:60-05:00",
+	"2026-12-31T23:59:60.5Z",
+	"0000-01-01T00:00:00Z",
+	"2026-01-01T00:00:00.25+01:00",
+	"2026-01-01t00:00:00z",
 ];
+
+/**
+ * The date-time shapes an adapter's library refuses although they are valid.
+ * `rfc3339-validator`, which `python-backend` uses, has no leap second and no
+ * year 0000, so it refuses exactly those two shapes.
+ */
+const LIBRARY_REFUSES = {
+	"python-backend": (text) =>
+		/^0000-/u.test(text) ||
+		/:60(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/u.test(text),
+};
 
 const BUNDLE_SCHEMA =
 	"https://schemas.agent-ix.org/filament-core-data/conformance/v1/input-bundle.schema.json";
@@ -122,16 +131,32 @@ export function prng(seed) {
 
 const sites = (bundle) => schemaSites(bundle).map((site) => site.pointer);
 
-/** The sites an adapter states for one generated row. */
+/**
+ * The sites an adapter states for one generated bundle: the oracle's, plus each
+ * `observedAt` the adapter's library refuses although it is valid.
+ */
 function sitesFor(adapterId, row) {
-	if (row.refusedBy?.includes(adapterId))
-		return ["/ir/occurrences/0/observedAt"];
-	return sites(row.bundle);
+	const found = sites(row.bundle);
+	const refuses = LIBRARY_REFUSES[adapterId];
+	const occurrences = row.bundle?.ir?.occurrences;
+	if (refuses === undefined || !Array.isArray(occurrences)) return found;
+	const added = occurrences.flatMap((occurrence, position) =>
+		typeof occurrence?.observedAt === "string" && refuses(occurrence.observedAt)
+			? [`/ir/occurrences/${position}/observedAt`]
+			: [],
+	);
+	const all = [...new Set([...found, ...added])];
+	return all
+		.filter(
+			(path) =>
+				!all.some((other) => other !== path && other.startsWith(`${path}/`)),
+		)
+		.sort(compareCodeUnits);
 }
 
-/** Valid date-time values as bundles with no site, beside the adapters that refuse them. */
+/** Valid date-time values as bundles with no site. */
 export function dateBundles() {
-	return VALID_DATES.map(({ value, refusedBy }, position) => {
+	return VALID_DATES.map((value, position) => {
 		const op = { op: "replace", path: "/ir/occurrences/0/observedAt", value };
 		return {
 			id: `date-${position}`,
@@ -139,7 +164,6 @@ export function dateBundles() {
 			seed: "core-2-0",
 			ops: [op],
 			bundle: applyPatch(loadBase("core-2-0"), [op]),
-			refusedBy,
 		};
 	});
 }
