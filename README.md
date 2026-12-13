@@ -15,6 +15,24 @@ The generated kernel packages under `packages/semantic-kernel/` are the
 supported consumer surface. Their deterministic build and parity gates are
 available through the repository Make targets.
 
+## Reconciling shared artifacts during a merge or rebase
+
+The person resolving the merge or rebase owns regeneration. Reconcile the
+source registry in `crates/semantic-compiler/data/diagnostics.json` first.
+Never combine the generated rows in
+`docs/semantic-data-system/compiler-diagnostics.md` by hand. From the
+repository root, regenerate from the combined registry and verify the result.
+
+```sh
+node scripts/build-compiler-docs.mjs
+node scripts/build-compiler-docs.mjs --check
+```
+
+Stage the regenerated document alongside the registry. The conformance runner
+derives coverage from the active adapters at check time. The compiler file
+inventory and computed test matrix summary have been retired. Preserve the
+authored rows in `spec/tests.md` and leave those three outputs untracked.
+
 ## Running tests locally
 
 Install Poetry and pnpm, then run `make install` from the repository root. This

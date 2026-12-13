@@ -101,7 +101,9 @@ for (const [path, content] of Object.entries(outputs)) {
 			current = "";
 		}
 		if (current !== content) {
-			process.stderr.write(`stale: ${path}\n`);
+			process.stderr.write(
+				`stale: ${path}\nRun node scripts/build-compiler-docs.mjs to regenerate it.\n`,
+			);
 			stale += 1;
 		}
 		continue;

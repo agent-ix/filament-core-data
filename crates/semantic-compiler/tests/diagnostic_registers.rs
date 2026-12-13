@@ -279,3 +279,79 @@ fn rust_backend_spec_and_error_matrix_use_registered_spellings() {
         }
     }
 }
+
+#[test]
+fn shared_diagnostics_reconcile_from_the_combined_registry() {
+    use std::process::Command;
+
+    const GENERATOR: &str = "scripts/build-compiler-docs.mjs";
+    const REGISTRY: &str = "crates/semantic-compiler/data/diagnostics.json";
+    const DOCUMENT: &str = "docs/semantic-data-system/compiler-diagnostics.md";
+
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path();
+    for path in [GENERATOR, REGISTRY, DOCUMENT] {
+        let destination = root.join(path);
+        fs::create_dir_all(destination.parent().unwrap()).unwrap();
+        fs::copy(repo.join(path), destination).unwrap();
+    }
+    let document = root.join(DOCUMENT);
+    let registry = root.join(REGISTRY);
+    let baseline = fs::read_to_string(&document).unwrap();
+    let source: Value = serde_json::from_slice(&fs::read(&registry).unwrap()).unwrap();
+    let check = |valid: bool| {
+        let output = Command::new("node")
+            .current_dir(root)
+            .args([GENERATOR, "--check"])
+            .output()
+            .unwrap();
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.success(), valid, "{message}");
+        if !valid {
+            assert!(message.contains(DOCUMENT), "{message}");
+            assert!(
+                message.contains("node scripts/build-compiler-docs.mjs"),
+                "{message}"
+            );
+        }
+    };
+    let render = |codes: &[&str]| {
+        let mut data = source.clone();
+        let entries = data["entries"].as_array_mut().unwrap();
+        for code in codes {
+            let mut entry = entries[0].clone();
+            entry["code"] = (*code).into();
+            entries.push(entry);
+        }
+        fs::write(&registry, serde_json::to_vec(&data).unwrap()).unwrap();
+        assert!(Command::new("node")
+            .current_dir(root)
+            .arg(GENERATOR)
+            .status()
+            .unwrap()
+            .success());
+        fs::read_to_string(&document).unwrap()
+    };
+
+    check(true);
+    assert_eq!(render(&[]), baseline);
+    fs::write(&document, format!("{baseline} ")).unwrap();
+    check(false);
+
+    // Both branches insert at the same point. Keeping both rows in branch
+    // order preserves the codes but violates the generator's canonical order.
+    let a = "agent-ix.compiler.RECONCILE_A";
+    let b = "agent-ix.compiler.RECONCILE_B";
+    let first = render(&[b]);
+    let second = render(&[a]);
+    let row = second.lines().find(|line| line.contains(a)).unwrap();
+    let at = first.lines().find(|line| line.contains(b)).unwrap();
+    let combined = first.replace(at, &format!("{at}\n{row}"));
+    let regenerated = render(&[b, a]);
+    fs::write(&document, &combined).unwrap();
+    check(false);
+    assert_eq!(fs::read_to_string(&document).unwrap(), combined);
+    assert_eq!(render(&[a, b]), regenerated);
+    check(true);
+}
