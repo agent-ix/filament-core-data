@@ -302,30 +302,6 @@
 			"reviewBy": "2026-12-31"
 		},
 		{
-			"id": "DIV-059",
-			"case": "REF-005",
-			"adapter": "python-backend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-			"owner": "python-backend owner under PLAT-2236",
-			"owningIssue": "PLAT-2236",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "contracts-v1.md and ADR-0009 resolve a `reference` target against a document type or a selected package graph export, as a relationship target does. This reader resolves a reference target against document types and native types only, so it refuses a target that only a package graph export provides.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-060",
-			"case": "REF-005",
-			"adapter": "python-backend",
-			"code": "result-state",
-			"owner": "python-backend owner under PLAT-2236",
-			"owningIssue": "PLAT-2236",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-063",
 			"case": "REL-010",
 			"adapter": "compiler-frontend",
