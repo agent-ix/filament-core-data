@@ -40,6 +40,8 @@ struct Symbols<'a> {
     value_kinds: HashSet<(&'a str, &'a str)>,
     types: HashMap<&'a str, &'a Json>,
     fields: HashMap<&'a str, &'a Json>,
+    /// The identities of every field and operation parameter.
+    members: HashSet<&'a str>,
     exported: HashSet<&'a str>,
     resolution: HashMap<&'a str, (Subject<'a>, usize)>,
 }
@@ -59,6 +61,7 @@ impl<'a> Symbols<'a> {
             .collect();
         let mut types = HashMap::new();
         let mut fields = HashMap::new();
+        let mut members = HashSet::new();
         for definition in array(ir, "types") {
             if let Some(identity) = text(definition, "identity") {
                 types.entry(identity).or_insert(definition);
@@ -66,7 +69,14 @@ impl<'a> Symbols<'a> {
             for field in array(definition, "fields") {
                 if let Some(identity) = text(field, "identity") {
                     fields.entry(identity).or_insert(field);
+                    members.insert(identity);
                 }
+            }
+            for param in array(definition, "operations")
+                .iter()
+                .flat_map(|operation| array(operation, "params"))
+            {
+                members.extend(text(param, "identity"));
             }
         }
         let mut exported = HashSet::new();
@@ -79,6 +89,7 @@ impl<'a> Symbols<'a> {
             value_kinds,
             types,
             fields,
+            members,
             exported,
             resolution: HashMap::new(),
         }
@@ -381,7 +392,7 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-142-AC-19")]
+    #[implements("FR-142-AC-19", "FR-050-AC-20", "FR-050-AC-21")]
     fn constraints(&mut self, node: &'a Json, at: &str) {
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
             let site = index(&child(at, "constraints"), position);
@@ -394,7 +405,22 @@ impl<'a> Check<'a> {
             let Some(identity) = text(constraint, "appliesTo") else {
                 continue;
             };
-            let (subject, hops) = self.symbols.resolve(identity);
+            if self.symbols.members.contains(identity) && text(node, "identity") != Some(identity) {
+                self.emit(
+                    UNRESOLVED_TYPE_REF,
+                    child(&site, "appliesTo"),
+                    "a constraint naming a field or parameter sits in that member's own list",
+                );
+                continue;
+            }
+            // A member's own constraint is decided over the member's type, which
+            // the symbol table reaches for a parameter as well as for a field.
+            let subject_ref = if text(node, "identity") == Some(identity) {
+                text(node, "typeRef").unwrap_or(identity)
+            } else {
+                identity
+            };
+            let (subject, hops) = self.symbols.resolve(subject_ref);
             let (kind, scalar) = if hops > self.limits.max_alias_depth {
                 (None, None)
             } else {

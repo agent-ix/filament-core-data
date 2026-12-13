@@ -473,6 +473,104 @@ mod tests {
         }
     }
 
+    /// A constraint naming a field or parameter is decided only in that
+    /// member's own list; a type list may still name another type.
+    #[test]
+    #[trace("TC-2061", "FR-050-AC-20", "FR-050-AC-21")]
+    fn a_constraint_naming_a_member_belongs_in_that_members_own_list() {
+        const LABEL: &str = "ix://agent-ix/conformance/Node/label";
+        const SIZE: &str = "ix://agent-ix/conformance/Root/resize/size";
+        const TEXT: &str = "ix://agent-ix/conformance/Text";
+        const MILLIS: &str = "ix://agent-ix/conformance/Millis";
+        let constraint = |applies: &str, keyword: &str, operand: &str| {
+            format!(
+                r#"{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"{applies}","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{{"source":{{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}}}}}"#
+            )
+        };
+        let text = constraint(TEXT, "maxLength", "5");
+        let label = constraint(LABEL, "maxLength", "5");
+        let size = constraint(SIZE, "min", r#""0""#);
+        let millis = constraint(MILLIS, "min", r#""0""#);
+        let table: [(&str, &str, String, Option<&str>); 9] = [
+            (
+                "a field's own list naming it",
+                "/ir/types/8/fields/1/constraints",
+                format!("[{label}]"),
+                None,
+            ),
+            (
+                "the type list naming its field",
+                "/ir/types/8/constraints",
+                format!("[{label}]"),
+                Some("/ir/types/8/constraints/0/appliesTo"),
+            ),
+            (
+                "a sibling field's list",
+                "/ir/types/8/fields/0/constraints",
+                format!("[{label}]"),
+                Some("/ir/types/8/fields/0/constraints/0/appliesTo"),
+            ),
+            (
+                "a parameter's own list naming it",
+                "/ir/types/9/operations/0/params/0/constraints",
+                format!("[{size}]"),
+                None,
+            ),
+            (
+                "the type list naming a parameter",
+                "/ir/types/9/constraints",
+                format!("[{size}]"),
+                Some("/ir/types/9/constraints/0/appliesTo"),
+            ),
+            (
+                "a field's list naming a parameter",
+                "/ir/types/8/fields/0/constraints",
+                format!("[{size}]"),
+                Some("/ir/types/8/fields/0/constraints/0/appliesTo"),
+            ),
+            (
+                "the type list naming another type",
+                "/ir/types/8/constraints",
+                format!("[{text}]"),
+                None,
+            ),
+            (
+                "a field's list naming a type",
+                "/ir/types/8/fields/0/constraints",
+                format!("[{text}]"),
+                None,
+            ),
+            (
+                "the type list naming an alias",
+                "/ir/types/8/constraints",
+                format!("[{millis}]"),
+                None,
+            ),
+        ];
+        let base = parse(CORE).expect("published base bundle");
+        for (name, path, value, expected) in table {
+            let ops = parse(&format!(
+                r#"[{{"op":"add","path":"{path}","value":{value}}}]"#
+            ))
+            .expect("patch");
+            let bundle = apply(&base, ops.as_array().unwrap()).expect("case materializes");
+            let answer =
+                check_document_members(&bundle, &Limits::default()).expect("valid bundle schema");
+            let MemberAdmission::Checked { diagnostics, .. } = answer else {
+                panic!("{name}: {answer:?}");
+            };
+            let found: Vec<(&str, &str)> = diagnostics
+                .iter()
+                .map(|row| (row.code, row.pointer.as_str()))
+                .collect();
+            let expected: Vec<(&str, &str)> = expected
+                .map(|pointer| ("agent-ix.semantic-ir.UNRESOLVED_TYPE_REF", pointer))
+                .into_iter()
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
+    }
+
     #[test]
     #[trace("FR-068-AC-29")]
     fn independent_reader_refuses_both_relationship_bound_inversions() {

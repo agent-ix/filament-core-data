@@ -117,6 +117,10 @@ The constraint `keyword` is a closed set (`min`, `max`, `exclusiveMin`,
 `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `nonEmpty`,
 `unique`, `format`) with typed operands per keyword and an applicability table
 over the resolved kind. `source.dialect` is `typespec` or `spec-bundle`.
+A constraint whose `appliesTo` names a field or operation parameter belongs in that
+member's own `constraints` list; in a type definition's `constraints` or in another
+member's list it raises `UNRESOLVED_TYPE_REF` at its `appliesTo`, because a subject
+outside the member's own list resolves to types and native or unit references only.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
 through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle

@@ -1595,7 +1595,13 @@ fn per_type<'a>(
         if let Some(constraints) = ir_owned_type_constraints(definition) {
             let constraints_at = child(&type_at, "constraints");
             for (member, constraint) in constraints.iter().enumerate() {
-                constraint_rules(document, constraint, &index(&constraints_at, member), sink);
+                constraint_rules(
+                    document,
+                    constraint,
+                    &index(&constraints_at, member),
+                    None,
+                    sink,
+                );
             }
         }
         if let Some(fields) = definition.get("fields").and_then(Json::as_array) {
@@ -2245,7 +2251,13 @@ fn field_rules(
         if let Some(constraints) = field.get("constraints").and_then(Json::as_array) {
             let constraints_at = child(&field_at, "constraints");
             for (member, constraint) in constraints.iter().enumerate() {
-                constraint_rules(document, constraint, &index(&constraints_at, member), sink);
+                constraint_rules(
+                    document,
+                    constraint,
+                    &index(&constraints_at, member),
+                    field.get("identity").and_then(Json::as_str),
+                    sink,
+                );
             }
         }
         if let (Some(default), Some(type_ref)) = (field.get("defaultValue"), type_ref) {
@@ -2432,10 +2444,14 @@ fn ir_owned_type_constraints(definition: &Json) -> Option<&[Json]> {
     definition.get("constraints").and_then(Json::as_array)
 }
 
+/// Decides one constraint. `owner` is the identity of the field or parameter
+/// whose own list holds it, and `None` for a type definition's list.
+#[implements("FR-050-AC-20", "FR-050-AC-21")]
 fn constraint_rules(
     document: &Document<'_>,
     constraint: &Json,
     constraint_at: &str,
+    owner: Option<&str>,
     sink: &mut Sink<'_>,
 ) {
     let keyword = match constraint.get("keyword").and_then(Json::as_str) {
@@ -2443,6 +2459,16 @@ fn constraint_rules(
         None => return,
     };
     let applies = constraint.get("appliesTo").and_then(Json::as_str);
+    if applies
+        .is_some_and(|identity| document.field_of(identity).is_some() && owner != Some(identity))
+    {
+        sink.emit(
+            child(constraint_at, "appliesTo"),
+            UNRESOLVED_TYPE_REF,
+            "a constraint naming a field or parameter sits in that member's own list",
+        );
+        return;
+    }
     if applies.is_some_and(special_type_ref)
         && applies.and_then(|a| document.special_of(a)).is_none()
     {
@@ -2928,6 +2954,7 @@ mod tests {
     };
     use crate::json::parse;
     use crate::json::Json;
+    use ix_trace_rs::trace;
 
     #[test]
     fn huge_exponents_are_classified_even_when_the_exponent_exceeds_i128() {
@@ -3513,5 +3540,121 @@ mod tests {
                 .any(|located| located.code == DEPTH_LIMIT_EXCEEDED),
             "{configured:?}"
         );
+    }
+
+    /// A constraint whose `appliesTo` names a field or parameter is decided
+    /// only in that member's own list; anywhere else it is refused at its
+    /// `appliesTo`, while a type list may still name another type.
+    #[test]
+    #[trace("TC-2060", "FR-050-AC-20", "FR-050-AC-21")]
+    fn a_constraint_naming_a_member_belongs_in_that_members_own_list() {
+        const F: &str = "ix://acme/pkg/T/f";
+        const G: &str = "ix://acme/pkg/T/g";
+        const P: &str = "ix://acme/pkg/T/op/p";
+        const U: &str = "ix://acme/pkg/U";
+        const A: &str = "ix://acme/pkg/A";
+        const UNIT: &str = "ix://filament/unit/ms";
+        let constraint = |applies: &str| {
+            let (keyword, operand) = if applies == UNIT {
+                ("min", r#""1""#)
+            } else {
+                ("maxLength", "5")
+            };
+            format!(
+                r#"{{"identity":"ix://acme/pkg/c/{n}","keyword":"{keyword}","appliesTo":"{applies}","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.acme.C"}}"#,
+                n = applies.replace([':', '/'], "-")
+            )
+        };
+        let list = |applies: &[&str]| {
+            applies
+                .iter()
+                .map(|identity| constraint(identity))
+                .collect::<Vec<_>>()
+                .join(",")
+        };
+        let refused = UNRESOLVED_TYPE_REF;
+        // (name, type list, f's list, g's list, p's list, expected (code, pointer))
+        type Case<'a> = (
+            &'a str,
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [(&'a str, &'a str)],
+        );
+        let table: &[Case] = &[
+            ("a field's own list naming it", &[], &[F], &[], &[], &[]),
+            (
+                "the type list naming its field",
+                &[F],
+                &[],
+                &[],
+                &[],
+                &[(refused, "/ir/types/0/constraints/0/appliesTo")],
+            ),
+            (
+                "a field's list naming a sibling field",
+                &[],
+                &[G],
+                &[],
+                &[],
+                &[(refused, "/ir/types/0/fields/0/constraints/0/appliesTo")],
+            ),
+            ("a parameter's own list naming it", &[], &[], &[], &[P], &[]),
+            (
+                "the type list naming a parameter",
+                &[P],
+                &[],
+                &[],
+                &[],
+                &[(refused, "/ir/types/0/constraints/0/appliesTo")],
+            ),
+            (
+                "a field's list naming a parameter",
+                &[],
+                &[P],
+                &[],
+                &[],
+                &[(refused, "/ir/types/0/fields/0/constraints/0/appliesTo")],
+            ),
+            (
+                "the type list naming another type",
+                &[U],
+                &[],
+                &[],
+                &[],
+                &[],
+            ),
+            ("a field's list naming a type", &[], &[U], &[], &[], &[]),
+            ("the type list naming an alias", &[A], &[], &[], &[], &[]),
+            ("the type list naming a unit", &[UNIT], &[], &[], &[], &[]),
+        ];
+        for (name, type_list, f_list, g_list, p_list, expected) in table {
+            let bundle = parse(&format!(
+                r#"{{"ir":{{"contractVersion":"2.0.0","canonicalization":{{"algorithm":"rfc8785-v1"}},"types":[
+                    {{"identity":"ix://acme/pkg/T","kind":"record","constraints":[{}],
+                      "fields":[
+                        {{"identity":"{F}","name":"f","typeRef":"ix://filament/native/String","constraints":[{}]}},
+                        {{"identity":"{G}","name":"g","typeRef":"ix://filament/native/String","constraints":[{}]}}],
+                      "operations":[{{"identity":"ix://acme/pkg/T/op","name":"op","params":[
+                        {{"identity":"{P}","name":"p","typeRef":"ix://filament/native/String","constraints":[{}]}}]}}]}},
+                    {{"identity":"{U}","kind":"scalar","scalar":"string"}},
+                    {{"identity":"{A}","kind":"alias","target":"{U}"}}]}}}}"#,
+                list(type_list),
+                list(f_list),
+                list(g_list),
+                list(p_list),
+            ))
+            .expect("a document");
+            let found: Vec<(&str, String)> = decide(&bundle)
+                .iter()
+                .map(|located| (located.code, located.pointer.clone()))
+                .collect();
+            let expected: Vec<(&str, String)> = expected
+                .iter()
+                .map(|(code, pointer)| (*code, (*pointer).to_string()))
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
     }
 }

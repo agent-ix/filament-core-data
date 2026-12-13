@@ -890,6 +890,16 @@ function checkConstraint(
 		});
 		return;
 	}
+	// A subject naming a field or parameter belongs in that member's own list.
+	const owner = fields.get(String(constraint.appliesTo));
+	if (owner && !asArray(owner.constraints).includes(constraint)) {
+		diagnostics.push({
+			code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			path: `${path}.appliesTo`,
+			message: `appliesTo names a field or parameter outside its own list: ${String(constraint.appliesTo)}`,
+		});
+		return;
+	}
 	if (special !== undefined) {
 		checkSpecialConstraint(constraint, path, special, diagnostics);
 		return;
