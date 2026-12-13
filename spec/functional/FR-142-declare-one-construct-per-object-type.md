@@ -97,6 +97,17 @@ mutable construct.
 - Each backend SHALL carry clauses, guards, transitions, subsets, frames and populations as data and SHALL emit, for each of these member kinds a `2.0.0` document declares, one non-blocking `CONSTRUCT_MEMBER_UNENFORCED` at the member's first pointer naming its declared loss and owning issue: clauses [#159](https://github.com/agent-ix/filament-core-data/issues/159), guards [#160](https://github.com/agent-ix/filament-core-data/issues/160), transitions [#161](https://github.com/agent-ix/filament-core-data/issues/161), subsets [#162](https://github.com/agent-ix/filament-core-data/issues/162), frames [#163](https://github.com/agent-ix/filament-core-data/issues/163), populations [#164](https://github.com/agent-ix/filament-core-data/issues/164).
 - `docs/semantic-data-system/contracts-v1.md` SHALL state the core vocabulary, the rule each term selects, and the construct declarations of the `business` fixture module.
 
+### Interface fields and structural members
+
+- When a declaration selects the interface row, the backends SHALL expose
+  effective fields, including inherited fields, alongside operations. Rust and
+  Python use typed read accessors, TypeScript uses readonly properties, and
+  JSON Schema carries the field declarations without admitting instances.
+- For declared structural members the backends SHALL preserve direction,
+  interface and declared type references, multiplicity, flow direction, both
+  ends, both allocation elements and authored feature order. The values belong
+  to the declaration, so exposing them SHALL NOT add instance payload fields.
+
 ## Constraints
 
 | ID | Constraint | Type | Validation |
@@ -127,6 +138,7 @@ mutable construct.
 | FR-142-AC-17 | A construct type of kind `value_type` and meaning `filament.meaning.model.value-type/v1` is admitted with `target` naming a data native, both with and without constraints, and remains admitted without `target`; the same `target` member on a `record_value_type` or any other non-core construct remains refused at `/types/{i}/target` with `SCHEMA_VIOLATION`. An `alias` core kind with `target` remains admitted. A non-alias declaration declares `target` forbidden or, for that meaning only, optional, and any other presence is refused at `/members/target`; a type of that meaning may carry `target` whatever its declaration lists. The Rust and Node readers agree; the published schema states the declaration side only, since it cannot relate a type to its declaration; the Python reader is outside this criterion and is not edited under the no-Python-in-Rust-projects rule. | Test (TC-1909) |
 | FR-142-AC-18 | The Rust reader, Node reader and published schema admit an unbounded Rational value type and a bounded one with the four keywords and optional unit. They preserve the bound operands for Filament, including a malformed value and a well-formed identity naming the wrong subject. A construct with another meaning fails the readers at its Rational scalar or unit, and a core kind fails the schema for either member. A Rational keyword outside a Rational value type, an unknown keyword, and a malformed constraint envelope remain refusals. | Test (TC-1910) |
 | FR-142-AC-19 | The TypeScript conformance adapter agrees with the shared reader on the bounded Rational fixture, including the normalized bounds. Each generation target returns `unsupported` with one blocking `UNSUPPORTED_CONSTRUCT_SHAPE` naming the target and type and no files. A Rational bound on an unrelated type remains invalid. | Test (TC-1935) |
+| FR-142-AC-20 | The architecture fixture exposes Flow.rate as Count, including on Flow2 alongside reset. The Rust, TypeScript, JSON Schema and both Python profiles retain the declared structural values, reference identities and nested bounds without testing a module kind name. Both authored bundles compile. | Test (TC-1970) |
 
 ## Dependencies
 

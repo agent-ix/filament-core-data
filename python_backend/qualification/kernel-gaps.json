@@ -1,0 +1,15 @@
+{
+	"finding": "F1",
+	"blockedCriterion": "FR-087-AC-12",
+	"evidence": "TC-1064",
+	"construct": "ConstraintKeyword.format shadows str.format",
+	"severity": "high",
+	"closableByPreparation": false,
+	"families": [
+		"msgspec_struct",
+		"pydantic_v2_basemodel",
+		"pydantic_v2_dataclass"
+	],
+	"disposition": "Retain the strict mypy assignment errors until the upstream generator avoids inherited string method names or a newly qualified profile changes the member spelling while preserving the wire value. Remove F1 only after strict checking passes for all kernel modules and examples.",
+	"issue": "https://linear.app/agent-ix/issue/PLAT-187"
+}

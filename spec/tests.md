@@ -959,7 +959,7 @@ active test cases for those criteria.
 | TC-1061 | After localize_bundle no document carries a root $id, every $ref names a sibling present in the input set, every document carries the title its filename states, a foreign $ref survives byte-identical and is refused, and the two passes walk the same subschema vocabulary | Snapshot | P0 | FR-087-AC-2, FR-087-AC-3 |
 | TC-1062 | localize_bundle is pure and deep-equal on every call; its record accounts for each rewritten ref, dropped root $id and restored title by document and pointer with no unrecorded change; the FR-074 closure pass seals every declared sealed object | Property | P0 | FR-087-AC-5, FR-087-AC-6, FR-087-AC-7 |
 | TC-1063 | A tree exists for exactly the qualified-with-conditions families, NOT-QUALIFIED.md records each refused family, each __init__.py __all__ is sorted complete and collision-free, and every module imports with no warning and no unresolved forward reference | Property | P0 | FR-087-AC-8, FR-087-AC-9, FR-087-AC-10 |
-| TC-1064 | mypy --strict reports exactly the three finding-F1 errors and no type: ignore exists; two scratch roots and the committed tree agree byte-for-byte | Snapshot | P0 | FR-087-AC-12, FR-087-AC-13 |
+| TC-1064 | Strict mypy reports one F1 error per recorded kernel family and no other errors. No `type: ignore` exists. Two scratch roots and the committed tree agree byte-for-byte. FR-087-AC-12 remains blocked. | Snapshot | P0 | FR-087-AC-12, FR-087-AC-13, FR-087-AC-19 |
 | TC-1065 | A full generation leaves every byte of the semantic-core bundle unchanged; every example runs clean under -W error; msgspec decodes, encodes and round-trips TypeRef and ConstraintDecl adjacent-union values | Snapshot | P0 | FR-087-AC-14, FR-087-AC-16 |
 | TC-1066 | python_backend/kernel/emit.py reaches the route only by import, its re-derived layout rules produce byte-identical exports and __init__.py text, and no emitted file carries a date, host path, user name or hostname | Unit | P0 | FR-087-AC-17, FR-087-AC-18 |
 | TC-1067 | Change no byte anywhere under packages/semantic-core/. Those documents are the official emitter's output under ADR-0005 and FR-033, and an index that | Static | P0 | FR-088-CON-1, FR-088-CON-2, FR-088-CON-3 |
@@ -1217,7 +1217,7 @@ active test cases for those criteria.
 | TC-1548 | Two runs over one input produce byte-identical output across working directory, locale and time zone | Integration | P0 | FR-138-AC-4, FR-138-CON-1 |
 | TC-1549 | Every IR node either maps to a named SysML construct or produces a diagnostic carrying its source locus | Unit | P0 | FR-138-AC-5 |
 | TC-1550 | A node with no mapping produces a diagnostic and no silently truncated file is written | Unit | P0 | FR-138-AC-6 |
-| TC-1551 | The target declares a one-way round trip and no module of this repository reads a .sysml file | Static | P1 | FR-138-AC-7, FR-138-CON-2 |
+| TC-1551 | SysML output stays one-way. Only opaque packaging and validation read the emitted bytes, with no semantic import. | Static | P1 | FR-138-AC-7, FR-138-CON-2 |
 | TC-1552 | A default of a number, string, boolean, null and array each round-trips through the IR without narrowing to an object | Unit | P0 | FR-139-AC-1 |
 | TC-1553 | An unconstrained value and a zero-field record produce distinct IR documents and distinct generated declarations, and compare unequal at every layer: the IR node, the normalized bytes, the compatibility report, the JSON Schema declaration and the Rust declaration; the spec-bundle lift emits the `any` scalar | Unit | P0 | FR-139-AC-2, FR-139-CON-1 |
 | TC-1554 | A valid 2.0.0 document preserves its zero-field record through IR reading and normalization | Integration | P0 | FR-139-AC-3 |
@@ -2108,8 +2108,10 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1933 | The selected 0.5.0 relation carrier accepts a named row with both bounds and its full span and rejects missing or malformed members. Quire's embedded default schemas still accept legacy aggregate relationship and member rows. | Integration | P0 | FR-031-AC-10, FR-031-AC-11 |
 | TC-1934 | Both the IR reader and published schema refuse obsolete or unapproved bare clause languages in type clauses and inline operation clauses. | Integration | P0 | FR-028-AC-6 |
 | TC-1935 | Compare bounded Rational admission and normalization across readers, then check all target refusals and unrelated types. | Integration | P0 | FR-142-AC-19 |
+| TC-1941 | Lint a generated wide record, optional nullable member and zero byte bound with warnings denied. | Integration | P0 | FR-060-AC-16 |
 | TC-1960 | Equivalent inline and module-relative schemas produce the same declaration field. | Unit | P0 | FR-155-AC-3 |
 | TC-1961 | Refuse a duplicate or missing provider, escaping path, absent record shape or colliding export with a source location. | Unit | P0 | FR-155-AC-3 |
 | TC-1962 | Compare the Business and Process registries to their declaration maps and compare both Business frontends. | Integration | P0 | FR-155-AC-1, FR-155-AC-2 |
 | TC-1963 | Decode and encode every declaration with Serde, strict TypeScript, BaseModel and Pydantic dataclass consumers. Reject missing required members and unknown comparators and preserve edited values and nested member presence. | Integration | P0 | FR-155-AC-4, FR-155-AC-5, FR-155-AC-6 |
 | TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
+| TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |

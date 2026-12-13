@@ -127,7 +127,10 @@ pub(super) enum Form<'a> {
     Sequence(String),
     Map(String),
     Reference(&'a str),
-    Interface(Vec<Operation<'a>>),
+    Interface {
+        fields: Vec<Member<'a>>,
+        operations: Vec<Operation<'a>>,
+    },
     Namespace,
 }
 
@@ -258,6 +261,7 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
 }
 
 impl<'a> Resolver<'a> {
+    #[implements("FR-142-AC-20")]
     fn entry(&self, authored: &'a Json) -> Result<Entry<'a>, ModelError<'a>> {
         let identity = text(authored, "identity");
         let name = self.names[identity].clone();
@@ -314,8 +318,9 @@ impl<'a> Resolver<'a> {
             "reference" => Form::Reference(text(authored, "target")),
             "sequence" => Form::Sequence(self.element(text(authored, "items"))),
             "map" => Form::Map(self.element(text(authored, "values"))),
-            "interface" => Form::Interface(
-                ordered(array(authored, "operations"))
+            "interface" => Form::Interface {
+                fields: self.fields(authored)?,
+                operations: ordered(array(authored, "operations"))
                     .into_iter()
                     .map(|operation| Operation {
                         name: text(operation, "name"),
@@ -326,7 +331,7 @@ impl<'a> Resolver<'a> {
                         returns: operation.get("returns").map(|returns| self.member(returns)),
                     })
                     .collect(),
-            ),
+            },
             "namespace" => Form::Namespace,
             _ => return Err(ModelError::Unsupported { identity, kind }),
         };
@@ -355,6 +360,7 @@ impl<'a> Resolver<'a> {
             )
     }
 
+    #[implements("FR-142-AC-20")]
     fn fields(&self, definition: &'a Json) -> Result<Vec<Member<'a>>, ModelError<'a>> {
         let mut nodes = vec![definition];
         let mut seen = BTreeSet::new();
@@ -378,6 +384,13 @@ impl<'a> Resolver<'a> {
         fields.retain(|field| !redefined.contains(text(field, "identity")));
         fields.sort_unstable_by_key(|field| text(field, "identity"));
         let mut names = BTreeSet::new();
+        if self.kind(definition) == "interface" {
+            names.extend(
+                array(definition, "operations")
+                    .iter()
+                    .map(|op| text(op, "name")),
+            );
+        }
         let mut members = Vec::new();
         for field in fields {
             let name = text(field, "name");

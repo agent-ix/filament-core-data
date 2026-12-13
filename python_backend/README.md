@@ -23,6 +23,7 @@ trustworthy, plus the measured evidence for what it does and does not carry.
 | `qualification/malicious/` | Sixty-seven documents, each carrying one injection construct or one prohibited option |
 | `qualification/report.json` | The measured verdicts. Generated; never hand-edited |
 | `qualification/gaps.json` | One row per construct and affected family, with a severity and a disposition |
+| [Kernel qualification finding F1](qualification/kernel-gaps.json) | TC-1064 measures a strict type error in each affected kernel family. The generator renders `ConstraintKeyword.format` over `str.format`. [FR-087-AC-12](../spec/functional/FR-087-generate-the-kernel-python-package.md) remains blocked. This finding does not change the probe counts or family verdicts. |
 | `generated/<profile-id>/` | The emitted packages. Regenerated and byte-compared |
 | `examples/` | Ordinary consumers, executed by the suite |
 

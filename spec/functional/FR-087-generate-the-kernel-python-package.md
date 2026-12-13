@@ -131,6 +131,7 @@ and it publishes nothing.
 | FR-087-AC-16 | Each kernel example runs, constructs a conforming kernel value, round-trips it, and raises on a value the kernel bundle forbids. The `msgspec_struct` example SHALL decode, encode, and round-trip valid `TypeRef` and `ConstraintDecl` values using their FR-054 adjacent `{kind, value}` envelopes. | Integration |
 | FR-087-AC-17 | `python_backend/kernel/emit.py` reaches the issue #23 route only by import, and for one file map its `__init__.py` text is identical to what `python_backend/runner/emit.py` produces. | Test |
 | FR-087-AC-18 | No generated kernel file contains a date, a time, an absolute path from the generating host, a user name, or a hostname, and no socket is opened during a kernel generation. | Integration |
+| FR-087-AC-19 | The F1 record names the blocked criterion, evidence and disposition. Its affected families match the strict TC-1064 measurement exactly, with one `ConstraintKeyword.format` assignment error per family and no other errors. | Test |
 
 ## Findings
 
@@ -146,9 +147,12 @@ generator renders an enum member verbatim as an attribute name, and on a
 `StrEnum` that attribute shadows `str.format`, which `mypy --strict` rejects:
 one error per family, three in total, all at `ConstraintKeyword.py:20`. The
 input is correct, the shadowing is real, and the four available silencings each
-trade a measured fact for a green gate. FR-087-AC-12 is therefore blocked, not
-satisfied, and the decision belongs to `agent-ix/filament-core-data#79`, which
-states the options and names `#35` as the vocabulary's owner.
+trade a measured fact for a green gate. FR-087-AC-12 remains blocked.
+[PLAT-187](https://linear.app/agent-ix/issue/PLAT-187) retains the finding in
+the [kernel qualification record](../../python_backend/qualification/kernel-gaps.json)
+until strict checking succeeds for all emitted modules and examples. TC-1064
+checks the recorded families against the actual diagnostics. The generated
+FR-077 probe report and gap counts remain independent of this kernel check.
 
 ### F2 — adjacent-union decoding in `msgspec_struct`
 

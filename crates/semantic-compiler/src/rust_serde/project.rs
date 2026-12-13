@@ -18,6 +18,15 @@ static NULL: Json = Json::Null;
 type ProjectionResult<T> = Result<T, Box<Located>>;
 
 const RESERVED: &[&str] = &[
+    // Generated modules use these prelude types and constructors unqualified.
+    "Box",
+    "Vec",
+    "Option",
+    "Some",
+    "None",
+    "Result",
+    "Ok",
+    "Err",
     "Bytes",
     "Date",
     "DateTime",
@@ -210,6 +219,7 @@ fn name_error(node: &Json, pointer: String, error: names::NameRefusal) -> Box<Lo
     )
 }
 
+#[implements("FR-133-AC-2", "FR-133-AC-7")]
 fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> ProjectionResult<Entry<'a>> {
     let identity = text(node, "identity");
     let authored = get(node, "displayName")
@@ -285,6 +295,7 @@ impl<'a> Context<'a> {
             .and_then(|at| self.entries.get(*at))
     }
 
+    #[implements("FR-133-AC-3")]
     fn reference(
         &self,
         reference: &str,
@@ -478,7 +489,7 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<Str
 }
 
 /// Projects all files of a Rust crate or returns diagnostics with an empty file set.
-#[implements("FR-054-AC-18", "FR-142-AC-7")]
+#[implements("FR-054-AC-18", "FR-142-AC-7", "FR-055-AC-2", "FR-133-AC-4")]
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let types = Types::new(ir);
     let mut diagnostics = Vec::new();
@@ -558,7 +569,8 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         };
         match rendered {
             Ok(text) => files.push(Artifact {
-                path: format!("src/types/{}.rs", entry.module),
+                // A raw identifier escapes the module declaration, not its filename.
+                path: format!("src/types/{}.rs", entry.module.trim_start_matches("r#")),
                 text,
                 identity: entry.identity.to_owned(),
             }),

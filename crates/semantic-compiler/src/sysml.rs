@@ -478,7 +478,7 @@ fn scalar_name(node: &Node<'_>) -> Option<&'static str> {
     }
 }
 
-fn short_name(identity: &str) -> String {
+pub(crate) fn short_name(identity: &str) -> String {
     let tail = identity.rsplit('/').next().unwrap_or_default();
     tail.chars()
         .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' })

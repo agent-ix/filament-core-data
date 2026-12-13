@@ -44,6 +44,18 @@ for Python subprocesses. The named Node, Python, Rust, and SysML test targets
 use the same prerequisite check. The SysML pilot check also requires the pinned
 pilot and JRE under `SYSML_PILOT_CACHE` and reports any missing artifacts.
 
+For kernel qualification, use Python 3.13 with the locked Poetry `dev` and
+`python-backend` groups. The latter pins msgspec 0.21.1 and the exact
+datamodel-code-generator Git revision. A cold install needs access to the
+package index and GitHub. The generator and its advisory checks run offline
+against installed distribution metadata and the checked-in advisory ranges.
+
+The Python tests compare two temporary kernel generations with the committed
+packages. The Rust suite runs the emitter CLI in a temporary repository to
+check drift, regeneration and missing tooling. To repeat that check alone,
+run `cargo test --locked -j 4 -p agent-ix-semantic-compiler --test kernel_emission -- --test-threads=4`
+after `make install`.
+
 ## Quire record
 
 The [Quire record package](packages/quire-record/README.md) carries shared

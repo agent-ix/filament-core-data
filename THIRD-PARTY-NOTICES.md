@@ -261,3 +261,22 @@ licence as this work.
 | `zerocopy` | `BSD-2-Clause OR Apache-2.0 OR MIT` | https://github.com/google/zerocopy | licence files in the published crate archive |
 | `zerocopy-derive` | `BSD-2-Clause OR Apache-2.0 OR MIT` | https://github.com/google/zerocopy | licence files in the published crate archive |
 | `zmij` | `MIT` | https://github.com/dtolnay/zmij | licence files in the published crate archive |
+
+## Compiler representation adapters
+
+These dependencies belong to the compiler or its external SDKs. They add no
+runtime dependencies to generated packages. Cargo.lock and pnpm-lock.yaml
+pin the package graph. The licence texts accompany the respective crate and
+npm archives.
+
+| Component | Licence | Role |
+|---|---|---|
+| [Apache Avro for Rust](https://github.com/apache/avro-rs) 0.20.0 | Apache-2.0 | Supplied-schema datum bridge |
+| bigdecimal, bon, bon-macros, ident_case, prettyplease, regex-lite, serde_bytes | MIT OR Apache-2.0 | Avro transitive dependencies |
+| darling, darling_core, darling_macro, libm, quad-rand (Wasm only), strum, strum_macros | MIT | Avro transitive dependencies |
+| adler2 | 0BSD OR MIT OR Apache-2.0 | Avro compression dependency |
+| miniz_oxide | MIT OR Zlib OR Apache-2.0 | Avro compression dependency |
+| [TypeSpec compiler and emitters](https://github.com/microsoft/typespec), [AJV](https://github.com/ajv-validator/ajv), ajv-formats | MIT | Official emission and JSON Schema validation |
+| [protobufjs](https://github.com/protobufjs/protobuf.js) | BSD-3-Clause | Wire descriptor validation |
+| [Apache Arrow JS](https://github.com/apache/arrow-js) | Apache-2.0 | IPC schema writing and read-back |
+| [Sysand](https://github.com/sensmetry/sysand/tree/v0.2.1) | MIT OR Apache-2.0 | Separately installed local archive tool |
