@@ -148,7 +148,7 @@ fn inline_and_provider_fields_preserve_bounds_and_reject_competing_shapes() {
     );
 }
 
-#[trace("TC-2052", "FR-054-AC-24")]
+#[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {
     let ir = lower(

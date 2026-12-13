@@ -503,6 +503,10 @@ if (process.argv[2] === "business") {
 	say("in-b1", check("in", "back", "b1", "none"));
 	say("b1-a1", check("b1", "go", "a1", "none"));
 	say("a1-targets", v.transitionsFromMachineB("a1", "go").length);
+} else if (process.argv[2] === "states") {
+	for (const one of JSON.parse(String.raw`__CASES__`).filter((one) => !one.rustOnly)) {
+		say(one.name, show(v.checkOrderLifecycleAdvanceFrame(one.before, one.after)));
+	}
 } else if (process.argv[2] === "keywords") {
 	const base = { current: "draft", from: "a", match: "a", class: ["a"], in: ["a"] };
 	say("subsets-ok", show(v.validateOrderLifecycle(base)));
@@ -559,7 +563,8 @@ fn run_typescript(ir: &Value, scenario: &str, scratch: &Path) -> Vec<String> {
     );
     fs::write(compiled.join("package.json"), r#"{"type":"module"}"#).unwrap();
     let run = Command::new("node")
-        .args(["--input-type=module", "-e", TYPESCRIPT_DRIVER])
+        .args(["--input-type=module", "-e"])
+        .arg(TYPESCRIPT_DRIVER.replace("__CASES__", FRAME_CASES))
         .arg(compiled.join("validators.js"))
         .arg(scenario)
         .output()
@@ -665,6 +670,14 @@ fn main() {
                 let abstract_check = package.hasattr("check_machine_a_transition").unwrap();
                 say("abstract-check", if abstract_check { "function".to_owned() } else { "undefined".to_owned() });
             }
+            "states" => {
+                let cases: Vec<serde_json::Value> = serde_json::from_str(r#"__CASES__"#).unwrap();
+                let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
+                for case in cases.iter().filter(|case| case["rustOnly"] != true) {
+                    let read = |key: &str| validate(py, "OrderLifecycle", "OrderLifecycle", &case[key].to_string()).unwrap();
+                    say(case["name"].as_str().unwrap(), show(frame.call1((read("before"), read("after"))), py));
+                }
+            }
             "keywords" => {
                 let module = "OrderLifecycle";
                 let class = "OrderLifecycle";
@@ -722,7 +735,11 @@ fn run_python(ir: &Value, target: &str, scenario: &str, scratch: &Path) -> Vec<S
     fs::rename(&generated, site_root.join("generated_models")).unwrap();
     let consumer = scratch.join("consumer");
     fs::create_dir_all(consumer.join("src")).unwrap();
-    fs::write(consumer.join("src/main.rs"), PYTHON_DRIVER).unwrap();
+    fs::write(
+        consumer.join("src/main.rs"),
+        PYTHON_DRIVER.replace("__CASES__", FRAME_CASES),
+    )
+    .unwrap();
     fs::write(
         consumer.join("Cargo.toml"),
         include_str!("target_verdicts/python-consumer.Cargo.toml.in"),
@@ -1250,14 +1267,7 @@ fn width_machines_document() -> Value {
 /// The generated Rust is a rustfmt fixed point for every length of a single
 /// guarded transition, and the crate, which declares an abstract machine in
 /// the other document, compiles.
-#[trace(
-    "TC-2002",
-    "TC-2023",
-    "TC-2050",
-    "FR-060-AC-3",
-    "FR-156-AC-11",
-    "FR-054-AC-24"
-)]
+#[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
     for (at, ir) in [
@@ -1575,4 +1585,141 @@ fn the_generated_rust_admits_a_null_collection_and_refuses_a_null_element() {
         answer(&got, "round-decimals"),
         r#"{"maybe_prices":["2.50"],"names":["a"],"prices":["1.50"]}"#
     );
+}
+
+/// Pairs of values of a machine whose fields hold collections of decimals and
+/// of strings, with the frame check refusing every pair that differs in a
+/// field the frame of `advance` does not grant.
+const FRAME_CASES: &str = r#"[
+{"name": "null-vs-empty", "refused": true,
+ "before": {"current": "draft", "req_prices": [], "opt_prices": null},
+ "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
+{"name": "absent-vs-null", "refused": true, "rustOnly": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "opt_prices": null}},
+{"name": "absent-vs-empty", "refused": true, "rustOnly": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
+{"name": "required-null-vs-empty", "refused": true,
+ "before": {"current": "draft", "req_prices": null},
+ "after": {"current": "draft", "req_prices": []}},
+{"name": "plain-absent-vs-empty", "refused": true, "rustOnly": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "plain_prices": []}},
+{"name": "names-null-vs-empty", "refused": true,
+ "before": {"current": "draft", "req_prices": [], "opt_names": null},
+ "after": {"current": "draft", "req_prices": [], "opt_names": []}},
+{"name": "same-null", "refused": false,
+ "before": {"current": "draft", "req_prices": [], "opt_prices": null},
+ "after": {"current": "placed", "req_prices": [], "opt_prices": null}},
+{"name": "same-values", "refused": false,
+ "before": {"current": "draft", "req_prices": ["1.5"], "opt_prices": ["2"]},
+ "after": {"current": "placed", "req_prices": ["1.5"], "opt_prices": ["2"]}}
+]"#;
+
+/// The constructs fixture whose state machine holds a required and an
+/// optional nullable collection of decimals, an optional collection of
+/// decimals and an optional nullable collection of strings, none of which the
+/// frame of its operation grants.
+fn frame_state_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let mut money = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
+    money["identity"] = json!("ix://agent-ix/orders/Money");
+    money["displayName"] = json!("Money");
+    money["scalar"] = json!("decimal");
+    money["decimal"] = json!({"precision": 10, "scale": 2});
+    money["extensions"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(money);
+    let owner = "ix://agent-ix/orders/SM-001";
+    let machine = node_mut(&mut ir, owner);
+    let origin = machine["origin"].clone();
+    let fields = machine["fields"].as_array_mut().unwrap();
+    for (name, type_ref, required, nullable) in [
+        ("req_prices", "Money", true, true),
+        ("opt_prices", "Money", false, true),
+        ("plain_prices", "Money", false, false),
+        ("opt_names", "String", false, true),
+    ] {
+        let mut field = string_field(owner, name, &origin, true);
+        field["typeRef"] = json!(format!("ix://agent-ix/orders/{type_ref}"));
+        field["nullable"] = json!(nullable);
+        if required {
+            field["presence"] = json!("required");
+        }
+        fields.push(field);
+    }
+    ir
+}
+
+const RUST_FRAME_STATES: &str = r##"//! Calls the generated frame check over each pair of states.
+
+use agent_ix_orders::types::order_lifecycle::OrderLifecycle as L;
+use serde_json::Value;
+
+fn read(document: &Value) -> L {
+    serde_json::from_value(document.clone()).expect("a lifecycle")
+}
+
+fn main() {
+    let cases: Vec<Value> = serde_json::from_str(r#"__CASES__"#).unwrap();
+    for case in &cases {
+        let result = match L::check_advance_frame(&read(&case["before"]), &read(&case["after"])) {
+            Ok(()) => "ok".to_owned(),
+            Err(error) => error.to_string(),
+        };
+        println!("{} {result}", case["name"].as_str().unwrap());
+    }
+}
+"##;
+
+fn assert_frame_states(lines: &[String], rust: bool) {
+    let cases: Vec<Value> = serde_json::from_str(FRAME_CASES).unwrap();
+    for case in cases {
+        if case["rustOnly"] == json!(true) && !rust {
+            continue;
+        }
+        let name = case["name"].as_str().unwrap();
+        if case["refused"] == json!(true) {
+            refused(lines, name, FRAME);
+        } else {
+            accepted(lines, name);
+        }
+    }
+}
+
+/// The frame check refuses a change between a written `null` and an empty
+/// collection in every target that decides it, and a change from an absent
+/// member in Rust, where the member is distinct from both.
+#[trace("TC-2053", "FR-156-AC-18")]
+#[test]
+fn the_generated_rust_frame_check_tells_absent_null_and_empty_apart() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_frame_states(
+        &run_rust(
+            &frame_state_document(),
+            &RUST_FRAME_STATES.replace("__CASES__", FRAME_CASES),
+            scratch.path(),
+        ),
+        true,
+    );
+}
+
+#[trace("TC-2053", "FR-156-AC-18")]
+#[test]
+fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_frame_states(
+        &run_typescript(&frame_state_document(), "states", scratch.path()),
+        false,
+    );
+}
+
+#[trace("TC-2053", "FR-156-AC-18")]
+#[test]
+fn the_generated_python_frame_check_tells_absent_null_and_empty_apart() {
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&frame_state_document(), target, "states", scratch.path());
+        assert_frame_states(&got, false);
+    }
 }

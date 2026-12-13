@@ -57,6 +57,7 @@ instance of the entity carries values for those fields.
 | FR-155-AC-5 | The generated TypeScript package and consumer compile under strict checking. Each mapped type passes runtime validation and the record comparisons below after JSON decoding and encoding. | Test |
 | FR-155-AC-6 | Each generated Python profile imports and compiles. Its public models decode and encode every mapped type's fixtures and pass the record comparisons below. | Test |
 | FR-155-AC-7 | Removing a type, omitting its only fixture, duplicating a mapping or substituting an untyped JSON value for a declaration causes the coverage check to fail with the affected module, registry, type and target. | Test |
+| FR-155-AC-8 | A data schema property of type `array` whose `items` is the untyped schema `{}` lowers to a collection field that is not nullable. | Test (TC-2052) |
 
 ### FR-155-AC-4
 

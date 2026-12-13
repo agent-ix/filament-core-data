@@ -178,7 +178,22 @@ fn changed(field: &RecordField<'_>) -> String {
             let (base, calls) = element_calls(field, Some(owner));
             format!("{base}{}{value}", calls.concat())
         };
-        return format!("!same_decimals({}, {})", side("before"), side("after"));
+        let elements = format!("!same_decimals({}, {})", side("before"), side("after"));
+        let state = |owner: &str| {
+            let place = format!("{owner}.{identifier}");
+            match (field.optional, field.nullable) {
+                (true, true) => Some(format!(
+                    "{place}.as_ref().map(crate::support::Nullable::is_null)"
+                )),
+                (true, false) => Some(format!("{place}.is_some()")),
+                (false, true) => Some(format!("{place}.is_null()")),
+                (false, false) => None,
+            }
+        };
+        return match field.collection.then(|| state("before")).flatten() {
+            Some(before) => format!("{before} != {} || {elements}", state("after").unwrap()),
+            None => elements,
+        };
     }
     format!("before.{identifier} != after.{identifier}")
 }
