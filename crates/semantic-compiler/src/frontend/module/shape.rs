@@ -113,6 +113,7 @@ impl<'a> Graph<'a> {
 
     // A reference or adjacent union is a complete shape. Annotations
     // may accompany it, but a second shape would silently narrow the type.
+    #[implements("FR-155-AC-3")]
     fn check_shape(schema: &Value) -> Result<(), String> {
         let object = schema.as_object().ok_or("expected schema object")?;
         for keyword in ["$ref", "oneOf", "enum", "const"] {

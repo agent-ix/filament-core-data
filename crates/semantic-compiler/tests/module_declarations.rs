@@ -90,6 +90,7 @@ fn ambiguous_or_missing_binding_is_a_located_error() {
     );
 }
 
+#[trace("TC-1960", "TC-1961", "FR-155-AC-3")]
 #[test]
 fn inline_and_provider_fields_preserve_bounds_and_reject_competing_shapes() {
     let url = "https://invalid.example/Value.json";
