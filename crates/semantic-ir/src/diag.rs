@@ -238,8 +238,8 @@ pub fn owner_for(root: &Json, pointer: &str) -> String {
 }
 
 /// Whether `node` is a clause: the only node whose `sourceSpan` can locate a
-/// diagnostic. Both the clause and the inline clause carry a string `language`
-/// and a string `text`, and no other IR node carries the pair.
+/// diagnostic. A clause is defined by its members, not its position: a node
+/// carrying a string `language` and a string `text`, as FR-068 states.
 fn is_clause(node: &Json) -> bool {
     node.get("language").and_then(Json::as_str).is_some()
         && node.get("text").and_then(Json::as_str).is_some()
@@ -262,7 +262,8 @@ fn is_clause(node: &Json) -> bool {
     "FR-068-AC-38",
     "FR-068-AC-39",
     "FR-068-AC-40",
-    "FR-068-AC-41"
+    "FR-068-AC-41",
+    "FR-068-AC-44"
 )]
 pub fn locus_for(root: &Json, pointer: &str) -> Option<Json> {
     let nodes = chain(root, pointer);

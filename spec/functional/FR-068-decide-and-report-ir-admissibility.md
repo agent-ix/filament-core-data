@@ -146,7 +146,7 @@ and adapter expectations from the remaining case index.
 - Each diagnostic's `owner` SHALL be the nearest enclosing node's `identity`, and the backend's own identity where no ancestor carries one.
 - The locus rule SHALL apply the published `sourceLocus` shape, including the relative path language in [FR-057](./FR-057-enforce-constraints-in-generated-rust.md).
 - A diagnostic's `locus` SHALL be the first valid candidate of this ordered list, copied verbatim: the addressed node's `origin.source`; the `origin.source` of the nearest ancestor that carries a valid one; the `sourceSpan` of the nearest enclosing clause, the addressed node included.
-- A clause SHALL be an object carrying a string `language` and a string `text`; a `sourceSpan` on any other node SHALL NOT be a candidate.
+- A clause SHALL be defined by its members, not by its position in the schema: a node carrying a string `language` and a string `text`. A `sourceSpan` is a candidate only on the addressed node when it is a clause, or on the nearest enclosing clause; on any other node it SHALL NOT be a candidate.
 - A candidate SHALL be valid exactly when it satisfies the whole published `sourceLocus` schema: a `semanticIdentity` `sourceIdentity`, a non-empty relative `path` with no drive prefix, backslash, line terminator, NUL or `..` segment, integer `startLine` and `startColumn` of at least 1, integer `endLine` and `endColumn` of at least 1 when present, and no other member.
 - If a candidate is invalid, then the reader SHALL skip it and take the next candidate; if every candidate is invalid or absent, then the diagnostic SHALL carry no `locus` member.
 - Every reader of the IR and the independent oracle SHALL apply this one precedence and this one validity test.
@@ -267,19 +267,20 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-32 | The native TypeScript generation API and default generate command decide admission through the same independent reader as the TypeScript conformance process. Invalid IR and resource stops emit no target files. An admitted document proceeds to TypeScript representability checks and the target formatter. | Integration |
 | FR-068-AC-33 | When the addressed node carries a valid `origin.source`, `locus` equals it, whatever its nearest ancestor's `origin.source` and a clause `sourceSpan` carry. | Test |
 | FR-068-AC-34 | When the addressed node carries no `origin.source` and an ancestor carries a valid one, `locus` equals that ancestor's `origin.source`, even when the addressed clause carries a valid `sourceSpan`. | Test |
-| FR-068-AC-35 | When no node on the path carries a valid `origin.source` and the addressed node is a clause carrying a valid `sourceSpan`, `locus` equals that span. | Test |
-| FR-068-AC-36 | When no node on the path carries a valid `origin.source` and the addressed node is not a clause but carries a valid `sourceSpan`, the diagnostic has no `locus` member. | Test |
+| FR-068-AC-35 | When no node on the path carries an `origin.source` and the addressed node is a clause carrying a valid `sourceSpan`, `locus` equals that span. | Test |
+| FR-068-AC-36 | When no node on the path carries a valid `origin.source` and the addressed node is not a clause but carries a valid `sourceSpan`, and no enclosing clause carries a valid `sourceSpan`, the diagnostic has no `locus` member. | Test |
 | FR-068-AC-37 | When the addressed node's `origin.source` is invalid and an ancestor's is valid, `locus` equals the ancestor's. | Test |
 | FR-068-AC-38 | When the nearest ancestor's `origin.source` is invalid and a farther ancestor's is valid, `locus` equals the farther ancestor's. | Test |
-| FR-068-AC-39 | When every `origin.source` on the path is invalid and the addressed clause carries a valid `sourceSpan`, `locus` equals that span. | Test |
+| FR-068-AC-39 | When at least one `origin.source` is present on the path, none is valid, and the addressed clause carries a valid `sourceSpan`, `locus` equals that span. | Test |
 | FR-068-AC-40 | When every candidate, a clause `sourceSpan` included, is invalid, the diagnostic has no `locus` member. | Test |
 | FR-068-AC-41 | When no node on the path carries an `origin.source` or a clause `sourceSpan`, the diagnostic has no `locus` member. | Test |
-| FR-068-AC-42 | A `sourceLocus` with a drive-prefixed, backslashed, line-terminated, `..`-bearing or empty `path`, a non-identity `sourceIdentity`, a line or column below 1, or an extra member is invalid in the Rust IR reader, the Rust TypeScript admission and the oracle alike. | Test |
-| FR-068-AC-43 | For each locus-precedence corpus case, the Rust IR reader, the Rust TypeScript admission and the oracle emit the same `[pointer, code, severity, locus]`. | Test |
+| FR-068-AC-42 | A `sourceLocus` with a drive-prefixed, absolute, backslashed, line-terminated, `..`-bearing or empty `path`, a non-identity `sourceIdentity`, a line or column below 1, or an extra member is invalid in the Rust IR reader, the Rust TypeScript admission and the oracle alike. | Test |
+| FR-068-AC-43 | For each row of the shared locus table the Rust IR reader, the Rust TypeScript admission and the oracle each return the row's expected locus, and for each locus-precedence corpus case no registered adapter diverges from the oracle's `[pointer, code, severity, locus]`. | Test |
+| FR-068-AC-44 | When no node on the path carries an `origin.source` and the addressed node lies inside a clause carrying a valid `sourceSpan`, `locus` equals that clause's span. | Test |
 
 ## Dependencies
 
 - **Upstream**: [FR-029](./FR-029-close-the-constraint-keyword-vocabulary.md), [FR-036](./FR-036-implement-the-independent-semantic-oracle.md), [FR-063](./FR-063-declare-the-generation-backend-seam.md)
 - **Downstream**: [FR-064](./FR-064-lower-ir-type-definitions-to-typescript.md), [FR-066](./FR-066-generate-runtime-validators.md), [FR-070](./FR-070-run-the-typescript-conformance-adapter.md), [FR-071](./FR-071-provide-the-generate-command-and-surface-fixtures.md)
 - **Constrained by**: [NFR-024](../non-functional/NFR-024-portable-deterministic-generated-typescript.md), [NFR-025](../non-functional/NFR-025-non-disruptive-typescript-backend.md)
-- **Open contract questions**: GAP-003 (the sealed diagnostic carries no in-document location) and GAP-006 (`resultState` admits values no rule assigns) are recorded in `conformance/contract-gaps.json` under a live Linear owner, and this requirement cites the gap rows rather than treating them as decided.
+- **Open contract questions**: two `sourceLocus` validity edges still differ between implementations and are open under PLAT-2288 (a `sourceIdentity` ending in a line feed is valid in the Python adapter only; a line or column of 2^53 or more is invalid in the Rust reader only), so FR-068-AC-42 holds for the forms the shared table lists and not beyond them. GAP-003 (the sealed diagnostic carries no in-document location) and GAP-006 (`resultState` admits values no rule assigns) are recorded in `conformance/contract-gaps.json` under a live Linear owner, and this requirement cites the gap rows rather than treating them as decided.

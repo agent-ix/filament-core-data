@@ -25,7 +25,9 @@ const TABLE: &str =
     "FR-068-AC-39",
     "FR-068-AC-40",
     "FR-068-AC-41",
-    "FR-068-AC-42"
+    "FR-068-AC-42",
+    "FR-068-AC-43",
+    "FR-068-AC-44"
 )]
 #[test]
 fn locus_follows_the_published_precedence_in_every_case() {

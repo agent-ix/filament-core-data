@@ -249,7 +249,8 @@ fn finding(bundle: &Json, code: &'static str, pointer: String, message: &str) ->
     "FR-068-AC-38",
     "FR-068-AC-39",
     "FR-068-AC-40",
-    "FR-068-AC-41"
+    "FR-068-AC-41",
+    "FR-068-AC-44"
 )]
 fn finding_from(
     bundle: &Json,
@@ -330,7 +331,9 @@ mod tests {
         "FR-068-AC-39",
         "FR-068-AC-40",
         "FR-068-AC-41",
-        "FR-068-AC-42"
+        "FR-068-AC-42",
+        "FR-068-AC-43",
+        "FR-068-AC-44"
     )]
     fn finding_locus_follows_the_published_precedence() {
         let table = parse(LOCUS_TABLE).expect("locus table");

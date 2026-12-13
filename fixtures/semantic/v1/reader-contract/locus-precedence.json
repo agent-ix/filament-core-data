@@ -180,7 +180,7 @@
 		},
 		{
 			"id": "member-of-a-clause-with-only-a-span",
-			"criteria": ["FR-068-AC-35"],
+			"criteria": ["FR-068-AC-44"],
 			"document": {
 				"a": {
 					"clauses": [

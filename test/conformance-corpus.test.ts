@@ -1944,7 +1944,7 @@ describe("TC-635..419 blessing-free evidence and isolation (NFR-015, NFR-016)", 
 		).toEqual([]);
 	});
 
-	/** Traces: TC-2012; FR-068-AC-33..42. */
+	/** Traces: TC-2012; FR-068-AC-33..44. */
 	it("TC-2012 the oracle locates a diagnostic by the published precedence", () => {
 		const table = read(
 			join(
