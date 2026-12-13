@@ -181,33 +181,42 @@ mod tests {
     }
 
     #[test]
-    #[trace("TC-1926", "FR-150-AC-5")]
-    fn tc_1926_bootstrap_changes_only_the_npm_version() {
-        let destination = tempfile::tempdir().unwrap();
+    #[trace("TC-1926", "FR-150-AC-4", "FR-150-AC-5")]
+    fn tc_1926_stages_stable_packages_without_changing_the_contract() {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/quire-record");
         let original = fs::read(source.join("package.json")).unwrap();
-        stage(BOOTSTRAP, destination.path()).unwrap();
-        let archive = destination.path().join("quire-record.tgz");
-        let packed = output(
-            Command::new("tar")
-                .arg("-xOzf")
-                .arg(&archive)
-                .arg("package/package.json"),
-        )
-        .unwrap();
-        let mut expected: Value = serde_json::from_slice(&original).unwrap();
-        assert_eq!(expected["version"], "1.0.0");
-        expected["version"] = Value::from("1.0.0-rc.0");
-        assert_eq!(serde_json::from_slice::<Value>(&packed).unwrap(), expected);
-        assert_eq!(fs::read(source.join("package.json")).unwrap(), original);
-        for invalid in ["1.0.0-rc.1", "1.0.1", "latest"] {
-            assert!(package_to_pack(&source, destination.path(), invalid).is_err());
+        for version in ["0.1.0", "0.1.1"] {
+            let destination = tempfile::tempdir().unwrap();
+            stage(version, destination.path()).expect("stage a stable npm version");
+            let archive = destination.path().join("quire-record.tgz");
+            let read = |name: &str| {
+                output(
+                    Command::new("tar")
+                        .arg("-xOzf")
+                        .arg(&archive)
+                        .arg(format!("package/{name}")),
+                )
+                .unwrap()
+            };
+            let mut expected: Value = serde_json::from_slice(&original).unwrap();
+            assert_eq!(expected["version"], "0.1.0");
+            expected["version"] = Value::from(version);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&read("package.json")).unwrap(),
+                expected
+            );
+            for name in [SCHEMA, PROFILE, "main.tsp", "README.md"] {
+                assert_eq!(read(name), fs::read(source.join(name)).unwrap(), "{name}");
+            }
+            let schema: Value = serde_json::from_slice(&read(SCHEMA)).unwrap();
+            let profile: Value = serde_json::from_slice(&read(PROFILE)).unwrap();
+            assert_eq!(
+                schema["$id"],
+                "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json"
+            );
+            assert_eq!(profile["version"], "1.0.0");
         }
-        let other = destination.path().join("future");
-        fs::create_dir(&other).unwrap();
-        fs::write(other.join("package.json"), r#"{"version":"1.1.0"}"#).unwrap();
-        let error = package_to_pack(&other, destination.path(), BOOTSTRAP).unwrap_err();
-        assert!(error.to_string().contains("committed contract"), "{error}");
+        assert_eq!(fs::read(source.join("package.json")).unwrap(), original);
     }
 
     #[test]
