@@ -45,6 +45,7 @@ struct Symbols<'a> {
 }
 
 impl<'a> Symbols<'a> {
+    #[implements("FR-142-AC-19")]
     fn new(bundle: &'a Json, ir: &'a Json) -> Self {
         let value_kinds = array(ir, "constructs")
             .iter()
@@ -215,6 +216,7 @@ impl<'a> Check<'a> {
         }
     }
 
+    #[implements("FR-142-AC-19")]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
         if text(node, "scalar") == Some("rational")
@@ -379,6 +381,7 @@ impl<'a> Check<'a> {
         }
     }
 
+    #[implements("FR-142-AC-19")]
     fn constraints(&mut self, node: &'a Json, at: &str) {
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
             let site = index(&child(at, "constraints"), position);

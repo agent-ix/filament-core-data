@@ -266,7 +266,7 @@ pub fn generate_target(
 /// Generates after validating the request, using an explicit producer for Python.
 ///
 /// The producer is invoked only after the native schema projection succeeds.
-#[implements("FR-050-AC-17", "FR-063-AC-4", "FR-063-AC-10")]
+#[implements("FR-050-AC-17", "FR-063-AC-4", "FR-063-AC-10", "FR-142-AC-19")]
 pub fn generate_with_producer(
     target: Target,
     request: &Json,
@@ -600,7 +600,7 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
     Ok(findings)
 }
 
-#[implements("FR-148-AC-8")]
+#[implements("FR-148-AC-8", "FR-147-AC-11", "FR-142-AC-19")]
 fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
     enum Feature {
         Shape(&'static str),
