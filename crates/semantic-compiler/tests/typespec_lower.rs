@@ -669,3 +669,140 @@ fn native_typespec_refuses_unhandled_decorators_at_their_locations() {
         Err(CompileError::Request(_))
     ));
 }
+
+const FAILS_SOURCE_HEAD: &str = concat!(
+    "using AgentIx.Semantic.Decorators;\nnamespace AgentIx.Semantic;\n",
+    "model SaveRejected { reason: string; }\n",
+    "model Order {}\n",
+);
+
+fn lower_operations(operations: &str) -> Result<serde_json::Value, Vec<(String, String)>> {
+    let fixture = tempfile::tempdir().unwrap();
+    fs::create_dir(fixture.path().join("types")).unwrap();
+    fs::write(
+        fixture.path().join("package-manifest.json"),
+        include_bytes!("../../../test/fixtures/compiler/shared/typespec/records-and-scalars/package-manifest.json"),
+    )
+    .unwrap();
+    let input = Path::new("types/main.tsp");
+    fs::write(
+        fixture.path().join(input),
+        format!(
+            "{FAILS_SOURCE_HEAD}@operations(\"Order\")\ninterface OrderOps {{\n{operations}\n}}\n"
+        ),
+    )
+    .unwrap();
+    let graph = resolve_packages(fixture.path(), &[], ReadLimits::default(), 1000).unwrap();
+    match compile(&graph, None, input, IrLimits::default()) {
+        Ok(output) => {
+            assert!(
+                output.diagnostics().is_empty(),
+                "{:?}",
+                output.diagnostics()
+            );
+            Ok(serde_json::from_str(&output.normalized().unwrap()).unwrap())
+        }
+        Err(CompileError::Lowering(findings)) => Err(findings
+            .iter()
+            .map(|finding| (finding.code.to_owned(), finding.message.clone()))
+            .collect()),
+        Err(error) => panic!("{error:?}"),
+    }
+}
+
+fn operation_of<'a>(ir: &'a serde_json::Value, name: &str) -> &'a serde_json::Value {
+    ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["displayName"] == "Order")
+        .expect("Order declaration")["operations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|operation| operation["name"] == name)
+        .expect("operation")
+}
+
+#[trace("TC-1975", "FR-157-AC-5")]
+#[test]
+fn native_typespec_lowers_fails_to_the_failure_type_identity() {
+    let ir = lower_operations(
+        "  @fails(SaveRejected) save(order: Order): Order;\n  load(order: Order): Order;",
+    )
+    .unwrap();
+    let rejected = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["displayName"] == "SaveRejected")
+        .expect("SaveRejected declaration")["identity"]
+        .clone();
+    assert_eq!(
+        operation_of(&ir, "save")["fails"],
+        serde_json::json!({"typeRef": rejected})
+    );
+    assert!(operation_of(&ir, "load").get("fails").is_none());
+}
+
+#[trace("TC-1975", "FR-157-AC-5")]
+#[test]
+fn native_typespec_lowers_fails_of_a_native_scalar() {
+    let ir = lower_operations("  @fails(string) save(order: Order): void;").unwrap();
+    assert_eq!(
+        operation_of(&ir, "save")["fails"]["typeRef"],
+        "ix://filament/native/String"
+    );
+}
+
+#[trace("TC-1975", "FR-157-AC-6")]
+#[test]
+fn native_typespec_refuses_a_second_fails() {
+    let findings =
+        lower_operations("  @fails(SaveRejected) @fails(Order) save(order: Order): Order;")
+            .unwrap_err();
+    assert!(
+        findings
+            .iter()
+            .any(|(code, _)| code == "agent-ix.compiler.DUPLICATE_DECORATOR"),
+        "{findings:?}"
+    );
+}
+
+#[trace("TC-1975", "FR-157-AC-7")]
+#[test]
+fn native_typespec_refuses_a_fails_literal() {
+    let findings =
+        lower_operations("  @fails(\"SaveRejected\") save(order: Order): Order;").unwrap_err();
+    assert!(
+        findings
+            .iter()
+            .any(|(code, _)| code == "agent-ix.compiler.INVALID_DECORATOR_ARGUMENT"),
+        "{findings:?}"
+    );
+}
+
+#[trace("TC-1975", "FR-157-AC-8")]
+#[test]
+fn native_typespec_refuses_a_fails_interface() {
+    let findings = lower_operations("  @fails(OrderOps) save(order: Order): Order;").unwrap_err();
+    assert!(
+        findings
+            .iter()
+            .any(|(code, _)| code == "agent-ix.compiler.UNSUPPORTED_DECLARATION"),
+        "{findings:?}"
+    );
+}
+
+#[trace("TC-1975", "FR-157-AC-8")]
+#[test]
+fn native_typespec_refuses_a_fails_namespace() {
+    let findings =
+        lower_operations("  @fails(AgentIx.Semantic) save(order: Order): Order;").unwrap_err();
+    assert!(
+        findings
+            .iter()
+            .any(|(code, _)| code == "agent-ix.compiler.UNSUPPORTED_DECLARATION"),
+        "{findings:?}"
+    );
+}

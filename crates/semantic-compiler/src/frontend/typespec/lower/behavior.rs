@@ -1,6 +1,6 @@
 use super::{
-    inhabits_package, integer_width, member_shape, sort_identities, Applications, Lowerer, Node,
-    Span, INVALID_ARGUMENT, UNSUPPORTED,
+    inhabits_package, integer_width, member_shape, sort_identities, Applications, CheckedValue,
+    Decorator, Lowerer, Node, Span, INVALID_ARGUMENT, UNSUPPORTED,
 };
 use agent_ix_extraction_frontend::slug;
 use agent_ix_semantic_ir::diag::is_semantic_identity;
@@ -269,7 +269,7 @@ impl<'a> Lowerer<'a> {
                 return None;
             }
         };
-        let uses = self.decorators(operation, &["@pre", "@post", "@doc"]);
+        let uses = self.decorators(operation, &["@pre", "@post", "@doc", "@fails"]);
         let pre = self.operation_conditions(&uses, "@pre", clause_ids, span);
         let post = self.operation_conditions(&uses, "@post", clause_ids, span);
         let mut params: Vec<_> = operation
@@ -299,7 +299,56 @@ impl<'a> Lowerer<'a> {
             );
             return None;
         }
+        if let Some(application) = uses
+            .get("@fails")
+            .and_then(|applications| applications.first())
+        {
+            let failure = self.failure_type(owner, application)?;
+            occurrence["fails"] = json!({"typeRef": failure});
+        }
         Some(occurrence)
+    }
+
+    /// The identity of the type an `@fails` application names. The checker hands
+    /// a declaration over as a type argument; an interface or a namespace has no
+    /// instances, so no value of it can be the failure.
+    #[implements("FR-157-AC-5")]
+    #[implements("FR-157-AC-7")]
+    #[implements("FR-157-AC-8")]
+    fn failure_type(&mut self, owner: &Node, application: &Decorator) -> Option<String> {
+        let Some(CheckedValue::Type { type_ref }) = application
+            .arguments
+            .first()
+            .map(|argument| &argument.value)
+        else {
+            self.refuse(
+                application.span.as_ref(),
+                INVALID_ARGUMENT,
+                "@fails requires a type argument",
+            );
+            return None;
+        };
+        let target = self.packet.nodes.get(*type_ref)?;
+        if matches!(
+            target.kind.as_str(),
+            "String" | "Number" | "Boolean" | "Tuple" | "StringTemplate"
+        ) {
+            self.refuse(
+                application.span.as_ref(),
+                INVALID_ARGUMENT,
+                "@fails requires a type, not a literal",
+            );
+            return None;
+        }
+        if matches!(target.kind.as_str(), "Interface" | "Namespace") {
+            self.refuse(
+                application.span.as_ref(),
+                UNSUPPORTED,
+                "@fails names a type with instances, and an interface or a namespace has none",
+            );
+            return None;
+        }
+        self.reference(target, application.span.as_ref().or(owner.span.as_ref()))
     }
 
     fn operation_conditions<'b>(

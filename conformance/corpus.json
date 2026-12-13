@@ -664,6 +664,24 @@
 			"class": "negative"
 		},
 		{
+			"id": "OP-006",
+			"path": "conformance/cases/operation/OP-006.json",
+			"family": "operation",
+			"class": "positive"
+		},
+		{
+			"id": "OP-007",
+			"path": "conformance/cases/operation/OP-007.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
+			"id": "OP-008",
+			"path": "conformance/cases/operation/OP-008.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
 			"id": "PKG-001",
 			"path": "conformance/cases/package/PKG-001.json",
 			"family": "package",

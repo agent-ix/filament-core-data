@@ -209,7 +209,7 @@ fn qualified_python(request: &Json) -> Result<BTreeMap<String, String>, String> 
         Ok(stdout)
     })?;
     let mut reply = serde_json::from_slice::<Reply>(&output).map_err(|error| error.to_string())?;
-    python::bind_structure(request, &mut reply.files)?;
+    agent_ix_semantic_compiler::targets::bind_structure(request, &mut reply.files)?;
     Ok(reply.files)
 }
 

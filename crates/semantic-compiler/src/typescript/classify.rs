@@ -279,8 +279,9 @@ impl Context<'_> {
         rank.max(extensions(before, after))
     }
 
+    #[implements("FR-157-AC-18")]
     fn operation(&self, before: &Json, after: &Json) -> Classification {
-        if changed(before, after, &["name", "returns", "pre", "post"]) {
+        if changed(before, after, &["name", "returns", "fails", "pre", "post"]) {
             return Classification::Breaking;
         }
         self.fields(before, after, "params")

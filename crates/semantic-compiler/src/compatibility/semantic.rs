@@ -987,7 +987,7 @@ const RELATIONSHIP: Rule = Rule {
     non_semantic: &["origin"],
 };
 const OPERATION: Rule = Rule {
-    breaking: &["name", "params", "returns", "pre", "post", "frame"],
+    breaking: &["name", "params", "returns", "fails", "pre", "post", "frame"],
     handled: &[],
     non_semantic: &["origin"],
 };

@@ -758,6 +758,17 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 				out,
 			);
 		}
+		if (isObject(operation.fails)) {
+			if (resolve(types, operation.fails.typeRef).status !== "resolved") {
+				out.push(
+					diagnostic(
+						"UNRESOLVED_TYPE_REF",
+						`${at}/operations/${o}/fails/typeRef`,
+						`fails.typeRef does not resolve: ${String(operation.fails.typeRef)}`,
+					),
+				);
+			}
+		}
 		for (const side of ["pre", "post"]) {
 			const refs = Array.isArray(operation[side]) ? operation[side] : [];
 			for (const [r, ref] of refs.entries()) {
@@ -1629,6 +1640,17 @@ export function classify(beforeBundle, afterBundle) {
 					"breaking",
 					`${at}/operations/${o}/params`,
 					`operation ${operation.identity} changed its parameter list`,
+				);
+			}
+			if (
+				priorOperation &&
+				canonical(priorOperation.fails ?? null) !==
+					canonical(operation.fails ?? null)
+			) {
+				record(
+					"breaking",
+					`${at}/operations/${o}/fails`,
+					`operation ${operation.identity} changed its declared failure type`,
 				);
 			}
 			priorOperations.delete(operation.identity);

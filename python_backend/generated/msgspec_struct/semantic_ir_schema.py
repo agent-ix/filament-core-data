@@ -339,6 +339,10 @@ class Occurrence(Struct):
     value: Any
 
 
+class Fails(Struct):
+    typeRef: common_schema.SemanticIdentity
+
+
 class Returns(Struct):
     multiplicity: Multiplicity
     nullable: bool
@@ -684,6 +688,7 @@ class Operation(Struct):
     params: list[Field]
     post: list[ContractItem]
     pre: list[ContractItem]
+    fails: Fails | UnsetType = UNSET
     frame: Frame | UnsetType = UNSET
     redefines: common_schema.SemanticIdentity | UnsetType = UNSET
     returns: Returns | UnsetType = UNSET

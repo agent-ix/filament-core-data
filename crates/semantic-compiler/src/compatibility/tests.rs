@@ -529,6 +529,7 @@ fn expected_for(kind: &str, member: &str) -> Expect {
             ("name", Breaking),
             ("params", Breaking),
             ("returns", Breaking),
+            ("fails", Breaking),
             ("pre", Breaking),
             ("post", Breaking),
             ("frame", Breaking),
@@ -941,6 +942,43 @@ fn non_numeric_constraint_changes() {
             aggregate(&held, &subject(vec![recoded]), &Value::Null),
             Disposition::Patch,
             "{keyword}: diagnostic code"
+        );
+    }
+}
+
+#[trace("TC-1982", "FR-157-AC-17")]
+#[test]
+fn adding_removing_or_changing_fails_is_breaking() {
+    const OPERATION: &str = "ix://agent-ix/assurance/type/Artifact/update";
+    let document = |fails: Option<&str>| {
+        let mut operation = json!({"identity": OPERATION});
+        if let Some(type_ref) = fails {
+            operation["fails"] = json!({"typeRef": type_ref});
+        }
+        let mut document = pair_document();
+        document["types"] = json!([{
+            "identity": "ix://agent-ix/assurance/type/Artifact", "displayName": "Artifact",
+            "kind": "record", "operations": [operation]
+        }]);
+        document
+    };
+    let none = document(None);
+    let first = document(Some("ix://agent-ix/assurance/type/Rejected"));
+    let second = document(Some("ix://agent-ix/assurance/type/Refused"));
+    assert!(diff(&first, &first, &Value::Null)
+        .expect("unchanged report")
+        .changes
+        .iter()
+        .all(|change| change.identity != OPERATION));
+    for (before, after) in [(&none, &first), (&first, &none), (&first, &second)] {
+        let report = diff(before, after, &Value::Null).expect("fails report");
+        assert_eq!(
+            report
+                .changes
+                .iter()
+                .map(|change| (change.identity.as_str(), change.disposition))
+                .collect::<Vec<_>>(),
+            [(OPERATION, Disposition::Breaking)]
         );
     }
 }

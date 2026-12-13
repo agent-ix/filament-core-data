@@ -5,7 +5,7 @@ use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::rules::{Document, Resolved};
 use ix_trace_rs::implements;
 
-use super::model::{text, Form, Model, ModelError};
+use super::model::{text, Form, Model, ModelError, OPERATION_RESULT};
 use super::package::PackageError;
 use super::validators::{format_check, order};
 use crate::{array, NULL};
@@ -158,7 +158,14 @@ pub(super) fn model(bundle: &Json, error: ModelError<'_>) -> Vec<Located> {
         ModelError::Names(collisions) => collisions
             .into_iter()
             .map(|collision| {
-                let owner = collision.owners[0];
+                // The generated type has no document node to point at, so the
+                // diagnostic names the document type that clashes with it.
+                let owner = collision
+                    .owners
+                    .iter()
+                    .copied()
+                    .find(|owner| *owner != OPERATION_RESULT.0)
+                    .unwrap_or(collision.owners[0]);
                 let detail = format!(
                     "{} is minted by {}",
                     collision.identifier,

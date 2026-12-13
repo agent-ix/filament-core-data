@@ -1,0 +1,40 @@
+{
+	"id": "OP-006",
+	"title": "An operation whose failure type is a declared enumeration is accepted",
+	"family": "operation",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/fails",
+			"value": {
+				"typeRef": "ix://agent-ix/conformance/Status"
+			}
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "An operation's optional `fails` names the one type it fails with, resolved as `returns.typeRef` is"
+		}
+	],
+	"provenance": {
+		"authoredFor": "agent-ix/filament-core-data#20",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

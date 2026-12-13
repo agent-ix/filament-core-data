@@ -601,6 +601,16 @@
 			"rule": "A map type whose bound has a lower above its upper, or a lower above 0 and no upper.",
 			"citation": "INVALID_MAP_BOUND",
 			"exercisedBy": "test:map_keys_bound"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_FAILURE_TYPE",
+			"severity": "error",
+			"provenance": "minted",
+			"decidedBy": "cross-field",
+			"sources": ["docs/semantic-data-system/contracts-v1.md"],
+			"rule": "An operation whose fails names a type of construct shape interface or namespace.",
+			"citation": "INVALID_FAILURE_TYPE",
+			"exercisedBy": "test:TC-1974"
 		}
 	]
 }

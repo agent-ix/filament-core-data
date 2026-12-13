@@ -12,6 +12,7 @@ pub(super) enum Literal {
     Some(Box<Literal>),
     Struct(String, Vec<(&'static str, Literal)>),
     Slice(Vec<Literal>),
+    Tuple(Vec<Literal>),
 }
 
 impl Literal {
@@ -37,6 +38,14 @@ impl Literal {
                     .join(", ");
                 format!("&[{body}]")
             }
+            Self::Tuple(values) => {
+                let body = values
+                    .iter()
+                    .map(Self::inline)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!("({body})")
+            }
         }
     }
 
@@ -50,6 +59,9 @@ impl Literal {
                     && fields.iter().all(|(_, value)| value.fits_nested())
             }
             Self::Slice(values) => values.iter().all(Self::fits_nested),
+            Self::Tuple(values) => {
+                width(&self.inline()) <= MAX_WIDTH && values.iter().all(Self::fits_nested)
+            }
         }
     }
 
@@ -123,6 +135,23 @@ impl Literal {
                     rendered.extend(inner);
                 }
                 rendered.push(format!("{pad}]"));
+                rendered
+            }
+            Self::Tuple(values) => {
+                let inline = self.inline();
+                if column + width(&inline) + trail <= MAX_WIDTH && self.fits_nested() {
+                    return vec![inline];
+                }
+                let mut rendered = vec!["(".to_owned()];
+                for value in values {
+                    let mut inner = value.lines(depth + 1, pad.len() + INDENT.len(), 1);
+                    inner[0].insert_str(0, &format!("{pad}{INDENT}"));
+                    if let Some(last) = inner.last_mut() {
+                        last.push(',');
+                    }
+                    rendered.extend(inner);
+                }
+                rendered.push(format!("{pad})"));
                 rendered
             }
         }

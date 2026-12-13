@@ -188,7 +188,7 @@ fn field_links(types: &Types<'_>, node: &Json, key: &str) -> Vec<Literal> {
         .collect()
 }
 
-#[implements("FR-054-AC-17", "FR-142-AC-20")]
+#[implements("FR-054-AC-17", "FR-142-AC-20", "FR-157-AC-21")]
 pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
     let node = entry.node;
     let name = format!("\x60{}\x60", entry.name);
@@ -323,6 +323,24 @@ pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
             "OPERATION_CONTRACTS",
             "&[crate::identity::OperationContractMeta]",
             Literal::Slice(contracts),
+        );
+    }
+    let failures: Vec<_> = list(node, "operations")
+        .iter()
+        .filter_map(|operation| {
+            let failure = get(get(operation, "fails"), "typeRef").as_str()?;
+            Some(Literal::Tuple(vec![
+                named(operation, "name"),
+                atom(failure),
+            ]))
+        })
+        .collect();
+    if entry.rendering != "interface" && !failures.is_empty() {
+        item(
+            format!("The failure type identity of each operation of {name} that declares one."),
+            "OPERATION_FAILURES",
+            "&[(&str, &str)]",
+            Literal::Slice(failures),
         );
     }
     if entry.rendering == "record" && crate::targets::structural_members(node).next().is_some() {
@@ -461,7 +479,7 @@ fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> Project
         })
 }
 
-#[implements("FR-054-AC-20", "FR-142-AC-20")]
+#[implements("FR-054-AC-20", "FR-142-AC-20", "FR-157-AC-9")]
 pub(super) fn interface(
     context: &Context<'_>,
     entry: &Entry<'_>,
@@ -525,10 +543,24 @@ pub(super) fn interface(
             ));
         }
         let returns = get(operation, "returns");
-        let tail = if returns.as_object().is_some() {
-            format!(" -> {};", method_type(context, entry, returns)?)
-        } else {
-            ";".to_owned()
+        let fails = get(operation, "fails");
+        let tail = match (returns.as_object().is_some(), fails.as_object().is_some()) {
+            (true, false) => format!(" -> {};", method_type(context, entry, returns)?),
+            (false, false) => ";".to_owned(),
+            (has_returns, true) => {
+                let value = if has_returns {
+                    method_type(context, entry, returns)?
+                } else {
+                    "()".to_owned()
+                };
+                let failure = context.reference(
+                    text(fails, "typeRef"),
+                    &format!("{identity}#fails"),
+                    "operation fails",
+                    entry,
+                )?;
+                format!(" -> Result<{value}, {failure}>;")
+            }
         };
         let mut rendered = String::new();
         doc_comments(
