@@ -28,9 +28,7 @@ fn text<'a>(node: &'a Json, key: &str) -> &'a str {
 }
 
 fn list<'a>(node: &'a Json, key: &str) -> &'a [Json] {
-    node.get(key)
-        .and_then(Json::as_array)
-        .unwrap_or_default()
+    node.get(key).and_then(Json::as_array).unwrap_or_default()
 }
 
 fn native(identity: &str) -> Option<&'static str> {
