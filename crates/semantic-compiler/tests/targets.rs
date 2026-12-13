@@ -131,7 +131,7 @@ fn bounded_rational_reserves_bound_semantics_for_filament() {
     let answer = admission(&ir);
     assert_eq!(answer["resultState"], "invalid");
     assert_eq!(
-        answer["diagnostics"][0]["code"],
+        answer["diagnostics"][0]["diagnostic"]["code"],
         "agent-ix.semantic-ir.DUPLICATE_IDENTITY"
     );
     ir["types"][0]["constraints"] = serde_json::json!([]);
