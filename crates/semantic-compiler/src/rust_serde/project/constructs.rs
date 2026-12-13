@@ -488,8 +488,19 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
     )?);
     let guarded = !machine.guards.is_empty();
     let guard = format!("{record}Guard");
+    let wires: Vec<String> = machine
+        .guards
+        .iter()
+        .map(|key| {
+            if key.shared_clause_id {
+                format!("{}.{}", text(key.declaring, "displayName"), key.clause_id)
+            } else {
+                key.clause_id.to_owned()
+            }
+        })
+        .collect();
     let mut guard_variants = Vec::new();
-    for key in &machine.guards {
+    for (key, wire) in machine.guards.iter().zip(&wires) {
         let source = if key.shared_clause_id {
             format!("{} {}", text(key.declaring, "displayName"), key.clause_id)
         } else {
@@ -497,7 +508,7 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
         };
         let variant = derive(&source, text(key.declaring, "identity"), NameCase::Pascal)
             .map_err(|error| variant_error(entry, key.declaring, error))?;
-        guard_variants.push((variant, key.clause_id, None));
+        guard_variants.push((variant, wire.as_str(), None));
     }
     if guarded {
         let docs = format!("/// The guards of the transitions of \x60{record}\x60, keyed by declaring type and clause.");
@@ -570,10 +581,20 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             "({name}::{}, {trigger}::{trigger_variant})",
             state_variant(state)
         );
+        let single = match targets.as_slice() {
+            [(to, Some(held))]
+                if crate::rust_serde::literals::width(&format!("{to}, {held}")) > 60 =>
+            {
+                Some((to, held))
+            }
+            _ => None,
+        };
         let inline = format!("            {pattern} => &[{}],", rendered.join(", "));
-        if crate::rust_serde::literals::width(&inline) <= 100 {
+        if crate::rust_serde::literals::width(&inline) <= 100
+            && crate::rust_serde::literals::width(&rendered.join(", ")) <= 60
+        {
             methods.push(inline);
-        } else if let [(to, Some(held))] = targets.as_slice() {
+        } else if let Some((to, held)) = single {
             methods.push(format!("            {pattern} => &[("));
             methods.push(format!("                {to},"));
             methods.push(format!("                {held},"));
@@ -583,7 +604,9 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             for ((to, held), one) in targets.iter().zip(&rendered) {
                 let line = format!("                {one},");
                 match held {
-                    Some(held) if crate::rust_serde::literals::width(&line) > 100 => {
+                    Some(held)
+                        if crate::rust_serde::literals::width(&format!("{to}, {held}")) > 60 =>
+                    {
                         methods.extend([
                             "                (".to_owned(),
                             format!("                    {to},"),

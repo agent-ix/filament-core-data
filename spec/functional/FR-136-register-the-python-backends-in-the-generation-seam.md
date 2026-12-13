@@ -136,7 +136,7 @@ Carried, not enforced: clauses
 [#162](https://github.com/agent-ix/filament-core-data/issues/162), frames
 [#163](https://github.com/agent-ix/filament-core-data/issues/163) and populations
 [#164](https://github.com/agent-ix/filament-core-data/issues/164) are carried in
-`constructs.py` as data. A `model_validator` of the model class enforces `subsets` where the two fields have one element type ([FR-156](./FR-156-enforce-structural-construct-members-in-generated-code.md)), and `constructs.py` carries the callable `check_<name>_transition`, `<name>_transitions_from` and `check_<name>_<operation>_frame` of a state machine or record; a transition, a guard and a frame are checked only when a consumer calls them. The backend emits one
+`constructs.py` as data. A `model_validator` of the model class enforces `subsets` where the two fields have one element type ([FR-156](./FR-156-enforce-structural-construct-members-in-generated-code.md)), and `constructs.py` carries the callable `check_<name>_transition`, `<name>_transitions_from` and `check_<name>_<operation>_frame` (the snake-case spelling of the display name and operation name) of a state machine or record; a transition, a guard and a frame are checked only when a consumer calls them. The backend emits one
 non-blocking `CONSTRUCT_MEMBER_UNENFORCED` per member kind the document declares and admission does not enforce.
 
 The runner refuses, and the producer exits non-zero, when a generated module is
