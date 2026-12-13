@@ -493,9 +493,9 @@ fn tc_1759_an_inline_clause_outside_filament_is_carried_with_one_advisory_in_rus
     }
 }
 
-#[trace("FR-028-AC-6")]
+#[trace("TC-1934", "FR-028-AC-6")]
 #[test]
-fn clause_language_hard_break_refuses_old_and_unapproved_bare_languages() {
+fn tc_1934_clause_language_hard_break_refuses_old_and_unapproved_bare_languages() {
     let clean = positive();
     let machine = position(&clean, &type_ref("SM-001"));
     for language in ["quire", "fsl", "Filament", "QUIRE", "", "tla"] {
@@ -2325,9 +2325,9 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
     );
 }
 
-#[trace("FR-143-AC-6")]
+#[trace("TC-1785", "FR-143-AC-6")]
 #[test]
-fn newer_engine_model_members_without_a_lowering_rule_refuse_the_artifact() {
+fn tc_1785_newer_engine_model_members_without_a_lowering_rule_refuse_the_artifact() {
     let span = json!({
         "sourceIdentity": "ix://agent-ix/orders/spec",
         "path": "spec/functional/SM_001-order-lifecycle.md",
@@ -2378,9 +2378,9 @@ fn newer_engine_model_members_without_a_lowering_rule_refuse_the_artifact() {
     }
 }
 
-#[trace("FR-143-AC-5")]
+#[trace("TC-1755", "FR-143-AC-5")]
 #[test]
-fn vocabulary_descriptions_preserve_empty_and_nonempty_engine_cells() {
+fn tc_1755_vocabulary_descriptions_preserve_empty_and_nonempty_engine_cells() {
     for description in [Some("An authored description"), None] {
         let lowered = lower_mutated(|extractions| {
             let terms = extractions

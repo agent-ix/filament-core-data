@@ -170,9 +170,9 @@ fn tc_1227_legacy_parameter_reports_one_loss_at_its_row_in_the_public_lift() {
     assert_eq!(parameter["origin"]["source"]["startLine"], row_line);
 }
 
-#[trace("FR-093-AC-8")]
+#[trace("TC-1227", "FR-093-AC-8")]
 #[test]
-fn presence_authoring_still_uses_the_engine_cell_and_mapping_checks() {
+fn tc_1227_presence_authoring_uses_the_engine_cell_and_mapping_checks() {
     let root = tempfile::tempdir().expect("scratch");
     let malformed = authored_bundle(root.path(), "sometimes");
     let invalid = lift(&common::request_at(&malformed, root.path()));

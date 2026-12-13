@@ -269,8 +269,9 @@ fn tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rej
 }
 
 /// Provenance: PLAT-1131
+#[trace("TC-1932", "FR-099-AC-7")]
 #[test]
-fn cli_feature_is_opt_in_for_library_consumers() {
+fn tc_1932_cli_feature_is_opt_in_for_library_consumers() {
     let temp = tempfile::tempdir().expect("graph fixture");
     let root = workspace_dir();
     let default_graph = consumer_graph(

@@ -46,7 +46,7 @@ fn load_ok(bundle: &str) -> Bundle {
 
 #[trace("TC-1200", "FR-091-AC-1", "FSpec-TC-901", "FSpec-FR-355-AC-9")]
 #[test]
-fn inventory_bundle_uses_only_supplied_artifact_bytes() {
+fn tc_1200_inventory_bundle_uses_only_supplied_artifact_bytes() {
     let source = fixture("snapshot-table");
     let paths = [
         "spec/functional/FR-005-snapshot-group-entity.md",
