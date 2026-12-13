@@ -3,14 +3,12 @@
 use std::io::Write;
 use std::path::Path;
 
-use agent_ix_semantic_compiler::{
-    compatibility, package_files::PackageFiles, read_ir, ImportedExports, MAX_IR_BYTES,
-};
+use agent_ix_semantic_compiler::{compatibility, package_files::PackageFiles, MAX_IR_BYTES};
 use agent_ix_semantic_ir::json::{parse, to_document_string, write_string, Json};
-use agent_ix_semantic_ir::normalize;
+use agent_ix_semantic_ir::rules::RuleLimits;
+use agent_ix_semantic_ir::{decide_with, ResultState};
+use ix_trace_rs::implements;
 use serde_json::{json, Value};
-
-static NULL: Json = Json::Null;
 
 fn input_file(files: &PackageFiles, path: &str) -> Result<Json, String> {
     let text = files
@@ -19,8 +17,21 @@ fn input_file(files: &PackageFiles, path: &str) -> Result<Json, String> {
     parse(&text).map_err(|error| error.to_string())
 }
 
+/// Answers the materialized corpus under the alias-depth bound its index declares.
+#[implements("FR-140-AC-9")]
 pub(crate) fn run(directory: &Path, output: &mut impl Write) -> Result<u8, (u8, String)> {
-    run_with(directory, output, answer)
+    let files =
+        PackageFiles::new(directory, MAX_IR_BYTES).map_err(|error| (1, format!("{error:?}")))?;
+    let index = input_file(&files, "index.json").map_err(|error| (1, error))?;
+    let limits = RuleLimits {
+        alias_depth: index
+            .get("depthLimit")
+            .and_then(Json::as_i64)
+            .and_then(|limit| usize::try_from(limit).ok()),
+    };
+    run_with(directory, output, |id, case, out| {
+        answer(id, case, limits, out)
+    })
 }
 
 pub(crate) fn run_typescript(
@@ -37,7 +48,7 @@ pub(crate) fn run_typescript(
 fn run_with(
     directory: &Path,
     output: &mut impl Write,
-    answer: fn(&str, &Json, &mut String) -> Result<(), String>,
+    answer: impl Fn(&str, &Json, &mut String) -> Result<(), String>,
 ) -> Result<u8, (u8, String)> {
     let files =
         PackageFiles::new(directory, MAX_IR_BYTES).map_err(|error| (1, format!("{error:?}")))?;
@@ -75,52 +86,43 @@ fn run_with(
     Ok(0)
 }
 
-fn answer(id: &str, case: &Json, out: &mut String) -> Result<(), String> {
+/// Admits the case's whole input bundle through the strict bundle reader and
+/// classifies it against `before` with the compiler's own FR-051 diff.
+#[implements("FR-140-AC-8")]
+fn answer(id: &str, case: &Json, limits: RuleLimits, out: &mut String) -> Result<(), String> {
     let input = case
         .get("input")
         .ok_or("materialized input bundle is missing")?;
-    let document = input.get("ir").unwrap_or(&NULL);
-    let admitted = read_ir(
-        to_document_string(document).as_bytes(),
-        ImportedExports::Unknown,
-    )
-    .map_err(|error| error.to_string())?;
-    let blocked = admitted
-        .diagnostics()
-        .iter()
-        .any(|finding| finding.blocking);
+    let verdict = decide_with(input, limits);
     out.push_str("{\"adapter\":\"compiler-frontend\",\"adapterVersion\":\"1.0.0\",\"caseId\":");
     write_string(out, id);
     out.push_str(",\"support\":\"supported\",\"resultState\":");
-    write_string(out, if blocked { "invalid" } else { "success" });
+    write_string(out, verdict.result_state.as_str());
     out.push_str(",\"diagnostics\":[");
-    for (index, finding) in admitted.diagnostics().iter().enumerate() {
+    for (index, finding) in verdict.diagnostics.iter().enumerate() {
         if index > 0 {
             out.push(',');
         }
         finding.write_json(out);
     }
     out.push_str("],\"normalized\":");
-    // FR-059 expects comparison bytes even when the compiler refused the document.
-    write_string(out, &normalize::normalized(input));
-    if let Some(before) = case.get("before").and_then(|before| before.get("ir")) {
+    // FR-059 expects comparison bytes even when the bundle was refused.
+    write_string(out, &verdict.normalized);
+    if let Some(before) = case.get("before") {
         out.push_str(",\"classification\":");
-        let before = read_ir(
-            to_document_string(before).as_bytes(),
-            ImportedExports::Unknown,
-        )
-        .map_err(|error| error.to_string())?;
-        if blocked || before.diagnostics().iter().any(|finding| finding.blocking) {
+        let before_verdict = decide_with(before, limits);
+        if verdict.result_state == ResultState::Invalid
+            || before_verdict.result_state == ResultState::Invalid
+        {
             write_string(out, "invalid");
         } else {
             let policy = input.get("consumerPolicy").map(serde_value).transpose()?;
             let evidence = json!({"consumerPolicies":policy.into_iter().collect::<Vec<_>>()});
-            let report = compatibility::diff(
-                &serde_value(before.document())?,
-                &serde_value(document)?,
-                &evidence,
-            )
-            .map_err(|error| error.to_string())?;
+            let before_ir = before.get("ir").ok_or("the before bundle carries no ir")?;
+            let after_ir = input.get("ir").ok_or("the input bundle carries no ir")?;
+            let report =
+                compatibility::diff(&serde_value(before_ir)?, &serde_value(after_ir)?, &evidence)
+                    .map_err(|error| error.to_string())?;
             let classification = serde_json::to_value(report.aggregate_disposition)
                 .map_err(|error| error.to_string())?;
             write_string(

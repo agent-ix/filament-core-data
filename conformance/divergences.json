@@ -74,30 +74,6 @@
 			"reviewBy": "2026-12-31"
 		},
 		{
-			"id": "DIV-019",
-			"case": "EXT-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The reader has no rule for a required extension it does not know. No code in `src/compiler/diagnostics.mjs` names one under either namespace. The corpus expects `agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION` and `readContractIr` raises nothing.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-020",
-			"case": "EXT-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. Nothing refuses the document.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-021",
 			"case": "EXT-004",
 			"adapter": "compiler-frontend",
@@ -110,102 +86,6 @@
 			"reviewBy": "2026-12-31"
 		},
 		{
-			"id": "DIV-024",
-			"case": "PKG-002",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_IMPORT",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus decides an import the lock does not resolve from the bundle's `manifest`, `lock` and `mappings` members. `readContractIr` takes the IR document alone and never sees them, so no reading of this case can raise the code. The compiler's counterpart is `agent-ix.compiler.IMPORT_NOT_FOUND`, and where it exists it is reachable only through `resolvePackageGraph` (`src/compiler/packages/resolve.mjs:313`), which reads a package tree from a filesystem host rather than an in-memory bundle. The compiler exposes no bundle-level entry point the corpus can call, which is the defect; the adapter does not materialise a package tree per case, because that would measure a filesystem loader rather than the frontend. A second, independent disagreement rides along: where the compiler does carry the rule it names it under `agent-ix.compiler.*`, not `agent-ix.semantic-ir.*`, and the contract's \"Code namespaces are frontend-owned\" clause is silent on which namespace owns package resolution.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-025",
-			"case": "PKG-002",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The package-level inputs the case turns on never reach the reader.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-026",
-			"case": "PKG-005",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.PACKAGE_CYCLE",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus decides a cycle in the package graph from the bundle's `manifest`, `lock` and `mappings` members. `readContractIr` takes the IR document alone and never sees them, so no reading of this case can raise the code. The compiler's counterpart is `agent-ix.compiler.PACKAGE_CYCLE`, and where it exists it is reachable only through `resolvePackageGraph` (`src/compiler/packages/resolve.mjs:313`), which reads a package tree from a filesystem host rather than an in-memory bundle. The compiler exposes no bundle-level entry point the corpus can call, which is the defect; the adapter does not materialise a package tree per case, because that would measure a filesystem loader rather than the frontend. A second, independent disagreement rides along: where the compiler does carry the rule it names it under `agent-ix.compiler.*`, not `agent-ix.semantic-ir.*`, and the contract's \"Code namespaces are frontend-owned\" clause is silent on which namespace owns package resolution.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-027",
-			"case": "PKG-005",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The package-level inputs the case turns on never reach the reader.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-030",
-			"case": "PKG-007",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNKNOWN_MAPPING_TARGET",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus decides a mapping naming a target the document does not carry from the bundle's `manifest`, `lock` and `mappings` members. `readContractIr` takes the IR document alone and never sees them, so no reading of this case can raise the code. The compiler's counterpart is no code under either namespace, and where it exists it is reachable only through `resolvePackageGraph` (`src/compiler/packages/resolve.mjs:313`), which reads a package tree from a filesystem host rather than an in-memory bundle. The compiler exposes no bundle-level entry point the corpus can call, which is the defect; the adapter does not materialise a package tree per case, because that would measure a filesystem loader rather than the frontend. A second, independent disagreement rides along: where the compiler does carry the rule it names it under `agent-ix.compiler.*`, not `agent-ix.semantic-ir.*`, and the contract's \"Code namespaces are frontend-owned\" clause is silent on which namespace owns package resolution.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-031",
-			"case": "PKG-007",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The package-level inputs the case turns on never reach the reader.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-032",
-			"case": "PKG-008",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNDECLARED_LOSS",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The corpus decides loss a mapping does not declare from the bundle's `manifest`, `lock` and `mappings` members. `readContractIr` takes the IR document alone and never sees them, so no reading of this case can raise the code. The compiler's counterpart is `agent-ix.compiler.UNDECLARED_LOSS`, and where it exists it is reachable only through `resolvePackageGraph` (`src/compiler/packages/resolve.mjs:313`), which reads a package tree from a filesystem host rather than an in-memory bundle. The compiler exposes no bundle-level entry point the corpus can call, which is the defect; the adapter does not materialise a package tree per case, because that would measure a filesystem loader rather than the frontend. A second, independent disagreement rides along: where the compiler does carry the rule it names it under `agent-ix.compiler.*`, not `agent-ix.semantic-ir.*`, and the contract's \"Code namespaces are frontend-owned\" clause is silent on which namespace owns package resolution.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-033",
-			"case": "PKG-008",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "medium",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. The package-level inputs the case turns on never reach the reader.",
-			"reviewBy": "2026-12-31"
-		},
-		{
 			"id": "DIV-042",
 			"case": "REC-004",
 			"adapter": "compiler-frontend",
@@ -215,30 +95,6 @@
 			"severity": "high",
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `conditional`; `diffSemanticContract` returns `additive` for the addition of the relationship `node-precedes-node`. The oracle classifies an added relationship `conditional` unconditionally (`conformance/oracle/oracle.mjs:1174`), because a consumer that does not read the new edge is not thereby shown to tolerate it; `diffNodes` in `src/compiler/compat/diff.mjs` routes the addition through `additionDisposition`, which with no consumer policy returns `additive`. Same relaxation as COMP-005, at a different call site.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-043",
-			"case": "REC-005",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The reader carries limits (`DEFAULT_LIMITS`) and the compiler carries `agent-ix.compiler.LIMIT_MAX_DEPTH`, but no reader rule measures the depth of a type graph, so nothing raises. The case expects three occurrences; the register key covers the code, so this one row carries all three. The corpus expects `agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED` and `readContractIr` raises nothing.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-044",
-			"case": "REC-005",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "the issue #19 compiler frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: with no blocking diagnostic raised, `hasBlocking` decides `success` where the corpus expects `invalid`. Nothing refuses the document.",
 			"reviewBy": "2026-12-31"
 		},
 		{
@@ -275,54 +131,6 @@
 			"severity": "high",
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `conditional`; `diffSemanticContract` returns `additive`. The contract states that \"Optional additions are additive only when every target and known consumer preserves, ignores, or surfaces them as declared\", and this case declares no consumer policy at all — so no known consumer preserves the addition and the promotion is conditional. `additionDisposition` (`src/compiler/compat/diff.mjs:104`) reads an absent policy list as permission and returns `additive`, which is a relaxation the contract does not license. The observed change is the addition of the union variant `status`.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-057",
-			"case": "REF-005",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-			"owner": "compiler-frontend owner under PLAT-2236",
-			"owningIssue": "PLAT-2236",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "contracts-v1.md and ADR-0009 resolve a `reference` target against a document type or a selected package graph export, as a relationship target does. This reader resolves a reference target against document types and native types only, so it refuses a target that only a package graph export provides.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-058",
-			"case": "REF-005",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "compiler-frontend owner under PLAT-2236",
-			"owningIssue": "PLAT-2236",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-063",
-			"case": "REL-010",
-			"adapter": "compiler-frontend",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
-			"owner": "compiler-frontend owner under PLAT-2236",
-			"owningIssue": "PLAT-2236",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The reader is given unknown exports in direct admission, so it suppresses a missing foreign relationship target instead of refusing it, even where the document names no import that could provide it. The oracle refuses a target no document type or package graph export provides.",
-			"reviewBy": "2026-12-31"
-		},
-		{
-			"id": "DIV-064",
-			"case": "REL-010",
-			"adapter": "compiler-frontend",
-			"code": "result-state",
-			"owner": "compiler-frontend owner under PLAT-2236",
-			"owningIssue": "PLAT-2236",
-			"severity": "high",
-			"verdict": "implementation-defect",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
 			"reviewBy": "2026-12-31"
 		}
 	]
