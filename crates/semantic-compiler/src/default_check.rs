@@ -443,6 +443,14 @@ pub(crate) fn refused(ir: &Json, subjects: &Subjects<'_>) -> Vec<Located> {
             let nullable = field.get("nullable").and_then(Json::as_bool) == Some(true);
             let value = &field.get("defaultValue").cloned().unwrap_or(Json::Null);
             let mut defect = None;
+            let unchecked = scalar == Some("string")
+                && entries.iter().any(|entry| {
+                    text(entry, "keyword") == "pattern"
+                        && !matches!(
+                            lower(entry, kind, scalar),
+                            Ok(Check::Pattern(_, Pattern::Program(_)))
+                        )
+                });
             if matches!(value, Json::Null) && nullable {
                 continue;
             }
@@ -481,6 +489,12 @@ pub(crate) fn refused(ir: &Json, subjects: &Subjects<'_>) -> Vec<Located> {
                         break;
                     }
                 }
+            }
+            if defect.is_none() && unchecked {
+                defect = Some(
+                    "meets a pattern the generator cannot evaluate, so it cannot be checked"
+                        .to_owned(),
+                );
             }
             if let Some(reason) = defect {
                 let pointer = format!("/ir/types/{position}/fields/{at}/defaultValue");

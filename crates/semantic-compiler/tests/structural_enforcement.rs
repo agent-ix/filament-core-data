@@ -2890,36 +2890,78 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
 fn a_default_that_breaks_its_member_is_refused_by_every_target() {
     let code = "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE";
     let table = [
-        ("ix://agent-ix/verdicts/Code", json!("abcd"), true),
-        ("ix://agent-ix/verdicts/Code", json!("abc"), false),
-        ("ix://agent-ix/verdicts/Small", json!("99"), true),
-        ("ix://agent-ix/verdicts/Small", json!("50"), false),
-        ("ix://filament/native/Timestamp", json!("garbage"), true),
-        ("ix://filament/native/UUID", json!("zzz"), true),
-        ("ix://filament/native/Duration", json!("1 hour"), true),
-        ("ix://filament/native/Boolean", json!("yes"), true),
-        ("ix://filament/native/String", json!(1), true),
-        ("ix://filament/native/Bytes", json!("A"), true),
+        ("ix://agent-ix/verdicts/Code", json!("abcd"), true, false),
+        ("ix://agent-ix/verdicts/Code", json!("abc"), false, false),
+        ("ix://agent-ix/verdicts/Small", json!("99"), true, false),
+        ("ix://agent-ix/verdicts/Small", json!("50"), false, false),
+        (
+            "ix://filament/native/Timestamp",
+            json!("garbage"),
+            true,
+            false,
+        ),
+        ("ix://filament/native/UUID", json!("zzz"), true, false),
+        (
+            "ix://filament/native/Duration",
+            json!("1 hour"),
+            true,
+            false,
+        ),
+        ("ix://filament/native/Boolean", json!("yes"), true, false),
+        ("ix://filament/native/String", json!(1), true, false),
+        ("ix://filament/native/Bytes", json!("A"), true, false),
         (
             "ix://filament/native/Integer",
             json!("9007199254740993"),
             true,
+            false,
         ),
         (
             "ix://filament/native/Integer",
             json!("-9007199254740993"),
             true,
+            false,
         ),
         (
             "ix://filament/native/Integer",
             json!("9007199254740991"),
             false,
+            false,
         ),
-        ("ix://agent-ix/verdicts/Status", json!("pending"), true),
-        ("ix://agent-ix/verdicts/Status", json!("closed"), false),
+        (
+            "ix://agent-ix/verdicts/Status",
+            json!("pending"),
+            true,
+            false,
+        ),
+        (
+            "ix://agent-ix/verdicts/Status",
+            json!("closed"),
+            false,
+            false,
+        ),
+        ("ix://agent-ix/verdicts/Code", json!("abc"), true, true),
     ];
-    for (type_ref, value, refused) in table {
-        let ir = with_default(verdict_fixture(), "probe", type_ref, value.clone());
+    for (type_ref, value, refused, proved) in table {
+        let mut ir = with_default(verdict_fixture(), "probe", type_ref, value.clone());
+        if proved {
+            // A pattern the generator holds only as a hand-written validator.
+            let origin = type_mut(&mut ir, "Code")["origin"].clone();
+            type_mut(&mut ir, "Code")["constraints"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({
+                    "identity": "ix://agent-ix/verdicts/constraint/Code/proved",
+                    "keyword": "pattern",
+                    "operands": {
+                        "regex": "^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$",
+                        "dialect": "ecma-262"
+                    },
+                    "appliesTo": "ix://agent-ix/verdicts/Code",
+                    "diagnosticCode": "agent-ix.verdicts.PROVED",
+                    "origin": origin
+                }));
+        }
         let position = ir["types"]
             .as_array()
             .unwrap()
