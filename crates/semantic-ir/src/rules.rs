@@ -3700,7 +3700,9 @@ mod tests {
         const BOUND: &str = "/ir/types/0/fields/0/constraints/0/operands/value";
         const VALUE: &str = "/ir/types/0/fields/0/constraints/0/operands/values/0";
         let refused = "agent-ix.semantic-ir.INVALID_OPERAND";
-        let table: &[(&str, &str, &str, &[(&str, &str)])] = &[
+        // (name, keyword, operands, expected (code, pointer))
+        type Row<'a> = (&'a str, &'a str, &'a str, &'a [(&'a str, &'a str)]);
+        let table: &[Row] = &[
             ("a bound", "min", r#""value":"1.5""#, &[]),
             (
                 "a bound with a bare point",
