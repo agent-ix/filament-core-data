@@ -247,10 +247,10 @@ pub struct RelationDecl {
 struct RelationDeclWire {
     verb: crate::Identifier,
     category: crate::EdgeCategory,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     composite: Option<crate::RelationDeclComposite>,
     target: crate::SemanticId,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     multiplicity: Option<crate::Multiplicity>,
 }
 

@@ -26,6 +26,8 @@ const ERROR_IMPORT: &str = "from pydantic_core import PydanticCustomError as _Se
 const CALLABLE_IMPORT: &str = "from collections.abc import Callable";
 const ENUM_IMPORT: &str = "from enum import StrEnum";
 const VALIDATOR: &str = "_semantic_subsets";
+const NULL_VALIDATOR: &str = "_semantic_nulls";
+const NULL_REFUSED: &str = "null_not_permitted";
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
     static NULL: Json = Json::Null;
@@ -156,7 +158,8 @@ pub(super) fn apply(
     let types = Types::new(ir);
     let nodes = list(ir, "types");
     let wants = nodes.iter().any(|node| {
-        !enforcement::subset_checks(&types, node).is_empty()
+        !not_nullable(&types, node).is_empty()
+            || !enforcement::subset_checks(&types, node).is_empty()
             || enforcement::machine(&types, node).is_some()
             || !enforcement::frames(&types, node).is_empty()
             || !enforcement::effective_states(&types, node).is_empty()
@@ -171,15 +174,20 @@ pub(super) fn apply(
     let mut constructs = String::new();
     let mut imports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut names = BTreeSet::new();
+    let mut helpers = false;
     for (index, node) in nodes.iter().enumerate() {
         let identity = text(node, "identity");
         let subsets = enforcement::subset_checks(&types, node);
         let machine = enforcement::machine(&types, node);
         let frames = enforcement::frames(&types, node);
-        if subsets.is_empty() && machine.is_none() && frames.is_empty() {
+        let optional = not_nullable(&types, node);
+        if subsets.is_empty() && machine.is_none() && frames.is_empty() && optional.is_empty() {
             continue;
         }
         let model = package.model(identity)?;
+        if !optional.is_empty() {
+            null_validator(&mut package, &model, &optional)?;
+        }
         if !subsets.is_empty() {
             subset_validator(&mut package, &model, &subsets)?;
             covered.insert(identity);
@@ -217,12 +225,25 @@ pub(super) fn apply(
                 ));
             }
             let attributes = attributes(&package, &model, &frame.checked)?;
+            if !frame.checked.is_empty() {
+                if !helpers {
+                    helpers = true;
+                    constructs.push_str(FRAME_HELPERS);
+                }
+                presence_validator(&mut package, &model)?;
+            }
+            let decimals: Vec<bool> = frame
+                .checked
+                .iter()
+                .map(|field| is_decimal(&types, text(field, "typeRef")))
+                .collect();
             constructs.push_str(&frame_check(
                 &function,
                 &model.class,
                 operation,
                 frame,
                 &attributes,
+                &decimals,
             ));
             let position = list(node, "operations")
                 .iter()
@@ -284,6 +305,10 @@ fn append_construct_checks(
         .collect();
     needed.insert(ENUM_IMPORT.to_owned());
     needed.insert(CALLABLE_IMPORT.to_owned());
+    if constructs.contains("_semantic_same(") {
+        needed.insert("from decimal import Decimal as _SemanticDecimal".to_owned());
+        needed.insert("from typing import Any as _SemanticAny".to_owned());
+    }
     add_imports(source, &needed)?;
     source.push_str(&refusal_class());
     source.push_str(constructs);
@@ -683,13 +708,23 @@ fn transitions(
 }
 
 /// The frame check of one operation over a model class.
-#[implements("FR-156-AC-17", "FR-156-AC-18")]
+#[implements(
+    "FR-156-AC-17",
+    "FR-156-AC-18",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35",
+    "FR-156-AC-36",
+    "FR-156-AC-38"
+)]
 fn frame_check(
     function: &str,
     class: &str,
     operation: &str,
     frame: &enforcement::Frame<'_>,
     attributes: &[String],
+    decimals: &[bool],
 ) -> String {
     let (before, after) = if frame.checked.is_empty() {
         ("_before", "_after")
@@ -699,12 +734,15 @@ fn frame_check(
     let mut output = format!(
         "\n\ndef {function}({before}: {class}, {after}: {class}) -> None:\n    \"\"\"Refuses a change to a field the frame of `{operation}` does not grant.\"\"\"\n"
     );
-    for (field, attribute) in frame.checked.iter().zip(attributes) {
+    for ((field, attribute), decimal) in frame.checked.iter().zip(attributes).zip(decimals) {
         let name = text(field, "name");
         let message =
             format!("the field {name} changed and the frame of {operation} does not grant it");
         output.push_str(&format!(
-            "    if before.{attribute} != after.{attribute}:\n        raise {REFUSAL}(\n            {},\n            {},\n        )\n",
+            "    if not _semantic_same(before, after, {}, {}, {}):\n        raise {REFUSAL}(\n            {},\n            {},\n        )\n",
+            string(attribute),
+            string(name),
+            if *decimal { "True" } else { "False" },
             string(FRAME_VIOLATION),
             string(&message)
         ));
@@ -715,6 +753,160 @@ fn frame_check(
     output
 }
 
+/// The effective fields of a record that are optional and not nullable, by
+/// the name they carry in a document.
+fn not_nullable<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a str> {
+    if enforcement::instance_shape(types, node).is_none() {
+        return Vec::new();
+    }
+    types
+        .fields(node)
+        .into_iter()
+        .filter(|field| {
+            text(field, "presence") == "optional" && get(field, "nullable").as_bool() != Some(true)
+        })
+        .map(|field| text(field, "name"))
+        .collect()
+}
+
+/// Inserts the model validator that refuses a written `null` for an optional
+/// field that is not nullable, which the producer types as `T | None`.
+#[implements("FR-066-AC-38")]
+fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with(&format!("    def {NULL_VALIDATOR}(")))
+    {
+        return Err(format!(
+            "the model {} already declares {NULL_VALIDATOR}",
+            model.class
+        ));
+    }
+    let listed: Vec<String> = names.iter().map(|name| string(name)).collect();
+    let body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        format!("    def {NULL_VALIDATOR}(cls, value):"),
+        "        if isinstance(value, dict):".to_owned(),
+        format!("            for name in ({},):", listed.join(", ")),
+        "                if name in value and value[name] is None:".to_owned(),
+        "                    raise _SemanticCustomError(".to_owned(),
+        format!("                        {},", string(NULL_REFUSED)),
+        "                        'an optional field that is not nullable is written null',"
+            .to_owned(),
+        "                    )".to_owned(),
+        "        return value".to_owned(),
+    ];
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
+
+/// The helpers every frame check calls: a member is absent, null or a value,
+/// and two values are the same when their elements are equal, a decimal by
+/// numeric value.
+const FRAME_HELPERS: &str = r#"
+
+def _semantic_state(model: _SemanticAny, attribute: str, wire: str) -> tuple[str, _SemanticAny]:
+    value = getattr(model, attribute)
+    if value is not None:
+        return 'value', value
+    written = getattr(model, '__pydantic_fields_set__', None)
+    if written is None:
+        recorded = model.__dict__.get('_semantic_present')
+        if recorded is None:
+            return 'unobserved', None
+        return ('null' if wire in recorded else 'absent'), None
+    return ('null' if attribute in written else 'absent'), None
+
+
+def _semantic_number(item: _SemanticAny) -> _SemanticDecimal:
+    return _SemanticDecimal(str(getattr(item, 'root', item)))
+
+
+def _semantic_same(
+    before: _SemanticAny, after: _SemanticAny, attribute: str, wire: str, decimal: bool
+) -> bool:
+    left = _semantic_state(before, attribute, wire)
+    right = _semantic_state(after, attribute, wire)
+    kinds = (left[0], right[0])
+    if 'unobserved' in kinds:
+        kinds = tuple('absent' if kind != 'value' else kind for kind in kinds)
+    if kinds[0] != kinds[1]:
+        return False
+    if kinds[0] != 'value' or not decimal:
+        return left[1] == right[1]
+    one = [left[1]] if not isinstance(left[1], list) else left[1]
+    other = [right[1]] if not isinstance(right[1], list) else right[1]
+    return len(one) == len(other) and all(
+        _semantic_number(x) == _semantic_number(y) for x, y in zip(one, other)
+    )
+"#;
+
+/// Whether a field typed `reference` holds decimal values.
+fn is_decimal(types: &Types<'_>, reference: &str) -> bool {
+    types.subject(reference).is_some_and(|subject| {
+        text(subject.terminal, "scalar") == "decimal"
+            || subject.reference == "ix://filament/native/Decimal"
+    })
+}
+
+/// Records, for a model the producer renders as a validating dataclass, the
+/// members a mapping wrote, which the dataclass cannot tell from a default
+/// once it is built. An instance built by its constructor, or copied from
+/// one, carries no record and reads an absent member and a null as the same.
+/// A model class already tracks the members it was given.
+#[implements("FR-156-AC-38")]
+fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let dataclass = header > 0 && lines[header - 1].starts_with("@dataclass");
+    let end = body_end(&lines, header);
+    if !dataclass
+        || lines[header + 1..end]
+            .iter()
+            .any(|line| line.starts_with("    def _semantic_presence("))
+    {
+        return Ok(());
+    }
+    let body = [
+        "",
+        "    @_semantic_model_validator(mode='wrap')",
+        "    @classmethod",
+        "    def _semantic_presence(cls, value, handler):",
+        "        result = handler(value)",
+        "        if isinstance(value, dict):",
+        "            object.__setattr__(result, '_semantic_present', frozenset(value))",
+        "        return result",
+    ];
+    lines.splice(end..end, body.iter().map(|line| (*line).to_owned()));
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;

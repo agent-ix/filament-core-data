@@ -135,11 +135,10 @@ pub mod wide_option {
         T: FromStr + ToString,
         T::Err: Display,
     {
-        <Option<String> as Deserialize>::deserialize(deserializer)?
-            .map(|wire| {
-                super::parse_canonical_integer::<T>(&wire).map_err(serde::de::Error::custom)
-            })
-            .transpose()
+        let wire = <String as Deserialize>::deserialize(deserializer)?;
+        super::parse_canonical_integer::<T>(&wire)
+            .map(Some)
+            .map_err(serde::de::Error::custom)
     }
 }
 
@@ -168,16 +167,13 @@ pub mod wide_option_vec {
         T: FromStr + ToString,
         T::Err: Display,
     {
-        <Option<Vec<String>> as Deserialize>::deserialize(deserializer)?
-            .map(|wires| {
-                wires
-                    .into_iter()
-                    .map(|wire| {
-                        super::parse_canonical_integer::<T>(&wire).map_err(serde::de::Error::custom)
-                    })
-                    .collect()
+        <Vec<String> as Deserialize>::deserialize(deserializer)?
+            .into_iter()
+            .map(|wire| {
+                super::parse_canonical_integer::<T>(&wire).map_err(serde::de::Error::custom)
             })
-            .transpose()
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some)
     }
 }
 
@@ -635,13 +631,15 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Nullable<T> {
     }
 }
 
-/// Wraps whatever it is given in `Some`.
+/// Reads a present member as `T` and wraps it in `Some`.
 ///
-/// Serde invokes a `deserialize_with` only when the member is present, so a
-/// present `null` reaches `Nullable`'s own `Deserialize` and becomes
-/// `Some(Nullable::Null)`, while an absent member takes the `default` and
-/// becomes `None`. Without this helper `Option`'s own `Deserialize` consumes
-/// the `null` first and both states arrive as `None`.
+/// Serde invokes a `deserialize_with` only when the member is present, so an
+/// absent member takes the `default` and becomes `None`. For an optional
+/// nullable member `T` is `Nullable`, whose own `Deserialize` turns a present
+/// `null` into `Some(Nullable::Null)`; without this helper `Option`'s own
+/// `Deserialize` consumes the `null` first and both states arrive as `None`.
+/// For an optional member that is not nullable `T` is the value or the
+/// collection itself, which refuses a present `null`.
 pub fn present_or_absent<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,

@@ -175,11 +175,11 @@ pub struct TypeRef {
 #[serde(deny_unknown_fields)]
 struct TypeRefWire {
     target: crate::TypeRefTarget,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     multiplicity: Option<crate::Multiplicity>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     unit: Option<crate::UnitSymbol>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     decimal: Option<crate::DecimalPolicy>,
 }
 

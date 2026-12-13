@@ -400,6 +400,7 @@ impl<'a> View<'a> {
         schema.into_json()
     }
 
+    #[implements("FR-100-AC-18")]
     fn field(&self, field: &'a Json) -> Json {
         let reference = text(field, "typeRef");
         let mut schema = field
@@ -415,19 +416,7 @@ impl<'a> View<'a> {
         let policy = field
             .get("decimal")
             .unwrap_or_else(|| self.decimal_policy(reference));
-        let mut target = self.types.get(reference).copied();
-        if target.is_some_and(|node| self.is_alias(node) && !list(node, "constraints").is_empty()) {
-            schema = Object::new([("allOf", Json::Array(vec![schema.into_json()]))]);
-        }
-        let mut seen = BTreeSet::new();
-        while let Some(alias) =
-            target.filter(|node| self.is_alias(node) && seen.insert(text(node, "identity")))
-        {
-            for entry in list(alias, "constraints") {
-                keywords::constraint(&mut schema, entry, text(alias, "kind"), scalar, policy);
-            }
-            target = self.types.get(text(alias, "target")).copied();
-        }
+        let target = self.types.get(reference).copied();
         let own = list(field, "constraints");
         if is_integer
             && (!inherited.is_empty()

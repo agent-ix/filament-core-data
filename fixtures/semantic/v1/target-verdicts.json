@@ -726,6 +726,343 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/OptionalPlain",
+				"displayName": "OptionalPlain",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/optional-plain.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/OptionalPlain/names",
+						"name": "names",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/optional-plain.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/OptionalPlain/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/optional-plain.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Code",
+				"displayName": "Code",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/coded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Code/maxLength",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 3
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Code",
+						"diagnosticCode": "agent-ix.verdicts.CODE_MAXLENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/coded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/Text"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Codes",
+				"displayName": "Codes",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/coded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Code"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Lookup",
+				"displayName": "Lookup",
+				"kind": "map",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/coded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"keys": "ix://agent-ix/verdicts/Text",
+				"values": "ix://agent-ix/verdicts/Code",
+				"bound": {
+					"lower": 0
+				}
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Coded",
+				"displayName": "Coded",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/coded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Coded/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/Code",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/coded.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Coded/many",
+						"name": "many",
+						"typeRef": "ix://agent-ix/verdicts/Code",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/coded.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Coded/lookup",
+						"name": "lookup",
+						"typeRef": "ix://agent-ix/verdicts/Lookup",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/coded.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Coded/nested",
+						"name": "nested",
+						"typeRef": "ix://agent-ix/verdicts/Codes",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/coded.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Small",
+				"displayName": "Small",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/measured.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Small/min",
+						"keyword": "min",
+						"operands": {
+							"value": "0"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Small",
+						"diagnosticCode": "agent-ix.verdicts.SMALL_MIN",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/measured.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Small/max",
+						"keyword": "max",
+						"operands": {
+							"value": "50"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Small",
+						"diagnosticCode": "agent-ix.verdicts.SMALL_MAX",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/measured.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Measured",
+				"displayName": "Measured",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/measured.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Measured/small",
+						"name": "small",
+						"typeRef": "ix://agent-ix/verdicts/Small",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/measured.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -942,6 +1279,133 @@
 			},
 			"canonicalSemanticValue": {
 				"items": null
+			}
+		},
+		{
+			"id": "optional-collection-null",
+			"type": "OptionalPlain",
+			"value": {
+				"names": null
+			},
+			"rule": "FR-066 presence and nullability",
+			"rationale": "An optional field that is not nullable does not admit null, whether it is a collection or a single value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "optional-single-null",
+			"type": "OptionalPlain",
+			"value": {
+				"one": null
+			},
+			"rule": "FR-066 presence and nullability",
+			"rationale": "An optional field that is not nullable does not admit null, whether it is a collection or a single value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "alias-values-accepted",
+			"type": "Coded",
+			"value": {
+				"one": "abc",
+				"many": ["abc", "ab"],
+				"lookup": {
+					"k": "abc"
+				},
+				"nested": [["abc"], ["a"]]
+			},
+			"rule": "FR-100 alias constraints",
+			"rationale": "A constrained string alias carries its constraint once, wherever a field uses it.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"one": "abc",
+				"many": ["abc", "ab"],
+				"lookup": {
+					"k": "abc"
+				},
+				"nested": [["abc"], ["a"]]
+			}
+		},
+		{
+			"id": "alias-single-too-long",
+			"type": "Coded",
+			"value": {
+				"one": "abcd"
+			},
+			"rule": "FR-100 alias constraints",
+			"rationale": "A single field typed by the alias refuses a value over its length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "alias-element-too-long",
+			"type": "Coded",
+			"value": {
+				"many": ["abc", "abcd"]
+			},
+			"rule": "FR-100 alias constraints",
+			"rationale": "A collection of the alias refuses an element over its length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "alias-map-value-too-long",
+			"type": "Coded",
+			"value": {
+				"lookup": {
+					"k": "abcd"
+				}
+			},
+			"rule": "FR-100 alias constraints",
+			"rationale": "A map whose values are the alias refuses a value over its length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "alias-nested-too-long",
+			"type": "Coded",
+			"value": {
+				"nested": [["abcd"]]
+			},
+			"rule": "FR-100 alias constraints",
+			"rationale": "A nested collection of the alias refuses an element over its length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
 			}
 		},
 		{
@@ -1777,6 +2241,41 @@
 			"value": {},
 			"rule": "FR-100-AC-17",
 			"rationale": "An object with neither kind nor value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "integer-alias-in-range",
+			"type": "Measured",
+			"value": {
+				"small": 50
+			},
+			"rule": "FR-144 numeric bounds",
+			"rationale": "An integer alias accepts a value inside its bounds.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"small": 50
+			}
+		},
+		{
+			"id": "integer-alias-over",
+			"type": "Measured",
+			"value": {
+				"small": 51
+			},
+			"rule": "FR-144 numeric bounds",
+			"rationale": "An integer alias refuses a value above its bound.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",

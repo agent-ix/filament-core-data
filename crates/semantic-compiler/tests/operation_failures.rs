@@ -439,8 +439,9 @@ fn python_leaves_the_protocol_signature_unchanged() {
     assert!(constructs.contains("    def find_by_id(self, id: UUIDModel) -> Order | None: ...\n"));
 }
 
-/// The document without transitions, frames and subsets, so that the
-/// structural pass has nothing to add and every file can be compared.
+/// The document without transitions, frames, subsets and optional members
+/// that are not nullable, so that the structural pass has nothing to add and
+/// every file can be compared.
 fn without_structure(mut ir: Value) -> Value {
     for node in ir["types"].as_array_mut().unwrap() {
         let node = node.as_object_mut().unwrap();
@@ -461,7 +462,11 @@ fn without_structure(mut ir: Value) -> Value {
             .into_iter()
             .flatten()
         {
-            field.as_object_mut().unwrap().remove("subsets");
+            let field = field.as_object_mut().unwrap();
+            field.remove("subsets");
+            if field.get("presence") == Some(&json!("optional")) {
+                field.insert("nullable".into(), json!(true));
+            }
         }
     }
     ir

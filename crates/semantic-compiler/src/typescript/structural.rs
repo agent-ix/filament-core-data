@@ -258,7 +258,11 @@ pub(super) fn subsets<'a>(
     "FR-156-AC-11",
     "FR-156-AC-12",
     "FR-156-AC-17",
-    "FR-156-AC-18"
+    "FR-156-AC-18",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35"
 )]
 pub(super) fn render<'a>(output: &mut String, model: &Model<'a>, entry: &Entry<'a>) {
     let name = &entry.name;
@@ -306,11 +310,8 @@ pub(super) fn render<'a>(output: &mut String, model: &Model<'a>, entry: &Entry<'
                         })
                         .and_then(|one| one.validation.scalar)
                 });
-            let same = if scalar == Some("decimal") {
-                format!("sameDecimals(before[{property}], after[{property}])")
-            } else {
-                format!("!isUniqueCollection([before[{property}], after[{property}]])")
-            };
+            let decimal = scalar == Some("decimal");
+            let same = format!("sameMember(before[{property}], after[{property}], {decimal})");
             let message = literal(&format!(
                 "the field {} changed and the frame of {operation} does not grant it",
                 field.name
@@ -329,13 +330,15 @@ pub(super) fn render<'a>(output: &mut String, model: &Model<'a>, entry: &Entry<'
     }
 }
 
-/// The helper a frame check over decimal fields calls.
-pub(super) const DECIMAL_HELPER: &str = r#"/** Two decimal values or collections are the same when their elements are equal by value, a null equal to a null. */
-function sameDecimals(left: unknown, right: unknown): boolean {
-	const items = (value: unknown): readonly unknown[] =>
-		Array.isArray(value) ? value : value === undefined ? [] : [value];
-	const before = items(left);
-	const after = items(right);
+/// The helper a frame check calls for each field it compares.
+pub(super) const FRAME_HELPER: &str = r#"/** Whether a field holds the same state before and after: absent, null and a value are three states, and two values are the same when their elements are equal, a decimal by numeric value. */
+function sameMember(left: unknown, right: unknown, decimal: boolean): boolean {
+	if (left === undefined || left === null || right === undefined || right === null) {
+		return left === right;
+	}
+	if (!decimal) return !isUniqueCollection([left, right]);
+	const before = Array.isArray(left) ? left : [left];
+	const after = Array.isArray(right) ? right : [right];
 	return (
 		before.length === after.length &&
 		before.every((item, at) => {

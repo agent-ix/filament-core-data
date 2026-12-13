@@ -2,7 +2,7 @@
 
 use super::RecordField;
 use crate::enforcement::{FRAME_VIOLATION, SUBSET_VIOLATION};
-use crate::rust_serde::literals::{call, rust_string, width};
+use crate::rust_serde::literals::{call, if_header, rust_string, width};
 use ix_trace_rs::implements;
 
 const MAX_WIDTH: usize = 100;
@@ -230,7 +230,7 @@ pub(super) fn frame(
         " -> Result<(), crate::support::ValidationError> {",
     ));
     for field in compared {
-        output.push(format!("        if {} {{", changed(field)));
+        output.extend(if_header("        ", 8, &changed(field)));
         output.extend(call(
             "            ",
             "return Err(crate::support::ValidationError::new",

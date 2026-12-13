@@ -4,7 +4,7 @@ use super::super::checks::{self, BoundDisposition};
 use super::super::newtype::{impossible, integer_bounds};
 use super::RecordField;
 use crate::rust_serde::constraints::Check;
-use crate::rust_serde::literals::{call, rust_string, width};
+use crate::rust_serde::literals::{call, if_header, rust_string, width};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
@@ -39,9 +39,12 @@ fn collection_header(field: &RecordField<'_>) -> Option<Vec<String>> {
         (false, true) => "crate::support::Nullable::Value(items)",
         (true, true) => "Some(crate::support::Nullable::Value(items))",
     };
-    let line = format!("        if let {binding} = &{identifier} {{");
+    let line = format!("        if let {binding} = &{identifier}");
+    if width(&line) + 2 <= 100 {
+        return Some(vec![format!("{line} {{")]);
+    }
     if width(&line) <= 100 {
-        return Some(vec![line]);
+        return Some(vec![line, "        {".to_owned()]);
     }
     Some(vec![
         format!("        if let {binding} ="),
@@ -110,7 +113,7 @@ fn collection_multiplicity(field: &RecordField<'_>, output: &mut Vec<String>) {
         };
         output.push("            for left in 0..items.len() {".to_owned());
         output.push("                for right in (left + 1)..items.len() {".to_owned());
-        output.push(format!("                    if {equal} {{"));
+        output.extend(if_header("                    ", 20, &equal));
         output.extend(fail(
             field,
             "                        ",
@@ -230,21 +233,26 @@ pub(super) fn render(constant: &str, field: &RecordField<'_>, output: &mut Vec<S
         collection_multiplicity(field, output);
         let item_binding = if error.is_some() { "_item" } else { "item" };
         let expression = format!("*{item_binding}");
-        let element = element_checks(field, &constant, &expression, "            ", error);
+        let header = collection_header(field);
+        let held = header.is_some();
+        let (indent, body) = if held {
+            ("            ", "                ")
+        } else {
+            ("        ", "            ")
+        };
+        let element = element_checks(field, &constant, &expression, body, error);
         if element.is_empty() {
             return false;
         }
-        let header = collection_header(field);
-        let source = if header.is_some() {
+        let source = if held {
             "items".to_owned()
         } else {
             format!("&{identifier}")
         };
-        let held = header.is_some();
         output.extend(header.into_iter().flatten());
-        output.push(format!("            for {item_binding} in {source} {{"));
+        output.push(format!("{indent}for {item_binding} in {source} {{"));
         output.extend(element);
-        output.push("            }".to_owned());
+        output.push(format!("{indent}}}"));
         if held {
             output.push("        }".to_owned());
         }

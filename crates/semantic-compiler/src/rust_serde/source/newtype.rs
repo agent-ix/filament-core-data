@@ -178,12 +178,14 @@ fn constructor<'a>(
             rust_string("the declared decimal policy"),
             "&value".to_owned(),
         ];
-        lines.push("        let value = crate::support::decimal_normalize(".to_owned());
-        lines.push(format!("            &value, {precision}, {scale},"));
-        parts(lines, &["        )", "        .ok_or_else(|| {"]);
         lines.push(format!(
-            "            crate::support::ValidationError::with_input({})",
-            args.join(", ")
+            "        let value = crate::support::decimal_normalize(&value, {precision}, {scale}).ok_or_else(|| {{"
+        ));
+        lines.extend(call(
+            "            ",
+            "crate::support::ValidationError::with_input",
+            &args,
+            "",
         ));
         lines.push("        })?;".to_owned());
     }

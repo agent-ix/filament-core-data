@@ -2,7 +2,7 @@
 
 use crate::rust_serde::constraints::{Bound, Check};
 use crate::rust_serde::identity::metadata_json;
-use crate::rust_serde::literals::{call, const_item, rust_string, width, Literal};
+use crate::rust_serde::literals::{call, const_item, if_header, rust_string, width, Literal};
 use crate::rust_serde::patterns::Pattern;
 use crate::rust_serde::support::instruction_literal;
 use agent_ix_semantic_ir::json::Json;
@@ -185,13 +185,14 @@ pub fn constants(subject: &Subject<'_>, checks: &[Constraint<'_>]) -> Vec<String
     lines
 }
 
-fn condition(
+fn condition_at(
+    indentation: usize,
     check: &Constraint<'_>,
     test: String,
     operand: &str,
     input: Option<String>,
 ) -> Vec<String> {
-    let mut lines = vec![format!("            if {test} {{")];
+    let mut lines = if_header("            ", indentation, &test);
     lines.extend(failure(
         "                ",
         check.identity,
@@ -252,6 +253,9 @@ pub fn render(
         format!("*{expression}")
     };
     let string = || format!("{value}.as_str()");
+    let condition = |check: &Constraint<'_>, test: String, operand: &str, input: Option<String>| {
+        condition_at(indentation, check, test, operand, input)
+    };
     match &check.check {
         Check::Integer(operator, limit) => {
             let primitive = subject.primitive();
@@ -421,8 +425,8 @@ pub fn render(
             let mut lines = vec![
                 format!("            for left in 0..{value}.len() {{"),
                 format!("                for right in (left + 1)..{value}.len() {{"),
-                format!("                    if {equals} {{"),
             ];
+            lines.extend(if_header("                    ", indentation + 8, &equals));
             lines.extend(failure(
                 "                        ",
                 check.identity,
