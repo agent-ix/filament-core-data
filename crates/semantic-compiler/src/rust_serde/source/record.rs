@@ -118,6 +118,57 @@ pub(crate) struct ConstructRecord<'a> {
     pub(crate) methods: &'a [String],
 }
 
+const MAX_WIDTH: usize = 100;
+
+/// The lines of `name: ty,` at `indent`, laid out as rustfmt lays them out.
+///
+/// A line within the maximum width stays whole. Past it a struct field
+/// (`own_line`) moves its type to the next line while the type fits there; a
+/// type that does not, and a parameter, keep the head of the type on the line
+/// of the name and break its generic arguments, one nesting level to a line.
+#[implements("FR-060-AC-3")]
+fn declaration(indent: usize, name: &str, ty: &str, own_line: bool) -> Vec<String> {
+    let pad = " ".repeat(indent);
+    let whole = format!("{pad}{name}: {ty},");
+    if width(&whole) <= MAX_WIDTH {
+        return vec![whole];
+    }
+    if !own_line {
+        return broken(indent, &format!("{name}: "), ty);
+    }
+    let moved = format!("{}{ty},", " ".repeat(indent + 4));
+    if width(&moved) > MAX_WIDTH {
+        let head = ty.split_once('<').map_or(ty, |(head, _)| head);
+        if width(&format!("{pad}{name}: {head}<")) > MAX_WIDTH {
+            let mut lines = vec![format!("{pad}{name}:")];
+            lines.extend(broken(indent + 4, "", ty));
+            return lines;
+        }
+        return broken(indent, &format!("{name}: "), ty);
+    }
+    vec![format!("{pad}{name}:"), moved]
+}
+
+/// `prefix` and `ty` as one trailing-comma item at `indent`, with the generic
+/// arguments of `ty` broken out for as long as a line stays past the width.
+fn broken(indent: usize, prefix: &str, ty: &str) -> Vec<String> {
+    let pad = " ".repeat(indent);
+    let whole = format!("{pad}{prefix}{ty},");
+    let Some((head, arguments)) = ty
+        .split_once('<')
+        .and_then(|(head, rest)| Some((head, rest.strip_suffix('>')?)))
+    else {
+        return vec![whole];
+    };
+    if width(&whole) <= MAX_WIDTH {
+        return vec![whole];
+    }
+    let mut lines = vec![format!("{pad}{prefix}{head}<")];
+    lines.extend(broken(indent + 4, "", arguments));
+    lines.push(format!("{pad}>,"));
+    lines
+}
+
 fn lines(output: &mut Vec<String>, lines: &[&str]) {
     output.extend(lines.iter().map(|line| (*line).to_owned()));
 }
@@ -253,9 +304,11 @@ fn rust_struct(
     for field in model.fields {
         comments(output, field.docs, "    ");
         field_attributes(output, field, None);
-        output.push(format!(
-            "    {visibility}{}: {},",
-            field.identifier, field.mapping.rust_type
+        output.extend(declaration(
+            4,
+            &format!("{visibility}{}", field.identifier),
+            &field.mapping.rust_type,
+            true,
         ));
     }
     if retained {
@@ -292,9 +345,11 @@ fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
     output.push(format!("struct {name}Wire {open}"));
     for field in model.fields {
         field_attributes(output, field, Some(model.module_name));
-        output.push(format!(
-            "    {}: {},",
-            field.identifier, field.mapping.rust_type
+        output.extend(declaration(
+            4,
+            field.identifier,
+            &field.mapping.rust_type,
+            true,
         ));
     }
     if retained {
@@ -314,14 +369,14 @@ fn constructor(
     retained: bool,
     subsets: &[(String, String)],
 ) {
-    let mut parameters: Vec<_> = model
+    let mut parameters: Vec<(&str, &str)> = model
         .fields
         .iter()
-        .map(|field| format!("{}: {}", field.identifier, field.mapping.rust_type))
+        .map(|field| (field.identifier, field.mapping.rust_type.as_str()))
         .collect();
     let mut initializers: Vec<_> = model.fields.iter().map(|field| field.identifier).collect();
     if retained {
-        parameters.push(format!("unknown_members: {UNKNOWN_TYPE}"));
+        parameters.push(("unknown_members", UNKNOWN_TYPE));
         initializers.push("unknown_members");
     }
     lines(
@@ -339,17 +394,19 @@ fn constructor(
     }
     let inline = format!(
         "    pub fn try_new({}) -> {RETURN} {{",
-        parameters.join(", ")
+        parameters
+            .iter()
+            .map(|(name, ty)| format!("{name}: {ty}"))
+            .collect::<Vec<_>>()
+            .join(", ")
     );
     if width(&inline) <= 100 {
         output.push(inline);
     } else {
         output.push("    pub fn try_new(".to_owned());
-        output.extend(
-            parameters
-                .iter()
-                .map(|parameter| format!("        {parameter},")),
-        );
+        for (name, ty) in &parameters {
+            output.extend(declaration(8, name, ty, false));
+        }
         output.push(format!("    ) -> {RETURN} {{"));
     }
     let mut impossible = false;

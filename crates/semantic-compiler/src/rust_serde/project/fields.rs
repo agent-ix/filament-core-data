@@ -61,7 +61,7 @@ fn map<'a>(
     let wire = text(field, "name");
     let at = format!("{}/fields/{index}", owner.pointer());
     let identifier = names::derive(wire, identity, NameCase::Snake)
-        .map_err(|error| name_error(field, at.clone(), error))?;
+        .map_err(|error| name_error(at.clone(), error))?;
     let bounds = get(field, "multiplicity");
     let upper = get(bounds, "upper").as_i64();
     let collection = upper.is_none_or(|upper| upper > 1);
@@ -122,9 +122,9 @@ fn map<'a>(
         integer.filter(|integer| integer.wide && native_scalar(reference) == Some("integer"));
     let mapping = rows::field(&element, upper, nullable, optional, wide_native.map(|storage| storage.primitive))
         .map_err(|reason| match reason {
-            FieldRefusal::UpperZero => rust_error!("UNSUPPORTED_MULTIPLICITY", field, at.clone(),
+            FieldRefusal::UpperZero => rust_error!("UNSUPPORTED_MULTIPLICITY", at.clone(),
                 format!("the field {identity} declares multiplicity.upper 0, so the member may never be present and has no Rust form serde round-trips")),
-            FieldRefusal::MissingRow(key) => rust_error!("UNSUPPORTED_CONSTRUCT", field, at.clone(),
+            FieldRefusal::MissingRow(key) => rust_error!("UNSUPPORTED_CONSTRUCT", at.clone(),
                 format!("the field {identity} selects the unavailable mapping row {key}")),
         })?;
     let subject_kind = if scalar.is_some() {
@@ -132,7 +132,7 @@ fn map<'a>(
     } else {
         terminal.map_or("scalar", |node| context.types.kind(node))
     };
-    let constraints = context.constraints(field, at.clone(), all, subject_kind, scalar)?;
+    let constraints = context.constraints(at.clone(), all, subject_kind, scalar)?;
     let default = if text(field, "defaultKind") == "semantic" {
         let axes = defaults::Axes {
             collection,
@@ -144,10 +144,7 @@ fn map<'a>(
             let json = super::super::identity::metadata_json(get(field, "defaultValue"));
             let value = super::limit_fragment(&json);
             let rust_type = &mapping.rust_type;
-            rust_error!(
-                "UNREPRESENTABLE_DEFAULT_VALUE",
-                field,
-                at,
+            rust_error!("UNREPRESENTABLE_DEFAULT_VALUE", at,
                 format!("the field {identity} declares the default {value}, which its mapped Rust type \x60{rust_type}\x60 does not admit")
             )
         })?)
@@ -212,7 +209,6 @@ pub(super) fn render(
     if let Some(collision) = names::collisions(claims).first() {
         return Err(rust_error!(
             "NAME_COLLISION",
-            entry.node,
             entry.pointer(),
             format!(
                 "the member name {} is claimed by {} and {}",
@@ -254,7 +250,7 @@ pub(super) fn render(
             .filter(|field| identity_members.contains(&field.identifier.as_str()))
         {
             if field.nullable || hash_path(context, text(field.node, "typeRef")).is_none() {
-                return Err(rust_error!("UNSUPPORTED_CONSTRUCT", field.node, entry.pointer(),
+                return Err(rust_error!("UNSUPPORTED_CONSTRUCT", entry.pointer(),
                     format!("the identity field {} of {} maps to \x60{}\x60, which has no Eq and Hash, so instances cannot compare by identity", field.identity, entry.identity, field.mapping.rust_type)));
             }
         }
@@ -400,8 +396,7 @@ fn abstract_traits(
             let own = fields.iter().find(|field| text(field.node, "name") == wire);
             let Some(own) = own.filter(|own| own.mapping.rust_type == declared.mapping.rust_type)
             else {
-                return Err(rust_error!(
-                    "UNSUPPORTED_CONSTRUCT", owner.node, owner.pointer(),
+                return Err(rust_error!("UNSUPPORTED_CONSTRUCT", owner.pointer(),
                     format!("the field {wire} of {} does not map to \x60{}\x60, the type the abstract supertype {identity} reads it as", owner.identity, declared.mapping.rust_type),
                 ));
             };
@@ -432,7 +427,7 @@ fn frame_checks(
         let operation = text(frame.operation, "name");
         let identity = text(frame.operation, "identity");
         let snake = names::derive(operation, identity, NameCase::Snake)
-            .map_err(|error| name_error(frame.operation, entry.pointer(), error))?;
+            .map_err(|error| name_error(entry.pointer(), error))?;
         let function = format!("check_{snake}_frame");
         if let Some(position) = operations
             .iter()
@@ -461,7 +456,6 @@ fn frame_checks(
     if let Some(collision) = names::collisions(claims).first() {
         return Err(rust_error!(
             "NAME_COLLISION",
-            entry.node,
             entry.pointer(),
             format!(
                 "the frame check name {} is claimed by {} and {}",
