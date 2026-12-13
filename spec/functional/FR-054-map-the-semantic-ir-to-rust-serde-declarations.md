@@ -386,6 +386,8 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-24 | A collection field whose `nullable` is true accepts `null` for the collection and refuses `null` as an element, and where its `presence` is optional an absent member, a written `null` and a value deserialize to three distinct states. | Test (TC-2050, TC-2051) |
 | FR-054-AC-25 | The generated Rust of a field whose `presence` is optional and whose `nullable` is false refuses a written `null`, whether the field is single or a collection. | Test (TC-2070) |
 | FR-054-AC-26 | A constraint in a type's own list whose `appliesTo` names no type of the document raises the blocking `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE` at the entry's pointer, and the Rust backend writes no file. | Test (TC-2104) |
+| FR-054-AC-27 | A named sequence or map type that states `nonEmpty` or `unique` in its own list generates a crate that compiles and passes clippy, and a field of that type, single, optional, nullable, required or as an element of a collection, refuses a violating value and accepts a conforming one. | Test (TC-2130, TC-2133) |
+| FR-054-AC-28 | A default of a boolean, a string, a member typed by an alias, a timestamp, a duration, a UUID or bytes member generates a default function that builds the value of the member's type, a named scalar of a formatted kind through the constructor of its support type. | Test (TC-2101) |
 
 ## Dependencies
 
