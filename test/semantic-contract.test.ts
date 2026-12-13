@@ -1113,16 +1113,31 @@ describe("semantic package contract v1", () => {
 			"python-pydantic-v2",
 			"python-dataclass",
 		]);
+		expect(matrix.contractVersion).toBe("2.0.0");
+		const registered = new Set(
+			array(
+				object(
+					readJson(resolve(root, String(matrix.diagnosticRegistry))),
+					"diagnostic registry",
+				).codes,
+				"registry codes",
+			).map((entry) => String(object(entry, "registry entry").code)),
+		);
 		for (const rawCase of array(matrix.cases, "cases")) {
 			const fixture = object(rawCase, "target fixture");
 			const verdicts = object(fixture.verdicts, "verdicts");
 			expect(Object.keys(verdicts).sort()).toEqual([...targets].sort());
-			expect(new Set(Object.values(verdicts)).size, String(fixture.id)).toBe(1);
-			if (Object.values(verdicts)[0] === "accept") {
+			const decided = new Set(
+				Object.values(verdicts).filter((verdict) => verdict !== "not-decided"),
+			);
+			expect(decided.size, String(fixture.id)).toBe(1);
+			if (decided.has("accept")) {
 				expect(canonical(fixture.canonicalSemanticValue)).toBe(
 					canonical(JSON.parse(canonical(fixture.canonicalSemanticValue))),
 				);
-			} else expect(fixture.diagnosticCode).toMatch(/^agent-ix\./);
+			} else if (fixture.diagnosticCode !== undefined) {
+				expect(registered.has(String(fixture.diagnosticCode))).toBe(true);
+			}
 		}
 	});
 

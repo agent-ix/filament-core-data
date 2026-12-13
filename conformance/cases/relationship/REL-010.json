@@ -1,0 +1,57 @@
+{
+	"id": "REL-010",
+	"title": "A relationship target no source provides is rejected beside a declared import",
+	"family": "relationship",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/relationships/0/targetEnd/type",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/relationships/0/targetEnd/type",
+			"value": "ix://agent-ix/kernel/Absent"
+		}
+	],
+	"covers": ["CR-relationship"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "Relationship targets resolve to a document type or a selected package graph"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-219",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/relationships/0/targetEnd/type",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+					"severity": "error",
+					"message": "a relationship target resolves to a document type or a manifest export",
+					"owner": "ix://agent-ix/conformance/relationship/root-contains-node",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 5,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

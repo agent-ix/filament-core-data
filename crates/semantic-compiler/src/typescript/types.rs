@@ -25,7 +25,7 @@ const OPERATION_RESULT: &str = concat!(
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut source = String::from(concat!(
         "/**\n * The property that discriminates every generated union.\n",
-        " * Exported as one constant so that a `switch` over it narrows the default arm to `never`, and so that a ruling on agent-ix/filament-core-data#58 — which records that the published contract states no JSON wire form for a discriminated union — moves one declaration rather than every union.\n",
+        " * Exported as one constant so that a `switch` over it narrows the default arm to `never`, and so that the published wire form of a union value, an object whose `kind` member is the variant name and whose `value` member is the payload, is named by one declaration rather than by every union.\n",
         " */\nexport const UNION_DISCRIMINANT = \"kind\";\n",
     ));
     if model.entries.iter().any(|entry| match &entry.form {
@@ -51,7 +51,7 @@ fn declaration(output: &mut String, entry: &Entry<'_>) {
     let mut note = String::new();
     match &entry.form {
         Form::Scalar { scalar, .. } => note.push_str(match *scalar {
-            "bytes" => "Base64 as RFC 4648 §4 defines it. A declared decision of this backend, not settled contract: agent-ix/filament-core-data#58 records that the published record states no wire form for the `bytes` kernel scalar.",
+            "bytes" => "Canonical padded base64 as RFC 4648 §4 defines it, with the unused bits of the final group zero.",
             "date" => "An RFC 3339 full-date.",
             "datetime" => "An RFC 3339 date-time.",
             "duration" => "An ISO 8601 duration.",
