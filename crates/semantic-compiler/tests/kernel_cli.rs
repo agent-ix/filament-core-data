@@ -45,6 +45,7 @@ fn kernel_ir_command_only_reads_declared_schema_documents() {
     assert!(String::from_utf8_lossy(&refused.stderr).contains(&format!("{file}/maxLength")));
 }
 
+#[trace("TC-1064", "FR-087-AC-19")]
 #[test]
 fn kernel_gap_matches_strict_type_checking_in_each_family() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
