@@ -44,7 +44,7 @@ pub(super) fn emit(req: &Request<'_>) -> Result<Output> {
     let fields = sdk::invoke(
         root,
         "emit",
-        &json!({"source":source,"format":req.format,"pins":pins}),
+        &json!({"source":source,"format":req.format,"pins":pins,"schemaId":req.fixture["schemaId"]}),
     )?;
     let names = fields
         .as_array()

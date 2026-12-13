@@ -111,6 +111,13 @@ async function emit() {
 		throw Error("Projection requires one complete official bundle");
 	const [model] = program.resolveTypeReference(source.model);
 	if (model?.kind !== "Model") throw Error("missing TypeSpec model");
+	if (format === "json") {
+		const { getId, findBaseUri } = await import("@typespec/json-schema");
+		const id = getId(program, model) ?? `${model.name}.json`;
+		const base = findBaseUri(program, model);
+		if ((base ? new URL(id, base).href : id) !== request.schemaId)
+			throw Error("Schema ID does not identify the selected TypeSpec model");
+	}
 	return [...model.properties.keys()].sort();
 }
 

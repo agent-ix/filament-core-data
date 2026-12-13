@@ -10,8 +10,17 @@ use std::{
 
 #[implements("FR-151-AC-10")]
 pub(super) fn invoke(root: &Path, action: &str, input: &Value) -> Result<Value> {
+    let sdk = std::env::var_os("FCD_PROJECTION_SDK")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute() && p.join("node_modules").is_dir())
+        .ok_or_else(|| {
+            Failure::Unavailable(
+                "FCD_PROJECTION_SDK must name the absolute root of the pinned SDK installation"
+                    .into(),
+            )
+        })?;
     let mut child = Command::new("node")
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .current_dir(sdk)
         .args(["--input-type=module", "-e", include_str!("sdk.mjs"), action])
         .arg(root)
         .stdin(Stdio::piped())

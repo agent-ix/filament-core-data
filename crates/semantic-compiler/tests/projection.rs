@@ -39,6 +39,10 @@ fn run(root: &Path, request: &Value, expected: &str) -> Value {
     let input = root.join("request.json");
     fs::write(&input, serde_json::to_vec(request).unwrap()).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .env(
+            "FCD_PROJECTION_SDK",
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
+        )
         .arg("project")
         .arg("--request")
         .arg(input)
@@ -374,6 +378,30 @@ fn projection_schema_aliases() {
     req["fixture"]["workaround"]["owner"] = Value::Null;
     run(tmp.path(), &req, "invalid");
     let mut third = official("json");
+    let mut mistaken = third.clone();
+    mistaken["fixture"]["schemaId"] =
+        json!("https://schemas.agent-ix.org/semantic-core/0.1.0/other");
+    let path = "packages/semantic-core/main.tsp";
+    let body = mistaken["source"]["files"][path]
+        .as_str()
+        .unwrap()
+        .replace(
+            "model Artifact {",
+            "model Other is Artifact;\n  @id(\"artifact\")\n  model Artifact {",
+        )
+        .replace(
+            "@id(\"artifact\")\n  model Other",
+            "@id(\"other\")\n  model Other",
+        );
+    mistaken["source"]["files"][path] = json!(body);
+    let refusal = run(tmp.path(), &mistaken, "invalid");
+    assert!(
+        refusal["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Schema ID does not identify"),
+        "{refusal}"
+    );
     let path = "packages/assurance/main.tsp";
     let body = third["source"]["files"][path]
         .as_str()
