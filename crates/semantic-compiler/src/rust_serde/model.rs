@@ -64,6 +64,11 @@ impl<'a> Types<'a> {
         self.subjects.refused()
     }
 
+    /// The diagnostics for declared defaults no target can read as their member.
+    pub fn default_refusals(&self, ir: &Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
+        crate::default_check::refused(ir, &self.subjects)
+    }
+
     /// Looks up one package-local type.
     pub fn get(&self, identity: &str) -> Option<&'a Json> {
         self.by_identity.get(identity).copied()

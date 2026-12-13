@@ -47,6 +47,10 @@ impl<'a> View<'a> {
         self.subjects.refused()
     }
 
+    pub(super) fn default_refusals(&self, ir: &Json) -> Vec<Located> {
+        crate::default_check::refused(ir, &self.subjects)
+    }
+
     fn declaration(&self, node: &'a Json) -> Option<&Declaration> {
         let key = kind_key(get(node, "kind"))?;
         self.declarations.get(&key)

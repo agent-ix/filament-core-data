@@ -2794,7 +2794,7 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
             .push(json!({
                 "identity": format!("ix://agent-ix/verdicts/constraint/{owner}/chainedPattern"),
                 "keyword": "pattern",
-                "operands": {"regex": "^a", "dialect": "ecma-262"},
+                "operands": {"regex": "^.", "dialect": "ecma-262"},
                 "appliesTo": format!("ix://agent-ix/verdicts/{subject}"),
                 "diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
                 "origin": origin
@@ -2809,23 +2809,50 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
     );
 }
 
-/// A default of a member held as a safe integer number is refused by every
-/// target when it lies outside the safe range, and accepted at its edge.
-#[trace("TC-2131", "FR-066-AC-30", "FR-100-AC-27")]
+/// A default that does not read as its member's type, or breaks a constraint on
+/// the member, is refused at generation by every target with one diagnostic at
+/// the default, and a default at the edge of what is admitted is accepted.
+#[trace("TC-2131", "FR-100-AC-27")]
 #[test]
-fn an_integer_default_outside_the_safe_range_is_refused_by_every_target() {
-    let code = "agent-ix.compiler.UNDECLARED_LOSS";
-    for (value, refused) in [
-        ("9007199254740993", true),
-        ("-9007199254740993", true),
-        ("9007199254740991", false),
-    ] {
-        let ir = with_default(
-            verdict_fixture(),
-            "wide",
+fn a_default_that_breaks_its_member_is_refused_by_every_target() {
+    let code = "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE";
+    let table = [
+        ("ix://agent-ix/verdicts/Code", json!("abcd"), true),
+        ("ix://agent-ix/verdicts/Code", json!("abc"), false),
+        ("ix://agent-ix/verdicts/Small", json!("99"), true),
+        ("ix://agent-ix/verdicts/Small", json!("50"), false),
+        ("ix://filament/native/Timestamp", json!("garbage"), true),
+        ("ix://filament/native/UUID", json!("zzz"), true),
+        ("ix://filament/native/Duration", json!("1 hour"), true),
+        ("ix://filament/native/Boolean", json!("yes"), true),
+        ("ix://filament/native/String", json!(1), true),
+        ("ix://filament/native/Bytes", json!("A"), true),
+        (
             "ix://filament/native/Integer",
-            json!(value),
-        );
+            json!("9007199254740993"),
+            true,
+        ),
+        (
+            "ix://filament/native/Integer",
+            json!("-9007199254740993"),
+            true,
+        ),
+        (
+            "ix://filament/native/Integer",
+            json!("9007199254740991"),
+            false,
+        ),
+        ("ix://agent-ix/verdicts/Status", json!("pending"), true),
+        ("ix://agent-ix/verdicts/Status", json!("closed"), false),
+    ];
+    for (type_ref, value, refused) in table {
+        let ir = with_default(verdict_fixture(), "probe", type_ref, value.clone());
+        let position = ir["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|node| node["displayName"] == "Defaulted")
+            .unwrap();
         for target in [
             "json-schema",
             "rust",
@@ -2835,11 +2862,20 @@ fn an_integer_default_outside_the_safe_range_is_refused_by_every_target() {
         ] {
             let scratch = tempfile::tempdir().unwrap();
             let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+            let found = refusals(&diagnostics, code);
             assert_eq!(
-                refusals(&diagnostics, code).len(),
+                found.len(),
                 usize::from(refused),
-                "{target} {value}: {diagnostics:#?}"
+                "{target} {type_ref} {value}: {diagnostics:#?}"
             );
+            if refused {
+                let pointer = format!("/ir/types/{position}/fields/");
+                assert!(
+                    found[0]["message"].as_str().unwrap().contains(&pointer),
+                    "{target} {type_ref} {value}: {}",
+                    found[0]["message"]
+                );
+            }
         }
     }
 }
