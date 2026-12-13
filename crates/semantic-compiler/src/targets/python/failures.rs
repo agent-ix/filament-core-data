@@ -15,6 +15,7 @@ use ix_trace_rs::implements;
 use super::naming;
 
 const MODULE: &str = "constructs.py";
+const ROOT: &str = "__init__.py";
 const RUNNER_MARKER: &str = "\"\"\"Construct metadata of the generated types";
 const FUTURE: &str = "from __future__ import annotations";
 const TABLE: &str = "OPERATION_FAILURES";
@@ -27,28 +28,6 @@ const FRESH_MODULE: &str = concat!(
     "\n",
     "from __future__ import annotations\n",
 );
-
-/// A native failure type, as the Python annotation the runner renders for it
-/// and the import that annotation needs.
-const NATIVES: &[(&str, &str, Option<&str>)] = &[
-    ("UUID", "UUID", Some("from uuid import UUID")),
-    ("Boolean", "bool", None),
-    ("Integer", "int", None),
-    ("Decimal", "Decimal", Some("from decimal import Decimal")),
-    ("String", "str", None),
-    (
-        "Timestamp",
-        "datetime",
-        Some("from datetime import datetime"),
-    ),
-    (
-        "Duration",
-        "timedelta",
-        Some("from datetime import timedelta"),
-    ),
-    ("Bytes", "bytes", None),
-    ("JsonObject", "Any", Some("from typing import Any")),
-];
 
 /// One operation that declares a failure type.
 struct Failing {
@@ -63,7 +42,7 @@ struct Failing {
 struct Exception {
     name: String,
     annotation: String,
-    import: Option<String>,
+    import: String,
 }
 
 /// Adds the failure channel of every operation that declares `fails` to the
@@ -71,6 +50,8 @@ struct Exception {
 #[implements("FR-157-AC-12")]
 #[implements("FR-157-AC-13")]
 #[implements("FR-157-AC-14")]
+#[implements("FR-157-AC-24")]
+#[implements("FR-157-AC-25")]
 pub(super) fn apply(
     ir: &Json,
     request: &Json,
@@ -87,15 +68,19 @@ pub(super) fn apply(
             exceptions.insert(operation.failure.as_str(), exception);
         }
     }
-    let mut names = BTreeSet::new();
+    let mut generated = BTreeSet::from([TABLE.to_owned()]);
     for exception in exceptions.values() {
-        if !names.insert(exception.name.clone()) {
+        if !generated.insert(exception.name.clone()) {
             return Err(format!(
                 "two failure types generate the exception {}",
                 exception.name
             ));
         }
     }
+    let root_names: Vec<String> = files
+        .get(ROOT)
+        .map(|root| naming::bound_names(root))
+        .unwrap_or_default();
     let source = files
         .entry(MODULE.to_owned())
         .or_insert_with(|| FRESH_MODULE.to_owned());
@@ -104,9 +89,13 @@ pub(super) fn apply(
             "a generated module is named {MODULE}, the module that carries the operation failures; rename the type it is generated from"
         ));
     }
-    if declared_names(source).any(|name| names.contains(name) || name == TABLE) {
+    let bound: BTreeSet<String> = naming::bound_names(source)
+        .into_iter()
+        .chain(root_names)
+        .collect();
+    if let Some(name) = generated.iter().find(|name| bound.contains(*name)) {
         return Err(format!(
-            "a generated {MODULE} declaration collides with an operation failure name"
+            "the generated operation failure name {name} is already bound by the package; rename the type that binds it"
         ));
     }
     document_protocols(source, &failing, &exceptions)?;
@@ -115,7 +104,7 @@ pub(super) fn apply(
         source.push_str(&class(exception));
     }
     source.push_str(&table(&failing, &exceptions));
-    Ok(())
+    export(files, &generated)
 }
 
 /// The operations of the document that declare a failure type, with the class
@@ -187,54 +176,31 @@ fn document_of<'a>(request: &'a Json, identity: &str) -> Option<(&'a str, &'a Js
 }
 
 /// The exception generated for a failure type: named for the class the
-/// generator renders for it, and importing that class from its module.
+/// generator derives from the type's title, and importing the model the
+/// generator rendered for it, whether a class or a `type` statement.
 fn exception(
     identity: &str,
     request: &Json,
     files: &BTreeMap<String, String>,
 ) -> Result<Exception, String> {
-    if let Some(tail) = identity.strip_prefix("ix://filament/native/") {
-        let (_, annotation, import) = NATIVES
-            .iter()
-            .find(|(name, _, _)| *name == tail)
-            .ok_or_else(|| {
-                format!("the native failure type {identity} has no Python annotation")
-            })?;
-        return Ok(Exception {
-            name: format!("{tail}Failure"),
-            annotation: (*annotation).to_owned(),
-            import: import.map(str::to_owned),
-        });
-    }
     let (path, document) = document_of(request, identity)
         .ok_or_else(|| format!("no schema document projects the failure type {identity}"))?;
     let title = document
         .get("title")
         .and_then(Json::as_str)
         .ok_or("missing schema title")?;
+    let class = naming::class_name(title);
     let module = naming::module_file(path);
     let source = files
         .get(&module)
         .ok_or_else(|| format!("missing model module {module} for the failure type {identity}"))?;
-    let class = naming::model_class(source, &naming::class_name(title))
-        .ok_or_else(|| format!("missing model class for the failure type {identity}"))?;
+    let model = naming::model_name(source, &class)
+        .ok_or_else(|| format!("missing model for the failure type {identity}"))?;
     let stem = module.trim_end_matches(".py");
     Ok(Exception {
         name: format!("{class}Failure"),
-        import: Some(format!("from .{stem} import {class}")),
-        annotation: class,
-    })
-}
-
-fn declared_names(source: &str) -> impl Iterator<Item = &str> {
-    source.lines().filter_map(|line| {
-        if let Some(rest) = line.strip_prefix("class ") {
-            return rest.split(['(', ':']).next();
-        }
-        let end = line.find([':', ' ', '='])?;
-        let name = &line[..end];
-        (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
-            .then_some(name)
+        import: format!("from .{stem} import {model}"),
+        annotation: model,
     })
 }
 
@@ -292,7 +258,7 @@ fn document_protocols(
 fn add_imports(source: &mut String, exceptions: &BTreeMap<&str, Exception>) -> Result<(), String> {
     let needed: BTreeSet<&str> = exceptions
         .values()
-        .filter_map(|exception| exception.import.as_deref())
+        .map(|exception| exception.import.as_str())
         .filter(|statement| !source.lines().any(|line| line == *statement))
         .collect();
     if needed.is_empty() {
@@ -333,6 +299,64 @@ fn table(failing: &[Failing], exceptions: &BTreeMap<&str, Exception>) -> String 
     }
     text.push_str("}\n");
     text
+}
+
+/// Re-exports the generated names from the package root, beside the other
+/// construct tables.
+fn export(files: &mut BTreeMap<String, String>, names: &BTreeSet<String>) -> Result<(), String> {
+    let Some(root) = files.get_mut(ROOT) else {
+        return Ok(());
+    };
+    let import = "from .constructs import ";
+    let mut lines: Vec<String> = root.lines().map(str::to_owned).collect();
+    let mut exported: BTreeSet<String> = names.clone();
+    match lines.iter().position(|line| line.starts_with(import)) {
+        Some(at) => {
+            exported.extend(naming::imported_names(&lines[at][import.len()..]));
+            lines[at] = format!("{import}{}", join(&exported));
+        }
+        None => {
+            let at = lines
+                .iter()
+                .rposition(|line| line.starts_with("from "))
+                .ok_or("missing package imports")?;
+            lines.insert(at + 1, format!("{import}{}", join(&exported)));
+        }
+    }
+    let start = lines
+        .iter()
+        .position(|line| line == "__all__ = [")
+        .ok_or("missing package exports")?;
+    let end = start
+        + lines[start..]
+            .iter()
+            .position(|line| line == "]")
+            .ok_or("unterminated package exports")?;
+    let mut listed: BTreeSet<String> = lines[start + 1..end]
+        .iter()
+        .filter_map(|line| {
+            line.trim()
+                .strip_suffix(',')?
+                .strip_prefix('"')?
+                .strip_suffix('"')
+        })
+        .map(str::to_owned)
+        .collect();
+    listed.extend(names.iter().cloned());
+    lines.splice(
+        start + 1..end,
+        listed.iter().map(|name| format!("    \"{name}\",")),
+    );
+    *root = format!("{}\n", lines.join("\n"));
+    Ok(())
+}
+
+fn join(names: &BTreeSet<String>) -> String {
+    names
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// A Python string literal for `value`.

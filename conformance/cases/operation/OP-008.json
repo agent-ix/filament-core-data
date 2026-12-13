@@ -1,0 +1,59 @@
+{
+	"id": "OP-008",
+	"title": "An operation whose failure type is the clock type is rejected",
+	"family": "operation",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/fails",
+			"value": {
+				"typeRef": "ix://filament/native/Clock"
+			}
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "An operation's optional `fails` names the one type it fails with, resolved as `returns.typeRef` is"
+		}
+	],
+	"provenance": {
+		"authoredFor": "agent-ix/filament-core-data#20",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/operations/0/fails/typeRef",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+					"severity": "error",
+					"message": "the operation failure type resolves to no declared type",
+					"owner": "ix://agent-ix/conformance/Root/resize",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

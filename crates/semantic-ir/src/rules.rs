@@ -1701,7 +1701,7 @@ fn per_type<'a>(
                     .and_then(|fails| fails.get("typeRef"))
                     .and_then(Json::as_str)
                 {
-                    if !special_type_ref(type_ref) && !resolves(&declared, type_ref) {
+                    if !resolves(&declared, type_ref) {
                         sink.emit(
                             child(&child(&operation_at, "fails"), "typeRef"),
                             UNRESOLVED_TYPE_REF,

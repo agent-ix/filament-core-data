@@ -9,7 +9,10 @@ use agent_ix_semantic_ir::{
 };
 
 mod failures;
-pub mod naming;
+mod naming;
+mod structure;
+
+pub use structure::bind_structure;
 
 use super::{diagnostic, json_schema, result, File, Generation, State, Target};
 use ix_trace_rs::implements;

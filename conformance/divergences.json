@@ -372,6 +372,54 @@
 			"verdict": "implementation-defect",
 			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
 			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-065",
+			"case": "OP-007",
+			"adapter": "python-backend",
+			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"owner": "python-backend owner under PLAT-2234",
+			"owningIssue": "PLAT-2234",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The Python IR reader, a schema-layer reader the failure-type change leaves unedited, does not read an operation's `fails`, so it never resolves `fails.typeRef` and accepts a failure type that resolves to no declared type.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-066",
+			"case": "OP-007",
+			"adapter": "python-backend",
+			"code": "result-state",
+			"owner": "python-backend owner under PLAT-2234",
+			"owningIssue": "PLAT-2234",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-067",
+			"case": "OP-008",
+			"adapter": "python-backend",
+			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"owner": "python-backend owner under PLAT-2234",
+			"owningIssue": "PLAT-2234",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The Python IR reader, a schema-layer reader the failure-type change leaves unedited, does not read an operation's `fails`, so it never resolves `fails.typeRef` and accepts a failure type that resolves to no declared type.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-068",
+			"case": "OP-008",
+			"adapter": "python-backend",
+			"code": "result-state",
+			"owner": "python-backend owner under PLAT-2234",
+			"owningIssue": "PLAT-2234",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
+			"reviewBy": "2026-12-31"
 		}
 	]
 }

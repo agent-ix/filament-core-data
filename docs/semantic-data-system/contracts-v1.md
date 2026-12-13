@@ -108,7 +108,7 @@ resolves: an export named by a declared manifest import. A target resolving to
 none of the three is refused (ADR-0009).
 
 An operation's optional `fails` names the one type it fails with, resolved as `returns.typeRef` is
-and raising `UNRESOLVED_TYPE_REF` at `fails/typeRef` when it resolves to no type. A failure type that
+and raising `UNRESOLVED_TYPE_REF` at `fails/typeRef` when it resolves to no type, including the native clock and a unit, which have no instances. A failure type that
 resolves to a type of construct shape `interface` or `namespace` has no instances and raises
 `INVALID_FAILURE_TYPE`. Several failures are authored as one union or enumeration type. A document
 that declares no `fails` is unaffected, and `contractVersion` stays `2.0.0`.

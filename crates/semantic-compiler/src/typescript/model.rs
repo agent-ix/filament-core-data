@@ -14,7 +14,7 @@ const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wi
 
 /// The identity under which the generated `OperationResult` type reserves its
 /// name, so a document type of that name is refused as a collision.
-const OPERATION_RESULT: (&str, &str) =
+pub(super) const OPERATION_RESULT: (&str, &str) =
     ("ix://agent-ix/generated/OperationResult", "OperationResult");
 
 pub(super) struct Model<'a> {
@@ -218,19 +218,7 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
     let ir = bundle.get("ir").ok_or(ModelError::Invalid)?;
     let document = Document::read(bundle).ok_or(ModelError::Invalid)?;
     let definitions = ordered(array(ir, "types"));
-    let declares_failure = definitions.iter().any(|node| {
-        array(node, "operations")
-            .iter()
-            .any(|operation| operation.get("fails").is_some())
-    });
-    let names = reserve(
-        definitions
-            .iter()
-            .map(|node| (text(node, "identity"), text(node, "displayName")))
-            .chain(declares_failure.then_some(OPERATION_RESULT)),
-    )
-    .map_err(ModelError::Names)?;
-    let constructs = array(ir, "constructs")
+    let constructs: HashMap<(&str, &str), Declaration> = array(ir, "constructs")
         .iter()
         .filter_map(|entry| {
             Some((
@@ -239,6 +227,19 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
             ))
         })
         .collect();
+    let emits_result = definitions.iter().any(|node| {
+        kind_of(&constructs, node) == "interface"
+            && array(node, "operations")
+                .iter()
+                .any(|operation| operation.get("fails").is_some())
+    });
+    let names = reserve(
+        definitions
+            .iter()
+            .map(|node| (text(node, "identity"), text(node, "displayName")))
+            .chain(emits_result.then_some(OPERATION_RESULT)),
+    )
+    .map_err(ModelError::Names)?;
     let mut constraints = HashMap::<&str, Vec<&Json>>::new();
     for definition in &definitions {
         for constraint in array(definition, "constraints") {
@@ -360,20 +361,7 @@ impl<'a> Resolver<'a> {
     }
 
     fn kind(&self, node: &'a Json) -> &'a str {
-        construct_key(node)
-            .and_then(|key| self.constructs.get(&key))
-            .map_or_else(
-                || text(node, "kind"),
-                |declaration| match declaration.shape {
-                    Shape::Record | Shape::Sequence => "record",
-                    Shape::StateMachine => "state_machine",
-                    Shape::Enumeration => "enum",
-                    Shape::Interface => "interface",
-                    Shape::Namespace => "namespace",
-                    Shape::Alias => "alias",
-                    Shape::Tuple => "tuple",
-                },
-            )
+        kind_of(&self.constructs, node)
     }
 
     #[implements("FR-142-AC-20")]
@@ -566,4 +554,23 @@ pub(super) fn extension<'a>(node: &'a Json, identity: &str) -> Option<&'a Json> 
         .iter()
         .find(|entry| text(entry, "identity") == identity)?
         .get("payload")
+}
+
+/// The declaration kind of a type: its construct shape, or the authored kind
+/// when no construct declares it.
+fn kind_of<'a>(constructs: &HashMap<(&'a str, &'a str), Declaration>, node: &'a Json) -> &'a str {
+    construct_key(node)
+        .and_then(|key| constructs.get(&key))
+        .map_or_else(
+            || text(node, "kind"),
+            |declaration| match declaration.shape {
+                Shape::Record | Shape::Sequence => "record",
+                Shape::StateMachine => "state_machine",
+                Shape::Enumeration => "enum",
+                Shape::Interface => "interface",
+                Shape::Namespace => "namespace",
+                Shape::Alias => "alias",
+                Shape::Tuple => "tuple",
+            },
+        )
 }

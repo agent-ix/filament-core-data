@@ -14,8 +14,8 @@ use jsonschema::{error::ValidationErrorKind, Validator};
 use serde::Serialize;
 use std::{collections::HashSet, fmt, str::FromStr, sync::OnceLock};
 
-pub mod python;
-pub use python::Producer;
+mod python;
+pub use python::{bind_structure, Producer};
 
 /// Structural values describe a declaration. They never become instance fields.
 #[implements("FR-142-AC-20")]
