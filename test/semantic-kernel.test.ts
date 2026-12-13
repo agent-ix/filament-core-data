@@ -411,13 +411,11 @@ describe("TC-1588..1592 cross-language agreement through the corpus (FR-090)", (
 	// TC-1592
 	it("runs clean", () => {
 		expect(report.exitCode).toBe(0);
-		// fcd#187 adds PRES-011..015 (a `nullable` authored as `1`, `"true"`,
-		// `null`, `{}`, and absent) to the committed corpus, landing on 111.
-		// fcd#199/#200's review adds IDENT-006, REL-007 and PRES-016 (findings
-		// 12, 9 and 5/R2), landing on 114. That review's H5 adds CONS-008 (an
-		// inline field constraint checked for applicability), landing on 115.
-		// PLAT-1205 retires PKG-006. PLAT-834 adds REL-008 and REL-009.
-		expect(report.coverage.totalCases).toBe(116);
+		// The runner reports every case the committed manifest lists.
+		const manifest = JSON.parse(
+			readFileSync(resolve(root, "conformance/corpus.json"), "utf8"),
+		) as { cases: unknown[] };
+		expect(report.coverage.totalCases).toBe(manifest.cases.length);
 	});
 });
 
