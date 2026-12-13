@@ -61,7 +61,7 @@
 			],
 			"finding": "`common.schema.json#/$defs/extension` carries `capability`, and `contracts-v1.md` says unknown required capabilities fail; `consumer-policy.schema.json` has `unknownExtensions` and `exports` but no capability member.",
 			"consequence": "The rule 'a required capability no consumer admits fails' has no expressible input, so it cannot be checked as written.",
-			"corpusDisposition": "The oracle decides the reachable half — a required extension whose identity the policy does not list while it rejects unknown extensions — and records that the capability half is unexpressible.",
+			"corpusDisposition": "The oracle decides the reachable half — a required extension whose identity the policy does not list while it rejects unknown extensions — and records that the capability half is unexpressible. The required-extension defect has one spelling, `agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION`, in this registry and in the cross-target verdict fixture. The set of capabilities a consumer admits stays empty by decision, so the accepting arm stays untestable until a published policy member can carry one.",
 			"owningIssue": "agent-ix/filament-core-data#9",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"

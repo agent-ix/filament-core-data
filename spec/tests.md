@@ -772,7 +772,7 @@ active test cases for those criteria.
 | TC-704 | The Rust reader's module graph reaches neither the oracle nor the compiler reader | Static | P0 | FR-059-AC-7, FR-059-CON-1 |
 | TC-705 | Every success case generates a compiling crate and round-trips its own document | Integration | P0 | FR-059-AC-8 |
 | TC-706 | Every invalid case is rejected naming a registered code | Integration | P0 | FR-059-AC-9 |
-| TC-707 | The five published target verdicts are decided exactly as the rust column states | Unit | P0 | FR-059-AC-10 |
+| TC-707 | The rust column of every published target verdict row is decided by the generated crate, and every code the fixture names is a registry member | Unit | P0 | FR-059-AC-10 |
 | TC-708 | The reader returns diagnostics and never panics over mutated documents | Fuzz | P0 | FR-059-AC-11, FR-059-CON-5 |
 | TC-709 | Review the original Rust adapter change for the conformance registry and coverage restrictions | Manual | P0 | FR-059-AC-12, FR-059-CON-2 |
 | TC-710 | Removing the adapter command returns the slot to unmet, and the GAP-011 dependency is recorded | Integration | P0 | FR-059-AC-13, FR-059-AC-14, FR-059-CON-4 |
@@ -2115,4 +2115,5 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1963 | Decode and encode every declaration with Serde, strict TypeScript, BaseModel and Pydantic dataclass consumers. Reject missing required members and unknown comparators and preserve edited values and nested member presence. | Integration | P0 | FR-155-AC-4, FR-155-AC-5, FR-155-AC-6 |
 | TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
 | TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |
+| TC-1972 | Decide every `target-verdicts.json` row from the generated Rust crate, TypeScript validators, JSON Schema, Pydantic models and dataclass models, require the register to name only driven targets, and fail on an unregistered or unreproduced divergence. | Integration | P0 | FR-090-AC-23, FR-032-AC-9, FR-066-AC-20, FR-100-AC-16, FR-100-AC-17 |
 | TC-1971 | A reference target provided only by a graph export is accepted, an alias target provided only by a graph export is refused, and a reference or relationship target no source provides is refused at its target pointer | Unit | P0 | FR-036-AC-12, FR-036-AC-13, FR-036-AC-14, FR-036-AC-15, FR-036-AC-16 |

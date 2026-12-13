@@ -182,3 +182,54 @@ fn exact_numeric_keyword_forms_keep_wide_strings_and_decimal_aliases() {
     assert!(validator.is_valid(&serde_json::json!("1.1")));
     assert!(!validator.is_valid(&serde_json::json!("1.2")));
 }
+
+#[trace("FR-100-AC-16")]
+#[test]
+fn octet_bounds_render_as_one_pattern_over_octet_counts() {
+    use super::Object;
+    use agent_ix_semantic_ir::json::Json;
+    let canonical = |octets: usize| {
+        let tail = match octets % 3 {
+            0 => "",
+            1 => "AA==",
+            _ => "AAA=",
+        };
+        format!("{}{tail}", "AAAA".repeat(octets / 3))
+    };
+    let cases: [(Option<usize>, Option<usize>); 10] = [
+        (None, Some(0)),
+        (None, Some(1)),
+        (None, Some(2)),
+        (None, Some(3)),
+        (None, Some(4)),
+        (None, Some(7)),
+        (Some(1), None),
+        (Some(4), None),
+        (Some(2), Some(7)),
+        (Some(5), Some(4)),
+    ];
+    for (lower, upper) in cases {
+        let mut schema = Object::new([
+            ("type", super::string("string")),
+            ("contentEncoding", super::string("base64")),
+        ]);
+        for (key, bound) in [("minLength", lower), ("maxLength", upper)] {
+            if let Some(bound) = bound {
+                schema.set(key, Json::Number(bound.to_string()));
+            }
+        }
+        let rendered: Value = serde_json::from_str(&super::pretty(&schema.into_json())).unwrap();
+        assert!(rendered.get("minLength").is_none() && rendered.get("maxLength").is_none());
+        let validator = jsonschema::draft202012::new(&rendered).unwrap();
+        for octets in 0..=10 {
+            let expected = lower.is_none_or(|lower| octets >= lower)
+                && upper.is_none_or(|upper| octets <= upper);
+            assert_eq!(
+                validator.is_valid(&Value::String(canonical(octets))),
+                expected,
+                "{lower:?}..{upper:?} over {octets} octets"
+            );
+        }
+        assert!(!validator.is_valid(&Value::String("AB==".into())));
+    }
+}

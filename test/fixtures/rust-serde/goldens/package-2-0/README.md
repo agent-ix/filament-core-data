@@ -15,11 +15,9 @@ carries is `agent-ix:plain-text`, and no published artifact states the
 language that name checks: `common.schema.json` does not define it, FR-029
 says only that the name is namespaced, and no fixture pins a rejected value.
 Registering a check would be this backend deciding a cross-language
-validation rule that belongs to the constraint vocabulary — the same shape
-as choosing a JSON wire form for the `bytes` kernel scalar, which is filed
-as issue #58. Every `format` operand therefore raises
-`agent-ix.rust-backend.UNKNOWN_FORMAT` and stops generation until a
-definition is published.
+validation rule that belongs to the constraint vocabulary. Every `format`
+operand therefore raises `agent-ix.rust-backend.UNKNOWN_FORMAT` and stops
+generation until a definition is published.
 
 The set of capabilities this crate admits is empty, and the emptiness is a
 stated decision rather than an omission. `consumer-policy.schema.json` is

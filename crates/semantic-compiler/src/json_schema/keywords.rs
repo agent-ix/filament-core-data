@@ -2,6 +2,7 @@ use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::number::ecma_number_to_string;
 use agent_ix_semantic_ir::rules::is_canonical_integer;
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
+use ix_trace_rs::implements;
 
 use super::{get, list, object, string, Object};
 
@@ -52,11 +53,14 @@ pub(super) fn scalar(name: &str) -> Option<Object> {
             ("type", string("string")),
             ("pattern", string(r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?$")),
         ]),
-        // The frozen generator emits the encoding annotation. FR-100's
-        // canonical Base64 and decoded-octet constraints are a separate delta.
+        // The Bytes wire form of FR-032: canonical padded base64, matched
+        // exactly by the published ECMA-262 pattern. A bound over octets is not
+        // yet rendered as a pattern, so a `minLength` or `maxLength` constraint
+        // still lands as a character count.
         "bytes" => Object::new([
             ("type", string("string")),
             ("contentEncoding", string("base64")),
+            ("pattern", string(BYTES_PATTERN)),
         ]),
         "date" | "duration" | "uuid" | "datetime" => Object::new([
             ("type", string("string")),
@@ -432,4 +436,65 @@ pub(super) fn numeric_enum(values: &[Json]) -> Json {
             })
             .collect(),
     )
+}
+
+/// The ECMA-262 pattern that matches exactly the canonical padded base64
+/// strings of the Bytes wire form.
+pub(crate) const BYTES_PATTERN: &str =
+    r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$";
+
+/// Replaces a `minLength` or `maxLength` over a base64 `bytes` schema with a
+/// pattern over octets, because those keywords count characters and the
+/// bound counts octets.
+///
+/// A string of `g` whole groups and a tail of `t` octets holds `3g + t`
+/// octets, so each tail length gets the whole-group range that keeps the count
+/// inside the bound.
+#[implements("FR-100-AC-16")]
+pub(super) fn octet_bounds(schema: &mut Object) {
+    let is_bytes = schema.get("contentEncoding").and_then(Json::as_str) == Some("base64");
+    let bound = |schema: &Object, key: &str| {
+        schema
+            .get(key)
+            .and_then(Json::as_f64)
+            .map(|value| value as usize)
+    };
+    let (lower, upper) = (bound(schema, "minLength"), bound(schema, "maxLength"));
+    if !is_bytes || (lower.is_none() && upper.is_none()) {
+        return;
+    }
+    schema.remove("minLength");
+    schema.remove("maxLength");
+    let lower = lower.unwrap_or(0);
+    let group = "(?:[A-Za-z0-9+/]{4})";
+    let tails = [
+        "",
+        "[A-Za-z0-9+/][AQgw]==",
+        "[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=",
+    ];
+    let mut alternatives = Vec::new();
+    for (octets, tail) in tails.iter().enumerate() {
+        let least = lower.saturating_sub(octets).div_ceil(3);
+        let most = match upper {
+            Some(upper) if upper < octets => continue,
+            Some(upper) => Some((upper - octets) / 3),
+            None => None,
+        };
+        if most.is_some_and(|most| most < least) {
+            continue;
+        }
+        let repeat = match (least, most) {
+            (0, Some(0)) => String::new(),
+            (least, Some(most)) if least == most => format!("{group}{{{least}}}"),
+            (least, Some(most)) => format!("{group}{{{least},{most}}}"),
+            (least, None) => format!("{group}{{{least},}}"),
+        };
+        alternatives.push(format!("{repeat}{tail}"));
+    }
+    let pattern = if alternatives.is_empty() {
+        r"^[^\s\S]$".to_owned()
+    } else {
+        format!("^(?:{})$", alternatives.join("|"))
+    };
+    schema.set("pattern", string(pattern));
 }
