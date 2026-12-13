@@ -2115,3 +2115,12 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1963 | Decode and encode every declaration with Serde, strict TypeScript, BaseModel and Pydantic dataclass consumers. Reject missing required members and unknown comparators and preserve edited values and nested member presence. | Integration | P0 | FR-155-AC-4, FR-155-AC-5, FR-155-AC-6 |
 | TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
 | TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |
+| TC-1973 | The schema admits an operation `fails` holding one identity and refuses an extra member, a missing `typeRef` and a non-identity `typeRef`. | Unit | P0 | FR-157-AC-1, FR-157-AC-2 |
+| TC-1974 | An unresolved `fails` type raises `UNRESOLVED_TYPE_REF` in the Rust reader, the TypeScript reader and the oracle. A `fails` type of shape `interface` or `namespace` raises `INVALID_FAILURE_TYPE` in the Rust and TypeScript readers. | Unit | P0 | FR-157-AC-3, FR-157-AC-4 |
+| TC-1975 | `@fails(T)` lowers to `fails.typeRef`. A second `@fails`, a non-type argument and an interface target are refused with their codes. | Unit | P0 | FR-157-AC-5, FR-157-AC-6, FR-157-AC-7, FR-157-AC-8 |
+| TC-1976 | A generated Rust consumer implements a trait whose method returns `Result<R, F>` or `Result<(), F>`, and a method returning the bare value no longer compiles. | Integration | P0 | FR-157-AC-9 |
+| TC-1977 | A strict TypeScript consumer implements an interface whose method returns `OperationResult<R, F>` or `OperationResult<void, F>`, and `OperationResult` is absent from a document without `fails`. | Integration | P0 | FR-157-AC-10, FR-157-AC-11 |
+| TC-1978 | The Python target emits one `<F>Failure` class per failure type, the `OPERATION_FAILURES` table and an unchanged Protocol signature. | Unit | P0 | FR-157-AC-12, FR-157-AC-13, FR-157-AC-14 |
+| TC-1979 | Rust and TypeScript goldens and the Python failure pass are unchanged for a document that declares no `fails`. | Unit | P0 | FR-157-AC-15 |
+| TC-1980 | The four compatibility classifiers report `breaking` when `fails` is added to, removed from or changed on an existing operation. | Unit | P0 | FR-157-AC-16, FR-157-AC-17, FR-157-AC-18, FR-157-AC-19 |
+| TC-1981 | The JSON Schema projection carries an operation's `fails` unchanged inside `x-agent-ix-operations`. | Unit | P0 | FR-157-AC-20 |
