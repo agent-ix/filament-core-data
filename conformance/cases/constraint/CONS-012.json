@@ -15,7 +15,8 @@
 		{
 			"op": "add",
 			"path": "/ir/types/8/fields/1/constraints",
-			"value": [{
+			"value": [
+				{
 					"identity": "ix://agent-ix/conformance/constraint/node-label-max-length",
 					"keyword": "maxLength",
 					"appliesTo": "ix://agent-ix/conformance/Node/label",
@@ -29,7 +30,8 @@
 							"startColumn": 3
 						}
 					}
-				}]
+				}
+			]
 		}
 	],
 	"covers": ["CR-constraint"],

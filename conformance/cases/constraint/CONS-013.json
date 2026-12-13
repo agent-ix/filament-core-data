@@ -15,7 +15,8 @@
 		{
 			"op": "add",
 			"path": "/ir/types/9/operations/0/params/0/constraints",
-			"value": [{
+			"value": [
+				{
 					"identity": "ix://agent-ix/conformance/constraint/resize-size-min",
 					"keyword": "min",
 					"appliesTo": "ix://agent-ix/conformance/Root/resize/size",
@@ -29,7 +30,8 @@
 							"startColumn": 3
 						}
 					}
-				}]
+				}
+			]
 		}
 	],
 	"covers": ["CR-constraint"],
