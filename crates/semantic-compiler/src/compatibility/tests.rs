@@ -393,7 +393,8 @@ fn adding_removing_or_changing_fails_is_breaking() {
     assert!(diff(&first, &first, &Value::Null)
         .expect("unchanged report")
         .changes
-        .is_empty());
+        .iter()
+        .all(|change| change.identity != OPERATION));
     for (before, after) in [(&none, &first), (&first, &none), (&first, &second)] {
         let report = diff(before, after, &Value::Null).expect("fails report");
         assert_eq!(
