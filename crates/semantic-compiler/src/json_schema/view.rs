@@ -128,7 +128,7 @@ impl<'a> View<'a> {
         self.subjects.of(text(node, "identity"))
     }
 
-    fn integer_constraints(&self, identity: &str) -> Vec<&'a Json> {
+    pub(super) fn chain_constraints(&self, identity: &str) -> Vec<&'a Json> {
         let mut chain = Vec::new();
         let mut seen = BTreeSet::new();
         let mut current = identity;
@@ -312,7 +312,7 @@ impl<'a> View<'a> {
             }
             "alias" => {
                 if self.scalar(identity, Some("integer")) == Some("integer") {
-                    keywords::integer(self.integer_constraints(identity).into_iter())
+                    keywords::integer(self.chain_constraints(identity).into_iter())
                 } else if node.has("decimal") {
                     keywords::decimal(get(node, "decimal"))
                 } else {
@@ -424,7 +424,7 @@ impl<'a> View<'a> {
         let scalar = self.scalar(reference, None);
         let is_integer = self.scalar(reference, Some("integer")) == Some("integer");
         let inherited = if is_integer {
-            self.integer_constraints(reference)
+            self.chain_constraints(reference)
         } else {
             Vec::new()
         };

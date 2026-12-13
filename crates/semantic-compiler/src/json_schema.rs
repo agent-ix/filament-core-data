@@ -231,7 +231,7 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
     list(ir, "types")
         .iter()
         .flat_map(|definition| {
-            keywords::repeated(&view.constraints_of(definition))
+            keywords::repeated(&view.chain_constraints(text(definition, "identity")))
                 .into_iter()
                 .map(|keyword| {
                     loss(

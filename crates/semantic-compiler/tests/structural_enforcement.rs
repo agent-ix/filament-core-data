@@ -2512,9 +2512,18 @@ fn the_json_schema_carries_the_declared_default_of_each_covered_kind() {
 #[trace("TC-2104", "FR-100-AC-22", "FR-054-AC-26", "FR-064-AC-31")]
 #[test]
 fn a_constraint_naming_no_type_of_the_document_is_refused_by_every_target() {
-    for subject in ["ix://filament/native/String", "ix://other/pkg/Thing"] {
+    for (subject, keyword) in [
+        ("ix://filament/native/String", "maxLength"),
+        ("ix://other/pkg/Thing", "maxLength"),
+        ("ix://filament/unit/ms", "max"),
+    ] {
         let mut ir = verdict_fixture();
-        type_mut(&mut ir, "Label")["constraints"][0]["appliesTo"] = json!(subject);
+        let entry = &mut type_mut(&mut ir, "Label")["constraints"][0];
+        entry["appliesTo"] = json!(subject);
+        entry["keyword"] = json!(keyword);
+        if keyword == "max" {
+            entry["operands"] = json!({"value": "3"});
+        }
         let position = ir["types"]
             .as_array()
             .unwrap()
@@ -2625,4 +2634,26 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
             "{keyword}: {diagnostics:#?}"
         );
     }
+    let mut ir = verdict_fixture();
+    let origin = type_mut(&mut ir, "Label")["origin"].clone();
+    for (owner, subject) in [("Text", "Text"), ("Label", "Tag")] {
+        type_mut(&mut ir, owner)["constraints"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "identity": format!("ix://agent-ix/verdicts/constraint/{owner}/chainedPattern"),
+                "keyword": "pattern",
+                "operands": {"regex": "^a", "dialect": "ecma-262"},
+                "appliesTo": format!("ix://agent-ix/verdicts/{subject}"),
+                "diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+                "origin": origin
+            }));
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let diagnostics = generate_diagnostics(&ir, "json-schema", scratch.path());
+    assert_eq!(
+        refusals(&diagnostics, code).len(),
+        1,
+        "a pattern on an alias and on its target: {diagnostics:#?}"
+    );
 }

@@ -1499,6 +1499,322 @@
 				"extensions": [],
 				"unknownPolicy": "reject",
 				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Cap",
+				"displayName": "Cap",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Cap/maxLength",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 3
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Cap",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Sign",
+				"displayName": "Sign",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/Cap"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Roomy",
+				"displayName": "Roomy",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Roomy/maxLength",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 5
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Sign",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Span",
+				"displayName": "Span",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Span/maxLength",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 5
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Span",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Mark",
+				"displayName": "Mark",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/Span"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Snug",
+				"displayName": "Snug",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Snug/maxLength",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 3
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Mark",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Hollow",
+				"displayName": "Hollow",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Hollow/minLength",
+						"keyword": "minLength",
+						"operands": {
+							"value": 0
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Hollow",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Hollow/nonEmpty",
+						"keyword": "nonEmpty",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Hollow",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Chained",
+				"displayName": "Chained",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/chained.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Chained/sign",
+						"name": "sign",
+						"typeRef": "ix://agent-ix/verdicts/Sign",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Chained/mark",
+						"name": "mark",
+						"typeRef": "ix://agent-ix/verdicts/Mark",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Chained/hollow",
+						"name": "hollow",
+						"typeRef": "ix://agent-ix/verdicts/Hollow",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/chained.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -2841,6 +3157,111 @@
 			},
 			"canonicalSemanticValue": {
 				"tag": "ab"
+			}
+		},
+		{
+			"id": "subject-alias-looser-list-keeps-target-bound",
+			"type": "Chained",
+			"value": {
+				"sign": "abcd"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "A list naming an alias cannot loosen the maximum its target states: four characters exceed the target maximum of three.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subject-alias-within-both",
+			"type": "Chained",
+			"value": {
+				"sign": "abc"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "Three characters satisfy the target maximum and the looser list naming the alias.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"sign": "abc"
+			}
+		},
+		{
+			"id": "subject-alias-tighter-list-binds",
+			"type": "Chained",
+			"value": {
+				"mark": "abcd"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "A list naming an alias tightens the maximum its target states: four characters exceed the alias list maximum of three.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subject-alias-tighter-list-accepted",
+			"type": "Chained",
+			"value": {
+				"mark": "abc"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "Three characters satisfy both the alias list and the target.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mark": "abc"
+			}
+		},
+		{
+			"id": "non-empty-over-zero-minimum-refuses-empty",
+			"type": "Chained",
+			"value": {
+				"hollow": ""
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "A nonEmpty constraint raises a minimum length of zero to one.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "non-empty-over-zero-minimum-accepts-text",
+			"type": "Chained",
+			"value": {
+				"hollow": "a"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "One character satisfies nonEmpty.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"hollow": "a"
 			}
 		}
 	],

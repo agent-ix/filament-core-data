@@ -353,7 +353,11 @@ pub(super) fn constraint(
                 "map" => "minProperties",
                 _ => "minLength",
             };
-            if schema.get(key).is_none() {
+            if schema
+                .get(key)
+                .and_then(Json::as_i64)
+                .is_none_or(|value| value < 1)
+            {
                 schema.set(key, signed(1));
             }
         }
@@ -523,7 +527,6 @@ pub(super) fn constrain<'a>(
     scalar: Option<&str>,
     policy: &Json,
 ) {
-    let mut set: Vec<String> = Vec::new();
     for entry in entries {
         let before = schema.0.clone();
         constraint(schema, entry, kind, scalar, policy);
@@ -534,15 +537,15 @@ pub(super) fn constrain<'a>(
             .cloned()
             .collect();
         for (key, value) in changed {
-            if !set.contains(&key) {
-                set.push(key);
-                continue;
-            }
-            let Some((_, old)) = before.iter().find(|(name, _)| *name == key) else {
-                continue;
-            };
             let lower = key.starts_with("min") || key.starts_with("exclusiveMin");
             let upper = key.starts_with("max") || key.starts_with("exclusiveMax");
+            let Some((_, old)) = before
+                .iter()
+                .find(|(name, _)| *name == key)
+                .filter(|_| lower || upper)
+            else {
+                continue;
+            };
             let kept = match (old.as_f64(), value.as_f64()) {
                 (Some(old_bound), Some(new_bound))
                     if (lower && new_bound > old_bound) || (upper && new_bound < old_bound) =>
