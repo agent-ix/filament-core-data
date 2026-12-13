@@ -575,6 +575,13 @@ class Occurrence(BaseModel):
     value: Any
 
 
+class Fails(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    typeRef: common_schema.SemanticIdentity
+
+
 class Returns(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1015,6 +1022,7 @@ class Operation(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    fails: Fails | None = None
     frame: Frame | None = None
     identity: common_schema.SemanticIdentity
     name: Annotated[str, Field(min_length=1)]
