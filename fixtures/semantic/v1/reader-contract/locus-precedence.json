@@ -514,6 +514,51 @@
 				"endLine": 2,
 				"endColumn": 4
 			}
+		},
+		{
+			"id": "line-feed-ending-source-identity-is-invalid",
+			"criteria": ["FR-068-AC-42", "FR-068-AC-47"],
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source\n",
+							"path": "a.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			},
+			"pointer": "/a",
+			"locus": null
+		},
+		{
+			"id": "positions-of-two-to-the-fifty-third-are-valid",
+			"criteria": ["FR-068-AC-42", "FR-068-AC-48"],
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "a.tsp",
+							"startLine": 9007199254740992,
+							"startColumn": 9007199254740992,
+							"endLine": 9007199254740992,
+							"endColumn": 9007199254740992
+						}
+					}
+				}
+			},
+			"pointer": "/a",
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "a.tsp",
+				"startLine": 9007199254740992,
+				"startColumn": 9007199254740992,
+				"endLine": 9007199254740992,
+				"endColumn": 9007199254740992
+			}
 		}
 	]
 }

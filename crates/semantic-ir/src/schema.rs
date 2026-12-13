@@ -59,23 +59,21 @@ impl Findings {
     /// The findings, with every location that is a strict prefix of another
     /// dropped, so one violation inside a cascade yields one diagnostic at the
     /// deepest failing node.
+    #[implements("FR-068-AC-46")]
     fn deepest(self) -> Vec<Finding> {
-        // A finding is shadowed when some other pointer is longer and begins
-        // with it. In sorted order every pointer beginning with `p` follows `p`
-        // contiguously, so the one after `p` begins with `p` exactly when one
-        // does: a sort and a lookup, not a scan of every pair.
-        let mut sorted: Vec<&str> = self.items.iter().map(|f| f.pointer.as_str()).collect();
-        sorted.sort_unstable();
-        sorted.dedup();
-        let shadowed: std::collections::HashSet<String> = sorted
+        // A finding is shadowed when another pointer begins with it followed
+        // by `/`. Every such pointer lists the shadowed one among the
+        // prefixes that end before one of its own `/`, so collecting those
+        // prefixes finds every shadowed pointer without comparing pairs.
+        let shadowed: std::collections::HashSet<String> = self
+            .items
             .iter()
-            .enumerate()
-            .filter(|(position, pointer)| {
-                sorted
-                    .get(position + 1)
-                    .is_some_and(|next| next.starts_with(**pointer))
+            .flat_map(|finding| {
+                finding
+                    .pointer
+                    .match_indices('/')
+                    .map(|(at, _)| finding.pointer[..at].to_owned())
             })
-            .map(|(_, pointer)| (*pointer).to_string())
             .collect();
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut kept: Vec<Finding> = Vec::new();
@@ -3569,7 +3567,9 @@ fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
 
 #[cfg(test)]
 mod tests {
-    use super::is_clause_language;
+    use ix_trace_rs::trace;
+
+    use super::{is_clause_language, Findings};
 
     /// Trace: FR-028-AC-5
     #[test]
@@ -3592,6 +3592,66 @@ mod tests {
             "quire", "fsl", "Filament", "QUIRE", "", "tla", "OCL", "acme:",
         ] {
             assert!(!is_clause_language(language), "{language}");
+        }
+    }
+
+    /// Only a location that is a strict path prefix of another is dropped:
+    /// siblings at any depth, a name that begins with another's and equal
+    /// locations are kept (once).
+    #[test]
+    #[trace("TC-2042", "FR-068-AC-46")]
+    fn deepest_drops_only_a_strict_path_prefix() {
+        let table: &[(&str, &[&str], &[&str])] = &[
+            ("nested", &["/ir/a", "/ir/a/b"], &["/ir/a/b"]),
+            (
+                "siblings at different depths",
+                &[
+                    "/ir/types/9/origin/source/startLine",
+                    "/ir/types/9/clauses/2/origin/source/startLine",
+                ],
+                &[
+                    "/ir/types/9/origin/source/startLine",
+                    "/ir/types/9/clauses/2/origin/source/startLine",
+                ],
+            ),
+            (
+                "siblings at equal depth",
+                &["/ir/a/x", "/ir/a/y"],
+                &["/ir/a/x", "/ir/a/y"],
+            ),
+            (
+                "a name that begins with another name is not a prefix",
+                &["/ir/types/1", "/ir/types/10"],
+                &["/ir/types/1", "/ir/types/10"],
+            ),
+            (
+                "a name that begins with another name plus a lower byte",
+                &["/ir/a", "/ir/a-b", "/ir/a/c"],
+                &["/ir/a-b", "/ir/a/c"],
+            ),
+            (
+                "an equal location is reported once",
+                &["/ir/a", "/ir/a"],
+                &["/ir/a"],
+            ),
+            (
+                "the root yields to any location",
+                &["", "/ir/a"],
+                &["/ir/a"],
+            ),
+            ("no location", &[], &[]),
+        ];
+        for (name, pointers, expected) in table {
+            let mut findings = Findings::new();
+            for pointer in *pointers {
+                findings.push(pointer, "m");
+            }
+            let found: Vec<String> = findings
+                .deepest()
+                .into_iter()
+                .map(|finding| finding.pointer)
+                .collect();
+            assert_eq!(found, *expected, "{name}");
         }
     }
 }

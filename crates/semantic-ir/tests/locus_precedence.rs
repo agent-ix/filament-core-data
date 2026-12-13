@@ -16,6 +16,7 @@ const TABLE: &str =
 /// Every case of the shared table must select exactly its stated locus.
 #[trace(
     "TC-2010",
+    "TC-2043",
     "FR-068-AC-33",
     "FR-068-AC-34",
     "FR-068-AC-35",
@@ -27,7 +28,9 @@ const TABLE: &str =
     "FR-068-AC-41",
     "FR-068-AC-42",
     "FR-068-AC-43",
-    "FR-068-AC-44"
+    "FR-068-AC-44",
+    "FR-068-AC-47",
+    "FR-068-AC-48"
 )]
 #[test]
 fn locus_follows_the_published_precedence_in_every_case() {

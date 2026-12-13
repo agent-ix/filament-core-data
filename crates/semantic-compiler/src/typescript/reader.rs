@@ -1,7 +1,7 @@
 //! Independent TypeScript admission rules. This module is private until the
 //! complete reader can take over the existing adapter slot.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use agent_ix_semantic_ir::diag::{
@@ -208,31 +208,78 @@ fn schema_sites(error: &ValidationError<'_>, sites: &mut BTreeSet<String>) {
     }
 }
 
-fn collapse(sites: BTreeSet<String>) -> Vec<String> {
-    let depth = |path: &str| path.bytes().filter(|character| *character == b'/').count();
-    let Some(deepest) = sites.iter().map(|path| depth(path)).max() else {
-        return Vec::new();
+/// The bundle members the oracle collapses on their own.
+const MEMBERS: [&str; 5] = [
+    "ir",
+    "manifest",
+    "packageGraph",
+    "profile",
+    "consumerPolicy",
+];
+
+/// The group a failing location is collapsed in: its member, its entry of
+/// `mappings`, or the envelope.
+fn group_of(path: &str) -> &str {
+    let Some(rest) = path.strip_prefix('/') else {
+        return "";
     };
-    let tied = sites
-        .iter()
-        .filter(|path| depth(path) == deepest)
-        .collect::<Vec<_>>();
-    if let Some((first, others)) = tied.split_first().filter(|(_, others)| !others.is_empty()) {
-        let mut common = first.as_str();
-        while let Some((parent, _)) = common.rsplit_once('/') {
-            common = parent;
-            if !common.is_empty()
-                && sites.contains(common)
-                && others.iter().all(|site| {
-                    site.strip_prefix(common)
-                        .is_some_and(|tail| tail.starts_with('/'))
-                })
-            {
-                return vec![common.to_owned()];
+    let member = rest.split('/').next().unwrap_or_default();
+    let member_end = 1 + member.len();
+    if MEMBERS.contains(&member) {
+        return &path[..member_end];
+    }
+    match path.get(member_end + 1..) {
+        Some(entry) if member == "mappings" => {
+            &path[..member_end + 1 + entry.find('/').unwrap_or(entry.len())]
+        }
+        _ => "",
+    }
+}
+
+/// The locations in `paths` that begin with `ancestor` followed by `/`.
+fn below<'a>(paths: &'a BTreeSet<String>, ancestor: &str) -> impl Iterator<Item = &'a String> {
+    let from = format!("{ancestor}/");
+    let to = format!("{ancestor}0");
+    paths.range(from..to)
+}
+
+/// The failing locations the oracle reports for one set of failing locations
+/// (FR-036): each location that is not a strict path prefix of another, with a
+/// failing node that carries several reported descendants reported in their
+/// place, collapsed inside each bundle member before a final pass drops any
+/// location that is a strict prefix of another member's.
+#[implements("FR-068-AC-45")]
+fn collapse(sites: BTreeSet<String>) -> Vec<String> {
+    let mut groups: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+    for site in &sites {
+        groups
+            .entry(group_of(site))
+            .or_default()
+            .insert(site.clone());
+    }
+    let mut reported = BTreeSet::new();
+    for paths in groups.values() {
+        let mut deepest: BTreeSet<String> = paths
+            .iter()
+            .filter(|path| below(paths, path).next().is_none())
+            .cloned()
+            .collect();
+        for ancestor in paths.iter().rev() {
+            let under: Vec<String> = below(&deepest, ancestor).cloned().collect();
+            if under.len() > 1 {
+                for path in &under {
+                    deepest.remove(path);
+                }
+                deepest.insert(ancestor.clone());
             }
         }
+        reported.extend(deepest);
     }
-    tied.into_iter().cloned().collect()
+    reported
+        .iter()
+        .filter(|path| below(&reported, path).next().is_none())
+        .cloned()
+        .collect()
 }
 
 fn finding(bundle: &Json, code: &'static str, pointer: String, message: &str) -> Located {
@@ -311,7 +358,7 @@ mod tests {
     use agent_ix_semantic_ir::{json::parse, patch::apply};
     use ix_trace_rs::trace;
 
-    use super::{check_document_members, finding, Limits, MemberAdmission, ResourceStop};
+    use super::{check_document_members, collapse, finding, Limits, MemberAdmission, ResourceStop};
     use agent_ix_semantic_ir::json::{to_canonical_string, Json};
 
     const CORE: &str = include_str!("../../../../conformance/bases/core-2-0.json");
@@ -322,6 +369,7 @@ mod tests {
     #[test]
     #[trace(
         "TC-2011",
+        "TC-2043",
         "FR-068-AC-33",
         "FR-068-AC-34",
         "FR-068-AC-35",
@@ -333,7 +381,9 @@ mod tests {
         "FR-068-AC-41",
         "FR-068-AC-42",
         "FR-068-AC-43",
-        "FR-068-AC-44"
+        "FR-068-AC-44",
+        "FR-068-AC-47",
+        "FR-068-AC-48"
     )]
     fn finding_locus_follows_the_published_precedence() {
         let table = parse(LOCUS_TABLE).expect("locus table");
@@ -352,6 +402,74 @@ mod tests {
                 .locus
                 .map(|locus| to_canonical_string(&locus));
             assert_eq!(found, expected, "{id}");
+        }
+    }
+
+    /// The sites kept from a set of failing locations follow the oracle's rule:
+    /// every location that is not a strict path prefix of another survives, and
+    /// a failing node with several reported descendants stands in for them.
+    #[test]
+    #[trace("TC-2041", "FR-068-AC-45")]
+    fn collapse_keeps_the_sites_the_oracle_keeps() {
+        let table: &[(&str, &[&str], &[&str])] = &[
+            ("nested", &["/ir/a", "/ir/a/b"], &["/ir/a/b"]),
+            (
+                "siblings at different depths",
+                &[
+                    "/ir/types/9/origin/source/startLine",
+                    "/ir/types/9/clauses/2/origin/source/startLine",
+                ],
+                &[
+                    "/ir/types/9/clauses/2/origin/source/startLine",
+                    "/ir/types/9/origin/source/startLine",
+                ],
+            ),
+            (
+                "siblings at equal depth",
+                &["/ir/a/x", "/ir/a/y"],
+                &["/ir/a/x", "/ir/a/y"],
+            ),
+            (
+                "a failing node with several descendants",
+                &["/ir/a", "/ir/a/x", "/ir/a/y/z"],
+                &["/ir/a"],
+            ),
+            (
+                "a failing node with one descendant",
+                &["/ir/a", "/ir/a/x"],
+                &["/ir/a/x"],
+            ),
+            (
+                "nested failing nodes with several descendants each",
+                &["/ir/a", "/ir/a/b", "/ir/a/b/x", "/ir/a/b/y", "/ir/a/c/z"],
+                &["/ir/a"],
+            ),
+            (
+                "a name that begins with another name is not a prefix",
+                &["/ir/types/1", "/ir/types/10/x"],
+                &["/ir/types/1", "/ir/types/10/x"],
+            ),
+            (
+                "separate members",
+                &["/ir/a/x", "/manifest/b"],
+                &["/ir/a/x", "/manifest/b"],
+            ),
+            (
+                "the envelope does not gather the members",
+                &["", "/ir/a/x", "/ir/b/y"],
+                &["/ir/a/x", "/ir/b/y"],
+            ),
+            (
+                "each mapping is its own member",
+                &["/mappings/0", "/mappings/0/x", "/mappings/1/y"],
+                &["/mappings/0/x", "/mappings/1/y"],
+            ),
+            ("one location", &["/ir/a"], &["/ir/a"]),
+            ("no location", &[], &[]),
+        ];
+        for (name, sites, expected) in table {
+            let found = collapse(sites.iter().map(|site| (*site).to_owned()).collect());
+            assert_eq!(found, *expected, "{name}");
         }
     }
 
@@ -643,7 +761,13 @@ mod tests {
     }
 
     #[test]
-    #[trace("FR-068-AC-29", "FR-068-AC-30", "FR-068-AC-31")]
+    #[trace(
+        "TC-2041",
+        "FR-068-AC-29",
+        "FR-068-AC-30",
+        "FR-068-AC-31",
+        "FR-068-AC-45"
+    )]
     fn independent_type_script_admission_matches_the_published_corpus() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let manifest =

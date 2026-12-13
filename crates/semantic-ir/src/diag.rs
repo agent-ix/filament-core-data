@@ -166,6 +166,7 @@ pub fn is_semantic_identity(text: &str) -> bool {
 /// `conformance/contract-gaps.json` GAP-002 records as impossible to compile
 /// under RE2. This reader therefore checks the published path structurally.
 /// Implements: FR-057-AC-7.
+#[implements("FR-068-AC-42", "FR-068-AC-48")]
 pub fn is_source_locus(value: &Json) -> bool {
     let members = match value.as_object() {
         Some(members) => members,
@@ -188,20 +189,23 @@ pub fn is_source_locus(value: &Json) -> bool {
         _ => return false,
     }
     for name in ["startLine", "startColumn"] {
-        match value.get(name).and_then(Json::as_i64) {
-            Some(line) if line >= 1 => {}
-            _ => return false,
+        if !value.get(name).is_some_and(is_position) {
+            return false;
         }
     }
-    for name in ["endLine", "endColumn"] {
-        if let Some(member) = value.get(name) {
-            match member.as_i64() {
-                Some(line) if line >= 1 => {}
-                _ => return false,
-            }
-        }
-    }
-    true
+    ["endLine", "endColumn"]
+        .into_iter()
+        .filter_map(|name| value.get(name))
+        .all(is_position)
+}
+
+/// Whether `value` is an integer of at least 1, of any magnitude: the
+/// published `sourceLocus` position schema sets no upper bound.
+#[implements("FR-068-AC-48")]
+fn is_position(value: &Json) -> bool {
+    value
+        .as_f64()
+        .is_some_and(|number| number.is_finite() && number.fract() == 0.0 && number >= 1.0)
 }
 
 /// Checks a relative path in the published schemas.

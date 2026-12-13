@@ -1,0 +1,98 @@
+{
+	"id": "PROV-014",
+	"title": "Schema violations at different depths of one type are each reported at their own location",
+	"family": "provenance",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/origin/source/startLine",
+			"value": 1
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/origin/source/startLine",
+			"value": 0
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/clauses/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/clause/root-size-again",
+				"language": "ocl",
+				"clauseId": "size-non-negative",
+				"text": "size >= 0",
+				"sourceSpan": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root-span.tsp",
+					"startLine": 12,
+					"startColumn": 3
+				},
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root-clause.tsp",
+						"startLine": 0,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic IR diagnostic severity and locus",
+			"quote": "including its relative path and position rules. Skip an invalid candidate."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2286",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/clauses/2/origin/source/startLine",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "minimum: must be >= 1 (comparison=\">=\" limit=1)",
+					"owner": "ix://agent-ix/conformance/clause/root-size-again",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root-span.tsp",
+						"startLine": 12,
+						"startColumn": 3
+					}
+				}
+			},
+			{
+				"pointer": "/ir/types/9/origin/source/startLine",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "minimum: must be >= 1 (comparison=\">=\" limit=1)",
+					"owner": "ix://agent-ix/conformance/Root",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

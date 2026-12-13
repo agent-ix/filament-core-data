@@ -1944,7 +1944,7 @@ describe("TC-635..419 blessing-free evidence and isolation (NFR-015, NFR-016)", 
 		).toEqual([]);
 	});
 
-	/** Traces: TC-2012; FR-068-AC-33..44. */
+	/** Traces: TC-2012; TC-2043; FR-068-AC-33..44; FR-068-AC-47; FR-068-AC-48. */
 	it("TC-2012 the oracle locates a diagnostic by the published precedence", () => {
 		const table = read(
 			join(
@@ -2049,6 +2049,22 @@ describe("TC-635..419 blessing-free evidence and isolation (NFR-015, NFR-016)", 
 			register.divergences.filter((row) => row.case in wanted),
 			"no adapter diverges on a locus-precedence case",
 		).toEqual([]);
+	});
+
+	/** Traces: TC-2040; FR-036-AC-17. */
+	it("TC-2040 the oracle reports a schema violation at each of two different depths", () => {
+		const found = api.loadCase("PROV-014") as {
+			expected: { diagnostics: { pointer: string }[] };
+		};
+		const expected = found.expected.diagnostics.map((entry) => entry.pointer);
+		expect(expected).toEqual([
+			"/ir/types/9/clauses/2/origin/source/startLine",
+			"/ir/types/9/origin/source/startLine",
+		]);
+		const rows = schemaDiagnostics(
+			corpus.buildInput(found as unknown as Json),
+		) as { pointer: string }[];
+		expect(rows.map((row) => row.pointer)).toEqual(expected);
 	});
 
 	it("TC-639 corpusVersion is the version a consumer pins, and the README says so", () => {

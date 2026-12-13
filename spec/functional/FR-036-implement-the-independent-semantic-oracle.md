@@ -36,7 +36,7 @@ from no implementation under test.
 ## Behavior
 
 - The oracle SHALL validate each present bundle member against its published schema with a JSON Schema 2020-12 implementation pinned in `devDependencies`.
-- The oracle SHALL report a schema violation as one diagnostic per distinct failing instance location, discarding any location that is a strict prefix of another reported location, so that one violation inside a `oneOf` or `allOf` cascade yields one diagnostic at the deepest failing node.
+- The oracle SHALL report a schema violation as one diagnostic per distinct failing instance location, discarding any location that is a strict prefix of another reported location, so that one violation inside a `oneOf` or `allOf` cascade yields one diagnostic at the deepest failing node. A location is a strict prefix of another when the other begins with it followed by `/`.
 - The oracle SHALL return only the schema layer's diagnostics when that layer produced any, so that a schema-decided case is decided once.
 - The oracle SHALL decide the cross-field rules the schema cannot express: presence derived from multiplicity; `ordered` and `unique` only on a collection; `unit` only where `typeRef` resolves through aliases to a scalar; the closed constraint keyword vocabulary with its per-keyword operand types and applicability table; a `pattern` operand that compiles under ECMA-262; clause id uniqueness per type; a `sourceSpan` on a source-originated clause; `pre` and `post` binding to a declared `clauseId`; relationship target resolution to a document type or a manifest export; the declared edge-category set; acyclic composite relationship graphs; and duplicate field and parameter names.
 - The oracle SHALL decide the rules that no reader in this repository decides at the merge base of this branch: document-wide identity uniqueness across types, fields, variants, constraints, relationships, operations, clauses, and occurrences; alias cycles; `occurrences[].definition` resolution; `union` variant `payloadType` resolution; and `sequence.items` and `map.values` resolution.
@@ -85,15 +85,17 @@ from no implementation under test.
 | FR-036-AC-7 | A pair carrying both an optional and a required addition classifies `breaking` and names both changes; the same optional addition alone classifies `additive` under a preserving consumer policy and `conditional` with no policy. | Test |
 | FR-036-AC-8 | Every diagnostic the oracle emits validates against `common.schema.json#/$defs/diagnostic` and carries the `owner`, `blocking`, `causes`, and `related` members that schema requires. | Test |
 | FR-036-AC-9 | Each of the five package-context rules fires on a bundle that supplies the member it needs, and none fires on a bundle that omits it. | Test |
-| FR-036-AC-10 | Every schema-decided case yields one diagnostic at the deepest failing instance location, and no ancestor location is reported beside it. | Test |
+| FR-036-AC-10 | Every schema-decided case with one violation yields one diagnostic at the deepest failing instance location, and no ancestor location is reported beside it. | Test |
 | FR-036-AC-11 | Every code the oracle emits has a `conformance/diagnostic-codes.json` row citing a contract clause, and the sixteen codes frozen in `reader-cases.json` are reused verbatim. | Test |
 | FR-036-AC-12 | The oracle resolves a `reference`-kind definition's target to a document type or a selected package graph export, and accepts a target that only a package graph export provides ([ADR-0009](../../docs/semantic-data-system/adr/0009-reference-target-resolution.md)). | Test |
 | FR-036-AC-13 | The oracle resolves a relationship target to a document type or a selected package graph export. | Test |
 | FR-036-AC-14 | The oracle resolves an alias target against document types only, so an alias whose target only a package graph export provides is refused with `UNRESOLVED_TYPE_REF`. | Test |
 | FR-036-AC-15 | The oracle refuses a `reference` target that no document type or package graph export provides with `UNRESOLVED_TYPE_REF` at the target pointer, including beside a declared manifest import that does not name it (GAP-013 leaves a target the import does name open). | Test |
 | FR-036-AC-16 | The oracle refuses a relationship target that no document type or package graph export provides with `UNRESOLVED_RELATIONSHIP_TARGET` at the target type pointer, including beside a declared manifest import that does not name it (GAP-013 leaves a target the import does name open). | Test |
+| FR-036-AC-17 | A schema-decided case with violations in two separate `origin.source` members at different depths, neither location a strict prefix of the other, yields one diagnostic at each location. | Test |
 
 ## Dependencies
 
 - **Upstream**: [FR-035](./FR-035-define-the-conformance-corpus.md), [FR-027](./FR-027-declare-field-multiplicity-and-units.md), [FR-029](./FR-029-close-the-constraint-keyword-vocabulary.md), [FR-025](./FR-025-classify-semantic-and-target-compatibility.md)
 - **Downstream**: [FR-037](./FR-037-run-the-differential-conformance-harness.md), [FR-039](./FR-039-account-for-corpus-coverage-and-import.md)
+- **Open contract questions**: the oracle also reports a node in place of several reported descendants. That behaviour is not yet defined in validator-independent terms, and readers differ on conditional and combinator schemas; it is owned by PLAT-2291.
