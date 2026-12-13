@@ -658,6 +658,7 @@ fn native_rust_cli_writes_manifest_and_preserves_output_on_backend_refusal() {
     assert_eq!(emitted, unchanged);
 }
 
+#[trace("TC-683", "FR-057-AC-7")]
 #[test]
 fn python_benchmarks_preserve_single_line_path_patterns() {
     use agent_ix_semantic_schema::COMPILER_REQUEST;
