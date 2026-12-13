@@ -193,12 +193,11 @@ and adapter expectations from the remaining case index.
 
 - `REFERENCE_POLICY` SHALL be the one place the backend decides whether a `reference` kind's unresolvable `target` is a defect, admitting exactly the two settings `strict` and `open`.
 - `REFERENCE_POLICY` SHALL default to `strict`, under which an unresolvable `reference` target yields `UNRESOLVED_TYPE_REF` at `/ir/types/<index>/target`.
-- The default SHALL be recorded as conformance with the corpus's published reading, which cases REF-001..004 pin, rather than as a ruling on the contract.
-- `docs/semantic-data-system/contracts-v1.md` states a resolution rule for relationship targets and none for a `reference` target; that gap is `conformance/contract-gaps.json` GAP-011, and this requirement SHALL NOT settle it.
-- The GAP-011 row names `agent-ix/filament-core-data#9` as its owner and that issue is closed, so no live ticket can decide it today; `agent-ix/filament-core-data#59` records exactly that and asks for a live owner, and this requirement SHALL cite the gap row together with #59 rather than describe #9 as a pending decision.
+- The default SHALL be recorded as conformance with the contract's published reading, which cases REF-001..004 pin.
+- `docs/semantic-data-system/contracts-v1.md` and ADR-0009 state the resolution rule for a `reference` target, and `strict` is that rule's reading.
 - A `reference` target may name an identity an imported package exports rather than one the document declares, so resolution can depend on the imported-export set the bundle's `packageGraph` and `manifest` carry.
 - Where the bundle carries no `packageGraph` and no `manifest`, `REFERENCE_POLICY` SHALL treat the imported-export set as unknown, and `admitIr` SHALL decide the reference against the document's own declarations alone under the `strict` default while recording a suppression naming the missing input.
-- When a live owner settles GAP-011, changing this backend to the settled reading SHALL be one edit to `REFERENCE_POLICY`, requiring no change elsewhere in the backend.
+- Changing this backend to a different reading SHALL be one edit to `REFERENCE_POLICY`, requiring no change elsewhere in the backend.
 
 ### Independence, bounds, and purity
 
@@ -268,4 +267,4 @@ and adapter expectations from the remaining case index.
 - **Upstream**: [FR-029](./FR-029-close-the-constraint-keyword-vocabulary.md), [FR-036](./FR-036-implement-the-independent-semantic-oracle.md), [FR-063](./FR-063-declare-the-generation-backend-seam.md)
 - **Downstream**: [FR-064](./FR-064-lower-ir-type-definitions-to-typescript.md), [FR-066](./FR-066-generate-runtime-validators.md), [FR-070](./FR-070-run-the-typescript-conformance-adapter.md), [FR-071](./FR-071-provide-the-generate-command-and-surface-fixtures.md)
 - **Constrained by**: [NFR-024](../non-functional/NFR-024-portable-deterministic-generated-typescript.md), [NFR-025](../non-functional/NFR-025-non-disruptive-typescript-backend.md)
-- **Open contract questions**: GAP-003 (the sealed diagnostic carries no in-document location), GAP-006 (`resultState` admits values no rule assigns), and GAP-011 (the resolution rule for a `reference` target) are recorded in `conformance/contract-gaps.json`. All three name `agent-ix/filament-core-data#9` as their owner and that issue is closed, so none of them has a live decider; `agent-ix/filament-core-data#59` records that and asks for one, and this requirement cites the gap rows together with #59 rather than treating #9 as pending. GAP-012 tracks applying the published locus rule in readers and the oracle.
+- **Open contract questions**: GAP-003 (the sealed diagnostic carries no in-document location) and GAP-006 (`resultState` admits values no rule assigns) are recorded in `conformance/contract-gaps.json` under a live Linear owner, and this requirement cites the gap rows rather than treating them as decided. GAP-012 tracks applying the published locus rule in readers and the oracle.

@@ -61,7 +61,7 @@ identity and origin rather than prose.
 - The `sourceSpan` value SHALL reuse the common `sourceLocus` shape so a clause resolves to the bytes it was extracted from.
 - A `typeDefinition` of any structural kind MAY carry `clauses[]`.
 - If a `typeDefinition` whose `kind` is not `record` carries `relationships[]` or `operations[]`, then IR validation SHALL fail at that type definition with its locus.
-- The compatibility classifier (FR-025) SHALL classify an added relationship, operation, or clause as additive, and a removed one or a changed `target`, `composite`, `category`, `returns`, or `language` as breaking.
+- The compatibility classifier (FR-025) SHALL classify an added relationship as conditional, because an existing consumer of the owning type sees a new member it may not preserve, SHALL classify an added operation or clause as additive, and a removed one or a changed `target`, `composite`, `category`, `returns`, or `language` as breaking.
 
 ## Constraints
 
@@ -86,7 +86,7 @@ identity and origin rather than prose.
 | FR-028-AC-10 | A composite cycle (including a composite self-reference) fails validation at the closing relationship; a non-composite self-reference validates. | Test |
 | FR-028-AC-11 | Two clauses with the same `clauseId` in one type definition fail validation. | Test |
 | FR-028-AC-12 | The IR `category` set equals the quire-rs FR-040 `EdgeCategory` registry in a contract test. | Test |
-| FR-028-AC-13 | Removing a relationship or changing a clause language classifies as breaking; adding one classifies as additive. | Test |
+| FR-028-AC-13 | Removing a relationship or changing a clause language classifies as breaking; adding a relationship classifies as conditional, and adding an operation or a clause classifies as additive. | Test |
 | FR-028-AC-14 | A relationship end whose `upper` is below its `lower` is refused with `INVALID_MULTIPLICITY` at that end's `multiplicity/upper`. The source and target ends are checked independently, and either end can omit `upper` for an unbounded range. | Test |
 
 ## Dependencies

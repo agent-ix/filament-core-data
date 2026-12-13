@@ -268,7 +268,7 @@ active test cases for those criteria.
 | TC-240 | A composite cycle or composite self-reference fails at the closing relationship; a non-composite self-reference validates | Unit | P0 | FR-028-AC-10 |
 | TC-241 | Two clauses sharing a `clauseId` in one type definition fail validation | Unit | P0 | FR-028-AC-11 |
 | TC-242 | The IR `category` enumeration equals the quire-rs FR-040 `EdgeCategory` registry | Integration | P0 | FR-028-AC-12 |
-| TC-243 | Added relationship/operation/clause classifies additive; removed or retargeted classifies breaking | Unit | P0 | FR-028-AC-13 |
+| TC-243 | Added relationship classifies conditional; added operation/clause classifies additive; removed or retargeted classifies breaking | Unit | P0 | FR-028-AC-13 |
 | TC-244 | `minLength` applied to an `integer` scalar fails at the constraint locus | Unit | P0 | FR-029-AC-7 |
 | TC-245 | A `pattern` whose `regex` does not compile under `ecma-262` fails validation | Unit | P0 | FR-029-AC-8 |
 | TC-246 | `contractVersion: "1.3.0"` fails before emission; `2.0.0` with `source.dialect: avro` fails at `source.dialect` | Unit | P0 | FR-030-AC-5, FR-030-AC-6 |
@@ -1225,7 +1225,7 @@ active test cases for those criteria.
 | TC-1556 | A backend unable to carry the declaration records a named loss naming the construct and its locus, and emits no narrowed substitute | Unit | P0 | FR-139-AC-5, FR-139-CON-3 |
 | TC-1557 | The contract document states the normative reading, and no emitter is the only place it can be found | Manual | P1 | FR-139-AC-6 |
 | TC-1558 | The compiler-frontend slot reports available and answers every corpus case | Integration | P0 | FR-140-AC-1 |
-| TC-1559 | The slot's unmet count reaches zero and every other slot stays unavailable naming its owning issue | Integration | P0 | FR-140-AC-2 |
+| TC-1559 | The slot's unmet count reaches zero | Integration | P0 | FR-140-AC-2 |
 | TC-1560 | Every recorded divergence carries a disposition, a named owner and a review date | Manual | P0 | FR-140-AC-3 |
 | TC-1561 | The reference-target resolution rule is recorded in the contract before the slot reports available | Manual | P0 | FR-140-AC-4 |
 | TC-1562 | A corpus expectation changed by the reference-target ruling moves with a major corpus version increment and a recorded verdict | Integration | P0 | FR-140-AC-5, FR-140-CON-3 |
@@ -2117,3 +2117,9 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |
 | TC-1972 | Decide every `target-verdicts.json` row from the generated Rust crate, TypeScript validators, JSON Schema, Pydantic models and dataclass models, require the register to name only driven targets, and fail on an unregistered or unreproduced divergence. | Integration | P0 | FR-090-AC-23, FR-032-AC-9, FR-066-AC-20, FR-100-AC-16, FR-100-AC-17 |
 | TC-1971 | A reference target provided only by a graph export is accepted, an alias target provided only by a graph export is refused, and a reference or relationship target no source provides is refused at its target pointer | Unit | P0 | FR-036-AC-12, FR-036-AC-13, FR-036-AC-14, FR-036-AC-15, FR-036-AC-16 |
+| TC-1982 | Answer every corpus case through the compiler-frontend adapter with the corpus alias-depth bound and compare result state, ordered diagnostics and classification with the authored expectation | Integration | P0 | FR-140-AC-8, FR-140-AC-9 |
+| TC-1983 | The divergence register carries no compiler-frontend row | Unit | P0 | FR-140-AC-10 |
+| TC-1984 | Classify an added optional field, enum member, union variant and relationship under every policy combination, stale and unknown evidence, and an `unknownModules`-only policy | Unit | P0 | FR-051-AC-20, FR-051-AC-21, FR-051-AC-22, FR-051-AC-23, FR-051-AC-33 |
+| TC-1985 | Mutate every member the schema declares on each node kind and require the table's disposition, or `patch` only for the declared non-semantic set | Unit | P0 | FR-051-AC-24, FR-051-AC-25, FR-051-AC-26, FR-051-AC-29 |
+| TC-1986 | Move a type reference in every position to an alias-equivalent, constrained, reference-kind and different type | Unit | P0 | FR-051-AC-27, FR-051-AC-28 |
+| TC-1987 | Add, change the operands of, remove and re-keyword every constraint keyword on a string subject | Unit | P0 | FR-051-AC-30, FR-051-AC-31, FR-051-AC-32 |

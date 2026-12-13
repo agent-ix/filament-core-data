@@ -278,8 +278,7 @@ against the TypeSpec frontend on a shared case authored in both dialects.
   the slot needs an IR reader that emits contract diagnostics, which a package
   of generated types cannot produce, so issue #23 delivers a read-only advisory
   account, leaves the slot `unavailable` and its rows unmet, and files that
-  reader as its own ticket. Deciding GAP-011, which couples in through the
-  corpus's `reference`-target cases and is recorded as a disposition.
+  reader as its own ticket. The corpus's `reference`-target cases follow ADR-0009.
 - Revising the emitted semantic-IR shape, generating or publishing a Rust,
   TypeScript, or Python package, or moving any consumer as part of issue #27;
   those belong to issues #19, #21, #22, #23, and #11.
@@ -326,10 +325,8 @@ against the TypeSpec frontend on a shared case authored in both dialects.
   defect row, gap row, or mutation row as part of issue #22; a disagreement
   between the backend and the oracle is registered as a divergence with an owner
   and a verdict, never absorbed by moving the yardstick.
-- Deciding the unresolved-`reference` question recorded as
-  `conformance/contract-gaps.json` GAP-011 as part of issue #22; the backend
-  adopts the corpus's published reading as a single declared policy constant and
-  records the dependency on issue #9, which owns the contract.
+- Changing the reference-target rule of ADR-0009 as part of issue #22; the
+  backend adopts it as a single declared policy constant.
 - Rewriting the frozen issue #4 TypeScript backend or regenerating its golden as
   part of issue #22; the contract-IR backend is a second backend beside it.
 - Adding a dependency to `package.json`, `pnpm-lock.yaml`, `pyproject.toml`, or
@@ -352,9 +349,8 @@ against the TypeSpec frontend on a shared case authored in both dialects.
 - The TypeScript (issue #22) and Python (issue #23) backends; issue #21 answers
   the same mapping questions only for Rust and shares no generated code with
   them.
-- Deciding GAP-011, the unstated resolution rule for a `reference` kind's
-  target; issue #21 records the dependency, adopts the corpus oracle's reading
-  for its adapter, and leaves the contract decision to issue #9.
+- Changing the reference-target rule of ADR-0009; issue #21 adopts it for its
+  adapter.
 - Changing the published schemas, fixtures, or any conformance artefact other
   than the `rust-backend` slot of `conformance/adapters/registry.json`, which
   the corpus itself declares is the owning issue's to supply.

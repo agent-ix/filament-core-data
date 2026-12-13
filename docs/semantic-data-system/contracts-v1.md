@@ -580,8 +580,11 @@ compatible promotion.
 Required additions, removals, incompatible meaning/type changes, stable identity
 changes, and unknown-policy tightening are breaking. Optional additions are
 additive only when every target and known consumer preserves, ignores, or
-surfaces them as declared. Open/closed enum behavior is consumer policy, not a
-language default. Authority, edit direction, preservation, loss, provenance,
+surfaces them as declared. With no known consumer policy, an optional addition
+is conditional. A relationship added to an existing type is conditional in every
+case, because an existing consumer of the type sees a member it may not
+preserve. A change to clause text is unclassifiable and is reported unknown.
+Open/closed enum behavior is consumer policy, not a language default. Authority, edit direction, preservation, loss, provenance,
 and lifetime changes may break an unchanged structural schema. Reuse of a
 reserved Protobuf name or number is breaking and invalid.
 
@@ -644,9 +647,8 @@ alias-depth limit. It uses an iterative walk and applies each bound its
 caller supplies.
 
 The Node compiler's structural nesting budget bounds a different traversal.
-The `compiler-frontend` adapter does not enforce the conformance alias-depth
-rule. The `REC-005` mismatch is recorded as `DIV-043` and `DIV-044`, owned
-by [the compiler frontend issue](https://github.com/agent-ix/filament-core-data/issues/19).
+The `compiler-frontend` adapter passes the manifest value as its alias-depth
+bound, as the Rust corpus adapter does.
 
 The normal `generate` CLI supplies 128 as its default request `maxDepth`.
 TypeScript and JSON Schema generation forward it to admission as the graph

@@ -34,8 +34,8 @@ artefacts rather than asserted in a pull-request description.
 
 ## Outputs
 
-- `src/compiler/compat/diff.mjs`: `diffSemanticContract(request)` returning a document valid against `schema/semantic/v1/compatibility-report.schema.json`
-- `src/compiler/compat/family-map.json`: the observed-change family to report family map, as data, and `src/compiler/family-map.mjs`, the one module that reads it — outside `compat/`, because no module under that directory may touch `node:fs`
+- `crates/semantic-compiler/src/compatibility.rs`: `diff` returning a document valid against `schema/semantic/v1/compatibility-report.schema.json`
+- `crates/semantic-compiler/data/compatibility-family-map.json`: the observed-change family to report family map, as data
 - `test/fixtures/compiler/compatibility/cases/**`: one constructed input pair per case of `fixtures/semantic/v1/compatibility/cases.json`, which remains the read-only case index
 
 ## Behavior
@@ -54,7 +54,9 @@ artefacts rather than asserted in a pull-request description.
 | Observed change | Report `family` | `surface` | Disposition |
 |---|---|---|---|
 | Documentation or rationale only, no semantic value changed | `documentation` | `semantic` | `patch` |
-| Optional field added, every consumer preserves or surfaces unknowns, evidence current | `field` | `semantic` | `additive` |
+| Optional field added, no consumer policy supplied | `field` | `semantic` | `conditional` |
+| Optional field added, every supplied policy's `unknownExtensions` preserves or surfaces, evidence current | `field` | `semantic` | `additive` |
+| Optional field added, a supplied policy's `unknownExtensions` rejects | `field` | `semantic` | `breaking` |
 | Optional field added, consumer evidence stale | `field` | `semantic` | `conditional` |
 | Required field added or any field removed | `field` | `semantic` | `breaking` |
 | Stable identity changed outside the FR-146 dimension, unit-definition and dimension-equivalence graph observations | `identity` | `semantic` | `breaking` |
@@ -64,17 +66,28 @@ artefacts rather than asserted in a pull-request description.
 | An `integer` subject moved between safe and wide ([FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md)), in either direction and by any change (a widened or added bound can only move it safe to wide, a tightened or removed bound only wide to safe), which changes its instance wire form and generated types; this row takes precedence over "Scalar domain widened" | `type` | `semantic` | `breaking` |
 | Union variant removed | `union` | `semantic` | `breaking` |
 | Constraint operand corrected with no semantic value change | `constraint` | `semantic` | `patch` |
-| Enum member added, consumer policy `reject` | `enum` | `semantic` | `breaking` |
-| Enum member added, consumer policy `surface` or `preserve` | `enum` | `semantic` | `additive` |
+| Enum member or union variant added, no consumer policy supplied | `enum` | `semantic` | `conditional` |
+| Enum member or union variant added, a supplied policy's `unknownExtensions` `reject` | `enum` | `semantic` | `breaking` |
+| Enum member or union variant added, every supplied policy's `unknownExtensions` `surface` or `preserve` | `enum` | `semantic` | `additive` |
 | `unknownPolicy` tightened toward `reject` | `unknown-policy` | `semantic` | `breaking` |
 | Multiplicity widened; narrowed; `ordered` or `unique` flipped | `field` | `semantic` | `additive`; `breaking`; `breaking` |
 | `unit` changed | `field` | `semantic` | `breaking` |
 | Dimension added; removed; or, under an unchanged identity, `base` or `terms` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Unit definition added; removed; or, under an unchanged identity, `dimension`, `target`, `scale` or `offset` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Dimension equivalence added; removed; or, under an unchanged identity, `dimensions` or `rootScale` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
-| Relationship added; removed; retargeted; `composite` flipped | `type` | `semantic` | `additive`; `breaking`; `breaking`; `breaking` |
-| Operation added; `returns` changed | `type` | `semantic` | `additive`; `breaking` |
+| Relationship added; removed; retargeted; `composite`, `category`, `direction` or an end changed | `type` | `semantic` | `conditional`; `breaking`; `breaking`; `breaking` |
+| Operation added; its `params`, `returns`, `pre` or `post` changed | `type` | `semantic` | `additive`; `breaking` |
 | Clause added; removed; `language` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
+| Clause `text` changed with identity and `language` unchanged | `type` | `semantic` | `unknown` |
+| A `reference` or alias `target`, a sequence's `items` or a map's `values` changed, outside the numeric alias rows above | `type` | `semantic` | `breaking` |
+| A document's `package.identity` changed | `type` | `semantic` | `breaking` |
+| A document extension added with `required` true; removed; made required | `type` | `semantic` | `breaking` |
+| A document extension added with `required` false | `type` | `semantic` | `additive` |
+| A field, element, tuple position, payload or operation type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit | `type` | `semantic` | `patch` |
+| A constraint outside the numeric rows above added; its operands changed; removed | `constraint` | `semantic` | `conditional`; `conditional`; `additive` |
+| A constraint's `keyword` changed | `constraint` | `semantic` | `breaking` |
+| A member that no row above reads and that is not `origin`, `sourceSpan`, `displayName`, a documentation extension, a document's `source` or `canonicalization`, or a constraint's `diagnosticCode` | `type` | `semantic` | `unknown` |
+
 | Constraint keyword added to the vocabulary; removed; operands retyped | `constraint` | `semantic` | `additive`; `breaking`; `breaking` |
 | Kernel scalar member added; removed; re-represented | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | A type's `supertypes` changed | `type` | `semantic` | `breaking` |
@@ -97,6 +110,8 @@ artefacts rather than asserted in a pull-request description.
 - If an input the table needs is absent — no profile documents, no mapping documents, no reservation registry, no per-target dispositions — then the diff SHALL omit the families that need it rather than classifying them, and SHALL name each omitted family in `requiredGates`.
 - The diff SHALL compare the normalized bytes of `before` and `after` from FR-050 and set `retainedBridges` from the bridges the caller declares the new contract still carries; it SHALL NOT emit old/new fingerprint fields.
 - If the two documents have equal normalized bytes, then the diff SHALL emit exactly one `documentation` change of disposition `patch`, identified by the new document's `source.identity`, because the report schema requires a non-empty `changes` array.
+- A difference confined to the members the last table row names as not read SHALL classify `patch`; a consumer's `unknownModules` SHALL NOT decide a member addition.
+- A `reference`-kind definition in a type reference position is never alias-equivalent: only alias definitions are walked when two type references are compared.
 
 ## Constraints
 
@@ -105,7 +120,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-CON-1 | The diff SHALL NOT classify a family from an input it was not given; an absent input is a named gap, never a `patch`. | Honesty | Test |
 | FR-051-CON-2 | The disposition rank SHALL be exactly `patch < additive < conditional < unknown < breaking < invalid`, matching the ranking already asserted by the issue #9 contract tests. | Consistency | Test |
 | FR-051-CON-4 | The diff SHALL NOT import a target backend; per-target dispositions are an input. | Portability | Static analysis |
-| FR-051-CON-5 | `fixtures/semantic/v1/compatibility/cases.json` SHALL remain byte-unchanged; it is the read-only case index, and the constructed pairs live under `test/fixtures/compiler/compatibility/cases/**`. | Non-disruption | Branch diff |
+| FR-051-CON-5 | `fixtures/semantic/v1/compatibility/cases.json` SHALL change only by a recorded contract ruling (the `relationship-added` row, moved to `conditional`); it is the read-only case index, and the constructed pairs live under `test/fixtures/compiler/compatibility/cases/**`. | Non-disruption | Branch diff |
 
 ## Acceptance Criteria
 
@@ -123,6 +138,20 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-17 | A construct table entry whose `identity`, `shape`, `members`, `rules`, `references`, or `immutable` changed, with `meaning` unchanged, is classified `breaking`; it is never absorbed into the document's own "equal normalized bytes" `patch`. | Test (TC-1804) |
 | FR-051-AC-18 | A revision changing a subject from `float32` to `float64` is `conditional`, from `integer` to `decimal` or `float64` to `float32` is `breaking`, a decimal policy `(5, 2)` to `(7, 3)` is `conditional` and `(5, 2)` to `(5, 3)` is `breaking`, and integer and decimal bounds are compared by exact value, so `"18446744073709551615"` to `"18446744073709551614"` is a tightening. | Test |
 | FR-051-AC-19 | A revision widening an `integer` subject's `max` from `"100"` to `"18446744073709551615"`, one removing the `max` `"18446744073709551615"` of a subject whose `min` is `"0"` (wide to safe), and one tightening a `max` from `"18446744073709551615"` to `"100"` on a subject with `min` `"0"` are each classified `breaking`; widening `max` from `"100"` to `"200"` is classified by the "Scalar domain widened" row. | Test |
+| FR-051-AC-20 | Where no consumer policy is supplied, an added optional field, enum member or union variant is classified `conditional`. | Test |
+| FR-051-AC-21 | Where every supplied policy's `unknownExtensions` is `preserve` or `surface` and evidence is current, an added optional field, enum member or union variant is classified `additive`. | Test |
+| FR-051-AC-22 | Where a supplied policy's `unknownExtensions` is `reject`, an added optional field, enum member or union variant is classified `breaking`. | Test |
+| FR-051-AC-23 | A policy whose `unknownModules` is `reject` and whose `unknownExtensions` is `surface` does not make an added optional field, enum member or union variant `breaking`. | Test |
+| FR-051-AC-24 | If two documents' normalized bytes differ in a member that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
+| FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items`, a map's `values`, a document's `package.identity`, or the `params`, `returns`, `pre`, `post` or `frame` of an operation, or the `category`, `composite`, `direction` or ends of a relationship, is classified `breaking`, except where a numeric alias row applies. | Test |
+| FR-051-AC-26 | A document extension added with `required` true, removed, or made required is classified `breaking`; one added with `required` false is classified `additive`. | Test |
+| FR-051-AC-27 | A field, element, tuple-position, payload or operation type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit is classified `patch`. | Test |
+| FR-051-AC-28 | A type reference moved through a `reference`-kind definition is not classified `patch`. | Test |
+| FR-051-AC-29 | A clause whose `text` changed with its identity and `language` unchanged is classified `unknown`. | Test |
+| FR-051-AC-30 | A constraint outside the numeric-bound rows that was added, or whose operands changed, is classified `conditional`. | Test |
+| FR-051-AC-31 | A constraint outside the numeric-bound rows that was removed is classified `additive`. | Test |
+| FR-051-AC-32 | A constraint whose `keyword` changed is classified `breaking`. | Test |
+| FR-051-AC-33 | An added relationship is classified `conditional`. | Test |
 
 ## Dependencies
 
