@@ -767,7 +767,24 @@ fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> Project
         })
 }
 
-#[implements("FR-054-AC-20", "FR-142-AC-20", "FR-157-AC-9")]
+/// Whether the operation declares a frame that changes nothing: every member
+/// empty, and no receiver deleted.
+#[implements("FR-054-AC-20", "FR-054-AC-23")]
+fn frame_is_empty(frame: &Json) -> bool {
+    frame.as_object().is_some()
+        && [
+            "modifies",
+            "creates",
+            "deletes",
+            "modifies_receiver",
+            "deletes_parameters",
+        ]
+        .iter()
+        .all(|member| list(frame, member).is_empty())
+        && get(frame, "deletes_receiver").as_bool() != Some(true)
+}
+
+#[implements("FR-054-AC-20", "FR-054-AC-23", "FR-142-AC-20", "FR-157-AC-9")]
 pub(super) fn interface(
     context: &Context<'_>,
     entry: &Entry<'_>,
@@ -811,12 +828,11 @@ pub(super) fn interface(
                 format!("the interface member {method} is declared twice")
             ));
         }
-        let frame = get(operation, "frame");
-        let pure = frame.as_object().is_some()
-            && ["modifies", "creates", "deletes"]
-                .iter()
-                .all(|member| list(frame, member).is_empty());
-        let receiver = if pure { "&self" } else { "&mut self" };
+        let receiver = if frame_is_empty(get(operation, "frame")) {
+            "&self"
+        } else {
+            "&mut self"
+        };
         let mut parameters = vec![receiver.to_owned()];
         for parameter in list(operation, "params") {
             let name = derive(
