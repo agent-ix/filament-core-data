@@ -1479,10 +1479,11 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 		};
 		const mult = { lower: 1, upper: 1, ordered: false, unique: false };
 		const string = "ix://filament/native/String";
+		const unit = "ix://filament/unit/ms";
 		const constraint = (appliesTo: string) => ({
 			identity: `ix://a/c/${appliesTo.replace(/[:/]/g, "-")}`,
-			keyword: "maxLength",
-			operands: { value: 5 },
+			keyword: appliesTo === unit ? "min" : "maxLength",
+			operands: { value: appliesTo === unit ? "1" : 5 },
 			appliesTo,
 			diagnosticCode: "ix://a/C",
 			origin: org,
@@ -1502,6 +1503,7 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 		const G = "ix://a/T/g";
 		const P = "ix://a/T/op/p";
 		const U = "ix://a/U";
+		const A = "ix://a/A";
 		const documentOf = (
 			type: string[],
 			f: string[],
@@ -1534,8 +1536,24 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 					origin: org,
 					constraints: [],
 				},
+				{
+					identity: A,
+					kind: "alias",
+					target: U,
+					origin: org,
+					constraints: [],
+				},
 			],
 		});
+		const withKeyword = (
+			document: ReturnType<typeof documentOf>,
+			keyword: string,
+		) => {
+			(
+				document.types[0] as { constraints: { keyword: string }[] }
+			).constraints[0].keyword = keyword;
+			return document;
+		};
 		const refused = "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF";
 		const cases: [string, ReturnType<typeof documentOf>, [string, string][]][] =
 			[
@@ -1556,7 +1574,25 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 					documentOf([P], [], [], []),
 					[[refused, "types.0.constraints.0.appliesTo"]],
 				],
+				[
+					"a field's list naming a parameter",
+					documentOf([], [P], [], []),
+					[[refused, "types.0.fields.0.constraints.0.appliesTo"]],
+				],
 				["the type list naming another type", documentOf([U], [], [], []), []],
+				["a field's list naming a type", documentOf([], [U], [], []), []],
+				["the type list naming an alias", documentOf([A], [], [], []), []],
+				["the type list naming a unit", documentOf([unit], [], [], []), []],
+				[
+					"an unknown keyword is refused before the owner is",
+					withKeyword(documentOf([F], [], [], []), "bogus"),
+					[
+						[
+							"agent-ix.semantic-ir.UNKNOWN_CONSTRAINT_KEYWORD",
+							"types.0.constraints.0.keyword",
+						],
+					],
+				],
 			];
 		const scratch = mkdtempSync(resolve(tmpdir(), "fcd-constraint-owner-"));
 		const path = resolve(scratch, "document.json");
@@ -1567,6 +1603,9 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 					typescript.map((d) => [d.code, d.path]),
 					`TypeScript: ${label}`,
 				).toEqual(expected);
+				// The Python reader resolves no unit reference at all, with or without
+				// the owner rule, so a constraint naming a unit is not asked of it.
+				if (label.endsWith("naming a unit")) continue;
 				writeFileSync(path, JSON.stringify(document));
 				const python = JSON.parse(
 					execFileSync(

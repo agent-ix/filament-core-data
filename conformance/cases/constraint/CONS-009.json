@@ -40,7 +40,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "The constraint `keyword` is a closed set (`min`, `max`, `exclusiveMin`,"
+			"quote": "A constraint whose `appliesTo` names a field or operation parameter belongs in that"
 		}
 	],
 	"provenance": {

@@ -3552,9 +3552,16 @@ mod tests {
         const G: &str = "ix://acme/pkg/T/g";
         const P: &str = "ix://acme/pkg/T/op/p";
         const U: &str = "ix://acme/pkg/U";
+        const A: &str = "ix://acme/pkg/A";
+        const UNIT: &str = "ix://filament/unit/ms";
         let constraint = |applies: &str| {
+            let (keyword, operand) = if applies == UNIT {
+                ("min", r#""1""#)
+            } else {
+                ("maxLength", "5")
+            };
             format!(
-                r#"{{"identity":"ix://acme/pkg/c/{n}","keyword":"maxLength","appliesTo":"{applies}","operands":{{"value":5}},"diagnosticCode":"agent-ix.acme.C"}}"#,
+                r#"{{"identity":"ix://acme/pkg/c/{n}","keyword":"{keyword}","appliesTo":"{applies}","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.acme.C"}}"#,
                 n = applies.replace([':', '/'], "-")
             )
         };
@@ -3619,6 +3626,8 @@ mod tests {
                 &[],
             ),
             ("a field's list naming a type", &[], &[U], &[], &[], &[]),
+            ("the type list naming an alias", &[A], &[], &[], &[], &[]),
+            ("the type list naming a unit", &[UNIT], &[], &[], &[], &[]),
         ];
         for (name, type_list, f_list, g_list, p_list, expected) in table {
             let bundle = parse(&format!(
@@ -3629,7 +3638,8 @@ mod tests {
                         {{"identity":"{G}","name":"g","typeRef":"ix://filament/native/String","constraints":[{}]}}],
                       "operations":[{{"identity":"ix://acme/pkg/T/op","name":"op","params":[
                         {{"identity":"{P}","name":"p","typeRef":"ix://filament/native/String","constraints":[{}]}}]}}]}},
-                    {{"identity":"{U}","kind":"scalar","scalar":"string"}}]}}}}"#,
+                    {{"identity":"{U}","kind":"scalar","scalar":"string"}},
+                    {{"identity":"{A}","kind":"alias","target":"{U}"}}]}}}}"#,
                 list(type_list),
                 list(f_list),
                 list(g_list),

@@ -481,6 +481,7 @@ mod tests {
         const LABEL: &str = "ix://agent-ix/conformance/Node/label";
         const SIZE: &str = "ix://agent-ix/conformance/Root/resize/size";
         const TEXT: &str = "ix://agent-ix/conformance/Text";
+        const MILLIS: &str = "ix://agent-ix/conformance/Millis";
         let constraint = |applies: &str, keyword: &str, operand: &str| {
             format!(
                 r#"{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"{applies}","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{{"source":{{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}}}}}"#
@@ -489,7 +490,8 @@ mod tests {
         let text = constraint(TEXT, "maxLength", "5");
         let label = constraint(LABEL, "maxLength", "5");
         let size = constraint(SIZE, "min", r#""0""#);
-        let table: [(&str, &str, String, Option<&str>); 6] = [
+        let millis = constraint(MILLIS, "min", r#""0""#);
+        let table: [(&str, &str, String, Option<&str>); 9] = [
             (
                 "a field's own list naming it",
                 "/ir/types/8/fields/1/constraints",
@@ -521,9 +523,27 @@ mod tests {
                 Some("/ir/types/9/constraints/0/appliesTo"),
             ),
             (
+                "a field's list naming a parameter",
+                "/ir/types/8/fields/0/constraints",
+                format!("[{size}]"),
+                Some("/ir/types/8/fields/0/constraints/0/appliesTo"),
+            ),
+            (
                 "the type list naming another type",
                 "/ir/types/8/constraints",
                 format!("[{text}]"),
+                None,
+            ),
+            (
+                "a field's list naming a type",
+                "/ir/types/8/fields/0/constraints",
+                format!("[{text}]"),
+                None,
+            ),
+            (
+                "the type list naming an alias",
+                "/ir/types/8/constraints",
+                format!("[{millis}]"),
                 None,
             ),
         ];

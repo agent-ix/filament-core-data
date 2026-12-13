@@ -351,6 +351,7 @@ describe("TC-280..289 the corpus format and provenance (FR-035)", () => {
 });
 
 describe("TC-290..301 the oracle (FR-036)", () => {
+	/** Traces: TC-2062; FR-050-AC-22. */
 	it("TC-290 the oracle's verdict equals every case's authored expectation", () => {
 		for (const entry of cases) {
 			const verdict = corpus.oracleVerdict(entry);
