@@ -8,23 +8,28 @@
 	"base": "core-2-0",
 	"ops": [
 		{
+			"op": "test",
+			"path": "/ir/types/8/identity",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
 			"op": "add",
 			"path": "/ir/types/8/constraints/-",
 			"value": {
-					"identity": "ix://agent-ix/conformance/constraint/nope-max-length",
-					"keyword": "maxLength",
-					"appliesTo": "ix://agent-ix/conformance/Nope",
-					"operands": { "value": 5 },
-					"diagnosticCode": "agent-ix.conformance.NOPE_MAX_LENGTH",
-					"origin": {
-						"source": {
-							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
-							"path": "model/node.tsp",
-							"startLine": 7,
-							"startColumn": 3
-						}
+				"identity": "ix://agent-ix/conformance/constraint/nope-max-length",
+				"keyword": "maxLength",
+				"appliesTo": "ix://agent-ix/conformance/Nope",
+				"operands": { "value": 5 },
+				"diagnosticCode": "agent-ix.conformance.NOPE_MAX_LENGTH",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
 					}
 				}
+			}
 		}
 	],
 	"covers": ["CR-constraint"],
@@ -54,12 +59,10 @@
 					"causes": [],
 					"related": [],
 					"locus": {
-						"source": {
-							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
-							"path": "model/node.tsp",
-							"startLine": 7,
-							"startColumn": 3
-						}
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
 					}
 				}
 			}

@@ -23,14 +23,25 @@
 			"value": "ix://filament/native/Decimal"
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
 			"op": "add",
 			"path": "/ir/types/8/fields/1/decimal",
 			"value": { "precision": 10, "scale": 2 }
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
 			"op": "add",
 			"path": "/ir/types/8/fields/1/constraints",
-			"value": [{
+			"value": [
+				{
 					"identity": "ix://agent-ix/conformance/constraint/node-label-min",
 					"keyword": "min",
 					"appliesTo": "ix://agent-ix/conformance/Node/label",
@@ -44,7 +55,8 @@
 							"startColumn": 3
 						}
 					}
-				}]
+				}
+			]
 		}
 	],
 	"covers": ["CR-constraint"],
@@ -57,7 +69,7 @@
 		}
 	],
 	"provenance": {
-		"authoredFor": "PLAT-2301",
+		"authoredFor": "PLAT-2302",
 		"blessedFromRun": false
 	},
 	"expected": {

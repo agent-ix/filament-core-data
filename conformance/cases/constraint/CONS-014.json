@@ -9,32 +9,62 @@
 	"ops": [
 		{
 			"op": "test",
-			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/Node/label"
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
 			"op": "add",
-			"path": "/ir/types/8/fields/1/redefines",
-			"value": "ix://agent-ix/conformance/Node/id"
+			"path": "/ir/types/9/supertypes",
+			"value": ["ix://agent-ix/conformance/Node"]
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
 			"op": "add",
-			"path": "/ir/types/8/fields/1/constraints",
-			"value": [{
-					"identity": "ix://agent-ix/conformance/constraint/node-label-max-length",
-					"keyword": "maxLength",
-					"appliesTo": "ix://agent-ix/conformance/Node/label",
-					"operands": { "value": 5 },
-					"diagnosticCode": "agent-ix.conformance.NODE_LABEL_MAX_LENGTH",
-					"origin": {
-						"source": {
-							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
-							"path": "model/node.tsp",
-							"startLine": 7,
-							"startColumn": 3
+			"path": "/ir/types/9/fields/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/Root/label",
+				"name": "label",
+				"typeRef": "ix://agent-ix/conformance/Text",
+				"presence": "optional",
+				"nullable": true,
+				"defaultKind": "none",
+				"redefines": "ix://agent-ix/conformance/Node/label",
+				"multiplicity": {
+					"lower": 0,
+					"upper": 1,
+					"ordered": false,
+					"unique": false
+				},
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 9,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/conformance/constraint/root-label-max-length",
+						"keyword": "maxLength",
+						"appliesTo": "ix://agent-ix/conformance/Root/label",
+						"operands": { "value": 5 },
+						"diagnosticCode": "agent-ix.conformance.ROOT_LABEL_MAX_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/root.tsp",
+								"startLine": 10,
+								"startColumn": 3
+							}
 						}
 					}
-				}]
+				]
+			}
 		}
 	],
 	"covers": ["CR-constraint"],
@@ -47,7 +77,7 @@
 		}
 	],
 	"provenance": {
-		"authoredFor": "PLAT-2301",
+		"authoredFor": "PLAT-2295",
 		"blessedFromRun": false
 	},
 	"expected": {
