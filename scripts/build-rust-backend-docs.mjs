@@ -139,11 +139,6 @@ have carried the published pattern in \`common_schema.py\`,
 [#410](https://github.com/agent-ix/filament-core-data/pull/410).
 TC-869 covers preservation and compilation of the published pattern by
 the Python schema preparation pass.
-
-The Python conformance adapter's \`_usable_locus\` only checks that the path
-is a nonempty string, so it can copy an invalid path into a diagnostic after
-schema refusal. That projection is tracked in PLAT-2175
-([#376](https://github.com/agent-ix/filament-core-data/issues/376), GAP-012).
 `;
 
 const diagnostics = `---

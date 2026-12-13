@@ -95,22 +95,6 @@
 			"status": "open"
 		},
 		{
-			"id": "GAP-012",
-			"title": "Readers and the oracle choose different diagnostic source loci",
-			"artifacts": [
-				"docs/semantic-data-system/contracts-v1.md",
-				"crates/semantic-ir/src/diag.rs",
-				"crates/semantic-compiler/src/typescript/reader.rs",
-				"conformance/oracle/oracle.mjs"
-			],
-			"finding": "The published rule uses a valid addressed origin, then the nearest valid ancestor origin, and finally a valid enclosing clause span. The Rust reader checks only origins. The TypeScript backend reader and oracle can choose a clause span before an ancestor origin. The Python-backend adapter can attach a locus whose path the published schema refuses, including paths with drive prefixes or line terminators.",
-			"consequence": "The same code at the same document location can carry a different source locus in different readers, so the differential comparison can disagree.",
-			"corpusDisposition": "PLAT-226 publishes the severity register and the locus rule without editing corpus expectations. Reader alignment and differential cases are tracked in PLAT-2175.",
-			"owningIssue": "PLAT-2175",
-			"discoveredBy": "agent-ix/filament-core-data#61",
-			"status": "open"
-		},
-		{
 			"id": "GAP-013",
 			"title": "How a manifest import's export name maps to a type identity is unstated",
 			"artifacts": [

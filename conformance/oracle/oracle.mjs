@@ -107,33 +107,27 @@ function compareDiagnostics(left, right) {
 /* --------------------------------------------------------------- loci ---- */
 
 /**
- * A locus is usable only when it carries what `common.schema.json#/$defs/sourceLocus`
- * requires and its path stays inside the source root. An unusable locus is not
- * attached: a diagnostic that carried one would not itself validate.
- * Implements: FR-057-AC-7.
+ * A locus is valid exactly when it satisfies the whole published
+ * `common.schema.json#/$defs/sourceLocus`: its identity, its relative path, its
+ * positions, and no other member. An invalid locus is never attached: a
+ * diagnostic that carried one would not itself validate.
+ * Implements: FR-057-AC-7, FR-068-AC-42.
  */
-function usableLocus(value) {
+function validLocus(value) {
 	return (
 		isObject(value) &&
-		typeof value.sourceIdentity === "string" &&
-		validatePublished(
-			"common.schema.json#/$defs/sourceLocus/properties/path",
-			value.path,
-		).length === 0 &&
-		Number.isInteger(value.startLine) &&
-		value.startLine >= 1 &&
-		Number.isInteger(value.startColumn) &&
-		value.startColumn >= 1
+		validatePublished("common.schema.json#/$defs/sourceLocus", value).length ===
+			0
 	);
 }
 
-function locusOf(node) {
-	if (!isObject(node)) return undefined;
-	if (isObject(node.origin) && usableLocus(node.origin.source)) {
-		return node.origin.source;
-	}
-	if (usableLocus(node.sourceSpan)) return node.sourceSpan;
-	return undefined;
+/** Whether a node is a clause: the only node whose `sourceSpan` locates. */
+function isClause(node) {
+	return (
+		isObject(node) &&
+		typeof node.language === "string" &&
+		typeof node.text === "string"
+	);
 }
 
 function ancestry(bundle, pointerText) {
@@ -151,23 +145,50 @@ function ancestry(bundle, pointerText) {
 }
 
 /**
+ * The locus of the node `pointerText` addresses: the first valid candidate,
+ * verbatim, of the addressed node's `origin.source`, the nearest ancestor's
+ * valid `origin.source`, and the `sourceSpan` of the nearest enclosing clause,
+ * the addressed node included. Undefined when no candidate is valid.
+ * Implements: FR-068-AC-33, FR-068-AC-34, FR-068-AC-35, FR-068-AC-36,
+ * FR-068-AC-37, FR-068-AC-38, FR-068-AC-39, FR-068-AC-40, FR-068-AC-41.
+ */
+export function locusAt(bundle, pointerText) {
+	const chain = ancestry(bundle, pointerText);
+	for (let index = chain.length - 1; index >= 0; index -= 1) {
+		const node = chain[index];
+		if (
+			isObject(node) &&
+			isObject(node.origin) &&
+			validLocus(node.origin.source)
+		) {
+			return structuredClone(node.origin.source);
+		}
+	}
+	for (let index = chain.length - 1; index >= 0; index -= 1) {
+		const node = chain[index];
+		if (isClause(node)) {
+			return validLocus(node.sourceSpan)
+				? structuredClone(node.sourceSpan)
+				: undefined;
+		}
+	}
+	return undefined;
+}
+
+/**
  * Renders the internal rows as `common.schema.json#/$defs/diagnostic`
  * documents, each with the RFC 6901 pointer beside it as corpus metadata.
  *
- * `locus` is the addressed node's `origin.source` or, absent that, its nearest
- * ancestor's; `owner` is the identity of the nearest owning declaration.
+ * `locus` follows `locusAt`; `owner` is the identity of the nearest owning
+ * declaration.
  */
 function render(bundle, rows) {
 	return rows.map((row) => {
 		const chain = ancestry(bundle, row.pointer);
-		let locus;
+		const locus = locusAt(bundle, row.pointer);
 		let owner = row.owner;
 		for (let index = chain.length - 1; index >= 0; index -= 1) {
 			const node = chain[index];
-			if (locus === undefined) {
-				const found = locusOf(node);
-				if (found) locus = structuredClone(found);
-			}
 			if (
 				owner === undefined &&
 				isObject(node) &&
@@ -175,8 +196,8 @@ function render(bundle, rows) {
 				node.identity.startsWith("ix://")
 			) {
 				owner = node.identity;
+				break;
 			}
-			if (locus !== undefined && owner !== undefined) break;
 		}
 		const diagnostic = {
 			code: row.code,

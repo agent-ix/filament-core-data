@@ -1944,6 +1944,113 @@ describe("TC-635..419 blessing-free evidence and isolation (NFR-015, NFR-016)", 
 		).toEqual([]);
 	});
 
+	/** Traces: TC-2012; FR-068-AC-33..44. */
+	it("TC-2012 the oracle locates a diagnostic by the published precedence", () => {
+		const table = read(
+			join(
+				REPO,
+				"fixtures",
+				"semantic",
+				"v1",
+				"reader-contract",
+				"locus-precedence.json",
+			),
+		) as unknown as {
+			cases: {
+				id: string;
+				document: unknown;
+				pointer: string;
+				locus: unknown;
+			}[];
+		};
+		expect(table.cases.length).toBeGreaterThanOrEqual(18);
+		for (const entry of table.cases) {
+			expect(
+				oracle.locusAt(entry.document, entry.pointer) ?? null,
+				entry.id,
+			).toEqual(entry.locus);
+		}
+	});
+
+	/** Traces: TC-2013; FR-068-AC-33..41, FR-068-AC-43. */
+	it("TC-2013 the locus-precedence cases state their exact pointer, code, severity and locus", () => {
+		const SOURCE = "ix://agent-ix/filament-core-data/source/typespec";
+		const at = (path: string, line: number, column: number) => ({
+			sourceIdentity: SOURCE,
+			path,
+			startLine: line,
+			startColumn: column,
+		});
+		const schema = "agent-ix.semantic-ir.SCHEMA_VIOLATION";
+		const duplicate = "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID";
+		const clauseId = "/ir/types/9/clauses/2/clauseId";
+		const wanted: Record<string, unknown[][]> = {
+			"PROV-005": [
+				[clauseId, duplicate, "error", at("model/root-clause.tsp", 11, 3)],
+			],
+			"PROV-006": [[clauseId, duplicate, "error", at("model/root.tsp", 1, 1)]],
+			"PROV-007": [
+				[clauseId, duplicate, "error", at("model/root-span.tsp", 12, 3)],
+			],
+			"PROV-008": [["/ir/types/9/fields/0", schema, "error", null]],
+			"PROV-009": [
+				[
+					"/ir/types/9/clauses/2/origin/source/startLine",
+					schema,
+					"error",
+					at("model/root.tsp", 1, 1),
+				],
+			],
+			"PROV-010": [
+				[
+					"/ir/types/9/operations/0/origin/source/startColumn",
+					schema,
+					"error",
+					at("model/root.tsp", 1, 1),
+				],
+			],
+			"PROV-011": [
+				[
+					"/ir/types/9/clauses/2/origin/source/startLine",
+					schema,
+					"error",
+					at("model/root-span.tsp", 12, 3),
+				],
+			],
+			"PROV-012": [
+				["/ir/types/9/clauses/2/origin/source", schema, "error", null],
+				["/ir/types/9/clauses/2/sourceSpan/startColumn", schema, "error", null],
+			],
+			"PROV-013": [[clauseId, duplicate, "error", null]],
+		};
+		for (const [id, rows] of Object.entries(wanted)) {
+			const found = api.loadCase(id) as {
+				expected: {
+					diagnostics: {
+						pointer: string;
+						diagnostic: { code: string; severity: string; locus?: unknown };
+					}[];
+				};
+			};
+			expect(
+				found.expected.diagnostics.map((entry) => [
+					entry.pointer,
+					entry.diagnostic.code,
+					entry.diagnostic.severity,
+					entry.diagnostic.locus ?? null,
+				]),
+				id,
+			).toEqual(rows);
+		}
+		const register = read(join(CONF, "divergences.json")) as {
+			divergences: { case: string }[];
+		};
+		expect(
+			register.divergences.filter((row) => row.case in wanted),
+			"no adapter diverges on a locus-precedence case",
+		).toEqual([]);
+	});
+
 	it("TC-639 corpusVersion is the version a consumer pins, and the README says so", () => {
 		expect(readFileSync(join(CONF, "README.md"), "utf8")).toContain(
 			"the only version a consumer pins",
