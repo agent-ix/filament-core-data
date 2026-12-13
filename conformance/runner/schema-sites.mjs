@@ -85,14 +85,18 @@ export const EXCLUSIONS = [
 const NOT_STAGED = new Set(["rust-backend"]);
 
 /**
- * Adapters whose schema library reports a failing `false` subschema at the
- * node that holds the member instead of at the member. The Python
- * `jsonschema` `descend` returns that error before it adds the member's path,
- * so `python-backend` states the node that carries a member the schema
- * forbids. The expectation for such an adapter moves each `false` site to its
- * parent and drops strict prefixes again.
+ * Valid `date-time` values every reader admits, and the adapters whose library
+ * refuses one. `rfc3339-validator`, which `python-backend` uses, has no leap
+ * second and no year 0000, so it refuses exactly those two shapes.
  */
-const FALSE_SCHEMA_AT_PARENT = new Set(["python-backend"]);
+const VALID_DATES = [
+	{ value: "2026-12-31T23:59:60Z", refusedBy: ["python-backend"] },
+	{ value: "2026-12-31T18:59:60-05:00", refusedBy: ["python-backend"] },
+	{ value: "2026-12-31T23:59:60.5Z", refusedBy: ["python-backend"] },
+	{ value: "0000-01-01T00:00:00Z", refusedBy: ["python-backend"] },
+	{ value: "2026-01-01T00:00:00.25+01:00", refusedBy: [] },
+	{ value: "2026-01-01t00:00:00z", refusedBy: [] },
+];
 
 const BUNDLE_SCHEMA =
 	"https://schemas.agent-ix.org/filament-core-data/conformance/v1/input-bundle.schema.json";
@@ -118,26 +122,26 @@ export function prng(seed) {
 
 const sites = (bundle) => schemaSites(bundle).map((site) => site.pointer);
 
-/** The sites an adapter states, given how its library places a `false` schema's failure. */
-function sitesFor(adapterId, bundle) {
-	const found = schemaSites(bundle);
-	if (!FALSE_SCHEMA_AT_PARENT.has(adapterId))
-		return found.map((s) => s.pointer);
-	const moved = new Set(
-		found.map((site) =>
-			site.message.startsWith("false schema")
-				? site.pointer.slice(0, site.pointer.lastIndexOf("/"))
-				: site.pointer,
-		),
-	);
-	return [...moved]
-		.filter(
-			(path) =>
-				![...moved].some(
-					(other) => other !== path && other.startsWith(`${path}/`),
-				),
-		)
-		.sort(compareCodeUnits);
+/** The sites an adapter states for one generated row. */
+function sitesFor(adapterId, row) {
+	if (row.refusedBy?.includes(adapterId))
+		return ["/ir/occurrences/0/observedAt"];
+	return sites(row.bundle);
+}
+
+/** Valid date-time values as bundles with no site, beside the adapters that refuse them. */
+export function dateBundles() {
+	return VALID_DATES.map(({ value, refusedBy }, position) => {
+		const op = { op: "replace", path: "/ir/occurrences/0/observedAt", value };
+		return {
+			id: `date-${position}`,
+			tag: "valid-date",
+			seed: "core-2-0",
+			ops: [op],
+			bundle: applyPatch(loadBase("core-2-0"), [op]),
+			refusedBy,
+		};
+	});
 }
 
 /** The rows of the shared table as bundles with the sites the table states. */
@@ -200,11 +204,7 @@ export function seeds() {
 /** Valid bundles authored to reach constructs no corpus input builds. */
 function readSeedBundles() {
 	const path = join(FIXTURES, "schema-seeds.json");
-	try {
-		return JSON.parse(readFileSync(path, "utf8")).bundles;
-	} catch {
-		return [];
-	}
+	return JSON.parse(readFileSync(path, "utf8")).bundles;
 }
 
 /** Every `$def` reachable from the bundle schema, and every combinator branch. */
@@ -334,6 +334,9 @@ const BAD_DATES = [
 	"2026-01-01T12:00:60Z",
 	"2026-01-01T00:00:00",
 	"2026-02-30T00:00:00Z",
+	"2026-01-01 00:00:00Z",
+	"2026-01-01T00:00:00+0100",
+	"2026-01-01T00:00:00+01",
 ];
 const LIMIT = 2 ** 53;
 
@@ -527,8 +530,9 @@ export function generate(seedList = seeds(), seed = SEED) {
 			// Later paths may sit under a removed or replaced earlier one.
 			try {
 				add(first.seedIndex, ops, "combined");
-			} catch {
+			} catch (error) {
 				// A combination whose paths no longer resolve is skipped.
+				if (!(error instanceof TypeError)) throw error;
 			}
 		}
 	}
@@ -586,6 +590,7 @@ export function run(options = {}) {
 	const reached = coverage(seedList);
 	const generated = [
 		...tableBundles(),
+		...dateBundles(),
 		...generate(seedList, options.seed ?? SEED),
 	];
 	const adapters = registry.adapters.filter(
@@ -611,7 +616,7 @@ export function run(options = {}) {
 				.filter((entry) => entry.diagnostic.code.endsWith(".SCHEMA_VIOLATION"))
 				.map((entry) => entry.pointer)
 				.sort(compareCodeUnits);
-			const want = sitesFor(adapter.id, row.bundle);
+			const want = sitesFor(adapter.id, row);
 			if (canonical(got) === canonical(want)) agree += 1;
 			else
 				differ.push({
