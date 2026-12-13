@@ -1638,7 +1638,8 @@ export function classify(beforeBundle, afterBundle) {
 			}
 			if (
 				priorOperation &&
-				canonical(priorOperation.fails ?? null) !== canonical(operation.fails ?? null)
+				canonical(priorOperation.fails ?? null) !==
+					canonical(operation.fails ?? null)
 			) {
 				record(
 					"breaking",

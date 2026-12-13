@@ -1216,7 +1216,8 @@ function checkTypeDefinition(
 				diagnostics.push({
 					code: "agent-ix.semantic-ir.INVALID_FAILURE_TYPE",
 					path: failsAt,
-					message: "fails.typeRef names an interface or a namespace, which have no instances",
+					message:
+						"fails.typeRef names an interface or a namespace, which have no instances",
 				});
 			}
 		}
