@@ -1,7 +1,7 @@
 //! Independent TypeScript admission rules. This module is private until the
 //! complete reader can take over the existing adapter slot.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use agent_ix_semantic_ir::diag::{
@@ -180,7 +180,7 @@ fn schema(bundle: &Json) -> Result<Vec<Located>, String> {
     for error in validator.iter_errors(&instance) {
         schema_sites(&error, &mut sites);
     }
-    Ok(collapse(sites)
+    Ok(without_prefixes(&sites)
         .into_iter()
         .map(|site| {
             finding(
@@ -193,93 +193,109 @@ fn schema(bundle: &Json) -> Result<Vec<Located>, String> {
         .collect())
 }
 
+/// Adds the failure locations of one validator error under the contracts-v1
+/// schema-violation site rule: an assertion fails where it applies, and a
+/// failing `anyOf` or `oneOf` passes on its one selected branch.
+#[implements("FR-036-AC-18", "FR-068-AC-45")]
 fn schema_sites(error: &ValidationError<'_>, sites: &mut BTreeSet<String>) {
-    sites.insert(error.instance_path().to_string());
     match error.kind() {
-        ValidationErrorKind::AnyOf { context }
-        | ValidationErrorKind::OneOfNotValid { context }
-        | ValidationErrorKind::OneOfMultipleValid { context } => {
-            for error in context.iter().flatten() {
-                schema_sites(error, sites);
-            }
-        }
-        ValidationErrorKind::PropertyNames { error } => schema_sites(error, sites),
-        _ => {}
-    }
-}
-
-/// The bundle members the oracle collapses on their own.
-const MEMBERS: [&str; 5] = [
-    "ir",
-    "manifest",
-    "packageGraph",
-    "profile",
-    "consumerPolicy",
-];
-
-/// The group a failing location is collapsed in: its member, its entry of
-/// `mappings`, or the envelope.
-fn group_of(path: &str) -> &str {
-    let Some(rest) = path.strip_prefix('/') else {
-        return "";
-    };
-    let member = rest.split('/').next().unwrap_or_default();
-    let member_end = 1 + member.len();
-    if MEMBERS.contains(&member) {
-        return &path[..member_end];
-    }
-    match path.get(member_end + 1..) {
-        Some(entry) if member == "mappings" => {
-            &path[..member_end + 1 + entry.find('/').unwrap_or(entry.len())]
-        }
-        _ => "",
-    }
-}
-
-/// The locations in `paths` that begin with `ancestor` followed by `/`.
-fn below<'a>(paths: &'a BTreeSet<String>, ancestor: &str) -> impl Iterator<Item = &'a String> {
-    let from = format!("{ancestor}/");
-    let to = format!("{ancestor}0");
-    paths.range(from..to)
-}
-
-/// The failing locations the oracle reports for one set of failing locations
-/// (FR-036): each location that is not a strict path prefix of another, with a
-/// failing node that carries several reported descendants reported in their
-/// place, collapsed inside each bundle member before a final pass drops any
-/// location that is a strict prefix of another member's.
-#[implements("FR-068-AC-45")]
-fn collapse(sites: BTreeSet<String>) -> Vec<String> {
-    let mut groups: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
-    for site in &sites {
-        groups
-            .entry(group_of(site))
-            .or_default()
-            .insert(site.clone());
-    }
-    let mut reported = BTreeSet::new();
-    for paths in groups.values() {
-        let mut deepest: BTreeSet<String> = paths
-            .iter()
-            .filter(|path| below(paths, path).next().is_none())
-            .cloned()
-            .collect();
-        for ancestor in paths.iter().rev() {
-            let under: Vec<String> = below(&deepest, ancestor).cloned().collect();
-            if under.len() > 1 {
-                for path in &under {
-                    deepest.remove(path);
+        ValidationErrorKind::AnyOf { context } | ValidationErrorKind::OneOfNotValid { context } => {
+            match selected_branch(error, context) {
+                Some(branch) => {
+                    for inner in branch {
+                        schema_sites(inner, sites);
+                    }
                 }
-                deepest.insert(ancestor.clone());
+                None => {
+                    sites.insert(error.instance_path().to_string());
+                }
             }
         }
-        reported.extend(deepest);
+        _ => {
+            sites.insert(error.instance_path().to_string());
+        }
     }
-    reported
+}
+
+/// The branch of a failing combinator whose discriminating assertions all hold,
+/// when exactly one does.
+fn selected_branch<'e, 'a>(
+    error: &ValidationError<'_>,
+    context: &'e [Vec<ValidationError<'a>>],
+) -> Option<&'e [ValidationError<'a>]> {
+    let combinator = error.evaluation_path().to_string();
+    let mut selected = context.iter().enumerate().filter(|(position, branch)| {
+        !fails_discriminator(branch, &format!("{combinator}/{position}"))
+    });
+    let (_, only) = selected.next()?;
+    selected.next().is_none().then_some(only.as_slice())
+}
+
+/// Whether a branch's errors include a failing discriminating assertion: a
+/// `type`, `const`, `enum` or `required` on the value, a `const` or `enum` on a
+/// member, or a nested combinator whose branches all have one, each reached from
+/// the branch only through `$ref` and `allOf`.
+fn fails_discriminator(errors: &[ValidationError<'_>], branch: &str) -> bool {
+    errors.iter().any(|error| {
+        let path = error.evaluation_path().to_string();
+        let Some(relative) = path
+            .strip_prefix(branch)
+            .and_then(|rest| rest.strip_prefix('/'))
+        else {
+            return false;
+        };
+        let mut steps = relative.split('/').peekable();
+        let mut on_member = false;
+        while let Some(step) = steps.next() {
+            match step {
+                "$ref" => {}
+                "allOf" => {
+                    steps.next();
+                }
+                "properties" if !on_member => {
+                    on_member = true;
+                    steps.next();
+                }
+                keyword => {
+                    return steps.peek().is_none()
+                        && match error.kind() {
+                            ValidationErrorKind::Constant { .. }
+                            | ValidationErrorKind::Enum { .. } => {
+                                keyword == "const" || keyword == "enum"
+                            }
+                            ValidationErrorKind::Type { .. }
+                            | ValidationErrorKind::Required { .. } => !on_member,
+                            ValidationErrorKind::AnyOf { context }
+                            | ValidationErrorKind::OneOfNotValid { context } => {
+                                !on_member
+                                    && context.iter().enumerate().all(|(position, nested)| {
+                                        fails_discriminator(nested, &format!("{path}/{position}"))
+                                    })
+                            }
+                            _ => false,
+                        };
+                }
+            }
+        }
+        false
+    })
+}
+
+/// The locations in `sites` that no other location extends by whole path
+/// segments, in code-unit order.
+#[implements("FR-036-AC-18", "FR-068-AC-45")]
+fn without_prefixes(sites: &BTreeSet<String>) -> Vec<String> {
+    let mut kept: Vec<String> = sites
         .iter()
-        .filter(|path| below(&reported, path).next().is_none())
+        .filter(|site| {
+            let from = format!("{site}/");
+            let to = format!("{site}0");
+            sites.range(from..to).next().is_none()
+        })
         .cloned()
-        .collect()
+        .collect();
+    kept.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
+    kept
 }
 
 fn finding(bundle: &Json, code: &'static str, pointer: String, message: &str) -> Located {
@@ -358,10 +374,18 @@ mod tests {
     use agent_ix_semantic_ir::{json::parse, patch::apply};
     use ix_trace_rs::trace;
 
-    use super::{check_document_members, collapse, finding, Limits, MemberAdmission, ResourceStop};
+    use super::{
+        check_document_members, finding, without_prefixes, Limits, MemberAdmission, ResourceStop,
+    };
     use agent_ix_semantic_ir::json::{to_canonical_string, Json};
 
     const CORE: &str = include_str!("../../../../conformance/bases/core-2-0.json");
+    const PACKAGE: &str = include_str!("../../../../conformance/bases/package-2-0.json");
+    const MINIMAL: &str = include_str!("../../../../conformance/bases/minimal-2-0.json");
+    const RATIONAL: &str =
+        include_str!("../../../../fixtures/semantic/v1/reader-contract/rational-value-type.json");
+    const SITE_TABLE: &str =
+        include_str!("../../../../fixtures/semantic/v1/reader-contract/schema-sites.json");
     const LOCUS_TABLE: &str =
         include_str!("../../../../fixtures/semantic/v1/reader-contract/locus-precedence.json");
 
@@ -405,72 +429,75 @@ mod tests {
         }
     }
 
-    /// The sites kept from a set of failing locations follow the oracle's rule:
-    /// every location that is not a strict path prefix of another survives, and
-    /// a failing node with several reported descendants stands in for them.
+    /// Every row of the shared table gives exactly the sites its derivation states.
     #[test]
-    #[trace("TC-2041", "FR-068-AC-45")]
-    fn collapse_keeps_the_sites_the_oracle_keeps() {
-        let table: &[(&str, &[&str], &[&str])] = &[
-            ("nested", &["/ir/a", "/ir/a/b"], &["/ir/a/b"]),
-            (
-                "siblings at different depths",
-                &[
-                    "/ir/types/9/origin/source/startLine",
-                    "/ir/types/9/clauses/2/origin/source/startLine",
-                ],
-                &[
-                    "/ir/types/9/clauses/2/origin/source/startLine",
-                    "/ir/types/9/origin/source/startLine",
-                ],
-            ),
-            (
-                "siblings at equal depth",
-                &["/ir/a/x", "/ir/a/y"],
-                &["/ir/a/x", "/ir/a/y"],
-            ),
-            (
-                "a failing node with several descendants",
-                &["/ir/a", "/ir/a/x", "/ir/a/y/z"],
-                &["/ir/a"],
-            ),
-            (
-                "a failing node with one descendant",
-                &["/ir/a", "/ir/a/x"],
-                &["/ir/a/x"],
-            ),
-            (
-                "nested failing nodes with several descendants each",
-                &["/ir/a", "/ir/a/b", "/ir/a/b/x", "/ir/a/b/y", "/ir/a/c/z"],
-                &["/ir/a"],
-            ),
-            (
-                "a name that begins with another name is not a prefix",
-                &["/ir/types/1", "/ir/types/10/x"],
-                &["/ir/types/1", "/ir/types/10/x"],
-            ),
-            (
-                "separate members",
-                &["/ir/a/x", "/manifest/b"],
-                &["/ir/a/x", "/manifest/b"],
-            ),
-            (
-                "the envelope does not gather the members",
-                &["", "/ir/a/x", "/ir/b/y"],
-                &["/ir/a/x", "/ir/b/y"],
-            ),
-            (
-                "each mapping is its own member",
-                &["/mappings/0", "/mappings/0/x", "/mappings/1/y"],
-                &["/mappings/0/x", "/mappings/1/y"],
-            ),
-            ("one location", &["/ir/a"], &["/ir/a"]),
-            ("no location", &[], &[]),
-        ];
-        for (name, sites, expected) in table {
-            let found = collapse(sites.iter().map(|site| (*site).to_owned()).collect());
-            assert_eq!(found, *expected, "{name}");
+    #[trace(
+        "TC-2041",
+        "TC-2110",
+        "TC-2111",
+        "TC-2112",
+        "FR-068-AC-45",
+        "FR-036-AC-26"
+    )]
+    fn admission_reports_the_sites_of_every_table_row() {
+        let table = parse(SITE_TABLE).expect("site table");
+        let Some(Json::Array(rows)) = table.get("rows") else {
+            panic!("the table carries a rows array");
+        };
+        assert!(rows.len() >= 40, "the table covers every applicator shape");
+        let mut wrong = Vec::new();
+        for row in rows {
+            let id = row.get("id").and_then(Json::as_str).expect("row id");
+            let base = match row.get("base").and_then(Json::as_str).expect("base") {
+                "core-2-0" => parse(CORE).expect("core base"),
+                "package-2-0" => parse(PACKAGE).expect("package base"),
+                "minimal-2-0" => parse(MINIMAL).expect("minimal base"),
+                "rational-value-type" => Json::Object(vec![(
+                    "ir".to_owned(),
+                    parse(RATIONAL).expect("rational fixture"),
+                )]),
+                other => panic!("unknown base {other}"),
+            };
+            let bundle =
+                apply(&base, crate::array(row, "ops")).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            let expected: Vec<&str> = crate::array(row, "sites")
+                .iter()
+                .map(|site| site.as_str().expect("site"))
+                .collect();
+            let found = super::schema(&bundle).expect("schema");
+            let found: Vec<&str> = found.iter().map(|site| site.pointer.as_str()).collect();
+            if found != expected {
+                wrong.push(format!("{id}: want {expected:?}, got {found:?}"));
+            }
         }
+        assert!(
+            wrong.is_empty(),
+            "{} rows differ:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+
+    /// A location is dropped only when another location extends it by whole segments.
+    #[test]
+    #[trace("TC-2041", "FR-036-AC-10")]
+    fn a_site_is_dropped_only_when_another_extends_it_by_whole_segments() {
+        let found = without_prefixes(
+            &[
+                "/ir/types/1",
+                "/ir/types/10/x",
+                "/ir/a",
+                "/ir/a/b",
+                "/mappings/0",
+            ]
+            .into_iter()
+            .map(str::to_owned)
+            .collect(),
+        );
+        assert_eq!(
+            found,
+            ["/ir/a/b", "/ir/types/1", "/ir/types/10/x", "/mappings/0"]
+        );
     }
 
     /// A constraint naming a field or parameter is decided only in that
