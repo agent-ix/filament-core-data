@@ -34,11 +34,16 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Semantic model",
-			"quote": "resolves: an export named by a declared manifest import. A target resolving to"
+			"quote": "Relationship targets resolve to a document type or a selected package graph"
+		},
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "export; composite relationship graphs are acyclic. The same rule governs a"
 		}
 	],
 	"provenance": {
-		"authoredFor": "agent-ix/filament-core-data#20",
+		"authoredFor": "PLAT-219",
 		"blessedFromRun": false
 	},
 	"expected": {

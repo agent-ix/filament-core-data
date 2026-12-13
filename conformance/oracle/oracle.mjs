@@ -691,7 +691,7 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 				diagnostic(
 					"UNRESOLVED_RELATIONSHIP_TARGET",
 					`${at}/relationships/${i}/targetEnd/type`,
-					`relationship target resolves to no document type, graph export or imported export: ${target}`,
+					`relationship target resolves to neither a document type nor a graph export: ${target}`,
 				),
 			);
 		}
@@ -1112,18 +1112,6 @@ export function verdict(bundle, schemaRows = []) {
 					.filter(isObject)
 					.flatMap((entry) =>
 						Array.isArray(entry.exports) ? entry.exports : [],
-					)
-			: []),
-		...(isObject(bundle.manifest) && Array.isArray(bundle.manifest.imports)
-			? bundle.manifest.imports
-					.filter(isObject)
-					.flatMap((entry) =>
-						Array.isArray(entry.exports)
-							? entry.exports.map(
-									(name) =>
-										`ix://${String(entry.packageIdentity)}/${String(name)}`,
-								)
-							: [],
 					)
 			: []),
 	]);

@@ -87,7 +87,11 @@ from no implementation under test.
 | FR-036-AC-9 | Each of the five package-context rules fires on a bundle that supplies the member it needs, and none fires on a bundle that omits it. | Test |
 | FR-036-AC-10 | Every schema-decided case yields one diagnostic at the deepest failing instance location, and no ancestor location is reported beside it. | Test |
 | FR-036-AC-11 | Every code the oracle emits has a `conformance/diagnostic-codes.json` row citing a contract clause, and the sixteen codes frozen in `reader-cases.json` are reused verbatim. | Test |
-| FR-036-AC-12 | A `reference`-kind target, and a relationship target, resolves to a document type, a package graph export, or an export a declared manifest import names (ADR-0009); each source alone admits a target the other two do not provide, and a target none of them provides is refused with `UNRESOLVED_TYPE_REF` (or `UNRESOLVED_RELATIONSHIP_TARGET`) at the target pointer. | Test |
+| FR-036-AC-12 | The oracle resolves a `reference`-kind definition's target to a document type or a selected package graph export, and accepts a target that only a package graph export provides ([ADR-0009](../../docs/semantic-data-system/adr/0009-reference-target-resolution.md)). | Test |
+| FR-036-AC-13 | The oracle resolves a relationship target to a document type or a selected package graph export. | Test |
+| FR-036-AC-14 | The oracle resolves an alias target against document types only, so an alias whose target only a package graph export provides is refused with `UNRESOLVED_TYPE_REF`. | Test |
+| FR-036-AC-15 | The oracle refuses a `reference` target that no document type or package graph export provides with `UNRESOLVED_TYPE_REF` at the target pointer, including beside a declared manifest import. | Test |
+| FR-036-AC-16 | The oracle refuses a relationship target that no document type or package graph export provides with `UNRESOLVED_RELATIONSHIP_TARGET` at the target type pointer, including beside a declared manifest import. | Test |
 
 ## Dependencies
 

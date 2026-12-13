@@ -382,6 +382,12 @@
 			"class": "evolution"
 		},
 		{
+			"id": "ALIAS-005",
+			"path": "conformance/cases/alias/ALIAS-005.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
 			"id": "CLAUSE-001",
 			"path": "conformance/cases/clause/CLAUSE-001.json",
 			"family": "clause",
@@ -880,12 +886,6 @@
 			"class": "positive"
 		},
 		{
-			"id": "REF-006",
-			"path": "conformance/cases/reference/REF-006.json",
-			"family": "reference",
-			"class": "positive"
-		},
-		{
 			"id": "REF-007",
 			"path": "conformance/cases/reference/REF-007.json",
 			"family": "reference",
@@ -949,7 +949,7 @@
 			"id": "REL-010",
 			"path": "conformance/cases/relationship/REL-010.json",
 			"family": "relationship",
-			"class": "positive"
+			"class": "negative"
 		},
 		{
 			"id": "SCAL-001",

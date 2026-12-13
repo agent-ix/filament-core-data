@@ -1,22 +1,12 @@
 {
 	"id": "REL-010",
-	"title": "A relationship target provided only by a declared manifest import export is accepted",
+	"title": "A relationship target no source provides is rejected beside a declared import",
 	"family": "relationship",
-	"class": "positive",
+	"class": "negative",
 	"kind": "document",
 	"contractVersion": "2.0.0",
 	"base": "package-2-0",
 	"ops": [
-		{
-			"op": "test",
-			"path": "/manifest/imports/0/packageIdentity",
-			"value": "agent-ix/kernel"
-		},
-		{
-			"op": "add",
-			"path": "/manifest/imports/0/exports/-",
-			"value": "Count"
-		},
 		{
 			"op": "test",
 			"path": "/ir/types/9/relationships/0/targetEnd/type",
@@ -25,7 +15,7 @@
 		{
 			"op": "replace",
 			"path": "/ir/types/9/relationships/0/targetEnd/type",
-			"value": "ix://agent-ix/kernel/Count"
+			"value": "ix://agent-ix/kernel/Absent"
 		}
 	],
 	"covers": ["CR-relationship"],
@@ -34,15 +24,34 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Semantic model",
-			"quote": "resolves: an export named by a declared manifest import. A target resolving to"
+			"quote": "Relationship targets resolve to a document type or a selected package graph"
 		}
 	],
 	"provenance": {
-		"authoredFor": "agent-ix/filament-core-data#20",
+		"authoredFor": "PLAT-219",
 		"blessedFromRun": false
 	},
 	"expected": {
-		"resultState": "success",
-		"diagnostics": []
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/relationships/0/targetEnd/type",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+					"severity": "error",
+					"message": "a relationship target resolves to a document type or a manifest export",
+					"owner": "ix://agent-ix/conformance/relationship/root-contains-node",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 5,
+						"startColumn": 3
+					}
+				}
+			}
+		]
 	}
 }
