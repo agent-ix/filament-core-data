@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 use agent_ix_semantic_ir::diag::{
-    chain, child, index, is_semantic_identity, is_source_locus, Located, Severity,
+    chain, child, index, is_semantic_identity, locus_for, Located, Severity,
 };
 use agent_ix_semantic_ir::json::{to_document_string, Json};
 use agent_ix_semantic_schema::{
@@ -240,6 +240,17 @@ fn finding(bundle: &Json, code: &'static str, pointer: String, message: &str) ->
     finding_from(bundle, code, pointer, &context, message)
 }
 
+#[implements(
+    "FR-068-AC-33",
+    "FR-068-AC-34",
+    "FR-068-AC-35",
+    "FR-068-AC-36",
+    "FR-068-AC-37",
+    "FR-068-AC-38",
+    "FR-068-AC-39",
+    "FR-068-AC-40",
+    "FR-068-AC-41"
+)]
 fn finding_from(
     bundle: &Json,
     code: &'static str,
@@ -257,19 +268,7 @@ fn finding_from(
                 .filter(|identity| is_semantic_identity(identity))
         })
         .unwrap_or(BACKEND);
-    let locus = nodes
-        .iter()
-        .rev()
-        .find_map(|node| {
-            node.get("origin")
-                .and_then(|origin| origin.get("source"))
-                .filter(|source| is_source_locus(source))
-                .or_else(|| {
-                    node.get("sourceSpan")
-                        .filter(|source| is_source_locus(source))
-                })
-        })
-        .cloned();
+    let locus = locus_for(bundle, context);
     Located {
         pointer,
         code,
@@ -311,9 +310,47 @@ mod tests {
     use agent_ix_semantic_ir::{json::parse, patch::apply};
     use ix_trace_rs::trace;
 
-    use super::{check_document_members, Limits, MemberAdmission, ResourceStop};
+    use super::{check_document_members, finding, Limits, MemberAdmission, ResourceStop};
+    use agent_ix_semantic_ir::json::{to_canonical_string, Json};
 
     const CORE: &str = include_str!("../../../../conformance/bases/core-2-0.json");
+    const LOCUS_TABLE: &str =
+        include_str!("../../../../fixtures/semantic/v1/reader-contract/locus-precedence.json");
+
+    /// A finding built here carries exactly the locus the shared table states.
+    #[test]
+    #[trace(
+        "TC-2011",
+        "FR-068-AC-33",
+        "FR-068-AC-34",
+        "FR-068-AC-35",
+        "FR-068-AC-36",
+        "FR-068-AC-37",
+        "FR-068-AC-38",
+        "FR-068-AC-39",
+        "FR-068-AC-40",
+        "FR-068-AC-41",
+        "FR-068-AC-42"
+    )]
+    fn finding_locus_follows_the_published_precedence() {
+        let table = parse(LOCUS_TABLE).expect("locus table");
+        let Some(Json::Array(cases)) = table.get("cases") else {
+            panic!("the table carries a cases array");
+        };
+        for case in cases {
+            let id = case.get("id").and_then(Json::as_str).expect("case id");
+            let document = case.get("document").expect("case document");
+            let pointer = case.get("pointer").and_then(Json::as_str).expect("pointer");
+            let expected = match case.get("locus").expect("case locus") {
+                Json::Null => None,
+                locus => Some(to_canonical_string(locus)),
+            };
+            let found = finding(document, "agent-ix.test.CODE", pointer.to_owned(), "m")
+                .locus
+                .map(|locus| to_canonical_string(&locus));
+            assert_eq!(found, expected, "{id}");
+        }
+    }
 
     #[test]
     #[trace("FR-068-AC-29")]
