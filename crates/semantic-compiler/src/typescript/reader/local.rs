@@ -2,10 +2,12 @@ use std::collections::{HashMap, HashSet};
 
 use agent_ix_semantic_ir::diag::{child, index, is_source_locus, Located};
 use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::vocabulary::VALUE_TYPE_MEANING;
 use ix_trace_rs::implements;
 
-use super::{finding, finding_from, Limits, INVALID_MULTIPLICITY};
+use super::{finding, finding_from, Limits, INVALID_MULTIPLICITY, SCHEMA_VIOLATION};
 use crate::array;
+use crate::targets::kind_key;
 
 const DUPLICATE_IDENTITY: &str = "agent-ix.semantic-ir.DUPLICATE_IDENTITY";
 const DUPLICATE_FIELD_NAME: &str = "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME";
@@ -35,6 +37,7 @@ enum Subject<'a> {
 }
 
 struct Symbols<'a> {
+    value_kinds: HashSet<(&'a str, &'a str)>,
     types: HashMap<&'a str, &'a Json>,
     fields: HashMap<&'a str, &'a Json>,
     exported: HashSet<&'a str>,
@@ -43,6 +46,16 @@ struct Symbols<'a> {
 
 impl<'a> Symbols<'a> {
     fn new(bundle: &'a Json, ir: &'a Json) -> Self {
+        let value_kinds = array(ir, "constructs")
+            .iter()
+            .filter(|entry| {
+                entry
+                    .get("construct")
+                    .and_then(|node| text(node, "meaning"))
+                    == Some(VALUE_TYPE_MEANING)
+            })
+            .filter_map(|entry| kind_key(entry.get("kind")?))
+            .collect();
         let mut types = HashMap::new();
         let mut fields = HashMap::new();
         for definition in array(ir, "types") {
@@ -62,6 +75,7 @@ impl<'a> Symbols<'a> {
             }
         }
         Self {
+            value_kinds,
             types,
             fields,
             exported,
@@ -203,6 +217,25 @@ impl<'a> Check<'a> {
 
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
+        if text(node, "scalar") == Some("rational")
+            && !node
+                .get("kind")
+                .and_then(kind_key)
+                .is_some_and(|kind| self.symbols.value_kinds.contains(&kind))
+        {
+            self.emit(
+                SCHEMA_VIOLATION,
+                child(at, "scalar"),
+                "a Rational scalar requires a value-type construct",
+            );
+            if node.get("unit").is_some() {
+                self.emit(
+                    SCHEMA_VIOLATION,
+                    child(at, "unit"),
+                    "a type-level unit requires a Rational value type",
+                );
+            }
+        }
         match text(node, "kind") {
             Some("alias" | "reference") => self.alias(node, at),
             Some("sequence") => self.named(
@@ -350,6 +383,11 @@ impl<'a> Check<'a> {
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
             let site = index(&child(at, "constraints"), position);
             self.claim(constraint, &site);
+            // Filament interprets the value type's own constraints. The schema
+            // has checked their envelopes and claim still checks uniqueness.
+            if text(node, "scalar") == Some("rational") {
+                continue;
+            }
             let Some(identity) = text(constraint, "appliesTo") else {
                 continue;
             };

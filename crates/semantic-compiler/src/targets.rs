@@ -327,7 +327,7 @@ pub fn generate_with_producer(
     };
     // The compiler owns refusals for shapes that no target renders. Admit
     // those documents through the shared reader before any target can project.
-    let unsupported = unrendered_shape(ir, &target.backend());
+    let unsupported = unrendered_shape(ir, target);
     if target == Target::TypeScript && unsupported.is_none() {
         return generate_typescript(ir, limits, max_diagnostics, format);
     }
@@ -601,7 +601,7 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
 }
 
 #[implements("FR-148-AC-8")]
-fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
+fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
     let tuple_kinds: HashSet<_> = array(ir, "constructs")
         .iter()
         .filter(|node| {
@@ -617,18 +617,37 @@ fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
         .enumerate()
         .find_map(|(at, definition)| {
             let kind = definition.get("kind")?;
-            let shape = if kind.as_str() == Some("option") {
-                "option"
-            } else if kind_key(kind).is_some_and(|key| tuple_kinds.contains(&key)) {
-                "tuple"
-            } else {
-                return None;
-            };
             let pointer = index("/types", at);
             let identity = definition
                 .get("identity")
                 .and_then(Json::as_str)
                 .unwrap_or("undefined");
+            let shape = if kind.as_str() == Some("option") {
+                "option"
+            } else if kind_key(kind).is_some_and(|key| tuple_kinds.contains(&key)) {
+                "tuple"
+            } else if definition.get("scalar").and_then(Json::as_str) == Some("rational")
+                && array(definition, "constraints").iter().any(|constraint| {
+                    matches!(
+                        constraint.get("keyword").and_then(Json::as_str),
+                        Some("minNumerator" | "maxNumerator" | "minDenominator" | "maxDenominator")
+                    )
+                })
+            {
+                let message = format!(
+                    "backend {} ({}) cannot preserve the Rational bounds of {identity} at {pointer}",
+                    target.backend(),
+                    target.registration().0
+                );
+                return Some(diagnostic(
+                    pointer,
+                    "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
+                    message,
+                ));
+            } else {
+                return None;
+            };
+            let backend = target.backend();
             let message = format!(
                 "backend {backend} renders no {shape} construct; {identity} at {pointer} is one"
             );
@@ -640,7 +659,7 @@ fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
         })
 }
 
-fn kind_key(kind: &Json) -> Option<(&str, &str)> {
+pub(crate) fn kind_key(kind: &Json) -> Option<(&str, &str)> {
     Some((kind.get("module")?.as_str()?, kind.get("name")?.as_str()?))
 }
 

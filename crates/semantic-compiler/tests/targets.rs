@@ -67,6 +67,87 @@ fn parse_request(request: &serde_json::Value) -> Json {
     parse(&request.to_string()).expect("compiler JSON")
 }
 
+const RATIONAL: &str =
+    include_str!("../../../fixtures/semantic/v1/reader-contract/rational-value-type.json");
+
+fn admission(ir: &serde_json::Value) -> serde_json::Value {
+    let case = parse_request(&serde_json::json!({"input": {"ir": ir}}));
+    let mut output = String::new();
+    agent_ix_semantic_compiler::typescript::conformance_answer("rational", &case, &mut output)
+        .unwrap();
+    serde_json::from_str(&output).unwrap()
+}
+
+#[trace("TC-1935", "FR-142-AC-19")]
+#[test]
+fn bounded_rational_preserves_reader_parity_before_target_refusal() {
+    let mut request = request();
+    request["ir"] = serde_json::from_str(RATIONAL).unwrap();
+    let shared =
+        agent_ix_semantic_ir::decide(&parse_request(&serde_json::json!({"ir": request["ir"]})));
+    assert!(shared.diagnostics.is_empty());
+    let answer = admission(&request["ir"]);
+    assert_eq!(answer["resultState"], "success", "{answer}");
+    assert_eq!(answer["normalized"], shared.normalized);
+    let bounds = request["ir"]["types"][0]["constraints"].clone();
+    assert_eq!(bounds.as_array().unwrap().len(), 4);
+    for constraint in bounds.as_array().unwrap().iter().map(Some).chain([None]) {
+        request["ir"]["types"][0]["constraints"] = match constraint {
+            Some(bound) => serde_json::json!([bound]),
+            None => bounds.clone(),
+        };
+        let parsed = parse_request(&request);
+        for target in Target::ALL {
+            let result =
+                generate_target(target, &parsed, |_, _| panic!("unexpected output")).unwrap();
+            assert_eq!(
+                result.state,
+                State::Unsupported,
+                "{target:?}: {:?}",
+                result.diagnostics
+            );
+            assert!(result.files.is_empty());
+            let [issue] = result.diagnostics.as_slice() else {
+                panic!("{target:?}: {:?}", result.diagnostics)
+            };
+            assert!(issue.blocking);
+            assert_eq!(issue.code, "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE");
+            assert_eq!(issue.pointer, "/types/0");
+            assert!(issue.message.contains(target.registration().0));
+            assert!(issue.message.contains("ix://acme/numeric/Ratio"));
+        }
+    }
+}
+
+#[trace("TC-1935", "FR-142-AC-19")]
+#[test]
+fn bounded_rational_keeps_unrelated_types_invalid() {
+    let mut request = request();
+    request["ir"] = serde_json::from_str(RATIONAL).unwrap();
+    request["ir"]["types"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("unit");
+    request["ir"]["types"][0]["scalar"] = "integer".into();
+    let answer = admission(&request["ir"]);
+    assert_eq!(answer["resultState"], "invalid", "{answer}");
+    let parsed = parse_request(&request);
+    for target in Target::ALL {
+        let result = generate_target(target, &parsed, |_, _| panic!("unexpected output")).unwrap();
+        assert_eq!(
+            result.state,
+            State::Invalid,
+            "{target:?}: {:?}",
+            result.diagnostics
+        );
+        assert!(result.files.is_empty());
+    }
+    request["ir"]["types"][0]["scalar"] = "rational".into();
+    request["ir"]["constructs"][0]["construct"]["meaning"] =
+        "filament.meaning.model.record-value-type/v1".into();
+    assert_eq!(admission(&request["ir"])["resultState"], "invalid");
+}
+
 #[trace("TC-1895", "FR-148-AC-8")]
 #[test]
 fn native_targets_refuse_admitted_option_shapes_before_projection() {
