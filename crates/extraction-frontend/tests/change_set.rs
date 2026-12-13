@@ -89,6 +89,12 @@ fn tc_1311_no_edge_from_semantic_ir_or_the_adapter_and_the_only_path_edge_is_sem
             trace["name"], "ix-trace-rs",
             "unexpected reader dependency: {id}"
         );
+        let source = trace["source"].as_str().expect("trace package source");
+        let (tagged_source, _) = source.split_once('#').expect("resolved Git source");
+        assert_eq!(
+            tagged_source, "git+https://github.com/agent-ix/ix-trace-rs?tag=v0.1.1",
+            "unexpected reader trace source: {source}"
+        );
         let targets = trace["targets"].as_array().expect("trace targets");
         let proc_macro = serde_json::json!(["proc-macro"]);
         let test = serde_json::json!(["test"]);
