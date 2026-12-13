@@ -185,7 +185,7 @@ impl<'a> Graph<'a> {
                 bounds["upper"] = json!(1);
                 schema
             };
-            let nullable = item.as_object().is_some_and(|v| v.is_empty());
+            let nullable = !array && item.as_object().is_some_and(|v| v.is_empty());
             let target = self
                 .reference(&site, path, item)
                 .map_err(|e| format!("{path}/properties/{key}: {e}"))?;

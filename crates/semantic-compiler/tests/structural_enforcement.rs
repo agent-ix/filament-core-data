@@ -958,7 +958,7 @@ fn subsets_over_different_types_generate_no_check_and_keep_the_advisory() {
 
 #[trace("TC-2001", "FR-156-AC-7", "FR-142-AC-8")]
 #[test]
-fn subsets_over_different_element_nullability_generate_no_check_and_keep_the_advisory() {
+fn subsets_over_different_nullability_generate_no_check_and_keep_the_advisory() {
     let mut ir = document(CONSTRUCTS);
     let order = node_mut(&mut ir, "ix://agent-ix/orders/FR-001");
     for field in order["fields"].as_array_mut().unwrap() {
@@ -1250,22 +1250,37 @@ fn width_machines_document() -> Value {
 /// The generated Rust is a rustfmt fixed point for every length of a single
 /// guarded transition, and the crate, which declares an abstract machine in
 /// the other document, compiles.
-#[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
+#[trace(
+    "TC-2002",
+    "TC-2023",
+    "TC-2050",
+    "FR-060-AC-3",
+    "FR-156-AC-11",
+    "FR-054-AC-24"
+)]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
-    let scratch = tempfile::tempdir().unwrap();
-    let (crate_root, _) = generate(&width_machines_document(), "rust", scratch.path());
-    let format = Command::new(env!("CARGO"))
-        .args(["fmt", "--check"])
-        .current_dir(&crate_root)
-        .output()
-        .expect("cargo fmt");
-    assert!(
-        format.status.success(),
-        "{}{}",
-        String::from_utf8_lossy(&format.stdout),
-        String::from_utf8_lossy(&format.stderr)
-    );
+    for (at, ir) in [
+        width_machines_document(),
+        nullable_collections_document(false),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let scratch = tempfile::tempdir().unwrap();
+        let (crate_root, _) = generate(ir, "rust", scratch.path());
+        let format = Command::new(env!("CARGO"))
+            .args(["fmt", "--check"])
+            .current_dir(&crate_root)
+            .output()
+            .expect("cargo fmt");
+        assert!(
+            format.status.success(),
+            "document {at}: {}{}",
+            String::from_utf8_lossy(&format.stdout),
+            String::from_utf8_lossy(&format.stderr)
+        );
+    }
 }
 
 /// The advisory of a member kind sits at the first occurrence no check
@@ -1327,7 +1342,7 @@ fn the_advisory_names_a_check_only_when_every_occurrence_has_one() {
     }
 }
 
-/// Records whose subsetted collection allows null elements, as every
+/// Records whose subsetted collection is nullable, as every
 /// combination of a collection and a single subsetting field does.
 fn add_nullable_subsets(ir: &mut Value) {
     let template = node_mut(ir, "ix://agent-ix/orders/VO-001").clone();
@@ -1406,4 +1421,158 @@ fn add_wide_element(ir: &mut Value) {
         object.insert(key.into(), json!([]));
     }
     ir["types"].as_array_mut().unwrap().push(record);
+}
+
+/// A record whose collection fields are nullable: required and optional, of
+/// strings and of decimals.
+fn nullable_collections_document(decimals: bool) -> Value {
+    let mut ir = document(CONSTRUCTS);
+    if decimals {
+        let mut money = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
+        money["identity"] = json!("ix://agent-ix/orders/Money");
+        money["displayName"] = json!("Money");
+        money["scalar"] = json!("decimal");
+        money["decimal"] = json!({"precision": 10, "scale": 2});
+        ir["types"].as_array_mut().unwrap().push(money);
+    }
+    let mut record = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = record["origin"].clone();
+    let owner = "ix://agent-ix/orders/Ledger";
+    let field = |name: &str, type_ref: &str, required: bool| {
+        let mut field = string_field(owner, name, &origin, true);
+        field["nullable"] = json!(true);
+        field["typeRef"] = json!(type_ref);
+        if required {
+            field["presence"] = json!("required");
+            field["multiplicity"]["lower"] = json!(1);
+            field["multiplicity"]["unique"] = json!(true);
+        }
+        field
+    };
+    let text = "ix://agent-ix/orders/String";
+    let money = "ix://agent-ix/orders/Money";
+    let mut fields = vec![
+        field("names", text, true),
+        field("maybe_names", text, false),
+    ];
+    if decimals {
+        fields.push(field("prices", money, true));
+        fields.push(field("maybe_prices", money, false));
+    }
+    let object = record.as_object_mut().unwrap();
+    object.insert("identity".into(), json!(owner));
+    object.insert("displayName".into(), json!("Ledger"));
+    object.insert("fields".into(), json!(fields));
+    for key in ["states", "transitions"] {
+        object.remove(key);
+    }
+    for key in ["clauses", "operations", "relationships"] {
+        object.insert(key.into(), json!([]));
+    }
+    ir["types"].as_array_mut().unwrap().push(record);
+    ir
+}
+
+const RUST_NULLABLE_COLLECTIONS: &str = r#"//! Reads a record whose collection fields are nullable.
+
+use agent_ix_orders::types::ledger::Ledger;
+use serde_json::{json, Value};
+
+fn read(document: Value) -> Result<Ledger, String> {
+    serde_json::from_value(document).map_err(|error| error.to_string())
+}
+
+fn show(result: &Result<Ledger, String>) -> String {
+    match result {
+        Ok(_) => "ok".to_owned(),
+        Err(error) => error.lines().next().unwrap_or_default().to_owned(),
+    }
+}
+
+fn main() {
+    let base = json!({"names": ["a"], "prices": ["1.5"]});
+    let with = |key: &str, value: Value| {
+        let mut document = base.clone();
+        document[key] = value;
+        document
+    };
+    println!("null-required {}", show(&read(with("names", Value::Null))));
+    println!("null-required-decimals {}", show(&read(with("prices", Value::Null))));
+    println!("value {}", show(&read(base.clone())));
+    println!("null-element {}", show(&read(with("names", json!(["a", null])))));
+    println!("null-decimal-element {}", show(&read(with("prices", json!(["1.5", null])))));
+    println!("absent-required {}", show(&read(json!({"prices": null}))));
+    println!("empty-below-lower {}", show(&read(with("names", json!([])))));
+    println!("duplicate {}", show(&read(with("names", json!(["a", "a"])))));
+    println!("null-optional {:?}", read(with("maybe_names", Value::Null)).unwrap().maybe_names);
+    println!("absent-optional {:?}", read(base.clone()).unwrap().maybe_names);
+    println!("value-optional {:?}", read(with("maybe_names", json!(["x"]))).unwrap().maybe_names);
+    println!("null-optional-decimals {:?}", read(with("maybe_prices", Value::Null)).unwrap().maybe_prices);
+    println!("absent-optional-decimals {:?}", read(base.clone()).unwrap().maybe_prices);
+    println!("null-element-optional {}", show(&read(with("maybe_names", json!(["x", null])))));
+    println!("null-element-optional-decimals {}", show(&read(with("maybe_prices", json!([null])))));
+    for (name, document) in [
+        ("round-null", with("names", Value::Null)),
+        ("round-optional-null", with("maybe_names", Value::Null)),
+        ("round-optional-null-decimals", with("maybe_prices", Value::Null)),
+        ("round-optional-absent", base.clone()),
+        ("round-decimals", with("maybe_prices", json!(["2.5"]))),
+    ] {
+        let written = serde_json::to_value(read(document.clone()).unwrap()).unwrap();
+        println!("{name} {written}");
+    }
+}
+"#;
+
+/// A nullable collection field admits `null` for the collection and refuses
+/// `null` as an element, and where it is optional an absent member, a written
+/// `null` and a value are three states that are written back as they came.
+#[trace("TC-2050", "FR-054-AC-24", "FR-054-AC-3")]
+#[test]
+fn the_generated_rust_admits_a_null_collection_and_refuses_a_null_element() {
+    let scratch = tempfile::tempdir().unwrap();
+    let got = run_rust(
+        &nullable_collections_document(true),
+        RUST_NULLABLE_COLLECTIONS,
+        scratch.path(),
+    );
+    for name in ["null-required", "null-required-decimals", "value"] {
+        accepted(&got, name);
+    }
+    for name in [
+        "null-element",
+        "null-decimal-element",
+        "absent-required",
+        "empty-below-lower",
+        "duplicate",
+        "null-element-optional",
+        "null-element-optional-decimals",
+    ] {
+        assert_ne!(answer(&got, name), "ok", "{name}: {got:#?}");
+    }
+    assert_eq!(answer(&got, "null-optional"), "Some(Null)");
+    assert_eq!(answer(&got, "absent-optional"), "None");
+    assert!(answer(&got, "value-optional").starts_with("Some(Value("));
+    assert_eq!(answer(&got, "null-optional-decimals"), "Some(Null)");
+    assert_eq!(answer(&got, "absent-optional-decimals"), "None");
+    assert_eq!(
+        answer(&got, "round-null"),
+        r#"{"names":null,"prices":["1.50"]}"#
+    );
+    assert_eq!(
+        answer(&got, "round-optional-null"),
+        r#"{"maybe_names":null,"names":["a"],"prices":["1.50"]}"#
+    );
+    assert_eq!(
+        answer(&got, "round-optional-null-decimals"),
+        r#"{"maybe_prices":null,"names":["a"],"prices":["1.50"]}"#
+    );
+    assert_eq!(
+        answer(&got, "round-optional-absent"),
+        r#"{"names":["a"],"prices":["1.50"]}"#
+    );
+    assert_eq!(
+        answer(&got, "round-decimals"),
+        r#"{"maybe_prices":["2.50"],"names":["a"],"prices":["1.50"]}"#
+    );
 }

@@ -46,6 +46,15 @@ fn element_calls(field: &RecordField<'_>, owner: Option<&str>) -> (String, Vec<&
         None => field.identifier.to_owned(),
     };
     match (field.collection, field.optional) {
+        (true, true) if field.nullable => (
+            place,
+            vec![
+                ".iter()",
+                ".filter_map(crate::support::Nullable::value)",
+                ".flatten()",
+            ],
+        ),
+        (true, false) if field.nullable => (place, vec![".value()", ".into_iter()", ".flatten()"]),
         (true, true) => (place, vec![".iter()", ".flatten()"]),
         (true, false) | (false, true) => (place, vec![".iter()"]),
         (false, false) => (format!("std::iter::once(&{place})"), Vec::new()),
@@ -89,9 +98,15 @@ fn violation(
     )
 }
 
-/// Renders the check that every non-null element of `subsetting` equals an
+/// Renders the check that every element of `subsetting` equals an
 /// element of `subsetted`, in the scope of `try_new` where both are values.
-#[implements("FR-156-AC-1", "FR-156-AC-2", "FR-156-AC-5", "FR-156-AC-6")]
+#[implements(
+    "FR-156-AC-1",
+    "FR-156-AC-2",
+    "FR-156-AC-5",
+    "FR-156-AC-6",
+    "FR-156-AC-31"
+)]
 pub(super) fn subset(
     subsetting: &RecordField<'_>,
     subsetted: &RecordField<'_>,
@@ -113,7 +128,7 @@ pub(super) fn subset(
         output.extend(header);
         output.push("        {".to_owned());
     }
-    if subsetting.nullable {
+    if subsetting.nullable && !subsetting.collection {
         output.extend([
             "            let Some(item) = item.value() else {".to_owned(),
             "                continue;".to_owned(),
@@ -121,7 +136,7 @@ pub(super) fn subset(
         ]);
     }
     let (held, mut held_calls) = element_calls(subsetted, None);
-    if subsetted.nullable {
+    if subsetted.nullable && !subsetted.collection {
         held_calls.push(".filter_map(crate::support::Nullable::value)");
     }
     output.extend(chain(
@@ -154,7 +169,7 @@ fn changed(field: &RecordField<'_>) -> String {
     let identifier = field.identifier;
     if is_decimal(field) {
         let tail = decimal_tail(field);
-        let value = if field.nullable {
+        let value = if field.nullable && !field.collection {
             format!(".map(|value| value.value().map(|value| value{tail}))")
         } else {
             format!(".map(|value| Some(value{tail}))")

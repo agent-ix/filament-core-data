@@ -104,7 +104,7 @@ pub(crate) struct Subset<'a> {
 /// field is the one that is, or redefines, the declaring field, and the
 /// subsetted field is the one that is, or redefines, the named identity. A
 /// check exists only where both fields have the identical `typeRef` and the
-/// same element nullability; no other declaration has a comparison that holds
+/// same `nullable`; no other declaration has a comparison that holds
 /// in every target.
 #[implements("FR-156-AC-3", "FR-156-AC-4", "FR-156-AC-7")]
 pub(crate) fn subset_checks<'a>(types: &Types<'a>, node: &'a Json) -> Vec<Subset<'a>> {

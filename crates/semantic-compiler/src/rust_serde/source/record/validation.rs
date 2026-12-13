@@ -4,7 +4,7 @@ use super::super::checks::{self, BoundDisposition};
 use super::super::newtype::{impossible, integer_bounds};
 use super::RecordField;
 use crate::rust_serde::constraints::Check;
-use crate::rust_serde::literals::{call, rust_string};
+use crate::rust_serde::literals::{call, rust_string, width};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
@@ -29,6 +29,27 @@ fn fail(
     )
 }
 
+/// The `if let` that binds `items` to the vector of a collection field that
+/// holds one, or nothing where the member is the vector itself.
+fn collection_header(field: &RecordField<'_>) -> Option<Vec<String>> {
+    let identifier = field.identifier;
+    let binding = match (field.optional, field.nullable) {
+        (false, false) => return None,
+        (true, false) => "Some(items)",
+        (false, true) => "crate::support::Nullable::Value(items)",
+        (true, true) => "Some(crate::support::Nullable::Value(items))",
+    };
+    let line = format!("        if let {binding} = &{identifier} {{");
+    if width(&line) <= 100 {
+        return Some(vec![line]);
+    }
+    Some(vec![
+        format!("        if let {binding} ="),
+        format!("            &{identifier}"),
+        "        {".to_owned(),
+    ])
+}
+
 fn collection_multiplicity(field: &RecordField<'_>, output: &mut Vec<String>) {
     let Some(bounds) = field.declaration.get("multiplicity") else {
         return;
@@ -42,11 +63,8 @@ fn collection_multiplicity(field: &RecordField<'_>, output: &mut Vec<String>) {
     if lower == 0 && upper.is_none() && !unique {
         return;
     }
-    if field.optional {
-        output.push(format!(
-            "        if let Some(items) = &{} {{",
-            field.identifier
-        ));
+    if let Some(header) = collection_header(field) {
+        output.extend(header);
     } else {
         output.push("        {".to_owned());
         output.push(format!("            let items = &{};", field.identifier));
@@ -86,11 +104,7 @@ fn collection_multiplicity(field: &RecordField<'_>, output: &mut Vec<String>) {
             } else {
                 ".get().as_str()"
             };
-            if field.nullable {
-                format!("match (&items[left], &items[right]) {{ (crate::support::Nullable::Null, crate::support::Nullable::Null) => true, (crate::support::Nullable::Value(left), crate::support::Nullable::Value(right)) => matches!(crate::support::decimal_cmp(left{tail}, right{tail}), Some(std::cmp::Ordering::Equal)), _ => false }}")
-            } else {
-                format!("matches!(crate::support::decimal_cmp(items[left]{tail}, items[right]{tail}), Some(std::cmp::Ordering::Equal))")
-            }
+            format!("matches!(crate::support::decimal_cmp(items[left]{tail}, items[right]{tail}), Some(std::cmp::Ordering::Equal))")
         } else {
             "items[left] == items[right]".to_owned()
         };
@@ -214,40 +228,24 @@ pub(super) fn render(constant: &str, field: &RecordField<'_>, output: &mut Vec<S
     };
     if field.collection {
         collection_multiplicity(field, output);
-        let item_binding = if error.is_some() && !field.nullable {
-            "_item"
-        } else {
-            "item"
-        };
-        let (expression, indentation) = if field.nullable {
-            ("*value".to_owned(), "                ")
-        } else {
-            (format!("*{item_binding}"), "            ")
-        };
-        let element = element_checks(field, &constant, &expression, indentation, error);
+        let item_binding = if error.is_some() { "_item" } else { "item" };
+        let expression = format!("*{item_binding}");
+        let element = element_checks(field, &constant, &expression, "            ", error);
         if element.is_empty() {
             return false;
         }
-        let source = if field.optional {
+        let header = collection_header(field);
+        let source = if header.is_some() {
             "items".to_owned()
         } else {
             format!("&{identifier}")
         };
-        if field.optional {
-            output.push(format!("        if let Some(items) = &{identifier} {{"));
-        }
+        let held = header.is_some();
+        output.extend(header.into_iter().flatten());
         output.push(format!("            for {item_binding} in {source} {{"));
-        if field.nullable {
-            output.push(
-                "                if let crate::support::Nullable::Value(value) = item {".to_owned(),
-            );
-        }
         output.extend(element);
-        if field.nullable {
-            output.push("                }".to_owned());
-        }
         output.push("            }".to_owned());
-        if field.optional {
+        if held {
             output.push("        }".to_owned());
         }
         return false;
@@ -310,7 +308,7 @@ pub(super) fn normalize_decimal(field: &RecordField<'_>, index: usize, output: &
     output.push("            })".to_owned());
     output.push("        };".to_owned());
 
-    let normalizer = if field.nullable {
+    let normalizer = if field.nullable && !field.collection {
         let nullable = format!("normalize_nullable_decimal_{index}");
         output.push(format!("        let {nullable} = |value| match value {{"));
         output.push(
@@ -329,7 +327,23 @@ pub(super) fn normalize_decimal(field: &RecordField<'_>, index: usize, output: &
     };
 
     if field.collection {
-        if field.optional {
+        if field.nullable {
+            let pattern = if field.optional {
+                "Some(crate::support::Nullable::Value(items))"
+            } else {
+                "crate::support::Nullable::Value(items)"
+            };
+            output.push(format!("        let {member} = match {member} {{"));
+            output.push(format!("            {pattern} => {{"));
+            output.push("                let items = items".to_owned());
+            output.push("                    .into_iter()".to_owned());
+            output.push(format!("                    .map({normalizer})"));
+            output.push("                    .collect::<Result<Vec<_>, _>>()?;".to_owned());
+            output.push(format!("                {pattern}"));
+            output.push("            }".to_owned());
+            output.push("            other => other,".to_owned());
+            output.push("        };".to_owned());
+        } else if field.optional {
             output.push(format!("        let {member} = match {member} {{"));
             output.push("            Some(items) => Some(".to_owned());
             output.push("                items".to_owned());

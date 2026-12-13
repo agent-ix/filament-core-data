@@ -148,7 +148,13 @@ pub enum FieldRefusal {
 ///
 /// An absent upper bound means unbounded. The caller supplies a wire adapter
 /// only for a native integer without a generated wrapper of its own.
-#[implements("FR-054-AC-3", "FR-054-AC-4", "FR-054-AC-10", "FR-054-AC-12")]
+#[implements(
+    "FR-054-AC-3",
+    "FR-054-AC-4",
+    "FR-054-AC-10",
+    "FR-054-AC-12",
+    "FR-054-AC-24"
+)]
 pub fn field(
     element: &str,
     upper: Option<i64>,
@@ -192,12 +198,13 @@ pub fn field(
         if optional {
             module.push_str("_option");
         }
+        if nullable {
+            module.push_str("_nullable");
+        }
         if collection {
             module.push_str("_vec");
         }
-        if nullable {
-            module.push_str("_nullable");
-        } else if !optional {
+        if !nullable && !optional {
             module.push('_');
             module.push_str(primitive);
         }
@@ -286,8 +293,14 @@ mod tests {
             [
                 "default",
                 "skip_serializing_if = \"Option::is_none\"",
-                "with = \"crate::support::wide_option_vec_nullable\""
+                "with = \"crate::support::wide_option_nullable_vec\""
             ]
+        );
+        let required = field("u64", None, true, false, Some("u64")).unwrap();
+        assert_eq!(required.rust_type, "crate::support::Nullable<Vec<u64>>");
+        assert_eq!(
+            required.serde_attributes,
+            ["with = \"crate::support::wide_nullable_vec\""]
         );
     }
 
