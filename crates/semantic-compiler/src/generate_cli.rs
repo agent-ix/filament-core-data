@@ -159,6 +159,7 @@ fn diagnostic_line(diagnostic: &Located) -> String {
     )
 }
 
+#[implements("FR-142-AC-20")]
 fn qualified_python(request: &Json) -> Result<BTreeMap<String, String>, String> {
     const STDOUT_LIMIT: usize = 256 * 1024 * 1024;
     const STDERR_LIMIT: usize = 64 * 1024;

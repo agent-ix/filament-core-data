@@ -18,6 +18,7 @@ mod python;
 pub use python::Producer;
 
 /// Structural values describe a declaration. They never become instance fields.
+#[implements("FR-142-AC-20")]
 pub(crate) fn structural_members(
     node: &Json,
 ) -> impl Iterator<Item = (&'static str, &'static str, &Json)> {

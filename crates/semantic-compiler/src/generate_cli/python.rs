@@ -1,11 +1,13 @@
 //! Rust projection for the qualified Python producer's declaration surfaces.
 use agent_ix_semantic_ir::json::{to_document_string, Json};
+use ix_trace_rs::implements;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 /// The qualified renderer already maps operation returns to typed Protocol
 /// methods. Give it read accessors only in its private input, so the published
 /// operation list still describes exactly what the author declared.
+#[implements("FR-142-AC-20")]
 pub(super) fn protocol_input(request: &Json) -> Result<String, String> {
     let text = to_document_string(request);
     if !request
@@ -42,6 +44,7 @@ pub(super) fn protocol_input(request: &Json) -> Result<String, String> {
 /// Structural declarations belong to the type, never its wire instances.
 /// Like the Rust constants, scalar references are plain strings and compound
 /// values are lossless JSON strings. Only serialized string data enters source.
+#[implements("FR-142-AC-20")]
 pub(super) fn bind_structure(
     request: &Json,
     files: &mut BTreeMap<String, String>,

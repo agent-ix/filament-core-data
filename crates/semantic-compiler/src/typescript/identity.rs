@@ -33,7 +33,13 @@ struct Tables {
     field_defaults: Table,
 }
 
-#[implements("FR-067-AC-1", "FR-067-AC-2", "FR-067-AC-3", "FR-067-AC-21")]
+#[implements(
+    "FR-067-AC-1",
+    "FR-067-AC-2",
+    "FR-067-AC-3",
+    "FR-067-AC-21",
+    "FR-142-AC-20"
+)]
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut tables = Tables::default();
     for entry in &model.entries {

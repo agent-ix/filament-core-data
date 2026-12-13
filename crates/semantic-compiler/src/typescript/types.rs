@@ -23,6 +23,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
     source
 }
 
+#[implements("FR-142-AC-20")]
 fn declaration(output: &mut String, entry: &Entry<'_>) {
     let name = &entry.name;
     let mut note = String::new();
@@ -127,6 +128,7 @@ fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
     interface(output, &entry.name, &body).expect("write into String");
 }
 
+#[implements("FR-142-AC-20")]
 fn properties(body: &mut String, fields: &[Member<'_>]) {
     for field in fields {
         let unit = field

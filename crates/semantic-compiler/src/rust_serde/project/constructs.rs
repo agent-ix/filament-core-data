@@ -188,7 +188,7 @@ fn field_links(types: &Types<'_>, node: &Json, key: &str) -> Vec<Literal> {
         .collect()
 }
 
-#[implements("FR-054-AC-17")]
+#[implements("FR-054-AC-17", "FR-142-AC-20")]
 pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
     let node = entry.node;
     let name = format!("\x60{}\x60", entry.name);
@@ -461,7 +461,7 @@ fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> Project
         })
 }
 
-#[implements("FR-054-AC-20")]
+#[implements("FR-054-AC-20", "FR-142-AC-20")]
 pub(super) fn interface(
     context: &Context<'_>,
     entry: &Entry<'_>,

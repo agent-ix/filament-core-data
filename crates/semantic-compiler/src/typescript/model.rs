@@ -261,6 +261,7 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
 }
 
 impl<'a> Resolver<'a> {
+    #[implements("FR-142-AC-20")]
     fn entry(&self, authored: &'a Json) -> Result<Entry<'a>, ModelError<'a>> {
         let identity = text(authored, "identity");
         let name = self.names[identity].clone();
@@ -359,6 +360,7 @@ impl<'a> Resolver<'a> {
             )
     }
 
+    #[implements("FR-142-AC-20")]
     fn fields(&self, definition: &'a Json) -> Result<Vec<Member<'a>>, ModelError<'a>> {
         let mut nodes = vec![definition];
         let mut seen = BTreeSet::new();

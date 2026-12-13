@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::{Declaration, Identity, Member, Presence, Shape};
+use ix_trace_rs::implements;
 
 use super::{
     compare_name, copy_nonempty, copy_present, get, keywords, list, loss, object, short_name,
@@ -200,6 +201,7 @@ impl<'a> View<'a> {
             .collect()
     }
 
+    #[implements("FR-142-AC-20")]
     pub(super) fn effective_fields(&self, node: &'a Json) -> Vec<&'a Json> {
         if !matches!(self.render_kind(node), "record" | "interface")
             || list(node, "supertypes").is_empty()
@@ -221,6 +223,7 @@ impl<'a> View<'a> {
             .collect()
     }
 
+    #[implements("FR-142-AC-20")]
     pub(super) fn inherited_collisions(&self) -> Vec<Located> {
         let mut diagnostics = Vec::new();
         // The author's type order controls the source indices in the diagnostic.
@@ -488,6 +491,7 @@ impl<'a> View<'a> {
         Json::Array(names)
     }
 
+    #[implements("FR-142-AC-20")]
     fn construct_annotations(&self, schema: &mut Object, node: &'a Json) {
         let declaration = self.declaration(node);
         if declaration.is_some() {
