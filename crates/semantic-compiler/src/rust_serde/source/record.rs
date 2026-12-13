@@ -138,6 +138,12 @@ fn declaration(indent: usize, name: &str, ty: &str, own_line: bool) -> Vec<Strin
     }
     let moved = format!("{}{ty},", " ".repeat(indent + 4));
     if width(&moved) > MAX_WIDTH {
+        let head = ty.split_once('<').map_or(ty, |(head, _)| head);
+        if width(&format!("{pad}{name}: {head}<")) > MAX_WIDTH {
+            let mut lines = vec![format!("{pad}{name}:")];
+            lines.extend(broken(indent + 4, "", ty));
+            return lines;
+        }
         return broken(indent, &format!("{name}: "), ty);
     }
     vec![format!("{pad}{name}:"), moved]

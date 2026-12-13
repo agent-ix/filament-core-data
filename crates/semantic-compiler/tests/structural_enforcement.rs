@@ -1377,16 +1377,28 @@ fn add_wide_element(ir: &mut Value) {
     scalar["displayName"] = json!(name);
     scalar["extensions"] = json!([]);
     ir["types"].as_array_mut().unwrap().push(scalar);
+    let long_type = "TypeNameOfSixtySixCharactersThatCannotShareALineWithALongFieldName";
+    let long_identity = format!("ix://agent-ix/orders/{long_type}");
+    let mut scalar = node_mut(ir, "ix://agent-ix/orders/String").clone();
+    scalar["identity"] = json!(long_identity);
+    scalar["displayName"] = json!(long_type);
+    scalar["extensions"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(scalar);
     let mut record = node_mut(ir, "ix://agent-ix/orders/VO-001").clone();
     let origin = record["origin"].clone();
     let owner = "ix://agent-ix/orders/Parcel";
     let mut lines = string_field(owner, "lines", &origin, true);
     lines["nullable"] = json!(true);
     lines["typeRef"] = json!(identity);
+    let long_name = "a_field_name_of_seventy_two_characters_that_leaves_no_room_for_a_type_xx";
+    let mut single = string_field(owner, long_name, &origin, false);
+    single["presence"] = json!("required");
+    single["nullable"] = json!(true);
+    single["typeRef"] = json!(long_identity);
     let object = record.as_object_mut().unwrap();
     object.insert("identity".into(), json!(owner));
     object.insert("displayName".into(), json!("Parcel"));
-    object.insert("fields".into(), json!([lines]));
+    object.insert("fields".into(), json!([lines, single]));
     for key in ["states", "transitions"] {
         object.remove(key);
     }
