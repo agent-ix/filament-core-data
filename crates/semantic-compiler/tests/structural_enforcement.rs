@@ -504,7 +504,7 @@ if (process.argv[2] === "business") {
 	say("b1-a1", check("b1", "go", "a1", "none"));
 	say("a1-targets", v.transitionsFromMachineB("a1", "go").length);
 } else if (process.argv[2] === "states") {
-	for (const one of JSON.parse(String.raw`__CASES__`).filter((one) => !one.rustOnly)) {
+	for (const one of JSON.parse(String.raw`__CASES__`)) {
 		say(one.name, show(v.checkOrderLifecycleAdvanceFrame(one.before, one.after)));
 	}
 } else if (process.argv[2] === "keywords") {
@@ -673,7 +673,7 @@ fn main() {
             "states" => {
                 let cases: Vec<serde_json::Value> = serde_json::from_str(r#"__CASES__"#).unwrap();
                 let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
-                for case in cases.iter().filter(|case| case["rustOnly"] != true) {
+                for case in cases.iter() {
                     let read = |key: &str| validate(py, "OrderLifecycle", "OrderLifecycle", &case[key].to_string()).unwrap();
                     say(case["name"].as_str().unwrap(), show(frame.call1((read("before"), read("after"))), py));
                 }
@@ -1594,16 +1594,16 @@ const FRAME_CASES: &str = r#"[
 {"name": "null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": [], "opt_prices": null},
  "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
-{"name": "absent-vs-null", "refused": true, "rustOnly": true,
+{"name": "absent-vs-null", "refused": true,
  "before": {"current": "draft", "req_prices": []},
  "after": {"current": "draft", "req_prices": [], "opt_prices": null}},
-{"name": "absent-vs-empty", "refused": true, "rustOnly": true,
+{"name": "absent-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": []},
  "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
 {"name": "required-null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": null},
  "after": {"current": "draft", "req_prices": []}},
-{"name": "plain-absent-vs-empty", "refused": true, "rustOnly": true,
+{"name": "plain-absent-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": []},
  "after": {"current": "draft", "req_prices": [], "plain_prices": []}},
 {"name": "names-null-vs-empty", "refused": true,
@@ -1612,6 +1612,18 @@ const FRAME_CASES: &str = r#"[
 {"name": "same-null", "refused": false,
  "before": {"current": "draft", "req_prices": [], "opt_prices": null},
  "after": {"current": "placed", "req_prices": [], "opt_prices": null}},
+{"name": "required-rescaled", "refused": false,
+ "before": {"current": "draft", "req_prices": ["1", "2.5"]},
+ "after": {"current": "placed", "req_prices": ["1.0", "2.50"]}},
+{"name": "optional-rescaled", "refused": false,
+ "before": {"current": "draft", "req_prices": [], "opt_prices": ["1"]},
+ "after": {"current": "placed", "req_prices": [], "opt_prices": ["1.00"]}},
+{"name": "different-value", "refused": true,
+ "before": {"current": "draft", "req_prices": ["1.5"]},
+ "after": {"current": "draft", "req_prices": ["1.51"]}},
+{"name": "same-absent", "refused": false,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "placed", "req_prices": []}},
 {"name": "same-values", "refused": false,
  "before": {"current": "draft", "req_prices": ["1.5"], "opt_prices": ["2"]},
  "after": {"current": "placed", "req_prices": ["1.5"], "opt_prices": ["2"]}}
@@ -1672,12 +1684,9 @@ fn main() {
 }
 "##;
 
-fn assert_frame_states(lines: &[String], rust: bool) {
+fn assert_frame_states(lines: &[String]) {
     let cases: Vec<Value> = serde_json::from_str(FRAME_CASES).unwrap();
     for case in cases {
-        if case["rustOnly"] == json!(true) && !rust {
-            continue;
-        }
         let name = case["name"].as_str().unwrap();
         if case["refused"] == json!(true) {
             refused(lines, name, FRAME);
@@ -1687,39 +1696,58 @@ fn assert_frame_states(lines: &[String], rust: bool) {
     }
 }
 
-/// The frame check refuses a change between a written `null` and an empty
-/// collection in every target that decides it, and a change from an absent
-/// member in Rust, where the member is distinct from both.
+/// The frame check of every target that decides it tells an absent member, a
+/// written `null` and a value, an empty collection included, apart, and
+/// reads decimals that are equal by value as the same.
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace(
+    "TC-2072",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35"
+)]
 #[test]
 fn the_generated_rust_frame_check_tells_absent_null_and_empty_apart() {
     let scratch = tempfile::tempdir().unwrap();
-    assert_frame_states(
-        &run_rust(
-            &frame_state_document(),
-            &RUST_FRAME_STATES.replace("__CASES__", FRAME_CASES),
-            scratch.path(),
-        ),
-        true,
-    );
+    assert_frame_states(&run_rust(
+        &frame_state_document(),
+        &RUST_FRAME_STATES.replace("__CASES__", FRAME_CASES),
+        scratch.path(),
+    ));
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace(
+    "TC-2072",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35"
+)]
 #[test]
 fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
     let scratch = tempfile::tempdir().unwrap();
-    assert_frame_states(
-        &run_typescript(&frame_state_document(), "states", scratch.path()),
-        false,
-    );
+    assert_frame_states(&run_typescript(
+        &frame_state_document(),
+        "states",
+        scratch.path(),
+    ));
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace(
+    "TC-2072",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35"
+)]
 #[test]
 fn the_generated_python_frame_check_tells_absent_null_and_empty_apart() {
     for target in ["python-pydantic-v2", "python-dataclass"] {
         let scratch = tempfile::tempdir().unwrap();
         let got = run_python(&frame_state_document(), target, "states", scratch.path());
-        assert_frame_states(&got, false);
+        assert_frame_states(&got);
     }
 }

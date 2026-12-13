@@ -71,8 +71,8 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     if body.contains("checkNative(") {
         body.insert_str(0, native::HELPER);
     }
-    if body.contains("sameDecimals(") {
-        body.insert_str(0, super::structural::DECIMAL_HELPER);
+    if body.contains("sameMember(") {
+        body.insert_str(0, super::structural::FRAME_HELPER);
     }
     if body.contains("isUniqueDecimalCollection(") {
         body.insert_str(0, native::DECIMAL_UNIQUENESS);
