@@ -15,7 +15,7 @@ use serde::Serialize;
 use std::{collections::HashSet, fmt, str::FromStr, sync::OnceLock};
 
 mod python;
-pub use python::Producer;
+pub use python::{bind_structure, Producer};
 
 /// Structural values describe a declaration. They never become instance fields.
 #[implements("FR-142-AC-20")]

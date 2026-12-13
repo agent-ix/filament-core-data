@@ -1,9 +1,18 @@
+//! The Python targets: the schema bundle handed to the qualified producer and
+//! the passes over the package it returns.
+
 use std::collections::BTreeMap;
 
 use agent_ix_semantic_ir::{
     diag::{is_relative_wire_path, Located},
     json::{parse, Json},
 };
+
+mod failures;
+mod naming;
+mod structure;
+
+pub use structure::bind_structure;
 
 use super::{diagnostic, json_schema, result, File, Generation, State, Target};
 use ix_trace_rs::implements;
@@ -42,7 +51,7 @@ pub(super) fn render(
         return Ok(result(target, State::Unavailable, Vec::new(), findings));
     };
     let input = producer_input(projected.files, profile)?;
-    let files = match producer(&input) {
+    let mut files = match producer(&input) {
         Ok(files) if !files.is_empty() => files,
         other => {
             let message = other
@@ -57,6 +66,12 @@ pub(super) fn render(
     if let Some(path) = files.keys().find(|path| !is_relative_wire_path(path)) {
         findings.push(failure(format!(
             "the Python producer returned an invalid output path {path:?}"
+        )));
+        return Ok(result(target, State::Invalid, Vec::new(), findings));
+    }
+    if let Err(message) = failures::apply(ir, &input, &mut files) {
+        findings.push(failure(format!(
+            "the Python operation failures cannot be generated: {message}"
         )));
         return Ok(result(target, State::Invalid, Vec::new(), findings));
     }

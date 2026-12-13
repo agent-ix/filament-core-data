@@ -752,7 +752,14 @@ mod tests {
         assert!(file.contains("let total = normalize_decimal_1(total)?;"));
     }
 
-    #[trace("FR-056-AC-5", "FR-056-AC-14", "FR-060-AC-4", "FR-060-AC-10")]
+    #[trace(
+        "TC-1979",
+        "FR-056-AC-5",
+        "FR-056-AC-14",
+        "FR-060-AC-4",
+        "FR-060-AC-10",
+        "FR-157-AC-15"
+    )]
     #[test]
     fn admitted_base_documents_render_their_complete_frozen_crates() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

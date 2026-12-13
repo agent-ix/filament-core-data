@@ -1594,6 +1594,16 @@
 					},
 					"additionalProperties": false
 				},
+				"fails": {
+					"type": "object",
+					"required": ["typeRef"],
+					"properties": {
+						"typeRef": {
+							"$ref": "common.schema.json#/$defs/semanticIdentity"
+						}
+					},
+					"additionalProperties": false
+				},
 				"pre": {
 					"type": "array",
 					"items": {

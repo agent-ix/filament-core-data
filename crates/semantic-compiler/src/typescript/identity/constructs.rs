@@ -8,12 +8,13 @@ use ix_trace_rs::implements;
 use super::{get, list, literal, map, object, string_list, text, value, Model, Table};
 use crate::array;
 use crate::typescript::identity_header::CONSTRUCT_HEADER;
+use crate::typescript::model::Form;
 
 const TYPE_STRING: &str = "Partial<Record<ExportedTypeName, string>>";
 const TYPE_STRINGS: &str = "Partial<Record<ExportedTypeName, readonly string[]>>";
 const TYPE_TRUE: &str = "Partial<Record<ExportedTypeName, true>>";
 
-#[implements("FR-067-AC-19", "FR-067-AC-20")]
+#[implements("FR-067-AC-19", "FR-067-AC-20", "FR-157-AC-22")]
 pub(super) fn render(output: &mut String, model: &Model<'_>) {
     let populations = array(model.document, "populations");
     let mut tables: BTreeMap<&str, Table> = BTreeMap::new();
@@ -118,6 +119,15 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
             }
         }
         for operation in array(node, "operations") {
+            if let Some(failure) = operation
+                .get("fails")
+                .filter(|_| !matches!(entry.form, Form::Interface { .. }))
+            {
+                tables.entry("TYPE_OPERATION_FAILURES").or_default().insert(
+                    format!("{}.{}", entry.name, text(operation, "name")),
+                    literal(text(failure, "typeRef")),
+                );
+            }
             if let Some(contract) = operation_contract(operation) {
                 let key = format!("{}.{}", entry.name, text(operation, "name"));
                 tables
@@ -131,7 +141,7 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
         return;
     }
     output.push_str(CONSTRUCT_HEADER);
-    for (name, description, kind) in [
+    let mut members = vec![
         (
             "TYPE_SUPERTYPES",
             "The supertype identities each type specializes, in declared order.",
@@ -207,7 +217,15 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
             "The frame and inline clauses of each `<Type>.<operation>` declaring any.",
             "Record<string, OperationContractDescriptor>",
         ),
-    ] {
+    ];
+    if tables.contains_key("TYPE_OPERATION_FAILURES") {
+        members.push((
+            "TYPE_OPERATION_FAILURES",
+            "The failure type identity of each `<Type>.<operation>` declaring one.",
+            "Record<string, string>",
+        ));
+    }
+    for (name, description, kind) in members {
         map(
             output,
             name,

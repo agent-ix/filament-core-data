@@ -452,6 +452,7 @@ impl<'a> Check<'a> {
         self.constraints(node, at);
     }
 
+    #[implements("FR-157-AC-3", "FR-157-AC-26")]
     fn operation(&mut self, node: &'a Json, at: &str, clauses: &HashSet<&str>) {
         self.claim(node, at);
         let mut names = HashSet::new();
@@ -488,6 +489,16 @@ impl<'a> Check<'a> {
                 "typeRef",
                 UNRESOLVED_TYPE_REF,
                 "an operation return type resolves to a declared type",
+            );
+        }
+        if let Some(fails) = node.get("fails") {
+            let at = child(at, "fails");
+            self.named(
+                fails,
+                &at,
+                "typeRef",
+                UNRESOLVED_TYPE_REF,
+                "an operation failure type resolves to a declared type",
             );
         }
     }

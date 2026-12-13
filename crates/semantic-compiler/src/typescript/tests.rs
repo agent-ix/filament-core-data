@@ -582,7 +582,14 @@ assert.deepEqual(invalid.errors.map(({ pointer, code }) => [pointer, code]), [
 }
 
 #[test]
-#[trace("FR-064-AC-7", "FR-064-AC-8", "FR-064-AC-15", "FR-064-AC-29")]
+#[trace(
+    "TC-1979",
+    "FR-064-AC-7",
+    "FR-064-AC-8",
+    "FR-064-AC-15",
+    "FR-064-AC-29",
+    "FR-157-AC-15"
+)]
 fn declaration_fixture_matches_the_current_typescript_projection() {
     let current = FROZEN
         .split_once("\n\n")

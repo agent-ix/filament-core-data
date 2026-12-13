@@ -67,6 +67,12 @@
 			"owner": "ix://agent-ix/filament-core-data/compiler"
 		},
 		{
+			"code": "agent-ix.compiler.ENUM_VALUES",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
 			"code": "agent-ix.compiler.FRONTEND_CONTRACT_VIOLATION",
 			"severity": "error",
 			"blocking": true,

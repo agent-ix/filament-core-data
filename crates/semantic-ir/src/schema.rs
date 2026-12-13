@@ -14,6 +14,8 @@
 //! `keyword`, `typeDefinition` by `kind`) is walked by that member, so a
 //! `oneOf` cascade cannot report the same defect at several depths.
 
+use ix_trace_rs::implements;
+
 use crate::diag::{child, index, is_relative_wire_path, is_semantic_identity, Located, Severity};
 use crate::json::Json;
 use crate::vocabulary::{
@@ -2201,6 +2203,7 @@ const OPERATION_MEMBERS: &[&str] = &[
     "name",
     "params",
     "returns",
+    "fails",
     "pre",
     "post",
     "origin",
@@ -2338,7 +2341,10 @@ fn has_duplicate_items(items: &[Json]) -> bool {
 }
 
 const RETURNS_MEMBERS: &[&str] = &["typeRef", "decimal", "multiplicity", "nullable"];
+const FAILS_MEMBERS: &[&str] = &["typeRef"];
 
+#[implements("FR-157-AC-1")]
+#[implements("FR-157-AC-2")]
 fn operation_schema(operation: &Json, at: &str, f: &mut Findings) {
     if !expect_object(operation, at, "an operation", f) {
         return;
@@ -2425,6 +2431,20 @@ fn operation_schema(operation: &Json, at: &str, f: &mut Findings) {
             if let Some(multiplicity) = returns.get("multiplicity") {
                 multiplicity_schema(multiplicity, &child(&returns_at, "multiplicity"), f);
             }
+        }
+    }
+    if let Some(fails) = operation.get("fails") {
+        let fails_at = child(at, "fails");
+        if expect_object(fails, &fails_at, "a failure", f) {
+            require_members(fails, &fails_at, FAILS_MEMBERS, f);
+            forbid_extra(fails, &fails_at, FAILS_MEMBERS, f);
+            expect_shape(
+                fails.get("typeRef"),
+                &child(&fails_at, "typeRef"),
+                is_semantic_identity,
+                "an identity is ix://<owner>/<name>",
+                f,
+            );
         }
     }
     if let Some(origin) = operation.get("origin") {

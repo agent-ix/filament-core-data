@@ -92,6 +92,9 @@ extern dec pre(target: TypeSpec.Reflection.Operation, clauseId: valueof string);
 /** A postcondition clause id on an operation. Repeatable. */
 extern dec post(target: TypeSpec.Reflection.Operation, clauseId: valueof string);
 
+/** The one type an operation fails with. Not repeatable; several failures are authored as one union or enumeration. */
+extern dec fails(target: TypeSpec.Reflection.Operation, failure: unknown);
+
 /** One formal clause. The text is opaque and is never parsed. Repeatable. */
 extern dec clause(
   target: unknown,

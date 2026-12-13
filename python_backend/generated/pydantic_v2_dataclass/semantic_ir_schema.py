@@ -429,6 +429,11 @@ class Occurrence:
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
+class Fails:
+    typeRef: common_schema.SemanticIdentity
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
 class Returns:
     multiplicity: Multiplicity
     nullable: bool
@@ -801,6 +806,7 @@ class Operation:
     params: list[FieldModel]
     post: list[ContractItem]
     pre: list[ContractItem]
+    fails: Fails | None = None
     frame: Frame | None = None
     redefines: common_schema.SemanticIdentity | None = None
     returns: Returns | None = None

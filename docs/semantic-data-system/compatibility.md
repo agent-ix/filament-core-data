@@ -36,6 +36,12 @@ must agree.
 - JSON Schema `$id`, package identity, and semantic type/field identities remain
   stable across compatible releases.
 
+## Operation failures
+
+An operation's `fails` is part of its signature. Adding, removing or changing it is a
+breaking change in every classifier: callers that handled the old outcome no longer
+handle the new one.
+
 ## Representation-specific checks
 
 | Target | Mandatory check |
