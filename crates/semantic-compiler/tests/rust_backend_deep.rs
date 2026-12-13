@@ -41,14 +41,14 @@ const AXES: [(&str, bool, bool, bool, &str); 8] = [
         true,
         true,
         false,
-        "Vec<crate::support::Nullable<crate::Text>>",
+        "crate::support::Nullable<Vec<crate::Text>>",
     ),
     (
         "maybe_null_items",
         true,
         true,
         true,
-        "Option<Vec<crate::support::Nullable<crate::Text>>>",
+        "Option<crate::support::Nullable<Vec<crate::Text>>>",
     ),
 ];
 

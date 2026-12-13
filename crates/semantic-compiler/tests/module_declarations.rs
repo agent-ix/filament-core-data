@@ -147,3 +147,27 @@ fn inline_and_provider_fields_preserve_bounds_and_reject_competing_shapes() {
         "{error}"
     );
 }
+
+#[trace("TC-2052", "FR-155-AC-8")]
+#[test]
+fn an_untyped_element_does_not_make_the_collection_nullable() {
+    let ir = lower(
+        json!([{"name":"item","data_schema":{
+            "type":"object",
+            "properties":{"anything":{},"many":{"type":"array","items":{}}},
+            "required":["anything","many"]
+        }}]),
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    let fields = ir["types"][0]["fields"].as_array().unwrap();
+    let nullable = |name: &str| {
+        fields
+            .iter()
+            .find(|field| field["name"] == name)
+            .unwrap_or_else(|| panic!("{name}: {fields:?}"))["nullable"]
+            .clone()
+    };
+    assert_eq!(nullable("anything"), json!(true));
+    assert_eq!(nullable("many"), json!(false));
+}

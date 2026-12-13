@@ -230,8 +230,10 @@ construct's disposition is written down rather than decided at the keyboard.
 | no | yes | optional | `Option<Nullable<T>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` |
 | yes | no | required | `Vec<T>` | none |
 | yes | no | optional | `Option<Vec<T>>` | `default`, `skip_serializing_if = "Option::is_none"` |
-| yes | yes | required | `Vec<Nullable<T>>` | none |
-| yes | yes | optional | `Option<Vec<Nullable<T>>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` |
+| yes | yes | required | `Nullable<Vec<T>>` | explicit deserializer on the wire field when no specialized wire adapter applies |
+| yes | yes | optional | `Option<Nullable<Vec<T>>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` |
+
+- A collection field's `nullable` SHALL mean that the collection itself may be `null`; no element of the collection is nullable. A `null` element SHALL be refused on deserialization.
 
 - `Nullable<T>` SHALL be a generated enum with the variants `Null` and
   `Value(T)`, whose `Deserialize` maps a JSON `null` to `Null` and any other
@@ -381,6 +383,7 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-21 | An alias carrying `min` `"0"` and `max` `"18446744073709551615"` over an unbounded `integer` definition renders as a newtype over `u64` while its target renders over `i64`; a safe `integer` field with semantic `defaultValue` `"42"` deserializes an absent member as `42` and raises no `UNREPRESENTABLE_DEFAULT_VALUE`, and a `decimal(5, 2)` field with `defaultValue` `"1.5"` serializes the default as `"1.50"`. | Test |
 | FR-054-AC-22 | A `scalar: "bytes"` definition and a field of that type generate the `Bytes` support type; the values with the octets `00 ff` and `01 02 03 04` serialize as `"AP8="` and `"AQIDBA=="`, the empty sequence as `""`, and `"AP8="`, `"AQIDBA=="` and `""` deserialize to them; `"AP8"`, `"AP9="`, `"A P8="` and `"-_8="` each fail to deserialize with a serde error and build no value; the generated crate's `Cargo.toml` still names `serde` as its only dependency. | Test (TC-646) |
 | FR-054-AC-23 | An interface method whose operation's frame names only `modifies_receiver`, only `deletes_receiver: true` or only `deletes_parameters` takes `&mut self`, and one whose frame has every member empty takes `&self`. | Test (TC-2021) |
+| FR-054-AC-24 | A collection field whose `nullable` is true accepts `null` for the collection and refuses `null` as an element, and where its `presence` is optional an absent member, a written `null` and a value deserialize to three distinct states. | Test (TC-2050, TC-2051) |
 
 ## Dependencies
 

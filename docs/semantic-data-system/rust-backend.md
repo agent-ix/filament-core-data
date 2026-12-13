@@ -89,8 +89,8 @@ construction, not by claim.
 | `field:single/nullable/optional` | `Option<Nullable<T>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null distinguishable | — |
 | `field:collection/non-null/required` | `Vec<T>` | — | the composed member type; boundedness does not change it | — |
 | `field:collection/non-null/optional` | `Option<Vec<T>>` | `default`, `skip_serializing_if = "Option::is_none"` | the composed member type; boundedness does not change it | — |
-| `field:collection/nullable/required` | `Vec<Nullable<T>>` | — | the composed member type; boundedness does not change it | — |
-| `field:collection/nullable/optional` | `Option<Vec<Nullable<T>>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null distinguishable | — |
+| `field:collection/nullable/required` | `Nullable<Vec<T>>` | `deserialize_with = "serde::Deserialize::deserialize"` | an explicit deserializer for the wire field requires the key before Nullable reads its collection; a null element is refused | — |
+| `field:collection/nullable/optional` | `Option<Nullable<Vec<T>>>` | `default`, `skip_serializing_if = "Option::is_none"`, `deserialize_with = "present_or_absent"` | present_or_absent keeps an absent member and a present null collection distinguishable; a null element is refused | — |
 | `field:multiplicity/upper-zero` | `null` | — | refused: a member that may never be present has no Rust form serde round-trips | `agent-ix.rust-backend.UNSUPPORTED_MULTIPLICITY` |
 
 ### unknownPolicy

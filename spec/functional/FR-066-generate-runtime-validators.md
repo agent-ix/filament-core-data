@@ -89,6 +89,7 @@ contract itself rather than against an erased TypeScript type.
 - A generated validator SHALL reject a property present with the value `undefined`, for a required and for an optional field alike, because the generated package is compiled under `exactOptionalPropertyTypes` and an explicit `undefined` is not a member of the declared type.
 - Where a field's `multiplicity` makes it a collection — `upper` absent or greater than one — the generated validator SHALL apply the presence and nullability decision to the collection and the element decision to each member.
 - The IR carries one `nullable` boolean per field and one `multiplicity`, so `nullable` on a collection field SHALL mean that the collection itself may be `null`, and SHALL NOT mean that a member may be `null`.
+- A collection field written `null` SHALL satisfy the field's lower bound, upper bound, uniqueness and element constraints, which bind only a collection that is not `null`.
 
 ### Constraint keywords
 
@@ -245,6 +246,7 @@ contract itself rather than against an erased TypeScript type.
 | FR-066-AC-34 | The native validators for the existing TypeScript model fixture compile with strict unused-variable checks and retain the named record, map, sequence, union and reference validators. Record preparation applies the declared semantic default and member validation distinguishes absent, undefined, and null input. | Test |
 | FR-066-AC-35 | Native TypeScript validators check direct Boolean, Integer, String and Float32 type references nested in a record, map, union or sequence from the same shared scalar names as native IR admission. A Float32 sequence's uniqueness uses binary32 equivalence. | Test |
 | FR-066-AC-36 | Native TypeScript enforces field-local string length and exact integer bounds at the field pointer using each constraint's diagnostic code. A field-local wide bound changes that field's declared wire type to string and leaves the referenced scalar's declaration unchanged. | Test |
+| FR-066-AC-37 | A nullable collection field written `null` is accepted though its multiplicity has a lower bound above zero, requires uniqueness or has constrained elements. | Test (TC-2051) |
 
 ## Dependencies
 

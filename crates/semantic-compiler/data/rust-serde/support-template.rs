@@ -256,48 +256,6 @@ pub mod wide_nullable_vec {
     }
 }
 
-/// Canonical integer adapter for wide vec nullable values.
-pub mod wide_vec_nullable {
-    use super::Nullable;
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-    use std::fmt::Display;
-    use std::str::FromStr;
-
-    /// Serialize canonical integer wire values.
-    pub fn serialize<S, T>(value: &[Nullable<T>], serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-        T: ToString,
-    {
-        value
-            .iter()
-            .map(|item| match item {
-                Nullable::Null => None,
-                Nullable::Value(inner) => Some(inner.to_string()),
-            })
-            .collect::<Vec<_>>()
-            .serialize(serializer)
-    }
-
-    /// Deserialize canonical integer wire values.
-    pub fn deserialize<'de, D, T>(deserializer: D) -> Result<Vec<Nullable<T>>, D::Error>
-    where
-        D: Deserializer<'de>,
-        T: FromStr + ToString,
-        T::Err: Display,
-    {
-        <Vec<Option<String>> as Deserialize>::deserialize(deserializer)?
-            .into_iter()
-            .map(|wire| match wire {
-                None => Ok(Nullable::Null),
-                Some(wire) => super::parse_canonical_integer::<T>(&wire)
-                    .map(Nullable::Value)
-                    .map_err(serde::de::Error::custom),
-            })
-            .collect()
-    }
-}
-
 /// Canonical integer adapter for wide option nullable values.
 pub mod wide_option_nullable {
     use super::Nullable;
@@ -375,59 +333,6 @@ pub mod wide_option_nullable_vec {
                 .collect::<Result<Vec<_>, _>>()
                 .map(|values| Some(Nullable::Value(values))),
         }
-    }
-}
-
-/// Canonical integer adapter for wide option vec nullable values.
-pub mod wide_option_vec_nullable {
-    use super::Nullable;
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-    use std::fmt::Display;
-    use std::str::FromStr;
-
-    /// Serialize canonical integer wire values.
-    pub fn serialize<S, T>(
-        value: &Option<Vec<Nullable<T>>>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-        T: ToString,
-    {
-        value
-            .as_ref()
-            .map(|values| {
-                values
-                    .iter()
-                    .map(|item| match item {
-                        Nullable::Null => None,
-                        Nullable::Value(inner) => Some(inner.to_string()),
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .serialize(serializer)
-    }
-
-    /// Deserialize canonical integer wire values.
-    pub fn deserialize<'de, D, T>(deserializer: D) -> Result<Option<Vec<Nullable<T>>>, D::Error>
-    where
-        D: Deserializer<'de>,
-        T: FromStr + ToString,
-        T::Err: Display,
-    {
-        <Option<Vec<Option<String>>> as Deserialize>::deserialize(deserializer)?
-            .map(|wires| {
-                wires
-                    .into_iter()
-                    .map(|wire| match wire {
-                        None => Ok(Nullable::Null),
-                        Some(wire) => super::parse_canonical_integer::<T>(&wire)
-                            .map(Nullable::Value)
-                            .map_err(serde::de::Error::custom),
-                    })
-                    .collect()
-            })
-            .transpose()
     }
 }
 

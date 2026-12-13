@@ -123,9 +123,8 @@ pub(super) fn render(
             _ => None,
         }
     };
-    let item = |value: &Json| {
-        if nullable && matches!(value, Json::Null) && (!collection || element_scalar == Some("any"))
-        {
+    let single = |value: &Json| {
+        if nullable && matches!(value, Json::Null) {
             return Some("crate::support::Nullable::Null".to_owned());
         }
         let value = build(value)?;
@@ -137,10 +136,19 @@ pub(super) fn render(
     };
     let value = get(field, "defaultValue");
     let expression = if collection {
-        let items: Vec<_> = value.as_array()?.iter().map(item).collect::<Option<_>>()?;
-        format!("vec![{}]", items.join(", "))
+        if nullable && matches!(value, Json::Null) {
+            "crate::support::Nullable::Null".to_owned()
+        } else {
+            let items: Vec<_> = value.as_array()?.iter().map(build).collect::<Option<_>>()?;
+            let items = format!("vec![{}]", items.join(", "));
+            if nullable {
+                format!("crate::support::Nullable::Value({items})")
+            } else {
+                items
+            }
+        }
     } else {
-        item(value)?
+        single(value)?
     };
     Some(if optional {
         format!("Some({expression})")

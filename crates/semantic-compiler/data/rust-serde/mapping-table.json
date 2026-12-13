@@ -448,9 +448,11 @@
 				"nullable": true,
 				"presence": "required"
 			},
-			"rustForm": "Vec<Nullable<T>>",
-			"serdeAttributes": [],
-			"mechanism": "the composed member type; boundedness does not change it",
+			"rustForm": "Nullable<Vec<T>>",
+			"serdeAttributes": [
+				"deserialize_with = \"serde::Deserialize::deserialize\""
+			],
+			"mechanism": "an explicit deserializer for the wire field requires the key before Nullable reads its collection; a null element is refused",
 			"diagnosticCode": null
 		},
 		{
@@ -461,13 +463,13 @@
 				"nullable": true,
 				"presence": "optional"
 			},
-			"rustForm": "Option<Vec<Nullable<T>>>",
+			"rustForm": "Option<Nullable<Vec<T>>>",
 			"serdeAttributes": [
 				"default",
 				"skip_serializing_if = \"Option::is_none\"",
 				"deserialize_with = \"present_or_absent\""
 			],
-			"mechanism": "present_or_absent keeps an absent member and a present null distinguishable",
+			"mechanism": "present_or_absent keeps an absent member and a present null collection distinguishable; a null element is refused",
 			"diagnosticCode": null
 		},
 		{
