@@ -1468,6 +1468,59 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 		).toBe(true);
 	});
 
+	/** Traces: TC-2091; FR-050-AC-24. */
+	it("TC-2091: a decimal bound is a canonical decimal string within the policy", () => {
+		const documentOf = (operand: unknown) => ({
+			contractVersion: "2.0.0",
+			types: [
+				{
+					identity: "ix://acme/pkg/T",
+					kind: "record",
+					fields: [
+						{
+							identity: "ix://acme/pkg/T/f",
+							name: "f",
+							typeRef: "ix://filament/native/Decimal",
+							decimal: { precision: 10, scale: 2 },
+							presence: "required",
+							nullable: false,
+							multiplicity: {
+								lower: 1,
+								upper: 1,
+								ordered: false,
+								unique: false,
+							},
+							constraints: [
+								{
+									identity: "ix://acme/pkg/constraint/T-f-min",
+									keyword: "min",
+									appliesTo: "ix://acme/pkg/T/f",
+									operands: { value: operand },
+									diagnosticCode: "agent-ix.acme.T_F_MIN",
+								},
+							],
+						},
+					],
+				},
+			],
+		});
+		const refused = "agent-ix.semantic-ir.INVALID_OPERAND";
+		const table: [string, unknown, string[]][] = [
+			["a canonical decimal string", "1.5", []],
+			["a whole decimal string", "0", []],
+			["the JSON number 1.5", 1.5, [refused]],
+			["a trailing zero", "1.50", [refused]],
+			["more fraction digits than the scale", "1.255", [refused]],
+			["more integer digits than the policy", "123456789", [refused]],
+		];
+		for (const [label, operand, expected] of table) {
+			expect(
+				readSemanticIr(documentOf(operand)).map((d) => d.code),
+				label,
+			).toEqual(expected);
+		}
+	});
+
 	/** Traces: TC-2061; FR-050-AC-20, FR-050-AC-21. */
 	it("TC-2061: a constraint naming a field or parameter belongs in that member's own list", () => {
 		const org = {

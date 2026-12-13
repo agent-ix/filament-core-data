@@ -107,6 +107,24 @@ function decimalPolicies(
 	];
 }
 
+// FR-144: a decimal value is a canonical decimal string that is a value of the
+// subject's decimal policy.
+function decimalWithinPolicy(value: unknown, policy: unknown): boolean {
+	if (
+		typeof value !== "string" ||
+		!/^(0|-?(0\.[0-9]*[1-9]|[1-9][0-9]*(\.[0-9]*[1-9])?))$/.test(value) ||
+		!isObject(policy)
+	)
+		return false;
+	const { precision, scale } = policy;
+	if (typeof precision !== "number" || typeof scale !== "number") return false;
+	const [whole = "", fraction = ""] = value.replace("-", "").split(".");
+	return (
+		(whole === "0" ? 0 : whole.length) <= precision - scale &&
+		fraction.length <= scale
+	);
+}
+
 function valueAdmitted(scalar: string | undefined, value: unknown): boolean {
 	if (scalar === "integer") return canonicalInteger(value) && withinI128(value);
 	if (scalar === "decimal")
@@ -964,9 +982,11 @@ function checkConstraint(
 		const valid =
 			numeric && resolved.scalar === "integer"
 				? integerValue !== undefined && withinI128(integerValue)
-				: numeric
-					? typeof value === "number" && Number.isFinite(value)
-					: typeof value === "string";
+				: resolved.scalar === "decimal"
+					? decimalWithinPolicy(value, policies[0]?.decimal)
+					: numeric
+						? typeof value === "number" && Number.isFinite(value)
+						: typeof value === "string";
 		if (!valid) {
 			diagnostics.push({
 				code:
@@ -976,7 +996,7 @@ function checkConstraint(
 						? "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128"
 						: "agent-ix.semantic-ir.INVALID_OPERAND",
 				path: `${path}.operands.value`,
-				message: `${keyword} on ${String(resolved.scalar)} takes a ${numeric ? "number" : "ISO 8601 string"}`,
+				message: `${keyword} on ${String(resolved.scalar)} takes a ${resolved.scalar === "decimal" ? "canonical decimal string" : numeric ? "number" : "ISO 8601 string"}`,
 			});
 		}
 	}
