@@ -68,64 +68,64 @@ def _node_at(bundle: Any, pointer_text: str) -> list[Any]:
     return chain
 
 
-def _positive(value: Any) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 1
-
-
 def _usable_locus(value: Any) -> bool:
-    """Whether a node's locus is one a reader could act on.
+    """Whether a locus satisfies the whole published ``sourceLocus`` schema.
 
     A locus the published schema would reject is not a location — it is the
     defect. Carrying it beside a diagnostic would send a reader to line 0 of a
     file, and the one case where that happens is a case about exactly this.
     """
-    return (
-        isinstance(value, dict)
-        and isinstance(value.get("sourceIdentity"), str)
-        and isinstance(value.get("path"), str)
-        and value["path"] != ""
-        and _positive(value.get("startLine"))
-        and _positive(value.get("startColumn"))
-    )
+    from jsonschema import Draft202012Validator
+
+    key = PUBLISHED_BASE + "common.schema.json#/$defs/sourceLocus"
+    if key not in _validators:
+        _validators[key] = Draft202012Validator(
+            {"$ref": key}, registry=_schema_registry()
+        )
+    return _validators[key].is_valid(value)
 
 
-def _locus_of(node: Any) -> Any:
-    if not isinstance(node, dict):
-        return None
-    origin = node.get("origin")
-    if isinstance(origin, dict) and _usable_locus(origin.get("source")):
-        return origin["source"]
-    if _usable_locus(node.get("sourceSpan")):
-        return node["sourceSpan"]
+def _locus_of(chain: list[Any]) -> Any:
+    """The first valid candidate of a node chain, deepest node first.
+
+    The candidates are the addressed node's ``origin.source``, the nearest
+    ancestor's valid one, and the ``sourceSpan`` of the nearest enclosing
+    clause: an object carrying a string ``language`` and a string ``text``.
+    """
+    for node in reversed(chain):
+        origin = node.get("origin") if isinstance(node, dict) else None
+        if isinstance(origin, dict) and _usable_locus(origin.get("source")):
+            return origin["source"]
+    for node in reversed(chain):
+        if (
+            isinstance(node, dict)
+            and isinstance(node.get("language"), str)
+            and isinstance(node.get("text"), str)
+        ):
+            return node["sourceSpan"] if _usable_locus(node.get("sourceSpan")) else None
     return None
 
 
 def render(bundle: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Renders reader rows as diagnostics with the locus and owner beside them.
 
-    ``locus`` is the addressed node's own source locus or the nearest ancestor's;
-    ``owner`` is the nearest owning declaration's identity. Both are resolved by
-    walking back up the pointer rather than by being carried along with the row,
-    so a rule states where the problem is and nothing more.
+    ``locus`` is the first valid candidate of ``_locus_of``; ``owner`` is the
+    nearest owning declaration's identity. Both are resolved by walking back up
+    the pointer rather than by being carried along with the row, so a rule
+    states where the problem is and nothing more.
     """
     out = []
     for row in rows:
         chain = _node_at(bundle, row["pointer"])
-        locus = None
+        locus = json.loads(json.dumps(_locus_of(chain)))
         owner = None
         for node in reversed(chain):
-            if locus is None:
-                found = _locus_of(node)
-                if found is not None:
-                    locus = json.loads(json.dumps(found))
             if (
-                owner is None
-                and isinstance(node, dict)
+                isinstance(node, dict)
                 and isinstance(node.get("identity"), str)
                 and node["identity"].startswith("ix://")
             ):
                 owner = node["identity"]
-            if locus is not None and owner is not None:
                 break
         diagnostic: dict[str, Any] = {
             "code": row["code"],
