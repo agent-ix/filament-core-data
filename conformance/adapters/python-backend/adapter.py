@@ -533,6 +533,7 @@ def supplementary(bundle: Any, ir: Any) -> list[dict[str, str]]:
             and isinstance(target, str)
             and target not in types
             and reader._native_scalar(target) is None
+            and target not in _graph_exports(bundle)
         ):
             out.append(
                 _row(

@@ -102,7 +102,8 @@ function divergenceKey(caseId, adapterId, code) {
 export function run(options = {}) {
 	const { adapterResults } = options;
 	const gateFailures = options.skipCorpusGates === true ? [] : corpusGates();
-	const { manifest, cases } = loadCorpus();
+	const { manifest, cases: authored } = loadCorpus();
+	const cases = options.cases ?? authored;
 	const registry = options.registry ?? readJson(REGISTRY_PATH);
 	const register = options.divergences ?? readJson(DIVERGENCES_PATH);
 	const thresholds = options.thresholds ?? readJson(THRESHOLDS_PATH);

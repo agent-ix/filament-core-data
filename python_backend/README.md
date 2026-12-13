@@ -80,6 +80,6 @@ measurement. Nothing here opens a network connection.
   a package of generated types cannot be. The account here says what the
   generated surface *can* decide — 68 of 106 cases, agreeing with the oracle on
   all 68 — and the reader is filed as issue #65.
-- It does not decide GAP-011. Its disposition is recorded in `gaps.json`.
+- It does not decide the reference-target rule, which ADR-0009 states.
 - It owns no hand-written Python generator, and FR-077-CON-1 forbids introducing
   one absent a reviewed P0 gap.

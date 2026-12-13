@@ -60,7 +60,8 @@ verdict trains its readers to disposition the next one by convenience.
   increment.
 - No change SHALL edit the corpus's expected results or the compiler to make the
   other pass without a recorded verdict.
-- The remaining slots SHALL stay unavailable, each naming its owning issue.
+- The adapter SHALL admit each case's whole input bundle (IR, package graph, manifest, mappings, profile and consumer policy) through the shared strict bundle reader, so the package-context, consumer-policy and graph-export rules decide the case. The slot's admission therefore equals the `rust-backend` slot's; the slot's own signal is the compiler's FR-051 classification.
+- The adapter SHALL bound acyclic alias expansion at the `depthLimit` the materialized corpus index declares.
 
 ## Constraints
 
@@ -75,12 +76,15 @@ verdict trains its readers to disposition the next one by convenience.
 | ID | Criteria | Verification |
 |----|----------|--------------|
 | FR-140-AC-1 | The compiler-frontend slot reports available and answers every corpus case | Test |
-| FR-140-AC-2 | The slot's unmet count reaches zero, and the other slots stay unavailable naming their owning issues | Test |
+| FR-140-AC-2 | The slot's unmet count reaches zero | Test |
 | FR-140-AC-3 | Every divergence carries a disposition, an owner and a review date | Inspection |
 | FR-140-AC-4 | The reference-target resolution rule is recorded in the contract before the slot reports available | Inspection |
 | FR-140-AC-5 | A corpus expectation changed by that ruling moves with a major corpus version increment | Test |
 | FR-140-AC-6 | The adapter imports no module of the oracle, and the oracle imports no module of the compiler | Analysis |
 | FR-140-AC-7 | With the adapter command removed, the slot reports unavailable and no case is counted as passing | Test |
+| FR-140-AC-8 | When the compiler-frontend adapter answers a case, it admits the case's whole input bundle through the strict bundle reader, so a package-context, consumer-policy or graph-export rule refuses what it refuses | Test |
+| FR-140-AC-9 | The compiler-frontend adapter refuses an acyclic alias chain longer than the `depthLimit` the materialized corpus index declares, and accepts one of that length | Test |
+| FR-140-AC-10 | The compiler-frontend slot registers no divergence from the oracle | Inspection |
 
 ## Dependencies
 

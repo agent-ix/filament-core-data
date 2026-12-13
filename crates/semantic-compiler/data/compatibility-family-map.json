@@ -45,6 +45,10 @@
 			"family": "enum",
 			"surface": "semantic"
 		},
+		"extension": {
+			"family": "type",
+			"surface": "semantic"
+		},
 		"field": {
 			"family": "field",
 			"surface": "semantic"
@@ -115,6 +119,10 @@
 		},
 		"union": {
 			"family": "union",
+			"surface": "semantic"
+		},
+		"unclassified": {
+			"family": "type",
 			"surface": "semantic"
 		},
 		"unit": {

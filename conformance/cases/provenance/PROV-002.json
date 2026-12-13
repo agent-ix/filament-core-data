@@ -45,13 +45,6 @@
 		"authoredFor": "agent-ix/filament-core-data#20",
 		"blessedFromRun": false
 	},
-	"unsupportedBy": [
-		{
-			"adapter": "rust-backend",
-			"owningIssue": "agent-ix/filament-core-data#21",
-			"rationale": "The published sourceLocus constrains its path with four ECMAScript lookaheads that RE2 cannot compile (contract-gaps.json GAP-002), so a Rust reader decides a locus structurally and may answer unsupported rather than reproduce this validator's instance location."
-		}
-	],
 	"expected": {
 		"resultState": "invalid",
 		"diagnostics": [

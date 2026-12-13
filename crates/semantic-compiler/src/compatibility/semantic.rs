@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ix_trace_rs::implements;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use super::evidence::Evidence;
 use super::numbers::{self, Subject};
@@ -82,39 +82,29 @@ pub(super) fn diff(
         &after["populations"],
         "populations",
         "population",
+        |_| Disposition::Additive,
         recorder,
-        |old, new| {
-            changed_members(
+        |identity, old, new, recorder| {
+            record_members(
+                identity,
+                "populations",
+                "population",
                 old,
                 new,
-                &["kind", "members", "extent"],
-                |member| match member {
-                    "members" => Value::Array(Vec::new()),
-                    _ => Value::Null,
-                },
-            )
-            .map(|changed| format!("a population's {changed} changed"))
+                &POPULATION,
+                recorder,
+            );
         },
     );
     constructs(before, after, recorder);
-    for (collection, family, noun, members) in [
-        (
-            "dimensions",
-            "dimension",
-            "dimension",
-            &["base", "terms"][..],
-        ),
-        (
-            "units",
-            "unit-definition",
-            "unit definition",
-            &["dimension", "target", "scale", "offset"][..],
-        ),
+    for (collection, family, noun, rule) in [
+        ("dimensions", "dimension", "dimension", &DIMENSION),
+        ("units", "unit-definition", "unit definition", &UNIT),
         (
             "dimensionEquivalences",
             "dimension-equivalence",
             "dimension equivalence",
-            &["dimensions", "rootScale"][..],
+            &DIMENSION_EQUIVALENCE,
         ),
     ] {
         keyed_nodes(
@@ -122,16 +112,18 @@ pub(super) fn diff(
             &after[collection],
             family,
             noun,
+            |_| Disposition::Additive,
             recorder,
-            |old, new| {
-                changed_members(old, new, members, |_| Value::Null)
-                    .map(|changed| format!("a {noun}'s {changed} changed"))
+            |identity, old, new, recorder| {
+                record_members(identity, family, noun, old, new, rule, recorder);
             },
         );
     }
+    document_members(before, after, recorder);
     Ok(())
 }
 
+#[implements("FR-051-AC-25", "FR-051-AC-33")]
 fn changed_type(
     identity: &str,
     previous: &Value,
@@ -168,17 +160,55 @@ fn changed_type(
         {
             recorder.record(identity, "type", disposition, "the decimal policy changed");
         }
-        if matches!(previous["kind"].as_str(), Some("alias" | "reference"))
-            && previous["target"] != next["target"]
-            && old_subject.scalar == new_subject.scalar
-            && numeric_bounds_subject(old_subject.scalar)
-        {
-            recorder.record(
-                identity,
-                "type",
-                numbers::reference_change(&Value::Null, &Value::Null, &old_subject, &new_subject),
-                "the alias target changed its effective numeric domain",
-            );
+        if previous["target"] != next["target"] {
+            if matches!(previous["kind"].as_str(), Some("alias"))
+                && old_subject.scalar == new_subject.scalar
+                && numeric_bounds_subject(old_subject.scalar)
+            {
+                recorder.record(
+                    identity,
+                    "type",
+                    numbers::reference_change(
+                        &Value::Null,
+                        &Value::Null,
+                        &old_subject,
+                        &new_subject,
+                    ),
+                    "the alias target changed its effective numeric domain",
+                );
+            } else {
+                recorder.record(
+                    identity,
+                    "type",
+                    Disposition::Breaking,
+                    format!(
+                        "the target changed from {} to {}",
+                        show(previous.get("target")),
+                        show(next.get("target"))
+                    ),
+                );
+            }
+        }
+        for member in ["items", "values"] {
+            if previous[member] != next[member] {
+                let disposition = type_move(
+                    old_types,
+                    previous[member].as_str(),
+                    new_types,
+                    next[member].as_str(),
+                    Disposition::Breaking,
+                );
+                recorder.record(
+                    identity,
+                    "type",
+                    disposition,
+                    format!(
+                        "the {member} type changed from {} to {}",
+                        show(previous.get(member)),
+                        show(next.get(member))
+                    ),
+                );
+            }
         }
         if integer_wire_changed(&old_subject, &new_subject, &Value::Null, &Value::Null) {
             recorder.record(
@@ -232,7 +262,7 @@ fn changed_type(
     }
 
     fields(previous, next, old_types, new_types, evidence, recorder)?;
-    variants(previous, next, evidence, recorder);
+    variants(previous, next, old_types, new_types, evidence, recorder);
     positions(identity, previous, next, old_types, new_types, recorder);
     constraints(
         previous,
@@ -241,19 +271,30 @@ fn changed_type(
         new_subject.scalar,
         recorder,
     );
-    for (collection, family) in [
-        ("relationships", "relationship"),
-        ("operations", "operation"),
-        ("clauses", "clause"),
+    for (collection, family, added, rule) in [
+        (
+            "relationships",
+            "relationship",
+            Disposition::Conditional,
+            &RELATIONSHIP,
+        ),
+        ("operations", "operation", Disposition::Additive, &OPERATION),
+        ("clauses", "clause", Disposition::Additive, &CLAUSE),
     ] {
         keyed_nodes(
             &previous[collection],
             &next[collection],
             family,
             family,
+            |_| added,
             recorder,
-            |old, new| (!same(old, new)).then(|| format!("a {family} changed")),
+            |identity, old, new, recorder| {
+                record_members(identity, family, family, old, new, rule, recorder);
+            },
         );
+    }
+    if old_kind == new_kind {
+        record_members(identity, "type", "type", previous, next, &TYPE, recorder);
     }
 
     if !same_array(&previous["roles"], &next["roles"]) {
@@ -326,6 +367,13 @@ fn numeric_bounds_subject(scalar: Option<&str>) -> bool {
     matches!(scalar, Some("integer" | "decimal"))
 }
 
+#[implements(
+    "FR-051-AC-20",
+    "FR-051-AC-21",
+    "FR-051-AC-22",
+    "FR-051-AC-23",
+    "FR-051-AC-27"
+)]
 fn fields(
     previous: &Value,
     next: &Value,
@@ -353,7 +401,7 @@ fn fields(
             let disposition = if required {
                 Disposition::Breaking
             } else {
-                evidence.optional_addition()
+                evidence.member_addition()
             };
             recorder.record(
                 identity,
@@ -411,10 +459,17 @@ fn fields(
             );
         }
         if original.get("typeRef") != field.get("typeRef") {
+            let disposition = type_move(
+                old_types,
+                original["typeRef"].as_str(),
+                new_types,
+                field["typeRef"].as_str(),
+                numbers::reference_change(original, field, &old_subject, &new_subject),
+            );
             recorder.record(
                 identity,
                 "type",
-                numbers::reference_change(original, field, &old_subject, &new_subject),
+                disposition,
                 format!(
                     "the field's type reference changed from {} to {}",
                     show(original.get("typeRef")),
@@ -432,6 +487,9 @@ fn fields(
             );
         }
         field_presence(identity, original, field, recorder);
+        record_members(
+            identity, "field", "field", original, field, &FIELD, recorder,
+        );
     }
     Ok(())
 }
@@ -526,6 +584,7 @@ fn multiplicity_change(before: &Value, after: &Value) -> Option<Disposition> {
     })
 }
 
+#[implements("FR-051-AC-27", "FR-051-AC-28")]
 fn positions(
     identity: &str,
     previous: &Value,
@@ -549,34 +608,53 @@ fn positions(
         );
     }
     for (index, (old, new)) in before.iter().zip(after).enumerate() {
-        let old_ref = resolved_ref(old["typeRef"].as_str(), old_types);
-        let new_ref = resolved_ref(new["typeRef"].as_str(), new_types);
-        if old["identity"] != new["identity"] || old_ref != new_ref {
+        let moved = type_move(
+            old_types,
+            old["typeRef"].as_str(),
+            new_types,
+            new["typeRef"].as_str(),
+            Disposition::Breaking,
+        );
+        record_members(
+            show(new.get("identity")),
+            "tuple",
+            "tuple position",
+            old,
+            new,
+            &POSITION,
+            recorder,
+        );
+        let disposition = if old["identity"] != new["identity"] {
+            Disposition::Breaking
+        } else {
+            moved
+        };
+        if disposition != Disposition::Patch {
             recorder.record(
                 show(new.get("identity")),
                 "tuple",
-                Disposition::Breaking,
+                disposition,
                 format!("the tuple position {index} changed identity or type"),
             );
         }
     }
 }
 
-fn resolved_ref<'a>(mut current: Option<&'a str>, types: &Types<'a>) -> Option<&'a str> {
-    let mut visited = BTreeSet::new();
-    while let Some(identity) = current.filter(|identity| visited.insert(*identity)) {
-        let Some(value) = types.get(identity) else {
-            break;
-        };
-        match (value["kind"].as_str(), value["target"].as_str()) {
-            (Some("alias" | "reference"), Some(target)) => current = Some(target),
-            _ => break,
-        }
-    }
-    current
-}
-
-fn variants(previous: &Value, next: &Value, evidence: &Evidence<'_>, recorder: &mut Recorder) {
+#[implements(
+    "FR-051-AC-20",
+    "FR-051-AC-21",
+    "FR-051-AC-22",
+    "FR-051-AC-23",
+    "FR-051-AC-27"
+)]
+fn variants(
+    previous: &Value,
+    next: &Value,
+    old_types: &Types<'_>,
+    new_types: &Types<'_>,
+    evidence: &Evidence<'_>,
+    recorder: &mut Recorder,
+) {
     let family = if next["kind"] == "union" {
         "union"
     } else {
@@ -596,11 +674,21 @@ fn variants(previous: &Value, next: &Value, evidence: &Evidence<'_>, recorder: &
     }
     for (identity, variant) in after {
         if let Some(original) = before.get(identity) {
+            record_members(
+                identity, family, "variant", original, variant, &VARIANT, recorder,
+            );
             if !same(&original["payloadType"], &variant["payloadType"]) {
+                let disposition = type_move(
+                    old_types,
+                    original["payloadType"].as_str(),
+                    new_types,
+                    variant["payloadType"].as_str(),
+                    Disposition::Breaking,
+                );
                 recorder.record(
                     identity,
                     family,
-                    Disposition::Breaking,
+                    disposition,
                     format!(
                         "the variant payload changed from {} to {}",
                         text_or(&original["payloadType"], "none"),
@@ -609,21 +697,17 @@ fn variants(previous: &Value, next: &Value, evidence: &Evidence<'_>, recorder: &
                 );
             }
         } else {
-            let disposition = if family == "enum" {
-                evidence.enum_addition()
-            } else {
-                Disposition::Additive
-            };
             recorder.record(
                 identity,
                 family,
-                disposition,
+                evidence.member_addition(),
                 format!("the variant {} was added", show(variant.get("name"))),
             );
         }
     }
 }
 
+#[implements("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32")]
 fn constraints(
     previous: &Value,
     next: &Value,
@@ -639,7 +723,7 @@ fn constraints(
             let disposition = if numeric && numbers::is_bound(&constraint["keyword"]) {
                 Disposition::Conditional
             } else {
-                Disposition::Breaking
+                Disposition::Additive
             };
             recorder.record(
                 *identity,
@@ -655,10 +739,15 @@ fn constraints(
     for (identity, constraint) in after {
         let keyword = &constraint["keyword"];
         let Some(original) = before.get(identity) else {
+            let disposition = if numeric && numbers::is_bound(keyword) {
+                Disposition::Breaking
+            } else {
+                Disposition::Conditional
+            };
             recorder.record(
                 identity,
                 "constraint",
-                Disposition::Breaking,
+                disposition,
                 format!(
                     "the {} constraint was added",
                     show(constraint.get("keyword"))
@@ -666,6 +755,28 @@ fn constraints(
             );
             continue;
         };
+        record_members(
+            identity,
+            "constraint",
+            "constraint",
+            original,
+            constraint,
+            &CONSTRAINT,
+            recorder,
+        );
+        if original["keyword"] != *keyword {
+            recorder.record(
+                identity,
+                "constraint",
+                Disposition::Breaking,
+                format!(
+                    "the constraint keyword changed from {} to {}",
+                    show(original.get("keyword")),
+                    show(Some(keyword))
+                ),
+            );
+            continue;
+        }
         if same(&original["operands"], &constraint["operands"]) {
             if !same(original, constraint) {
                 recorder.record(
@@ -677,31 +788,31 @@ fn constraints(
             }
             continue;
         }
-        let mut disposition = Disposition::Breaking;
-        if numeric
-            && original["keyword"] == *keyword
-            && numbers::is_bound(keyword)
-            && original["operands"]
+        let mut disposition = Disposition::Conditional;
+        if numeric && numbers::is_bound(keyword) {
+            disposition = Disposition::Breaking;
+            if original["operands"]
                 .as_object()
                 .is_some_and(|operands| operands.len() == 1)
-            && constraint["operands"]
-                .as_object()
-                .is_some_and(|operands| operands.len() == 1)
-        {
-            disposition = match numbers::bound_direction(
-                &original["operands"]["value"],
-                &constraint["operands"]["value"],
-                after_scalar,
-            ) {
-                Some(Ordering::Equal) => Disposition::Patch,
-                Some(Ordering::Greater) if numbers::is_lower_bound(keyword) => {
-                    Disposition::Conditional
-                }
-                Some(Ordering::Less) if !numbers::is_lower_bound(keyword) => {
-                    Disposition::Conditional
-                }
-                _ => Disposition::Breaking,
-            };
+                && constraint["operands"]
+                    .as_object()
+                    .is_some_and(|operands| operands.len() == 1)
+            {
+                disposition = match numbers::bound_direction(
+                    &original["operands"]["value"],
+                    &constraint["operands"]["value"],
+                    after_scalar,
+                ) {
+                    Some(Ordering::Equal) => Disposition::Patch,
+                    Some(Ordering::Greater) if numbers::is_lower_bound(keyword) => {
+                        Disposition::Conditional
+                    }
+                    Some(Ordering::Less) if !numbers::is_lower_bound(keyword) => {
+                        Disposition::Conditional
+                    }
+                    _ => Disposition::Breaking,
+                };
+            }
         }
         recorder.record(
             identity,
@@ -717,8 +828,9 @@ fn keyed_nodes(
     after: &Value,
     family: &'static str,
     noun: &str,
+    added: impl Fn(&Value) -> Disposition,
     recorder: &mut Recorder,
-    changed: impl Fn(&Value, &Value) -> Option<String>,
+    mut changed: impl FnMut(&str, &Value, &Value, &mut Recorder),
 ) {
     let before = by_identity(before);
     let after = by_identity(after);
@@ -738,14 +850,10 @@ fn keyed_nodes(
             None => recorder.record(
                 identity,
                 family,
-                Disposition::Additive,
+                added(value),
                 format!("a {noun} was added"),
             ),
-            Some(original) => {
-                if let Some(rationale) = changed(original, value) {
-                    recorder.record(identity, family, Disposition::Breaking, rationale);
-                }
-            }
+            Some(original) => changed(identity, original, value, recorder),
         }
     }
 }
@@ -843,4 +951,426 @@ fn constructs(previous: &Value, next: &Value, recorder: &mut Recorder) {
             );
         }
     }
+}
+
+/// How the members of one kind of node are classified.
+///
+/// A member in `breaking` is classified `breaking` when it differs. A member in
+/// `handled` has its own rule elsewhere, and one in `non_semantic` carries no
+/// meaning. Any other differing member is recorded `unknown`, so a member added
+/// to the schema cannot pass as a `patch`.
+struct Rule {
+    breaking: &'static [&'static str],
+    handled: &'static [&'static str],
+    non_semantic: &'static [&'static str],
+}
+
+const RELATIONSHIP: Rule = Rule {
+    breaking: &[
+        "category",
+        "composite",
+        "direction",
+        "sourceEnd",
+        "targetEnd",
+    ],
+    handled: &[],
+    non_semantic: &["origin"],
+};
+const OPERATION: Rule = Rule {
+    breaking: &[
+        "name",
+        "params",
+        "returns",
+        "fails",
+        "pre",
+        "post",
+        "frame",
+        "redefines",
+    ],
+    handled: &[],
+    non_semantic: &["origin"],
+};
+const CLAUSE: Rule = Rule {
+    breaking: &["language", "clauseId"],
+    handled: &[],
+    non_semantic: &["origin", "sourceSpan"],
+};
+const CONSTRAINT: Rule = Rule {
+    breaking: &[],
+    handled: &["keyword", "operands"],
+    non_semantic: &["origin", "diagnosticCode"],
+};
+const VARIANT: Rule = Rule {
+    breaking: &[],
+    handled: &["payloadType"],
+    non_semantic: &["origin"],
+};
+const POSITION: Rule = Rule {
+    breaking: &[],
+    handled: &["typeRef"],
+    non_semantic: &["origin"],
+};
+const FIELD: Rule = Rule {
+    breaking: &[],
+    handled: &[
+        "typeRef",
+        "decimal",
+        "presence",
+        "nullable",
+        "defaultKind",
+        "defaultValue",
+        "multiplicity",
+        "unit",
+        "subsets",
+        "redefines",
+        "constraints",
+    ],
+    non_semantic: &["origin", "displayName"],
+};
+const TYPE: Rule = Rule {
+    breaking: &[],
+    handled: &[
+        "kind",
+        "scalar",
+        "decimal",
+        "target",
+        "items",
+        "values",
+        "supertypes",
+        "abstract",
+        "unknownPolicy",
+        "fields",
+        "variants",
+        "positions",
+        "constraints",
+        "relationships",
+        "operations",
+        "clauses",
+        "roles",
+    ],
+    non_semantic: &["origin", "displayName"],
+};
+const POPULATION: Rule = Rule {
+    breaking: &["kind", "members", "extent", "symmetric"],
+    handled: &[],
+    non_semantic: &["origin", "displayName"],
+};
+const DIMENSION: Rule = Rule {
+    breaking: &["name", "base", "terms"],
+    handled: &[],
+    non_semantic: &["origin"],
+};
+const UNIT: Rule = Rule {
+    breaking: &["name", "dimension", "target", "scale", "offset"],
+    handled: &[],
+    non_semantic: &["origin"],
+};
+const DIMENSION_EQUIVALENCE: Rule = Rule {
+    breaking: &["dimensions", "rootScale"],
+    handled: &[],
+    non_semantic: &["origin"],
+};
+const PACKAGE: Rule = Rule {
+    breaking: &[],
+    handled: &[],
+    non_semantic: &["version", "mappingVersions", "profileVersions"],
+};
+const EXTENSION: Rule = Rule {
+    breaking: &[],
+    handled: &["required"],
+    non_semantic: &[],
+};
+const DOCUMENT: Rule = Rule {
+    breaking: &[],
+    handled: &[
+        "contractVersion",
+        "package",
+        "dimensions",
+        "units",
+        "dimensionEquivalences",
+        "types",
+        "populations",
+        "constructs",
+        "extensions",
+    ],
+    non_semantic: &["source", "canonicalization", "occurrences"],
+};
+
+fn is_documentation_extension(extension: &Value) -> bool {
+    text_or(&extension["identity"], "").ends_with("/ext/doc")
+}
+
+/// The member as the comparison sees it: absent and `null` are the same, and
+/// documentation extensions do not count.
+fn member_view(node: &Value, key: &str) -> Option<Value> {
+    let value = node.get(key).filter(|value| !value.is_null())?;
+    match (key, value.as_array()) {
+        ("extensions", Some(list)) => {
+            let kept: Vec<Value> = list
+                .iter()
+                .filter(|extension| !is_documentation_extension(extension))
+                .map(without_positions)
+                .collect();
+            (!kept.is_empty()).then_some(Value::Array(kept))
+        }
+        ("symmetric", _) if value == &Value::Bool(false) => None,
+        _ => Some(without_positions(value)),
+    }
+}
+
+/// The value without the `origin` and `sourceSpan` members at any depth: where a
+/// declaration was written is not part of what it declares.
+fn without_positions(value: &Value) -> Value {
+    match value {
+        Value::Object(members) => Value::Object(
+            members
+                .iter()
+                .filter(|(name, _)| !matches!(name.as_str(), "origin" | "sourceSpan"))
+                .map(|(name, member)| (name.clone(), without_positions(member)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(without_positions).collect()),
+        other => other.clone(),
+    }
+}
+
+/// The differing members of a node, split into those `rule` classifies
+/// `breaking` and those it classifies nowhere.
+#[implements(
+    "FR-051-AC-24",
+    "FR-051-AC-29",
+    "FR-051-AC-34",
+    "FR-051-AC-37",
+    "FR-051-AC-38",
+    "FR-051-AC-39"
+)]
+fn member_changes<'a>(
+    before: &'a Value,
+    after: &'a Value,
+    rule: &Rule,
+) -> (Vec<&'a str>, Vec<&'a str>) {
+    let keys: BTreeSet<&str> = [before, after]
+        .into_iter()
+        .filter_map(Value::as_object)
+        .flat_map(|object| object.keys().map(String::as_str))
+        .collect();
+    let mut breaking = Vec::new();
+    let mut unclassified = Vec::new();
+    for key in keys {
+        let unchanged = match (member_view(before, key), member_view(after, key)) {
+            (None, None) => true,
+            (Some(old), Some(new)) => same(&old, &new),
+            _ => false,
+        };
+        if unchanged
+            || key == "identity"
+            || rule.handled.contains(&key)
+            || rule.non_semantic.contains(&key)
+        {
+            continue;
+        }
+        if rule.breaking.contains(&key) {
+            breaking.push(key);
+        } else {
+            unclassified.push(key);
+        }
+    }
+    (breaking, unclassified)
+}
+
+/// Records one `breaking` entry for the node's breaking members and one `unknown`
+/// entry for its members no rule reads.
+fn record_members(
+    identity: impl Into<String>,
+    family: &'static str,
+    noun: &str,
+    before: &Value,
+    after: &Value,
+    rule: &Rule,
+    recorder: &mut Recorder,
+) {
+    let identity = identity.into();
+    let (breaking, unclassified) = member_changes(before, after, rule);
+    if !breaking.is_empty() {
+        recorder.record(
+            identity.clone(),
+            family,
+            Disposition::Breaking,
+            format!("a {noun}'s {} changed", breaking.join(", ")),
+        );
+    }
+    if !unclassified.is_empty() {
+        recorder.record(
+            identity,
+            "unclassified",
+            Disposition::Unknown,
+            format!(
+                "a {noun}'s {} changed and no classification row reads it",
+                unclassified.join(", ")
+            ),
+        );
+    }
+}
+
+/// Classifies the document members outside its type, population and graph
+/// collections: the package, the extensions and anything no rule reads.
+#[implements("FR-051-AC-26", "FR-051-AC-35", "FR-051-AC-36")]
+fn document_members(before: &Value, after: &Value, recorder: &mut Recorder) {
+    let identity = after["source"]["identity"]
+        .as_str()
+        .unwrap_or(super::UNKNOWN_SOURCE);
+    if before["package"]["identity"] != after["package"]["identity"] {
+        recorder.record(
+            identity,
+            "type",
+            Disposition::Breaking,
+            format!(
+                "the package identity changed from {} to {}",
+                show(before["package"].get("identity")),
+                show(after["package"].get("identity"))
+            ),
+        );
+    }
+    record_members(
+        identity,
+        "type",
+        "package",
+        &before["package"],
+        &after["package"],
+        &PACKAGE,
+        recorder,
+    );
+    let semantic = |list: &Value| {
+        Value::Array(
+            array(list)
+                .iter()
+                .filter(|extension| !is_documentation_extension(extension))
+                .cloned()
+                .collect(),
+        )
+    };
+    keyed_nodes(
+        &semantic(&before["extensions"]),
+        &semantic(&after["extensions"]),
+        "extension",
+        "extension",
+        |extension| {
+            if extension["required"] == true {
+                Disposition::Breaking
+            } else {
+                Disposition::Additive
+            }
+        },
+        recorder,
+        |extension, old, new, recorder| {
+            if new["required"] == true && old["required"] != true {
+                recorder.record(
+                    extension,
+                    "extension",
+                    Disposition::Breaking,
+                    "an extension became required",
+                );
+            }
+            record_members(
+                extension,
+                "extension",
+                "extension",
+                old,
+                new,
+                &EXTENSION,
+                recorder,
+            );
+        },
+    );
+    record_members(
+        identity, "type", "document", before, after, &DOCUMENT, recorder,
+    );
+}
+
+/// What a type reference resolves to through alias definitions alone.
+#[derive(PartialEq)]
+struct AliasChain {
+    terminal: String,
+    constraints: BTreeSet<String>,
+    decimal: Option<Value>,
+    unit: Option<Value>,
+}
+
+fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
+    let mut chain = AliasChain {
+        terminal: start.to_owned(),
+        constraints: BTreeSet::new(),
+        decimal: None,
+        unit: None,
+    };
+    let mut visited = BTreeSet::new();
+    let mut current = start;
+    while visited.insert(current) {
+        chain.terminal = current.to_owned();
+        let Some(definition) = types.get(current).filter(|item| item["kind"] == "alias") else {
+            break;
+        };
+        for constraint in array(&definition["constraints"]) {
+            chain
+                .constraints
+                .insert(json!([constraint["keyword"], constraint["operands"]]).to_string());
+        }
+        for (slot, member) in [(&mut chain.decimal, "decimal"), (&mut chain.unit, "unit")] {
+            if slot.is_none() {
+                *slot = definition
+                    .get(member)
+                    .filter(|value| !value.is_null())
+                    .cloned();
+            }
+        }
+        match definition["target"].as_str() {
+            Some(target) => current = target,
+            None => break,
+        }
+    }
+    chain
+}
+
+/// Classifies a type reference moving between two types.
+///
+/// References that resolve through alias definitions alone to one terminal
+/// type under equal accumulated constraints, decimal policy and unit denote the
+/// same type, a `patch`. Where only the accumulated constraints differ on a
+/// non-numeric type, the move is the constraint change it amounts to:
+/// `additive` when constraints were dropped and `conditional` otherwise. Every
+/// other move, including one through a `reference`-kind definition, is
+/// `fallback`.
+#[implements("FR-051-AC-27", "FR-051-AC-28", "FR-051-AC-40")]
+fn type_move(
+    old_types: &Types<'_>,
+    old: Option<&str>,
+    new_types: &Types<'_>,
+    new: Option<&str>,
+    fallback: Disposition,
+) -> Disposition {
+    let (Some(old), Some(new)) = (old, new) else {
+        return if old == new {
+            Disposition::Patch
+        } else {
+            fallback
+        };
+    };
+    let before = alias_chain(old_types, old);
+    let after = alias_chain(new_types, new);
+    if before == after {
+        return Disposition::Patch;
+    }
+    let numeric = numeric_bounds_subject(Subject::resolve(new_types, Some(new)).scalar);
+    if before.terminal == after.terminal
+        && before.decimal == after.decimal
+        && before.unit == after.unit
+        && !numeric
+    {
+        return if before.constraints.is_superset(&after.constraints) {
+            Disposition::Additive
+        } else {
+            Disposition::Conditional
+        };
+    }
+    fallback
 }
