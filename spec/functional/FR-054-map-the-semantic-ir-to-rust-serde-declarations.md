@@ -116,7 +116,8 @@ construct's disposition is written down rather than decided at the keyboard.
     trigger operation by name, its guard by clause identifier, and its emitted
     events by semantic identity;
   - an `interface`-shaped construct's method takes `&self` where its operation declares an empty
-    frame, and `&mut self` otherwise.
+    frame, and `&mut self` otherwise; a frame is empty only when `modifies`, `creates`, `deletes`,
+    `modifies_receiver` and `deletes_parameters` are empty and `deletes_receiver` is not `true`.
 - If an identity field's Rust type has no `Eq` and `Hash` (a `float32`, `float64` or `any`
   scalar, a nullable member, a record, an enum or a union, or a newtype over
   one), then the backend SHALL raise `UNSUPPORTED_CONSTRUCT` naming the field
@@ -379,6 +380,7 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-20 | A repository operation whose frame is empty renders a method taking `&self`, and an operation with no frame renders a method taking `&mut self`. | Test (TC-1780) |
 | FR-054-AC-21 | An alias carrying `min` `"0"` and `max` `"18446744073709551615"` over an unbounded `integer` definition renders as a newtype over `u64` while its target renders over `i64`; a safe `integer` field with semantic `defaultValue` `"42"` deserializes an absent member as `42` and raises no `UNREPRESENTABLE_DEFAULT_VALUE`, and a `decimal(5, 2)` field with `defaultValue` `"1.5"` serializes the default as `"1.50"`. | Test |
 | FR-054-AC-22 | A `scalar: "bytes"` definition and a field of that type generate the `Bytes` support type; the values with the octets `00 ff` and `01 02 03 04` serialize as `"AP8="` and `"AQIDBA=="`, the empty sequence as `""`, and `"AP8="`, `"AQIDBA=="` and `""` deserialize to them; `"AP8"`, `"AP9="`, `"A P8="` and `"-_8="` each fail to deserialize with a serde error and build no value; the generated crate's `Cargo.toml` still names `serde` as its only dependency. | Test (TC-646) |
+| FR-054-AC-23 | An interface method whose operation's frame names only `modifies_receiver`, only `deletes_receiver: true` or only `deletes_parameters` takes `&mut self`, and one whose frame has every member empty takes `&self`. | Test (TC-2021) |
 
 ## Dependencies
 
