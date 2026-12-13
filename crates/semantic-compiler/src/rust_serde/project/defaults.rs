@@ -140,14 +140,16 @@ fn construct(
     value: &Json,
     primitive: &str,
     bound: &Cell<usize>,
-    bindings: &RefCell<Vec<String>>,
+    bindings: &RefCell<Vec<Step>>,
 ) -> Option<String> {
     let bind = |constructor: &str, argument: &str| {
         let name = format!("item{}", bound.get());
         bound.set(bound.get() + 1);
-        bindings
-            .borrow_mut()
-            .extend(binding(&name, constructor, argument));
+        bindings.borrow_mut().push(Step::Call {
+            name: name.clone(),
+            constructor: constructor.to_owned(),
+            argument: argument.to_owned(),
+        });
         name
     };
     let Some(target) = context.entry(identity) else {
@@ -201,7 +203,7 @@ pub(super) fn render(
     }: Axes,
 ) -> Option<String> {
     let bound = Cell::new(0usize);
-    let bindings: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let bindings: RefCell<Vec<Step>> = RefCell::new(Vec::new());
     let reference = text(field, "typeRef");
     let build = |value: &Json| -> Option<String> {
         if element == "crate::support::SemanticValue" {
@@ -239,7 +241,7 @@ pub(super) fn render(
                 format!("vec![{}]", items.join(", "))
             } else {
                 let list = bind_list(&items);
-                bindings.borrow_mut().extend(list);
+                bindings.borrow_mut().push(Step::Lines(list));
                 "items".to_owned()
             };
             if nullable {
@@ -256,9 +258,43 @@ pub(super) fn render(
     } else {
         expression
     };
-    let mut body = bindings.into_inner();
-    body.push(format!("    {expression}"));
+    let mut steps = bindings.into_inner();
+    let last = match steps.last() {
+        Some(Step::Call {
+            name,
+            constructor,
+            argument,
+        }) if *name == expression => Some(tail(constructor, argument)),
+        _ => None,
+    };
+    if last.is_some() {
+        steps.pop();
+    }
+    let mut body: Vec<String> = steps
+        .into_iter()
+        .flat_map(|step| match step {
+            Step::Call {
+                name,
+                constructor,
+                argument,
+            } => binding(&name, &constructor, &argument),
+            Step::Lines(lines) => lines,
+        })
+        .collect();
+    body.extend(last.unwrap_or_else(|| vec![format!("    {expression}")]));
     Some(body.join("\n"))
+}
+
+/// One step of a default function's body before the expression that returns it.
+enum Step {
+    /// A constructor call bound to `name` because it can refuse its argument.
+    Call {
+        name: String,
+        constructor: String,
+        argument: String,
+    },
+    /// Lines already laid out.
+    Lines(Vec<String>),
 }
 
 const REJECTED: &str = ".expect(\"the contract declares a default its own constraints reject\")";
@@ -310,6 +346,35 @@ fn binding(name: &str, constructor: &str, argument: &str) -> Vec<String> {
         format!("            {argument},"),
         "        )".to_owned(),
         format!("        {REJECTED};"),
+    ]
+}
+
+/// The constructor call that must accept its own declared default, as the
+/// expression the function returns, laid out as rustfmt lays out a chain.
+fn tail(constructor: &str, argument: &str) -> Vec<String> {
+    let call = format!("    {constructor}({argument})");
+    if width(&call) <= 100 {
+        return vec![call, format!("        {REJECTED}")];
+    }
+    let inner = format!("        {argument},");
+    if width(&inner) > 100 {
+        if let Some(literal) = argument
+            .strip_prefix("String::from(")
+            .and_then(|rest| rest.strip_suffix(')'))
+        {
+            return vec![
+                format!("    {constructor}(String::from("),
+                format!("        {literal},"),
+                "    ))".to_owned(),
+                format!("    {REJECTED}"),
+            ];
+        }
+    }
+    vec![
+        format!("    {constructor}("),
+        inner,
+        "    )".to_owned(),
+        format!("    {REJECTED}"),
     ]
 }
 

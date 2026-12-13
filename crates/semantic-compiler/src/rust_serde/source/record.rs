@@ -239,6 +239,7 @@ fn generic(ty: &str) -> Option<(&str, &str)> {
 
 /// The lines of a return type that does not fit on one line, each generic
 /// argument on a line of its own one level deeper, as rustfmt lays it out.
+#[implements("FR-060-AC-3")]
 fn broken_type(ty: &str, indent: usize, tail: &str, lines: &mut Vec<String>) {
     let spaces = " ".repeat(indent);
     let line = format!("{spaces}{ty}{tail}");
@@ -258,6 +259,7 @@ fn broken_type(ty: &str, indent: usize, tail: &str, lines: &mut Vec<String>) {
 /// A default function's signature as rustfmt lays it out: on one line, with
 /// the brace on a line of its own, with the closing parenthesis on a line of its
 /// own, or with the return type broken into its generic arguments.
+#[implements("FR-060-AC-3")]
 fn default_signature(identifier: &str, ret: &str) -> Vec<String> {
     let one = format!("fn default_{identifier}() -> {ret} {{");
     if width(&one) <= 100 {
@@ -511,9 +513,27 @@ fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool,
         ],
     );
     let wire = if empty { "_wire" } else { "wire" };
-    output.push(format!(
-        "        let {wire} = {name}Wire::deserialize(deserializer)?;"
-    ));
+    let inline = format!("        let {wire} = {name}Wire::deserialize(deserializer)?;");
+    if width(&inline) <= 100 {
+        output.push(inline);
+    } else if width(&format!(
+        "            {name}Wire::deserialize(deserializer)?;"
+    )) <= 100
+    {
+        output.push(format!("        let {wire} ="));
+        output.push(format!(
+            "            {name}Wire::deserialize(deserializer)?;"
+        ));
+    } else if width(&format!("        let {wire} = {name}Wire::deserialize(")) < 100 {
+        output.push(format!("        let {wire} = {name}Wire::deserialize("));
+        output.push("            deserializer,".to_owned());
+        output.push("        )?;".to_owned());
+    } else {
+        output.push(format!("        let {wire} ="));
+        output.push(format!("            {name}Wire::deserialize("));
+        output.push("                deserializer,".to_owned());
+        output.push("            )?;".to_owned());
+    }
     let mut arguments: Vec<_> = model
         .fields
         .iter()

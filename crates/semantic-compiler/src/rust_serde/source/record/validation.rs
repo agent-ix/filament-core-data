@@ -45,6 +45,7 @@ fn collection_header(field: &RecordField<'_>) -> Option<Vec<String>> {
 /// The header of an `if let` over a borrowed member as rustfmt lays it out: on
 /// one line, with the brace on a line of its own, or with the member on a line
 /// of its own.
+#[implements("FR-060-AC-3")]
 fn if_let_header(binding: &str, identifier: &str) -> Vec<String> {
     let line = format!("        if let {binding} = &{identifier}");
     if width(&line) + 2 <= 100 {

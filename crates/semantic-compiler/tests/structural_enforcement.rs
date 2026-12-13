@@ -1952,6 +1952,58 @@ fn long_default_shapes_document() -> Value {
         many["defaultValue"] = json!((0..items).map(|at| format!("item{at}")).collect::<Vec<_>>());
         types.push(record(&owner, vec![many]));
     }
+    let filled = format!("{prefix}Filled");
+    types.push(json!({
+        "identity": filled,
+        "displayName": "Filled",
+        "kind": "sequence",
+        "roles": [],
+        "origin": origin,
+        "constraints": [{
+            "identity": format!("{prefix}constraint/Filled/nonEmpty"),
+            "keyword": "nonEmpty",
+            "operands": {},
+            "appliesTo": filled,
+            "diagnosticCode": "agent-ix.orders.FILLED",
+            "origin": origin
+        }],
+        "extensions": [],
+        "unknownPolicy": "reject",
+        "items": format!("{prefix}String")
+    }));
+    for length in 1..80 {
+        // A record named `length` characters long holding a nonEmpty named
+        // sequence, alone and beside a defaulted member.
+        let named = |letter: char| format!("{letter}{}", "n".repeat(length - 1));
+        let alone = named('A');
+        let alone_member = member(&alone, "m", "Filled", forms[1]);
+        types.push(record(&alone, vec![alone_member]));
+        let beside = named('B');
+        let beside_member = member(&beside, "m", "Filled", forms[1]);
+        let mut defaulted = member(&beside, "d", "String", forms[1]);
+        defaulted["defaultKind"] = json!("semantic");
+        defaulted["defaultValue"] = json!("x");
+        types.push(record(&beside, vec![beside_member, defaulted]));
+        // A member named `length` characters long in a short record.
+        let owner = format!("C{length}");
+        let mut fields: Vec<Value> = forms
+            .iter()
+            .enumerate()
+            .map(|(at, form)| {
+                member(
+                    &owner,
+                    &format!("{}{at}", "c".repeat(length)),
+                    "Filled",
+                    *form,
+                )
+            })
+            .collect();
+        let mut defaulted = member(&owner, &"d".repeat(length), "String", forms[1]);
+        defaulted["defaultKind"] = json!("semantic");
+        defaulted["defaultValue"] = json!("x");
+        fields.push(defaulted);
+        types.push(record(&owner, fields));
+    }
     ir["types"].as_array_mut().unwrap().extend(types);
     ir
 }
