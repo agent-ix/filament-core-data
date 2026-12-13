@@ -23,6 +23,14 @@ const OPERATION_RESULT: &str = concat!(
     "FR-157-AC-11"
 )]
 pub(super) fn render(model: &Model<'_>) -> String {
+    let mut aliases = std::collections::HashMap::new();
+    for entry in &model.entries {
+        let mut text = String::new();
+        super::structural::aliases(&mut text, model, entry);
+        if !text.is_empty() {
+            aliases.insert(entry.name.as_str(), text);
+        }
+    }
     let mut source = String::from(concat!(
         "/**\n * The property that discriminates every generated union.\n",
         " * Exported as one constant so that a `switch` over it narrows the default arm to `never`, and so that the published wire form of a union value, an object whose `kind` member is the variant name and whose `value` member is the payload, is named by one declaration rather than by every union.\n",
@@ -40,6 +48,9 @@ pub(super) fn render(model: &Model<'_>) -> String {
         if !matches!(entry.form, Form::Namespace) {
             source.push('\n');
             declaration(&mut source, entry);
+            if let Some(text) = aliases.get(entry.name.as_str()) {
+                source.push_str(text);
+            }
         }
     }
     source

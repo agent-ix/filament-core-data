@@ -8,7 +8,7 @@ mod record;
 pub use checks::Constraint;
 pub use enumeration::{render_enum, Enumeration, Variant};
 pub use newtype::{render_newtype, Newtype};
-pub(crate) use record::{render_construct_record, ConstructRecord};
+pub(crate) use record::{render_construct_record, ConstructRecord, FrameCheck};
 
 pub(super) fn inert_header(
     display_name: &str,

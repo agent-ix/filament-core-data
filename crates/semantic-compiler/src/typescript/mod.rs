@@ -11,6 +11,7 @@ mod normalized;
 mod package;
 mod reader;
 mod runtime;
+mod structural;
 mod types;
 mod validators;
 
@@ -120,7 +121,11 @@ pub(crate) fn generate(
             ))
         }
     };
-    diagnostics.extend(advisories(bundle.get("ir").unwrap_or(&NULL), "TypeScript"));
+    diagnostics.extend(advisories(
+        bundle.get("ir").unwrap_or(&NULL),
+        "TypeScript",
+        &structural::generated(&model),
+    ));
     Ok(Projection {
         state,
         files,

@@ -20,6 +20,7 @@ implementer of the thing it checks is not an oracle.
 | `adapters/registry.json` | The four declared adapter slots and who owns each |
 | `runner/differential.mjs` | The harness |
 | `diagnostic-codes.json` | The authoritative severity of each registered code, its deciding layer, and its contract clause |
+| `instance-codes.json` | The closed register of the `agent-ix.instance.` codes generated targets report when they refuse an instance value |
 | `defects.json` | Defects found in an implementation the corpus judges |
 | `contract-gaps.json` | Disagreements with the published contract, recorded rather than repaired |
 | `divergences.json` | Adapter divergences the run suppresses, each with an owner and a verdict |

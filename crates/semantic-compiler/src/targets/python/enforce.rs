@@ -1,0 +1,711 @@
+//! Structural checks in a generated Python package.
+//!
+//! The qualified producer renders every model, state enumeration and construct
+//! table from the JSON Schema bundle, and the bundle cannot state a subset, a
+//! transition relation or a frame. This pass reads the same IR and adds the
+//! checks as text: a `model_validator` in each model class that carries a
+//! subsets declaration, the effective states in each state enumeration, and, in
+//! the construct module, the transition and frame checks. It returns the
+//! package unchanged when the document declares none of them.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
+
+use super::failures::{export, FRESH_MODULE, FUTURE, MODULE, RUNNER_MARKER};
+use super::naming;
+use crate::enforcement::{
+    self, Generated, FRAME_VIOLATION, SUBSET_VIOLATION, TRANSITION_NOT_DECLARED,
+};
+use crate::rust_serde::model::Types;
+
+const REFUSAL: &str = "InstanceRefusal";
+const VALIDATOR_IMPORT: &str = "from pydantic import model_validator as _semantic_model_validator";
+const ERROR_IMPORT: &str = "from pydantic_core import PydanticCustomError as _SemanticCustomError";
+const CALLABLE_IMPORT: &str = "from collections.abc import Callable";
+const ENUM_IMPORT: &str = "from enum import StrEnum";
+const VALIDATOR: &str = "_semantic_subsets";
+
+fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
+    static NULL: Json = Json::Null;
+    node.get(key).unwrap_or(&NULL)
+}
+
+fn text<'a>(node: &'a Json, key: &str) -> &'a str {
+    get(node, key).as_str().unwrap_or_default()
+}
+
+fn list<'a>(node: &'a Json, key: &str) -> &'a [Json] {
+    get(node, key).as_array().unwrap_or_default()
+}
+
+/// A Python string literal for `value`.
+fn string(value: &str) -> String {
+    super::failures::string(value)
+}
+
+/// The snake-case spelling of a class or operation name.
+fn snake(name: &str) -> String {
+    let mut output = String::new();
+    let mut previous: Option<char> = None;
+    for character in name.chars() {
+        if !character.is_ascii_alphanumeric() {
+            if !output.ends_with('_') && !output.is_empty() {
+                output.push('_');
+            }
+        } else {
+            if character.is_ascii_uppercase()
+                && previous
+                    .is_some_and(|before| before.is_ascii_lowercase() || before.is_ascii_digit())
+                && !output.ends_with('_')
+            {
+                output.push('_');
+            }
+            output.push(character.to_ascii_lowercase());
+        }
+        previous = Some(character);
+    }
+    output.trim_matches('_').to_owned()
+}
+
+/// A Python enumeration member name for a wire value.
+fn member(wire: &str) -> String {
+    let mut name: String = wire
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '_' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    if name.is_empty() || name.starts_with(|first: char| first.is_ascii_digit()) {
+        name.insert(0, '_');
+    }
+    if [
+        "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class",
+        "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global",
+        "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return",
+        "try", "while", "with", "yield",
+    ]
+    .contains(&name.as_str())
+    {
+        name.push('_');
+    }
+    name
+}
+
+/// The package files a pass reads and writes, with the schema bundle that
+/// names each type's document.
+struct Package<'a> {
+    request: &'a Json,
+    files: &'a mut BTreeMap<String, String>,
+}
+
+/// Where the generated model of a type lives.
+struct Model {
+    /// The module file.
+    module: String,
+    /// The class the module declares for the type.
+    class: String,
+    /// The class name the type's own Python name derives from.
+    base: String,
+}
+
+impl Package<'_> {
+    fn model(&self, identity: &str) -> Result<Model, String> {
+        let (path, document) = self
+            .request
+            .get("documents")
+            .and_then(Json::as_object)
+            .unwrap_or_default()
+            .iter()
+            .find(|(_, document)| text(document, "x-agent-ix-semantic-id") == identity)
+            .map(|(path, document)| (path.as_str(), document))
+            .ok_or_else(|| format!("no schema document projects {identity}"))?;
+        let title = document
+            .get("title")
+            .and_then(Json::as_str)
+            .ok_or("missing schema title")?;
+        let base = naming::class_name(title);
+        let module = naming::module_file(path);
+        let source = self
+            .files
+            .get(&module)
+            .ok_or_else(|| format!("missing model module {module} for {identity}"))?;
+        let class = naming::model_name(source, &base)
+            .ok_or_else(|| format!("missing model class {base} for {identity}"))?;
+        Ok(Model {
+            module,
+            class,
+            base,
+        })
+    }
+}
+
+/// Adds the structural checks of the document to the generated files and
+/// returns the occurrences they cover.
+#[implements("FR-156-AC-1", "FR-156-AC-8", "FR-156-AC-17", "FR-156-AC-25")]
+pub(super) fn apply(
+    ir: &Json,
+    request: &Json,
+    files: &mut BTreeMap<String, String>,
+) -> Result<Generated, String> {
+    let types = Types::new(ir);
+    let nodes = list(ir, "types");
+    let wants = nodes.iter().any(|node| {
+        !enforcement::subset_checks(&types, node).is_empty()
+            || enforcement::machine(&types, node).is_some()
+            || !enforcement::frames(&types, node).is_empty()
+            || !enforcement::effective_states(&types, node).is_empty()
+                && enforcement::machine(&types, node).is_some()
+    });
+    let mut generated = Generated::default();
+    if !wants {
+        return Ok(generated);
+    }
+    let mut package = Package { request, files };
+    let mut covered = BTreeSet::new();
+    let mut constructs = String::new();
+    let mut imports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut names = BTreeSet::new();
+    for (index, node) in nodes.iter().enumerate() {
+        let identity = text(node, "identity");
+        let subsets = enforcement::subset_checks(&types, node);
+        let machine = enforcement::machine(&types, node);
+        let frames = enforcement::frames(&types, node);
+        if subsets.is_empty() && machine.is_none() && frames.is_empty() {
+            continue;
+        }
+        let model = package.model(identity)?;
+        if !subsets.is_empty() {
+            subset_validator(&mut package, &model, &subsets)?;
+            covered.insert(identity);
+        }
+        let stem = model.module.trim_end_matches(".py").to_owned();
+        let snake_class = snake(&model.base);
+        if let Some(machine) = &machine {
+            states(&mut package, &model, &types, node)?;
+            let state = format!("{}State", model.base);
+            let imported = imports.entry(stem.clone()).or_default();
+            imported.insert(model.class.clone());
+            imported.insert(state.clone());
+            let check = format!("check_{snake_class}_transition");
+            constructs.push_str(&transitions(
+                &model.base,
+                &snake_class,
+                &state,
+                machine,
+                &mut names,
+            )?);
+            generated.transitions(ir, index, &check);
+        }
+        if !frames.is_empty() {
+            imports
+                .entry(stem.clone())
+                .or_default()
+                .insert(model.class.clone());
+        }
+        for frame in &frames {
+            let operation = text(frame.operation, "name");
+            let function = format!("check_{snake_class}_{}_frame", snake(operation));
+            if !names.insert(function.clone()) {
+                return Err(format!(
+                    "two operations generate the frame check {function}"
+                ));
+            }
+            constructs.push_str(&frame_check(&function, &model.class, operation, frame));
+            let position = list(node, "operations")
+                .iter()
+                .position(|candidate| std::ptr::eq(candidate, frame.operation));
+            if let Some(position) = position {
+                generated.frame(index, position, &function);
+            }
+        }
+    }
+    generated
+        .admitted
+        .extend(enforcement::subset_pointers(ir, &|identity| {
+            covered.contains(identity)
+        }));
+    if constructs.is_empty() {
+        return Ok(generated);
+    }
+    names.insert(REFUSAL.to_owned());
+    append_construct_checks(&mut package, &constructs, &imports, &names)?;
+    Ok(generated)
+}
+
+/// Declares the names of the structural checks beside the construct tables.
+fn append_construct_checks(
+    package: &mut Package<'_>,
+    constructs: &str,
+    imports: &BTreeMap<String, BTreeSet<String>>,
+    names: &BTreeSet<String>,
+) -> Result<(), String> {
+    let root_names: Vec<String> = package
+        .files
+        .get("__init__.py")
+        .map(|root| naming::bound_names(root))
+        .unwrap_or_default();
+    let source = package
+        .files
+        .entry(MODULE.to_owned())
+        .or_insert_with(|| FRESH_MODULE.to_owned());
+    if !source.starts_with(FRESH_MODULE) && !source.contains(RUNNER_MARKER) {
+        return Err(format!(
+            "a generated module is named {MODULE}, the module that carries the structural checks; rename the type it is generated from"
+        ));
+    }
+    let bound: BTreeSet<String> = naming::bound_names(source)
+        .into_iter()
+        .chain(root_names)
+        .collect();
+    if let Some(name) = names.iter().find(|name| bound.contains(*name)) {
+        return Err(format!(
+            "the generated structural check name {name} is already bound by the package; rename the type that binds it"
+        ));
+    }
+    let mut needed: BTreeSet<String> = imports
+        .iter()
+        .map(|(stem, names)| {
+            let listed: Vec<&str> = names.iter().map(String::as_str).collect();
+            format!("from .{stem} import {}", listed.join(", "))
+        })
+        .collect();
+    needed.insert(ENUM_IMPORT.to_owned());
+    needed.insert(CALLABLE_IMPORT.to_owned());
+    add_imports(source, &needed)?;
+    source.push_str(&refusal_class());
+    source.push_str(constructs);
+    export(package.files, names)
+}
+
+fn add_imports(source: &mut String, needed: &BTreeSet<String>) -> Result<(), String> {
+    let missing: Vec<&str> = needed
+        .iter()
+        .map(String::as_str)
+        .filter(|statement| !source.lines().any(|line| line == *statement))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let at = source
+        .find(FUTURE)
+        .map(|start| start + FUTURE.len())
+        .ok_or("missing annotations import")?;
+    source.insert_str(at, &format!("\n\n{}", missing.join("\n")));
+    Ok(())
+}
+
+fn refusal_class() -> String {
+    format!(
+        "\n\nclass {REFUSAL}(ValueError):\n    \"\"\"Raised by a generated check that refuses a value; `code` is the registered code.\"\"\"\n\n    def __init__(self, code: str, message: str) -> None:\n        super().__init__(f'{{code}}: {{message}}')\n        self.code = code\n"
+    )
+}
+
+/// The index of the line after a class body, before the blank lines that
+/// separate it from the next declaration.
+fn body_end(lines: &[String], header: usize) -> usize {
+    let mut end = header + 1;
+    for (offset, line) in lines[header + 1..].iter().enumerate() {
+        if line.is_empty() || line.starts_with(' ') {
+            if !line.is_empty() {
+                end = header + 2 + offset;
+            }
+        } else {
+            break;
+        }
+    }
+    end
+}
+
+fn class_header(lines: &[String], class: &str) -> Result<usize, String> {
+    lines
+        .iter()
+        .position(|line| {
+            line.strip_prefix("class ")
+                .and_then(|rest| rest.split(['(', ':']).next())
+                == Some(class)
+        })
+        .ok_or_else(|| format!("missing model class {class}"))
+}
+
+/// Whether a class body declares the attribute `name`.
+fn declares(lines: &[String], header: usize, end: usize, name: &str) -> bool {
+    lines[header + 1..end]
+        .iter()
+        .any(|line| line.strip_prefix(&format!("    {name}:")).is_some())
+}
+
+fn items(field: &Json, collection: bool) -> String {
+    let name = text(field, "name");
+    if collection {
+        format!("(self.{name} or ())")
+    } else {
+        format!("((self.{name},) if self.{name} is not None else ())")
+    }
+}
+
+fn is_collection(field: &Json) -> bool {
+    get(get(field, "multiplicity"), "upper")
+        .as_i64()
+        .is_none_or(|upper| upper > 1)
+}
+
+/// Inserts the model validator that refuses a value breaking a subsets
+/// declaration.
+#[implements(
+    "FR-156-AC-1",
+    "FR-156-AC-2",
+    "FR-156-AC-5",
+    "FR-156-AC-6",
+    "FR-156-AC-23"
+)]
+fn subset_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    subsets: &[enforcement::Subset<'_>],
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with(&format!("    def {VALIDATOR}(")))
+    {
+        return Err(format!(
+            "the model {} already declares {VALIDATOR}",
+            model.class
+        ));
+    }
+    let mut body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='after')".to_owned(),
+        format!("    def {VALIDATOR}(self):"),
+    ];
+    for subset in subsets {
+        for field in [subset.subsetting, subset.subsetted] {
+            if !declares(&lines, header, end, text(field, "name")) {
+                return Err(format!(
+                    "the model {} declares no field {}",
+                    model.class,
+                    text(field, "name")
+                ));
+            }
+        }
+        let message = format!(
+            "{} is not a subset of {}",
+            text(subset.subsetting, "name"),
+            text(subset.subsetted, "name")
+        );
+        body.push(format!(
+            "        for item in {}:",
+            items(subset.subsetting, is_collection(subset.subsetting))
+        ));
+        body.push(format!(
+            "            if item is not None and item not in {}:",
+            items(subset.subsetted, is_collection(subset.subsetted))
+        ));
+        body.push("                raise _SemanticCustomError(".to_owned());
+        body.push(format!("                    {},", string(SUBSET_VIOLATION)));
+        body.push(format!("                    {},", string(&message)));
+        body.push("                )".to_owned());
+    }
+    body.push("        return self".to_owned());
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
+
+/// Rewrites the state enumeration of a machine to its effective states.
+#[implements("FR-156-AC-13", "FR-156-AC-15")]
+fn states(
+    package: &mut Package<'_>,
+    model: &Model,
+    types: &Types<'_>,
+    node: &Json,
+) -> Result<(), String> {
+    let effective = enforcement::effective_states(types, node);
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let name = format!("{}State", model.base);
+    let header = class_header(&lines, &name)?;
+    let end = body_end(&lines, header);
+    let existing: Vec<(String, String)> = lines[header + 1..end]
+        .iter()
+        .filter_map(|line| {
+            let (member, wire) = line.trim().split_once(" = ")?;
+            Some((member.to_owned(), wire.trim_matches(['\'', '"']).to_owned()))
+        })
+        .collect();
+    let wanted: Vec<&str> = effective.iter().map(|state| text(state, "name")).collect();
+    if existing
+        .iter()
+        .map(|(_, wire)| wire.as_str())
+        .eq(wanted.iter().copied())
+    {
+        return Ok(());
+    }
+    let mut used = BTreeSet::new();
+    let mut body = Vec::new();
+    for wire in &wanted {
+        let known = existing
+            .iter()
+            .find(|(_, candidate)| candidate == wire)
+            .map(|(member, _)| member.clone());
+        let name = known.unwrap_or_else(|| member(wire));
+        if !used.insert(name.clone()) {
+            return Err(format!(
+                "two states of {} generate the member {name}",
+                model.base
+            ));
+        }
+        body.push(format!("    {name} = {}", string(wire)));
+    }
+    lines.splice(header + 1..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    *source = rewritten;
+    Ok(())
+}
+
+/// The trigger and guard enumerations, the transition table and the two
+/// transition functions of one machine.
+#[implements(
+    "FR-156-AC-8",
+    "FR-156-AC-9",
+    "FR-156-AC-10",
+    "FR-156-AC-11",
+    "FR-156-AC-12",
+    "FR-156-AC-14",
+    "FR-156-AC-16"
+)]
+fn transitions(
+    class: &str,
+    snake_class: &str,
+    state: &str,
+    machine: &enforcement::Machine<'_>,
+    names: &mut BTreeSet<String>,
+) -> Result<String, String> {
+    let trigger = format!("{class}Trigger");
+    let guard = format!("{class}Guard");
+    let table = format!("_{snake_class}_transitions");
+    let from_function = format!("{snake_class}_transitions_from");
+    let check = format!("check_{snake_class}_transition");
+    let guarded = !machine.guards.is_empty();
+    let mut claimed = vec![trigger.clone(), from_function.clone(), check.clone()];
+    if guarded {
+        claimed.push(guard.clone());
+    }
+    for name in claimed {
+        if !names.insert(name.clone()) {
+            return Err(format!(
+                "two types generate the structural check name {name}"
+            ));
+        }
+    }
+    let mut output = String::new();
+    let mut used = BTreeSet::new();
+    output.push_str(&format!(
+        "\n\nclass {trigger}(StrEnum):\n    \"\"\"The operations that trigger a transition of `{class}`.\"\"\"\n\n"
+    ));
+    for wire in &machine.triggers {
+        let name = member(wire);
+        if !used.insert(name.clone()) {
+            return Err(format!(
+                "two triggers of {class} generate the member {name}"
+            ));
+        }
+        output.push_str(&format!("    {name} = {}\n", string(wire)));
+    }
+    let key = |at: usize| {
+        let guard = &machine.guards[at];
+        if guard.shared_clause_id {
+            format!(
+                "{}.{}",
+                text(guard.declaring, "displayName"),
+                guard.clause_id
+            )
+        } else {
+            guard.clause_id.to_owned()
+        }
+    };
+    if guarded {
+        used.clear();
+        output.push_str(&format!(
+            "\n\nclass {guard}(StrEnum):\n    \"\"\"The guards of the transitions of `{class}`, keyed by declaring type and clause.\"\"\"\n\n"
+        ));
+        for at in 0..machine.guards.len() {
+            let wire = key(at);
+            let name = member(&wire);
+            if !used.insert(name.clone()) {
+                return Err(format!("two guards of {class} generate the member {name}"));
+            }
+            output.push_str(&format!("    {name} = {}\n", string(&wire)));
+        }
+    }
+    let target = if guarded {
+        format!("tuple[{state}, {guard} | None]")
+    } else {
+        state.to_owned()
+    };
+    output.push_str(&format!(
+        "\n\n{table}: dict[tuple[{state}, {trigger}], tuple[{target}, ...]] = {{\n"
+    ));
+    let mut pairs: Vec<(&str, &str)> = Vec::new();
+    for step in &machine.moves {
+        let pair = (text(step.from, "name"), step.trigger);
+        if !pairs.contains(&pair) {
+            pairs.push(pair);
+        }
+    }
+    for (from, wire) in pairs {
+        let targets: Vec<String> = machine
+            .moves
+            .iter()
+            .filter(|step| text(step.from, "name") == from && step.trigger == wire)
+            .map(|step| {
+                let to = format!("{state}({})", string(text(step.to, "name")));
+                match step.guard {
+                    Some(at) => format!("({to}, {guard}({}))", string(&key(at))),
+                    None if guarded => format!("({to}, None)"),
+                    None => to,
+                }
+            })
+            .collect();
+        output.push_str(&format!(
+            "    ({state}({}), {trigger}({})): ({}{}),\n",
+            string(from),
+            string(wire),
+            targets.join(", "),
+            if targets.len() == 1 { "," } else { "" },
+        ));
+    }
+    output.push_str("}\n");
+    output.push_str(&format!(
+        "\n\ndef {from_function}(\n    from_state: {state}, trigger: {trigger}\n) -> tuple[{target}, ...]:\n    \"\"\"The declared targets of a state on a trigger, in effective order.\"\"\"\n    return {table}.get((from_state, trigger), ())\n"
+    ));
+    let hook = if guarded {
+        format!(",\n    guard: Callable[[{guard}], bool]")
+    } else {
+        String::new()
+    };
+    let accepted = if guarded {
+        "        if target == to and (key is None or guard(key)):\n            return\n"
+    } else {
+        "        if target == to:\n            return\n"
+    };
+    let loop_head = if guarded {
+        format!("    for target, key in {from_function}(from_state, trigger):\n")
+    } else {
+        format!("    for target in {from_function}(from_state, trigger):\n")
+    };
+    output.push_str(&format!(
+        "\n\ndef {check}(\n    from_state: {state}, trigger: {trigger}, to: {state}{hook}\n) -> None:\n    \"\"\"Refuses a change of state that no declared transition makes.\"\"\"\n{loop_head}{accepted}    raise {REFUSAL}(\n        {},\n        f'{{from_state}} -{{trigger}}-> {{to}}',\n    )\n",
+        string(TRANSITION_NOT_DECLARED)
+    ));
+    if guarded {
+        output = output.replace("from enum import StrEnum", "from enum import StrEnum");
+    }
+    Ok(output)
+}
+
+/// The frame check of one operation over a model class.
+#[implements("FR-156-AC-17", "FR-156-AC-18")]
+fn frame_check(
+    function: &str,
+    class: &str,
+    operation: &str,
+    frame: &enforcement::Frame<'_>,
+) -> String {
+    let (before, after) = if frame.checked.is_empty() {
+        ("_before", "_after")
+    } else {
+        ("before", "after")
+    };
+    let mut output = format!(
+        "\n\ndef {function}({before}: {class}, {after}: {class}) -> None:\n    \"\"\"Refuses a change to a field the frame of `{operation}` does not grant.\"\"\"\n"
+    );
+    for field in &frame.checked {
+        let name = text(field, "name");
+        let message =
+            format!("the field {name} changed and the frame of {operation} does not grant it");
+        output.push_str(&format!(
+            "    if before.{name} != after.{name}:\n        raise {REFUSAL}(\n            {},\n            {},\n        )\n",
+            string(FRAME_VIOLATION),
+            string(&message)
+        ));
+    }
+    if frame.checked.is_empty() {
+        output.push_str("    return None\n");
+    }
+    output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_ix_semantic_ir::json::parse;
+    use ix_trace_rs::trace;
+
+    fn stub() -> BTreeMap<String, String> {
+        BTreeMap::from([(
+            "Plain.py".to_owned(),
+            "from __future__ import annotations\n\nfrom pydantic import BaseModel\n\n\nclass Plain(BaseModel):\n    name: str\n".to_owned(),
+        )])
+    }
+
+    fn ir(types: &str) -> Json {
+        parse(&format!(r#"{{"types":[{types}]}}"#)).expect("document")
+    }
+
+    const PLAIN: &str = r#"{"identity":"ix://t/Plain","kind":"record","fields":[{"identity":"ix://t/Plain/name","name":"name","typeRef":"ix://filament/native/String"}]}"#;
+
+    #[trace("TC-2006", "FR-156-AC-25")]
+    #[test]
+    fn a_document_declaring_none_leaves_the_package_unchanged() {
+        let request = parse(r#"{"documents":{}}"#).expect("request");
+        let mut files = stub();
+        let before = files.clone();
+        let generated = apply(&ir(PLAIN), &request, &mut files).expect("unchanged");
+        assert_eq!(files, before);
+        assert!(generated.admitted.is_empty() && generated.callable.is_empty());
+    }
+
+    #[trace("TC-2006", "FR-156-AC-1")]
+    #[test]
+    fn a_missing_model_class_is_a_contract_violation() {
+        let declared = r#"{"identity":"ix://t/Tagged","kind":"record","fields":[{"identity":"ix://t/Tagged/a","name":"a","typeRef":"ix://t/Text","multiplicity":{"lower":0,"ordered":false,"unique":false}},{"identity":"ix://t/Tagged/b","name":"b","typeRef":"ix://t/Text","subsets":["ix://t/Tagged/a"],"multiplicity":{"lower":0,"ordered":false,"unique":false}}]}"#;
+        let request = parse(
+            r#"{"documents":{"Tagged.json":{"title":"Tagged","x-agent-ix-semantic-id":"ix://t/Tagged"}}}"#,
+        )
+        .expect("request");
+        let mut files = stub();
+        let error = apply(&ir(declared), &request, &mut files).expect_err("no Tagged module");
+        assert!(error.contains("missing model module Tagged.py"), "{error}");
+    }
+
+    #[trace("TC-2003", "FR-156-AC-15")]
+    #[test]
+    fn names_are_snake_cased_from_classes_and_operations() {
+        assert_eq!(snake("OrderLifecycle"), "order_lifecycle");
+        assert_eq!(snake("addLine"), "add_line");
+        assert_eq!(snake("SM001"), "sm001");
+    }
+}

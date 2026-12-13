@@ -7,6 +7,7 @@ use super::model::Types;
 use super::names::{self, NameCase};
 use super::source::{self, Constraint, Enumeration, Variant};
 use super::support;
+use crate::enforcement::Generated;
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::Shape;
@@ -410,16 +411,31 @@ fn check_state_names<'a>(types: &Types<'a>, entries: &[Entry<'a>], diagnostics: 
         let Some(name) = constructs::state_type_name(types, entry) else {
             continue;
         };
-        if let Some(previous) = names.insert(name.clone(), entry.identity) {
-            diagnostics.push(*rust_error!(
-                "NAME_COLLISION",
-                entry.node,
-                entry.pointer(),
-                format!(
-                    "the generated name {name} is claimed by {previous} and {}",
-                    entry.identity
-                )
-            ));
+        let machine = crate::enforcement::machine(types, entry.node);
+        let generated = [
+            Some(name),
+            machine.as_ref().map(|_| format!("{}Trigger", entry.name)),
+        ]
+        .into_iter()
+        .flatten()
+        .chain(
+            machine
+                .as_ref()
+                .filter(|machine| !machine.guards.is_empty())
+                .map(|_| format!("{}Guard", entry.name)),
+        );
+        for name in generated {
+            if let Some(previous) = names.insert(name.clone(), entry.identity) {
+                diagnostics.push(*rust_error!(
+                    "NAME_COLLISION",
+                    entry.node,
+                    entry.pointer(),
+                    format!(
+                        "the generated name {name} is claimed by {previous} and {}",
+                        entry.identity
+                    )
+                ));
+            }
         }
     }
 }
@@ -542,18 +558,30 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         .collect();
     let mut files = Vec::new();
     let mut construct_members = false;
+    let mut generated = Generated::default();
     for entry in &emitted {
         let mut items = constructs::items(&context.types, entry);
+        let mut machine = Vec::new();
         match constructs::states(&context.types, entry) {
-            Ok(states) => items.extend(states),
+            Ok(states) => {
+                items.extend(states.items);
+                machine = states.methods;
+            }
             Err(diagnostic) => diagnostics.push(*diagnostic),
         }
         construct_members |= !items.is_empty();
+        if entry.rendering == "record" && !machine.is_empty() {
+            generated.transitions(
+                ir,
+                entry.index,
+                &format!("{}::check_transition", entry.name),
+            );
+        }
         let rendered = match entry.rendering {
             "scalar" | "alias" | "sequence" | "map" | "reference" => {
                 scalar::render(&context, entry)
             }
-            "record" => fields::render(&context, entry, &items),
+            "record" => fields::render(&context, entry, &items, &machine, &mut generated),
             "enum" | "union" | "enumeration" => enumeration(&context, entry),
             "interface" => constructs::interface(&context, entry, &items),
             "namespace" => Ok(constructs::namespace(entry, &items)),
@@ -628,7 +656,17 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         });
     }
     files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
-    diagnostics.extend(crate::json_schema::advisories(ir, "Rust"));
+    let records: BTreeSet<_> = emitted
+        .iter()
+        .filter(|entry| entry.rendering == "record")
+        .map(|entry| entry.identity)
+        .collect();
+    generated
+        .admitted
+        .extend(crate::enforcement::subset_pointers(ir, &|identity| {
+            records.contains(identity)
+        }));
+    diagnostics.extend(crate::json_schema::advisories(ir, "Rust", &generated));
     Projection { files, diagnostics }
 }
 

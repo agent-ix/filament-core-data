@@ -7,9 +7,23 @@ use std::sync::LazyLock;
 static SOURCE: LazyLock<String> =
     LazyLock::new(|| RUNTIME.replace("@BYTES_PATTERN@", BYTES_PATTERN));
 
+#[cfg(test)]
 #[implements("FR-066-AC-32", "FR-066-AC-20")]
 pub(super) fn source() -> &'static str {
     &SOURCE
+}
+
+/// The fixed source with the `agent-ix.instance.` codes the generated checks
+/// report added to the structural code register.
+pub(super) fn source_with(instance: &[(&str, &str)]) -> String {
+    let mut added = String::new();
+    for (name, code) in instance {
+        added.push_str(&format!("\t{name}: \"{code}\",\n"));
+    }
+    SOURCE.replace(
+        "\tSHAPE_MISMATCH: \"agent-ix.typescript-backend.SHAPE_MISMATCH\",\n",
+        &format!("\tSHAPE_MISMATCH: \"agent-ix.typescript-backend.SHAPE_MISMATCH\",\n{added}"),
+    )
 }
 
 const RUNTIME: &str = r###"/**

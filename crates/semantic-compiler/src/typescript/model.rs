@@ -9,6 +9,7 @@ use ix_trace_rs::implements;
 
 use super::names::{reserve, Collision};
 use crate::array;
+use crate::rust_serde::model::Types;
 
 const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wire-form";
 
@@ -23,6 +24,8 @@ pub(super) struct Model<'a> {
     constructs: HashMap<(&'a str, &'a str), Declaration>,
     semantic: Document<'a>,
     pub(super) field_names: HashMap<&'a str, &'a str>,
+    /// The document's types, with their effective fields and states.
+    pub(super) types: Types<'a>,
 }
 
 impl<'a> Model<'a> {
@@ -261,12 +264,26 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
         .flat_map(|entry| array(entry, "fields"))
         .map(|field| (text(field, "identity"), text(field, "name")))
         .collect();
-    let entries = definitions
+    let types = Types::new(ir);
+    let mut entries: Vec<Entry<'_>> = definitions
         .into_iter()
         .map(|entry| resolver.entry(entry))
         .collect::<Result<_, _>>()?;
+    for entry in &mut entries {
+        if let Form::Record {
+            states: Some(states),
+            ..
+        } = &mut entry.form
+        {
+            *states = crate::enforcement::effective_states(&types, entry.authored)
+                .into_iter()
+                .map(|state| text(state, "name"))
+                .collect();
+        }
+    }
     Ok(Model {
         entries,
+        types,
         document: ir,
         constructs: resolver.constructs,
         semantic: resolver.document,

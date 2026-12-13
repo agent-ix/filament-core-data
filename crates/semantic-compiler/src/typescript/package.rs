@@ -127,13 +127,15 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<Vec<File>, PackageError<'a
         .split_once('/')
         .ok_or(PackageError::PackageIdentity)?;
     let package_identity = vec![format!("ix://{declared}")];
+    let checks = validators::render(model).map_err(PackageError::Validator)?;
+    let instance: Vec<(&str, &str)> = super::structural::CODES
+        .into_iter()
+        .filter(|(name, _)| checks.contains(&format!("CODES.{name}")))
+        .collect();
     let bodies = [
         (MODULES[0], types::render(model)),
-        (
-            MODULES[1],
-            validators::render(model).map_err(PackageError::Validator)?,
-        ),
-        (MODULES[2], runtime::source().to_owned()),
+        (MODULES[1], checks),
+        (MODULES[2], runtime::source_with(&instance)),
         (MODULES[3], identity::render(model)),
     ];
     let barrel = barrel(model, &bodies)?;
@@ -236,6 +238,11 @@ fn barrel<'a>(model: &Model<'a>, modules: &[(&str, String)]) -> Result<String, P
             format!("{name}State"),
             format!("{name}Equals"),
         ]);
+        public.extend(
+            super::structural::exports(model, entry)
+                .into_iter()
+                .map(|(name, _)| name),
+        );
     }
     let mut output = banner();
     for (module, body) in modules {

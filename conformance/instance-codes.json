@@ -1,0 +1,32 @@
+{
+	"$comment": "Closed register of the codes a generated target reports when it refuses an instance value, in the `agent-ix.instance.` namespace. A reader diagnostic names a document defect and lives in `diagnostic-codes.json`; a code here names a value that generated code refused. `surface` is `admission` where the target refuses the value when it is built or deserialized, and `check` where a consumer calls a generated check.",
+	"codes": [
+		{
+			"code": "agent-ix.instance.SUBSET_VIOLATION",
+			"decidedBy": "instance",
+			"member": "subsets",
+			"surface": "admission",
+			"rule": "A non-null element of a subsetting field equals no element of the subsetted field of the same instance.",
+			"targets": ["rust", "typescript", "python-pydantic-v2", "python-dataclass"],
+			"exercisedBy": "test:TC-2000"
+		},
+		{
+			"code": "agent-ix.instance.TRANSITION_NOT_DECLARED",
+			"decidedBy": "instance",
+			"member": "transitions",
+			"surface": "check",
+			"rule": "A from state, trigger and to state that no effective transition of the state machine declares, or declares only behind a guard the hook answers false for.",
+			"targets": ["rust", "typescript", "python-pydantic-v2", "python-dataclass"],
+			"exercisedBy": "test:TC-2002"
+		},
+		{
+			"code": "agent-ix.instance.FRAME_VIOLATION",
+			"decidedBy": "instance",
+			"member": "frames",
+			"surface": "check",
+			"rule": "An effective field of the receiver that the operation's frame does not grant differs between the value before the operation and the value after it.",
+			"targets": ["rust", "typescript", "python-pydantic-v2", "python-dataclass"],
+			"exercisedBy": "test:TC-2004"
+		}
+	]
+}

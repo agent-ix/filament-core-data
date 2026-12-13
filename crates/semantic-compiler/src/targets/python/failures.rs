@@ -14,13 +14,13 @@ use ix_trace_rs::implements;
 
 use super::naming;
 
-const MODULE: &str = "constructs.py";
+pub(super) const MODULE: &str = "constructs.py";
 const ROOT: &str = "__init__.py";
-const RUNNER_MARKER: &str = "\"\"\"Construct metadata of the generated types";
-const FUTURE: &str = "from __future__ import annotations";
+pub(super) const RUNNER_MARKER: &str = "\"\"\"Construct metadata of the generated types";
+pub(super) const FUTURE: &str = "from __future__ import annotations";
 const TABLE: &str = "OPERATION_FAILURES";
 
-const FRESH_MODULE: &str = concat!(
+pub(super) const FRESH_MODULE: &str = concat!(
     "\"\"\"Operation failures of the generated types.\n",
     "\n",
     "Rendered from the `fails` member of each operation. Do not edit: regenerate\n",
@@ -183,7 +183,7 @@ fn declared(ir: &Json, request: &Json) -> Result<Vec<Failing>, String> {
     Ok(failing)
 }
 
-fn document_of<'a>(request: &'a Json, identity: &str) -> Option<(&'a str, &'a Json)> {
+pub(super) fn document_of<'a>(request: &'a Json, identity: &str) -> Option<(&'a str, &'a Json)> {
     request
         .get("documents")
         .and_then(Json::as_object)
@@ -339,7 +339,10 @@ fn table(failing: &[Failing], exceptions: &BTreeMap<&str, Exception>) -> String 
 
 /// Re-exports the generated names from the package root, beside the other
 /// construct tables.
-fn export(files: &mut BTreeMap<String, String>, names: &BTreeSet<String>) -> Result<(), String> {
+pub(super) fn export(
+    files: &mut BTreeMap<String, String>,
+    names: &BTreeSet<String>,
+) -> Result<(), String> {
     let Some(root) = files.get_mut(ROOT) else {
         return Ok(());
     };
@@ -396,7 +399,7 @@ fn join(names: &BTreeSet<String>) -> String {
 }
 
 /// A Python string literal for `value`.
-fn string(value: &str) -> String {
+pub(super) fn string(value: &str) -> String {
     let mut literal = String::from("'");
     for character in value.chars() {
         match character {

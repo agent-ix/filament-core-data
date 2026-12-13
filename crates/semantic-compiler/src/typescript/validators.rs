@@ -40,7 +40,7 @@ pub(super) struct Unsupported<'a> {
 #[implements("FR-066-AC-33", "FR-066-AC-34", "FR-066-AC-35", "FR-066-AC-36")]
 pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
     let mut body = String::new();
-    let mut names = Vec::new();
+    let mut names: Vec<String> = Vec::new();
     let entries = model.entries.iter().filter(|entry| {
         !matches!(entry.form, Form::Interface { .. } | Form::Namespace)
             && entry.authored.get("abstract").and_then(Json::as_bool) != Some(true)
@@ -57,10 +57,22 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<String, Unsupported<'a>> {
         if let Some(identity) = model.equality(entry) {
             equality(&mut body, model, entry, identity);
         }
-        names.push(entry.name.as_str());
+        super::structural::render(&mut body, model, entry);
+        names.push(entry.name.clone());
+        names.extend(
+            super::structural::exports(model, entry)
+                .into_iter()
+                .filter_map(|(name, is_type)| is_type.then_some(name)),
+        );
+        if super::structural::has_machine(model, entry) {
+            names.push(format!("{}State", entry.name));
+        }
     }
     if body.contains("checkNative(") {
         body.insert_str(0, native::HELPER);
+    }
+    if body.contains("sameDecimals(") {
+        body.insert_str(0, super::structural::DECIMAL_HELPER);
     }
     if body.contains("isUniqueDecimalCollection(") {
         body.insert_str(0, native::DECIMAL_UNIQUENESS);

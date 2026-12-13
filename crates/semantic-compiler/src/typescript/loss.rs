@@ -123,6 +123,7 @@ pub(super) fn generated_names(bundle: &Json, model: &Model<'_>) -> Vec<Located> 
         .map(|entry| (entry.name.as_str(), text(entry.authored, "identity")))
         .collect();
     let mut diagnostics = Vec::new();
+    let mut minted: HashMap<String, &str> = HashMap::new();
     for entry in &model.entries {
         let owner = text(entry.authored, "identity");
         let state_name = matches!(
@@ -136,8 +137,19 @@ pub(super) fn generated_names(bundle: &Json, model: &Model<'_>) -> Vec<Located> 
         let equality_name = model
             .equality(entry)
             .map(|_| format!("{}Equals", entry.name));
-        for name in [state_name, equality_name].into_iter().flatten() {
-            if let Some(clash) = defined.get(name.as_str()) {
+        let checks = super::structural::exports(model, entry)
+            .into_iter()
+            .map(|(name, _)| name);
+        for name in [state_name, equality_name]
+            .into_iter()
+            .flatten()
+            .chain(checks)
+        {
+            let clash = defined
+                .get(name.as_str())
+                .copied()
+                .or_else(|| minted.insert(name.clone(), owner));
+            if let Some(clash) = clash {
                 let detail = format!("{name} is minted by {owner} and by {clash}");
                 diagnostics.push(diagnostic(
                     bundle,
