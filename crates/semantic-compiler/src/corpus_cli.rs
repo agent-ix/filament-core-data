@@ -185,7 +185,18 @@ mod tests {
     /// Every case the corpus declares, answered through the compiler-frontend
     /// path under the corpus depth bound, equals its authored expectation. A
     /// regression in admission or classification fails here by case id.
-    #[trace("FR-140-AC-8", "FR-140-AC-9")]
+    #[trace(
+        "TC-2090",
+        "TC-2091",
+        "TC-2093",
+        "TC-2094",
+        "FR-140-AC-8",
+        "FR-140-AC-9",
+        "FR-050-AC-23",
+        "FR-050-AC-24",
+        "FR-050-AC-25",
+        "FR-022-AC-7"
+    )]
     #[test]
     fn every_case_matches_through_the_compiler_frontend() {
         let manifest = read("conformance/corpus.json");
