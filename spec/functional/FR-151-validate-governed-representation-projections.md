@@ -51,6 +51,13 @@ Consumer adoption and changes to persisted data require separate decisions.
 - The compiler SHALL validate the proposed artifacts with their format parser or compiler before returning success.
 - If a required tool is absent or differs from the pinned version, then the compiler SHALL report an unavailable outcome.
 - If validation fails, then the compiler SHALL withhold the proposed artifact set.
+- When SysML emission succeeds, the compiler SHALL stage the unchanged members in a fresh project using pinned `sysand`.
+- The compiler SHALL bind the staged `.project.json` publisher, name and version
+  to the selected package identity and version.
+- The compiler SHALL bind the `.meta.json` index and checksums to the emitted
+  package names, relative member paths and bytes.
+- The compiler SHALL validate the built archive through a local `sysand` read
+  into a fresh directory without dependency resolution or semantic import.
 
 ## Acceptance Criteria
 
@@ -64,7 +71,7 @@ Consumer adoption and changes to persisted data require separate decisions.
 | FR-151-AC-6 | Reading an emitted Arrow schema with an Arrow implementation recovers field identities, order, types, nullability and metadata. Arrow, CSV, TSV and Parquet interfaces reject direct and indirect recursive graphs. A shared acyclic reference passes the recursion check. CSV, TSV and Parquet requests without an implemented writer report unsupported and emit no data files. | Test |
 | FR-151-AC-7 | A Markdown mapping resolves the selected source identities to frontmatter, headings, prose, table columns and relationship loci in a parsed document. Missing or ambiguous required loci fail. The mapping preserves the profile's authority and round-trip limits. | Test |
 | FR-151-AC-8 | An Avro bridge encodes a mapped record under a supplied writer schema and decodes it under a compatible reader schema. An incompatible reader fails. The manifest identifies compatibility authority. No retired protocol, package binding or export is required. | Test |
-| FR-151-AC-9 | Given successful SysML textual output, pinned `sysand` packages the emitted project as `.kpar`. Reading the archive recovers the original project members and bytes, and the manifest carries the source losses. Missing, invalid or refused textual output yields no archive. | Test |
+| FR-151-AC-9 | Native `sysand` read-back of the staged `.kpar` recovers the selected project identity and version, exactly the expected indexed members and valid checksums, and byte-identical textual output. The one-way manifest retains source losses. Missing, invalid or refused output, absent or stale metadata, unexpected members, checksum disagreement or failed read-back leaves any previous archive intact and publishes no replacement. | Test |
 | FR-151-AC-10 | Missing or wrong-version tools return unavailable. A malformed artifact, failed parser or incompatible descriptor returns a blocking diagnostic. None replaces previously valid output or promotes raw evidence to validated output. | Test |
 
 ## Dependencies
