@@ -238,6 +238,7 @@ that decision requires.
 | FR-100-AC-15 | Generating the contract `2.0.0` constructs fixture renders `OrderLineKind.json` as `type: string` with `enum: ["physical", "digital"]` and no `allOf`; an alias of that alias carrying `maxLength` renders `type: string`, the same `enum` and the `maxLength`; an alias of `integer` or `decimal` renders as before. | Test |
 | FR-100-AC-16 | A `bytes` scalar renders `type: string`, `contentEncoding: base64` and the Bytes `pattern`; with `maxLength` 3 the rendered schema accepts `""`, `"AA=="`, `"AP8="` and `"AQID"`, rejects `"AQIDBA=="`, `"AP8"` and `"AP9="`, and carries no `maxLength` keyword; with `minLength` 2 it rejects `""` and `"AA=="` and accepts `"AP8="`. | Test (TC-1863) |
 | FR-100-AC-17 | A union with variants `a` over `String` and `b` with no payload renders a `oneOf` of two closed object branches; the schema accepts `{"kind":"a","value":"x"}` and `{"kind":"b"}` and rejects `{}`, `{"kind":"c"}`, `{"kind":"a"}`, `{"kind":"a","value":1}`, `{"kind":"b","value":"x"}`, `{"kind":"b","value":null}`, `{"a":"x"}` and `{"kind":"b","extra":1}`. | Test (TC-1864) |
+| FR-100-AC-18 | The schema of a field typed by an alias that carries constraints renders each keyword of the alias once, on the alias definition the field references, and not again on the field's own schema. | Test (TC-2071) |
 
 ## Dependencies
 

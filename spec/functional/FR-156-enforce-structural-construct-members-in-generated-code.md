@@ -116,6 +116,10 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-29 | The Python enforcement pass returns a backend contract violation and no files when a class it must edit is missing from the producer output. | Test (TC-2006) |
 | FR-156-AC-30 | The Python checks read each field through the attribute the producer declared for it, including a field the producer renamed because its name is a reserved word. | Test (TC-2004) |
 | FR-156-AC-31 | A subsetted field written `null` counts as empty in a subsets check. | Test (TC-2000) |
+| FR-156-AC-32 | The frame check treats an absent member and a member written `null` as different values. | Test (TC-2072) |
+| FR-156-AC-33 | The frame check treats an absent member and a member written with a value, including an empty collection, as different values. | Test (TC-2072) |
+| FR-156-AC-34 | The frame check treats a member written `null` and a member written with a value, including an empty collection, as different values. | Test (TC-2072) |
+| FR-156-AC-35 | The frame check treats two decimal values as the same when they are equal by numeric value at the declared scale. | Test (TC-2072) |
 
 
 ## Constraints
