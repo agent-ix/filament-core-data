@@ -1,0 +1,156 @@
+/**
+ * The oracle's schema-violation sites (PLAT-2291; FR-036-AC-10, AC-18..AC-27).
+ *
+ * The oracle walks the published schemas itself; the pinned validator only
+ * decides validity. The shared table `schema-sites.json` states each row's
+ * sites from the contracts-v1 rule.
+ */
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+type Loose = { [name: string]: (...args: unknown[]) => unknown };
+const load = async (path: string): Promise<Loose> =>
+	(await import(/* @vite-ignore */ path)) as unknown as Loose;
+
+const HERE = dirname(new URL(import.meta.url).pathname);
+const REPO = join(HERE, "..");
+const corpus = await load(join(REPO, "conformance", "corpus.mjs"));
+const layer = await load(
+	join(REPO, "conformance", "oracle", "schema-layer.mjs"),
+);
+const { applyPatch } = await load(
+	join(REPO, "conformance", "oracle", "json.mjs"),
+);
+
+type Json = Record<string, unknown>;
+type Row = {
+	id: string;
+	base: string;
+	ops: Json[];
+	sites: string[];
+	criteria: string[];
+};
+
+const FIXTURES = join(REPO, "fixtures", "semantic", "v1", "reader-contract");
+const readJson = (path: string): Json =>
+	JSON.parse(readFileSync(path, "utf8")) as Json;
+const table = readJson(join(FIXTURES, "schema-sites.json")) as unknown as {
+	rows: Row[];
+};
+
+const bundleOf = (row: Row): Json => {
+	const base =
+		row.base === "rational-value-type"
+			? { ir: readJson(join(FIXTURES, "rational-value-type.json")) }
+			: (corpus.loadBase(row.base) as Json);
+	return applyPatch(base, row.ops) as Json;
+};
+const pointers = (bundle: Json): string[] =>
+	(layer.schemaDiagnostics(bundle) as { pointer: string }[]).map(
+		(row) => row.pointer,
+	);
+const refuses = (bundle: Json): boolean =>
+	(
+		layer.validateAgainst(
+			"https://schemas.agent-ix.org/filament-core-data/conformance/v1/input-bundle.schema.json",
+			bundle,
+		) as unknown[]
+	).length > 0;
+
+describe("the oracle's schema-violation sites", () => {
+	/** Traces: TC-2110; FR-036-AC-18. */
+	it("TC-2110 reports each row of the shared table at its stated sites", () => {
+		expect(table.rows.length).toBeGreaterThanOrEqual(40);
+		for (const row of table.rows) {
+			expect(pointers(bundleOf(row)), row.id).toEqual(row.sites);
+		}
+	});
+
+	/** Traces: TC-2110; FR-036-AC-19. */
+	it("TC-2110 finds a site exactly when the pinned validator refuses the bundle", () => {
+		let refused = 0;
+		for (const row of table.rows) {
+			const bundle = bundleOf(row);
+			expect(refuses(bundle), row.id).toBe(true);
+			expect((layer.schemaSites(bundle) as unknown[]).length > 0, row.id).toBe(
+				true,
+			);
+			refused += 1;
+		}
+		for (const entry of corpus.listCases() as Json[]) {
+			for (const bundle of [
+				corpus.buildInput(entry),
+				...(entry.kind === "compatibility" ? [corpus.buildBefore(entry)] : []),
+			] as Json[]) {
+				expect(
+					(layer.schemaSites(bundle) as unknown[]).length > 0,
+					String(entry.id),
+				).toBe(refuses(bundle));
+			}
+		}
+		expect(refused).toBe(table.rows.length);
+	});
+
+	/** Traces: TC-2111; FR-036-AC-10. */
+	it("TC-2111 every negative schema-decided corpus case states the sites of the rule", () => {
+		let decided = 0;
+		for (const entry of corpus.listCases() as Json[]) {
+			const rows = pointers(corpus.buildInput(entry));
+			const expected = (
+				(entry.expected as Json).diagnostics as {
+					pointer: string;
+					diagnostic: { code: string };
+				}[]
+			)
+				.filter((item) => item.diagnostic.code.endsWith(".SCHEMA_VIOLATION"))
+				.map((item) => item.pointer);
+			if (rows.length > 0) {
+				decided += 1;
+				expect(rows, String(entry.id)).toEqual(expected);
+			}
+		}
+		expect(decided).toBeGreaterThanOrEqual(21);
+	});
+
+	/** Traces: TC-2111; FR-036-AC-25. */
+	it("TC-2111 reports a rational bound's defect at the defect, flattened or nested", () => {
+		const registry = new Map(
+			layer.schemaRegistry() as Map<string, Json>,
+		) as Map<string, Json>;
+		const ir =
+			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json";
+		const flattened = structuredClone(registry.get(ir)) as Json;
+		const defs = flattened.$defs as Record<string, Json>;
+		const constraints = (defs.typeDefinition.properties as Record<string, Json>)
+			.constraints;
+		const items = constraints.items as { anyOf: Json[] };
+		const members = (defs.constraint as { oneOf: Json[] }).oneOf;
+		constraints.items = { anyOf: [items.anyOf[0], ...members] };
+		registry.set(ir, flattened);
+		const row = table.rows.find(
+			(entry) => entry.id === "rational-bound-position",
+		) as Row;
+		const bundle = bundleOf(row);
+		const sites = (documents?: unknown) =>
+			(layer.schemaSites(bundle, documents) as { pointer: string }[]).map(
+				(site) => site.pointer,
+			);
+		expect(sites(registry)).toEqual(row.sites);
+		expect(sites()).toEqual(row.sites);
+	});
+
+	/** Traces: TC-2112; FR-036-AC-26; FR-036-AC-27. */
+	it("TC-2112 gives a refused bundle its sites alone and refuses a non-array mappings", () => {
+		for (const id of [
+			"rational-bound-beside-undeclared-construct",
+			"two-thousand-fifty-three-beside-a-site",
+			"mappings-not-an-array",
+			"mappings-a-string",
+		]) {
+			const row = table.rows.find((entry) => entry.id === id) as Row;
+			expect(pointers(bundleOf(row)), id).toEqual(row.sites);
+		}
+	});
+});
