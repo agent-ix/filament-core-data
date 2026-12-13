@@ -18,6 +18,15 @@ static NULL: Json = Json::Null;
 type ProjectionResult<T> = Result<T, Box<Located>>;
 
 const RESERVED: &[&str] = &[
+    // Generated modules use these prelude types and constructors unqualified.
+    "Box",
+    "Vec",
+    "Option",
+    "Some",
+    "None",
+    "Result",
+    "Ok",
+    "Err",
     "Bytes",
     "Date",
     "DateTime",
@@ -558,7 +567,8 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         };
         match rendered {
             Ok(text) => files.push(Artifact {
-                path: format!("src/types/{}.rs", entry.module),
+                // A raw identifier escapes the module declaration, not its filename.
+                path: format!("src/types/{}.rs", entry.module.trim_start_matches("r#")),
                 text,
                 identity: entry.identity.to_owned(),
             }),

@@ -192,6 +192,84 @@ fn constrained_text(text: &str) -> Result<(), &'static str> {
     Err("ix://agent-ix/conformance/Text degraded: expected the constrained Text newtype")
 }
 
+#[test]
+fn prelude_names_keep_their_meaning_in_declarations_and_references() {
+    let mut bundle: Value =
+        serde_json::from_str(include_str!("../../../conformance/bases/minimal-2-0.json")).unwrap();
+    let types = bundle["ir"]["types"].as_array_mut().unwrap();
+    let scalar = types[0].clone();
+    let field = types[1]["fields"][0].clone();
+    let prelude = [
+        "Box", "Vec", "Option", "Some", "None", "Result", "Ok", "Err",
+    ];
+    for name in prelude.into_iter().chain(["String", "bool", "type"]) {
+        let mut local = scalar.clone();
+        local["displayName"] = json!(name);
+        local["identity"] = json!(format!("ix://agent-ix/conformance/{name}"));
+        if name == "bool" {
+            local["scalar"] = json!("boolean");
+        }
+        types.push(local);
+    }
+    for name in prelude {
+        let mut reference = field.clone();
+        reference["name"] = json!(name);
+        reference["identity"] = json!(format!("ix://agent-ix/conformance/Leaf/{name}"));
+        reference["typeRef"] = json!(format!("ix://agent-ix/conformance/{name}"));
+        reference["presence"] = json!("optional");
+        types[1]["fields"].as_array_mut().unwrap().push(reference);
+    }
+    let generation = generate_value(&bundle["ir"]);
+    assert_eq!(
+        generation.state,
+        State::Success,
+        "{:?}",
+        generation.diagnostics
+    );
+    let leaf = artifact(&generation, "src/types/leaf.rs");
+    for name in prelude {
+        let path = format!("src/types/{}.rs", name.to_lowercase());
+        let source = artifact(&generation, &path);
+        assert!(source.contains(&format!("pub struct Conformance{name}(String);")));
+        assert!(source.contains(&format!(
+            "Semantic identity: ix://agent-ix/conformance/{name}."
+        )));
+        assert!(leaf.contains(&format!("Option<crate::Conformance{name}>")));
+    }
+    assert!(artifact(&generation, "src/types/string.rs")
+        .contains("pub struct String(::std::string::String);"));
+    assert!(artifact(&generation, "src/types/bool.rs").contains("pub struct Bool(bool);"));
+    assert!(artifact(&generation, "src/types.rs").contains("pub mod r#type;"));
+    assert!(artifact(&generation, "src/types/type.rs").contains("pub struct Type(String);"));
+}
+
+#[test]
+fn a_taken_prelude_resolution_refuses_both_claimants() {
+    let mut bundle: Value =
+        serde_json::from_str(include_str!("../../../conformance/bases/minimal-2-0.json")).unwrap();
+    let types = bundle["ir"]["types"].as_array_mut().unwrap();
+    for name in ["Vec", "ConformanceVec"] {
+        let mut local = types[0].clone();
+        local["displayName"] = json!(name);
+        local["identity"] = json!(format!("ix://agent-ix/conformance/{name}"));
+        types.push(local);
+    }
+    let generation = generate_value(&bundle["ir"]);
+    assert!(generation.files.is_empty());
+    assert!(
+        generation.diagnostics.iter().any(|issue| {
+            issue.blocking
+                && issue.code == "agent-ix.rust-backend.NAME_COLLISION"
+                && issue.message.contains("ix://agent-ix/conformance/Vec")
+                && issue
+                    .message
+                    .contains("ix://agent-ix/conformance/ConformanceVec")
+        }),
+        "{:?}",
+        generation.diagnostics
+    );
+}
+
 #[trace("TC-1357", "FR-055-AC-15")]
 #[test]
 fn published_support_scalars_reexport_native_types_and_keep_typed_fields() {
