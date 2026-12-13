@@ -225,11 +225,15 @@ impl<'a> View<'a> {
         let mut diagnostics = Vec::new();
         // The author's type order controls the source indices in the diagnostic.
         for (index, definition) in self.authored_types.iter().enumerate() {
-            if !matches!(self.render_kind(definition), "record" | "interface") {
+            let interface = self.render_kind(definition) == "interface";
+            if !interface
+                && (self.render_kind(definition) != "record"
+                    || list(definition, "supertypes").is_empty())
+            {
                 continue;
             }
             let mut seen = BTreeSet::new();
-            if self.render_kind(definition) == "interface" {
+            if interface {
                 seen.extend(
                     list(definition, "operations")
                         .iter()
@@ -240,7 +244,8 @@ impl<'a> View<'a> {
                 let name = text(field, "name");
                 if !seen.insert(name) {
                     let pointer = format!("/ir/types/{index}/fields");
-                    let message = format!("{pointer}: two effective members are named {name}; one would be dropped, since neither redefines the other");
+                    let what = if interface { "members" } else { "fields" };
+                    let message = format!("{pointer}: two effective {what} are named {name}; one would be dropped, since neither redefines the other");
                     diagnostics.push(loss(pointer, message));
                 }
             }

@@ -325,6 +325,19 @@ pub(super) fn items<'a>(types: &Types<'a>, entry: &Entry<'a>) -> Vec<String> {
             Literal::Slice(contracts),
         );
     }
+    if entry.rendering == "record" && crate::targets::structural_members(node).next().is_some() {
+        output.push(format!("impl {} {{", entry.name));
+        for (key, constant, _) in crate::targets::structural_members(node)
+            .chain(node.get("owner").map(|owner| ("owner", "OWNER", owner)))
+        {
+            output.push(format!("    /// The declared `{key}` of {name}."));
+            output.push(format!(
+                "    pub const {constant}: &'static str = {constant};"
+            ));
+        }
+        output.push("}".into());
+        output.push(String::new());
+    }
     output
 }
 

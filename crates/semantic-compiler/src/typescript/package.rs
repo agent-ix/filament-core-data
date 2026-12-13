@@ -56,7 +56,6 @@ const FIXED: &[&str] = &[
     "TYPE_SUPERTYPES",
     "TYPE_ABSTRACT",
     "TYPE_OWNER",
-    "TYPE_STRUCTURE",
     "TYPE_MEMBERS",
     "TYPE_OCCURRENCE_FIELD",
     "TYPE_EQUALITY",

@@ -10,10 +10,7 @@ use agent_ix_semantic_compiler::{
     targets::{generate_with_producer, Producer, Target},
     IrLimits, DEFAULT_MAX_DIAGNOSTICS,
 };
-use agent_ix_semantic_ir::{
-    diag::Located,
-    json::{to_document_string, Json},
-};
+use agent_ix_semantic_ir::{diag::Located, json::Json};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
@@ -23,6 +20,7 @@ use crate::{read_json_flag as flag_document, read_wire_flag, value};
 mod generate_output;
 
 mod formatter;
+mod python;
 
 pub(crate) struct GenerateArgs {
     ir: PathBuf,
@@ -169,6 +167,7 @@ fn qualified_python(request: &Json) -> Result<BTreeMap<String, String>, String> 
         files: BTreeMap<String, String>,
     }
 
+    let input = python::protocol_input(request)?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut child = Command::new("poetry")
         .args(["run", "python", "-m", "python_backend.runner.seam"])
@@ -185,11 +184,10 @@ fn qualified_python(request: &Json) -> Result<BTreeMap<String, String>, String> 
         let _ = child.wait();
         return Err("producer pipes are unavailable".to_owned());
     };
-    let request = to_document_string(request);
     let output = thread::scope(|scope| -> Result<Vec<u8>, String> {
         let stdout = scope.spawn(move || read_bounded(stdout, STDOUT_LIMIT));
         let stderr = scope.spawn(move || read_bounded(stderr, STDERR_LIMIT));
-        let written = stdin.write_all(request.as_bytes());
+        let written = stdin.write_all(input.as_bytes());
         drop(stdin);
         let status = child.wait().map_err(|error| error.to_string())?;
         let stdout = stdout
@@ -209,9 +207,9 @@ fn qualified_python(request: &Json) -> Result<BTreeMap<String, String>, String> 
         written.map_err(|error| error.to_string())?;
         Ok(stdout)
     })?;
-    serde_json::from_slice::<Reply>(&output)
-        .map(|reply| reply.files)
-        .map_err(|error| error.to_string())
+    let mut reply = serde_json::from_slice::<Reply>(&output).map_err(|error| error.to_string())?;
+    python::bind_structure(request, &mut reply.files)?;
+    Ok(reply.files)
 }
 
 fn read_bounded(reader: impl Read, limit: usize) -> Result<Vec<u8>, String> {
