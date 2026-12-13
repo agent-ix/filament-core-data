@@ -28,6 +28,71 @@ fn compile(bundle: &str, out: &Path) {
 
 #[trace("TC-1970", "FR-142-AC-20")]
 #[test]
+fn protocol_names_are_checked_independently_of_feature_order() {
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    let mut ir: Value = serde_json::from_str(include_str!(
+        "../../extraction-frontend/fixtures/architecture/expected/semantic-ir.json"
+    ))
+    .unwrap();
+    let generate = |target: &str, case: &str, document: &Value| {
+        fs::write(&input, serde_json::to_vec(document).unwrap()).unwrap();
+        let out = scratch.path().join(case).join(target);
+        let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .args(["generate", "--target", target, "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(&out)
+            .output()
+            .unwrap();
+        (out, result)
+    };
+    let profiles = ["python-pydantic-v2", "python-dataclass"];
+    ir["types"][2]["displayName"] = json!("FlowModel");
+    for profile in profiles {
+        let (out, result) = generate(profile, "siblings", &ir);
+        assert!(result.status.success(), "{result:?}");
+        let source = fs::read_to_string(out.join("constructs.py")).unwrap();
+        let (base, child) = source.split_once("class FlowModel(").unwrap();
+        assert!(base.contains("class Flow("));
+        assert!(base.contains("Flow/rate"));
+        assert!(child.contains("Flow2/reset"));
+    }
+    ir["types"][2]["displayName"] = json!("Flow2");
+    ir["constructs"][4]["construct"]["members"]["featureOrder"] = json!("optional");
+    for index in [1, 2] {
+        ir["types"][index]
+            .as_object_mut()
+            .unwrap()
+            .remove("featureOrder");
+    }
+    for profile in profiles {
+        let (out, result) = generate(profile, "unordered", &ir);
+        assert!(result.status.success(), "{result:?}");
+        let source = fs::read_to_string(out.join("constructs.py")).unwrap();
+        assert!(!source.contains("Persists ;"));
+        assert!(!source.contains("_SemanticClassVar"));
+    }
+    ir["types"][1]["fields"][0]["name"] = json!("Reset");
+    for target in ["rust", "python-pydantic-v2", "python-dataclass"] {
+        let (out, result) = generate(target, "collision", &ir);
+        let diagnostic = String::from_utf8(result.stderr).unwrap();
+        assert!(
+            !result.status.success(),
+            "{target} accepted a normalized duplicate"
+        );
+        let expected = if target == "rust" {
+            "NAME_COLLISION"
+        } else {
+            "duplicate model member Flow2.reset"
+        };
+        assert!(diagnostic.contains(expected), "{target}: {diagnostic}");
+        assert!(!out.exists());
+    }
+}
+
+#[trace("TC-1970", "FR-142-AC-20")]
+#[test]
 fn architecture_members_survive_all_targets() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let scratch = tempfile::tempdir().unwrap();
@@ -60,6 +125,18 @@ fn architecture_members_survive_all_targets() {
     for ty in ir["types"].as_array().unwrap() {
         let name = ty["displayName"].as_str().unwrap();
         let doc = schema(name);
+        if name == "pump_out" {
+            assert_eq!(doc["x-agent-ix-owner"], ty["owner"]);
+            let port = types
+                .split_once("export const pump_out = {")
+                .unwrap()
+                .1
+                .split_once("} as const;")
+                .unwrap()
+                .0;
+            assert!(port.contains("owner: \"ix://agent-ix/architecture/sys_pump\""));
+            assert!(port.contains("lower: 1,") && port.contains("upper: 1,"));
+        }
         for key in [
             "featureOrder",
             "direction",
@@ -106,7 +183,35 @@ fn architecture_members_survive_all_targets() {
                 ]
                 .map(|ty| format!("{profile}.{ty}")),
             ));
-        assert_eq!(docs.matches("rate(self)").count(), 2);
+        let class = |name: &str| {
+            docs.split_once(&format!("Help on class {name} in "))
+                .unwrap()
+                .1
+                .split("Help on class ")
+                .next()
+                .unwrap()
+        };
+        for name in ["Flow", "Flow2"] {
+            assert!(
+                class(name).contains("rate(self) -> 'Count'"),
+                "{profile}.{name}"
+            );
+        }
+        let port = class("PumpOut");
+        assert!(port.contains("owner = 'ix://agent-ix/architecture/sys_pump'"));
+        assert!(port
+            .contains(r#"multiplicity = '{"lower":1,"ordered":false,"unique":false,"upper":1}'"#));
+        // pydoc elides long data values. Decode each literal to check the full ends.
+        let pipe = fs::read_to_string(out.join(profile).join("pipe.py")).unwrap();
+        for key in ["sourceEnd", "targetEnd"] {
+            let line = pipe
+                .lines()
+                .find(|s| s.trim_start().starts_with(&format!("{key}:")))
+                .unwrap();
+            let literal: String = serde_json::from_str(line.split_once(" = ").unwrap().1).unwrap();
+            let end: Value = serde_json::from_str(&literal).unwrap();
+            assert_eq!(end, schema("pipe")["x-agent-ix-structure"][key]);
+        }
         for member in [
             "reset(self)",
             "direction = 'out'",

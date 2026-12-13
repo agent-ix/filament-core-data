@@ -54,12 +54,20 @@ pub(super) fn bind_structure(
         .and_then(Json::as_object)
         .unwrap_or_default()
     {
-        let Some(members) = document
+        // The producer emits a Protocol even without optional featureOrder.
+        // Its normalized accessor names must still be checked for collisions.
+        let protocol = document
+            .get("not")
+            .and_then(Json::as_object)
+            .is_some_and(<[_]>::is_empty)
+            && document.get("x-agent-ix-operations").is_some();
+        let members = document
             .get("x-agent-ix-structure")
             .and_then(Json::as_object)
-        else {
+            .unwrap_or_default();
+        if !protocol && members.is_empty() {
             continue;
-        };
+        }
         // Match the qualified renderer's title and document naming rules.
         let words = |c: char| !c.is_ascii_alphanumeric();
         let title = document
@@ -71,7 +79,7 @@ pub(super) fn bind_structure(
             .filter(|s| !s.is_empty())
             .map(|word| format!("{}{}", word[..1].to_ascii_uppercase(), &word[1..]))
             .collect();
-        let module = if document.get("not").is_some() {
+        let module = if protocol {
             "constructs.py".to_owned()
         } else {
             let stem = path
@@ -86,20 +94,32 @@ pub(super) fn bind_structure(
             .get_mut(&module)
             .ok_or_else(|| format!("missing model module {module}"))?;
         let import = "from typing import ClassVar as _SemanticClassVar";
-        if !source.lines().any(|line| line == import) {
+        let owner = document
+            .get("x-agent-ix-owner")
+            .map(|value| ("owner", value));
+        let has_constants = !members.is_empty() || owner.is_some();
+        if has_constants && !source.lines().any(|line| line == import) {
             let future = "from __future__ import annotations";
             let start = source.find(future).ok_or("missing annotations import")? + future.len();
             source.insert_str(start, &format!("\n\n{import}"));
         }
-        let mut classes = source.match_indices("\nclass ").filter_map(|(at, _)| {
+        let classes = source.match_indices("\nclass ").filter_map(|(at, _)| {
             let header = source[at + 1..].lines().next()?;
             let name = header.strip_prefix("class ")?.split(['(', ':']).next()?;
-            (name == class || name == format!("{class}Model")).then_some(at + 1 + header.len())
+            Some((name, at + 1 + header.len()))
         });
-        let mut at = classes
+        // Only a concrete module can rename its class to avoid an import.
+        // Protocols share constructs.py, where FooModel can be a sibling.
+        let expected = if protocol || classes.clone().any(|(name, _)| name == class) {
+            class.clone()
+        } else {
+            format!("{class}Model")
+        };
+        let mut matches = classes.filter_map(|(name, at)| (name == expected).then_some(at));
+        let mut at = matches
             .next()
             .ok_or_else(|| format!("missing model class {class}"))?;
-        if classes.next().is_some() {
+        if matches.next().is_some() {
             return Err(format!("ambiguous model class {class}"));
         }
         if source[at..].starts_with("\n    \"\"\"") {
@@ -113,7 +133,7 @@ pub(super) fn bind_structure(
             source.replace_range(at..end, &docs);
             at += docs.len();
         }
-        if source[at..].starts_with("\n    pass\n") {
+        if has_constants && source[at..].starts_with("\n    pass\n") {
             source.replace_range(at..at + "\n    pass".len(), "");
         }
         let mut names = std::collections::BTreeSet::new();
@@ -135,9 +155,6 @@ pub(super) fn bind_structure(
                 }
             }
         }
-        let owner = document
-            .get("x-agent-ix-owner")
-            .map(|value| ("owner", value));
         let mut declarations = String::new();
         for (key, value) in members.iter().map(|(k, v)| (k.as_str(), v)).chain(owner) {
             if !names.insert(key)
