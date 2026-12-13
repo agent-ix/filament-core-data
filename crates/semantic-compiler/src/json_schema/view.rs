@@ -285,8 +285,6 @@ impl<'a> View<'a> {
             }
             "interface" | "namespace" => Object::new([("not", object([]))]),
             "union" => {
-                // The pre-cutover renderer emits tag/payload. FR-100-AC-17
-                // names kind/value instead, a distinct wire contract change.
                 let mut variants: Vec<_> = list(node, "variants").iter().collect();
                 variants.sort_by(|left, right| compare_name(left, right));
                 Object::new([(
@@ -381,13 +379,14 @@ impl<'a> View<'a> {
         schema
     }
 
+    #[implements("FR-100-AC-17")]
     fn union_variant(&self, variant: &'a Json) -> Json {
         let mut properties =
-            Object::new([("tag", object([("const", get(variant, "name").clone())]))]);
-        let mut required = vec![string("tag")];
+            Object::new([("kind", object([("const", get(variant, "name").clone())]))]);
+        let mut required = vec![string("kind")];
         if let Some(payload) = get(variant, "payloadType").as_str() {
-            properties.set("payload", self.reference(payload).into_json());
-            required.push(string("payload"));
+            properties.set("value", self.reference(payload).into_json());
+            required.push(string("value"));
         }
         let mut schema = Object::new([
             ("type", string("object")),

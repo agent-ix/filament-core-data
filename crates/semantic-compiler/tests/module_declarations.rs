@@ -1,0 +1,149 @@
+//! Offline module declaration binding and native consumer qualification.
+use agent_ix_semantic_compiler::frontend::module::Module;
+use ix_trace_rs::trace;
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+#[cfg(feature = "module-qualification")]
+#[path = "module_records/qualification.rs"]
+mod qualification;
+
+fn lower(entries: Value, docs: &BTreeMap<String, Value>) -> Result<Value, String> {
+    let manifest =
+        json!({"semantic":{"package":"example/widget"},"version":"1.0.0","object_types":entries})
+            .to_string();
+    Module {
+        manifest: &manifest,
+        documents: docs,
+        imports: &[],
+    }
+    .lower()
+    .map(|d| d.ir)
+}
+
+#[trace("TC-1960", "FR-155-AC-3")]
+#[test]
+fn inline_and_relative_bindings_match() {
+    let schema =
+        json!({"type":"object","properties":{"label":{"type":"string"}},"required":["label"]});
+    let docs = BTreeMap::from([("schemas/item.json".to_string(), schema.clone())]);
+    let shape = |source: Value| {
+        let ir = lower(json!([{"name":"item","data_schema":source}]), &docs).unwrap();
+        let mut field = ir["types"][0]["fields"][0].clone();
+        field.as_object_mut().unwrap().remove("origin");
+        field
+    };
+    let field = shape(schema);
+    assert_eq!(field["presence"], "required");
+    assert_eq!(field["typeRef"], "ix://filament/native/String");
+    assert_eq!(field, shape(json!({"schema":"schemas/item.json"})));
+}
+
+#[trace("TC-1961", "FR-155-AC-3")]
+#[test]
+fn ambiguous_or_missing_binding_is_a_located_error() {
+    let valid = json!({"name":"item","data_schema":{"type":"object","properties":{"label":{"type":"string"}}}});
+    for (entries, message) in [
+        (
+            json!([{"name":"item","data_schema":{"schema":"../secret.json"}}]),
+            "invalid module-relative",
+        ),
+        (
+            json!([{"name":"item","data_schema":{"schema":"missing.json"}}]),
+            "missing schema",
+        ),
+        (
+            json!([{"name":"item","data_schema":{"type":"object","properties":{"label":{"$ref":"https://invalid.example/foo.json"}}}}]),
+            "unresolved schema",
+        ),
+        (json!([{"name":"item"}]), "missing data schema"),
+        (json!([valid, valid]), "duplicate native name"),
+        (
+            json!([{"name":"item","data_schema":{"type":"object","properties":{"label":{"type":"string"}},"allOf":[{"$ref":"https://invalid.example/extra.json"}]}}]),
+            "unresolved schema",
+        ),
+        (
+            json!([{"name":"item","data_schema":{"type":"object","properties":{"label":{"oneOf":[{"type":"string"},{"type":"integer"}]}}}}]),
+            "expected closed adjacent union",
+        ),
+        (
+            json!([{"name":"item","data_schema":{}}]),
+            "expected a record",
+        ),
+    ] {
+        let error = lower(entries, &BTreeMap::new()).unwrap_err();
+        assert!(
+            error.contains("manifest.yaml/object_types/")
+                && error.contains("item")
+                && error.contains(message),
+            "{error}"
+        );
+    }
+    let schema = json!({"$id":"https://invalid.example/dup.json"});
+    let docs = BTreeMap::from([("a.json".into(), schema.clone()), ("b.json".into(), schema)]);
+    let error = lower(json!([valid]), &docs).unwrap_err();
+    assert!(
+        error.contains("duplicate schema identifier https://invalid.example/dup.json")
+            && error.contains("a.json/$id")
+            && error.contains("b.json/$id"),
+        "{error}"
+    );
+}
+
+#[trace("TC-1960", "TC-1961", "FR-155-AC-3")]
+#[test]
+fn inline_and_provider_fields_preserve_bounds_and_reject_competing_shapes() {
+    let url = "https://invalid.example/Value.json";
+    let field = |shape: Value, via_ref: bool| {
+        let mut provider = shape.clone();
+        provider["$id"] = json!(url);
+        let docs = BTreeMap::from([("schemas/Value.json".into(), provider)]);
+        let property = if via_ref { json!({"$ref":url}) } else { shape };
+        lower(
+            json!([{"name":"item","data_schema":{"type":"object","properties":{"amount":property}}}]),
+            &docs,
+        )
+    };
+    for via_ref in [false, true] {
+        let ir = field(
+            json!({"type":"number","minimum":1.5,"maximum":8.75}),
+            via_ref,
+        )
+        .unwrap();
+        let types = ir["types"].as_array().unwrap();
+        let reference = &types
+            .iter()
+            .find(|t| t["displayName"] == "ObjectItem")
+            .unwrap()["fields"][0]["typeRef"];
+        let scalar = types.iter().find(|t| t["identity"] == *reference).unwrap();
+        assert_eq!(scalar["scalar"], "float64");
+        let constraints = &scalar["constraints"];
+        assert_eq!(constraints[0]["keyword"], "min");
+        assert_eq!(constraints[0]["operands"]["value"], 1.5);
+        assert_eq!(constraints[1]["keyword"], "max");
+        assert_eq!(constraints[1]["operands"]["value"], 8.75);
+        for kind in ["string", "number", "boolean", "object", "array"] {
+            let error = field(
+                json!({"type":kind,"oneOf":[{"type":"boolean"},{"type":"string"}]}),
+                via_ref,
+            )
+            .unwrap_err();
+            assert!(
+                error.contains("ambiguous schema")
+                    && error.contains("oneOf")
+                    && error.contains("amount"),
+                "{error}"
+            );
+        }
+    }
+    let error = field(json!({"$ref":url,"type":"number"}), false).unwrap_err();
+    assert!(
+        error.contains("ambiguous schema") && error.contains("$ref"),
+        "{error}"
+    );
+    let error=lower(json!([{"name":"item","data_schema":{"type":"object","properties":{"amount":{"type":"number"}},"oneOf":[{},{}]}}]),&BTreeMap::new()).unwrap_err();
+    assert!(
+        error.contains("ambiguous schema") && error.contains("oneOf") && error.contains("item"),
+        "{error}"
+    );
+}

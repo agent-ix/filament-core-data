@@ -1,0 +1,118 @@
+use pyo3::prelude::*;
+use pyo3::types::PyDict;
+use serde_json::Value;
+
+// The caller supplies an isolated directory containing four generated packages.
+// Every Rust type here is imported from the generated crate's public surface.
+fn check<T: serde::de::DeserializeOwned + serde::Serialize>(
+    module: &str,
+    name: &str,
+    record: &Value,
+    invalid: Option<&Value>,
+) {
+    let decoded: T = serde_json::from_value(record.clone())
+        .unwrap_or_else(|e| panic!("{module} rust {name}: {e}"));
+    assert_eq!(
+        serde_json::to_value(decoded).unwrap(),
+        *record,
+        "{module} rust {name}"
+    );
+    if let Some(bad) = invalid {
+        assert!(
+            serde_json::from_value::<T>(bad.clone()).is_err(),
+            "{module} rust {name} accepted invalid record"
+        );
+    }
+
+    for profile in ["pydantic", "dataclass"] {
+        Python::attach(|py| -> PyResult<()> {
+            let model = py
+                .import(format!("{module}.{profile}.{name}"))?
+                .getattr(name)?;
+            let codec = py.import("module_dataclass")?;
+            let decode = |input: &Value| {
+                if profile == "dataclass" {
+                    codec.call_method1("decode", (&model, input.to_string()))
+                } else {
+                    model.call_method1("model_validate_json", (input.to_string(),))
+                }
+            };
+            let decoded = decode(record)?;
+            let encoded = if profile == "dataclass" {
+                let bytes: Vec<u8> = codec.call_method1("encode", (&decoded,))?.extract()?;
+                if name == "ObjectValueObject" {
+                    let field = decoded.getattr("fields")?.get_item(0)?;
+                    let default = field.getattr("default")?;
+                    assert!(default.getattr("value")?.is_none());
+                    assert!(field
+                        .getattr("doc")?
+                        .is(&py.import("pydantic_core")?.getattr("MISSING")?));
+                    default.setattr("value", "edited")?;
+                    field.setattr("doc", "added")?;
+                    let changed: Vec<u8> = codec.call_method1("encode", (&decoded,))?.extract()?;
+                    let revised: Value = serde_json::from_slice(&changed).unwrap();
+                    assert_eq!(revised["fields"][0]["default"]["value"], "edited");
+                    assert_eq!(revised["fields"][0]["doc"], "added");
+                    let mut absent = record.clone();
+                    absent["fields"][0]["default"]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("value");
+                    let omitted = decode(&absent)?;
+                    let wire: Vec<u8> = codec.call_method1("encode", (omitted,))?.extract()?;
+                    assert_eq!(serde_json::from_slice::<Value>(&wire).unwrap(), absent);
+                }
+                serde_json::from_slice::<Value>(&bytes).unwrap()
+            } else {
+                let options = PyDict::new(py);
+                options.set_item("by_alias", true)?;
+                options.set_item("exclude_unset", true)?;
+                let text: String = decoded
+                    .call_method("model_dump_json", (), Some(&options))?
+                    .extract()?;
+                serde_json::from_str(&text).unwrap()
+            };
+            assert_eq!(encoded, *record, "{module} {profile} {name}");
+            if let Some(bad) = invalid {
+                let error = decode(bad).unwrap_err();
+                assert!(
+                    error
+                        .matches(py, py.import("pydantic")?.getattr("ValidationError")?)
+                        .unwrap(),
+                    "{module} {profile} {name}: {error}"
+                );
+            }
+            Ok(())
+        })
+        .unwrap_or_else(|e| panic!("{module} {profile} {name}: {e}"));
+    }
+}
+
+fn main() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    Python::attach(|py| {
+        py.import("sys")
+            .unwrap()
+            .getattr("path")
+            .unwrap()
+            .call_method1("insert", (0, root))
+            .unwrap();
+    });
+    let cases: Value = serde_json::from_str(include_str!("../cases.json")).unwrap();
+    for case in cases.as_array().unwrap() {
+        let module = case["module"].as_str().unwrap();
+        let name = case["name"].as_str().unwrap();
+        let record = &case["record"];
+        let invalid = case.get("invalid");
+        let negatives = [invalid, case.get("symbol")];
+        for invalid in negatives
+            .into_iter()
+            .take(if case.get("symbol").is_some() { 2 } else { 1 })
+        {
+            match (module, name) {
+                // GENERATED_DISPATCH
+                _ => panic!("missing Rust type for {module} {name}"),
+            }
+        }
+    }
+}

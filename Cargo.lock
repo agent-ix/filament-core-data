@@ -48,6 +48,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "unicode-ident",
+ "yaml_serde",
 ]
 
 [[package]]

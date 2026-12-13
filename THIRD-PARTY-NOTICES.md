@@ -30,11 +30,19 @@ upstream project under the same SPDX expression; the attribution gate reads the
 lockfiles and fails on any of them that is not covered by an entry here, so the
 list is checked rather than asserted.
 
-## Development dependency of the consumer crates
+## Consumer crates and the optional module dataclass extension
 
 | Crate | SPDX | Upstream | Licence text |
 |---|---|---|---|
 | `serde_json` | `MIT OR Apache-2.0` | https://github.com/serde-rs/json | `LICENSE-MIT` and `LICENSE-APACHE` in the published crate archive |
+| `pyo3` | `MIT OR Apache-2.0` | https://github.com/PyO3/pyo3 | `LICENSE-MIT` and `LICENSE-APACHE` in the published crate archive |
+| `portable-atomic` | `Apache-2.0 OR MIT` | https://github.com/taiki-e/portable-atomic | licence files in the published crate archive |
+| `target-lexicon` | `Apache-2.0 WITH LLVM-exception` | https://github.com/bytecodealliance/target-lexicon | `LICENSE` in the published crate archive |
+
+PyO3 includes its build configuration, FFI and macro crates under the same
+license. Its dependencies are confined to the separately locked native
+dataclass extension and module qualification consumer. The compiler uses
+the same `yaml_serde` release as the extraction frontend listed below.
 
 `serde_json` is the JSON front door the FR-061 runtime consumer feeds the
 generated crate through. It is a `[dev-dependencies]` entry of the consumer

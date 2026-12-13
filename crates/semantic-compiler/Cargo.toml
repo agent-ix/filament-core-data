@@ -12,6 +12,9 @@ publish = false
 name = "semantic-compiler"
 path = "src/main.rs"
 
+[features]
+module-qualification = []
+
 [dependencies]
 agent-ix-extraction-frontend = { path = "../extraction-frontend" }
 agent-ix-semantic-ir = { path = "../semantic-ir" }
@@ -21,6 +24,7 @@ jsonschema = { version = "=0.56.0", default-features = false }
 serde = { workspace = true }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 unicode-ident = "=1.0.24"
+yaml_serde = "=0.10.7"
 
 apache-avro = { version = "=0.20.0", default-features = false }
 quire-rs = { git = "https://github.com/agent-ix/quire-rs", rev = "222970fb32c7aaed30296240b0d907293953272e", default-features = false, features = ["resolve-file"] }
