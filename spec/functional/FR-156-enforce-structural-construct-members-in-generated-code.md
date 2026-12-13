@@ -121,7 +121,7 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-34 | The frame check treats a member written `null` and a member written with a value, including an empty collection, as different values. | Test (TC-2072) |
 | FR-156-AC-35 | The frame check treats two decimal values as the same when they are equal by numeric value at the declared scale. | Test (TC-2072) |
 | FR-156-AC-36 | A frame check over an instance and its copy made by `model_copy` or `dataclasses.replace`, with no member changed, passes, whether a member of the original was absent or written `null`. | Test (TC-2072) |
-| FR-156-AC-37 | In the Rust, TypeScript, pydantic and dataclass targets, a member of a string, integer, decimal, boolean or enumeration subject, single or collection, that declares a default and is absent in an instance read from a document reads as that default and compares in the frame check as that default. | Test (TC-2101) |
+| FR-156-AC-37 | In the Rust, TypeScript, pydantic and dataclass targets, a member of a string, integer, decimal or enumeration subject (and, in the TypeScript, pydantic and dataclass targets, a boolean subject), single or collection, that declares a default and is absent in an instance read from a document reads as that default and compares in the frame check as that default. | Test (TC-2101) |
 | FR-156-AC-38 | In the Python dataclass profile, the frame check decides an absent member and a member written `null` as different only for two instances read from a mapping; an instance built by the constructor, or copied from one, reads them as the same. | Test (TC-2072) |
 
 
@@ -141,5 +141,5 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
 
-Open question: a default on a timestamp, date, duration, UUID or bytes member, or on a member constrained with `format`, is not carried into the JSON Schema or the Python targets, which would read the text as a string, and the Rust target refuses it (PLAT-2312).
+Open question: a default on a timestamp, date, duration, UUID or bytes member, or on a member constrained with `format`, is not carried into the JSON Schema or the Python targets, which would read the text as a string, so both Python profiles read an absent member as `None`; the Rust target refuses such a default on a native type and reads it on a named scalar, as TypeScript does (PLAT-2312).
 
