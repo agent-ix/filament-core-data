@@ -1,45 +1,45 @@
 {
-	"$comment": "The promotion thresholds this corpus proposes to each backend's owning issue. Every row is `proposed` until that issue accepts it: issue #20 measures and proposes, it does not impose a gate on another ticket.",
+	"$comment": "The promotion thresholds this corpus proposes to the cross-language compatibility gate, which accepts or amends them; the backend issues closed without accepting them. Every row stays `proposed` until the gate accepts it.",
 	"thresholds": [
 		{
 			"adapter": "compiler-frontend",
-			"owningIssue": "agent-ix/filament-core-data#19",
+			"owningIssue": "PLAT-293",
 			"status": "proposed",
 			"constructRegisterCoverage": 1.0,
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "The frontend is the thing the corpus exists to judge; it meets every register row before it is called production-ready."
+			"rationale": "The frontend is the thing the corpus exists to judge; it meets every register row before it is called production-ready. `mutationDetectionScore` stays proposed while the fuzz and mutation work is deferred."
 		},
 		{
 			"adapter": "rust-backend",
-			"owningIssue": "agent-ix/filament-core-data#21",
+			"owningIssue": "PLAT-293",
 			"status": "proposed",
 			"constructRegisterCoverage": 1.0,
 			"corpusPassRate": 1.0,
-			"permittedDivergences": 1,
+			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "One divergence is permitted for the RE2 locus-pattern gap recorded as GAP-002, which is a contract defect rather than a backend defect."
+			"rationale": "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none."
 		},
 		{
 			"adapter": "typescript-backend",
-			"owningIssue": "agent-ix/filament-core-data#22",
+			"owningIssue": "PLAT-293",
 			"status": "proposed",
 			"constructRegisterCoverage": 1.0,
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "The TypeScript backend shares the oracle's JSON Schema dialect and pointer scheme, so no divergence is expected."
+			"rationale": "It locates by RFC 6901 pointers as the oracle does, so no divergence is expected."
 		},
 		{
 			"adapter": "python-backend",
-			"owningIssue": "agent-ix/filament-core-data#23",
+			"owningIssue": "PLAT-293",
 			"status": "proposed",
 			"constructRegisterCoverage": 1.0,
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "The Python backend shares the oracle's JSON Schema dialect and pointer scheme, so no divergence is expected."
+			"rationale": "The Python backend shares the oracle's JSON Schema dialect and pointer scheme, so no divergence is expected. `mutationDetectionScore` stays proposed while the fuzz and mutation work is deferred."
 		}
 	]
 }

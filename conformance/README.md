@@ -101,13 +101,18 @@ make conformance-audit    # the only entry point that reads a clock
 `poetry run pytest` runs the Python half through
 `tests/test_conformance_corpus.py`. Nothing here opens a network connection.
 
+## Amending a register row
+
+Once a register row's owning issue closes, any ticket in the Layer 4
+conformance milestone may amend that row. The amendment re-owns the row to an
+open Linear ticket, or deletes it with its evidence in the same change. No case
+expectation, base or oracle rule changes under this rule.
+
 ## What this corpus does not do
 
 - It judges the IR document layer. Cross-language generated-package
   serialization parity has no package to serialize until issues #21, #22, and
   #23 ship, and is recorded as an unmet area, not claimed.
-- Every adapter slot is `unavailable` today. That is 444 unmet rows in the
-  coverage account and zero passes. An absent backend is visible, never a pass.
 - It repairs nothing. Where it disagrees with the published contract or with a
   merged artifact, it records the disagreement in `contract-gaps.json` with the
   issue that owns the decision.

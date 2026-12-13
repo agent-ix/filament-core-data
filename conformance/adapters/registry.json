@@ -7,8 +7,8 @@
 			"language": "rust",
 			"owningIssue": "agent-ix/filament-core-data#19",
 			"status": "available",
-			"pointerCompatible": false,
-			"rationale": "The native compiler answers materialized inputs through the same schema-first admission as inspect, plus its full compatibility report. It shares the Rust IR reader with rust-backend and retains its direct-document context. The oracle remains independent. The historical comparison keeps source loci rather than requiring RFC 6901 pointers. Direct admission uses unknown exports because this adapter is not given a selected package graph.",
+			"pointerCompatible": true,
+			"rationale": "The native compiler answers each materialized input bundle through the same strict bundle reader as rust-backend, under the corpus depthLimit, so its admission equals rust-backend's; the oracle stays independent. Its own signal is the compiler's FR-051 compatibility classification.",
 			"command": [
 				"cargo",
 				"run",
@@ -38,8 +38,8 @@
 				"../crates/conformance-adapter/Cargo.toml",
 				"--"
 			],
-			"pointerCompatible": false,
-			"rationale": "No Rust crate exists in this repository. pointerCompatible is false because the published sourceLocus path pattern cannot compile under RE2 (conformance/contract-gaps.json GAP-002), so a Rust reader is expected to locate by its own scheme."
+			"pointerCompatible": true,
+			"rationale": "crates/conformance-adapter answers every case through agent_ix_semantic_ir's strict bundle reader under the corpus depthLimit. FR-057 decides the published locus path exactly (GAP-002)."
 		},
 		{
 			"id": "typescript-backend",
