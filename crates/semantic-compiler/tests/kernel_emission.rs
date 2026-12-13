@@ -1,5 +1,6 @@
 //! Exercise the actual kernel emitter without giving it the checkout as its root.
 
+use ix_trace_rs::trace;
 use std::{
     collections::BTreeMap,
     fs,
@@ -57,6 +58,8 @@ fn assert_matches(root: &Path, expected: &Tree) {
     }
 }
 
+#[trace("TC-1064", "FR-087-AC-13")]
+#[trace("TC-1065", "FR-087-AC-14")]
 #[test]
 fn kernel_emission_and_drift_checks_are_confined_to_scratch() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
