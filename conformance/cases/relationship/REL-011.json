@@ -1,0 +1,38 @@
+{
+	"id": "REL-011",
+	"title": "A relationship target provided only by a package graph export is accepted",
+	"family": "relationship",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/relationships/0/targetEnd/type",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/relationships/0/targetEnd/type",
+			"value": "ix://agent-ix/kernel/Text"
+		}
+	],
+	"covers": ["CR-relationship"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "Relationship targets resolve to a document type or a selected package graph"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-219",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

@@ -952,6 +952,12 @@
 			"class": "negative"
 		},
 		{
+			"id": "REL-011",
+			"path": "conformance/cases/relationship/REL-011.json",
+			"family": "relationship",
+			"class": "positive"
+		},
+		{
 			"id": "SCAL-001",
 			"path": "conformance/cases/scalar/SCAL-001.json",
 			"family": "scalar",

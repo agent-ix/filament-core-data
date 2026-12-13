@@ -90,8 +90,8 @@ from no implementation under test.
 | FR-036-AC-12 | The oracle resolves a `reference`-kind definition's target to a document type or a selected package graph export, and accepts a target that only a package graph export provides ([ADR-0009](../../docs/semantic-data-system/adr/0009-reference-target-resolution.md)). | Test |
 | FR-036-AC-13 | The oracle resolves a relationship target to a document type or a selected package graph export. | Test |
 | FR-036-AC-14 | The oracle resolves an alias target against document types only, so an alias whose target only a package graph export provides is refused with `UNRESOLVED_TYPE_REF`. | Test |
-| FR-036-AC-15 | The oracle refuses a `reference` target that no document type or package graph export provides with `UNRESOLVED_TYPE_REF` at the target pointer, including beside a declared manifest import. | Test |
-| FR-036-AC-16 | The oracle refuses a relationship target that no document type or package graph export provides with `UNRESOLVED_RELATIONSHIP_TARGET` at the target type pointer, including beside a declared manifest import. | Test |
+| FR-036-AC-15 | The oracle refuses a `reference` target that no document type or package graph export provides with `UNRESOLVED_TYPE_REF` at the target pointer, including beside a declared manifest import that does not name it (GAP-013 leaves a target the import does name open). | Test |
+| FR-036-AC-16 | The oracle refuses a relationship target that no document type or package graph export provides with `UNRESOLVED_RELATIONSHIP_TARGET` at the target type pointer, including beside a declared manifest import that does not name it (GAP-013 leaves a target the import does name open). | Test |
 
 ## Dependencies
 
