@@ -39,7 +39,7 @@
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "The Python backend shares the oracle's JSON Schema dialect and pointer scheme, so no divergence is expected. `mutationDetectionScore` stays proposed while the fuzz and mutation work is deferred."
+			"rationale": "The Python backend shares the oracle's JSON Schema dialect and pointer scheme. Four divergences are registered against it (OP-007 and OP-008: the reader does not read operation `fails`) under PLAT-2236; `permittedDivergences` is the target once they close. `mutationDetectionScore` stays proposed while the fuzz and mutation work is deferred."
 		}
 	]
 }

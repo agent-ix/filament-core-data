@@ -76,18 +76,19 @@ artefacts rather than asserted in a pull-request description.
 | Unit definition added; removed; or, under an unchanged identity, `dimension`, `target`, `scale` or `offset` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Dimension equivalence added; removed; or, under an unchanged identity, `dimensions` or `rootScale` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Relationship added; removed; retargeted; `composite`, `category`, `direction` or an end changed | `type` | `semantic` | `conditional`; `breaking`; `breaking`; `breaking` |
-| Operation added; its `params`, `returns`, `pre` or `post` changed | `type` | `semantic` | `additive`; `breaking` |
-| Clause added; removed; `language` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
+| Operation added; its `name`, `params`, `returns`, `fails`, `pre`, `post`, `frame` or `redefines` changed | `type` | `semantic` | `additive`; `breaking` |
+| Clause added; removed; `language` or `clauseId` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Clause `text` changed with identity and `language` unchanged | `type` | `semantic` | `unknown` |
 | A `reference` or alias `target`, a sequence's `items` or a map's `values` changed, outside the numeric alias rows above | `type` | `semantic` | `breaking` |
 | A document's `package.identity` changed | `type` | `semantic` | `breaking` |
 | A document extension added with `required` true; removed; made required | `type` | `semantic` | `breaking` |
 | A document extension added with `required` false | `type` | `semantic` | `additive` |
 | A field, element, tuple position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit | `type` | `semantic` | `patch` |
+| A field, element, tuple position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type; constraints only dropped; otherwise | `type` | `semantic` | `additive`; `conditional` |
 | A constraint outside the numeric rows above added; its operands changed; removed | `constraint` | `semantic` | `conditional`; `conditional`; `additive` |
 | A constraint's `keyword` changed | `constraint` | `semantic` | `breaking` |
-| A member that no row above reads and that is not `origin`, `sourceSpan`, `displayName`, a documentation extension, a document's `source` or `canonicalization`, or a constraint's `diagnosticCode` | `type` | `semantic` | `unknown` |
-
+| A package's `version`, `mappingVersions` or `profileVersions`; a document's `source`, `canonicalization` or `occurrences`; a constraint's `diagnosticCode`; `origin`, `sourceSpan` or a documentation extension at any depth; a type's or field's `displayName` | `documentation` | `semantic` | `patch` |
+| A member that no row above reads and that is not named by the positions and release metadata row | `type` | `semantic` | `unknown` |
 | Constraint keyword added to the vocabulary; removed; operands retyped | `constraint` | `semantic` | `additive`; `breaking`; `breaking` |
 | Kernel scalar member added; removed; re-represented | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | A type's `supertypes` changed | `type` | `semantic` | `breaking` |
@@ -110,7 +111,7 @@ artefacts rather than asserted in a pull-request description.
 - If an input the table needs is absent — no profile documents, no mapping documents, no reservation registry, no per-target dispositions — then the diff SHALL omit the families that need it rather than classifying them, and SHALL name each omitted family in `requiredGates`.
 - The diff SHALL compare the normalized bytes of `before` and `after` from FR-050 and set `retainedBridges` from the bridges the caller declares the new contract still carries; it SHALL NOT emit old/new fingerprint fields.
 - If the two documents have equal normalized bytes, then the diff SHALL emit exactly one `documentation` change of disposition `patch`, identified by the new document's `source.identity`, because the report schema requires a non-empty `changes` array.
-- A difference confined to the members the last table row names as not read SHALL classify `patch`; a consumer's `unknownModules` SHALL NOT decide a member addition.
+- A difference confined to the members the positions and release metadata row names SHALL classify `patch`; a consumer's `unknownModules` SHALL NOT decide a member addition.
 - A `reference`-kind definition in a type reference position is never alias-equivalent: only alias definitions are walked when two type references are compared.
 
 ## Constraints
@@ -143,7 +144,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-22 | Where a supplied policy's `unknownExtensions` is `reject`, an added optional field, enum member or union variant is classified `breaking`. | Test |
 | FR-051-AC-23 | A policy whose `unknownModules` is `reject` and whose `unknownExtensions` is `surface` does not make an added optional field, enum member or union variant `breaking`. | Test |
 | FR-051-AC-24 | If two documents' normalized bytes differ in a member that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
-| FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items`, a map's `values`, a document's `package.identity`, or the `params`, `returns`, `pre`, `post` or `frame` of an operation, or the `category`, `composite`, `direction` or ends of a relationship, is classified `breaking`, except where a numeric alias row applies. | Test |
+| FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items` or a map's `values` is classified `breaking`, except where a numeric alias row applies or the move is alias-equivalent. | Test |
 | FR-051-AC-26 | A document extension added with `required` true, removed, or made required is classified `breaking`; one added with `required` false is classified `additive`. | Test |
 | FR-051-AC-27 | A field, element, tuple-position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit is classified `patch`. | Test |
 | FR-051-AC-28 | A type reference moved through a `reference`-kind definition is not classified `patch`. | Test |
@@ -152,6 +153,13 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-31 | A constraint outside the numeric-bound rows that was removed is classified `additive`. | Test |
 | FR-051-AC-32 | A constraint whose `keyword` changed is classified `breaking`. | Test |
 | FR-051-AC-33 | An added relationship is classified `conditional`. | Test |
+| FR-051-AC-34 | A difference confined to `origin`, `sourceSpan` or a documentation extension, at any depth of a member, is classified `patch`. | Test |
+| FR-051-AC-35 | A difference confined to a package's `version`, `mappingVersions` or `profileVersions` is classified `patch`. | Test |
+| FR-051-AC-36 | A change to a document's `package.identity` is classified `breaking`. | Test |
+| FR-051-AC-37 | A change to an operation's `name`, `params`, `returns`, `fails`, `pre`, `post`, `frame` or `redefines` is classified `breaking`, as one change of the operation. | Test |
+| FR-051-AC-38 | A change to a relationship's `category`, `composite`, `direction`, `sourceEnd` or `targetEnd` is classified `breaking`. | Test |
+| FR-051-AC-39 | A change to a clause's `language` or `clauseId` is classified `breaking`. | Test |
+| FR-051-AC-40 | A field, element, tuple-position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type, is classified `conditional`, or `additive` when constraints were only dropped. | Test |
 
 ## Dependencies
 

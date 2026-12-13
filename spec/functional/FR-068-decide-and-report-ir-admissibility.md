@@ -66,7 +66,7 @@ not.
 
 - `src/compiler/backends/typescript-v1/admit.mjs`: `admitIr(bundle, { limits, referencePolicy })` returning `{ resultState, diagnostics, suppressions }`. Each diagnostic is `{ pointer, diagnostic }`, and each suppression names the rule and its missing context. A node or collection stop also returns `resourceLimit: { kind, limit }`. A truncated answer also returns `diagnosticsOmitted`, the count of omitted diagnostics.
 - `src/compiler/backends/typescript-v1/admit.d.mts` declaring that surface
-- `src/compiler/backends/typescript-v1/loss.mjs`: `representability(ir)` returning the declared target losses, and `REFERENCE_POLICY`, the single named GAP-011 policy constant
+- `src/compiler/backends/typescript-v1/loss.mjs`: `representability(ir)` returning the declared target losses, and `REFERENCE_POLICY`, the single named reference policy constant
 - `src/compiler/backends/typescript-v1/loss.d.mts` declaring that surface
 
 ## Behavior
@@ -189,7 +189,7 @@ and adapter expectations from the remaining case index.
 - `representability` SHALL NOT contribute a diagnostic to an admissibility answer, because a target's inability to render a document is not a statement that the document is invalid.
 - `representability` SHALL treat `unknownPolicy` on a kind other than `record` as neither loss nor defect, because the committed bases carry a `union` at `surface` and a `map` at `preserve` and the policy has no rendering or validation effect on those kinds.
 
-### The GAP-011 reference policy
+### The reference policy
 
 - `REFERENCE_POLICY` SHALL be the one place the backend decides whether a `reference` kind's unresolvable `target` is a defect, admitting exactly the two settings `strict` and `open`.
 - `REFERENCE_POLICY` SHALL default to `strict`, under which an unresolvable `reference` target yields `UNRESOLVED_TYPE_REF` at `/ir/types/<index>/target`.

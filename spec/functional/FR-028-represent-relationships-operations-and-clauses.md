@@ -61,7 +61,7 @@ identity and origin rather than prose.
 - The `sourceSpan` value SHALL reuse the common `sourceLocus` shape so a clause resolves to the bytes it was extracted from.
 - A `typeDefinition` of any structural kind MAY carry `clauses[]`.
 - If a `typeDefinition` whose `kind` is not `record` carries `relationships[]` or `operations[]`, then IR validation SHALL fail at that type definition with its locus.
-- The compatibility classifier (FR-025) SHALL classify an added relationship as conditional, because an existing consumer of the owning type sees a new member it may not preserve, SHALL classify an added operation or clause as additive, and a removed one or a changed `target`, `composite`, `category`, `returns`, or `language` as breaking.
+- The compatibility classifier (FR-025) SHALL classify an added relationship as conditional, an added operation or clause as additive, and a removed one or a changed `target`, `composite`, `category`, `returns`, or `language` as breaking.
 
 ## Constraints
 

@@ -128,16 +128,16 @@
 		},
 		{
 			"id": "GAP-014",
-			"title": "Compatibility classification of constraint operands and of additions under a consumer policy is read differently by FR-051, FR-036 and FR-069",
+			"title": "Compatibility classification of an addition under a rejecting consumer policy and of constraint tightening is read differently by FR-051, FR-036 and FR-069",
 			"artifacts": [
 				"docs/semantic-data-system/contracts-v1.md",
 				"spec/functional/FR-051-diff-and-evolve-the-semantic-ir.md",
-				"spec/functional/FR-036-decide-conformance-cases-from-an-independent-oracle.md",
+				"spec/functional/FR-036-implement-the-independent-semantic-oracle.md",
 				"spec/functional/FR-069-canonicalize-and-classify-the-ir-surface.md"
 			],
-			"finding": "Two classifications are recorded disagreements between requirements. FR-051 classifies an optional field or union variant added under a consumer policy that rejects unknown extensions as breaking, where FR-036 classifies it conditional. FR-051 and FR-069 classify an added relationship conditional under a preserving policy, where the contract's sentence on optional additions makes an addition additive when every consumer preserves it. The directions of a numeric bound tightening (breaking, FR-051) and of a string length tightening (conditional) are also stated by no contract sentence, and the compiler resolves a type reference to alias-equivalence under equal constraints where the oracle compares kind and scalar only.",
+			"finding": "FR-051 classifies an optional field or union variant added under a consumer policy whose unknownExtensions rejects as breaking, where FR-036 classifies it conditional. The direction of a numeric bound tightening (breaking, FR-051) and of a string length tightening (conditional) is also stated by no contract sentence, and the compiler resolves a type reference move to alias-equivalence under equal accumulated constraints where the oracle compares kind and scalar only.",
 			"consequence": "The four classifiers agree on every corpus case, but they can differ on an input the corpus does not carry, so a consumer can read a different disposition from the compiler, the oracle, the TypeScript classifier and the Rust reader.",
-			"corpusDisposition": "No case pins either disagreement. The corpus keeps the dispositions its cases state, and the compiler follows FR-051 for the two recorded disagreements until the compatibility gate states one reading.",
+			"corpusDisposition": "No case pins the disagreement. The corpus keeps the dispositions its cases state, and the compiler follows FR-051 for the recorded disagreement until the compatibility gate states one reading.",
 			"owningIssue": "PLAT-293",
 			"discoveredBy": "PLAT-2248",
 			"status": "open"

@@ -17,18 +17,28 @@ fn input_file(files: &PackageFiles, path: &str) -> Result<Json, String> {
     parse(&text).map_err(|error| error.to_string())
 }
 
-/// Answers the materialized corpus under the alias-depth bound its index declares.
+/// The alias-depth bound a corpus manifest or materialized index declares.
+///
+/// An absent or malformed bound is refused: running unbounded would answer
+/// every depth case differently from the corpus's expectation without saying so.
 #[implements("FR-140-AC-9")]
+fn corpus_limits(declaring: &Json) -> Result<RuleLimits, String> {
+    declaring
+        .get("depthLimit")
+        .and_then(Json::as_i64)
+        .and_then(|limit| usize::try_from(limit).ok())
+        .map(|limit| RuleLimits {
+            alias_depth: Some(limit),
+        })
+        .ok_or_else(|| "the corpus declares no depthLimit".to_owned())
+}
+
+/// Answers the materialized corpus under the alias-depth bound its index declares.
 pub(crate) fn run(directory: &Path, output: &mut impl Write) -> Result<u8, (u8, String)> {
     let files =
         PackageFiles::new(directory, MAX_IR_BYTES).map_err(|error| (1, format!("{error:?}")))?;
     let index = input_file(&files, "index.json").map_err(|error| (1, error))?;
-    let limits = RuleLimits {
-        alias_depth: index
-            .get("depthLimit")
-            .and_then(Json::as_i64)
-            .and_then(|limit| usize::try_from(limit).ok()),
-    };
+    let limits = corpus_limits(&index).map_err(|error| (1, error))?;
     run_with(directory, output, |id, case, out| {
         answer(id, case, limits, out)
     })
@@ -150,7 +160,7 @@ mod tests {
     use agent_ix_semantic_ir::patch::apply;
     use ix_trace_rs::trace;
 
-    use super::{answer, parse, RuleLimits};
+    use super::{answer, corpus_limits, parse, run};
 
     fn read(path: &str) -> Json {
         let full = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -179,12 +189,7 @@ mod tests {
     #[test]
     fn every_case_matches_through_the_compiler_frontend() {
         let manifest = read("conformance/corpus.json");
-        let limits = RuleLimits {
-            alias_depth: manifest
-                .get("depthLimit")
-                .and_then(Json::as_i64)
-                .and_then(|limit| usize::try_from(limit).ok()),
-        };
+        let limits = corpus_limits(&manifest).expect("the manifest declares a depth limit");
         let bases: Vec<(String, Json)> = manifest
             .get("bases")
             .and_then(Json::as_array)
@@ -253,5 +258,29 @@ mod tests {
             }
         }
         assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    /// The adapter reads the bound from the materialized index it is handed, and
+    /// refuses an index that declares none.
+    #[trace("FR-140-AC-9")]
+    #[test]
+    fn the_adapter_reads_its_depth_bound_from_the_index() {
+        let directory = tempfile::tempdir().expect("a scratch directory");
+        let write = |index: &str| {
+            fs::write(directory.path().join("index.json"), index).expect("index written");
+        };
+        let mut output = Vec::new();
+
+        write(r#"{"corpusVersion":"x","cases":[]}"#);
+        let refused = run(directory.path(), &mut output).expect_err("an index without a bound");
+        assert_eq!(refused.0, 1);
+        assert!(refused.1.contains("depthLimit"), "{}", refused.1);
+
+        write(r#"{"corpusVersion":"x","depthLimit":256,"cases":[]}"#);
+        assert_eq!(run(directory.path(), &mut output), Ok(0));
+        assert_eq!(output, b"[]\n");
+
+        let limits = corpus_limits(&parse(r#"{"depthLimit":3}"#).expect("JSON")).expect("a bound");
+        assert_eq!(limits.alias_depth, Some(3));
     }
 }

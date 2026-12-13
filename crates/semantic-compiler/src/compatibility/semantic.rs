@@ -203,20 +203,17 @@ fn changed_type(
         }
         for member in ["items", "values"] {
             if previous[member] != next[member] {
-                let equivalent = equivalent_type_ref(
+                let disposition = type_move(
                     old_types,
                     previous[member].as_str(),
                     new_types,
                     next[member].as_str(),
+                    Disposition::Breaking,
                 );
                 recorder.record(
                     identity,
                     "type",
-                    if equivalent {
-                        Disposition::Patch
-                    } else {
-                        Disposition::Breaking
-                    },
+                    disposition,
                     format!(
                         "the {member} type changed from {} to {}",
                         show(previous.get(member)),
@@ -474,16 +471,13 @@ fn fields(
             );
         }
         if original.get("typeRef") != field.get("typeRef") {
-            let disposition = if equivalent_type_ref(
+            let disposition = type_move(
                 old_types,
                 original["typeRef"].as_str(),
                 new_types,
                 field["typeRef"].as_str(),
-            ) {
-                Disposition::Patch
-            } else {
-                numbers::reference_change(original, field, &old_subject, &new_subject)
-            };
+                numbers::reference_change(original, field, &old_subject, &new_subject),
+            );
             recorder.record(
                 identity,
                 "type",
@@ -626,11 +620,12 @@ fn positions(
         );
     }
     for (index, (old, new)) in before.iter().zip(after).enumerate() {
-        let moved = !equivalent_type_ref(
+        let moved = type_move(
             old_types,
             old["typeRef"].as_str(),
             new_types,
             new["typeRef"].as_str(),
+            Disposition::Breaking,
         );
         record_members(
             show(new.get("identity")),
@@ -641,11 +636,16 @@ fn positions(
             &POSITION,
             recorder,
         );
-        if old["identity"] != new["identity"] || moved {
+        let disposition = if old["identity"] != new["identity"] {
+            Disposition::Breaking
+        } else {
+            moved
+        };
+        if disposition != Disposition::Patch {
             recorder.record(
                 show(new.get("identity")),
                 "tuple",
-                Disposition::Breaking,
+                disposition,
                 format!("the tuple position {index} changed identity or type"),
             );
         }
@@ -690,20 +690,17 @@ fn variants(
                 identity, family, "variant", original, variant, &VARIANT, recorder,
             );
             if !same(&original["payloadType"], &variant["payloadType"]) {
-                let equivalent = equivalent_type_ref(
+                let disposition = type_move(
                     old_types,
                     original["payloadType"].as_str(),
                     new_types,
                     variant["payloadType"].as_str(),
+                    Disposition::Breaking,
                 );
                 recorder.record(
                     identity,
                     family,
-                    if equivalent {
-                        Disposition::Patch
-                    } else {
-                        Disposition::Breaking
-                    },
+                    disposition,
                     format!(
                         "the variant payload changed from {} to {}",
                         text_or(&original["payloadType"], "none"),
@@ -1004,12 +1001,21 @@ const RELATIONSHIP: Rule = Rule {
     non_semantic: &["origin"],
 };
 const OPERATION: Rule = Rule {
-    breaking: &["name", "params", "returns", "fails", "pre", "post", "frame"],
+    breaking: &[
+        "name",
+        "params",
+        "returns",
+        "fails",
+        "pre",
+        "post",
+        "frame",
+        "redefines",
+    ],
     handled: &[],
     non_semantic: &["origin"],
 };
 const CLAUSE: Rule = Rule {
-    breaking: &["language"],
+    breaking: &["language", "clauseId"],
     handled: &[],
     non_semantic: &["origin", "sourceSpan"],
 };
@@ -1071,7 +1077,7 @@ const TYPE: Rule = Rule {
 const PACKAGE: Rule = Rule {
     breaking: &[],
     handled: &[],
-    non_semantic: &[],
+    non_semantic: &["version", "mappingVersions", "profileVersions"],
 };
 const EXTENSION: Rule = Rule {
     breaking: &[],
@@ -1091,7 +1097,7 @@ const DOCUMENT: Rule = Rule {
         "constructs",
         "extensions",
     ],
-    non_semantic: &["source", "canonicalization"],
+    non_semantic: &["source", "canonicalization", "occurrences"],
 };
 
 fn is_documentation_extension(extension: &Value) -> bool {
@@ -1107,17 +1113,40 @@ fn member_view(node: &Value, key: &str) -> Option<Value> {
             let kept: Vec<Value> = list
                 .iter()
                 .filter(|extension| !is_documentation_extension(extension))
-                .cloned()
+                .map(without_positions)
                 .collect();
             (!kept.is_empty()).then_some(Value::Array(kept))
         }
-        _ => Some(value.clone()),
+        _ => Some(without_positions(value)),
+    }
+}
+
+/// The value without the `origin` and `sourceSpan` members at any depth: where a
+/// declaration was written is not part of what it declares.
+fn without_positions(value: &Value) -> Value {
+    match value {
+        Value::Object(members) => Value::Object(
+            members
+                .iter()
+                .filter(|(name, _)| !matches!(name.as_str(), "origin" | "sourceSpan"))
+                .map(|(name, member)| (name.clone(), without_positions(member)))
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.iter().map(without_positions).collect()),
+        other => other.clone(),
     }
 }
 
 /// The differing members of a node, split into those `rule` classifies
 /// `breaking` and those it classifies nowhere.
-#[implements("FR-051-AC-24", "FR-051-AC-25", "FR-051-AC-29")]
+#[implements(
+    "FR-051-AC-24",
+    "FR-051-AC-29",
+    "FR-051-AC-34",
+    "FR-051-AC-37",
+    "FR-051-AC-38",
+    "FR-051-AC-39"
+)]
 fn member_changes<'a>(
     before: &'a Value,
     after: &'a Value,
@@ -1188,7 +1217,7 @@ fn record_members(
 
 /// Classifies the document members outside its type, population and graph
 /// collections: the package, the extensions and anything no rule reads.
-#[implements("FR-051-AC-25", "FR-051-AC-26")]
+#[implements("FR-051-AC-26", "FR-051-AC-35", "FR-051-AC-36")]
 fn document_members(before: &Value, after: &Value, recorder: &mut Recorder) {
     let identity = after["source"]["identity"]
         .as_str()
@@ -1285,14 +1314,9 @@ fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
             break;
         };
         for constraint in array(&definition["constraints"]) {
-            chain.constraints.insert(
-                json!([
-                    constraint["keyword"],
-                    constraint["operands"],
-                    constraint["appliesTo"]
-                ])
-                .to_string(),
-            );
+            chain
+                .constraints
+                .insert(json!([constraint["keyword"], constraint["operands"]]).to_string());
         }
         for (slot, member) in [(&mut chain.decimal, "decimal"), (&mut chain.unit, "unit")] {
             if slot.is_none() {
@@ -1310,19 +1334,46 @@ fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
     chain
 }
 
-/// Whether two type references denote the same type: they resolve through alias
-/// definitions alone to one terminal type, under equal accumulated constraints,
-/// decimal policy and unit. A `reference`-kind definition ends the walk.
-#[implements("FR-051-AC-27", "FR-051-AC-28")]
-fn equivalent_type_ref(
+/// Classifies a type reference moving between two types.
+///
+/// References that resolve through alias definitions alone to one terminal
+/// type under equal accumulated constraints, decimal policy and unit denote the
+/// same type, a `patch`. Where only the accumulated constraints differ on a
+/// non-numeric type, the move is the constraint change it amounts to:
+/// `additive` when constraints were dropped and `conditional` otherwise. Every
+/// other move, including one through a `reference`-kind definition, is
+/// `fallback`.
+#[implements("FR-051-AC-27", "FR-051-AC-28", "FR-051-AC-40")]
+fn type_move(
     old_types: &Types<'_>,
     old: Option<&str>,
     new_types: &Types<'_>,
     new: Option<&str>,
-) -> bool {
-    match (old, new) {
-        (Some(old), Some(new)) => alias_chain(old_types, old) == alias_chain(new_types, new),
-        (None, None) => true,
-        _ => false,
+    fallback: Disposition,
+) -> Disposition {
+    let (Some(old), Some(new)) = (old, new) else {
+        return if old == new {
+            Disposition::Patch
+        } else {
+            fallback
+        };
+    };
+    let before = alias_chain(old_types, old);
+    let after = alias_chain(new_types, new);
+    if before == after {
+        return Disposition::Patch;
     }
+    let numeric = numeric_bounds_subject(Subject::resolve(new_types, Some(new)).scalar);
+    if before.terminal == after.terminal
+        && before.decimal == after.decimal
+        && before.unit == after.unit
+        && !numeric
+    {
+        return if before.constraints.is_superset(&after.constraints) {
+            Disposition::Additive
+        } else {
+            Disposition::Conditional
+        };
+    }
+    fallback
 }
