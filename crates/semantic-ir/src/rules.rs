@@ -1343,6 +1343,14 @@ fn duplicate_identities(document: &Document<'_>, sink: &mut Sink<'_>) {
     }
 }
 
+/// What a type definition's `target` names, which decides where it may resolve.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TargetKind {
+    Alias,
+    Reference,
+    Relationship,
+}
+
 struct ReferenceContext<'a, 'b> {
     exports: Option<ImportedExports<'a>>,
     graph_exports: HashSet<&'a str>,
@@ -1351,16 +1359,26 @@ struct ReferenceContext<'a, 'b> {
 }
 
 impl ReferenceContext<'_, '_> {
+    /// Whether a package graph export, or a selected import, provides the
+    /// target of a definition of this kind. An alias target is document-local.
     #[implements("FR-050-AC-19")]
-    fn is_selected_export(&self, reference: &str) -> bool {
-        matches!(self.exports, Some(ImportedExports::Selected(exports)) if exports.contains(reference))
+    fn is_provided(&self, reference: &str, kind: TargetKind) -> bool {
+        if kind == TargetKind::Alias {
+            return false;
+        }
+        match self.exports {
+            None => self.graph_exports.contains(reference),
+            Some(ImportedExports::Selected(exports)) => exports.contains(reference),
+            Some(ImportedExports::Unknown) => false,
+        }
     }
 
     /// Implements: FR-050-AC-18.
     fn resolves(&mut self, reference: &str, rule: &'static str, declaration: &Json) -> bool {
         match self.exports {
             None => {
-                rule == UNRESOLVED_RELATIONSHIP_TARGET && self.graph_exports.contains(reference)
+                rule == UNRESOLVED_RELATIONSHIP_TARGET
+                    && self.is_provided(reference, TargetKind::Relationship)
             }
             Some(ImportedExports::Selected(exports)) => exports.contains(reference),
             Some(ImportedExports::Unknown) => {
@@ -1487,7 +1505,14 @@ fn per_type<'a>(
                 if special_type_ref(target) {
                     // The shared type-position traversal owns these refusals.
                 } else if !(resolves(&declared, target)
-                    || (!is_alias && references.is_selected_export(target)))
+                    || references.is_provided(
+                        target,
+                        if is_alias {
+                            TargetKind::Alias
+                        } else {
+                            TargetKind::Reference
+                        },
+                    ))
                 {
                     sink.emit(
                         child(&type_at, "target"),
