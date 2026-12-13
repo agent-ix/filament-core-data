@@ -1340,8 +1340,8 @@ fn add_nullable_subsets(ir: &mut Value) {
             "NullLong",
             "a_rather_long_subsetting_field_name_here",
             true,
-            true,
-            true,
+            false,
+            false,
         ),
     ] {
         let owner = format!("ix://agent-ix/orders/{name}");
