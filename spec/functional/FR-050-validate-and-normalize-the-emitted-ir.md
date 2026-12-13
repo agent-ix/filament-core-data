@@ -85,6 +85,7 @@ and SHALL define one normalized serialization of it, so that
 | `unit` appears only on a field resolving to a `scalar` | `agent-ix.semantic-ir.UNIT_ON_NON_SCALAR` |
 | a constraint keyword is one of the closed eleven | `agent-ix.semantic-ir.UNKNOWN_CONSTRAINT_KEYWORD` |
 | a constraint keyword applies to its resolved subject | `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE` |
+| a constraint whose `appliesTo` names a field or operation parameter sits in that member's own `constraints` list | `agent-ix.semantic-ir.UNRESOLVED_TYPE_REF` at the constraint's `appliesTo` |
 | a `pattern` regex compiles under ECMA-262 | `agent-ix.semantic-ir.INVALID_PATTERN` |
 | a bound operand or an `enumValues` item is spelled for its subject's scalar ([FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md): a canonical integer string on `integer`, a canonical decimal string within the decimal policy on `decimal`, a finite JSON number on `float64`, one exactly a binary32 value on `float32`), and a dimension term `exponent` is a canonical integer string and a unit `scale` and `offset` are canonical rational strings ([FR-146](./FR-146-carry-clock-fields-and-a-dimension-and-unit-graph.md)) | `agent-ix.semantic-ir.INVALID_OPERAND` |
 | a `defaultValue` on a numeric subject is spelled for its scalar by the same FR-144 rule | `agent-ix.semantic-ir.INVALID_DEFAULT_VALUE` |
@@ -206,6 +207,9 @@ valid instance data.
 | FR-050-AC-17 | Native direct admission uses the shared Rust schema and semantic decisions. A malformed JSON byte stream has a located parse refusal, and invalid IR carries the original blocking schema diagnostics and instance pointers before normalization can make it admissible. | Test |
 | FR-050-AC-18 | Direct admission with unknown exports suppresses missing foreign field and relationship references, with a recorded declaration identity for each. Local and native references are still checked. An empty selection refuses the foreign references, while a selection naming the targets admits them. The strict bundle reader still requires actual graph exports. | Test |
 | FR-050-AC-19 | Direct reference-kind admission accepts a target declared by the document or present in the selected package graph exports, as specified by [ADR-0009](../../docs/semantic-data-system/adr/0009-reference-target-resolution.md). Unknown exports, an empty selection, and an unrelated export leave an absent reference target blocking at its target pointer. Existing strict conformance bundle decisions remain intact. | Test |
+| FR-050-AC-20 | A constraint whose `appliesTo` names a field or operation parameter, placed in a type definition's `constraints` or in another member's `constraints`, is refused with `agent-ix.semantic-ir.UNRESOLVED_TYPE_REF` at its `appliesTo` by the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader and the Python reader. | Test |
+| FR-050-AC-21 | A constraint in a type definition's `constraints` whose `appliesTo` names another type, alias or unit is not refused for its subject by the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader and the Python reader. | Test |
+| FR-050-AC-22 | The independent oracle refuses the constraint of FR-050-AC-20 with the same code at the same pointer, for the corpus cases CONS-009 and CONS-010. | Test |
 
 ## Dependencies
 
