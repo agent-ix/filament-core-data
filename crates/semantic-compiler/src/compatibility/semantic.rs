@@ -135,6 +135,7 @@ pub(super) fn diff(
     Ok(())
 }
 
+#[implements("FR-051-AC-25", "FR-051-AC-33")]
 fn changed_type(
     identity: &str,
     previous: &Value,
@@ -381,6 +382,13 @@ fn numeric_bounds_subject(scalar: Option<&str>) -> bool {
     matches!(scalar, Some("integer" | "decimal"))
 }
 
+#[implements(
+    "FR-051-AC-20",
+    "FR-051-AC-21",
+    "FR-051-AC-22",
+    "FR-051-AC-23",
+    "FR-051-AC-27"
+)]
 fn fields(
     previous: &Value,
     next: &Value,
@@ -594,6 +602,7 @@ fn multiplicity_change(before: &Value, after: &Value) -> Option<Disposition> {
     })
 }
 
+#[implements("FR-051-AC-27", "FR-051-AC-28")]
 fn positions(
     identity: &str,
     previous: &Value,
@@ -643,6 +652,13 @@ fn positions(
     }
 }
 
+#[implements(
+    "FR-051-AC-20",
+    "FR-051-AC-21",
+    "FR-051-AC-22",
+    "FR-051-AC-23",
+    "FR-051-AC-27"
+)]
 fn variants(
     previous: &Value,
     next: &Value,
@@ -706,6 +722,7 @@ fn variants(
     }
 }
 
+#[implements("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32")]
 fn constraints(
     previous: &Value,
     next: &Value,
@@ -1100,6 +1117,7 @@ fn member_view(node: &Value, key: &str) -> Option<Value> {
 
 /// The differing members of a node, split into those `rule` classifies
 /// `breaking` and those it classifies nowhere.
+#[implements("FR-051-AC-24", "FR-051-AC-25", "FR-051-AC-29")]
 fn member_changes<'a>(
     before: &'a Value,
     after: &'a Value,
@@ -1170,6 +1188,7 @@ fn record_members(
 
 /// Classifies the document members outside its type, population and graph
 /// collections: the package, the extensions and anything no rule reads.
+#[implements("FR-051-AC-25", "FR-051-AC-26")]
 fn document_members(before: &Value, after: &Value, recorder: &mut Recorder) {
     let identity = after["source"]["identity"]
         .as_str()
@@ -1294,6 +1313,7 @@ fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
 /// Whether two type references denote the same type: they resolve through alias
 /// definitions alone to one terminal type, under equal accumulated constraints,
 /// decimal policy and unit. A `reference`-kind definition ends the walk.
+#[implements("FR-051-AC-27", "FR-051-AC-28")]
 fn equivalent_type_ref(
     old_types: &Types<'_>,
     old: Option<&str>,
