@@ -3,7 +3,9 @@
 use super::checks::{self, BoundDisposition, Constraint, Subject};
 use crate::rust_serde::constraints::{Bound, Check};
 use crate::rust_serde::envelope::doc_comments;
-use crate::rust_serde::literals::{call, deserialize_header, rust_string, tuple_struct, width};
+use crate::rust_serde::literals::{
+    call, deserialize_header, impl_header, rust_string, tuple_struct, width,
+};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
 
@@ -231,7 +233,7 @@ fn deserialize(lines: &mut Vec<String>, model: &Newtype<'_>) {
     let name = model.name;
     let inner = model.inner;
     if model.wide_integer {
-        lines.push(format!("impl serde::Serialize for {name} {{"));
+        lines.extend(impl_header("impl serde::Serialize", name));
         parts(
             lines,
             &[

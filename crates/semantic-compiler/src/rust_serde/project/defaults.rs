@@ -239,9 +239,10 @@ fn bind_list(names: &[String]) -> Vec<String> {
     }
     let mut lines = vec!["    let items = vec![".to_owned()];
     let mut current = String::from("       ");
-    for name in names {
+    for (at, name) in names.iter().enumerate() {
         let piece = format!(" {name},");
-        if width(&current) + width(&piece) > 100 && current.trim() != "" {
+        let spare = usize::from(at + 1 < names.len());
+        if width(&current) + width(&piece) + spare > 100 && current.trim() != "" {
             lines.push(std::mem::replace(&mut current, String::from("       ")));
         }
         current.push_str(&piece);

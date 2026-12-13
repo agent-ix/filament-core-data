@@ -162,18 +162,19 @@ pub(super) fn width(value: &str) -> usize {
     value.encode_utf16().count()
 }
 
-/// The opening of `impl<'de> {path}<'de> for {name}`, which rustfmt moves the
-/// `for` clause and the brace of onto their own lines once it passes 100 columns.
-pub(super) fn deserialize_header(path: &str, name: &str) -> Vec<String> {
-    let line = format!("impl<'de> {path}<'de> for {name} {{");
+/// The opening of `{head} for {name}`, which rustfmt moves the `for` clause and
+/// the brace of onto their own lines once it passes 100 columns.
+pub(super) fn impl_header(head: &str, name: &str) -> Vec<String> {
+    let line = format!("{head} for {name} {{");
     if width(&line) <= 100 {
         return vec![line];
     }
-    vec![
-        format!("impl<'de> {path}<'de>"),
-        format!("    for {name}"),
-        "{".to_owned(),
-    ]
+    vec![head.to_owned(), format!("    for {name}"), "{".to_owned()]
+}
+
+/// The opening of `impl<'de> {path}<'de> for {name}`.
+pub(super) fn deserialize_header(path: &str, name: &str) -> Vec<String> {
+    impl_header(&format!("impl<'de> {path}<'de>"), name)
 }
 
 /// A tuple struct over one type, split as rustfmt splits it past 100 columns.
