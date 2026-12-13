@@ -81,8 +81,9 @@ the crates whose agreement is evidence remain independent of it.
 ## Rationale
 
 Two of the prohibited paths carry more than the usual non-disruption argument.
-`crates/semantic-ir` is the independent Rust reader of FR-059: it declares no
-dependency at all, and its agreement with the issue #20 oracle is *evidence*
+`crates/semantic-ir` is the independent Rust reader of FR-059. It has no runtime
+dependencies and uses a compile-time trace annotation macro. Its agreement
+with the issue #20 oracle is *evidence*
 precisely because nothing it reads is shared with the thing it judges. A
 dependency from that crate to this one — or a shared module extracted from
 both — would turn the evidence into a shared implementation and prove nothing.
@@ -138,7 +139,7 @@ revert rehearsal to verify rollback.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| NFR-032-AC-2 | `cargo metadata` shows no dependency edge from `agent-ix-semantic-ir` or `agent-ix-conformance-adapter` to the extraction frontend crate; the edge from the extraction frontend crate to `agent-ix-semantic-ir` is present and is the only path edge it declares. | Test (TC-1311) |
+| NFR-032-AC-2 | `cargo metadata` shows no dependency edge from `agent-ix-semantic-ir` or `agent-ix-conformance-adapter` to the extraction frontend crate. The frontend declares and resolves `agent-ix-semantic-ir` as its sole production path dependency. Its sole dev path dependency is `agent-ix-semantic-schema` for the relationship carrier tests, and it resolves only as a dev edge. | Test (TC-1311) |
 | NFR-032-AC-5 | After the full crate suite runs, `git status --porcelain` is empty in this repository's fixture directories. | Test (TC-1314) |
 
 ## Dependencies
