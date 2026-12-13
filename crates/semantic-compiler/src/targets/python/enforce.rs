@@ -26,6 +26,8 @@ const ERROR_IMPORT: &str = "from pydantic_core import PydanticCustomError as _Se
 const CALLABLE_IMPORT: &str = "from collections.abc import Callable";
 const ENUM_IMPORT: &str = "from enum import StrEnum";
 const VALIDATOR: &str = "_semantic_subsets";
+const NULL_VALIDATOR: &str = "_semantic_nulls";
+const NULL_REFUSED: &str = "null_not_permitted";
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
     static NULL: Json = Json::Null;
@@ -156,7 +158,8 @@ pub(super) fn apply(
     let types = Types::new(ir);
     let nodes = list(ir, "types");
     let wants = nodes.iter().any(|node| {
-        !enforcement::subset_checks(&types, node).is_empty()
+        !not_nullable(&types, node).is_empty()
+            || !enforcement::subset_checks(&types, node).is_empty()
             || enforcement::machine(&types, node).is_some()
             || !enforcement::frames(&types, node).is_empty()
             || !enforcement::effective_states(&types, node).is_empty()
@@ -176,10 +179,14 @@ pub(super) fn apply(
         let subsets = enforcement::subset_checks(&types, node);
         let machine = enforcement::machine(&types, node);
         let frames = enforcement::frames(&types, node);
-        if subsets.is_empty() && machine.is_none() && frames.is_empty() {
+        let optional = not_nullable(&types, node);
+        if subsets.is_empty() && machine.is_none() && frames.is_empty() && optional.is_empty() {
             continue;
         }
         let model = package.model(identity)?;
+        if !optional.is_empty() {
+            null_validator(&mut package, &model, &optional)?;
+        }
         if !subsets.is_empty() {
             subset_validator(&mut package, &model, &subsets)?;
             covered.insert(identity);
@@ -713,6 +720,69 @@ fn frame_check(
         output.push_str("    return None\n");
     }
     output
+}
+
+/// The effective fields of a record that are optional and not nullable, by
+/// the name they carry in a document.
+fn not_nullable<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a str> {
+    if text(node, "kind") != "record" {
+        return Vec::new();
+    }
+    types
+        .fields(node)
+        .into_iter()
+        .filter(|field| {
+            text(field, "presence") == "optional" && get(field, "nullable").as_bool() != Some(true)
+        })
+        .map(|field| text(field, "name"))
+        .collect()
+}
+
+/// Inserts the model validator that refuses a written `null` for an optional
+/// field that is not nullable, which the producer types as `T | None`.
+#[implements("FR-054-AC-25")]
+fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with(&format!("    def {NULL_VALIDATOR}(")))
+    {
+        return Err(format!(
+            "the model {} already declares {NULL_VALIDATOR}",
+            model.class
+        ));
+    }
+    let listed: Vec<String> = names.iter().map(|name| string(name)).collect();
+    let body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        format!("    def {NULL_VALIDATOR}(cls, value):"),
+        "        if isinstance(value, dict):".to_owned(),
+        format!("            for name in ({},):", listed.join(", ")),
+        "                if name in value and value[name] is None:".to_owned(),
+        "                    raise _SemanticCustomError(".to_owned(),
+        format!("                        {},", string(NULL_REFUSED)),
+        "                        'an optional field that is not nullable is written null',"
+            .to_owned(),
+        "                    )".to_owned(),
+        "        return value".to_owned(),
+    ];
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
 }
 
 #[cfg(test)]

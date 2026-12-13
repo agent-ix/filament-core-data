@@ -135,11 +135,10 @@ pub mod wide_option {
         T: FromStr + ToString,
         T::Err: Display,
     {
-        <Option<String> as Deserialize>::deserialize(deserializer)?
-            .map(|wire| {
-                super::parse_canonical_integer::<T>(&wire).map_err(serde::de::Error::custom)
-            })
-            .transpose()
+        let wire = <String as Deserialize>::deserialize(deserializer)?;
+        super::parse_canonical_integer::<T>(&wire)
+            .map(Some)
+            .map_err(serde::de::Error::custom)
     }
 }
 
@@ -168,16 +167,13 @@ pub mod wide_option_vec {
         T: FromStr + ToString,
         T::Err: Display,
     {
-        <Option<Vec<String>> as Deserialize>::deserialize(deserializer)?
-            .map(|wires| {
-                wires
-                    .into_iter()
-                    .map(|wire| {
-                        super::parse_canonical_integer::<T>(&wire).map_err(serde::de::Error::custom)
-                    })
-                    .collect()
+        <Vec<String> as Deserialize>::deserialize(deserializer)?
+            .into_iter()
+            .map(|wire| {
+                super::parse_canonical_integer::<T>(&wire).map_err(serde::de::Error::custom)
             })
-            .transpose()
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some)
     }
 }
 

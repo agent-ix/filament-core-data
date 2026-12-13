@@ -314,13 +314,13 @@ struct NodeWire {
     elapsed: crate::Millis,
     #[serde(default = "crate::types::node::default_status")]
     status: crate::Status,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     children: Option<Vec<crate::NodeRef>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     tags: Option<crate::TextList>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     attrs: Option<crate::TextMap>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     payload: Option<crate::Payload>,
 }
 

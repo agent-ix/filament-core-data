@@ -153,7 +153,8 @@ pub enum FieldRefusal {
     "FR-054-AC-4",
     "FR-054-AC-10",
     "FR-054-AC-12",
-    "FR-054-AC-24"
+    "FR-054-AC-24",
+    "FR-054-AC-25"
 )]
 pub fn field(
     element: &str,
