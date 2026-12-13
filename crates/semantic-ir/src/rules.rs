@@ -1383,7 +1383,7 @@ impl ReferenceContext<'_, '_> {
 
 #[implements("FR-028-AC-14")]
 #[implements("FR-050-AC-19")]
-#[implements("FR-157-AC-3")]
+#[implements("FR-157-AC-3", "FR-157-AC-26")]
 fn per_type<'a>(
     document: &Document<'a>,
     exports: Option<ImportedExports<'a>>,

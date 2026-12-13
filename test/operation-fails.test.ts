@@ -68,6 +68,21 @@ describe("operation failures in the independent readers", () => {
 		}
 	});
 
+	/** Trace: FR-157-AC-26 */
+	it("refuses the clock and a unit as a failure type in the TypeScript reader and the oracle", () => {
+		for (const typeRef of [
+			"ix://filament/native/Clock",
+			"ix://filament/unit/si/m",
+		]) {
+			expect(reader(failing(typeRef))).toEqual([
+				["UNRESOLVED_TYPE_REF", "types.15.operations.1.fails.typeRef"],
+			]);
+			expect(oracle(failing(typeRef))).toEqual([
+				["UNRESOLVED_TYPE_REF", "/ir/types/15/operations/1/fails/typeRef"],
+			]);
+		}
+	});
+
 	/** Trace: FR-157-AC-4 */
 	it("admits a record, an enumeration and a native failure type", () => {
 		for (const typeRef of [

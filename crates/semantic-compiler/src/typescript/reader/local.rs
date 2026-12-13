@@ -452,7 +452,7 @@ impl<'a> Check<'a> {
         self.constraints(node, at);
     }
 
-    #[implements("FR-157-AC-3")]
+    #[implements("FR-157-AC-3", "FR-157-AC-26")]
     fn operation(&mut self, node: &'a Json, at: &str, clauses: &HashSet<&str>) {
         self.claim(node, at);
         let mut names = HashSet::new();

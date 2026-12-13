@@ -265,6 +265,20 @@ fn runner_files(input: &Json) -> BTreeMap<String, String> {
         }
     }
     files.insert(
+        "__init__.py".to_owned(),
+        concat!(
+            "\"\"\"Generated package.\"\"\"\n",
+            "\n",
+            "from .constructs import ABSTRACT, OrderRepository\n",
+            "\n",
+            "__all__ = [\n",
+            "    \"ABSTRACT\",\n",
+            "    \"OrderRepository\",\n",
+            "]\n",
+        )
+        .to_owned(),
+    );
+    files.insert(
         "constructs.py".to_owned(),
         concat!(
             "\"\"\"Construct metadata of the generated types (FR-079, FR-142).\n",
@@ -292,7 +306,13 @@ fn runner_files(input: &Json) -> BTreeMap<String, String> {
     files
 }
 
-fn python(ir: &Value) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+fn python_with(
+    ir: &Value,
+    tweak: impl Fn(&mut BTreeMap<String, String>),
+) -> (
+    BTreeMap<String, String>,
+    agent_ix_semantic_compiler::targets::Generation,
+) {
     let request = parse(
         &json!({
             "contractVersion": "1.0.0",
@@ -326,6 +346,7 @@ fn python(ir: &Value) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
     let mut produced = BTreeMap::new();
     let mut produce = |input: &Json| {
         produced = runner_files(input);
+        tweak(&mut produced);
         Ok(produced.clone())
     };
     let generation = generate_with_producer(
@@ -335,6 +356,11 @@ fn python(ir: &Value) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
         Some(&mut produce),
     )
     .unwrap();
+    (produced, generation)
+}
+
+fn python(ir: &Value) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+    let (produced, generation) = python_with(ir, |_| {});
     assert_eq!(
         generation.state,
         State::Success,
@@ -420,7 +446,7 @@ fn json_schema_carries_fails_in_the_operation_annotations() {
     assert!(find.get("fails").is_none());
 }
 
-#[trace("TC-1980", "FR-157-AC-18")]
+#[trace("TC-1983", "FR-157-AC-18")]
 #[test]
 fn the_typescript_classifier_reports_a_changed_failure_as_breaking() {
     let classification = |before: &Value, after: &Value| {
@@ -440,4 +466,154 @@ fn the_typescript_classifier_reports_a_changed_failure_as_breaking() {
     assert_eq!(classification(&plain, &failing), "breaking");
     assert_eq!(classification(&failing, &plain), "breaking");
     assert_eq!(classification(&failing, &other), "breaking");
+}
+
+/// A document in which the alias named for `name` is renamed to `OperationResult`.
+fn with_result_type(mut ir: Value) -> Value {
+    let note = ir["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|ty| ty["identity"] == "ix://agent-ix/orders/FR-001Note")
+        .unwrap();
+    note["displayName"] = json!("OperationResult");
+    ir
+}
+
+fn refusal(target: &str, ir: &Value) -> Value {
+    let scratch = tempfile::tempdir().unwrap();
+    let input = scratch.path().join("ir.json");
+    fs::write(&input, serde_json::to_vec(ir).unwrap()).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["generate", "--target", target, "--ir"])
+        .arg(&input)
+        .arg("--out-root")
+        .arg(scratch.path().join("out"))
+        .output()
+        .unwrap();
+    serde_json::from_slice(&result.stdout).expect("manifest")
+}
+
+#[trace("TC-1985", "FR-157-AC-23")]
+#[test]
+fn typescript_refuses_a_type_named_like_the_emitted_operation_result() {
+    let clash = refusal("typescript", &with_result_type(failing(true)));
+    assert_eq!(clash["state"], "unsupported");
+    let [diagnostic] = clash["diagnostics"].as_array().unwrap().as_slice() else {
+        panic!("{clash}");
+    };
+    assert_eq!(
+        diagnostic["code"],
+        "agent-ix.typescript-backend.IDENTIFIER_COLLISION"
+    );
+    assert_eq!(diagnostic["owner"], "ix://agent-ix/orders/FR-001Note");
+    assert!(diagnostic["message"]
+        .as_str()
+        .unwrap()
+        .starts_with("/ir/types/7:"));
+    let mut records_only = plain();
+    operation(&mut records_only, CLEAR)["fails"] = json!({"typeRef": NATIVE});
+    let accepted = refusal("typescript", &with_result_type(records_only));
+    assert_eq!(accepted["state"], "success", "{accepted}");
+}
+
+#[trace("TC-1986", "FR-157-AC-24")]
+#[test]
+fn python_refuses_a_generated_name_the_package_already_binds() {
+    let clashes: [(&str, fn(&mut BTreeMap<String, String>)); 3] = [
+        ("an imported model", |files| {
+            let constructs = files.get_mut("constructs.py").unwrap();
+            *constructs = constructs.replace(
+                "from .Order import Order\n",
+                "from .Order import Order\nfrom .OrderPlaced import OrderPlaced as OrderPlacedFailure\n",
+            );
+        }),
+        ("a declared name", |files| {
+            files
+                .get_mut("constructs.py")
+                .unwrap()
+                .push_str("\nOPERATION_FAILURES = {}\n");
+        }),
+        ("a root export", |files| {
+            let root = files.get_mut("__init__.py").unwrap();
+            *root = root.replace(
+                "from .constructs import",
+                "from .Other import StringFailure\nfrom .constructs import",
+            );
+        }),
+    ];
+    for (what, tweak) in clashes {
+        let (_, generation) = python_with(&failing(true), tweak);
+        assert_eq!(generation.state, State::Invalid, "{what}");
+        assert!(generation.files.is_empty(), "{what}");
+        let [diagnostic] = generation.diagnostics.as_slice() else {
+            panic!("{what}: {:?}", generation.diagnostics);
+        };
+        assert_eq!(
+            diagnostic.code, "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
+            "{what}"
+        );
+    }
+}
+
+#[trace("TC-1986", "FR-157-AC-25")]
+#[test]
+fn python_exports_the_generated_names_from_the_package_root() {
+    let (_, files) = python(&failing(true));
+    assert!(files["__init__.py"].contains(concat!(
+        "from .constructs import ABSTRACT, OPERATION_FAILURES, OrderPlacedFailure, ",
+        "OrderRepository, StringFailure\n"
+    )));
+    assert!(files["__init__.py"].contains(concat!(
+        "__all__ = [\n",
+        "    \"ABSTRACT\",\n",
+        "    \"OPERATION_FAILURES\",\n",
+        "    \"OrderPlacedFailure\",\n",
+        "    \"OrderRepository\",\n",
+        "    \"StringFailure\",\n",
+        "]\n"
+    )));
+}
+
+/// The diagnostics and result state the TypeScript target reader decides for `ir`.
+fn target_reader(ir: &Value) -> Value {
+    let case = parse(&json!({"input": {"ir": ir}}).to_string()).unwrap();
+    let mut answer = String::new();
+    agent_ix_semantic_compiler::typescript::conformance_answer("fails", &case, &mut answer)
+        .unwrap();
+    serde_json::from_str(&answer).unwrap()
+}
+
+#[trace("TC-1974", "TC-1987", "FR-157-AC-3", "FR-157-AC-26")]
+#[test]
+fn the_typescript_target_reader_resolves_the_failure_type() {
+    let mut ir = plain();
+    assert_eq!(target_reader(&ir)["resultState"], "success");
+    for (type_ref, refused) in [
+        (FAILURE, false),
+        ("ix://agent-ix/orders/Absent", true),
+        ("ix://filament/native/Clock", true),
+        ("ix://filament/unit/si/m", true),
+    ] {
+        operation(&mut ir, SAVE)["fails"] = json!({"typeRef": type_ref});
+        let answer = target_reader(&ir);
+        let codes: Vec<_> = answer["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|diagnostic| {
+                diagnostic["pointer"]
+                    .as_str()
+                    .is_some_and(|pointer| pointer.ends_with("/fails/typeRef"))
+            })
+            .collect();
+        assert_eq!(codes.is_empty(), !refused, "{type_ref}: {answer}");
+        for diagnostic in codes {
+            assert_eq!(
+                diagnostic["diagnostic"]["code"],
+                "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF"
+            );
+        }
+        assert_eq!(answer["resultState"] == "invalid", refused, "{type_ref}");
+    }
 }

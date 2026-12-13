@@ -134,3 +134,22 @@ fn adding_removing_or_changing_fails_is_breaking() {
     assert_eq!(classified(&failing, &plain), Classification::Breaking);
     assert_eq!(classified(&failing, &other), Classification::Breaking);
 }
+
+#[trace("TC-1987", "FR-157-AC-26")]
+#[test]
+fn the_clock_and_unit_references_are_not_failure_types() {
+    for type_ref in [
+        "ix://filament/native/Clock",
+        "ix://filament/unit/si/m",
+        "ix://filament/unit/si/Absent",
+    ] {
+        assert_eq!(
+            verdict(&failing_on(type_ref)),
+            [(
+                "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+                "/ir/types/15/operations/1/fails/typeRef".to_owned()
+            )],
+            "{type_ref}"
+        );
+    }
+}

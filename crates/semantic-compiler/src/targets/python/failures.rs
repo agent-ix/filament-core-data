@@ -29,6 +29,29 @@ const FRESH_MODULE: &str = concat!(
     "from __future__ import annotations\n",
 );
 
+/// A native failure type, as the annotation the qualified producer renders for
+/// it and the import that annotation needs. A native type has no schema
+/// document, so the producer's own table of annotations is the only source.
+const NATIVES: &[(&str, &str, Option<&str>)] = &[
+    ("UUID", "UUID", Some("from uuid import UUID")),
+    ("Boolean", "bool", None),
+    ("Integer", "int", None),
+    ("Decimal", "Decimal", Some("from decimal import Decimal")),
+    ("String", "str", None),
+    (
+        "Timestamp",
+        "datetime",
+        Some("from datetime import datetime"),
+    ),
+    (
+        "Duration",
+        "timedelta",
+        Some("from datetime import timedelta"),
+    ),
+    ("Bytes", "bytes", None),
+    ("JsonObject", "Any", Some("from typing import Any")),
+];
+
 /// One operation that declares a failure type.
 struct Failing {
     owner: String,
@@ -42,7 +65,7 @@ struct Failing {
 struct Exception {
     name: String,
     annotation: String,
-    import: String,
+    import: Option<String>,
 }
 
 /// Adds the failure channel of every operation that declares `fails` to the
@@ -183,6 +206,19 @@ fn exception(
     request: &Json,
     files: &BTreeMap<String, String>,
 ) -> Result<Exception, String> {
+    if let Some(tail) = identity.strip_prefix("ix://filament/native/") {
+        let (_, annotation, import) = NATIVES
+            .iter()
+            .find(|(name, _, _)| *name == tail)
+            .ok_or_else(|| {
+                format!("the native failure type {identity} has no Python annotation")
+            })?;
+        return Ok(Exception {
+            name: format!("{tail}Failure"),
+            annotation: (*annotation).to_owned(),
+            import: import.map(str::to_owned),
+        });
+    }
     let (path, document) = document_of(request, identity)
         .ok_or_else(|| format!("no schema document projects the failure type {identity}"))?;
     let title = document
@@ -199,7 +235,7 @@ fn exception(
     let stem = module.trim_end_matches(".py");
     Ok(Exception {
         name: format!("{class}Failure"),
-        import: format!("from .{stem} import {model}"),
+        import: Some(format!("from .{stem} import {model}")),
         annotation: model,
     })
 }
@@ -258,7 +294,7 @@ fn document_protocols(
 fn add_imports(source: &mut String, exceptions: &BTreeMap<&str, Exception>) -> Result<(), String> {
     let needed: BTreeSet<&str> = exceptions
         .values()
-        .map(|exception| exception.import.as_str())
+        .filter_map(|exception| exception.import.as_deref())
         .filter(|statement| !source.lines().any(|line| line == *statement))
         .collect();
     if needed.is_empty() {

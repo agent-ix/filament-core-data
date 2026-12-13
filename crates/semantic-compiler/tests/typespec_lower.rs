@@ -793,3 +793,16 @@ fn native_typespec_refuses_a_fails_interface() {
         "{findings:?}"
     );
 }
+
+#[trace("TC-1975", "FR-157-AC-8")]
+#[test]
+fn native_typespec_refuses_a_fails_namespace() {
+    let findings =
+        lower_operations("  @fails(AgentIx.Semantic) save(order: Order): Order;").unwrap_err();
+    assert!(
+        findings
+            .iter()
+            .any(|(code, _)| code == "agent-ix.compiler.UNSUPPORTED_DECLARATION"),
+        "{findings:?}"
+    );
+}

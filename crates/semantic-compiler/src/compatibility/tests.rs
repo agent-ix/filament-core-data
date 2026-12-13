@@ -371,7 +371,7 @@ fn tuple_change_follows_position_and_resolved_reference() {
     assert_eq!(position.family, "type");
 }
 
-#[trace("TC-1980", "FR-157-AC-17")]
+#[trace("TC-1982", "FR-157-AC-17")]
 #[test]
 fn adding_removing_or_changing_fails_is_breaking() {
     const OPERATION: &str = "ix://agent-ix/assurance/type/Artifact/update";
