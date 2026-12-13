@@ -3,7 +3,9 @@
 use super::checks::{self, BoundDisposition, Constraint, Subject};
 use crate::rust_serde::constraints::{Bound, Check};
 use crate::rust_serde::envelope::doc_comments;
-use crate::rust_serde::literals::{call, rust_string, width};
+use crate::rust_serde::literals::{
+    call, deserialize_header, impl_header, rust_string, tuple_struct, width,
+};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
 
@@ -231,7 +233,7 @@ fn deserialize(lines: &mut Vec<String>, model: &Newtype<'_>) {
     let name = model.name;
     let inner = model.inner;
     if model.wide_integer {
-        lines.push(format!("impl serde::Serialize for {name} {{"));
+        lines.extend(impl_header("impl serde::Serialize", name));
         parts(
             lines,
             &[
@@ -251,7 +253,7 @@ fn deserialize(lines: &mut Vec<String>, model: &Newtype<'_>) {
     } else {
         "Deserialize"
     };
-    lines.push(format!("impl<'de> {path}<'de> for {name} {{"));
+    lines.extend(deserialize_header(path, name));
     parts(
         lines,
         &[
@@ -324,15 +326,10 @@ pub fn render_newtype<'a>(model: &Newtype<'a>, constraints: &[Constraint<'a>]) -
         model.kind,
         model.unknown_policy,
     );
-    lines.push(
-        if model.wide_integer {
-            ""
-        } else {
-            "use serde::{Deserialize, Serialize};"
-        }
-        .to_owned(),
-    );
-    lines.push(String::new());
+    if !model.wide_integer {
+        lines.push("use serde::{Deserialize, Serialize};".to_owned());
+        lines.push(String::new());
+    }
     lines.extend(checks::constants(&subject, constraints));
     let mut comments = String::new();
     doc_comments(&mut comments, model.docs, "");
@@ -349,7 +346,7 @@ pub fn render_newtype<'a>(model: &Newtype<'a>, constraints: &[Constraint<'a>]) -
     }
     let name = model.name;
     let inner = model.inner;
-    lines.push(format!("pub struct {name}({inner});"));
+    lines.extend(tuple_struct(name, inner));
     lines.push(String::new());
     lines.push(format!("impl {name} {{"));
     parts(

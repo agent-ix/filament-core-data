@@ -401,3 +401,83 @@ pub(crate) fn type_index(ir: &Json) -> BTreeMap<&str, usize> {
         .map(|(index, node)| (text(node, "identity"), index))
         .collect()
 }
+
+/// A decimal default spelled at the scale of its subject, so `"1.5"` on a
+/// scale-2 subject is `"1.50"`; a value that is not a plain decimal spelling is
+/// returned as it is.
+#[implements("FR-066-AC-30", "FR-100-AC-20")]
+pub(crate) fn at_scale(default: &Json, scale: Option<usize>) -> Json {
+    let Some(scale) = scale.filter(|scale| *scale > 0) else {
+        return default.clone();
+    };
+    let pad = |value: &Json| match value.as_str() {
+        Some(text) if !text.contains(['e', 'E']) => {
+            let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+            Json::Str(format!("{whole}.{fraction:0<scale$}"))
+        }
+        _ => value.clone(),
+    };
+    match default.as_array() {
+        Some(items) => Json::Array(items.iter().map(pad).collect()),
+        None => pad(default),
+    }
+}
+
+/// The type each constraint of a type list constrains.
+///
+/// An entry with no `appliesTo`, or one naming its own list's type, constrains
+/// that type. An entry naming another type of the document constrains the
+/// named type. An entry naming anything else (a native type, a unit, a type of
+/// another package) has no type of this document to render on: no target may
+/// apply it to the declaring type or drop it, so each refuses generation.
+pub(crate) struct Subjects<'a> {
+    by_subject: BTreeMap<&'a str, Vec<&'a Json>>,
+    refused: Vec<agent_ix_semantic_ir::diag::Located>,
+}
+
+impl<'a> Subjects<'a> {
+    #[implements("FR-100-AC-19", "FR-100-AC-22")]
+    pub(crate) fn new(ir: &'a Json) -> Self {
+        use agent_ix_semantic_ir::diag::{Located, Severity};
+        let defined: BTreeSet<&str> = list(ir, "types")
+            .iter()
+            .map(|node| text(node, "identity"))
+            .collect();
+        let mut by_subject: BTreeMap<&str, Vec<&Json>> = BTreeMap::new();
+        let mut refused = Vec::new();
+        for (position, node) in list(ir, "types").iter().enumerate() {
+            let own = text(node, "identity");
+            for (at, entry) in list(node, "constraints").iter().enumerate() {
+                let named = entry.get("appliesTo").and_then(Json::as_str).unwrap_or(own);
+                if defined.contains(named) {
+                    by_subject.entry(named).or_default().push(entry);
+                } else {
+                    let pointer = format!("/ir/types/{position}/constraints/{at}");
+                    refused.push(Located {
+                        message: format!("{pointer}: the constraint names {named}, which is no type of this document, so no target can render it on its subject"),
+                        pointer,
+                        code: "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+                        severity: Severity::Error,
+                        owner: own.to_owned(),
+                        blocking: true,
+                        locus: None,
+                    });
+                }
+            }
+        }
+        Self {
+            by_subject,
+            refused,
+        }
+    }
+
+    /// The constraints whose subject is the type `identity`.
+    pub(crate) fn of(&self, identity: &str) -> Vec<&'a Json> {
+        self.by_subject.get(identity).cloned().unwrap_or_default()
+    }
+
+    /// The diagnostics for the entries that name no type of the document.
+    pub(crate) fn refused(&self) -> &[agent_ix_semantic_ir::diag::Located] {
+        &self.refused
+    }
+}

@@ -8,7 +8,9 @@ pub(crate) use structural::FrameCheck;
 use super::checks::{self, Constraint, Subject};
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
 use crate::rust_serde::identity;
-use crate::rust_serde::literals::{const_item, rust_string, width, Literal};
+use crate::rust_serde::literals::{
+    const_item, deserialize_header, impl_header, rust_string, width, Literal,
+};
 use crate::rust_serde::names::serde_rename;
 use crate::rust_serde::rows::FieldMapping;
 use agent_ix_semantic_ir::json::Json;
@@ -239,7 +241,7 @@ fn default_functions(model: &Record<'_>, output: &mut Vec<String>) {
                 "fn default_{identifier}() -> {} {{",
                 field.mapping.rust_type
             ));
-            output.push(format!("    {expression}"));
+            output.push(expression.to_owned());
             lines(output, &["}", ""]);
         }
     }
@@ -448,7 +450,7 @@ fn constructor(
 
 fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool, empty: bool) {
     let name = model.name;
-    output.push(format!("impl<'de> Deserialize<'de> for {name} {{"));
+    output.extend(deserialize_header("Deserialize", name));
     lines(
         output,
         &[
@@ -480,11 +482,28 @@ fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool,
         output.push(format!("            {tail}"));
     } else {
         output.push("        Self::try_new(".to_owned());
-        output.extend(
-            arguments
-                .iter()
-                .map(|argument| format!("            {argument},")),
-        );
+        if arguments.iter().all(|argument| width(argument) <= 10) {
+            // rustfmt packs arguments of at most ten columns, as it packs short
+            // array elements.
+            let mut current = String::from("           ");
+            for (at, argument) in arguments.iter().enumerate() {
+                let piece = format!(" {argument},");
+                // A packed item keeps the space that would follow it, which the
+                // last item has no need of.
+                let spare = usize::from(at + 1 < arguments.len());
+                if width(&current) + width(&piece) + spare > 100 && !current.trim().is_empty() {
+                    output.push(std::mem::replace(&mut current, String::from("           ")));
+                }
+                current.push_str(&piece);
+            }
+            output.push(current);
+        } else {
+            output.extend(
+                arguments
+                    .iter()
+                    .map(|argument| format!("            {argument},")),
+            );
+        }
         output.push("        )".to_owned());
         output.push(format!("        {tail}"));
     }
@@ -499,7 +518,7 @@ fn identity_equality(model: &Record<'_>, output: &mut Vec<String>) {
     output.push(format!(
         "/// Instances of \x60{name}\x60 are equal when their identity fields are equal."
     ));
-    output.push(format!("impl PartialEq for {name} {{"));
+    output.extend(impl_header("impl PartialEq", name));
     output.push("    fn eq(&self, other: &Self) -> bool {".to_owned());
     let comparisons: Vec<_> = model
         .identity_members
@@ -523,7 +542,7 @@ fn identity_equality(model: &Record<'_>, output: &mut Vec<String>) {
     output.push(format!(
         "/// Instances of \x60{name}\x60 hash by their identity fields."
     ));
-    output.push(format!("impl ::std::hash::Hash for {name} {{"));
+    output.extend(impl_header("impl ::std::hash::Hash", name));
     output.push("    fn hash<H: ::std::hash::Hasher>(&self, state: &mut H) {".to_owned());
     for member in model.identity_members {
         let line = format!("        ::std::hash::Hash::hash(&self.{member}, state);");
@@ -767,7 +786,7 @@ mod tests {
                         let default = (text(node, "defaultKind") == "semantic").then(|| {
                             let name = text(node, "defaultValue");
                             format!(
-                                "{element}::{}",
+                                "    {element}::{}",
                                 derive(name, type_ref, NameCase::Pascal).unwrap()
                             )
                         });

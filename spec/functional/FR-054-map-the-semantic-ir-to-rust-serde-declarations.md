@@ -385,6 +385,7 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-23 | An interface method whose operation's frame names only `modifies_receiver`, only `deletes_receiver: true` or only `deletes_parameters` takes `&mut self`, and one whose frame has every member empty takes `&self`. | Test (TC-2021) |
 | FR-054-AC-24 | A collection field whose `nullable` is true accepts `null` for the collection and refuses `null` as an element, and where its `presence` is optional an absent member, a written `null` and a value deserialize to three distinct states. | Test (TC-2050, TC-2051) |
 | FR-054-AC-25 | The generated Rust of a field whose `presence` is optional and whose `nullable` is false refuses a written `null`, whether the field is single or a collection. | Test (TC-2070) |
+| FR-054-AC-26 | A constraint in a type's own list whose `appliesTo` names no type of the document raises the blocking `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE` at the entry's pointer, and the Rust backend writes no file. | Test (TC-2104) |
 
 ## Dependencies
 

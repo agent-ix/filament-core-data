@@ -9,6 +9,7 @@ use ix_trace_rs::implements;
 
 use super::names::{reserve, Collision};
 use crate::array;
+use crate::enforcement::Subjects;
 use crate::rust_serde::model::Types;
 
 const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wire-form";
@@ -213,7 +214,7 @@ struct Resolver<'a> {
     document: Document<'a>,
     names: HashMap<&'a str, String>,
     constructs: HashMap<(&'a str, &'a str), Declaration>,
-    constraints: HashMap<&'a str, Vec<&'a Json>>,
+    constraints: Subjects<'a>,
 }
 
 #[implements("FR-064-AC-14", "FR-064-AC-19", "FR-064-AC-29")]
@@ -243,21 +244,11 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
             .chain(emits_result.then_some(OPERATION_RESULT)),
     )
     .map_err(ModelError::Names)?;
-    let mut constraints = HashMap::<&str, Vec<&Json>>::new();
-    for definition in &definitions {
-        for constraint in array(definition, "constraints") {
-            let subject = constraint
-                .get("appliesTo")
-                .and_then(Json::as_str)
-                .unwrap_or_else(|| text(definition, "identity"));
-            constraints.entry(subject).or_default().push(constraint);
-        }
-    }
     let resolver = Resolver {
         document,
         names,
         constructs,
-        constraints,
+        constraints: Subjects::new(ir),
     };
     let field_names = definitions
         .iter()
@@ -507,13 +498,7 @@ impl<'a> Resolver<'a> {
             .type_of(identity)
             .filter(|_| seen.insert(identity))
         {
-            constraints.extend(
-                self.constraints
-                    .get(identity)
-                    .into_iter()
-                    .flatten()
-                    .copied(),
-            );
+            constraints.extend(self.constraints.of(identity));
             if self.kind(node) != "alias" {
                 break;
             }

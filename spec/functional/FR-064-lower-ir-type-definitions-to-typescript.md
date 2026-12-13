@@ -198,6 +198,7 @@ rather than the raw document.
 | FR-064-AC-28 | An alias carrying `min` `"0"` and `max` `"18446744073709551615"` over an unbounded `integer` definition renders as `string` while its target renders as `number`, and an alias carrying `max` `"100"` over that definition renders as `number`. | Unit |
 | FR-064-AC-29 | The native compiler renders the TypeScript declaration fixture with the current public type names, the scalar form of its integer alias, and the declared field, variant, and reference types. Reversing input type order preserves all declaration bytes. | Test |
 | FR-064-AC-30 | A definition named `Record` renders the mangled identifier `Record_` for every definition kind, a definition named for any other builtin global renders its own name, and the generated package compiles under `tsc` in each case. | Unit (TC-2020) |
+| FR-064-AC-31 | A constraint in a type's own list whose `appliesTo` names no type of the document raises the blocking `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE` at the entry's pointer, and the TypeScript backend writes no file. | Test (TC-2104) |
 
 ## Dependencies
 

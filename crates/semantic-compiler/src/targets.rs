@@ -641,6 +641,7 @@ fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
         })
         .filter_map(|node| kind_key(node.get("kind")?))
         .collect();
+    let subjects = crate::enforcement::Subjects::new(ir);
     array(ir, "types")
         .iter()
         .enumerate()
@@ -651,7 +652,15 @@ fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
             } else if kind_key(kind).is_some_and(|key| tuple_kinds.contains(&key)) {
                 Feature::Shape("tuple")
             } else if definition.get("scalar").and_then(Json::as_str) == Some("rational")
-                && array(definition, "constraints").iter().any(|constraint| {
+                && subjects
+                    .of(
+                        definition
+                            .get("identity")
+                            .and_then(Json::as_str)
+                            .unwrap_or_default(),
+                    )
+                    .iter()
+                    .any(|constraint| {
                     matches!(
                         constraint.get("keyword").and_then(Json::as_str),
                         Some("minNumerator" | "maxNumerator" | "minDenominator" | "maxDenominator")

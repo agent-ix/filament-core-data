@@ -1,7 +1,7 @@
 //! Source renderer for Rust enums and adjacently tagged unions.
 
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
-use crate::rust_serde::literals::{call, rust_string, width};
+use crate::rust_serde::literals::{call, deserialize_header, rust_string, width};
 use crate::rust_serde::names::serde_rename;
 use ix_trace_rs::implements;
 
@@ -71,7 +71,7 @@ fn serialization(output: &mut Vec<String>, name: &str, begin: &str) {
 }
 
 fn deserialization(output: &mut Vec<String>, name: &str) {
-    output.push(format!("impl<'de> Deserialize<'de> for {name} {{"));
+    output.extend(deserialize_header("Deserialize", name));
     lines(
         output,
         &[SERDE_DESERIALIZE, "    where", DESERIALIZER, "    {"],

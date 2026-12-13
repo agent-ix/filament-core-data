@@ -348,6 +348,7 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 #[trace("TC-707", "TC-1972", "FR-059-AC-10", "FR-090-AC-23")]
 #[trace("TC-2070", "FR-054-AC-25", "FR-066-AC-38")]
 #[trace("TC-2071", "FR-100-AC-18")]
+#[trace("TC-2100", "FR-100-AC-19")]
 #[trace(
     "TC-2000",
     "FR-156-AC-1",
@@ -447,6 +448,7 @@ fn the_generated_rust_crate_decides_every_row() {
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
 #[trace("TC-2071", "FR-100-AC-18")]
+#[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2070", "FR-066-AC-38")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
@@ -498,6 +500,7 @@ fn the_generated_typescript_validators_decide_every_row() {
 
 #[trace("TC-2070", "FR-066-AC-38")]
 #[trace("TC-2071", "FR-100-AC-18")]
+#[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2051", "FR-066-AC-37")]
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[test]
@@ -622,6 +625,7 @@ fn decide_with_python(target: &str) {
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
 #[trace("TC-2071", "FR-100-AC-18")]
+#[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2070", "FR-066-AC-38")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
@@ -632,6 +636,7 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
 #[trace("TC-2071", "FR-100-AC-18")]
+#[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2070", "FR-066-AC-38")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {

@@ -70,7 +70,13 @@ fn collection_multiplicity(field: &RecordField<'_>, output: &mut Vec<String>) {
         output.extend(header);
     } else {
         output.push("        {".to_owned());
-        output.push(format!("            let items = &{};", field.identifier));
+        let line = format!("            let items = &{};", field.identifier);
+        if width(&line) <= 100 {
+            output.push(line);
+        } else {
+            output.push("            let items =".to_owned());
+            output.push(format!("                &{};", field.identifier));
+        }
     }
     let identity = field.text("identity");
     if lower > 0 {
@@ -250,7 +256,17 @@ pub(super) fn render(constant: &str, field: &RecordField<'_>, output: &mut Vec<S
             format!("&{identifier}")
         };
         output.extend(header.into_iter().flatten());
-        output.push(format!("{indent}for {item_binding} in {source} {{"));
+        let header = format!("{indent}for {item_binding} in {source}");
+        if width(&format!("{header} {{")) <= 100 {
+            output.push(format!("{header} {{"));
+        } else if width(&header) <= 100 {
+            output.push(header);
+            output.push(format!("{indent}{{"));
+        } else {
+            output.push(format!("{indent}for {item_binding} in"));
+            output.push(format!("{indent}    {source}"));
+            output.push(format!("{indent}{{"));
+        }
         output.extend(element);
         output.push(format!("{indent}}}"));
         if held {
