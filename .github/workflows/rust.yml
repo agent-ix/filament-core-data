@@ -44,12 +44,24 @@ jobs:
           npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
       - uses: ./.github/actions/warm-test-cargo-cache
 
+      - name: Check out the pinned FSpec Option vectors
+        uses: actions/checkout@v4
+        with:
+          repository: agent-ix/filament-specification
+          ref: 17d49a98a3ab9fedf4b5020689519ddfcdf0515b
+          path: node_modules/.cache/fspec-vectors
+          sparse-checkout: proposals/checked-package-v2/model-option-type-vectors.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Fetch dependencies for the restored Quire defaults control
         env:
           CARGO_NET_OFFLINE: "false"
         run: cargo test --offline --locked -j 4 -p agent-ix-extraction-frontend --test dependency_features tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rejected -- --exact --test-threads=4
 
       - name: Rust gates
+        env:
+          FSPEC_REPO: ${{ github.workspace }}/node_modules/.cache/fspec-vectors
         run: make test-rust
 
       - name: Deep Rust/Serde checks
