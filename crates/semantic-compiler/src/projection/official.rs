@@ -41,12 +41,12 @@ pub(super) fn emit(req: &Request<'_>) -> Result<Output> {
     let mut pins = json!({"@typespec/compiler":"1.15.0","@typespec/json-schema":"1.15.0","@typespec/protobuf":"0.85.0","@typespec/versioning":"0.85.0"});
     let temp = tempfile::tempdir()?;
     let root = temp.path();
-    let fields = sdk::invoke(
+    let declaration = sdk::invoke(
         root,
         "emit",
         &json!({"source":source,"format":req.format,"pins":pins,"schemaId":req.fixture["schemaId"]}),
     )?;
-    let names = fields
+    let names = declaration["names"]
         .as_array()
         .ok_or_else(|| invalid("missing compiler field list"))?;
     if names.len() != req.fields.len()
@@ -66,7 +66,7 @@ pub(super) fn emit(req: &Request<'_>) -> Result<Output> {
         schema(req, root, pins)
     } else {
         pins["protobufjs"] = json!("8.8.0");
-        wire(req, root, pins)
+        wire(req, root, pins, &declaration)
     }
 }
 
@@ -188,11 +188,12 @@ fn schema(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
 }
 
 #[implements("FR-151-AC-3", "FR-151-AC-5")]
-fn wire(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
+fn wire(req: &Request<'_>, root: &Path, pins: Value, declaration: &Value) -> Result<Output> {
     let package = text(req.fixture, "package")?;
     let message = text(req.fixture, "message")?;
     if !package.split('.').all(identifier)
-        || text(&req.raw["source"], "model")?.rsplit('.').next() != Some(message)
+        || declaration["packageName"] != package
+        || declaration["message"] != message
     {
         return Err(invalid("invalid wire package or message"));
     }
@@ -204,6 +205,40 @@ fn wire(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
     let current = sdk::invoke(root, "protobuf", &json!({"proto":raw,"pins":pins}))?;
     let definitions = object(&current, "definitions")?;
     let fields = object(&current["definitions"][message], "fields")?;
+    for (name, source) in object(declaration, "fields")? {
+        let field = fields
+            .get(name)
+            .ok_or_else(|| invalid(format!("missing field {name}")))?;
+        let wire_type = match text(source, "type")? {
+            "TypeSpec.boolean" => "bool",
+            "TypeSpec.float32" => "float",
+            "TypeSpec.float64" => "double",
+            "TypeSpec.string"
+            | "TypeSpec.int32"
+            | "TypeSpec.uint32"
+            | "TypeSpec.int64"
+            | "TypeSpec.uint64"
+            | "TypeSpec.bytes"
+            | "TypeSpec.Protobuf.sfixed32"
+            | "TypeSpec.Protobuf.sfixed64"
+            | "TypeSpec.Protobuf.fixed32"
+            | "TypeSpec.Protobuf.fixed64"
+            | "TypeSpec.Protobuf.sint32"
+            | "TypeSpec.Protobuf.sint64" => {
+                text(source, "type")?.rsplit('.').next().unwrap_or_default()
+            }
+            other => return Err(invalid(format!("unsupported wire source type {other}"))),
+        };
+        if field["type"] != wire_type
+            || field["id"] != source["id"]
+            || field["rule"] == "repeated"
+            || source["optional"] != (field["options"]["proto3_optional"] == true)
+        {
+            return Err(invalid(format!(
+                "emitted descriptor disagrees with selected field {name}"
+            )));
+        }
+    }
     if current["package"] != package
         || req.fixture["expected"] != current
         || fields.len() != req.fields.len()
@@ -233,6 +268,11 @@ fn wire(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
 
 #[implements("FR-151-AC-5")]
 fn compatible(previous: &Value, current: &Value) -> Result<()> {
+    if previous.get("nested").is_some() || current.get("nested").is_some() {
+        return Err(invalid(
+            "nested Protobuf descriptors require a nested compatibility check",
+        ));
+    }
     let old = previous.get("reserved").and_then(Value::as_array);
     if previous.get("reserved").is_some() && old.is_none() {
         return Err(invalid("malformed reservation history"));

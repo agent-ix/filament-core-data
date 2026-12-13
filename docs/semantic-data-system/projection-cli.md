@@ -26,6 +26,9 @@ package binds the mapping and profile versions. Select one source type in
 `projection`, declare it pure and deterministic, and match its preservation
 rule to the profile round trip. Give each mapped source field one distinct
 target locus. List omissions in both `omittedIdentities` and `allowedOmissions`.
+All adapters support `one-way`. Markdown, Arrow and Avro also support
+`declared-lossy` with explicit omissions. No adapter verifies an inverse
+transformation, so all lossless claims fail admission.
 
 | Format | Source and fixture | Output |
 |---|---|---|
@@ -41,6 +44,15 @@ For TypeSpec, supply `source.package`, `source.model` (fully qualified) and
 The export has the form `ix://{package.identity}/{model}`. Field names are
 preserved. The compiler accepts one official bundle per invocation and retains
 the bytes independently of validation aliases.
+
+Select a Protobuf model directly in a namespace with an explicit `@package`
+name. Its scalar fields need explicit `@field` numbers. The descriptor must
+match the selected package, model, field types, numbers and optionality.
+Nested descriptor history is unsupported.
+
+Supply a complete Avro source record conforming to the selected IR type,
+including required fields omitted from the projection. Unknown fields are
+invalid. Only required singular fields can be mapped to the writer.
 
 CSV, TSV and Parquet have graph checks and return unsupported for acyclic
 inputs pending dedicated writers. No format selects a consumer transport,

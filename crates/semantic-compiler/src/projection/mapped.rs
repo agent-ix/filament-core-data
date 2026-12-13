@@ -188,21 +188,59 @@ pub(super) fn tabular(
 }
 
 #[implements("FR-151-AC-8")]
-pub(super) fn avro(req: &Request<'_>, selected: &Value, definitions: &[Value]) -> Result<Output> {
+pub(super) fn avro(
+    req: &Request<'_>,
+    selected: &Value,
+    definitions: &[Value],
+    ir: &agent_ix_semantic_ir::json::Json,
+) -> Result<Output> {
     use apache_avro::{schema_compatibility::SchemaCompatibility, types::Value as Datum, Schema};
     if req.raw["profile"]["authority"] != "compatibility-bridge" {
         return Err(invalid("Avro requires compatibility-bridge authority"));
     }
     let fixture = req.fixture;
+    let record = fixture["record"]
+        .as_object()
+        .ok_or_else(|| invalid("expected an Avro source record"))?;
+    let source_fields = list(selected, "fields")?;
+    if record
+        .keys()
+        .any(|key| !source_fields.iter().any(|f| f["name"] == *key))
+    {
+        return Err(invalid("unmapped extra field in Avro source record"));
+    }
+    // Check the whole source, including fields explicitly omitted from this view.
+    let schemas = crate::json_schema::project(ir);
+    let schema = schemas
+        .files
+        .iter()
+        .find(|f| f.semantic_identities == [req.export])
+        .ok_or_else(|| invalid("no validating schema for Avro source"))?;
+    let siblings = schemas
+        .files
+        .iter()
+        .filter(|f| f.media_type == "application/schema+json" && f.path != schema.path)
+        .map(|f| f.text.as_str())
+        .collect::<Vec<_>>();
+    let validator = crate::embedded_schema::validator(&schema.text, &siblings).map_err(invalid)?;
+    validator.validate(&fixture["record"]).map_err(|e| {
+        invalid(format!(
+            "invalid Avro source record at {}: {e}",
+            e.instance_path()
+        ))
+    })?;
     let writer = Schema::parse(&fixture["writer"]).map_err(|e| invalid(e.to_string()))?;
     let reader = Schema::parse(&fixture["reader"]).map_err(|e| invalid(e.to_string()))?;
     SchemaCompatibility::can_read(&writer, &reader).map_err(|e| invalid(e.to_string()))?;
     let mut fields = Vec::new();
     let mut preserved = Vec::new();
-    for field in list(selected, "fields")? {
+    for field in source_fields {
         let Some(name) = req.fields.get(text(field, "identity")?) else {
             continue;
         };
+        if field["multiplicity"]["upper"] != 1 || field["presence"] != "required" {
+            return Err(invalid("Avro mapping requires singular required fields"));
+        }
         let value = &fixture["record"][text(field, "name")?];
         let definition = definitions
             .iter()

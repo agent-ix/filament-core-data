@@ -106,6 +106,19 @@ fn projection_binds_source_to_files() {
 #[test]
 fn projection_rejects_undeclared_and_false_lossless() {
     let tmp = tempdir().unwrap();
+    for body in ["42", " 42  "] {
+        let mut no_omissions = request("markdown");
+        no_omissions["fixture"]["document"] =
+            json!(format!("---\nid: example\n---\n# Revision\n{body}\n"));
+        run(tmp.path(), &no_omissions, "success");
+        for claim in ["byte-lossless", "structure-lossless", "semantic-lossless"] {
+            no_omissions["profile"]["roundTrip"] = json!(claim);
+            no_omissions["mapping"]["transformation"]["preservation"] = json!(claim);
+            assert!(run(tmp.path(), &no_omissions, "invalid")
+                .to_string()
+                .contains("unsupported round-trip"));
+        }
+    }
     let mut req = request("markdown");
     req["mapping"]["correspondences"]
         .as_array_mut()
@@ -265,6 +278,31 @@ fn projection_avro_compatibility() {
     let result = run(tmp.path(), &req, "success");
     assert_eq!(result["authority"], "compatibility-bridge");
     assert_eq!(result["evidence"]["decoded"], req["fixture"]["expected"]);
+    let datum = tmp.path().join("out/record.datum");
+    let before = fs::read(&datum).unwrap();
+    let mut extra = req.clone();
+    extra["fixture"]["record"]["discarded"] = json!(true);
+    assert!(run(tmp.path(), &extra, "invalid")
+        .to_string()
+        .contains("unmapped extra field"));
+    let mut multiple = req.clone();
+    multiple["source"]["types"][2]["fields"][1]["multiplicity"]["upper"] = json!(3);
+    run(tmp.path(), &multiple, "invalid");
+    multiple["fixture"]["record"]["revision"] = json!([12]);
+    run(tmp.path(), &multiple, "invalid");
+    let mut omitted = req.clone();
+    omitted["mapping"]["correspondences"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    omitted["profile"]["allowedOmissions"] = json!([format!("{EXPORT}/revision")]);
+    omitted["mapping"]["transformation"]["omittedIdentities"] =
+        omitted["profile"]["allowedOmissions"].clone();
+    omitted["fixture"]["record"] = json!({"key":"doc"});
+    assert!(run(tmp.path(), &omitted, "invalid")
+        .to_string()
+        .contains("invalid Avro source record"));
+    assert_eq!(fs::read(datum).unwrap(), before);
     req["fixture"]["reader"]["fields"][1]["type"] = json!("boolean");
     run(tmp.path(), &req, "invalid");
 }
@@ -427,6 +465,25 @@ fn projection_wire_descriptor() {
             "../../../spikes/typespec-feasibility/generated/official/protobuf/semantic.proto"
         )
     );
+    let manifest = tmp.path().join("out/projection.json");
+    let before = fs::read(&manifest).unwrap();
+    let mut nested = req.clone();
+    nested["fixture"]["previous"]["definitions"]["ArtifactMessage"]["nested"] =
+        json!({"Removed":{"fields":{"lost":{"type":"string","id":1}}}});
+    assert!(run(tmp.path(), &nested, "invalid")
+        .to_string()
+        .contains("nested Protobuf"));
+    let mut other: Value = serde_json::from_str(&req.to_string().replace(
+        "AgentIx.Semantic.Wire.ArtifactMessage",
+        "Other.ArtifactMessage",
+    ))
+    .unwrap();
+    let main = &mut other["source"]["files"]["main.tsp"];
+    *main = json!(format!("{}\nnamespace Other {{ model ArtifactMessage {{ id: int32; artifact_type: int32; title: int32; summary: int32; provenance_json: int32; }} }}", main.as_str().unwrap()));
+    assert!(run(tmp.path(), &other, "invalid")
+        .to_string()
+        .contains("declared Protobuf package member"));
+    assert_eq!(fs::read(manifest).unwrap(), before);
     req["fixture"]["previous"]["definitions"]["ArtifactMessage"]["fields"]["id"]["id"] = json!(8);
     run(tmp.path(), &req, "invalid");
 }

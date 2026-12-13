@@ -108,6 +108,11 @@ impl<'a> Request<'a> {
                 .map_err(|e| invalid(format!("{name} {}: {e}", e.instance_path())))?;
         }
         let transformation = &mapping["transformation"];
+        // None of these forward adapters implements an inverse transformation.
+        match (format, text(profile, "roundTrip")?) {
+            (_, "one-way") | ("markdown" | "arrow" | "avro", "declared-lossy") => {}
+            _ => return Err(invalid("unsupported round-trip claim for this projection")),
+        }
         if !matches!(
             profile["authority"].as_str(),
             Some("derived-projection" | "compatibility-bridge")
@@ -190,7 +195,7 @@ impl<'a> Request<'a> {
         let mut output = match self.format {
             "markdown" => mapped::markdown(self)?,
             "arrow" | "csv" | "tsv" | "parquet" => mapped::tabular(self, definitions, selected)?,
-            "avro" => mapped::avro(self, selected, definitions)?,
+            "avro" => mapped::avro(self, selected, definitions, ir.document())?,
             "kpar" if omitted.is_empty() => archive::package(self, ir.document(), selected)?,
             "kpar" => return Err(invalid("SysML project mapping cannot omit package members")),
             _ => {

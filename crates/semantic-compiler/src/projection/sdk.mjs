@@ -118,7 +118,51 @@ async function emit() {
 		if ((base ? new URL(id, base).href : id) !== request.schemaId)
 			throw Error("Schema ID does not identify the selected TypeSpec model");
 	}
-	return [...model.properties.keys()].sort();
+	const names = [...model.properties.keys()].sort();
+	if (format === "json") return { names };
+	const { $package, $field } = await import("@typespec/protobuf");
+	const ns = model.namespace;
+	const owner = ns?.decorators.find((entry) => entry.decorator === $package);
+	const packageName =
+		owner?.args[0]?.jsValue?.properties?.get("name")?.type?.value;
+	if (
+		!packageName ||
+		ns.models.get(model.name) !== model ||
+		compilerType(model) !== source.model
+	)
+		throw Error("Selected model is not a declared Protobuf package member");
+	const properties = [...model.properties.values()].map((property) => {
+		const id = property.decorators.find((entry) => entry.decorator === $field)
+			?.args[0]?.jsValue;
+		if (!Number.isInteger(id))
+			throw Error("Missing explicit Protobuf field number");
+		let type = property.type;
+		while (type.baseScalar) {
+			if (
+				type.namespace?.name === "TypeSpec" ||
+				type.namespace?.name === "Protobuf"
+			)
+				break;
+			type = type.baseScalar;
+		}
+		return [
+			property.name,
+			{ id, optional: property.optional, type: compilerType(type) },
+		];
+	});
+	return {
+		names,
+		packageName,
+		message: model.name,
+		fields: Object.fromEntries(properties),
+	};
+}
+
+function compilerType(type) {
+	const parts = [type.name];
+	for (let ns = type.namespace; ns?.name; ns = ns.namespace)
+		parts.unshift(ns.name);
+	return parts.join(".");
 }
 
 async function validateJson() {
