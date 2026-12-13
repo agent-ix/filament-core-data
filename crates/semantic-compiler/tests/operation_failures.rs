@@ -323,13 +323,16 @@ fn runner_files(input: &Json) -> BTreeMap<String, String> {
     files
 }
 
-fn python_with(
-    ir: &Value,
-    tweak: impl Fn(&mut BTreeMap<String, String>),
-) -> (
+/// A change a test makes to the files the stub producer returned.
+type Tweak = fn(&mut BTreeMap<String, String>);
+
+/// The files the stub producer returned and the generation built from them.
+type PythonRun = (
     BTreeMap<String, String>,
     agent_ix_semantic_compiler::targets::Generation,
-) {
+);
+
+fn python_with(ir: &Value, tweak: impl Fn(&mut BTreeMap<String, String>)) -> PythonRun {
     let request = parse(
         &json!({
             "contractVersion": "1.0.0",
@@ -549,7 +552,7 @@ fn typescript_refuses_a_type_named_like_the_emitted_operation_result() {
 #[trace("TC-1986", "FR-157-AC-24")]
 #[test]
 fn python_refuses_a_generated_name_the_package_already_binds() {
-    let clashes: [(&str, fn(&mut BTreeMap<String, String>)); 3] = [
+    let clashes: [(&str, Tweak); 3] = [
         ("an imported model", |files| {
             let constructs = files.get_mut("constructs.py").unwrap();
             *constructs = constructs.replace(
