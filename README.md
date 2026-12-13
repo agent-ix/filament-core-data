@@ -63,22 +63,23 @@ metadata and domain profiles independently of semantic-core. After
 `pnpm install --frozen-lockfile`, regenerate its schema with
 `pnpm exec tsp compile packages/quire-record` and
 `pnpm exec biome format --write packages/quire-record/generated`.
-Run `cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin quire-record-release -- 1.0.0 target/record`
-to verify and stage the npm archive locally. Use the version committed
-in `packages/quire-record/package.json` and in the model's schema ID.
+Run `cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin quire-record-release -- 0.1.0 target/record`
+to verify and stage the npm archive locally. The release tool checks the
+committed 0.1.0 baseline and sets the requested stable npm version in a
+temporary directory. The record and profile versions stay at 1.0.0.
 
-The release owner dispatches **Quire Record Release** on main.
+The release owner dispatches **Quire Record Release** on main. This workflow
+publishes a checked subpackage archive like the sibling schema release.
+The shared module workflow expects a package at the repository root.
 
-1. Grant this repository access to the organization `NPM_TOKEN` secret.
-   Select **first_publish** and enter `1.0.0-rc.0`. This one-time bootstrap
-   changes only the npm version in a temporary package. It uses the
-   `bootstrap` dist-tag and keeps the 1.0.0 schema ID.
-2. Confirm the prerelease on npm and configure the package's GitHub trusted
-   publisher for `agent-ix/filament-core-data`, workflow
-   `quire-record-release.yml`, without an environment.
-3. From the same main revision, dispatch again with `1.0.0` and
-   **first_publish** off. Verify the trusted publication and the `latest`
-   version on npm. Use this OIDC path for all later committed versions.
+1. For the first publication, grant the repository access to the organization
+   `NPM_TOKEN` secret. Enter `0.1.0` and enable **bootstrap**. Confirm that
+   npm reports `0.1.0` as `latest`.
+2. Peter configures the package's GitHub trusted publisher on npmjs.com for
+   `agent-ix/filament-core-data`, workflow `quire-record-release.yml`, without
+   an environment.
+3. Once Peter confirms that setup, dispatch again with `0.1.1` and
+   **bootstrap** off. Verify the trusted publication on npm. Leave
+   **bootstrap** off for all subsequent stable versions.
 
-Record each released commit with a separate `quire-record-vX.Y.Z` tag.
-A tag alone never triggers publication.
+Neither staging nor publication creates Git tags.
