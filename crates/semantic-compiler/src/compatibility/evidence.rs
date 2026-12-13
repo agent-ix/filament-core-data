@@ -12,7 +12,8 @@ pub(super) struct Evidence<'a> {
     data: &'a Value,
     status: ConsumerEvidence,
     consumers: Vec<String>,
-    rejects_additions: bool,
+    rejects_extensions: bool,
+    preserves_extensions: bool,
     targets: BTreeMap<String, Vec<TargetResult>>,
 }
 
@@ -37,14 +38,22 @@ impl<'a> Evidence<'a> {
             })?;
             consumers.push(consumer.to_owned());
         }
-        let rejects_additions = policies.iter().any(|policy| {
-            policy["unknownExtensions"] == "reject" || policy["unknownModules"] == "reject"
-        });
+        let rejects_extensions = policies
+            .iter()
+            .any(|policy| policy["unknownExtensions"] == "reject");
+        let preserves_extensions = !policies.is_empty()
+            && policies.iter().all(|policy| {
+                matches!(
+                    policy["unknownExtensions"].as_str(),
+                    Some("preserve" | "surface")
+                )
+            });
         Ok(Self {
             data,
             status,
             consumers,
-            rejects_additions,
+            rejects_extensions,
+            preserves_extensions,
             targets,
         })
     }
@@ -73,23 +82,22 @@ impl<'a> Evidence<'a> {
         }
     }
 
-    pub(super) fn optional_addition(&self) -> Disposition {
+    /// Classifies a member added inside an existing type's instances: an
+    /// optional field, an enum member or a union variant.
+    ///
+    /// Only `unknownExtensions` decides the answer; a policy's `unknownModules`
+    /// concerns packages, not members. With no policy nothing establishes that
+    /// a consumer preserves the new member.
+    #[implements("FR-051-AC-20", "FR-051-AC-21", "FR-051-AC-22", "FR-051-AC-23")]
+    pub(super) fn member_addition(&self) -> Disposition {
         if self.status == ConsumerEvidence::Unknown {
             Disposition::Unknown
-        } else if self.rejects_additions {
+        } else if self.rejects_extensions {
             Disposition::Breaking
-        } else if self.status == ConsumerEvidence::Stale {
+        } else if self.status == ConsumerEvidence::Stale || !self.preserves_extensions {
             Disposition::Conditional
         } else {
             Disposition::Additive
-        }
-    }
-
-    pub(super) fn enum_addition(&self) -> Disposition {
-        if self.rejects_additions {
-            Disposition::Breaking
-        } else {
-            self.optional_addition()
         }
     }
 

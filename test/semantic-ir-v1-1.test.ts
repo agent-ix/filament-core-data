@@ -997,17 +997,14 @@ describe("FR-028 relationships, operations, and clauses", () => {
 	});
 
 	/** Traces: TC-243; FR-028-AC-13. */
-	it("classifies node-family additions as additive and removals or retargeting as breaking", () => {
+	it("classifies an added relationship as conditional, other node-family additions as additive and removals or retargeting as breaking", () => {
 		const byId = new Map(
 			array(readJson("compatibility/cases.json"), "cases")
 				.map((value) => object(value, "case"))
 				.map((entry) => [String(entry.id), String(entry.expected)]),
 		);
-		for (const additive of [
-			"relationship-added",
-			"operation-added",
-			"clause-added",
-		])
+		expect(byId.get("relationship-added")).toBe("conditional");
+		for (const additive of ["operation-added", "clause-added"])
 			expect(byId.get(additive), additive).toBe("additive");
 		for (const breaking of [
 			"relationship-removed",

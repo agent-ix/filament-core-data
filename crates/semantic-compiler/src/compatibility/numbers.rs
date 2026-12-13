@@ -41,7 +41,7 @@ impl<'a> Subject<'a> {
                     result.scalar = declaration["scalar"].as_str();
                     break;
                 }
-                Some("alias" | "reference") => current = declaration["target"].as_str(),
+                Some("alias") => current = declaration["target"].as_str(),
                 _ => break,
             }
         }

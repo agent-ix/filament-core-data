@@ -83,7 +83,7 @@ artefacts rather than asserted in a pull-request description.
 | A document's `package.identity` changed | `type` | `semantic` | `breaking` |
 | A document extension added with `required` true; removed; made required | `type` | `semantic` | `breaking` |
 | A document extension added with `required` false | `type` | `semantic` | `additive` |
-| A field, element, tuple position, payload or operation type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit | `type` | `semantic` | `patch` |
+| A field, element, tuple position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit | `type` | `semantic` | `patch` |
 | A constraint outside the numeric rows above added; its operands changed; removed | `constraint` | `semantic` | `conditional`; `conditional`; `additive` |
 | A constraint's `keyword` changed | `constraint` | `semantic` | `breaking` |
 | A member that no row above reads and that is not `origin`, `sourceSpan`, `displayName`, a documentation extension, a document's `source` or `canonicalization`, or a constraint's `diagnosticCode` | `type` | `semantic` | `unknown` |
