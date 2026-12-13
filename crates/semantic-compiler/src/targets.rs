@@ -266,7 +266,7 @@ pub fn generate_target(
 /// Generates after validating the request, using an explicit producer for Python.
 ///
 /// The producer is invoked only after the native schema projection succeeds.
-#[implements("FR-050-AC-17", "FR-063-AC-4", "FR-063-AC-10")]
+#[implements("FR-050-AC-17", "FR-063-AC-4", "FR-063-AC-10", "FR-142-AC-19")]
 pub fn generate_with_producer(
     target: Target,
     request: &Json,
@@ -327,7 +327,7 @@ pub fn generate_with_producer(
     };
     // The compiler owns refusals for shapes that no target renders. Admit
     // those documents through the shared reader before any target can project.
-    let unsupported = unrendered_shape(ir, &target.backend());
+    let unsupported = unrendered_shape(ir, target);
     if target == Target::TypeScript && unsupported.is_none() {
         return generate_typescript(ir, limits, max_diagnostics, format);
     }
@@ -600,8 +600,12 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
     Ok(findings)
 }
 
-#[implements("FR-148-AC-8")]
-fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
+#[implements("FR-148-AC-8", "FR-147-AC-11", "FR-142-AC-19")]
+fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
+    enum Feature {
+        Shape(&'static str),
+        RationalBounds,
+    }
     let tuple_kinds: HashSet<_> = array(ir, "constructs")
         .iter()
         .filter(|node| {
@@ -618,20 +622,36 @@ fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
         .find_map(|(at, definition)| {
             let kind = definition.get("kind")?;
             let shape = if kind.as_str() == Some("option") {
-                "option"
+                Feature::Shape("option")
             } else if kind_key(kind).is_some_and(|key| tuple_kinds.contains(&key)) {
-                "tuple"
+                Feature::Shape("tuple")
+            } else if definition.get("scalar").and_then(Json::as_str) == Some("rational")
+                && array(definition, "constraints").iter().any(|constraint| {
+                    matches!(
+                        constraint.get("keyword").and_then(Json::as_str),
+                        Some("minNumerator" | "maxNumerator" | "minDenominator" | "maxDenominator")
+                    )
+                })
+            {
+                Feature::RationalBounds
             } else {
                 return None;
             };
+            let backend = target.backend();
             let pointer = index("/types", at);
             let identity = definition
                 .get("identity")
                 .and_then(Json::as_str)
                 .unwrap_or("undefined");
-            let message = format!(
-                "backend {backend} renders no {shape} construct; {identity} at {pointer} is one"
-            );
+            let message = match shape {
+                Feature::Shape(shape) => format!(
+                    "backend {backend} renders no {shape} construct; {identity} at {pointer} is one"
+                ),
+                Feature::RationalBounds => format!(
+                    "backend {backend} ({}) cannot preserve the Rational bounds of {identity} at {pointer}",
+                    target.registration().0
+                ),
+            };
             Some(diagnostic(
                 pointer,
                 "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
@@ -640,7 +660,7 @@ fn unrendered_shape(ir: &Json, backend: &str) -> Option<Located> {
         })
 }
 
-fn kind_key(kind: &Json) -> Option<(&str, &str)> {
+pub(crate) fn kind_key(kind: &Json) -> Option<(&str, &str)> {
     Some((kind.get("module")?.as_str()?, kind.get("name")?.as_str()?))
 }
 
