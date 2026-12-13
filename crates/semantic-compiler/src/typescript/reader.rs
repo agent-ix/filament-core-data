@@ -606,44 +606,46 @@ mod tests {
         const NOT_APPLICABLE: &str = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
         const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
         const AT: &str = "/ir/types/8/constraints/0";
-        let table: [(&str, &str, &str, Option<(&str, String)>); 8] = [
+        // (name, keyword, operand, expected (code, pointer suffix))
+        type Row<'a> = (&'a str, &'a str, &'a str, Option<(&'a str, &'a str)>);
+        let table: [Row; 8] = [
             ("a whole bound", "min", r#""-3""#, None),
             ("a fractional bound", "max", r#""5/2""#, None),
             (
                 "a keyword that states no bound",
                 "maxLength",
                 "5",
-                Some((NOT_APPLICABLE, format!("{AT}/keyword"))),
+                Some((NOT_APPLICABLE, "/keyword")),
             ),
             (
                 "an unreduced bound",
                 "max",
                 r#""2/4""#,
-                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+                Some((INVALID_OPERAND, "/operands/value")),
             ),
             (
                 "a unit denominator",
                 "max",
                 r#""1/1""#,
-                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+                Some((INVALID_OPERAND, "/operands/value")),
             ),
             (
                 "a decimal spelling",
                 "min",
                 r#""1.5""#,
-                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+                Some((INVALID_OPERAND, "/operands/value")),
             ),
             (
                 "a zero numerator over a denominator",
                 "min",
                 r#""0/5""#,
-                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+                Some((INVALID_OPERAND, "/operands/value")),
             ),
             (
                 "a JSON number",
                 "max",
                 "3",
-                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+                Some((INVALID_OPERAND, "/operands/value")),
             ),
         ];
         let base = parse(CORE).expect("published base bundle");
@@ -658,13 +660,13 @@ mod tests {
             let MemberAdmission::Checked { diagnostics, .. } = answer else {
                 panic!("{name}: {answer:?}");
             };
-            let found: Vec<(&str, &str)> = diagnostics
+            let found: Vec<(&str, String)> = diagnostics
                 .iter()
-                .map(|row| (row.code, row.pointer.as_str()))
+                .map(|row| (row.code, row.pointer.clone()))
                 .collect();
-            let expected: Vec<(&str, &str)> = expected
+            let expected: Vec<(&str, String)> = expected
                 .as_ref()
-                .map(|(code, pointer)| (*code, pointer.as_str()))
+                .map(|(code, suffix)| (*code, format!("{AT}{suffix}")))
                 .into_iter()
                 .collect();
             assert_eq!(found, expected, "{name}");
