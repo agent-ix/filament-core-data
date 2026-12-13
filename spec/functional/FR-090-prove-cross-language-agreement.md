@@ -249,7 +249,7 @@ following, and a disagreement on any one is a disagreement:
   the corpus exists to prevent.
 - A disagreement with the published contract rather than between two packages
   SHALL be reported to the owner of `conformance/contract-gaps.json` alongside
-  GAP-002 through GAP-011, by filing an issue naming the owning issue that
+  the register's other gaps, by filing an issue naming the owning issue that
   register would assign — not by adding a row to that file, which NFR-030
   forbids. No published schema under `schema/semantic/v1/` and no artifact under
   `docs/semantic-data-system/` is edited by this requirement.

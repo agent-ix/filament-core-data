@@ -64,7 +64,15 @@ export function materializeCases(directory) {
 	}
 	writeFileSync(
 		join(directory, "index.json"),
-		`${JSON.stringify({ corpusVersion: manifest.corpusVersion, cases: index }, null, "\t")}\n`,
+		`${JSON.stringify(
+			{
+				corpusVersion: manifest.corpusVersion,
+				depthLimit: manifest.depthLimit,
+				cases: index,
+			},
+			null,
+			"\t",
+		)}\n`,
 	);
 	return { directory, count: index.length };
 }

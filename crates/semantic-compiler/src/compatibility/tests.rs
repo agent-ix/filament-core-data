@@ -371,6 +371,806 @@ fn tuple_change_follows_position_and_resolved_reference() {
     assert_eq!(position.family, "type");
 }
 
+const HOST: &str = "ix://agent-ix/assurance/type/Host";
+const NODE: &str = "ix://agent-ix/assurance/node/Member";
+
+fn string_type(name: &str) -> Value {
+    json!({
+        "identity": format!("ix://agent-ix/assurance/type/{name}"),
+        "displayName": name,
+        "kind": "scalar",
+        "scalar": "string",
+        "constraints": []
+    })
+}
+
+fn named(name: &str) -> String {
+    format!("ix://agent-ix/assurance/type/{name}")
+}
+
+fn aggregate(old: &Value, new: &Value, request: &Value) -> Disposition {
+    diff(old, new, request)
+        .unwrap_or_else(|error| panic!("{error}"))
+        .aggregate_disposition
+}
+
+fn schema_members(definition: &Value) -> Vec<String> {
+    let mut names: BTreeSet<String> = BTreeSet::new();
+    let mut shapes = vec![definition];
+    while let Some(shape) = shapes.pop() {
+        if let Some(properties) = shape["properties"].as_object() {
+            names.extend(properties.keys().cloned());
+        }
+        if let Some(branches) = shape["oneOf"].as_array() {
+            shapes.extend(branches);
+        }
+    }
+    names.remove("identity");
+    names.into_iter().collect()
+}
+
+/// Which classification a changed member must receive.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Expect {
+    Breaking,
+    Unknown,
+    Patch,
+    /// Classified by its own rows, which the other tests in this module cover.
+    Elsewhere,
+}
+
+fn hosted(kind: &str, member: &str, value: &Value) -> Value {
+    let mut node = json!({"identity": NODE});
+    node[member] = value.clone();
+    let mut document = pair_document();
+    let host = |extra: Value| {
+        let mut host = json!({
+            "identity": HOST,
+            "displayName": "Host",
+            "kind": "record"
+        });
+        for (key, member) in extra.as_object().expect("extra members") {
+            host[key] = member.clone();
+        }
+        host
+    };
+    match kind {
+        "document" => document[member] = value.clone(),
+        "package" => document["package"] = json!({"identity": "ix://agent-ix/assurance/package"}),
+        "extension" => document["extensions"] = json!([node]),
+        "type" => {
+            let mut host = host(json!({}));
+            host[member] = value.clone();
+            document["types"] = json!([host]);
+        }
+        "field" => document["types"] = json!([host(json!({"fields": [node]}))]),
+        "variant" => {
+            document["types"] = json!([host(json!({"kind": "enum", "variants": [node]}))]);
+        }
+        "position" => {
+            document["types"] = json!([host(json!({
+                "kind": {"module": "agent-ix/foundation", "name": "tuple"},
+                "positions": [node]
+            }))]);
+        }
+        "relationship" => document["types"] = json!([host(json!({"relationships": [node]}))]),
+        "operation" => document["types"] = json!([host(json!({"operations": [node]}))]),
+        "clause" => document["types"] = json!([host(json!({"clauses": [node]}))]),
+        "constraint" => document["types"] = json!([host(json!({"constraints": [node]}))]),
+        "population" => document["populations"] = json!([node]),
+        "dimension" => document["dimensions"] = json!([node]),
+        "unit" => document["units"] = json!([node]),
+        "dimensionEquivalence" => document["dimensionEquivalences"] = json!([node]),
+        other => panic!("unknown node kind {other}"),
+    }
+    if kind == "package" {
+        document["package"][member] = value.clone();
+    }
+    document
+}
+
+/// The classification each schema member of a node kind must receive. A
+/// member the table does not name is a schema change nobody classified.
+fn expected_for(kind: &str, member: &str) -> Option<Expect> {
+    use Expect::{Breaking, Elsewhere, Patch, Unknown};
+    let table: &[(&str, Expect)] = match kind {
+        "document" => &[
+            ("contractVersion", Elsewhere),
+            ("package", Elsewhere),
+            ("dimensions", Elsewhere),
+            ("units", Elsewhere),
+            ("types", Elsewhere),
+            ("populations", Elsewhere),
+            ("constructs", Elsewhere),
+            ("extensions", Elsewhere),
+            ("canonicalization", Patch),
+            ("source", Patch),
+            ("occurrences", Patch),
+        ],
+        "package" => &[
+            ("version", Patch),
+            ("mappingVersions", Patch),
+            ("profileVersions", Patch),
+        ],
+        "extension" => &[
+            ("required", Elsewhere),
+            ("version", Unknown),
+            ("capability", Unknown),
+            ("payload", Unknown),
+        ],
+        "type" => &[
+            ("displayName", Patch),
+            ("origin", Patch),
+            ("kind", Elsewhere),
+            ("scalar", Elsewhere),
+            ("decimal", Elsewhere),
+            ("target", Elsewhere),
+            ("items", Elsewhere),
+            ("values", Elsewhere),
+            ("supertypes", Elsewhere),
+            ("abstract", Elsewhere),
+            ("unknownPolicy", Elsewhere),
+            ("fields", Elsewhere),
+            ("variants", Elsewhere),
+            ("positions", Elsewhere),
+            ("constraints", Elsewhere),
+            ("relationships", Elsewhere),
+            ("operations", Elsewhere),
+            ("clauses", Elsewhere),
+            ("roles", Elsewhere),
+            ("extensions", Unknown),
+            ("textProfile", Unknown),
+            ("unit", Unknown),
+            ("identityFields", Unknown),
+            ("owner", Unknown),
+            ("members", Unknown),
+            ("occurrenceField", Unknown),
+            ("states", Unknown),
+            ("transitions", Unknown),
+            ("steps", Unknown),
+            ("persists", Unknown),
+            ("vocabulary", Unknown),
+            ("direction", Unknown),
+            ("interfaceType", Unknown),
+            ("multiplicity", Unknown),
+            ("declaredType", Unknown),
+            ("flowDirection", Unknown),
+            ("sourceEnd", Unknown),
+            ("targetEnd", Unknown),
+            ("sourceElement", Unknown),
+            ("targetElement", Unknown),
+            ("featureOrder", Unknown),
+            ("inner", Unknown),
+            ("keys", Unknown),
+            ("bound", Unknown),
+        ],
+        "field" => &[
+            ("origin", Patch),
+            ("typeRef", Elsewhere),
+            ("decimal", Elsewhere),
+            ("presence", Elsewhere),
+            ("nullable", Elsewhere),
+            ("defaultKind", Elsewhere),
+            ("defaultValue", Elsewhere),
+            ("multiplicity", Elsewhere),
+            ("unit", Elsewhere),
+            ("subsets", Elsewhere),
+            ("redefines", Elsewhere),
+            ("constraints", Elsewhere),
+            ("name", Unknown),
+            ("extensions", Unknown),
+            ("textProfile", Unknown),
+        ],
+        "variant" => &[
+            ("origin", Patch),
+            ("payloadType", Elsewhere),
+            ("name", Unknown),
+        ],
+        "position" => &[("origin", Patch), ("typeRef", Elsewhere)],
+        "relationship" => &[
+            ("origin", Patch),
+            ("category", Breaking),
+            ("composite", Breaking),
+            ("direction", Breaking),
+            ("sourceEnd", Breaking),
+            ("targetEnd", Breaking),
+        ],
+        "operation" => &[
+            ("origin", Patch),
+            ("name", Breaking),
+            ("params", Breaking),
+            ("returns", Breaking),
+            ("fails", Breaking),
+            ("pre", Breaking),
+            ("post", Breaking),
+            ("frame", Breaking),
+            ("redefines", Breaking),
+        ],
+        "clause" => &[
+            ("origin", Patch),
+            ("sourceSpan", Patch),
+            ("language", Breaking),
+            ("clauseId", Breaking),
+            ("text", Unknown),
+        ],
+        "constraint" => &[
+            ("origin", Patch),
+            ("diagnosticCode", Patch),
+            ("keyword", Elsewhere),
+            ("operands", Elsewhere),
+            ("appliesTo", Unknown),
+        ],
+        "population" => &[
+            ("origin", Patch),
+            ("displayName", Patch),
+            ("kind", Breaking),
+            ("members", Breaking),
+            ("extent", Breaking),
+            ("symmetric", Breaking),
+        ],
+        "dimension" => &[
+            ("origin", Patch),
+            ("name", Breaking),
+            ("base", Breaking),
+            ("terms", Breaking),
+        ],
+        "unit" => &[
+            ("origin", Patch),
+            ("name", Breaking),
+            ("dimension", Breaking),
+            ("target", Breaking),
+            ("scale", Breaking),
+            ("offset", Breaking),
+        ],
+        "dimensionEquivalence" => &[
+            ("origin", Patch),
+            ("dimensions", Breaking),
+            ("rootScale", Breaking),
+        ],
+        other => panic!("unknown node kind {other}"),
+    };
+    table
+        .iter()
+        .find(|(name, _)| *name == member)
+        .map(|(_, expect)| *expect)
+}
+
+#[trace(
+    "FR-051-AC-24",
+    "FR-051-AC-29",
+    "FR-051-AC-35",
+    "FR-051-AC-37",
+    "FR-051-AC-38",
+    "FR-051-AC-39"
+)]
+#[test]
+fn every_schema_member_is_classified_or_declared_non_semantic() {
+    let schema: Value = serde_json::from_str(agent_ix_semantic_schema::SEMANTIC_IR).expect("IR");
+    let common: Value = serde_json::from_str(agent_ix_semantic_schema::COMMON).expect("common");
+    let defs = &schema["$defs"];
+    let nodes = [
+        ("document", schema.clone()),
+        ("package", schema["properties"]["package"].clone()),
+        ("extension", common["$defs"]["extension"].clone()),
+        ("type", defs["typeDefinition"].clone()),
+        ("field", defs["field"].clone()),
+        ("variant", defs["variant"].clone()),
+        ("position", defs["position"].clone()),
+        ("relationship", defs["relationship"].clone()),
+        ("operation", defs["operation"].clone()),
+        ("clause", defs["clause"].clone()),
+        ("constraint", defs["constraint"].clone()),
+        ("population", defs["population"].clone()),
+        ("dimension", defs["dimension"].clone()),
+        ("unit", defs["unit"].clone()),
+        (
+            "dimensionEquivalence",
+            json!({"properties": {"dimensions": {}, "rootScale": {}, "origin": {}}}),
+        ),
+    ];
+    let mut checked = 0;
+    for (kind, definition) in nodes {
+        let members = schema_members(&definition);
+        assert!(!members.is_empty(), "{kind} declares no members");
+        for member in members {
+            let expect = expected_for(kind, &member)
+                .unwrap_or_else(|| panic!("{kind}.{member} has no declared classification"));
+            if expect == Expect::Elsewhere {
+                continue;
+            }
+            let (before, after) = if member == "extensions" && kind != "document" {
+                (
+                    json!([]),
+                    json!([{"identity": "ix://agent-ix/assurance/ext/other"}]),
+                )
+            } else {
+                (json!("before"), json!("after"))
+            };
+            let disposition = aggregate(
+                &hosted(kind, &member, &before),
+                &hosted(kind, &member, &after),
+                &Value::Null,
+            );
+            let wanted = match expect {
+                Expect::Breaking => Disposition::Breaking,
+                Expect::Unknown => Disposition::Unknown,
+                Expect::Patch => Disposition::Patch,
+                Expect::Elsewhere => unreachable!("skipped above"),
+            };
+            assert_eq!(disposition, wanted, "{kind}.{member}");
+            checked += 1;
+        }
+    }
+    assert!(
+        checked > 55,
+        "the schema walk reached only {checked} members"
+    );
+}
+
+#[trace("FR-051-AC-24")]
+#[test]
+fn population_symmetry_is_a_semantic_member() {
+    let population = |extra: Value| {
+        let mut node = json!({
+            "identity": NODE,
+            "displayName": "Pop",
+            "kind": {"module": "agent-ix/foundation", "name": "thing"},
+            "members": [],
+            "extent": "closed"
+        });
+        for (key, member) in extra.as_object().expect("extra members") {
+            node[key] = member.clone();
+        }
+        let mut document = pair_document();
+        document["populations"] = json!([node]);
+        document
+    };
+    let absent = population(json!({}));
+    let off = population(json!({"symmetric": false}));
+    let on = population(json!({"symmetric": true}));
+    assert_eq!(
+        aggregate(&absent, &off, &Value::Null),
+        Disposition::Patch,
+        "absent and false are the same"
+    );
+    assert_eq!(aggregate(&off, &on, &Value::Null), Disposition::Breaking);
+    assert_eq!(aggregate(&on, &absent, &Value::Null), Disposition::Breaking);
+    assert_eq!(
+        aggregate(
+            &absent,
+            &population(json!({"displayName": "Renamed"})),
+            &Value::Null
+        ),
+        Disposition::Patch
+    );
+}
+
+#[trace("FR-051-AC-26", "FR-051-AC-36")]
+#[test]
+fn package_identity_extensions_and_clause_text_have_their_rows() {
+    let extension = |identity: &str, required: bool| json!({"identity": identity, "version": "1.0.0", "required": required, "payload": {}});
+    let with = |extensions: Vec<Value>| {
+        let mut document = pair_document();
+        document["package"] = json!({"identity": "ix://agent-ix/assurance/package"});
+        document["extensions"] = Value::Array(extensions);
+        document
+    };
+    let none = with(vec![]);
+    let optional = with(vec![extension("ix://agent-ix/assurance/ext/a", false)]);
+    let required = with(vec![extension("ix://agent-ix/assurance/ext/a", true)]);
+    let documentation = with(vec![extension("ix://agent-ix/assurance/ext/doc", true)]);
+    for (old, new, wanted, label) in [
+        (
+            &none,
+            &required,
+            Disposition::Breaking,
+            "required extension added",
+        ),
+        (
+            &none,
+            &optional,
+            Disposition::Additive,
+            "optional extension added",
+        ),
+        (&optional, &none, Disposition::Breaking, "extension removed"),
+        (
+            &optional,
+            &required,
+            Disposition::Breaking,
+            "extension made required",
+        ),
+        (
+            &none,
+            &documentation,
+            Disposition::Patch,
+            "documentation extension",
+        ),
+    ] {
+        assert_eq!(aggregate(old, new, &Value::Null), wanted, "{label}");
+    }
+    let mut renamed = none.clone();
+    renamed["package"]["identity"] = json!("ix://agent-ix/assurance/other");
+    assert_eq!(
+        aggregate(&none, &renamed, &Value::Null),
+        Disposition::Breaking,
+        "package identity"
+    );
+}
+
+#[trace(
+    "FR-051-AC-20",
+    "FR-051-AC-21",
+    "FR-051-AC-22",
+    "FR-051-AC-23",
+    "FR-051-AC-33"
+)]
+#[test]
+fn member_additions_read_the_policy() {
+    let policy = |consumer: &str, extensions: &str, modules: &str| json!({"consumer": consumer, "unknownExtensions": extensions, "unknownModules": modules});
+    let host = |kind: &str, key: &str, members: Value| {
+        let mut host = json!({
+            "identity": HOST, "displayName": "Host", "kind": kind
+        });
+        host[key] = members;
+        let mut document = pair_document();
+        document["types"] = json!([host]);
+        document
+    };
+    let optional_field = json!({
+        "identity": NODE, "name": "n", "typeRef": named("Text"), "presence": "optional"
+    });
+    let variant = json!({"identity": NODE, "name": "n"});
+    let relationship = json!({
+        "identity": NODE, "category": "association", "composite": false, "direction": "forward"
+    });
+    let subjects = [
+        ("optional field", "record", "fields", optional_field, false),
+        ("enum member", "enum", "variants", variant.clone(), false),
+        ("union variant", "union", "variants", variant, false),
+        (
+            "relationship",
+            "record",
+            "relationships",
+            relationship,
+            true,
+        ),
+    ];
+    let cases: [(&str, Vec<Value>, &str, Disposition); 10] = [
+        ("no policy", vec![], "current", Disposition::Conditional),
+        (
+            "preserve",
+            vec![policy("c1", "preserve", "preserve")],
+            "current",
+            Disposition::Additive,
+        ),
+        (
+            "surface",
+            vec![policy("c2", "surface", "preserve")],
+            "current",
+            Disposition::Additive,
+        ),
+        (
+            "reject",
+            vec![policy("c3", "reject", "preserve")],
+            "current",
+            Disposition::Breaking,
+        ),
+        (
+            "unknownModules reject alone",
+            vec![policy("c4", "surface", "reject")],
+            "current",
+            Disposition::Additive,
+        ),
+        (
+            "one rejecting policy among preserving ones",
+            vec![
+                policy("c5", "preserve", "preserve"),
+                policy("c6", "reject", "preserve"),
+            ],
+            "current",
+            Disposition::Breaking,
+        ),
+        (
+            "stale",
+            vec![policy("c7", "preserve", "preserve")],
+            "stale",
+            Disposition::Conditional,
+        ),
+        (
+            "unknown",
+            vec![policy("c8", "preserve", "preserve")],
+            "unknown",
+            Disposition::Unknown,
+        ),
+        (
+            "stale without policy",
+            vec![],
+            "stale",
+            Disposition::Conditional,
+        ),
+        (
+            "unknown without policy",
+            vec![],
+            "unknown",
+            Disposition::Unknown,
+        ),
+    ];
+    for (label, kind, key, member, relationship_added) in subjects {
+        let old = host(kind, key, json!([]));
+        let new = host(kind, key, json!([member]));
+        for (case, policies, status, wanted) in &cases {
+            let request = json!({"consumerPolicies": policies, "consumerEvidenceStatus": status});
+            let wanted = match (relationship_added, wanted) {
+                (true, Disposition::Unknown) => Disposition::Unknown,
+                (true, _) => Disposition::Conditional,
+                (false, wanted) => *wanted,
+            };
+            assert_eq!(aggregate(&old, &new, &request), wanted, "{label}: {case}");
+        }
+    }
+}
+
+#[trace("FR-051-AC-25", "FR-051-AC-27", "FR-051-AC-28", "FR-051-AC-40")]
+#[test]
+fn type_reference_moves_resolve_through_aliases_only() {
+    let constrained = json!({
+        "identity": named("Strict"), "displayName": "Strict", "kind": "alias",
+        "target": named("Text"),
+        "constraints": [{
+            "identity": "ix://agent-ix/assurance/constraint/min", "keyword": "minLength",
+            "operands": {"value": 1}, "appliesTo": named("Strict")
+        }]
+    });
+    let types = |host: Value| {
+        let mut document = pair_document();
+        document["types"] = json!([
+            string_type("Text"),
+            string_type("Other"),
+            {"identity": named("Named"), "displayName": "Named", "kind": "alias",
+             "target": named("Text"), "constraints": [{
+                "identity": "ix://agent-ix/assurance/constraint/named-min",
+                "keyword": "minLength", "operands": {"value": 1},
+                "appliesTo": named("Named")
+            }]},
+            {"identity": named("Titled"), "displayName": "Titled", "kind": "alias",
+             "target": named("Text"), "constraints": [{
+                "identity": "ix://agent-ix/assurance/constraint/titled-min",
+                "keyword": "minLength", "operands": {"value": 1},
+                "appliesTo": named("Titled")
+            }]},
+            {"identity": named("Words"), "displayName": "Words", "kind": "alias",
+             "target": named("Text"), "constraints": []},
+            constrained.clone(),
+            {"identity": named("Ref"), "displayName": "Ref", "kind": "reference",
+             "target": named("Text"), "constraints": []},
+            host
+        ]);
+        document
+    };
+    type HostFor = Box<dyn Fn(&str) -> Value>;
+    let positions: [(&str, HostFor); 5] = [
+        (
+            "field",
+            Box::new(|to| {
+                json!({"identity": HOST, "displayName": "Host", "kind": "record",
+                    "fields": [{"identity": NODE, "name": "f", "typeRef": to,
+                        "presence": "required"}]})
+            }),
+        ),
+        (
+            "items",
+            Box::new(
+                |to| json!({"identity": HOST, "displayName": "Host", "kind": "sequence", "items": to}),
+            ),
+        ),
+        (
+            "values",
+            Box::new(
+                |to| json!({"identity": HOST, "displayName": "Host", "kind": "map", "values": to}),
+            ),
+        ),
+        (
+            "tuple position",
+            Box::new(|to| {
+                json!({"identity": HOST, "displayName": "Host",
+                    "kind": {"module": "agent-ix/foundation", "name": "tuple"},
+                    "positions": [{"identity": NODE, "typeRef": to}]})
+            }),
+        ),
+        (
+            "payload",
+            Box::new(|to| {
+                json!({"identity": HOST, "displayName": "Host", "kind": "union",
+                    "variants": [{"identity": NODE, "name": "v", "payloadType": to}]})
+            }),
+        ),
+    ];
+    for (position, host) in &positions {
+        let old = types(host(&named("Text")));
+        for (to, wanted, label) in [
+            ("Words", Disposition::Patch, "alias of the same type"),
+            (
+                "Strict",
+                Disposition::Conditional,
+                "alias adding a constraint",
+            ),
+            ("Ref", Disposition::Breaking, "reference-kind definition"),
+            ("Other", Disposition::Breaking, "a different type"),
+        ] {
+            let new = types(host(&named(to)));
+            assert_eq!(
+                aggregate(&old, &new, &Value::Null),
+                wanted,
+                "{position}: {label}"
+            );
+        }
+        for (from, to, wanted, label) in [
+            (
+                "Named",
+                "Titled",
+                Disposition::Patch,
+                "two aliases carrying equal constraints",
+            ),
+            (
+                "Strict",
+                "Text",
+                Disposition::Additive,
+                "alias dropping a constraint",
+            ),
+        ] {
+            let old = types(host(&named(from)));
+            let new = types(host(&named(to)));
+            assert_eq!(
+                aggregate(&old, &new, &Value::Null),
+                wanted,
+                "{position}: {label}"
+            );
+        }
+    }
+}
+
+#[trace("FR-051-AC-34")]
+#[test]
+fn where_a_declaration_was_written_is_never_a_semantic_change() {
+    let origin = |line: u64| json!({"source": {"path": "model.tsp", "startLine": line}});
+    let host = |line: u64| {
+        let mut document = pair_document();
+        document["types"] = json!([{
+            "identity": HOST, "displayName": "Host", "kind": "record",
+            "operations": [{
+                "identity": NODE, "name": "run", "origin": origin(line),
+                "params": [{"name": "input", "typeRef": named("Text"), "origin": origin(line)}],
+                "pre": [{"language": "en", "text": "ready", "origin": origin(line),
+                    "sourceSpan": origin(line)}],
+                "post": []
+            }],
+            "clauses": [{
+                "identity": "ix://agent-ix/assurance/clause/c", "language": "en",
+                "clauseId": "C1", "text": "t", "origin": origin(line)
+            }]
+        }]);
+        document
+    };
+    assert_eq!(
+        aggregate(&host(3), &host(5), &Value::Null),
+        Disposition::Patch
+    );
+    let mut changed = host(5);
+    changed["types"][0]["operations"][0]["params"][0]["typeRef"] = json!(named("Other"));
+    assert_eq!(
+        aggregate(&host(3), &changed, &Value::Null),
+        Disposition::Breaking
+    );
+}
+
+#[trace("FR-051-AC-35")]
+#[test]
+fn package_release_metadata_alone_is_a_patch() {
+    let package = |version: &str| {
+        let mut document = pair_document();
+        document["package"] = json!({
+            "identity": "ix://agent-ix/assurance/package", "version": version,
+            "mappingVersions": ["1.0.0"], "profileVersions": [version]
+        });
+        document
+    };
+    assert_eq!(
+        aggregate(&package("1.0.0"), &package("1.0.1"), &Value::Null),
+        Disposition::Patch
+    );
+}
+
+#[trace("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32")]
+#[test]
+fn non_numeric_constraint_changes() {
+    let schema: Value = serde_json::from_str(agent_ix_semantic_schema::SEMANTIC_IR).expect("IR");
+    let operands = |keyword: &str, changed: bool| match keyword {
+        "min" | "max" | "exclusiveMin" | "exclusiveMax" => {
+            json!({"value": if changed { 9 } else { 1 }})
+        }
+        "minLength" | "maxLength" => json!({"value": if changed { 9 } else { 1 }}),
+        "pattern" => json!({"regex": if changed { "b" } else { "a" }, "dialect": "ecma-262"}),
+        "enumValues" => json!({"values": [if changed { "y" } else { "x" }]}),
+        "format" => json!({"name": if changed { "x:b" } else { "x:a" }}),
+        _ => json!({}),
+    };
+    let subject = |constraints: Vec<Value>| {
+        let mut document = pair_document();
+        let mut text = string_type("Text");
+        text["constraints"] = Value::Array(constraints);
+        document["types"] = json!([text]);
+        document
+    };
+    let constraint = |keyword: &str, changed: bool| {
+        json!({
+            "identity": NODE, "keyword": keyword, "operands": operands(keyword, changed),
+            "appliesTo": named("Text"), "diagnosticCode": "agent-ix.test.code"
+        })
+    };
+    let mut keywords = BTreeSet::new();
+    for branch in schema["$defs"]["constraint"]["oneOf"]
+        .as_array()
+        .expect("branches")
+    {
+        for keyword in branch["properties"]["keyword"]["enum"]
+            .as_array()
+            .expect("enum")
+        {
+            keywords.insert(keyword.as_str().expect("keyword").to_owned());
+        }
+    }
+    assert_eq!(
+        keywords.len(),
+        11,
+        "the constraint keyword vocabulary changed"
+    );
+    for keyword in keywords {
+        let keyword = keyword.as_str();
+        let base = constraint(keyword, false);
+        let empty = subject(vec![]);
+        let held = subject(vec![base.clone()]);
+        assert_eq!(
+            aggregate(&empty, &held, &Value::Null),
+            Disposition::Conditional,
+            "{keyword}: added"
+        );
+        assert_eq!(
+            aggregate(&held, &empty, &Value::Null),
+            Disposition::Additive,
+            "{keyword}: removed"
+        );
+        if operands(keyword, true) != operands(keyword, false) {
+            assert_eq!(
+                aggregate(
+                    &held,
+                    &subject(vec![constraint(keyword, true)]),
+                    &Value::Null
+                ),
+                Disposition::Conditional,
+                "{keyword}: operands changed"
+            );
+        }
+        let mut renamed = base.clone();
+        renamed["keyword"] = json!(if keyword == "unique" {
+            "nonEmpty"
+        } else {
+            "unique"
+        });
+        assert_eq!(
+            aggregate(&held, &subject(vec![renamed]), &Value::Null),
+            Disposition::Breaking,
+            "{keyword}: keyword changed with equal operands"
+        );
+        let mut recoded = base;
+        recoded["diagnosticCode"] = json!("agent-ix.test.other");
+        assert_eq!(
+            aggregate(&held, &subject(vec![recoded]), &Value::Null),
+            Disposition::Patch,
+            "{keyword}: diagnostic code"
+        );
+    }
+}
+
 #[trace("TC-1982", "FR-157-AC-17")]
 #[test]
 fn adding_removing_or_changing_fails_is_breaking() {

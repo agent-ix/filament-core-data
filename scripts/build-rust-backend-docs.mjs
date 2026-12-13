@@ -64,7 +64,6 @@ const rustThreshold = thresholds.thresholds.find(
 	(one) => one.adapter === "rust-backend",
 );
 const gap002 = gaps.gaps.find((one) => one.id === "GAP-002");
-const gap011 = gaps.gaps.find((one) => one.id === "GAP-011");
 
 const axes = [...new Set(table.rows.map((row) => row.axis))];
 
@@ -112,15 +111,13 @@ admitted only through a differential equivalence harness against an ECMA-262
 engine reading the pattern out of \`schema/semantic/v1/common.schema.json\`
 rather than a retyped copy.
 
-The corpus budgeted this slot one divergence for exactly this gap —
-\`conformance/thresholds.json\` says ${rustThreshold ? `"${rustThreshold.rationale}"` : "nothing"} — and the budget goes
-**unspent**: \`conformance/divergences.json\` is byte-unchanged, because the
+The corpus once budgeted this slot one divergence for exactly this gap. The
+budget is withdrawn: \`conformance/thresholds.json\` says ${rustThreshold ? `"${rustThreshold.rationale}"` : "nothing"}, and
+\`conformance/divergences.json\` carries no row for this adapter, because the
 validator decides the published language exactly rather than approximating it.
 
-The adapter slot's own rationale still reads ${rustSlot ? `"${rustSlot.rationale}"` : "nothing"} and its
-\`pointerCompatible\` is ${rustSlot ? String(rustSlot.pointerCompatible) : "unset"}. Both are stale in the first half now that the
-pattern is answered; correcting them is a change to a path this issue may not
-write, filed as [#59](https://github.com/agent-ix/filament-core-data/issues/59).
+The adapter slot's rationale reads ${rustSlot ? `"${rustSlot.rationale}"` : "nothing"} and its
+\`pointerCompatible\` is ${rustSlot ? String(rustSlot.pointerCompatible) : "unset"}.
 
 ### Relative paths and line terminators
 
@@ -142,26 +139,6 @@ have carried the published pattern in \`common_schema.py\`,
 [#410](https://github.com/agent-ix/filament-core-data/pull/410).
 TC-869 covers preservation and compilation of the published pattern by
 the Python schema preparation pass.
-
-The Python conformance adapter's \`_usable_locus\` only checks that the path
-is a nonempty string, so it can copy an invalid path into a diagnostic after
-schema refusal. That projection is tracked in PLAT-2175
-([#376](https://github.com/agent-ix/filament-core-data/issues/376), GAP-012).
-
-## GAP-011 — a reference target nothing declares
-
-${gap011 ? gap011.consequence : "GAP-011 is not in the register."}
-
-**Recorded, not decided.** The Rust reader adopts the corpus oracle's reading,
-so the disagreement stays visible rather than drifting, and \`REF-001..004\`
-agree by construction. The register names \`${gap011 ? gap011.owningIssue : "no owner"}\` as the owner, and
-that issue is closed, so nobody can currently settle it; the reassignment is
-filed as [#59](https://github.com/agent-ix/filament-core-data/issues/59).
-
-The blast radius is confined to the reader. The mapping's \`reference\` row
-emits a newtype over the validated identity whichever way the question settles,
-so a resolution moves the reader's rule and the corpus's cases and reaches no
-generated type.
 `;
 
 const diagnostics = `---

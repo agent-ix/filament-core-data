@@ -1,0 +1,102 @@
+{
+	"id": "PROV-007",
+	"title": "A clause span locates a diagnostic when no node on the path carries a source origin",
+	"family": "provenance",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root.tsp",
+					"startLine": 1,
+					"startColumn": 1
+				}
+			}
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"generated": {
+					"generatorIdentity": "ix://agent-ix/conformance/generator/case-author",
+					"generatorVersion": "1.0.0",
+					"inputIdentities": [
+						"ix://agent-ix/filament-core-data/source/typespec"
+					]
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/clauses/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/clause/root-size-again",
+				"language": "ocl",
+				"clauseId": "size-non-negative",
+				"text": "size >= 0",
+				"sourceSpan": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root-span.tsp",
+					"startLine": 12,
+					"startColumn": 3
+				},
+				"origin": {
+					"generated": {
+						"generatorIdentity": "ix://agent-ix/conformance/generator/case-author",
+						"generatorVersion": "1.0.0",
+						"inputIdentities": [
+							"ix://agent-ix/filament-core-data/source/typespec"
+						]
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic IR diagnostic severity and locus",
+			"quote": "nearest enclosing clause's `sourceSpan`, including the addressed node when it"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2175",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/clauses/2/clauseId",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID",
+					"severity": "error",
+					"message": "clauseId size-non-negative is declared twice on this type",
+					"owner": "ix://agent-ix/conformance/clause/root-size-again",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root-span.tsp",
+						"startLine": 12,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

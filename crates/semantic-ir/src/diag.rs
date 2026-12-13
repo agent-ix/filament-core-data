@@ -6,6 +6,7 @@
 //! `locus` is carried when the addressed node has one.
 
 use crate::json::{write_string, Json};
+use ix_trace_rs::implements;
 
 /// The identity a diagnostic carries when no declaration owns the node it
 /// addresses.
@@ -236,21 +237,53 @@ pub fn owner_for(root: &Json, pointer: &str) -> String {
     ORACLE_OWNER.to_string()
 }
 
+/// Whether `node` is a clause: the only node whose `sourceSpan` can locate a
+/// diagnostic. A clause is defined by its members, not its position: a node
+/// carrying a string `language` and a string `text`, as FR-068 states.
+fn is_clause(node: &Json) -> bool {
+    node.get("language").and_then(Json::as_str).is_some()
+        && node.get("text").and_then(Json::as_str).is_some()
+}
+
 /// The locus of the node `pointer` addresses.
 ///
-/// Derived from `spec/functional/FR-036`: "`locus` taken verbatim from the
-/// addressed node's `origin.source` or, absent that, from its nearest
-/// ancestor's". A candidate that is not a valid `sourceLocus` is not a locus,
-/// which is why a diagnostic about a malformed locus carries none.
+/// Published in `docs/semantic-data-system/contracts-v1.md`: the first valid
+/// candidate, copied verbatim, of the addressed node's `origin.source`, the
+/// nearest ancestor's valid `origin.source`, and the `sourceSpan` of the
+/// nearest enclosing clause, the addressed node included. A candidate that is
+/// not a valid `sourceLocus` is skipped, so a diagnostic about a malformed
+/// locus carries none.
+#[implements(
+    "FR-068-AC-33",
+    "FR-068-AC-34",
+    "FR-068-AC-35",
+    "FR-068-AC-36",
+    "FR-068-AC-37",
+    "FR-068-AC-38",
+    "FR-068-AC-39",
+    "FR-068-AC-40",
+    "FR-068-AC-41",
+    "FR-068-AC-44"
+)]
 pub fn locus_for(root: &Json, pointer: &str) -> Option<Json> {
-    for node in chain(root, pointer).iter().rev() {
-        if let Some(source) = node.get("origin").and_then(|origin| origin.get("source")) {
-            if is_source_locus(source) {
-                return Some(source.clone());
-            }
-        }
-    }
-    None
+    let nodes = chain(root, pointer);
+    nodes
+        .iter()
+        .rev()
+        .find_map(|node| {
+            node.get("origin")
+                .and_then(|origin| origin.get("source"))
+                .filter(|source| is_source_locus(source))
+        })
+        .or_else(|| {
+            nodes
+                .iter()
+                .rev()
+                .find(|node| is_clause(node))
+                .and_then(|clause| clause.get("sourceSpan"))
+                .filter(|span| is_source_locus(span))
+        })
+        .cloned()
 }
 
 #[cfg(test)]

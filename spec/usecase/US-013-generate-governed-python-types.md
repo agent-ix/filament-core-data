@@ -57,8 +57,7 @@ oracle's cross-field readings need an IR reader, a different artefact from the
 types this story qualifies. This story therefore delivers a read-only advisory
 account of what the generated Pydantic surface decides about each corpus case,
 leaves the slot `unavailable` and its rows unmet, and files the reader-and-emitter
-as its own ticket. GAP-011 couples in through cases REF-001..004 and is recorded
-as a disposition rather than decided here.
+as its own ticket. Cases REF-001..004 follow ADR-0009.
 
 ## Acceptance Examples (Illustrative)
 

@@ -58,7 +58,6 @@ construction, not by claim.
 | `abstract` | `pub trait N { fn <field>(&self) -> &T; .. } with pub const ABSTRACT: bool = true` | — | no value type: one accessor per effective field, implemented by each concrete subtype; a member naming the abstract type, and a subtype field of another Rust type, are refused with UNSUPPORTED_CONSTRUCT | — |
 | `subsets` | `pub const FIELD_SUBSETS: &[FieldLinkMeta]` | — | carried, not enforced: each member and the members its values are a subset of, by wire name; the subset relation is Filament meaning over values | — |
 | `redefines` | `pub const FIELD_REDEFINES: &[FieldLinkMeta]` | — | the redefining member stands in the struct in place of the inherited one, and the constant names the member it redefines | — |
-| `operation-failure` | `Result<R, F> as the return type of an interface method; pub const OPERATION_FAILURES: &[(&str, &str)] on any other type` | — | an operation that declares `fails` returns `Result<R, F>`, `Result<(), F>` with no returns; a type that has no trait lists each failing operation name beside the failure type's semantic identity | — |
 | `operation-contract` | `pub const OPERATION_CONTRACTS: &[OperationContractMeta]` | — | each operation's frame and inline Filament pre and post clauses, carried as text; an interface method whose frame is empty takes &self | — |
 | `populations` | `pub const POPULATIONS: &[PopulationMeta] in identity.rs` | — | each population's identity, display name, binding kind, member type identities and its own extent, in document order | — |
 
@@ -172,15 +171,13 @@ admitted only through a differential equivalence harness against an ECMA-262
 engine reading the pattern out of `schema/semantic/v1/common.schema.json`
 rather than a retyped copy.
 
-The corpus budgeted this slot one divergence for exactly this gap —
-`conformance/thresholds.json` says "One divergence is permitted for the RE2 locus-pattern gap recorded as GAP-002, which is a contract defect rather than a backend defect." — and the budget goes
-**unspent**: `conformance/divergences.json` is byte-unchanged, because the
+The corpus once budgeted this slot one divergence for exactly this gap. The
+budget is withdrawn: `conformance/thresholds.json` says "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none.", and
+`conformance/divergences.json` carries no row for this adapter, because the
 validator decides the published language exactly rather than approximating it.
 
-The adapter slot's own rationale still reads "No Rust crate exists in this repository. pointerCompatible is false because the published sourceLocus path pattern cannot compile under RE2 (conformance/contract-gaps.json GAP-002), so a Rust reader is expected to locate by its own scheme." and its
-`pointerCompatible` is false. Both are stale in the first half now that the
-pattern is answered; correcting them is a change to a path this issue may not
-write, filed as [#59](https://github.com/agent-ix/filament-core-data/issues/59).
+The adapter slot's rationale reads "crates/conformance-adapter answers every case through agent_ix_semantic_ir's strict bundle reader under the corpus depthLimit. FR-057 decides the published locus path exactly (GAP-002)." and its
+`pointerCompatible` is true.
 
 ### Relative paths and line terminators
 
@@ -202,23 +199,3 @@ have carried the published pattern in `common_schema.py`,
 [#410](https://github.com/agent-ix/filament-core-data/pull/410).
 TC-869 covers preservation and compilation of the published pattern by
 the Python schema preparation pass.
-
-The Python conformance adapter's `_usable_locus` only checks that the path
-is a nonempty string, so it can copy an invalid path into a diagnostic after
-schema refusal. That projection is tracked in PLAT-2175
-([#376](https://github.com/agent-ix/filament-core-data/issues/376), GAP-012).
-
-## GAP-011 — a reference target nothing declares
-
-The issue #19 compiler, compiled read-only over its own `test/fixtures/compiler/packages/assurance` fixture, emits `ix://agent-ix/assurance/type/ActorRef` as a `reference` whose target is `ix://agent-ix/core/type/Actor`. No type in the document declares that identity, the manifest declares no imports, and no lock export names it. Issue #19's own reader accepts the document (`inspect` exits 0 and reports 18 types); this oracle rejects it with one `UNRESOLVED_TYPE_REF` at `/ir/types/0/target`. Both readings are defensible against the contract as written, so two conforming implementations disagree about whether the document is valid — and a generated-package backend must decide whether to emit a type for a reference it cannot resolve.
-
-**Recorded, not decided.** The Rust reader adopts the corpus oracle's reading,
-so the disagreement stays visible rather than drifting, and `REF-001..004`
-agree by construction. The register names `agent-ix/filament-core-data#59` as the owner, and
-that issue is closed, so nobody can currently settle it; the reassignment is
-filed as [#59](https://github.com/agent-ix/filament-core-data/issues/59).
-
-The blast radius is confined to the reader. The mapping's `reference` row
-emits a newtype over the validated identity whichever way the question settles,
-so a resolution moves the reader's rule and the corpus's cases and reaches no
-generated type.

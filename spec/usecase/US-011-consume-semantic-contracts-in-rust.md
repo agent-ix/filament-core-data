@@ -146,11 +146,8 @@ degrades quietly is worse than no emitter, because it looks like evidence.
 
 ## Notes (Informative)
 
-Open question raised in discovery and left open here: when a `reference`-kind
-type names a target nothing declares, should a backend emit a type for it? The
-contract states a resolution rule for relationship targets and none for
-references (GAP-011, owned by issue #9). Captured for analysis; this story
-introduces no answer.
+A `reference`-kind type whose target nothing declares is refused by the reader under
+ADR-0009, so a backend never emits a type for it.
 
 ## Traceability (Informative)
 

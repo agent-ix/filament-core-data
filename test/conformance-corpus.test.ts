@@ -1213,15 +1213,18 @@ describe("TC-302..313 the differential harness (FR-037)", () => {
 	});
 
 	it("TC-309 a declared unsupported answer is an unmet row, not a pass", () => {
-		const declared = cases.find(
-			(entry) => (entry.unsupportedBy as unknown[] | undefined)?.length,
-		) as Json;
-		expect(
-			declared,
-			"a case declares an adapter in unsupportedBy",
-		).toBeDefined();
-		const adapter = (declared.unsupportedBy as { adapter: string }[])[0]
-			.adapter;
+		// No registered case licenses an unsupported answer, so the test seeds one
+		// into the cases the harness is handed.
+		const declared = structuredClone(cases[0]) as Json;
+		declared.unsupportedBy = [
+			{
+				adapter: "rust-backend",
+				owningIssue: "agent-ix/filament-core-data#21",
+				rationale: "seeded by TC-309",
+			},
+		];
+		const seeded = [declared, ...cases.slice(1)];
+		const adapter = "rust-backend";
 		const results = conformingResults(adapter).map((result) =>
 			result.caseId === declared.id
 				? {
@@ -1232,7 +1235,10 @@ describe("TC-302..313 the differential harness (FR-037)", () => {
 					}
 				: result,
 		);
-		const report = run({ adapterResults: { [adapter]: results } }) as {
+		const report = run({
+			cases: seeded,
+			adapterResults: { [adapter]: results },
+		}) as {
 			problems: unknown[];
 			unmet: { adapter: string; case: string }[];
 			adapters: { adapter: string; matched: number; unmet: number }[];
@@ -1678,12 +1684,9 @@ describe("TC-626..410 coverage, thresholds, mutations, and the import API (FR-03
 			permittedDivergences: number;
 			mutationDetectionScore: number;
 		}[];
-		expect(rows.map((row) => row.owningIssue).sort()).toEqual([
-			"agent-ix/filament-core-data#19",
-			"agent-ix/filament-core-data#21",
-			"agent-ix/filament-core-data#22",
-			"agent-ix/filament-core-data#23",
-		]);
+		expect(rows.map((row) => row.owningIssue)).toEqual(
+			rows.map(() => "PLAT-293"),
+		);
 		for (const row of rows) {
 			expect(row.status, row.adapter).toBe("proposed");
 			for (const key of [
@@ -1929,6 +1932,123 @@ describe("TC-635..419 blessing-free evidence and isolation (NFR-015, NFR-016)", 
 			expect(gap.status, gap.id).toBe("open");
 			expect(gap.corpusDisposition.length, gap.id).toBeGreaterThan(0);
 		}
+	});
+
+	/** Traces: TC-1989; FR-140-AC-10. */
+	it("TC-1989 the divergence register carries no compiler-frontend row", () => {
+		const register = read(join(CONF, "divergences.json")) as {
+			divergences: { adapter: string }[];
+		};
+		expect(
+			register.divergences.filter((row) => row.adapter === "compiler-frontend"),
+		).toEqual([]);
+	});
+
+	/** Traces: TC-2012; FR-068-AC-33..44. */
+	it("TC-2012 the oracle locates a diagnostic by the published precedence", () => {
+		const table = read(
+			join(
+				REPO,
+				"fixtures",
+				"semantic",
+				"v1",
+				"reader-contract",
+				"locus-precedence.json",
+			),
+		) as unknown as {
+			cases: {
+				id: string;
+				document: unknown;
+				pointer: string;
+				locus: unknown;
+			}[];
+		};
+		expect(table.cases.length).toBeGreaterThanOrEqual(18);
+		for (const entry of table.cases) {
+			expect(
+				oracle.locusAt(entry.document, entry.pointer) ?? null,
+				entry.id,
+			).toEqual(entry.locus);
+		}
+	});
+
+	/** Traces: TC-2013; FR-068-AC-33..41, FR-068-AC-43. */
+	it("TC-2013 the locus-precedence cases state their exact pointer, code, severity and locus", () => {
+		const SOURCE = "ix://agent-ix/filament-core-data/source/typespec";
+		const at = (path: string, line: number, column: number) => ({
+			sourceIdentity: SOURCE,
+			path,
+			startLine: line,
+			startColumn: column,
+		});
+		const schema = "agent-ix.semantic-ir.SCHEMA_VIOLATION";
+		const duplicate = "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID";
+		const clauseId = "/ir/types/9/clauses/2/clauseId";
+		const wanted: Record<string, unknown[][]> = {
+			"PROV-005": [
+				[clauseId, duplicate, "error", at("model/root-clause.tsp", 11, 3)],
+			],
+			"PROV-006": [[clauseId, duplicate, "error", at("model/root.tsp", 1, 1)]],
+			"PROV-007": [
+				[clauseId, duplicate, "error", at("model/root-span.tsp", 12, 3)],
+			],
+			"PROV-008": [["/ir/types/9/fields/0", schema, "error", null]],
+			"PROV-009": [
+				[
+					"/ir/types/9/clauses/2/origin/source/startLine",
+					schema,
+					"error",
+					at("model/root.tsp", 1, 1),
+				],
+			],
+			"PROV-010": [
+				[
+					"/ir/types/9/operations/0/origin/source/startColumn",
+					schema,
+					"error",
+					at("model/root.tsp", 1, 1),
+				],
+			],
+			"PROV-011": [
+				[
+					"/ir/types/9/clauses/2/origin/source/startLine",
+					schema,
+					"error",
+					at("model/root-span.tsp", 12, 3),
+				],
+			],
+			"PROV-012": [
+				["/ir/types/9/clauses/2/origin/source", schema, "error", null],
+				["/ir/types/9/clauses/2/sourceSpan/startColumn", schema, "error", null],
+			],
+			"PROV-013": [[clauseId, duplicate, "error", null]],
+		};
+		for (const [id, rows] of Object.entries(wanted)) {
+			const found = api.loadCase(id) as {
+				expected: {
+					diagnostics: {
+						pointer: string;
+						diagnostic: { code: string; severity: string; locus?: unknown };
+					}[];
+				};
+			};
+			expect(
+				found.expected.diagnostics.map((entry) => [
+					entry.pointer,
+					entry.diagnostic.code,
+					entry.diagnostic.severity,
+					entry.diagnostic.locus ?? null,
+				]),
+				id,
+			).toEqual(rows);
+		}
+		const register = read(join(CONF, "divergences.json")) as {
+			divergences: { case: string }[];
+		};
+		expect(
+			register.divergences.filter((row) => row.case in wanted),
+			"no adapter diverges on a locus-precedence case",
+		).toEqual([]);
 	});
 
 	it("TC-639 corpusVersion is the version a consumer pins, and the README says so", () => {

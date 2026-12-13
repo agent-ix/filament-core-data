@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use agent_ix_semantic_ir::rules::{is_canonical_integer, NATIVE_PREFIX};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
+use ix_trace_rs::implements;
 use serde_json::Value;
 
 use super::{array, same, Disposition};
@@ -15,6 +16,7 @@ pub(super) struct Subject<'a> {
 }
 
 impl<'a> Subject<'a> {
+    #[implements("FR-051-AC-28")]
     pub(super) fn resolve(types: &BTreeMap<&str, &'a Value>, identity: Option<&str>) -> Self {
         let mut result = Self::default();
         let mut visited = BTreeSet::new();
@@ -41,7 +43,7 @@ impl<'a> Subject<'a> {
                     result.scalar = declaration["scalar"].as_str();
                     break;
                 }
-                Some("alias" | "reference") => current = declaration["target"].as_str(),
+                Some("alias") => current = declaration["target"].as_str(),
                 _ => break,
             }
         }

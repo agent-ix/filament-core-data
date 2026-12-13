@@ -143,11 +143,8 @@ and the compiled contract IR ([US-010](./US-010-compile-a-semantic-package.md)).
 Runs alongside the Rust backend (issue #21) and the Python backend (issue #23),
 which own the sibling adapter slots. Publication is issue #11 and is gated.
 
-The unresolved-`reference` question recorded as `conformance/contract-gaps.json`
-GAP-011 lands squarely on this story: its own consequence text says "a
-generated-package backend must decide whether to emit a type for a reference it
-cannot resolve". The decision belongs to the contract owner on issue #9, not
-here.
+A `reference` whose target nothing provides is refused by the admissibility reader under
+ADR-0009, so the backend never emits a type for it.
 
 ## Priority and Risk (Informative)
 

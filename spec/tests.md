@@ -268,7 +268,7 @@ active test cases for those criteria.
 | TC-240 | A composite cycle or composite self-reference fails at the closing relationship; a non-composite self-reference validates | Unit | P0 | FR-028-AC-10 |
 | TC-241 | Two clauses sharing a `clauseId` in one type definition fail validation | Unit | P0 | FR-028-AC-11 |
 | TC-242 | The IR `category` enumeration equals the quire-rs FR-040 `EdgeCategory` registry | Integration | P0 | FR-028-AC-12 |
-| TC-243 | Added relationship/operation/clause classifies additive; removed or retargeted classifies breaking | Unit | P0 | FR-028-AC-13 |
+| TC-243 | Added relationship classifies conditional; added operation/clause classifies additive; removed or retargeted classifies breaking | Unit | P0 | FR-028-AC-13 |
 | TC-244 | `minLength` applied to an `integer` scalar fails at the constraint locus | Unit | P0 | FR-029-AC-7 |
 | TC-245 | A `pattern` whose `regex` does not compile under `ecma-262` fails validation | Unit | P0 | FR-029-AC-8 |
 | TC-246 | `contractVersion: "1.3.0"` fails before emission; `2.0.0` with `source.dialect: avro` fails at `source.dialect` | Unit | P0 | FR-030-AC-5, FR-030-AC-6 |
@@ -775,7 +775,7 @@ active test cases for those criteria.
 | TC-707 | The rust column of every published target verdict row is decided by the generated crate, and every code the fixture names is a registry member | Unit | P0 | FR-059-AC-10 |
 | TC-708 | The reader returns diagnostics and never panics over mutated documents | Fuzz | P0 | FR-059-AC-11, FR-059-CON-5 |
 | TC-709 | Review the original Rust adapter change for the conformance registry and coverage restrictions | Manual | P0 | FR-059-AC-12, FR-059-CON-2 |
-| TC-710 | Removing the adapter command returns the slot to unmet, and the GAP-011 dependency is recorded | Integration | P0 | FR-059-AC-13, FR-059-AC-14, FR-059-CON-4 |
+| TC-710 | Removing the adapter command returns the slot to unmet, and the withdrawn divergence budget is recorded | Integration | P0 | FR-059-AC-13, FR-059-AC-14, FR-059-CON-4 |
 | TC-1802 | The Rust reader's `normalized` materializes `nullable: true` only for the input `true`, and `nullable: false` for each of `1`, `"true"`, `null`, `{}`, and an absent `nullable` member (fcd#187) | Unit | P0 | FR-059-AC-16 |
 | TC-711 | Two generations of one request are byte-identical over an actual second run | Snapshot | P0 | FR-060-AC-1, FR-060-CON-2 |
 | TC-712 | Generation is byte-unchanged across the declared environment perturbations | Unit | P0 | FR-060-AC-2 |
@@ -1225,7 +1225,7 @@ active test cases for those criteria.
 | TC-1556 | A backend unable to carry the declaration records a named loss naming the construct and its locus, and emits no narrowed substitute | Unit | P0 | FR-139-AC-5, FR-139-CON-3 |
 | TC-1557 | The contract document states the normative reading, and no emitter is the only place it can be found | Manual | P1 | FR-139-AC-6 |
 | TC-1558 | The compiler-frontend slot reports available and answers every corpus case | Integration | P0 | FR-140-AC-1 |
-| TC-1559 | The slot's unmet count reaches zero and every other slot stays unavailable naming its owning issue | Integration | P0 | FR-140-AC-2 |
+| TC-1559 | The slot's unmet count reaches zero | Integration | P0 | FR-140-AC-2 |
 | TC-1560 | Every recorded divergence carries a disposition, a named owner and a review date | Manual | P0 | FR-140-AC-3 |
 | TC-1561 | The reference-target resolution rule is recorded in the contract before the slot reports available | Manual | P0 | FR-140-AC-4 |
 | TC-1562 | A corpus expectation changed by the reference-target ruling moves with a major corpus version increment and a recorded verdict | Integration | P0 | FR-140-AC-5, FR-140-CON-3 |
@@ -1747,7 +1747,7 @@ active test cases for those criteria.
 | lossy document | an error diagnostic is introduced | `resultState` moves `lossy` to `invalid` | TC-799 |
 | divergence entry open against this backend | the backend defect is fixed | the entry stops reproducing and the run fails until it is removed | TC-824 |
 | generated package export present | the IR drops the type that declared it | the pair classifies `breaking` and the type-level fixture stops compiling | TC-812, TC-830 |
-| `REFERENCE_POLICY` at `strict` | The owner GAP-011 acquires through `agent-ix/filament-core-data#59` settles it in favour of the open reading | the constant moves to `open` and corpus cases REF-001..004 move with it under a `corpus-defect` verdict and a major `corpusVersion` bump | TC-803 |
+| `REFERENCE_POLICY` at `strict` | A later ruling replaces the reading ADR-0009 states with the open reading | the constant moves to `open` and corpus cases REF-001..004 move with it under a `corpus-defect` verdict and a major `corpusVersion` bump | TC-803 |
 | An admissibility rule suppressed for an absent input | the bundle later supplies that input | the suppression is replaced by a decided answer, and the recorded `resultState` for a satisfied input is unchanged | TC-795 |
 | generation started | every construct maps and no diagnostic blocks | success, crate written, manifest emitted | TC-666, TC-670 |
 | generation started | a construct has no mapping row | unsupported, zero files, at least one diagnostic | TC-656, TC-692 |
@@ -2044,7 +2044,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | EC-071 | A `displayName` that is a TypeScript reserved word | FR-064 | TC-764 | The generated module does not parse, or the mangling differs between two runs |
 | EC-072 | A field named `__proto__` or `constructor` | FR-066 | TC-779, TC-782 | Prototype pollution, or an own-property test that reads an inherited member as if it were declared |
 | EC-073 | A `pattern` regex that is valid ECMA-262 and backtracks catastrophically | FR-066, NFR-020 | TC-781, TC-785 | A generated validator hangs on an input the contract admits |
-| EC-074 | A `reference` whose target no type, import, or selected package graph export supplies (GAP-011) | FR-068 | TC-803 | The backend rules on an open contract question instead of citing it and moving with the answer |
+| EC-074 | A `reference` whose target no type, import, or selected package graph export supplies (ADR-0009) | FR-068 | TC-803 | The backend accepts a target the contract's reference rule refuses |
 | EC-075 | A document that is admissible and unrepresentable | FR-065, FR-068 | TC-802, TC-774 | An unrepresentable construct is emitted as `unknown` and the refusal never reaches the caller |
 | EC-077 | A package declaring one type, and a package declaring a thousand | FR-064, FR-065 | TC-755, TC-766 | The single-type path is never exercised and the large path exhausts a bound unnoticed |
 | EC-078 | A generated identifier collides with the generated discriminant constant | FR-064 | TC-758, TC-764 | The discriminated union stops narrowing and `tsc` accepts an unhandled variant |
@@ -2052,7 +2052,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | EC-081 | A document declares two type definitions carrying the same `identity`, while the adapter must still emit a deterministic `normalized` string | FR-069 | TC-806 | Canonicalization changes bytes across identical runs, invalidating the corpus comparison |
 | EC-082 | `unknownPolicy` is declared on a kind that has no unknown members — a `union` at `surface` and a `map` at `preserve`, both carried by the committed conformance bases | FR-064, FR-066, FR-067, FR-068 | TC-762, TC-782, TC-802, TC-794 | A policy with no meaning is rendered as a validation rule, or is dropped without a declared loss under a `fail` policy |
 | EC-083 | A record declaring `preserve` widens its interface enough that the four presence and nullability forms stop being distinguishable under `exactOptionalPropertyTypes` | FR-064, FR-066 | TC-782 | The optional-versus-null distinction the package exists to carry dissolves at exactly the types that carry unknown data |
-| EC-084 | A `reference` target names an identity an imported package legitimately exports, and the case supplies no `importedExports` to resolve it against | FR-068 | TC-795, TC-803 | The policy constant answers a question it was never given the input to decide, and GAP-011 acquires a third reading nobody recorded |
+| EC-084 | A `reference` target names an identity an imported package legitimately exports, and the case supplies no `importedExports` to resolve it against | FR-068 | TC-795, TC-803 | The policy constant answers a question it was never given the input to decide, and the reference rule acquires a third reading nobody recorded |
 | EC-069 | A field is both optional and nullable, and the wire carries an absent member in one document and an explicit null in another | FR-054 | TC-648 | Absent and null collapse to one value and a deliberate null is read as unset |
 | EC-070 | A type graph is recursive through a sequence, a map and a direct self-reference at once | FR-054 | TC-651 | The emitter recurses without bound, or boxes a different field set on each run |
 | EC-071 | A collection is optional with an unbounded upper and a lower of zero | FR-054 | TC-647 | An empty collection and an absent collection become indistinguishable |
@@ -2063,7 +2063,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | EC-076 | A pattern in the supported subset nests quantifiers so a backtracking matcher blows up | FR-057 | TC-684 | Generation or validation hangs on an untrusted document |
 | EC-077 | A type declares unknownPolicy preserve and the retained member's name collides with a known field's wire name | FR-054 | TC-650 | An unknown member overwrites a known field or silently disappears |
 | EC-078 | A required extension names a capability the crate does not admit | FR-061 | TC-722 | An unsupported capability is accepted and the consumer proceeds on a contract it cannot honour |
-| EC-079 | The conformance oracle and the Rust reader disagree on a reference target nothing declares | FR-059 | TC-710 | GAP-011 is decided by an implementation rather than by its owning issue |
+| EC-079 | The conformance oracle and the Rust reader disagree on a reference target nothing declares | FR-059 | TC-710 | The reference rule is decided by an implementation rather than by the contract |
 | EC-081 | A generated crate is byte-identical on the authoring workstation and different on a clean runner | NFR-022 | TC-712, TC-731 | Determinism is claimed from one host, as issue #42 already records |
 | EC-070 | The official emitter states closure with `unevaluatedProperties`, which the generator does not read | FR-074 | TC-864, TC-865 | Every sealed contract type generates as an open Python model |
 | EC-071 | A blanket `--extra-fields forbid` closes a model the schema deliberately leaves open | FR-073 | TC-856, TC-865 | Over-restriction in the opposite direction, invisible to a closure gate |
@@ -2116,6 +2116,12 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
 | TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |
 | TC-1971 | A reference target provided only by a graph export is accepted, an alias target provided only by a graph export is refused, and a reference or relationship target no source provides is refused at its target pointer | Unit | P0 | FR-036-AC-12, FR-036-AC-13, FR-036-AC-14, FR-036-AC-15, FR-036-AC-16 |
+| TC-1988 | Answer every corpus case through the compiler-frontend adapter with the corpus alias-depth bound and compare result state, ordered diagnostics and classification with the authored expectation | Integration | P0 | FR-140-AC-8, FR-140-AC-9 |
+| TC-1989 | The divergence register carries no compiler-frontend row | Unit | P0 | FR-140-AC-10 |
+| TC-1990 | Classify an added optional field, enum member, union variant and relationship under every policy combination, stale and unknown evidence, and an `unknownModules`-only policy | Unit | P0 | FR-051-AC-20, FR-051-AC-21, FR-051-AC-22, FR-051-AC-23, FR-051-AC-33 |
+| TC-1991 | Mutate every member the schema declares on each node kind, including populations, dimensions, units and dimension equivalences, and a population `symmetric` flip and require the table's disposition, or `patch` only for the declared non-semantic set | Unit | P0 | FR-051-AC-24, FR-051-AC-26, FR-051-AC-29, FR-051-AC-34, FR-051-AC-35, FR-051-AC-36, FR-051-AC-37, FR-051-AC-38, FR-051-AC-39 |
+| TC-1992 | Move a type reference in every position to an alias-equivalent, constrained, reference-kind and different type | Unit | P0 | FR-051-AC-25, FR-051-AC-27, FR-051-AC-28, FR-051-AC-40 |
+| TC-1993 | Add, change the operands of, remove and re-keyword every constraint keyword on a string subject | Unit | P0 | FR-051-AC-30, FR-051-AC-31, FR-051-AC-32 |
 | TC-1972 | Decide every `target-verdicts.json` row from the generated Rust crate, TypeScript validators, JSON Schema, Pydantic models and dataclass models, require the register to name only driven targets, and fail on an unregistered or unreproduced divergence. | Integration | P0 | FR-090-AC-23, FR-032-AC-9, FR-066-AC-20, FR-100-AC-16, FR-100-AC-17 |
 | TC-1973 | The schema admits an operation `fails` holding one identity and refuses an extra member, a missing `typeRef` and a non-identity `typeRef`. | Unit | P0 | FR-157-AC-1, FR-157-AC-2 |
 | TC-1974 | An unresolved `fails` type raises `UNRESOLVED_TYPE_REF` in the Rust reader, the TypeScript reader, the TypeScript target reader and the oracle. A `fails` type of shape `interface` or `namespace` raises `INVALID_FAILURE_TYPE` in the Rust and TypeScript readers. | Unit | P0 | FR-157-AC-3, FR-157-AC-4 |
@@ -2140,3 +2146,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2005 | Every `agent-ix.instance.` literal the compiler emits is a row of `conformance/instance-codes.json`, each row's code appears in the output of every target the row lists, and the namespace is disjoint from the other registries. | Unit | P0 | FR-156-AC-20, FR-156-AC-21, FR-156-AC-22 |
 | TC-2006 | A document declaring no subsets, no transitions and no frame generates the committed Rust and TypeScript goldens, and the Python enforcement pass returns the producer's files byte for byte. | Unit | P0 | FR-156-AC-24, FR-156-AC-25, FR-156-AC-29 |
 | TC-2007 | The advisory is placed at the first occurrence no generated check covers and names a callable check only where every unenforced occurrence has one, per backend, with JSON Schema reporting all six kinds. | Unit | P0 | FR-156-AC-26, FR-142-AC-8 |
+| TC-2010 | The Rust IR reader's locus selection over a table of every precedence rung: addressed origin, ancestor origin, clause span, non-clause span, invalid candidates at each level, every candidate invalid, and none present | Unit | P0 | FR-068-AC-33, FR-068-AC-34, FR-068-AC-35, FR-068-AC-36, FR-068-AC-37, FR-068-AC-38, FR-068-AC-39, FR-068-AC-40, FR-068-AC-41, FR-068-AC-42, FR-068-AC-43, FR-068-AC-44 |
+| TC-2011 | The Rust TypeScript admission selects the same locus as the shared reader over every precedence rung | Unit | P0 | FR-068-AC-33, FR-068-AC-34, FR-068-AC-35, FR-068-AC-36, FR-068-AC-37, FR-068-AC-38, FR-068-AC-39, FR-068-AC-40, FR-068-AC-41, FR-068-AC-42, FR-068-AC-43, FR-068-AC-44 |
+| TC-2012 | The oracle's locus selection over every precedence rung and its sourceLocus validity over the invalid path, identity, position and extra-member forms | Unit | P0 | FR-068-AC-33, FR-068-AC-34, FR-068-AC-35, FR-068-AC-36, FR-068-AC-37, FR-068-AC-38, FR-068-AC-39, FR-068-AC-40, FR-068-AC-41, FR-068-AC-42, FR-068-AC-43, FR-068-AC-44 |
+| TC-2013 | The locus-precedence corpus cases carry the exact pointer, code, severity and locus, and every adapter without a registered divergence answers them identically | Integration | P0 | FR-068-AC-43 |

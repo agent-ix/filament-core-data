@@ -68,7 +68,7 @@ author.
   contradict the corpus's own regeneration gate and leave the account saying the
   slot is unavailable while the registry says it is available. No other path
   under `conformance/` changes.
-- The GAP-002 closure and the GAP-011 dependency recorded in
+- The GAP-002 closure and the withdrawn divergence budget recorded in
   `docs/semantic-data-system/rust-backend.md`
 
 ## Behavior
@@ -167,21 +167,18 @@ author.
 - This requirement SHALL register no divergence. `conformance/divergences.json`
   is a prohibited path, and the one divergence
   `conformance/thresholds.json` anticipates is the GAP-002 locus pattern, which
-  FR-057 answers exactly rather than diverging from. The unspent budget is
-  recorded in `docs/semantic-data-system/rust-backend.md`, not consumed, and the
-  stale rationale on that threshold row is filed as issue #59.
+  FR-057 answers exactly rather than diverging from. The threshold row
+  permits no divergence, and `docs/semantic-data-system/rust-backend.md` records
+  that.
 - If the adapter's answer differs from the oracle's, then the run SHALL fail.
   The difference SHALL NOT be made to disappear by changing a case, a base, an
   expected verdict, the thresholds, or the oracle.
 - The adapter's reading of a `reference`-kind `target` that no type declares, no
-  import names, and no selected package graph export carries is the oracle's reading. That reading
-  is *not* settled by the contract; it is GAP-011, whose register row names
-  issue #9, which is closed; issue #59 carries the reassignment. This requirement SHALL record that the adopted
-  reading stands until a live contract ticket reopens it, and SHALL NOT decide
-  it. The adopted reading is confined to the reader: FR-054's `reference` row
-  emits a newtype over the validated identity whichever way the question
-  settles, so a later resolution moves the reader's rule and the corpus's cases
-  and reaches no generated type.
+  import names, and no selected package graph export carries is the oracle's
+  reading, which ADR-0009 rules and the contract states. The reading is confined
+  to the reader: FR-054's `reference` row emits a newtype over the validated
+  identity whichever way a later ruling falls, so a change moves the reader's
+  rule and the corpus's cases and reaches no generated type.
 
 ## Constraints
 
@@ -211,7 +208,7 @@ author.
 | FR-059-AC-11 | The reader returns a diagnostic and does not panic over at least 4096 mutated documents, run under a panic hook that fails the test; a truncated stdout, a non-UTF-8 byte, and an induced panic each surface as an adapter failure and never as a short corpus. | Test (TC-708) |
 | FR-059-AC-12 | The changed-path set under `conformance/` for this branch is exactly `adapters/registry.json` and `coverage.json`; the coverage diff touches only the `rust-backend` adapter row and the `unmetCases` total, leaving `unmetAreas` and every other adapter's row byte-identical; and every other file under `conformance/` is byte-identical to the pre-change baseline. | Analysis (TC-709) |
 | FR-059-AC-13 | Removing the adapter command from the registry returns the slot to 114 unmet rows and zero passes, so a missing adapter can never read as agreement. | Test (TC-710) |
-| FR-059-AC-14 | `docs/semantic-data-system/rust-backend.md` records the GAP-011 dependency with the closed owner named and the adopted reading stated, records GAP-002 as answered by FR-057 with its register closure filed as issue #59, and records the unspent divergence budget; and `conformance/divergences.json` is byte-unchanged. | Inspection (TC-710) |
+| FR-059-AC-14 | `docs/semantic-data-system/rust-backend.md` records GAP-002 as answered by FR-057 and the withdrawn divergence budget, and states the reference-target reading ADR-0009 rules; and `conformance/divergences.json` is byte-unchanged. | Inspection (TC-710) |
 | FR-059-AC-15 | The ECMAScript number formatter agrees with Node's `JSON.stringify` on a declared set of at least 512 values covering the exponent thresholds, negative zero, trailing zeros, integral floats, and the extremes of `f64`. | Test (TC-700) |
 | FR-059-AC-16 | The reader's `normalized` materializes `nullable: true` for the input `true`, and `nullable: false` for each of `1`, `"true"`, `null`, `{}`, and an absent `nullable` member. | Test (TC-1802) |
 | FR-059-AC-17 | On a thread with a 256 KiB stack, the reader reads an array nest and an object nest each 1,000,000 levels deep under the default limits, clones and compares each, writes each in the corpus comparison form and the document form, formats each with `Debug`, and drops each; an input of 1,000,000 unclosed arrays and one with a trailing `]` each refuse as malformed. `Debug` output equals a derived `Debug`'s in both the compact and the `{:#?}` form. | Test (TC-1820) |

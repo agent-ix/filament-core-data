@@ -183,9 +183,8 @@ fn write_result(
     write_string(out, env!("CARGO_PKG_VERSION"));
     out.push_str(",\"caseId\":");
     write_string(out, case_id);
-    // PROV-002's `unsupportedBy` licenses an `unsupported` answer and does not
-    // require one: FR-057 answers the locus pattern exactly, so the licence goes
-    // unused and every case is answered `supported`.
+    // FR-057 answers the locus pattern exactly, so no case needs an
+    // `unsupported` answer and every case is answered `supported`.
     out.push_str(",\"support\":\"supported\",\"resultState\":");
     write_string(out, verdict.result_state.as_str());
     out.push_str(",\"diagnostics\":[");

@@ -163,7 +163,7 @@
 	{
 		"id": "relationship-added",
 		"family": "relationship",
-		"expected": "additive"
+		"expected": "conditional"
 	},
 	{
 		"id": "relationship-removed",

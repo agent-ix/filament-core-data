@@ -191,11 +191,7 @@ implementations come to disagree.
 ## Status
 
 **Accepted.** The rule is normative for `contracts-v1.md` and for the issue #20
-oracle. GAP-011's register row stays `open` under
-[#59](https://github.com/agent-ix/filament-core-data/issues/59) — not because the
-ruling is unsettled, but because the issue #19 reader does not yet implement it:
-`readContractIr` resolves a field's `typeRef` and nothing else, which
-`conformance/divergences.json` records against ALIAS-002, REF-002, SEQMAP-002,
-UNION-002 and IDENT-005. The fixture repair is carried by
-[#52](https://github.com/agent-ix/filament-core-data/issues/52); the reader
-repair by [#19](https://github.com/agent-ix/filament-core-data/issues/19).
+oracle. The conformance register no longer carries the gap: the oracle, the Rust reader, the
+TypeScript reader and the Python adapter each apply the rule, and the corpus's REF-005 case
+is matched by every adapter. What remains open is the mapping of a manifest import to
+the exports it provides, which `conformance/contract-gaps.json` GAP-013 records.

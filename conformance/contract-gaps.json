@@ -6,9 +6,9 @@
 			"title": "The `sourceLocus` path pattern cannot compile under RE2",
 			"artifacts": ["schema/semantic/v1/common.schema.json"],
 			"finding": "`common.schema.json#/$defs/sourceLocus` constrains `path` with `^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$`, four ECMAScript lookaheads.",
-			"consequence": "RE2 — the engine behind the Rust `regex` crate and Go's `regexp` — has no lookahead, so the Rust backend of issue #21 cannot compile the published schema as written and must hand-write the check, which is a second place for the rule to drift.",
+			"consequence": "Every reader without ECMAScript lookahead hand-writes and proves the check, which is a second place for the rule to drift. The Rust reader does (FR-057), and answers PROV-002 supported and matched.",
 			"corpusDisposition": "The oracle checks the published path pattern when deciding whether a locus is usable. Rust readers check the path rules structurally and the generated Rust validator is compared with the published pattern.",
-			"owningIssue": "agent-ix/filament-core-data#21",
+			"owningIssue": "PLAT-301",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
 		},
@@ -19,7 +19,7 @@
 			"finding": "`common.schema.json#/$defs/diagnostic` is sealed with `additionalProperties: false` and locates only by `locus`, a source-file position.",
 			"consequence": "A JSON-level checker, and every negative fixture that addresses a node, has nowhere contract-defined to put an RFC 6901 instance pointer. The merged readers invented a dotted `path`; this corpus carries an RFC 6901 `pointer` beside the diagnostic rather than inside it. Two implementations will disagree on where that information lives.",
 			"corpusDisposition": "The corpus keeps the published diagnostic verbatim and carries `pointer` as corpus metadata beside it.",
-			"owningIssue": "agent-ix/filament-core-data#9",
+			"owningIssue": "PLAT-301",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
 		},
@@ -33,7 +33,7 @@
 			"finding": "Issue #20's deliverables list generics, renames, and deprecations. The IR has no node for a generic type parameter, no rename record, and no deprecation member.",
 			"consequence": "There is nothing to write a construct-register row against, so those three deliverables cannot be covered by any case.",
 			"corpusDisposition": "Recorded here rather than as a register row, per FR-038. Generic instantiation is representable only by minting one type per instantiation, which loses the parameter.",
-			"owningIssue": "agent-ix/filament-core-data#19",
+			"owningIssue": "PLAT-301",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
 		},
@@ -47,7 +47,7 @@
 			"finding": "`common.schema.json#/$defs/resultState` admits `partial` and `unsupported`; `contracts-v1.md` says an invalid, unsupported, or unavailable result emits zero files and at least one diagnostic, but nothing says when a compiler returns `partial` rather than `lossy`, or `unsupported` rather than `invalid`.",
 			"consequence": "Two conforming compilers can return different states for one input and both cite the contract.",
 			"corpusDisposition": "The oracle returns only `success`, `invalid`, and `lossy`, which FR-036 declares exhaustive and disjoint for a verdict, and leaves `partial`, `unsupported`, and `unavailable` to the adapter layer.",
-			"owningIssue": "agent-ix/filament-core-data#9",
+			"owningIssue": "PLAT-301",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
 		},
@@ -62,7 +62,7 @@
 			"finding": "`common.schema.json#/$defs/extension` carries `capability`, and `contracts-v1.md` says unknown required capabilities fail; `consumer-policy.schema.json` has `unknownExtensions` and `exports` but no capability member.",
 			"consequence": "The rule 'a required capability no consumer admits fails' has no expressible input, so it cannot be checked as written.",
 			"corpusDisposition": "The oracle decides the reachable half — a required extension whose identity the policy does not list while it rejects unknown extensions — and records that the capability half is unexpressible. The required-extension defect has one spelling, `agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION`, in this registry and in the cross-target verdict fixture. The set of capabilities a consumer admits stays empty by decision, so the accepting arm stays untestable until a published policy member can carry one.",
-			"owningIssue": "agent-ix/filament-core-data#9",
+			"owningIssue": "PLAT-301",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
 		},
@@ -76,7 +76,7 @@
 			"finding": "`contracts-v1.md` says the keyword set carries 'typed operands per keyword and an applicability table over the resolved kind'. No artifact publishes the table.",
 			"consequence": "Every implementation reconstructs it, and this corpus reconstructed it too. A disagreement between two backends about whether `nonEmpty` applies to a map is a disagreement about an unpublished rule.",
 			"corpusDisposition": "The oracle's table is written down in `conformance/oracle/oracle.mjs` and exercised by the constraint family, so at least one reading is testable; it is not authority.",
-			"owningIssue": "agent-ix/filament-core-data#29",
+			"owningIssue": "PLAT-301",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
 		},
@@ -90,38 +90,8 @@
 			"finding": "`contracts-v1.md` calls unknown-policy tightening breaking; `common.schema.json#/$defs/unknownPolicy` lists `preserve`, `reject`, and `surface` with no ordering.",
 			"consequence": "Whether `preserve` to `surface` is a tightening is undecided, so two compatibility classifiers can disagree.",
 			"corpusDisposition": "The oracle treats a move to `reject` as breaking and any other change as conditional, and states so in FR-036; the ordering is the corpus's reading, not the contract's.",
-			"owningIssue": "agent-ix/filament-core-data#25",
+			"owningIssue": "PLAT-293",
 			"discoveredBy": "agent-ix/filament-core-data#20",
-			"status": "open"
-		},
-		{
-			"id": "GAP-011",
-			"title": "The resolution rule for a `reference` kind's target is unstated",
-			"artifacts": [
-				"docs/semantic-data-system/contracts-v1.md",
-				"schema/semantic/v1/semantic-ir.schema.json"
-			],
-			"finding": "`contracts-v1.md` states a resolution rule for relationship targets only — \"Relationship targets resolve to a document type or a lock export\" — and states none for the `target` of a `reference`-kind type definition, which the schema requires but constrains only to the semanticIdentity pattern.",
-			"consequence": "The issue #19 compiler, compiled read-only over its own `test/fixtures/compiler/packages/assurance` fixture, emits `ix://agent-ix/assurance/type/ActorRef` as a `reference` whose target is `ix://agent-ix/core/type/Actor`. No type in the document declares that identity, the manifest declares no imports, and no lock export names it. Issue #19's own reader accepts the document (`inspect` exits 0 and reports 18 types); this oracle rejects it with one `UNRESOLVED_TYPE_REF` at `/ir/types/0/target`. Both readings are defensible against the contract as written, so two conforming implementations disagree about whether the document is valid — and a generated-package backend must decide whether to emit a type for a reference it cannot resolve.",
-			"corpusDisposition": "Ruled by ADR-0009 (accepted): a target — a relationship's or a `reference`-kind definition's — resolves to a document type, a lock export, or an export named by a declared manifest import, and is refused otherwise. `contracts-v1.md` now states that rule for both kinds. The oracle's reading is upheld; the `assurance` fixture is defective because it declares `\"imports\": []` while naming a type from another package, not because the contract lacked a way to say so. No schema change. REF-001..004 stay as authored and no `corpusVersion` bump is owed: read against the ruling, all four expected results are the rule rather than a pre-ruling reading of it. The row stays `open` because the issue #19 reader does not implement the rule — `readContractIr` resolves a field's `typeRef` and never a definition's own `target`, `items` or `values` — which `conformance/divergences.json` records against ALIAS-002, REF-002, SEQMAP-002, UNION-002 and IDENT-005. Issue #52 carried the fixture repair and is closed. Issue #19 was also closed, but without implementing this rule; the reader repair is now tracked as PLAT-859 (Linear), not issue #19.",
-			"owningIssue": "agent-ix/filament-core-data#59",
-			"discoveredBy": "agent-ix/filament-core-data#20",
-			"status": "open"
-		},
-		{
-			"id": "GAP-012",
-			"title": "Readers and the oracle choose different diagnostic source loci",
-			"artifacts": [
-				"docs/semantic-data-system/contracts-v1.md",
-				"crates/semantic-ir/src/diag.rs",
-				"crates/semantic-compiler/src/typescript/reader.rs",
-				"conformance/oracle/oracle.mjs"
-			],
-			"finding": "The published rule uses a valid addressed origin, then the nearest valid ancestor origin, and finally a valid enclosing clause span. The Rust reader checks only origins. The TypeScript backend reader and oracle can choose a clause span before an ancestor origin. The Python-backend adapter can attach a locus whose path the published schema refuses, including paths with drive prefixes or line terminators.",
-			"consequence": "The same code at the same document location can carry a different source locus in different readers, so the differential comparison can disagree.",
-			"corpusDisposition": "PLAT-226 publishes the severity register and the locus rule without editing corpus expectations. Reader alignment and differential cases are tracked in PLAT-2175.",
-			"owningIssue": "agent-ix/filament-core-data#376",
-			"discoveredBy": "agent-ix/filament-core-data#61",
 			"status": "open"
 		},
 		{
@@ -135,9 +105,25 @@
 			],
 			"finding": "ADR-0009 names an export of a declared manifest import as a third source that resolves a reference or relationship target, but a manifest import lists plain export names and the contract does not state how a name maps to a type identity. The production resolver reads the imported manifest's exports[].typeIdentity; composing `ix://<packageIdentity>/<name>` is another reading.",
 			"consequence": "The oracle resolves reference and relationship targets against document types and selected package graph exports only. A target that only a manifest import names is refused by the oracle, and no corpus case pins the manifest-import source until the mapping is stated.",
-			"corpusDisposition": "PLAT-2236 states the mapping and repairs the readers; REF-005 and REL-010 are registered divergences owned there. No manifest-import case is authored before the rule exists.",
+			"corpusDisposition": "REF-005 and REL-010 are matched by all four adapters. PLAT-2236 states the manifest-import mapping; no manifest-import case is authored before the rule exists.",
 			"owningIssue": "PLAT-2236",
 			"discoveredBy": "PLAT-219",
+			"status": "open"
+		},
+		{
+			"id": "GAP-014",
+			"title": "Compatibility classification of an addition under a rejecting consumer policy and of constraint tightening is read differently by FR-051, FR-036 and FR-069",
+			"artifacts": [
+				"docs/semantic-data-system/contracts-v1.md",
+				"spec/functional/FR-051-diff-and-evolve-the-semantic-ir.md",
+				"spec/functional/FR-036-implement-the-independent-semantic-oracle.md",
+				"spec/functional/FR-069-canonicalize-and-classify-the-ir-surface.md"
+			],
+			"finding": "FR-051 classifies an optional field or union variant added under a consumer policy whose unknownExtensions rejects as breaking, where FR-036 classifies it conditional. The direction of a numeric bound tightening (breaking, FR-051) and of a string length tightening (conditional) is also stated by no contract sentence, and the compiler resolves a type reference move to alias-equivalence under equal accumulated constraints where the oracle compares kind and scalar only.",
+			"consequence": "The four classifiers agree on every corpus case, but they can differ on an input the corpus does not carry, so a consumer can read a different disposition from the compiler, the oracle, the TypeScript classifier and the Rust reader.",
+			"corpusDisposition": "No case pins the disagreement. The corpus keeps the dispositions its cases state, and the compiler follows FR-051 for the recorded disagreement until the compatibility gate states one reading.",
+			"owningIssue": "PLAT-293",
+			"discoveredBy": "PLAT-2248",
 			"status": "open"
 		}
 	]
