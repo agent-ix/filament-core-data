@@ -19,7 +19,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --package <dir> --out <file> [--entrypoint <file>] [--package-path <dir>]... [--profile <name>] [--limits <file>] [--diagnostics <file>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]\n       semantic-compiler generate --ir <file> --out-root <dir> [--target <target>] [--profile <file>] [--limits <file>] [--manifest <file>]\n       semantic-compiler diff --old <ir> --new <ir> --out <file> [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...";
+const USAGE: &str = "Usage: semantic-compiler project --request <file> --out-root <dir>\n       semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --package <dir> --out <file> [--entrypoint <file>] [--package-path <dir>]... [--profile <name>] [--limits <file>] [--diagnostics <file>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]\n       semantic-compiler generate --ir <file> --out-root <dir> [--target <target>] [--profile <file>] [--limits <file>] [--manifest <file>]\n       semantic-compiler diff --old <ir> --new <ir> --out <file> [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...";
 
 struct InspectArgs {
     path: PathBuf,
@@ -28,6 +28,7 @@ struct InspectArgs {
 }
 
 enum Command {
+    Project(PathBuf, PathBuf),
     Inspect(InspectArgs),
     Generate(generate_cli::GenerateArgs),
     Diff(diff_cli::DiffArgs),
@@ -42,6 +43,30 @@ enum Command {
 fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
     let command = args.next().unwrap_or_default();
     match command.to_str() {
+        Some("project") => {
+            let mut request = None;
+            let mut root = None;
+            while let Some(flag) = args.next() {
+                match flag.to_str() {
+                    Some("--request") if request.is_none() => {
+                        request = Some(value(&mut args, "--request")?.into())
+                    }
+                    Some("--out-root") if root.is_none() => {
+                        root = Some(value(&mut args, "--out-root")?.into())
+                    }
+                    _ => {
+                        return Err(format!(
+                            "unknown or repeated projection flag: {}",
+                            flag.to_string_lossy()
+                        ))
+                    }
+                }
+            }
+            Ok(Command::Project(
+                request.ok_or("--request is required")?,
+                root.ok_or("--out-root is required")?,
+            ))
+        }
         Some("inspect") => inspect_args(args).map(Command::Inspect),
         Some("compile") => compile_cli::parse_args(args).map(Command::Compile),
         Some("generate") => generate_cli::parse_args(args).map(Command::Generate),
@@ -179,6 +204,19 @@ fn main() -> ExitCode {
         }
     };
     match command {
+        Command::Project(request, root) => {
+            let manifest = match read_json_flag(&request, "--request") {
+                Ok(input) => agent_ix_semantic_compiler::projection::project(&input, &root),
+                Err((_, message)) => {
+                    serde_json::json!({"state":"invalid","files":[],"diagnostics":[{"blocking":true,"message":message}]})
+                }
+            };
+            println!("{manifest}");
+            ExitCode::from(u8::from(!matches!(
+                manifest["state"].as_str(),
+                Some("success" | "lossy")
+            )))
+        }
         Command::Inspect(options) => match inspect(options, &mut io::stdout().lock()) {
             Ok(status) => ExitCode::from(status),
             Err((status, message)) => {
