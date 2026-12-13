@@ -13,6 +13,7 @@ use agent_ix_semantic_ir::json::{write_string, Json};
 use agent_ix_semantic_ir::number::ecma_number_to_string;
 use ix_trace_rs::implements;
 
+pub(crate) use keywords::BYTES_PATTERN;
 use view::View;
 
 /// The JSON Schema backend identity used in output manifests.
@@ -350,7 +351,8 @@ impl Object {
         self.0.retain(|entry| entry.0 != key);
     }
 
-    fn into_json(self) -> Json {
+    fn into_json(mut self) -> Json {
+        keywords::octet_bounds(&mut self);
         Json::Object(self.0)
     }
 }

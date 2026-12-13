@@ -1,9 +1,15 @@
+use crate::json_schema::BYTES_PATTERN;
 use ix_trace_rs::implements;
+use std::sync::LazyLock;
 
-// The fixed source emitted as errors.ts. It imports no consumer or host code.
-#[implements("FR-066-AC-32")]
+// The source emitted as errors.ts, with the one Bytes pattern the JSON Schema
+// target renders. It imports no consumer or host code.
+static SOURCE: LazyLock<String> =
+    LazyLock::new(|| RUNTIME.replace("@BYTES_PATTERN@", BYTES_PATTERN));
+
+#[implements("FR-066-AC-32", "FR-066-AC-20")]
 pub(super) fn source() -> &'static str {
-    RUNTIME
+    &SOURCE
 }
 
 const RUNTIME: &str = r###"/**
@@ -190,9 +196,7 @@ export function codePointLength(value: string): number {
  * string.
  */
 export function isBase64(value: string): boolean {
-	return /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$/.test(
-		value,
-	);
+	return /@BYTES_PATTERN@/.test(value);
 }
 
 /** The octets a well-formed base64 string decodes to. */

@@ -3,8 +3,7 @@
 		"The cross-target instance-verdict fixture: one instance document, and the verdict every generated target must give it.",
 		"Each row names a `type` of the IR this file carries; the target generates that IR and decides the row `value`. `verdicts` is the contract verdict per target; a row for which a target carries no decision says `not-decided`.",
 		"A rejecting row names no `diagnosticCode` unless a closed registry has a member for the defect: `conformance/diagnostic-codes.json` is the registry a named code must come from. Instance structure defects (a missing member, an unknown variant, a malformed Bytes string) have no member there, so those rows are decided on the verdict alone.",
-		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned and the reason; an entry the run does not reproduce fails the run.",
-		"The Pydantic and dataclass verdicts are the contract verdict; no committed test decides them."
+		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned and the reason; an entry the run does not reproduce fails the run."
 	],
 	"contractVersion": "2.0.0",
 	"diagnosticRegistry": "conformance/diagnostic-codes.json",
@@ -406,6 +405,83 @@
 							"source": {
 								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
 								"path": "model/envelope.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/LongBytes",
+				"displayName": "LongBytes",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 5,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/long-bytes-min",
+						"keyword": "minLength",
+						"operands": {
+							"value": 2
+						},
+						"appliesTo": "ix://agent-ix/verdicts/LongBytes",
+						"diagnosticCode": "agent-ix.verdicts.LONG_BYTES_MIN_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 6,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "bytes"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Floored",
+				"displayName": "Floored",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/floored.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Floored/data",
+						"name": "data",
+						"typeRef": "ix://agent-ix/verdicts/LongBytes",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/floored.tsp",
 								"startLine": 2,
 								"startColumn": 1
 							}
@@ -1114,15 +1190,122 @@
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
 			}
+		},
+		{
+			"id": "bytes-below-the-octet-floor-empty",
+			"type": "Floored",
+			"value": {
+				"data": ""
+			},
+			"rule": "FR-100-AC-16",
+			"rationale": "Zero octets under a minLength of 2.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-below-the-octet-floor",
+			"type": "Floored",
+			"value": {
+				"data": "AA=="
+			},
+			"rule": "FR-100-AC-16",
+			"rationale": "One octet under a minLength of 2.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-at-the-octet-floor",
+			"type": "Floored",
+			"value": {
+				"data": "AP8="
+			},
+			"rule": "FR-100-AC-16",
+			"rationale": "Two octets under a minLength of 2.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": "AP8="
+			}
+		},
+		{
+			"id": "bytes-three-padding-characters",
+			"type": "Blob",
+			"value": {
+				"data": "A==="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Padding longer than two characters.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-null-value-on-a-payload-free-variant",
+			"type": "Choice",
+			"value": {
+				"kind": "none",
+				"value": null
+			},
+			"rule": "FR-100-AC-17",
+			"rationale": "A null value is still a value on a payload-free variant.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-payload-of-the-wrong-type",
+			"type": "Choice",
+			"value": {
+				"kind": "label",
+				"value": 1
+			},
+			"rule": "FR-100-AC-17",
+			"rationale": "A payload that is not the variant payload type.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-empty-object",
+			"type": "Choice",
+			"value": {},
+			"rule": "FR-100-AC-17",
+			"rationale": "An object with neither kind nor value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
 		}
 	],
-	"knownDivergences": [
-		{
-			"row": "bytes-at-the-octet-bound",
-			"target": "json-schema",
-			"returned": "reject",
-			"requirement": "FR-100-AC-16",
-			"reason": "The generated schema renders a `maxLength` over a `bytes` subject as the JSON Schema character-count keyword, so the four characters of `AQID` exceed a bound of 3. FR-100 requires the bound as a pattern over octets and no `maxLength` keyword; the generator does not render it yet."
-		}
-	]
+	"knownDivergences": []
 }

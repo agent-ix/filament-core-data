@@ -2,10 +2,9 @@
 //!
 //! The fixture carries its own IR. Each target generates that IR through the
 //! native compiler's `generate` command, and the generated Rust crate, the
-//! generated TypeScript validators and the generated JSON Schema documents each
-//! decide the row values. The two Python targets are not driven here: deciding
-//! an instance there needs a Python process, and this repository's Rust tests
-//! carry no Python.
+//! generated TypeScript validators, the generated JSON Schema documents and the
+//! two generated Python packages each decide the row values. The Python
+//! targets are driven by a Rust consumer crate that embeds the interpreter.
 
 use ix_trace_rs::trace;
 use jsonschema::{Draft, Registry};
@@ -20,6 +19,51 @@ use std::{
 const FIXTURE: &str = include_str!("../../../fixtures/semantic/v1/target-verdicts.json");
 const REGISTRY: &str = include_str!("../../../conformance/diagnostic-codes.json");
 const NOT_DECIDED: &str = "not-decided";
+const DRIVEN_TARGETS: [&str; 5] = [
+    "json-schema",
+    "rust",
+    "typescript",
+    "python-pydantic-v2",
+    "python-dataclass",
+];
+
+/// A Rust consumer that decides each row with the generated Python models.
+const PYTHON_DRIVER: &str = r#"//! Decides the fixture rows against one generated Python package.
+
+use pyo3::exceptions::PyModuleNotFoundError;
+use pyo3::prelude::*;
+use serde_json::{json, Value};
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let rows_path = args.next().expect("the rows path");
+    let package = args.next().expect("the package name");
+    let rows: Vec<Value> =
+        serde_json::from_str(&std::fs::read_to_string(rows_path).expect("rows")).expect("rows json");
+    let answers: Vec<Value> = Python::attach(|py| {
+        let adapter = py.import("pydantic").unwrap().getattr("TypeAdapter").unwrap();
+        rows.iter()
+            .map(|row| {
+                let name = row["type"].as_str().expect("row type");
+                let verdict = match py.import(format!("{package}.{name}")) {
+                    Err(error) if error.is_instance_of::<PyModuleNotFoundError>(py) => "not-decided",
+                    Err(error) => panic!("{name}: {error}"),
+                    Ok(module) => {
+                        let model = adapter.call1((module.getattr(name).unwrap(),)).unwrap();
+                        match model.call_method1("validate_json", (row["value"].to_string(),)) {
+                            Ok(_) => "accept",
+                            Err(error) if error.get_type(py).name().unwrap() == "ValidationError" => "reject",
+                            Err(error) => panic!("{name}: {error}"),
+                        }
+                    }
+                };
+                json!({ "id": row["id"], "verdict": verdict })
+            })
+            .collect()
+    });
+    println!("{}", serde_json::to_string(&answers).expect("answers"));
+}
+"#;
 
 /// Decides each row for the TypeScript validators the package exports.
 const TYPESCRIPT_DRIVER: &str = r#"
@@ -143,6 +187,17 @@ fn verdicts(answers: &Value) -> BTreeMap<String, String> {
 /// Compares what a target returned with the fixture's contract verdicts and
 /// with its divergence register, in both directions.
 fn assert_target(fixture: &Value, target: &str, actual: &BTreeMap<String, String>) {
+    for entry in fixture["knownDivergences"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+    {
+        let named = entry["target"].as_str().unwrap_or_default();
+        assert!(
+            DRIVEN_TARGETS.contains(&named),
+            "a divergence names the target {named:?}, which no test drives"
+        );
+    }
     let register: BTreeMap<_, _> = fixture["knownDivergences"]
         .as_array()
         .map(Vec::as_slice)
@@ -212,7 +267,7 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
     );
 }
 
-#[trace("TC-707", "TC-1971", "FR-059-AC-10", "FR-090-AC-23")]
+#[trace("TC-707", "TC-1972", "FR-059-AC-10", "FR-090-AC-23")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     let fixture = fixture();
@@ -290,7 +345,7 @@ fn the_generated_rust_crate_decides_every_row() {
     }
 }
 
-#[trace("TC-1971", "FR-090-AC-23")]
+#[trace("TC-1972", "FR-090-AC-23", "FR-066-AC-20")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     let fixture = fixture();
@@ -338,7 +393,7 @@ fn the_generated_typescript_validators_decide_every_row() {
     assert_target(&fixture, "typescript", &verdicts(&answers));
 }
 
-#[trace("TC-1971", "FR-090-AC-23")]
+#[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
@@ -380,4 +435,72 @@ fn the_generated_json_schema_decides_every_row() {
         })
         .collect();
     assert_target(&fixture, "json-schema", &actual);
+}
+
+fn python_site_packages(root: &Path) -> PathBuf {
+    let environment = std::env::var_os("VIRTUAL_ENV")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join(".venv"));
+    fs::read_dir(environment.join("lib"))
+        .expect("the Python environment: run `poetry install`")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("site-packages"))
+        .find(|path| path.is_dir())
+        .expect("a site-packages directory")
+}
+
+fn decide_with_python(target: &str) {
+    let fixture = fixture();
+    let scratch = tempfile::tempdir().unwrap();
+    let generated = generate(&fixture, target, scratch.path());
+    let package = "generated_models";
+    let site_root = scratch.path().join("site");
+    fs::create_dir(&site_root).unwrap();
+    fs::rename(&generated, site_root.join(package)).unwrap();
+    let consumer = scratch.path().join("consumer");
+    fs::create_dir_all(consumer.join("src")).unwrap();
+    fs::write(consumer.join("src/main.rs"), PYTHON_DRIVER).unwrap();
+    fs::write(
+        consumer.join("Cargo.toml"),
+        "[package]\nname = \"python-decider\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = false\n\n[workspace]\n\n[dependencies]\npyo3 = { version = \"=0.29.0\", default-features = false, features = [\"auto-initialize\"] }\nserde_json = \"=1.0.151\"\n",
+    )
+    .unwrap();
+    let rows_path = scratch.path().join("rows.json");
+    fs::write(&rows_path, rows(&fixture).to_string()).unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let site = python_site_packages(&root);
+    let python = site.ancestors().nth(3).unwrap().join("bin/python");
+    let run = Command::new(env!("CARGO"))
+        .args(["run", "--offline", "-j", "4", "--quiet", "--"])
+        .arg(&rows_path)
+        .arg(package)
+        .current_dir(&consumer)
+        .env("RUSTC", Path::new(env!("CARGO")).with_file_name("rustc"))
+        .env("CARGO_TARGET_DIR", scratch.path().join("target"))
+        .env("PYO3_PYTHON", python)
+        .env(
+            "PYTHONPATH",
+            std::env::join_paths([site, site_root]).unwrap(),
+        )
+        .output()
+        .expect("cargo run");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let answers: Value = serde_json::from_slice(&run.stdout).expect("driver answers");
+    assert_target(&fixture, target, &verdicts(&answers));
+}
+
+#[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
+#[test]
+fn the_generated_pydantic_models_decide_every_row() {
+    decide_with_python("python-pydantic-v2");
+}
+
+#[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
+#[test]
+fn the_generated_dataclass_models_decide_every_row() {
+    decide_with_python("python-dataclass");
 }
