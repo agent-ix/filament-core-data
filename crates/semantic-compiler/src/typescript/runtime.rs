@@ -184,15 +184,15 @@ export function codePointLength(value: string): number {
 }
 
 /**
- * Well-formed standard base64, RFC 4648 §4.
- *
- * A declared decision of this backend pending
- * agent-ix/filament-core-data#58, which records that the published contract
- * states no wire form for the `bytes` kernel scalar.
+ * Canonical padded standard base64, RFC 4648 §4: groups of four, a final group
+ * of two characters and `==` or of three characters and `=`, and zero in the
+ * bits the padded final group does not use, so each octet sequence has one
+ * string.
  */
 export function isBase64(value: string): boolean {
-	if (value.length % 4 !== 0) return false;
-	return /^[A-Za-z0-9+/]*={0,2}$/.test(value) && !/=[^=]/.test(value);
+	return /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$/.test(
+		value,
+	);
 }
 
 /** The octets a well-formed base64 string decodes to. */

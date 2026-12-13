@@ -1,5 +1,12 @@
 {
-	"contractVersion": "1.0.0",
+	"$comment": [
+		"The cross-target instance-verdict fixture: one instance document, and the verdict every generated target must give it.",
+		"Each row names a `type` of the IR this file carries; the target generates that IR and decides the row `value`. `verdicts` is the contract verdict per target; a row for which a target carries no decision says `not-decided`.",
+		"A rejecting row names no `diagnosticCode` unless a closed registry has a member for the defect: `conformance/diagnostic-codes.json` is the registry a named code must come from. Instance structure defects (a missing member, an unknown variant, a malformed Bytes string) have no member there, so those rows are decided on the verdict alone.",
+		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned and the reason; an entry the run does not reproduce fails the run."
+	],
+	"contractVersion": "2.0.0",
+	"diagnosticRegistry": "conformance/diagnostic-codes.json",
 	"targets": [
 		"json-schema",
 		"rust",
@@ -7,67 +14,535 @@
 		"python-pydantic-v2",
 		"python-dataclass"
 	],
+	"ir": {
+		"contractVersion": "2.0.0",
+		"canonicalization": {
+			"algorithm": "rfc8785-v1"
+		},
+		"constructs": [],
+		"source": {
+			"identity": "ix://agent-ix/filament-core-data/source/typespec",
+			"version": "1.0.0",
+			"dialect": "typespec"
+		},
+		"package": {
+			"identity": "agent-ix/verdicts",
+			"version": "1.0.0",
+			"mappingVersions": ["1.0.0"],
+			"profileVersions": ["1.0.0"]
+		},
+		"types": [
+			{
+				"identity": "ix://agent-ix/verdicts/Text",
+				"displayName": "Text",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Bytes",
+				"displayName": "Bytes",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "bytes"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ShortBytes",
+				"displayName": "ShortBytes",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/short-bytes-max",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 3
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ShortBytes",
+						"diagnosticCode": "agent-ix.verdicts.SHORT_BYTES_MAX_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "bytes"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Status",
+				"displayName": "Status",
+				"kind": "enum",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/status.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"variants": [
+					{
+						"identity": "ix://agent-ix/verdicts/variant/status-open",
+						"name": "open",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/status.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/variant/status-closed",
+						"name": "closed",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/status.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Choice",
+				"displayName": "Choice",
+				"kind": "union",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/choice.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"variants": [
+					{
+						"identity": "ix://agent-ix/verdicts/variant/choice-label",
+						"name": "label",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/choice.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"payloadType": "ix://agent-ix/verdicts/Text"
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/variant/choice-none",
+						"name": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/choice.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Entry",
+				"displayName": "Entry",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/entry.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Entry/id",
+						"name": "id",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/entry.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Entry/note",
+						"name": "note",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/entry.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Holder",
+				"displayName": "Holder",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/holder.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Holder/status",
+						"name": "status",
+						"typeRef": "ix://agent-ix/verdicts/Status",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/holder.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Blob",
+				"displayName": "Blob",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/blob.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Blob/data",
+						"name": "data",
+						"typeRef": "ix://agent-ix/verdicts/Bytes",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/blob.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Capped",
+				"displayName": "Capped",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/capped.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Capped/data",
+						"name": "data",
+						"typeRef": "ix://agent-ix/verdicts/ShortBytes",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/capped.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Envelope",
+				"displayName": "Envelope",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/envelope.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Envelope/choice",
+						"name": "choice",
+						"typeRef": "ix://agent-ix/verdicts/Choice",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/envelope.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			}
+		],
+		"occurrences": [],
+		"extensions": []
+	},
 	"cases": [
 		{
-			"id": "required-non-null-present",
-			"value": { "id": "artifact-1", "note": null },
-			"canonicalSemanticValue": { "id": "artifact-1", "note": null },
-			"verdicts": {
-				"json-schema": "accept",
-				"rust": "accept",
-				"typescript": "accept",
-				"python-pydantic-v2": "accept",
-				"python-dataclass": "accept"
-			}
-		},
-		{
-			"id": "missing-required-id",
-			"value": { "note": null },
-			"diagnosticCode": "agent-ix.conformance.MISSING_REQUIRED",
-			"verdicts": {
-				"json-schema": "reject",
-				"rust": "reject",
-				"typescript": "reject",
-				"python-pydantic-v2": "reject",
-				"python-dataclass": "reject"
-			}
-		},
-		{
-			"id": "unknown-closed-variant",
-			"value": { "status": "maybe" },
-			"diagnosticCode": "agent-ix.conformance.UNKNOWN_CLOSED_VARIANT",
-			"verdicts": {
-				"json-schema": "reject",
-				"rust": "reject",
-				"typescript": "reject",
-				"python-pydantic-v2": "reject",
-				"python-dataclass": "reject"
-			}
-		},
-		{
 			"id": "unknown-preservable-extension",
+			"type": "Extension",
 			"value": {
 				"identity": "ix://example.org/ext/future",
 				"version": "2.0.0",
 				"required": false,
-				"payload": { "opaque": [1, 2, 3] }
+				"payload": {
+					"opaque": [1, 2, 3]
+				}
+			},
+			"rule": "contracts-v1 extensions",
+			"rationale": "An extension that is not required is preserved whatever its identity.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "accept",
+				"typescript": "not-decided",
+				"python-pydantic-v2": "not-decided",
+				"python-dataclass": "not-decided"
 			},
 			"canonicalSemanticValue": {
 				"identity": "ix://example.org/ext/future",
-				"payload": { "opaque": [1, 2, 3] },
+				"version": "2.0.0",
 				"required": false,
-				"version": "2.0.0"
+				"payload": {
+					"opaque": [1, 2, 3]
+				}
+			}
+		},
+		{
+			"id": "required-non-null-present",
+			"type": "Entry",
+			"value": {
+				"id": "artifact-1",
+				"note": null
 			},
+			"rule": "FR-106 presence and nullability",
+			"rationale": "A required member is present and a nullable optional member is written as null.",
 			"verdicts": {
 				"json-schema": "accept",
 				"rust": "accept",
 				"typescript": "accept",
 				"python-pydantic-v2": "accept",
 				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"id": "artifact-1",
+				"note": null
 			}
 		},
 		{
-			"id": "unknown-required-capability",
+			"id": "missing-required-id",
+			"type": "Entry",
+			"value": {
+				"note": null
+			},
+			"rule": "FR-106 presence and nullability",
+			"rationale": "A required member is absent.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "null-required-id",
+			"type": "Entry",
+			"value": {
+				"id": null
+			},
+			"rule": "FR-106 presence and nullability",
+			"rationale": "A required, non-nullable member written as null.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "known-closed-variant",
+			"type": "Holder",
+			"value": {
+				"status": "open"
+			},
+			"rule": "FR-064 enum",
+			"rationale": "An enum value that is a declared variant name.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"status": "open"
+			}
+		},
+		{
+			"id": "unknown-closed-variant",
+			"type": "Holder",
+			"value": {
+				"status": "maybe"
+			},
+			"rule": "FR-064 enum",
+			"rationale": "An enum value that no declared variant names.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "unknown-required-extension",
+			"type": "Extension",
 			"value": {
 				"identity": "ix://example.org/ext/future",
 				"version": "2.0.0",
@@ -75,7 +550,562 @@
 				"capability": "not-supported",
 				"payload": {}
 			},
-			"diagnosticCode": "agent-ix.conformance.UNKNOWN_REQUIRED_CAPABILITY",
+			"rule": "contracts-v1 extensions",
+			"rationale": "A required extension the consumer does not admit fails. Only the generated Rust crate carries an admission decision.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "reject",
+				"typescript": "not-decided",
+				"python-pydantic-v2": "not-decided",
+				"python-dataclass": "not-decided"
+			},
+			"diagnosticCode": "agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION"
+		},
+		{
+			"id": "bytes-one-octet",
+			"type": "Blob",
+			"value": {
+				"data": "AA=="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "One octet, 00.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": "AA=="
+			}
+		},
+		{
+			"id": "bytes-two-octets",
+			"type": "Blob",
+			"value": {
+				"data": "AP8="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Two octets, 00 ff.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": "AP8="
+			}
+		},
+		{
+			"id": "bytes-plus-and-slash",
+			"type": "Blob",
+			"value": {
+				"data": "/+8="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Two octets, ff ef, using both non-alphanumeric alphabet characters.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": "/+8="
+			}
+		},
+		{
+			"id": "bytes-three-octets",
+			"type": "Blob",
+			"value": {
+				"data": "AQID"
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Three octets, 01 02 03, with no padding.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": "AQID"
+			}
+		},
+		{
+			"id": "bytes-four-octets",
+			"type": "Blob",
+			"value": {
+				"data": "AQIDBA=="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Four octets, 01 02 03 04.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": "AQIDBA=="
+			}
+		},
+		{
+			"id": "bytes-empty",
+			"type": "Blob",
+			"value": {
+				"data": ""
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "The empty octet sequence is the empty string.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": ""
+			}
+		},
+		{
+			"id": "bytes-unused-bits-one-octet",
+			"type": "Blob",
+			"value": {
+				"data": "AB=="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Non-zero unused bits: a second spelling of the octet in AA==.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-unused-bits-two-octets",
+			"type": "Blob",
+			"value": {
+				"data": "AP9="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Non-zero unused bits: a second spelling of the octets in AP8=.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-missing-padding",
+			"type": "Blob",
+			"value": {
+				"data": "AP8"
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Padding omitted.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-surplus-padding",
+			"type": "Blob",
+			"value": {
+				"data": "AP8=="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Padding past the end of the final group.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-short-padding",
+			"type": "Blob",
+			"value": {
+				"data": "AA="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Padding too short for the final group.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-length-not-a-multiple-of-four",
+			"type": "Blob",
+			"value": {
+				"data": "AA"
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "A length that is not a multiple of four.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-padding-before-the-end",
+			"type": "Blob",
+			"value": {
+				"data": "AA==AA=="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Padding before the end of the string.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-embedded-space",
+			"type": "Blob",
+			"value": {
+				"data": "A P8="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Whitespace inside the string.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-trailing-newline",
+			"type": "Blob",
+			"value": {
+				"data": "AP8=\n"
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "A line break after the string.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-trailing-space",
+			"type": "Blob",
+			"value": {
+				"data": "AP8= "
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Whitespace after the string.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-base64url",
+			"type": "Blob",
+			"value": {
+				"data": "-_8="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "The base64url alphabet is outside the instance domain.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-leading-padding",
+			"type": "Blob",
+			"value": {
+				"data": "=AA="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Padding at the start of the string.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-integer-array",
+			"type": "Blob",
+			"value": {
+				"data": [0, 255]
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "An array of integers is not the Bytes wire form.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-not-a-string",
+			"type": "Blob",
+			"value": {
+				"data": 1
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "A number is not the Bytes wire form.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "bytes-at-the-octet-bound",
+			"type": "Capped",
+			"value": {
+				"data": "AQID"
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Three octets under a maxLength of 3, which counts octets.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"data": "AQID"
+			}
+		},
+		{
+			"id": "bytes-over-the-octet-bound",
+			"type": "Capped",
+			"value": {
+				"data": "AQIDBA=="
+			},
+			"rule": "FR-032 Bytes wire form",
+			"rationale": "Four octets under a maxLength of 3.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-payload-variant",
+			"type": "Choice",
+			"value": {
+				"kind": "label",
+				"value": "x"
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "A variant that carries a payload is written as kind and value.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"kind": "label",
+				"value": "x"
+			}
+		},
+		{
+			"id": "union-payload-free-variant",
+			"type": "Choice",
+			"value": {
+				"kind": "none"
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "A variant with no payload is written as kind alone.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"kind": "none"
+			}
+		},
+		{
+			"id": "union-nested-in-a-record",
+			"type": "Envelope",
+			"value": {
+				"choice": {
+					"kind": "label",
+					"value": "x"
+				}
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "The same wire form applies to a union held by a record member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"choice": {
+					"kind": "label",
+					"value": "x"
+				}
+			}
+		},
+		{
+			"id": "union-unknown-kind",
+			"type": "Choice",
+			"value": {
+				"kind": "other"
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "A kind that no variant names.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-kind-not-a-string",
+			"type": "Choice",
+			"value": {
+				"kind": 1
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "A kind that is not a string.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-missing-kind",
+			"type": "Choice",
+			"value": {
+				"value": "x"
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "A union object with no kind.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-missing-value",
+			"type": "Choice",
+			"value": {
+				"kind": "label"
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "A payload-carrying variant with no value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-value-on-a-payload-free-variant",
+			"type": "Choice",
+			"value": {
+				"kind": "none",
+				"value": "x"
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "A payload-free variant that carries a value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-extra-member",
+			"type": "Choice",
+			"value": {
+				"kind": "label",
+				"value": "x",
+				"more": 1
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "The object carries no member beyond kind and value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "union-externally-tagged",
+			"type": "Choice",
+			"value": {
+				"label": "x"
+			},
+			"rule": "FR-064 union wire form",
+			"rationale": "The variant name as the member name is not the wire form.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",

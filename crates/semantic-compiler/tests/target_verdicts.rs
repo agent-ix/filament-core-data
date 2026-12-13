@@ -1,0 +1,383 @@
+//! Decides every row of the cross-target verdict fixture from generated output.
+//!
+//! The fixture carries its own IR. Each target generates that IR through the
+//! native compiler's `generate` command, and the generated Rust crate, the
+//! generated TypeScript validators and the generated JSON Schema documents each
+//! decide the row values. The two Python targets are not driven here: deciding
+//! an instance there needs a Python process, and this repository's Rust tests
+//! carry no Python.
+
+use ix_trace_rs::trace;
+use jsonschema::{Draft, Registry};
+use serde_json::{json, Value};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+const FIXTURE: &str = include_str!("../../../fixtures/semantic/v1/target-verdicts.json");
+const REGISTRY: &str = include_str!("../../../conformance/diagnostic-codes.json");
+const NOT_DECIDED: &str = "not-decided";
+
+/// Decides each row for the TypeScript validators the package exports.
+const TYPESCRIPT_DRIVER: &str = r#"
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+const [rowsPath, modulePath] = process.argv.slice(1);
+const validators = await import(pathToFileURL(modulePath).href);
+const rows = JSON.parse(readFileSync(rowsPath, "utf8"));
+const decide = ({ id, type, value }) => {
+	const validate = validators[`validate${type}`];
+	if (typeof validate !== "function") return { id, verdict: "not-decided" };
+	return { id, verdict: validate(value).ok ? "accept" : "reject" };
+};
+process.stdout.write(JSON.stringify(rows.map(decide)));
+"#;
+
+/// The Rust program that decides each row against the generated crate.
+const RUST_DRIVER: &str = r#"//! Decides the fixture rows against this crate.
+
+use serde_json::{json, Value};
+
+fn typed<T: serde::de::DeserializeOwned + serde::Serialize>(value: &Value) -> Value {
+    match serde_json::from_value::<T>(value.clone()) {
+        Ok(decoded) => json!({
+            "verdict": "accept",
+            "roundTrip": serde_json::to_value(&decoded).expect("a decoded value encodes"),
+        }),
+        Err(_) => json!({ "verdict": "reject" }),
+    }
+}
+
+fn extension(value: &Value) -> Value {
+    let Ok(decoded) = serde_json::from_value::<@CRATE@::support::Extension>(value.clone()) else {
+        return json!({ "verdict": "reject" });
+    };
+    let blocking: Vec<_> = @CRATE@::decide_extension(&decoded)
+        .into_iter()
+        .filter(|diagnostic| diagnostic.blocking())
+        .collect();
+    match blocking.first() {
+        None => json!({
+            "verdict": "accept",
+            "roundTrip": serde_json::to_value(&decoded).expect("a decoded value encodes"),
+        }),
+        Some(diagnostic) => json!({ "verdict": "reject", "code": diagnostic.code() }),
+    }
+}
+
+fn main() {
+    let path = std::env::args().nth(1).expect("the rows path");
+    let rows: Vec<Value> =
+        serde_json::from_str(&std::fs::read_to_string(path).expect("rows")).expect("rows json");
+    let decided: Vec<Value> = rows
+        .iter()
+        .map(|row| {
+            let value = &row["value"];
+            let mut answer = match row["type"].as_str().expect("row type") {
+@ARMS@
+                "Extension" => extension(value),
+                _ => json!({ "verdict": "not-decided" }),
+            };
+            answer["id"] = row["id"].clone();
+            answer
+        })
+        .collect();
+    println!("{}", serde_json::to_string(&decided).expect("answers"));
+}
+"#;
+
+fn fixture() -> Value {
+    serde_json::from_str(FIXTURE).expect("the fixture is JSON")
+}
+
+fn cases(fixture: &Value) -> &Vec<Value> {
+    fixture["cases"].as_array().expect("fixture cases")
+}
+
+/// The rows the drivers read: the identity, type and value of each case.
+fn rows(fixture: &Value) -> Value {
+    Value::Array(
+        cases(fixture)
+            .iter()
+            .map(|case| json!({ "id": case["id"], "type": case["type"], "value": case["value"] }))
+            .collect(),
+    )
+}
+
+fn generate(fixture: &Value, target: &str, scratch: &Path) -> PathBuf {
+    let ir = scratch.join("ir.json");
+    fs::write(&ir, serde_json::to_vec(&fixture["ir"]).unwrap()).unwrap();
+    let out = scratch.join(target);
+    let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["generate", "--target", target, "--ir"])
+        .arg(&ir)
+        .arg("--out-root")
+        .arg(&out)
+        .output()
+        .expect("native compiler invocation");
+    assert!(
+        result.status.success(),
+        "{target}: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    out
+}
+
+fn verdicts(answers: &Value) -> BTreeMap<String, String> {
+    answers
+        .as_array()
+        .expect("one answer list")
+        .iter()
+        .map(|answer| {
+            (
+                answer["id"].as_str().expect("answer id").to_owned(),
+                answer["verdict"].as_str().expect("verdict").to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// Compares what a target returned with the fixture's contract verdicts and
+/// with its divergence register, in both directions.
+fn assert_target(fixture: &Value, target: &str, actual: &BTreeMap<String, String>) {
+    let register: BTreeMap<_, _> = fixture["knownDivergences"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .filter(|entry| entry["target"] == target)
+        .map(|entry| {
+            (
+                entry["row"].as_str().expect("divergence row"),
+                entry["returned"].as_str().expect("returned verdict"),
+            )
+        })
+        .collect();
+    let mut problems = Vec::new();
+    for case in cases(fixture) {
+        let id = case["id"].as_str().expect("case id");
+        let contract = case["verdicts"][target].as_str().expect("target verdict");
+        let returned = actual.get(id).map(String::as_str).unwrap_or("missing");
+        match register.get(id) {
+            Some(registered) => {
+                if *registered == contract || returned != *registered {
+                    problems.push(format!(
+                        "{id}: register says {registered}, contract {contract}, returned {returned}"
+                    ));
+                }
+            }
+            None if returned != contract => {
+                problems.push(format!("{id}: contract {contract}, returned {returned}"));
+            }
+            None => {}
+        }
+    }
+    let known: BTreeSet<_> = cases(fixture)
+        .iter()
+        .filter_map(|case| case["id"].as_str())
+        .collect();
+    for row in register.keys() {
+        if !known.contains(row) {
+            problems.push(format!("{row}: registered for no row"));
+        }
+    }
+    assert!(problems.is_empty(), "{target}: {problems:#?}");
+}
+
+#[trace("TC-707", "FR-059-AC-10")]
+#[test]
+fn every_diagnostic_code_the_fixture_names_is_registered() {
+    let fixture = fixture();
+    let registry: Value = serde_json::from_str(REGISTRY).expect("the diagnostic registry");
+    let registered: BTreeSet<_> = registry["codes"]
+        .as_array()
+        .expect("registry codes")
+        .iter()
+        .filter_map(|entry| entry["code"].as_str())
+        .collect();
+    let mut named = 0;
+    for case in cases(&fixture) {
+        if let Some(code) = case.get("diagnosticCode").and_then(Value::as_str) {
+            named += 1;
+            assert!(registered.contains(code), "{}: {code}", case["id"]);
+        }
+    }
+    assert!(named > 0, "the fixture names no registry code");
+    assert_eq!(
+        fixture["diagnosticRegistry"],
+        "conformance/diagnostic-codes.json"
+    );
+}
+
+#[trace("TC-707", "TC-1971", "FR-059-AC-10", "FR-090-AC-23")]
+#[test]
+fn the_generated_rust_crate_decides_every_row() {
+    let fixture = fixture();
+    let scratch = tempfile::tempdir().unwrap();
+    let crate_root = generate(&fixture, "rust", scratch.path());
+    let manifest = fs::read_to_string(crate_root.join("Cargo.toml")).unwrap();
+    let name = manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("name = \""))
+        .and_then(|rest| rest.strip_suffix('"'))
+        .expect("the crate name")
+        .replace('-', "_");
+    fs::write(
+        crate_root.join("Cargo.toml"),
+        format!("{manifest}\n[dev-dependencies]\nserde_json = \"=1.0.151\"\n"),
+    )
+    .unwrap();
+    let types: BTreeSet<_> = cases(&fixture)
+        .iter()
+        .filter_map(|case| case["type"].as_str())
+        .filter(|name| *name != "Extension")
+        .collect();
+    let arms = types
+        .iter()
+        .map(|ty| format!("                \"{ty}\" => typed::<{name}::{ty}>(value),"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    fs::create_dir(crate_root.join("examples")).unwrap();
+    fs::write(
+        crate_root.join("examples/decide.rs"),
+        RUST_DRIVER
+            .replace("@CRATE@", &name)
+            .replace("@ARMS@", &arms),
+    )
+    .unwrap();
+    let rows_path = scratch.path().join("rows.json");
+    fs::write(&rows_path, rows(&fixture).to_string()).unwrap();
+    let run = Command::new(env!("CARGO"))
+        .args([
+            "run",
+            "--offline",
+            "--quiet",
+            "-j",
+            "4",
+            "--example",
+            "decide",
+            "--",
+        ])
+        .arg(&rows_path)
+        .current_dir(&crate_root)
+        .env("RUSTC", Path::new(env!("CARGO")).with_file_name("rustc"))
+        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_TARGET_DIR", scratch.path().join("target"))
+        .output()
+        .expect("cargo run");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let answers: Value = serde_json::from_slice(&run.stdout).expect("driver answers");
+    assert_target(&fixture, "rust", &verdicts(&answers));
+
+    for (case, answer) in cases(&fixture).iter().zip(answers.as_array().unwrap()) {
+        if answer["verdict"] == "accept" {
+            assert_eq!(
+                answer["roundTrip"], case["canonicalSemanticValue"],
+                "{}: the accepted value did not round-trip",
+                case["id"]
+            );
+        }
+        if let Some(code) = case.get("diagnosticCode") {
+            assert_eq!(&answer["code"], code, "{}", case["id"]);
+        }
+    }
+}
+
+#[trace("TC-1971", "FR-090-AC-23")]
+#[test]
+fn the_generated_typescript_validators_decide_every_row() {
+    let fixture = fixture();
+    let scratch = tempfile::tempdir().unwrap();
+    let package = generate(&fixture, "typescript", scratch.path());
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let compiled = scratch.path().join("compiled");
+    let tsc = Command::new(root.join("node_modules/.bin/tsc"))
+        .args([
+            "--module",
+            "NodeNext",
+            "--moduleResolution",
+            "NodeNext",
+            "--target",
+            "ES2022",
+            "--declaration",
+            "false",
+            "--skipLibCheck",
+            "--outDir",
+        ])
+        .arg(&compiled)
+        .arg(package.join("validators.ts"))
+        .output()
+        .expect("the pinned TypeScript compiler");
+    assert!(
+        tsc.status.success(),
+        "{}",
+        String::from_utf8_lossy(&tsc.stdout)
+    );
+    fs::write(compiled.join("package.json"), r#"{"type":"module"}"#).unwrap();
+    let rows_path = scratch.path().join("rows.json");
+    fs::write(&rows_path, rows(&fixture).to_string()).unwrap();
+    let run = Command::new("node")
+        .args(["--input-type=module", "-e", TYPESCRIPT_DRIVER])
+        .arg(&rows_path)
+        .arg(compiled.join("validators.js"))
+        .output()
+        .expect("node");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let answers: Value = serde_json::from_slice(&run.stdout).expect("driver answers");
+    assert_target(&fixture, "typescript", &verdicts(&answers));
+}
+
+#[trace("TC-1971", "FR-090-AC-23")]
+#[test]
+fn the_generated_json_schema_decides_every_row() {
+    let fixture = fixture();
+    let scratch = tempfile::tempdir().unwrap();
+    let out = generate(&fixture, "json-schema", scratch.path());
+    let mut documents = BTreeMap::new();
+    let mut registry = Registry::new();
+    for entry in fs::read_dir(&out).unwrap() {
+        let path = entry.unwrap().path();
+        let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let document: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        if let Some(id) = document["$id"].as_str() {
+            registry = registry
+                .add(id, Draft::Draft202012.create_resource(document.clone()))
+                .expect("a schema resource");
+            documents.insert(stem, document);
+        }
+    }
+    let registry = registry.prepare().expect("the schema registry");
+    let actual: BTreeMap<_, _> = cases(&fixture)
+        .iter()
+        .map(|case| {
+            let id = case["id"].as_str().unwrap().to_owned();
+            let verdict = match documents.get(case["type"].as_str().unwrap()) {
+                None => NOT_DECIDED,
+                Some(schema) => {
+                    let validator = jsonschema::draft202012::options()
+                        .with_registry(&registry)
+                        .build(schema)
+                        .expect("a generated schema compiles");
+                    if validator.is_valid(&case["value"]) {
+                        "accept"
+                    } else {
+                        "reject"
+                    }
+                }
+            };
+            (id, verdict.to_owned())
+        })
+        .collect();
+    assert_target(&fixture, "json-schema", &actual);
+}

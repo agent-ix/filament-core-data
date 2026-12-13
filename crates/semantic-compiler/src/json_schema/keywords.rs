@@ -7,6 +7,11 @@ use super::{get, list, object, string, Object};
 
 const SAFE: i128 = MAX_SAFE_INTEGER as i128;
 
+/// The ECMA-262 pattern that matches exactly the canonical padded base64 strings
+/// of the Bytes wire form.
+const BYTES_PATTERN: &str =
+    r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/][AQgw]==|[A-Za-z0-9+/]{2}[AEIMQUYcgkosw048]=)?$";
+
 pub(super) fn format(name: &str) -> Option<&'static str> {
     match name {
         "agent-ix:uuid" | "uuid" => Some("uuid"),
@@ -52,11 +57,14 @@ pub(super) fn scalar(name: &str) -> Option<Object> {
             ("type", string("string")),
             ("pattern", string(r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?$")),
         ]),
-        // The frozen generator emits the encoding annotation. FR-100's
-        // canonical Base64 and decoded-octet constraints are a separate delta.
+        // The Bytes wire form of FR-032: canonical padded base64, matched
+        // exactly by the published ECMA-262 pattern. A bound over octets is not
+        // yet rendered as a pattern, so a `minLength` or `maxLength` constraint
+        // still lands as a character count.
         "bytes" => Object::new([
             ("type", string("string")),
             ("contentEncoding", string("base64")),
+            ("pattern", string(BYTES_PATTERN)),
         ]),
         "date" | "duration" | "uuid" | "datetime" => Object::new([
             ("type", string("string")),

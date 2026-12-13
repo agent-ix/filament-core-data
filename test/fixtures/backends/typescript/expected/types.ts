@@ -6,7 +6,7 @@
 
 /**
  * The property that discriminates every generated union.
- * Exported as one constant so that a `switch` over it narrows the default arm to `never`, and so that a ruling on agent-ix/filament-core-data#58 — which records that the published contract states no JSON wire form for a discriminated union — moves one declaration rather than every union.
+ * Exported as one constant so that a `switch` over it narrows the default arm to `never`, and so that the published wire form of a union value, an object whose `kind` member is the variant name and whose `value` member is the payload, is named by one declaration rather than by every union.
  */
 export const UNION_DISCRIMINANT = "kind";
 
