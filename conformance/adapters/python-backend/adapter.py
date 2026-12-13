@@ -154,16 +154,6 @@ CONFORMANCE_SCHEMAS = REPOSITORY_ROOT / "conformance" / "schema"
 PUBLISHED_BASE = "https://schemas.agent-ix.org/filament-core-data/v1/"
 CONFORMANCE_BASE = "https://schemas.agent-ix.org/filament-core-data/conformance/v1/"
 
-#: The bundle member the contract binds to each published schema file.
-MEMBER_SCHEMAS = {
-    "ir": "semantic-ir.schema.json",
-    "manifest": "package-manifest.schema.json",
-    "packageGraph": "package-graph.schema.json",
-    "profile": "profile.schema.json",
-    "consumerPolicy": "consumer-policy.schema.json",
-}
-MAPPING_SCHEMA = "mapping.schema.json"
-
 _registry = None
 
 
@@ -177,6 +167,21 @@ def _schema_registry() -> Any:
         for root in (PUBLISHED_SCHEMAS, CONFORMANCE_SCHEMAS):
             for path in sorted(root.glob("*.schema.json")):
                 schema = json.loads(path.read_text())
+                # jsonschema reports a failing `false` subschema without the
+                # member's path, so a forbidden member is stated as a schema
+                # that no instance satisfies, which keeps the path.
+                pending = [schema]
+                while pending:
+                    node = pending.pop()
+                    if isinstance(node, dict):
+                        members = node.get("properties")
+                        if isinstance(members, dict):
+                            for name, member in members.items():
+                                if member is False:
+                                    members[name] = {"not": {}}
+                        pending.extend(node.values())
+                    elif isinstance(node, list):
+                        pending.extend(node)
                 resources.append((schema["$id"], Resource.from_contents(schema)))
         _registry = Registry().with_resources(resources)
     return _registry
@@ -207,7 +212,7 @@ def _instance_pointer(error: Any) -> str:
     return out
 
 
-def _flatten(errors: list[Any], discriminators: bool = False) -> list[Any]:
+def _flatten(errors: list[Any]) -> list[Any]:
     """The failures that sit at the schema-violation sites, one per failing node.
 
     A failing ``anyOf`` or ``oneOf`` that no branch decides is itself the
@@ -217,63 +222,66 @@ def _flatten(errors: list[Any], discriminators: bool = False) -> list[Any]:
     ``const`` or ``enum`` on a member the value carries, or a nested combinator
     whose every branch has a failing discriminator, each reached through
     ``$ref`` and ``allOf`` only (``if`` and ``then`` are not).
-
-    With ``discriminators`` set, ``errors`` are one branch's failures and the
-    result is those that are discriminators.
     """
     out: list[Any] = []
     for error in errors:
-        steps = list(error.relative_schema_path)[1 if discriminators else 0 :]
-        combinator = error.validator in {"anyOf", "oneOf"}
-        branches = [
-            [
-                inner
-                for inner in error.context or ()
-                if list(inner.relative_schema_path)[0] == index
-            ]
-            for index in range(len(error.validator_value) if combinator else 0)
-        ]
-        holding = sum(1 for branch in branches if not branch)
-        if discriminators:
+        context = list(error.context or ())
+        branch_count = (
+            len(error.validator_value) if error.validator in {"anyOf", "oneOf"} else 0
+        )
+        if not branch_count or not context:
+            out.append(error)
+            continue
+        groups: list[list[Any]] = [[] for _ in range(branch_count)]
+        for inner in context:
+            groups[inner.relative_schema_path[0]].append(inner)
+        if error.validator == "oneOf" and any(not group for group in groups):
+            out.append(error)
+            continue
+        # Every error in the combinator's tree, parents before their branches.
+        tree: list[Any] = []
+        pending = list(context)
+        while pending:
+            inner = pending.pop()
+            tree.append(inner)
+            pending.extend(inner.context or ())
+        decides: dict[int, bool] = {}
+        for inner in reversed(tree):
+            steps = list(inner.relative_schema_path)[1:]
             through = all(
                 step == "allOf" or isinstance(step, int) for step in steps[:-1]
             )
-            value_level = not error.relative_path and error.validator in {
-                "type",
-                "const",
-                "enum",
-                "required",
-            }
-            if combinator:
-                if through and all(_flatten(branch, True) for branch in branches):
-                    out.append(error)
-            elif through and value_level:
-                out.append(error)
-            elif (
-                len(error.relative_path) == 1
-                and error.validator in {"const", "enum"}
-                and "properties" in steps
-                and "then" not in steps
-                and "else" not in steps
-                and all(
-                    step == "allOf" or isinstance(step, int)
-                    for step in steps[: steps.index("properties")]
-                    + steps[steps.index("properties") + 2 : -1]
+            if inner.validator in {"anyOf", "oneOf"}:
+                nested = [[] for _ in inner.validator_value]
+                for leaf in inner.context or ():
+                    nested[leaf.relative_schema_path[0]].append(leaf)
+                decides[id(inner)] = through and all(
+                    any(decides[id(leaf)] for leaf in group) for group in nested
                 )
-            ):
-                out.append(error)
-        elif (
-            not combinator
-            or not error.context
-            or holding != 0
-            and error.validator == "oneOf"
-        ):
-            out.append(error)
-        else:
-            selected = [
-                branch for branch in branches if branch and not _flatten(branch, True)
-            ]
-            out.extend(_flatten(selected[0]) if len(selected) == 1 else [error])
+            elif not inner.relative_path:
+                decides[id(inner)] = through and inner.validator in {
+                    "type",
+                    "const",
+                    "enum",
+                    "required",
+                }
+            else:
+                position = steps.index("properties") if "properties" in steps else -1
+                decides[id(inner)] = (
+                    len(inner.relative_path) == 1
+                    and inner.validator in {"const", "enum"}
+                    and position >= 0
+                    and "then" not in steps
+                    and "else" not in steps
+                    and all(
+                        step == "allOf" or isinstance(step, int)
+                        for step in steps[:position] + steps[position + 2 : -1]
+                    )
+                )
+        selected = [
+            group for group in groups if not any(decides[id(inner)] for inner in group)
+        ]
+        out.extend(_flatten(selected[0]) if len(selected) == 1 else [error])
     return out
 
 
