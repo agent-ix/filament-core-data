@@ -57,11 +57,14 @@ fn tc_1311_no_edge_from_semantic_ir_or_the_adapter_and_the_only_path_edge_is_sem
     let name_of = |id: &str| by_id[id]["name"].as_str().expect("name").to_string();
 
     let nodes = metadata["resolve"]["nodes"].as_array().expect("nodes");
-    let deps_of = |name: &str| -> Vec<String> {
+    let node_for = |name: &str| {
         nodes
             .iter()
             .find(|n| name_of(n["id"].as_str().expect("id")) == name)
-            .unwrap_or_else(|| panic!("{name} is not in the resolve graph"))["deps"]
+            .unwrap_or_else(|| panic!("{name} is not in the resolve graph"))
+    };
+    let deps_of = |name: &str| -> Vec<String> {
+        node_for(name)["deps"]
             .as_array()
             .expect("deps")
             .iter()
@@ -75,10 +78,36 @@ fn tc_1311_no_edge_from_semantic_ir_or_the_adapter_and_the_only_path_edge_is_sem
             "{member} depends on {PACKAGE}: {deps:?}"
         );
     }
-    assert!(
-        deps_of("agent-ix-semantic-ir").is_empty(),
-        "the independent reader declares no dependency at all (FR-059)"
-    );
+    // The independent reader permits only compile-time trace annotations.
+    for dependency in node_for("agent-ix-semantic-ir")["deps"]
+        .as_array()
+        .expect("reader deps")
+    {
+        let id = dependency["pkg"].as_str().expect("dependency id");
+        let trace = by_id[id];
+        assert_eq!(
+            trace["name"], "ix-trace-rs",
+            "unexpected reader dependency: {id}"
+        );
+        let targets = trace["targets"].as_array().expect("trace targets");
+        let proc_macro = serde_json::json!(["proc-macro"]);
+        let test = serde_json::json!(["test"]);
+        assert!(
+            targets.iter().any(|target| target["kind"] == proc_macro)
+                && targets
+                    .iter()
+                    .all(|target| target["kind"] == proc_macro || target["kind"] == test),
+            "trace crate must provide only a proc macro and its own tests: {targets:?}"
+        );
+        assert!(
+            trace["dependencies"]
+                .as_array()
+                .expect("trace dependencies")
+                .iter()
+                .all(|dependency| dependency["kind"] == "dev"),
+            "trace crate may declare only test dependencies: {id}"
+        );
+    }
 
     // The frontend's declared `path` edges, from its manifest entry.
     let frontend = packages
