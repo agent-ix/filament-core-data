@@ -16,21 +16,15 @@
 				"package": {
 					"identity": "agent-ix/conformance",
 					"version": "1.0.0",
-					"mappingVersions": [
-						"1.0.0"
-					],
-					"profileVersions": [
-						"1.0.0"
-					]
+					"mappingVersions": ["1.0.0"],
+					"profileVersions": ["1.0.0"]
 				},
 				"types": [
 					{
 						"identity": "ix://agent-ix/conformance/Text",
 						"displayName": "Text",
 						"kind": "scalar",
-						"roles": [
-							"agent-ix:value"
-						],
+						"roles": ["agent-ix:value"],
 						"origin": {
 							"source": {
 								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -120,9 +114,7 @@
 						"identity": "ix://agent-ix/conformance/Status",
 						"displayName": "Status",
 						"kind": "enum",
-						"roles": [
-							"agent-ix:state"
-						],
+						"roles": ["agent-ix:state"],
 						"origin": {
 							"source": {
 								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -264,9 +256,7 @@
 						"identity": "ix://agent-ix/conformance/Node",
 						"displayName": "Node",
 						"kind": "record",
-						"roles": [
-							"agent-ix:entity"
-						],
+						"roles": ["agent-ix:entity"],
 						"origin": {
 							"source": {
 								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -497,10 +487,7 @@
 						"identity": "ix://agent-ix/conformance/Root",
 						"displayName": "Root",
 						"kind": "record",
-						"roles": [
-							"agent-ix:entity",
-							"agent-ix:aggregate"
-						],
+						"roles": ["agent-ix:entity", "agent-ix:aggregate"],
 						"origin": {
 							"source": {
 								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -630,12 +617,8 @@
 									},
 									"nullable": false
 								},
-								"pre": [
-									"size-non-negative"
-								],
-								"post": [
-									"node-returned"
-								],
+								"pre": ["size-non-negative"],
+								"post": ["node-returned"],
 								"origin": {
 									"source": {
 										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -758,11 +741,7 @@
 								"identity": "ix://agent-ix/seed/c/values",
 								"keyword": "enumValues",
 								"operands": {
-									"values": [
-										"a",
-										1,
-										true
-									]
+									"values": ["a", 1, true]
 								},
 								"appliesTo": "ix://agent-ix/seed/Item",
 								"diagnosticCode": "seed.values",
@@ -877,16 +856,12 @@
 										}
 									}
 								],
-								"post": [
-									"done"
-								],
+								"post": ["done"],
 								"frame": {
 									"modifies": [],
 									"creates": [],
 									"deletes": [],
-									"modifies_receiver": [
-										"self"
-									],
+									"modifies_receiver": ["self"],
 									"deletes_receiver": false,
 									"deletes_parameters": []
 								},
@@ -999,9 +974,7 @@
 								"to": "ix://agent-ix/seed/Machine/idle",
 								"trigger": "ix://agent-ix/seed/Machine/event",
 								"guard": "ready",
-								"emits": [
-									"ix://agent-ix/seed/Machine/event"
-								],
+								"emits": ["ix://agent-ix/seed/Machine/event"],
 								"origin": {
 									"source": {
 										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
@@ -1146,9 +1119,7 @@
 							"module": "agent-ix/seed",
 							"name": "population_kind"
 						},
-						"members": [
-							"ix://agent-ix/seed/Item"
-						],
+						"members": ["ix://agent-ix/seed/Item"],
 						"extent": "closed",
 						"symmetric": true,
 						"origin": {
@@ -1169,9 +1140,7 @@
 					"version": "1.0.0"
 				},
 				"schemaDialect": "https://json-schema.org/draft/2020-12/schema",
-				"sourceRoots": [
-					"model"
-				],
+				"sourceRoots": ["model"],
 				"exports": [
 					{
 						"name": "Root",
@@ -1188,40 +1157,23 @@
 					{
 						"packageIdentity": "agent-ix/kernel",
 						"versionConstraint": "1.0.0",
-						"exports": [
-							"Text"
-						],
-						"capabilities": [
-							"documentation"
-						]
+						"exports": ["Text"],
+						"capabilities": ["documentation"]
 					}
 				],
 				"profiles": [
 					{
 						"name": "default",
 						"version": "1.0.0",
-						"exports": [
-							"Root",
-							"Node"
-						],
-						"targets": [
-							"json-schema",
-							"json"
-						],
-						"mappings": [
-							"ix://agent-ix/conformance/mapping/root-json"
-						],
+						"exports": ["Root", "Node"],
+						"targets": ["json-schema", "json"],
+						"mappings": ["ix://agent-ix/conformance/mapping/root-json"],
 						"options": {},
 						"compatibilityPosture": "strict"
 					}
 				],
-				"targets": [
-					"json-schema",
-					"json"
-				],
-				"mappings": [
-					"ix://agent-ix/conformance/mapping/root-json"
-				],
+				"targets": ["json-schema", "json"],
+				"mappings": ["ix://agent-ix/conformance/mapping/root-json"],
 				"extensions": []
 			},
 			"packageGraph": {
@@ -1230,9 +1182,7 @@
 					{
 						"identity": "agent-ix/conformance",
 						"version": "1.0.0",
-						"imports": [
-							"agent-ix/kernel"
-						],
+						"imports": ["agent-ix/kernel"],
 						"exports": [
 							"ix://agent-ix/conformance/Node",
 							"ix://agent-ix/conformance/Root"
@@ -1242,9 +1192,7 @@
 						"identity": "agent-ix/kernel",
 						"version": "1.0.0",
 						"imports": [],
-						"exports": [
-							"ix://agent-ix/kernel/Text"
-						]
+						"exports": ["ix://agent-ix/kernel/Text"]
 					}
 				]
 			},
@@ -1282,21 +1230,13 @@
 						"kind": "codec",
 						"purity": "effectful",
 						"deterministic": true,
-						"externalReads": [
-							"ix://agent-ix/seed/Item/when"
-						],
-						"externalWrites": [
-							"ix://agent-ix/seed/Item/text"
-						],
-						"failureStates": [
-							"invalid"
-						],
+						"externalReads": ["ix://agent-ix/seed/Item/when"],
+						"externalWrites": ["ix://agent-ix/seed/Item/text"],
+						"failureStates": ["invalid"],
 						"retryIdempotent": true,
 						"encoding": "utf-8",
 						"decodePolicy": "strict",
-						"provenanceSources": [
-							"ix://agent-ix/seed/Item"
-						]
+						"provenanceSources": ["ix://agent-ix/seed/Item"]
 					}
 				}
 			],
