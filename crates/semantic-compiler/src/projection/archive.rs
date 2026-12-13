@@ -1,12 +1,14 @@
 use super::{digest, invalid, text, Failure, Output, Request, Result};
 use crate::sysml;
 use agent_ix_semantic_ir::json::Json;
+use ix_trace_rs::implements;
 use serde_json::{json, Value};
 use std::{fs, path::Path, process::Command};
 
 const SYSAND: &str = "0.2.1";
 const LICENSE: &[u8] = include_bytes!("../../../../LICENSE");
 
+#[implements("FR-151-AC-9", "FR-151-AC-10")]
 fn invoke(directory: &Path, args: &[&str]) -> Result<Vec<u8>> {
     let result = Command::new("sysand")
         .current_dir(directory)
@@ -24,6 +26,7 @@ fn invoke(directory: &Path, args: &[&str]) -> Result<Vec<u8>> {
     Ok(result.stdout)
 }
 
+#[implements("FR-151-AC-9")]
 fn verify(directory: &Path, project: &Value, index: &Value, expected: &[u8]) -> Result<Value> {
     let read = |file: &str| -> Result<Value> {
         Ok(serde_json::from_slice(&fs::read(directory.join(file))?)?)
@@ -47,6 +50,7 @@ fn verify(directory: &Path, project: &Value, index: &Value, expected: &[u8]) -> 
     Ok(json!({"project":details,"metadata":metadata}))
 }
 
+#[implements("FR-151-AC-9")]
 pub(super) fn package(req: &Request<'_>, ir: &Json, selected: &Value) -> Result<Output> {
     let source = &req.raw["source"];
     let package = &source["package"];
@@ -144,6 +148,8 @@ pub(super) fn package(req: &Request<'_>, ir: &Json, selected: &Value) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ix_trace_rs::trace;
+    #[trace("FR-151-AC-9")]
     #[test]
     fn projection_stale_metadata_fails_readback() {
         let root = tempfile::tempdir().unwrap();

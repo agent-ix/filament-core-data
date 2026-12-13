@@ -60,6 +60,7 @@ fn run(root: &Path, request: &Value, expected: &str) -> Value {
     manifest
 }
 
+#[trace("FR-151-AC-1")]
 #[test]
 fn projection_binds_source_to_files() {
     let tmp = tempdir().unwrap();
@@ -97,6 +98,7 @@ fn projection_binds_source_to_files() {
     assert_eq!(before, fs::read(out.join("projection.json")).unwrap());
 }
 
+#[trace("FR-151-AC-2")]
 #[test]
 fn projection_rejects_undeclared_and_false_lossless() {
     let tmp = tempdir().unwrap();
@@ -128,6 +130,7 @@ fn archive_request() -> Value {
     req
 }
 
+#[trace("FR-151-AC-9")]
 #[test]
 fn projection_rejects_stale_project_before_packaging() {
     let tmp = tempdir().unwrap();
@@ -139,6 +142,7 @@ fn projection_rejects_stale_project_before_packaging() {
     run(tmp.path(), &req, "invalid");
 }
 
+#[trace("FR-151-AC-9")]
 #[test]
 fn projection_native_archive() {
     let tmp = tempdir().unwrap();
@@ -164,6 +168,7 @@ fn columns(req: &mut Value) {
     req["mapping"]["correspondences"][1]["targetLocus"] = json!("revision");
 }
 
+#[trace("FR-151-AC-6")]
 #[test]
 fn projection_arrow_and_tabular_cycles() {
     let tmp = tempdir().unwrap();
@@ -215,6 +220,7 @@ fn projection_arrow_and_tabular_cycles() {
     }
 }
 
+#[trace("FR-151-AC-7")]
 #[test]
 fn projection_markdown_loci_are_unique() {
     let tmp = tempdir().unwrap();
@@ -238,6 +244,7 @@ fn projection_markdown_loci_are_unique() {
     run(tmp.path(), &req, "invalid");
 }
 
+#[trace("FR-151-AC-8")]
 #[test]
 fn projection_avro_compatibility() {
     let tmp = tempdir().unwrap();
@@ -338,6 +345,7 @@ fn official(format: &str) -> Value {
     req
 }
 
+#[trace("FR-151-AC-3", "FR-151-AC-4")]
 #[test]
 fn projection_schema_aliases() {
     let tmp = tempdir().unwrap();
@@ -375,6 +383,7 @@ fn projection_schema_aliases() {
     run(tmp.path(), &third, "invalid");
 }
 
+#[trace("FR-151-AC-3", "FR-151-AC-5")]
 #[test]
 fn projection_wire_descriptor() {
     let tmp = tempdir().unwrap();
@@ -394,6 +403,7 @@ fn projection_wire_descriptor() {
     run(tmp.path(), &req, "invalid");
 }
 
+#[trace("FR-151-AC-10")]
 #[test]
 fn projection_unavailable_tool_preserves_previous_output() {
     let tmp = tempdir().unwrap();

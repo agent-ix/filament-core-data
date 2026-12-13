@@ -1,6 +1,8 @@
 use super::{invalid, text, Output, Request, Result};
+use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
+#[implements("FR-151-AC-7")]
 pub(super) fn markdown(req: &Request<'_>) -> Result<Output> {
     let doc = quire_rs::parser::parse_document(text(req.fixture, "document")?);
     let sections = quire_rs::query::sections(&doc, None);
@@ -83,6 +85,7 @@ use super::{list, Failure};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Track the live path separately from completed descendants so diamonds are legal.
+#[implements("FR-151-AC-6")]
 fn check_graph<'a>(root: &'a str, types: &BTreeMap<&'a str, &'a Value>) -> Result<()> {
     let mut active = BTreeSet::new();
     let mut done = BTreeSet::new();
@@ -120,6 +123,7 @@ fn check_graph<'a>(root: &'a str, types: &BTreeMap<&'a str, &'a Value>) -> Resul
     Ok(())
 }
 
+#[implements("FR-151-AC-6")]
 pub(super) fn tabular(
     req: &Request<'_>,
     definitions: &[Value],
@@ -183,6 +187,7 @@ pub(super) fn tabular(
     Ok(out)
 }
 
+#[implements("FR-151-AC-8")]
 pub(super) fn avro(req: &Request<'_>, selected: &Value, definitions: &[Value]) -> Result<Output> {
     use apache_avro::{schema_compatibility::SchemaCompatibility, types::Value as Datum, Schema};
     if req.raw["profile"]["authority"] != "compatibility-bridge" {

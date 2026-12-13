@@ -1,4 +1,5 @@
 use super::{invalid, sdk, text, Output, Request, Result};
+use ix_trace_rs::implements;
 use serde_json::{json, Map, Value};
 use std::{collections::BTreeSet, fs, path::Path};
 
@@ -9,6 +10,7 @@ fn object<'a>(value: &'a Value, name: &str) -> Result<&'a Map<String, Value>> {
         .ok_or_else(|| invalid(format!("expected nonempty {name}")))
 }
 
+#[implements("FR-151-AC-3")]
 pub(super) fn emit(req: &Request<'_>) -> Result<Output> {
     let source = &req.raw["source"];
     let model = text(source, "model")?;
@@ -79,6 +81,7 @@ const BASES: [&str; 2] = [
     "https://schemas.agent-ix.org/semantic-core/0.1.0/",
     "https://schemas.agent-ix.org/assurance/0.1.0/",
 ];
+#[implements("FR-151-AC-4")]
 fn references_helper(value: &Value) -> bool {
     match value {
         Value::Object(map) => {
@@ -89,6 +92,7 @@ fn references_helper(value: &Value) -> bool {
     }
 }
 
+#[implements("FR-151-AC-4")]
 fn definitions(bundle: &Value, version: &Value) -> Result<(Vec<Value>, Vec<String>)> {
     let mut schema = Vec::new();
     let mut helper = None;
@@ -131,6 +135,7 @@ fn definitions(bundle: &Value, version: &Value) -> Result<(Vec<Value>, Vec<Strin
     Ok((schema, aliases))
 }
 
+#[implements("FR-151-AC-3", "FR-151-AC-4")]
 fn schema(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
     let raw = fs::read(root.join("output/@typespec/json-schema/semantic"))?;
     let bundle: Value = serde_json::from_slice(&raw)?;
@@ -182,6 +187,7 @@ fn schema(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
     Ok(output)
 }
 
+#[implements("FR-151-AC-3", "FR-151-AC-5")]
 fn wire(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
     let package = text(req.fixture, "package")?;
     let message = text(req.fixture, "message")?;
@@ -225,6 +231,7 @@ fn wire(req: &Request<'_>, root: &Path, pins: Value) -> Result<Output> {
     Ok(out)
 }
 
+#[implements("FR-151-AC-5")]
 fn compatible(previous: &Value, current: &Value) -> Result<()> {
     let old = previous.get("reserved").and_then(Value::as_array);
     if previous.get("reserved").is_some() && old.is_none() {
@@ -288,6 +295,7 @@ fn compatible(previous: &Value, current: &Value) -> Result<()> {
     Ok(())
 }
 
+#[implements("FR-151-AC-5")]
 fn in_range(id: i64, r: &Value) -> bool {
     matches!((r[0].as_i64(),r[1].as_i64()),(Some(a),Some(b)) if a<=id&&id<=b)
 }
@@ -295,7 +303,9 @@ fn in_range(id: i64, r: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ix_trace_rs::trace;
 
+    #[trace("FR-151-AC-5")]
     #[test]
     fn projection_wire_never_recycles_history() {
         let old = json!({"fields":{"keep":{"id":1,"type":"bool"},"gone":{"id":2,"type":"string"}},"reserved":["older",[3,8]]});
@@ -319,6 +329,7 @@ mod tests {
         assert!(compatible(&previous, &renamed).is_err());
     }
 
+    #[trace("FR-151-AC-4")]
     #[test]
     fn projection_alias_conflict_and_namespace() {
         let mut bundle: Value = serde_json::from_str(include_str!(

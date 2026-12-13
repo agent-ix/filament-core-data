@@ -1,6 +1,7 @@
 //! Local representation qualification. Only validated sets reach the destination.
 use crate::{embedded_schema, read_ir, ImportedExports};
 use agent_ix_semantic_schema::{COMMON, MAPPING, PROFILE};
+use ix_trace_rs::implements;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -87,6 +88,7 @@ struct Request<'a> {
 }
 
 impl<'a> Request<'a> {
+    #[implements("FR-151-AC-1")]
     fn admit(raw: &'a Value) -> Result<Self> {
         let format = text(raw, "format")?;
         text(raw, "targetVersion")?;
@@ -144,6 +146,7 @@ impl<'a> Request<'a> {
         })
     }
 
+    #[implements("FR-151-AC-1", "FR-151-AC-2")]
     fn render(&self) -> Result<Output> {
         let source = &self.raw["source"];
         let package = &source["package"];
@@ -201,6 +204,7 @@ impl<'a> Request<'a> {
         Ok(output)
     }
 
+    #[implements("FR-151-AC-1", "FR-151-AC-2")]
     fn qualify(&self, root: &Path) -> Result<Value> {
         let output = self.render()?;
         let profile = &self.raw["profile"];
@@ -256,6 +260,7 @@ impl<'a> Request<'a> {
     }
 }
 
+#[implements("FR-151-AC-10")]
 fn check_existing(root: &Path) -> Result<()> {
     if !root.symlink_metadata()?.is_dir() {
         return Err(invalid("destination must be a directory"));
@@ -290,6 +295,7 @@ fn check_existing(root: &Path) -> Result<()> {
     Ok(())
 }
 
+#[implements("FR-151-AC-10")]
 fn replace(root: &Path, files: &BTreeMap<&str, Vec<u8>>, manifest: &Value) -> Result<()> {
     let parent = root
         .parent()
@@ -325,6 +331,7 @@ fn replace(root: &Path, files: &BTreeMap<&str, Vec<u8>>, manifest: &Value) -> Re
 }
 
 /// Projects one selected export, returning the manifest or a blocking refusal.
+#[implements("FR-151-AC-1", "FR-151-AC-10")]
 pub fn project(request: &Value, root: &Path) -> Value {
     Request::admit(request)
         .and_then(|r| r.qualify(root))

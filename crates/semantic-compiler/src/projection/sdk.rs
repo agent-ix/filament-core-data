@@ -1,5 +1,6 @@
 //! Bridge to the pinned TypeSpec and Apache Arrow JavaScript APIs.
 use super::{invalid, Failure, Result};
+use ix_trace_rs::implements;
 use serde_json::Value;
 use std::{
     io::Write,
@@ -7,6 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+#[implements("FR-151-AC-10")]
 pub(super) fn invoke(root: &Path, action: &str, input: &Value) -> Result<Value> {
     let mut child = Command::new("node")
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
