@@ -3567,7 +3567,15 @@ mod tests {
         };
         let refused = UNRESOLVED_TYPE_REF;
         // (name, type list, f's list, g's list, p's list, expected (code, pointer))
-        let table: &[(&str, &[&str], &[&str], &[&str], &[&str], &[(&str, &str)])] = &[
+        type Case<'a> = (
+            &'a str,
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [&'a str],
+            &'a [(&'a str, &'a str)],
+        );
+        let table: &[Case] = &[
             ("a field's own list naming it", &[], &[F], &[], &[], &[]),
             (
                 "the type list naming its field",
