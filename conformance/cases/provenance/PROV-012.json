@@ -58,7 +58,7 @@
 		}
 	],
 	"covers": ["CR-provenance"],
-	"decidedBy": "cross-field",
+	"decidedBy": "schema",
 	"derivedFrom": [
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
