@@ -192,6 +192,8 @@ fn constrained_text(text: &str) -> Result<(), &'static str> {
     Err("ix://agent-ix/conformance/Text degraded: expected the constrained Text newtype")
 }
 
+#[trace("TC-1419", "FR-133-AC-2", "FR-133-AC-3", "FR-133-AC-7")]
+#[trace("TC-659", "FR-055-AC-2")]
 #[test]
 fn prelude_names_keep_their_meaning_in_declarations_and_references() {
     let mut bundle: Value =
@@ -243,6 +245,7 @@ fn prelude_names_keep_their_meaning_in_declarations_and_references() {
     assert!(artifact(&generation, "src/types/type.rs").contains("pub struct Type(String);"));
 }
 
+#[trace("TC-1420", "FR-133-AC-4")]
 #[test]
 fn a_taken_prelude_resolution_refuses_both_claimants() {
     let mut bundle: Value =
