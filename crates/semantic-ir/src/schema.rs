@@ -3586,6 +3586,9 @@ fn package_graph(graph: &Json, at: &str, f: &mut Findings) {
                                     f,
                                 );
                             }
+                            if has_duplicate_strings(values.as_array().unwrap_or(&[])) {
+                                f.push(&values_at, format!("{name} are unique"));
+                            }
                         }
                     }
                 }
@@ -4048,7 +4051,10 @@ fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
         _ => &[],
     };
     require_members(transformation, at, obliged, f);
-    if transformation.get("purity").and_then(Json::as_str) == Some("effectful") {
+    // A conditional on `purity` holds when `purity` is absent.
+    let purity = transformation.get("purity");
+    let applies = |name: &str| purity.is_none() || purity.and_then(Json::as_str) == Some(name);
+    if applies("effectful") {
         require_members(transformation, at, &["provenanceSources"], f);
         let lacks_entries = |name: &str| {
             transformation
@@ -4068,7 +4074,7 @@ fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
             );
         }
     }
-    if transformation.get("purity").and_then(Json::as_str) == Some("pure") {
+    if applies("pure") {
         for name in ["externalReads", "externalWrites"] {
             if transformation
                 .get(name)
