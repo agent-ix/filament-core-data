@@ -280,6 +280,14 @@ fn rust_backend_spec_and_error_matrix_use_registered_spellings() {
     }
 }
 
+#[trace(
+    "TC-1566",
+    "TC-1567",
+    "TC-1570",
+    "NFR-041-AC-2",
+    "NFR-041-AC-3",
+    "NFR-041-AC-6"
+)]
 #[test]
 fn shared_diagnostics_reconcile_from_the_combined_registry() {
     use std::process::Command;
