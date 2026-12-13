@@ -4,6 +4,41 @@ use serde_json::Value;
 
 use super::project;
 
+#[test]
+fn adjacent_union_schema_matches_the_native_wire_form() {
+    use serde_json::json;
+    let mut input: Value = serde_json::from_str(CONFIG).unwrap();
+    input["types"] = json!([{
+        "identity":"ix://agent-ix/config-service/Choice",
+        "displayName":"Choice","kind":"union","unknownPolicy":"reject",
+        "variants":[{"name":"a","payloadType":"ix://filament/native/String"},{"name":"b"}]
+    }]);
+    let projected = project(&parse(&input.to_string()).unwrap());
+    let file = projected
+        .files
+        .iter()
+        .find(|f| f.path == "Choice.json")
+        .unwrap();
+    let schema: Value = serde_json::from_str(&file.text).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    for value in [json!({"kind":"a","value":"x"}), json!({"kind":"b"})] {
+        validator.validate(&value).unwrap();
+    }
+    for value in [
+        json!({}),
+        json!({"kind":"c"}),
+        json!({"kind":"a"}),
+        json!({"kind":"a","value":1}),
+        json!({"kind":"b","value":"x"}),
+        json!({"kind":"b","value":null}),
+        json!({"a":"x"}),
+        json!({"kind":"b","extra":1}),
+        json!({"tag":"a","payload":"x"}),
+    ] {
+        assert!(!validator.is_valid(&value), "{value}");
+    }
+}
+
 const CONFIG: &str =
     include_str!("../../../../fixtures/semantic/v1/positive/config-version-v2.json");
 const LIFTED: &str =

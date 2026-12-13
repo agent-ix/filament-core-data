@@ -2108,3 +2108,8 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1933 | The selected 0.5.0 relation carrier accepts a named row with both bounds and its full span and rejects missing or malformed members. Quire's embedded default schemas still accept legacy aggregate relationship and member rows. | Integration | P0 | FR-031-AC-10, FR-031-AC-11 |
 | TC-1934 | Both the IR reader and published schema refuse obsolete or unapproved bare clause languages in type clauses and inline operation clauses. | Integration | P0 | FR-028-AC-6 |
 | TC-1935 | Compare bounded Rational admission and normalization across readers, then check all target refusals and unrelated types. | Integration | P0 | FR-142-AC-19 |
+| TC-1960 | Equivalent inline and module-relative schemas produce the same declaration field. | Unit | P0 | FR-155-AC-3 |
+| TC-1961 | Refuse a duplicate or missing provider, escaping path, absent record shape or colliding export with a source location. | Unit | P0 | FR-155-AC-3 |
+| TC-1962 | Compare the Business and Process registries to their declaration maps and compare both Business frontends. | Integration | P0 | FR-155-AC-1, FR-155-AC-2 |
+| TC-1963 | Decode and encode every declaration with Serde, strict TypeScript, BaseModel and Pydantic dataclass consumers. Reject missing required members and unknown comparators and preserve edited values and nested member presence. | Integration | P0 | FR-155-AC-4, FR-155-AC-5, FR-155-AC-6 |
+| TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |

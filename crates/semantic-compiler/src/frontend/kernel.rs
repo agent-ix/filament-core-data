@@ -11,6 +11,7 @@ use std::collections::BTreeSet;
 
 mod artifact;
 mod lower;
+pub(super) use lower::adjacent_branch;
 pub use artifact::artifact_json;
 pub use lower::lower_bundle;
 

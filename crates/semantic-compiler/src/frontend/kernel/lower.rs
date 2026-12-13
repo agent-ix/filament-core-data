@@ -179,7 +179,7 @@ fn reference_variants(file: &str, name: &str, branches: &[Json]) -> Option<Vec<V
         .collect()
 }
 
-fn adjacent_branch(branch: &Json) -> Option<(&str, Option<&Json>)> {
+pub(in crate::frontend) fn adjacent_branch(branch: &Json) -> Option<(&str, Option<&Json>)> {
     let properties = branch.get("properties")?;
     let tag = properties.get("kind")?;
     let required = elements(branch, "required")?;

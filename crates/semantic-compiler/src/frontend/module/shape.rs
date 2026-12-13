@@ -1,0 +1,291 @@
+//! Reachable schema documents become helper types. Only registry entries
+//! become bindings. Always resolve before naming so versions cannot alias.
+use super::{json, BTreeMap, BTreeSet, Value};
+
+pub(super) struct Graph<'a> {
+    source: &'a str,
+    schemas: BTreeMap<&'a str, &'a Value>,
+    names: BTreeMap<String, String>,
+    types: BTreeMap<String, Value>,
+    depth: usize,
+}
+
+impl<'a> Graph<'a> {
+    pub(super) fn new(
+        source: &'a str,
+        documents: &'a BTreeMap<String, Value>,
+        imports: &'a [Value],
+    ) -> Result<Self, String> {
+        let mut schemas = BTreeMap::new();
+        for document in documents.values().chain(imports) {
+            if let Some(id) = document["$id"].as_str() {
+                if schemas.insert(id, document).is_some() {
+                    return Err(format!("duplicate schema identifier {id}"));
+                }
+            }
+        }
+        Ok(Self {
+            source,
+            schemas,
+            names: BTreeMap::new(),
+            types: BTreeMap::new(),
+            depth: 0,
+        })
+    }
+
+    pub(super) fn finish(self) -> (Vec<Value>, BTreeMap<String, String>) {
+        (
+            self.types.into_values().collect(),
+            self.names
+                .into_iter()
+                .map(|(url, name)| (name, url))
+                .collect(),
+        )
+    }
+
+    // Also resolve references that only participate in validation (for
+    // example Entity's contains constraint). Never ask a URL retriever.
+    pub(super) fn check_links(&self, doc: &Value) -> Result<(), String> {
+        let mut pending = vec![doc];
+        let mut visited = BTreeSet::new();
+        while let Some(node) = pending.pop() {
+            match node {
+                Value::Array(values) => pending.extend(values),
+                Value::Object(object) => {
+                    if let Some(reference) = object.get("$ref") {
+                        let url = reference.as_str().ok_or("invalid schema reference")?;
+                        if visited.insert(url) {
+                            pending.push(
+                                *self
+                                    .schemas
+                                    .get(url)
+                                    .ok_or_else(|| format!("unresolved schema {url}"))?,
+                            );
+                        }
+                    }
+                    pending.extend(object.values());
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn origin(&self, path: &str) -> Value {
+        json!({"source":{"sourceIdentity":self.source,"path":path,"startLine":1,"startColumn":1}})
+    }
+
+    fn identity(&self, name: &str) -> String {
+        format!("{}/{name}", self.source)
+    }
+
+    fn insert(
+        &mut self,
+        name: &str,
+        path: &str,
+        kind: &str,
+        key: &str,
+        payload: Value,
+        constraints: Vec<Value>,
+    ) -> Result<String, String> {
+        let id = self.identity(name);
+        let definition = json!({"identity":id,"displayName":name,"kind":kind,"roles":[],
+            "origin":self.origin(path),"constraints":constraints,"extensions":[],"unknownPolicy":"reject",(key):payload});
+        if self.types.insert(name.to_owned(), definition).is_some() {
+            return Err(format!("{path}: ambiguous type {name}"));
+        }
+        Ok(id)
+    }
+
+    pub(super) fn record(&mut self, name: &str, path: &str, doc: &Value) -> Result<String, String> {
+        if doc["type"] != "object" {
+            return Err(format!("{path}: expected a record"));
+        }
+        let properties = doc["properties"]
+            .as_object()
+            .filter(|p| !p.is_empty())
+            .ok_or_else(|| format!("{path}: empty or missing properties"))?;
+        let mut required = BTreeSet::new();
+        if let Some(list) = doc.get("required") {
+            for key in list.as_array().ok_or("invalid required array")? {
+                let key = key.as_str().ok_or("non-string required key")?;
+                if !properties.contains_key(key) || !required.insert(key) {
+                    return Err(format!("{path}: invalid required key {key}"));
+                }
+            }
+        }
+        let mut fields = Vec::new();
+        for (key, schema) in properties {
+            let site = super::public_name(name, key)?;
+            let is_required = required.contains(key.as_str());
+            let array = schema["type"] == "array";
+            let mut bounds = json!({"ordered":array,"unique":false});
+            let item = if array {
+                bounds["lower"] = schema.get("minItems").cloned().unwrap_or(json!(0));
+                schema
+                    .get("items")
+                    .ok_or_else(|| format!("{path}/properties/{key}: no item type"))?
+            } else {
+                bounds["lower"] = json!(u8::from(is_required));
+                bounds["upper"] = json!(1);
+                schema
+            };
+            let nullable = item.as_object().is_some_and(|v| v.is_empty());
+            let target = self
+                .reference(&site, path, item)
+                .map_err(|e| format!("{path}/properties/{key}: {e}"))?;
+            fields.push(json!({"identity":format!("{}/{key}",self.identity(name)), "name":key,
+                "typeRef":target,"presence":if is_required {"required"} else {"optional"},
+                "nullable":nullable,"defaultKind":"none","origin":self.origin(path),"multiplicity":bounds}));
+        }
+        self.insert(
+            name,
+            path,
+            "record",
+            "fields",
+            Value::Array(fields),
+            Vec::new(),
+        )
+    }
+
+    fn reference(&mut self, site: &str, path: &str, schema: &Value) -> Result<String, String> {
+        if let Some(url) = schema["$ref"].as_str() {
+            if let Some(name) = self.names.get(url) {
+                return Ok(self.identity(name));
+            }
+            let doc = *self
+                .schemas
+                .get(url)
+                .ok_or_else(|| format!("unresolved schema {url}"))?;
+            let (directory, file) = url
+                .rsplit_once('/')
+                .ok_or("schema identifier has no directory")?;
+            let suffix = file.strip_suffix(".json").ok_or("invalid schema file")?;
+            let label = if let Some(version) =
+                directory.strip_prefix("https://schemas.agent-ix.org/semantic-core/")
+            {
+                format!("Core{}", version.replace('.', "V"))
+            } else {
+                "Schema".to_owned()
+            };
+            let name = super::public_name(&label, suffix)?;
+            self.names.insert(url.to_owned(), name.clone());
+            if self.names.len() > 4096 {
+                return Err("module schema graph exceeds 4096 documents".into());
+            }
+            if self.depth >= 64 {
+                return Err(format!("{url}: schema nesting limit exceeded"));
+            }
+            self.depth += 1;
+            let result = self.definition(&name, &format!("schemas/{file}"), doc);
+            self.depth -= 1;
+            return result;
+        }
+        match schema["type"].as_str() {
+            Some("string")
+                if schema.get("const").is_none()
+                    && schema.get("enum").is_none()
+                    && schema.get("minLength").is_none()
+                    && schema.get("pattern").is_none() =>
+            {
+                Ok("ix://filament/native/String".into())
+            }
+            Some("boolean") => Ok("ix://filament/native/Boolean".into()),
+            Some("number") => Ok("ix://filament/native/Float64".into()),
+            _ => self.definition(site, path, schema),
+        }
+    }
+
+    fn definition(&mut self, name: &str, path: &str, schema: &Value) -> Result<String, String> {
+        let id = self.identity(name);
+        if let Some(branches) = schema["oneOf"].as_array() {
+            if branches.len() < 2 {
+                return Err("adjacent union requires two or more branches".into());
+            }
+            let mut tags = BTreeSet::new();
+            let mut variants = Vec::new();
+            for branch in branches {
+                let parsed = agent_ix_semantic_ir::json::parse(&branch.to_string())
+                    .map_err(|_| "invalid branch")?;
+                let (tag, _) = super::super::kernel::adjacent_branch(&parsed)
+                    .ok_or("expected closed adjacent union")?;
+                if !tags.insert(tag.to_owned()) {
+                    return Err(format!("duplicated union variant {tag}"));
+                }
+                let mut variant = json!({"identity":format!("{id}/variant/{tag}"),"name":tag,"origin":self.origin(path)});
+                if let Some(value) = branch.pointer("/properties/value") {
+                    variant["payloadType"] =
+                        json!(self.reference(&super::public_name(name, tag)?, path, value)?);
+                }
+                variants.push(variant);
+            }
+            return self.insert(name, path, "union", "variants", json!(variants), Vec::new());
+        }
+        if schema.get("enum").is_some() || schema["const"].is_string() {
+            let values = schema
+                .get("enum")
+                .cloned()
+                .unwrap_or_else(|| json!([schema["const"]]));
+            if !values
+                .as_array()
+                .is_some_and(|a| !a.is_empty() && a.iter().all(Value::is_string))
+            {
+                return Err(format!("{path}: expected a nonempty string enum"));
+            }
+            // Wire labels include comparison operators and emoji. They are
+            // literal values, not source-language identifiers.
+            let constraint = json!({"identity":format!("{id}/constraint/enumValues"),
+                "keyword":"enumValues","appliesTo":id,"operands":{"values":values},
+                "diagnosticCode":"agent-ix.compiler.ENUM_VALUES","origin":self.origin(path)});
+            return self.insert(
+                name,
+                path,
+                "scalar",
+                "scalar",
+                json!("string"),
+                vec![constraint],
+            );
+        }
+        let kind = match schema["type"].as_str() {
+            Some("object")
+                if schema["properties"]
+                    .as_object()
+                    .is_some_and(|p| p.is_empty())
+                    && schema["unevaluatedProperties"]["type"] == "string" =>
+            {
+                return self.insert(
+                    name,
+                    path,
+                    "map",
+                    "values",
+                    json!("ix://filament/native/String"),
+                    Vec::new(),
+                )
+            }
+            Some("object") => return self.record(name, path, schema),
+            Some("string") => "string",
+            Some("integer") => "integer",
+            Some("boolean") => "boolean",
+            Some("number") => "float64",
+            _ if schema.as_object().is_some_and(|v| v.is_empty()) => "any",
+            _ => return Err(format!("{path}: unsupported type for {name}")),
+        };
+        let mut constraints = Vec::new();
+        for (facet, keyword) in [
+            ("minimum", "min"),
+            ("maximum", "max"),
+            ("minLength", "minLength"),
+        ] {
+            if let Some(value) = schema.get(facet) {
+                let value = if kind == "integer" {
+                    Value::String(value.to_string())
+                } else {
+                    value.clone()
+                };
+                constraints.push(json!({"identity":format!("{id}/constraint/{keyword}"),
+                    "keyword":keyword,"appliesTo":id,"operands":{"value":value},"diagnosticCode":format!("agent-ix.compiler.{}",keyword.to_ascii_uppercase()),"origin":self.origin(path)}));
+            }
+        }
+        self.insert(name, path, "scalar", "scalar", json!(kind), constraints)
+    }
+}

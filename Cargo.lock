@@ -39,6 +39,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "unicode-ident",
+ "yaml_serde",
 ]
 
 [[package]]
