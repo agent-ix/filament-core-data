@@ -3715,4 +3715,22 @@ mod tests {
             assert_eq!(found, *expected, "{name}");
         }
     }
+
+    /// A pure transformation that declares both external reads and external
+    /// writes is refused; which sites are reported is not pinned here.
+    #[test]
+    #[trace("TC-2093", "FR-022-AC-7")]
+    fn a_pure_transformation_with_reads_and_writes_is_refused() {
+        let transformation = parse(
+            r#"{"kind":"codec","purity":"pure","deterministic":true,"externalReads":["ix://a/b"],"externalWrites":["ix://a/c"],"failureStates":[],"retryIdempotent":true,"preservation":"byte-lossless","encoding":"utf-8","decodePolicy":"strict"}"#,
+        )
+        .expect("a transformation");
+        let mut findings = Findings::new();
+        transformation_schema(&transformation, "/mappings/0/transformation", &mut findings);
+        let found = findings.deepest();
+        assert!(!found.is_empty());
+        assert!(found
+            .iter()
+            .all(|finding| finding.pointer.starts_with("/mappings/0/transformation")));
+    }
 }
