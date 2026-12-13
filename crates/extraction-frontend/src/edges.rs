@@ -1,21 +1,18 @@
 //! FR-094 relationships lower from Quire's located rows for opted-in
 //! modules and from harvested frontmatter pairs for legacy modules.
 //!
-//! # What is and is not read
-//!
-//! The pairs come from `quire_rs::corpus::harvest_edges` over the loaded
-//! document (decision D5). That function also harvests `ix://` autolinks
-//! from the document body as `references` edges; this module keeps only the
-//! pairs the frontmatter `relationships:` list declares, because the body
-//! is the engine's to read and the Relationships-section bullet grammar exists
-//! in no contract (FR-094 "SHALL NOT read a Relationships-section section",
-//! FR-091-CON-3). No the Properties table row becomes a relationship: `parent |
-//! Snapshot | 0..1` is a field (FR-094-AC-8).
+//! Located rows come from Quire's typed carrier and record projections. This
+//! module lowers navigable rows and keeps the source loci of projected
+//! dependencies for the construct fixed point. Legacy lowering keeps only
+//! pairs declared in frontmatter from `quire_rs::corpus::harvest_edges`.
 //!
 //! The declared inverse supplies the target role. Composition comes from
 //! the explicit registry flag for located rows and the historical
 //! `part_of` inverse rule for legacy frontmatter.
 
+use std::collections::BTreeSet;
+
+use agent_ix_semantic_ir::vocabulary::{Declaration, Member, Presence, Shape};
 use ix_trace_rs::implements;
 use quire_rs::corpus::harvest_edges;
 use quire_rs::semantic::{
@@ -26,8 +23,8 @@ use serde::Serialize;
 
 use crate::bundle::{Bundle, Document, ObjectType};
 use crate::diagnostics::{message_with_token, Code, Diagnostic, Locus};
-use crate::lower::{ArtifactContext, Origin, Sink};
-use crate::resolve::{indexed_artifact, ArtifactRef, Outcome, Outcomes};
+use crate::lower::{roles, ArtifactContext, Origin, Sink};
+use crate::resolve::{indexed_artifact, Outcome, Outcomes};
 
 /// The registry `inverse` label that makes a verb composite (FR-094
 /// "Relationships"): the one spelling the requirement fixes.
@@ -40,6 +37,13 @@ const TYPE: &str = "type";
 /// The verb the engine gives an entry without a `type`, and the one verb a
 /// body `ix://` autolink is harvested under.
 const DEFAULT_VERB: &str = "references";
+pub(crate) const NAMESPACE_MEMBERSHIP: &str = "contains";
+pub(crate) const PERSISTENCE: &str = "persists";
+const EMITS: &str = "emits";
+const OBJECT_MEANING: &str = "filament.meaning.model.object-type/v1";
+const PROCESS_MEANING: &str = "filament.meaning.model.process/v1";
+const EVENT_MEANING: &str = "filament.meaning.model.event-type/v1";
+const PERSISTENCE_MEANING: &str = "filament.meaning.model.persistence-interface/v1";
 
 /// `semantic-ir.schema.json#/$defs/relationshipSourceEnd` or
 /// `relationshipTargetEnd` (H4 of the FCD #199/#200 review split the one
@@ -86,6 +90,37 @@ pub struct Relationship {
     #[serde(rename = "targetEnd")]
     pub target_end: RelationshipEnd,
     pub origin: Origin,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Projection {
+    Members,
+    Persists,
+    Event,
+}
+
+impl Projection {
+    pub(crate) fn verb(self) -> &'static str {
+        match self {
+            Self::Members => NAMESPACE_MEMBERSHIP,
+            Self::Persists => PERSISTENCE,
+            Self::Event => EMITS,
+        }
+    }
+}
+
+/// An authored row that contributes a dependency without IR navigation.
+#[derive(Debug, Clone)]
+pub(crate) struct ProjectedRelationship {
+    pub destination: Projection,
+    pub target: String,
+    pub locus: Locus,
+}
+
+#[derive(Default)]
+pub(crate) struct RelationshipRows {
+    pub navigation: Vec<Relationship>,
+    pub projections: Vec<ProjectedRelationship>,
 }
 
 /// The `(target, verb)` pairs `harvest_edges` returns for `document` that
@@ -139,11 +174,9 @@ pub fn frontmatter_edges(document: &Document) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Lower the frontmatter edges of `document` — the record `ctx` names,
-/// declared under `object_type` — to relationships (FR-094
-/// "Relationships").
+/// Lower the navigable relationships of the record `ctx` names (FR-094).
 ///
-/// Every pair whose verb the object type does not list under
+/// For legacy frontmatter, every pair whose verb the object type does not list under
 /// `allowed_links` is skipped without a diagnostic (artifact-axis verbs:
 /// `traces_to`, `implements`, `depends_on`, ...). A listed verb no loaded
 /// module's `edge_types` declares raises `UNKNOWN_EDGE_VERB`; a target the
@@ -160,12 +193,26 @@ pub fn lower_relationships(
     ctx: &ArtifactContext<'_>,
     extraction: &SemanticExtraction,
 ) -> Result<Vec<Relationship>, Vec<Diagnostic>> {
+    lower_relationship_rows(document, object_type, bundle, outcomes, ctx, extraction)
+        .map(|rows| rows.navigation)
+}
+
+#[implements("FR-094-AC-18", "FR-094-AC-21", "FR-094-AC-22")]
+pub(crate) fn lower_relationship_rows(
+    document: &Document,
+    object_type: &ObjectType,
+    bundle: &Bundle,
+    outcomes: &Outcomes,
+    ctx: &ArtifactContext<'_>,
+    extraction: &SemanticExtraction,
+) -> Result<RelationshipRows, Vec<Diagnostic>> {
     if extraction.format_version == SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION {
         return lower_located_relationships(
-            extraction.relations.as_deref().unwrap_or_default(),
+            extraction,
             bundle,
             outcomes,
             ctx,
+            &object_type.archetype.name,
         );
     }
     let registry = bundle.registry();
@@ -218,14 +265,17 @@ pub fn lower_relationships(
                 continue;
             }
         };
-        let identity = match ctx.package.relationship_identity(ctx.id, &verb, &target.id) {
+        let identity = match ctx
+            .package
+            .relationship_identity(ctx.id, &verb, target.id())
+        {
             Ok(identity) => identity,
             Err(unsluggable) => {
                 sink.push(unsluggable.diagnostic(head.clone()));
                 continue;
             }
         };
-        let target_type = match ctx.package.type_identity(&target.id) {
+        let target_type = match ctx.package.type_identity(target.id()) {
             Ok(identity) => identity,
             Err(unsluggable) => {
                 sink.push(unsluggable.diagnostic(head.clone()));
@@ -256,17 +306,21 @@ pub fn lower_relationships(
     if sink.blocked {
         Err(sink.diagnostics)
     } else {
-        Ok(out)
+        Ok(RelationshipRows {
+            navigation: out,
+            ..RelationshipRows::default()
+        })
     }
 }
 
-#[implements("FR-094-AC-18", "FR-094-AC-19")]
+#[implements("FR-094-AC-18", "FR-094-AC-19", "FR-094-AC-21", "FR-094-AC-22")]
 fn lower_located_relationships(
-    relations: &[RelationDecl],
+    extraction: &SemanticExtraction,
     bundle: &Bundle,
     outcomes: &Outcomes,
     ctx: &ArtifactContext<'_>,
-) -> Result<Vec<Relationship>, Vec<Diagnostic>> {
+    object: &str,
+) -> Result<RelationshipRows, Vec<Diagnostic>> {
     let package_prefix = format!("ix://{}/", ctx.package.package());
     let edge_types = bundle.registry().edge_types();
     let source_type = ctx
@@ -274,8 +328,11 @@ fn lower_located_relationships(
         .type_identity(ctx.id)
         .map_err(|error| vec![error.diagnostic(ctx.head())])?;
     let mut sink = Sink::default();
-    let mut out = Vec::with_capacity(relations.len());
-    for relation in relations {
+    let mut out = RelationshipRows::default();
+    let owner = ctx.construct.map(|construct| &construct.declaration);
+    let events = projected_targets(extraction, EMITS);
+    let persisted = projected_targets(extraction, PERSISTENCE);
+    for relation in extraction.relations.iter().flatten() {
         let Some(row) = &relation.located else {
             // The construct gate diagnoses legacy rows which cannot be lifted.
             continue;
@@ -308,17 +365,50 @@ fn lower_located_relationships(
             ));
             continue;
         };
-        let site = |error: crate::identity::Unsluggable| error.diagnostic(locus.clone());
-        let identity = ctx.package.located_relationship_identity(ctx.id, &row.name);
-        let target_type = ctx.package.type_identity(&target.id);
-        let (identity, target_type) = match (identity, target_type) {
-            (Ok(identity), Ok(target_type)) => (identity, target_type),
-            (Err(error), _) | (_, Err(error)) => {
-                sink.push(site(error));
+        let target_type = match ctx.package.type_identity(target.id()) {
+            Ok(identity) => identity,
+            Err(error) => {
+                sink.push(error.diagnostic(locus));
                 continue;
             }
         };
-        out.push(Relationship {
+        let target_object = target
+            .object()
+            .and_then(|object| bundle.object_type(object));
+        let typed = match relation.verb.as_str() {
+            EMITS => events.contains(relation.target.as_str()),
+            PERSISTENCE => persisted.contains(relation.target.as_str()),
+            _ => false,
+        };
+        match projection(owner, target_object, relation, typed) {
+            Ok(Some(destination)) => {
+                out.projections.push(ProjectedRelationship {
+                    destination,
+                    target: target_type,
+                    locus,
+                });
+                continue;
+            }
+            Ok(None) => {}
+            Err(reason) => {
+                sink.push(crate::constructs::refusal(
+                    ctx.id,
+                    ctx.path,
+                    object,
+                    &format!("located relationship `{}` {reason}", row.name),
+                    locus,
+                ));
+                continue;
+            }
+        }
+        let identity = match ctx.package.located_relationship_identity(ctx.id, &row.name) {
+            Ok(identity) => identity,
+            Err(error) => {
+                sink.push(error.diagnostic(locus));
+                continue;
+            }
+        };
+        out.navigation.push(Relationship {
             identity,
             category: definition.category,
             composite: definition.composite,
@@ -347,13 +437,125 @@ fn lower_located_relationships(
     }
 }
 
+#[implements("FR-094-AC-21", "FR-094-AC-22", "FR-143-AC-17")]
+fn projection(
+    owner: Option<&Declaration>,
+    target: Option<&ObjectType>,
+    relation: &RelationDecl,
+    typed: bool,
+) -> Result<Option<Projection>, &'static str> {
+    let target_declaration = target.and_then(|object| {
+        object
+            .construct
+            .as_ref()
+            .map(|construct| &construct.declaration)
+    });
+    let target_meaning = target_declaration.map(|declaration| declaration.meaning.as_str());
+    if relation.verb == EMITS && typed {
+        return if target_meaning == Some(EVENT_MEANING) {
+            Ok(Some(Projection::Event))
+        } else {
+            Err("requires an event type target for its typed `emits` projection")
+        };
+    }
+    let Some(owner) = owner else {
+        return Ok(None);
+    };
+    let (destination, member, admits_meaning) = match relation.verb.as_str() {
+        NAMESPACE_MEMBERSHIP if owner.shape == Shape::Namespace => (
+            Projection::Members,
+            Member::Members,
+            target_declaration.is_none_or(|declaration| declaration.shape != Shape::Namespace),
+        ),
+        PERSISTENCE if owner.meaning == PERSISTENCE_MEANING && typed => (
+            Projection::Persists,
+            Member::Persists,
+            target_meaning == Some(OBJECT_MEANING),
+        ),
+        _ => {
+            if owner.meaning.starts_with("filament.meaning.model.")
+                && !(matches!(owner.meaning.as_str(), OBJECT_MEANING | PROCESS_MEANING)
+                    && matches!(target_meaning, Some(OBJECT_MEANING | PROCESS_MEANING)))
+            {
+                return Err("requires object type or process meanings for both navigation ends");
+            }
+            return Ok(None);
+        }
+    };
+    if owner.presence(member) == Presence::Forbidden || !admits_meaning {
+        return Err("has no admitted identity projection for its owner and target meanings");
+    }
+    if owner.roles(member).is_some_and(|allowed| {
+        target.is_none_or(|target| {
+            !roles(
+                &target.module,
+                &target.archetype.name,
+                target.archetype.roles(),
+            )
+            .iter()
+            .any(|role| allowed.contains(role))
+        })
+    }) {
+        return Err("targets a type without a role admitted by its identity projection");
+    }
+    if relation.multiplicity != Multiplicity::default()
+        || relation
+            .located
+            .as_ref()
+            .is_some_and(|row| row.source_multiplicity != Multiplicity::default())
+    {
+        return Err("requires 0..* and neither collection flag on both identity-projection ends");
+    }
+    Ok(Some(destination))
+}
+
+/// A format-2 typed record projection carries the first contributing row's
+/// span as its source. Verify it once and index the projected targets without
+/// changing the order in which authored rows are lowered.
+#[implements("FR-094-AC-21", "FR-094-AC-22")]
+fn projected_targets<'a>(extraction: &'a SemanticExtraction, verb: &str) -> BTreeSet<&'a str> {
+    let Some(targets) = extraction
+        .record
+        .as_ref()
+        .and_then(|record| record.get(verb))
+        .and_then(serde_json::Value::as_array)
+    else {
+        return BTreeSet::new();
+    };
+    let Some(first_row) = extraction
+        .relations
+        .iter()
+        .flatten()
+        .filter(|row| row.verb == verb)
+        .find_map(|row| row.located.as_ref())
+    else {
+        return BTreeSet::new();
+    };
+    if !extraction
+        .record_sources
+        .iter()
+        .flatten()
+        .any(|source| source.key == verb && source.source_span == first_row.source_span)
+    {
+        return BTreeSet::new();
+    }
+    targets
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect()
+}
+
 /// The artifact `token` names through the bundle index (by `id`, `title`
 /// or `name`, in the engine's precedence), when its pass-one outcome is a
 /// definition.
-fn resolve_target(bundle: &Bundle, outcomes: &Outcomes, token: &str) -> Option<ArtifactRef> {
+fn resolve_target<'a>(
+    bundle: &'a Bundle,
+    outcomes: &Outcomes,
+    token: &str,
+) -> Option<&'a Document> {
     let document = indexed_artifact(bundle, token)?;
     match outcomes.get(document.id()) {
-        Some(Outcome::Definition) => Some(ArtifactRef::of(document)),
+        Some(Outcome::Definition) => Some(document),
         Some(Outcome::NotLowered { .. }) | None => None,
     }
 }

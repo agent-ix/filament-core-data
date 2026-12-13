@@ -86,7 +86,7 @@ use crate::constructs::{
     assign_owners, refusal, shape, unlowered_declaration, ConstructMembers, Pending,
 };
 use crate::diagnostics::{Code, Diagnostic, Disposition, Locus, NotLoweredReason};
-use crate::edges::{lower_relationships, Relationship};
+use crate::edges::{lower_relationship_rows, Relationship};
 use crate::enumeration::{lower_enum, lower_tuple, positions_rows, stray_payloads, values_rows};
 use crate::extract::Extractions;
 use crate::identity::{alias_display_name, id_segment, slug, PackageIdentity};
@@ -1137,6 +1137,7 @@ pub struct Lowered {
 #[implements("FR-143-AC-13")]
 #[implements("FR-143-AC-14")]
 #[implements("FR-094-AC-18")]
+#[implements("FR-143-AC-17")]
 pub fn lower_bundle(
     bundle: &Bundle,
     extractions: &Extractions,
@@ -1301,6 +1302,7 @@ pub fn lower_bundle(
             construct: object_type.construct.as_ref(),
         };
         let declaration = ctx.construct.map(|construct| &construct.declaration);
+        let mut projections = Vec::new();
         let outcome = if declaration.is_some_and(|d| d.shape == Shape::Enumeration) {
             if let Some(rule) = unlowered_declaration(declaration, &extracted.extraction) {
                 own.push(refusal(document.id(), document.path(), object, &rule, head));
@@ -1380,7 +1382,7 @@ pub fn lower_bundle(
             lower_record(&extracted.extraction, &resolutions.resolutions, &rows, &ctx).and_then(
                 |mut lowering| {
                     // FR-094: the record's edges, clauses and operations.
-                    let relationships = lower_relationships(
+                    let relationships = lower_relationship_rows(
                         document,
                         object_type,
                         bundle,
@@ -1399,7 +1401,8 @@ pub fn lower_bundle(
                         ),
                         &ctx,
                     )?;
-                    lowering.definition.relationships = Some(relationships);
+                    lowering.definition.relationships = Some(relationships.navigation);
+                    projections = relationships.projections;
                     lowering.definition.clauses = Some(clauses);
                     lowering.definition.operations = Some(operations);
                     lowering.diagnostics.extend(operation_diagnostics);
@@ -1411,6 +1414,7 @@ pub fn lower_bundle(
                         &mut lowering.definition,
                         &resolutions.resolutions,
                         &ctx,
+                        &projections,
                     )?;
                     lower_native_binding(document, object_type, &mut lowering.definition, &ctx)?;
                     Ok(lowering)
@@ -1432,6 +1436,7 @@ pub fn lower_bundle(
                     head,
                     lowering,
                     construct: object_type.construct.clone(),
+                    projections,
                     owner_from_model,
                 });
             }

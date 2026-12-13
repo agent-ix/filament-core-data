@@ -125,6 +125,16 @@ fn located_module(root: &Path) -> PathBuf {
     let text = fs::read_to_string(&manifest)
         .expect("manifest")
         .replace(", relationships]", ", relationships, located-relationships]")
+        .replace("- name: domain\n", "- name: domain\n  roles: [composite-owner]\n")
+        .replace("category: structural, inverse: part_of }\n  aggregates:", "category: structural, inverse: part_of, composite: true }\n  aggregates:")
+        .replace("contains: [entity, aggregate_root,", "contains: [entity, nested_entity, aggregate_root,")
+        .replace("persists: [aggregate_root, entity]", "persists: [aggregate_root, entity, nested_entity]")
+        .replace("roles: [domain-object, aggregate-member, composite-owner]", "roles: [domain-object, persistable, aggregate-member, composite-owner]")
+        .replace(
+            "- name: entity\n",
+            "        relationships:\n          from: table_row\n          under_section: Relationships\n          required: false\n          assert:\n            columns: [Name, Verb, Target, Multiplicity]\n- name: entity\n",
+        )
+        .replace("references: [aggregate_root, enumeration]", "references: [aggregate_root, enumeration, event]")
         .replace(
             "category: structural, inverse: part_of }\n  composes:",
             "category: structural, inverse: member_of, composite: true }\n  composes:",
@@ -138,13 +148,14 @@ fn located_module(root: &Path) -> PathBuf {
             "",
         );
     fs::write(manifest, text).expect("located manifest");
-    for name in ["AggregateRoot", "Entity"] {
+    for name in ["AggregateRoot", "Domain", "Entity"] {
         let schema_path = module.join("schemas").join(format!("{name}.json"));
         let mut schema: Value =
             serde_json::from_slice(&fs::read(&schema_path).expect("schema bytes"))
                 .expect("schema JSON");
         let items =
             json!({ "$ref": "https://schemas.agent-ix.org/semantic-core/0.5.0/RelationDecl.json" });
+        schema["properties"]["relations"]["type"] = json!("array");
         schema["properties"]["relations"]["items"] = items.clone();
         if name == "AggregateRoot" {
             schema["properties"]["members"]["items"] = items;
@@ -208,6 +219,72 @@ object: entity
 | id | UUID | 1..1 | identity |
 "#;
 
+const LOCATED_NAMESPACE: &str = r#"---
+id: Root
+title: Root
+type: domain
+object: domain
+---
+# Root
+
+## Bounded Context
+
+A namespace for participants.
+
+## Ubiquitous Language
+
+| Term | Description |
+|---|---|
+| Partner | A participant. |
+"#;
+
+const LOCATED_REPOSITORY: &str = r#"---
+id: Store
+title: Store
+type: repository
+object: repository
+---
+# Store
+
+## Operations
+
+### find
+
+Returns: Partner [0..1]
+"#;
+
+const RELATION_TABLE: &str = "\n## Relationships\n\n| Name | Verb | Target | Multiplicity | Source Multiplicity |\n|---|---|---|---|---|\n";
+
+fn write_rows(bundle: &Path, file: &str, artifact: &str, rows: &str) -> String {
+    let text = format!("{artifact}{RELATION_TABLE}{rows}");
+    fs::write(bundle.join("spec").join(file), &text).expect("artifact with located rows");
+    text
+}
+
+fn assert_at_row(lift: &Lift, path: &str, text: &str, row_name: &str, reason: &str) {
+    let (offset, row) = text
+        .lines()
+        .enumerate()
+        .find(|(_, line)| line.starts_with(&format!("| {row_name} |")))
+        .expect("authored row");
+    let line = offset + 1;
+    assert!(
+        lift.lowered.diagnostics.iter().any(|diagnostic| {
+            diagnostic.blocking
+                && diagnostic.message.contains(reason)
+                && diagnostic.locus.as_ref().is_some_and(|locus| {
+                    locus.path == path
+                        && locus.start_line == line
+                        && locus.start_column == 1
+                        && locus.end_line == Some(line)
+                        && locus.end_column == Some(row.len() + 1)
+                })
+        }),
+        "{:#?}",
+        lift.lowered.diagnostics
+    );
+}
+
 fn write_located_bundle(root: &Path, partner: &str, aggregate: &str) {
     let spec = root.join("spec");
     fs::create_dir_all(&spec).expect("bundle spec");
@@ -219,6 +296,14 @@ fn write_located_bundle(root: &Path, partner: &str, aggregate: &str) {
         LOCATED_ENTITY.replace("Partner", "GraphOnly"),
     )
     .expect("graph-only entity");
+}
+
+fn write_nested_entity(bundle: &Path) {
+    fs::copy(
+        fixture("business/spec/functional/NE_001-shipment.md"),
+        bundle.join("spec/nested.md"),
+    )
+    .expect("nested entity");
 }
 
 #[trace("TC-1920", "FR-094-AC-18", "FR-094-CON-1", "FR-143-AC-16")]
@@ -324,6 +409,265 @@ fn tc_1921_located_relationship_to_a_refused_target_uses_the_authored_row() {
     assert!(types_json(&lift)
         .iter()
         .all(|value| value["identity"] != "ix://agent-ix/orders/OrderGroup"));
+}
+
+#[trace("TC-1927", "FR-094-AC-21", "FR-143-AC-17")]
+#[test]
+fn tc_1927_located_identity_lists_keep_order_without_navigation() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let module = located_module(scratch.path());
+    let bundle = scratch.path().join("bundle");
+    let aggregate = LOCATED_AGGREGATE.replace(
+        "| buyer | aggregates | Partner |",
+        "| buyer | aggregates | NE_001 |",
+    );
+    write_located_bundle(&bundle, LOCATED_ENTITY, &aggregate);
+    write_nested_entity(&bundle);
+    write_rows(&bundle, "domain.md", LOCATED_NAMESPACE,
+        "| partner | contains | Partner | 0..* | |\n| aggregate | contains | OrderGroup | 0..* | 0..* |\n| nested | contains | NE_001 | 0..* | |\n| repeat | contains | Partner | 0..* | |\n");
+    write_rows(
+        &bundle,
+        "repository.md",
+        LOCATED_REPOSITORY,
+        "| store | persists | Partner | 0..* | |\n",
+    );
+    let output = lift_document(&LiftRequest {
+        bundle_root: bundle.clone(),
+        module_roots: vec![module.clone()],
+        out: scratch.path().join("semantic-ir.json"),
+        diagnostics: None,
+    });
+    let LiftOutcome::Written { document, .. } = output else {
+        panic!("expected reader-admitted IR: {output:#?}");
+    };
+    let document: Value = serde_json::from_slice(&document).expect("IR JSON");
+    let types = document["types"].as_array().expect("types");
+    let namespace = type_named(types, "Root");
+    assert_eq!(
+        namespace["members"],
+        json!([
+            "ix://agent-ix/orders/Partner",
+            "ix://agent-ix/orders/OrderGroup",
+            "ix://agent-ix/orders/NE_001"
+        ])
+    );
+    assert_eq!(namespace["vocabulary"][0]["term"], "Partner");
+    assert!(namespace["relationships"].is_null() || relationships(namespace).is_empty());
+    let repository = type_named(types, "Store");
+    assert_eq!(
+        repository["persists"],
+        json!(["ix://agent-ix/orders/Partner"])
+    );
+    assert!(repository["relationships"].is_null() || relationships(repository).is_empty());
+    assert_eq!(relationships(type_named(types, "OrderGroup")).len(), 2);
+    assert_eq!(
+        type_named(types, "Shipment")["owner"],
+        "ix://agent-ix/orders/OrderGroup"
+    );
+
+    let declared = module.join("manifest.yaml");
+    let manifest = fs::read_to_string(&declared).expect("manifest");
+    let wrong_meaning_manifest = manifest
+        .replace(
+            "roles: [composite-owner]\n  construct:",
+            "roles: [composite-owner, persistable]\n  construct:",
+        )
+        .replace(
+            "contains: [entity, nested_entity,",
+            "contains: [domain, entity, nested_entity,",
+        )
+        .replace(
+            "persists: [aggregate_root, entity, nested_entity]",
+            "persists: [domain, aggregate_root, entity, nested_entity]",
+        );
+    fs::write(&declared, wrong_meaning_manifest).expect("manifest admitting namespace links");
+    let namespace = write_rows(
+        &bundle,
+        "domain.md",
+        LOCATED_NAMESPACE,
+        "| other | contains | Other | 0..* | |\n",
+    );
+    write_rows(
+        &bundle,
+        "other.md",
+        &LOCATED_NAMESPACE.replace("Root", "Other"),
+        "| independent | contains | GraphOnly | 0..* | |\n",
+    );
+    let repository = write_rows(
+        &bundle,
+        "repository.md",
+        LOCATED_REPOSITORY,
+        "| store | persists | Other | 0..* | |\n",
+    );
+    let lift = lift_at(&bundle, &[&module]);
+    for (path, text, row) in [
+        ("spec/domain.md", &namespace, "other"),
+        ("spec/repository.md", &repository, "store"),
+    ] {
+        assert_at_row(
+            &lift,
+            path,
+            text,
+            row,
+            "has no admitted identity projection for its owner and target meanings",
+        );
+    }
+    assert_eq!(
+        type_named(&types_json(&lift), "Other")["members"],
+        json!(["ix://agent-ix/orders/GraphOnly"])
+    );
+    write_rows(
+        &bundle,
+        "domain.md",
+        LOCATED_NAMESPACE,
+        "| partner | contains | Partner | 0..* | |\n",
+    );
+
+    let wrong_role_manifest = manifest
+        .replace("persists: [persistable]", "persists: [composite-owner]")
+        .replace(
+            "roles: [domain-object, persistable, aggregate-member, composite-owner]",
+            "roles: [domain-object, persistable, aggregate-member]",
+        );
+    fs::write(declared, wrong_role_manifest).expect("manifest with ineligible target role");
+    let store = write_rows(
+        &bundle,
+        "repository.md",
+        LOCATED_REPOSITORY,
+        "| store | persists | Partner | 0..* | |\n",
+    );
+    assert_at_row(
+        &lift_at(&bundle, &[&module]),
+        "spec/repository.md",
+        &store,
+        "store",
+        "without a role admitted",
+    );
+}
+
+#[trace("TC-1928", "FR-094-AC-19", "FR-143-AC-17")]
+#[test]
+fn tc_1928_late_refusal_reaches_both_projection_rows() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let module = located_module(scratch.path());
+    let bundle = scratch.path().join("bundle");
+    write_located_bundle(&bundle, LOCATED_ENTITY, LOCATED_AGGREGATE);
+    write_nested_entity(&bundle);
+    let namespace = write_rows(
+        &bundle,
+        "domain.md",
+        LOCATED_NAMESPACE,
+        "| shipment | contains | NE_001 | 0..* | |\n",
+    );
+    let repository = write_rows(
+        &bundle,
+        "repository.md",
+        LOCATED_REPOSITORY,
+        "| store | persists | NE_001 | 0..* | |\n",
+    );
+    let lift = lift_at(&bundle, &[&module]);
+    assert!(matches!(
+        lift.resolutions.outcomes.get("NE_001"),
+        Some(agent_ix_extraction_frontend::Outcome::Definition)
+    ));
+    for (path, text, row) in [
+        ("spec/domain.md", &namespace, "shipment"),
+        ("spec/repository.md", &repository, "store"),
+    ] {
+        assert_at_row(&lift, path, text, row, "which lowers to nothing");
+    }
+    assert!(lift.lowered.diagnostics.iter().any(|diagnostic| {
+        diagnostic.blocking
+            && diagnostic.message.contains("NE_001")
+            && diagnostic.message.contains("0 types contain it")
+    }));
+}
+
+#[trace("TC-1929", "FR-094-AC-21")]
+#[test]
+fn tc_1929_identity_projection_refuses_every_non_neutral_end_at_the_row() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let module = located_module(scratch.path());
+    let bundle = scratch.path().join("bundle");
+    write_located_bundle(&bundle, LOCATED_ENTITY, LOCATED_AGGREGATE);
+    for bound in ["1..*", "0..2", "0..* ordered", "0..* unique"] {
+        for (target, source) in [(bound, "0..*"), ("0..*", bound)] {
+            let namespace = write_rows(
+                &bundle,
+                "domain.md",
+                LOCATED_NAMESPACE,
+                &format!("| partner | contains | Partner | {target} | {source} |\n"),
+            );
+            let repository = write_rows(
+                &bundle,
+                "repository.md",
+                LOCATED_REPOSITORY,
+                &format!("| store | persists | Partner | {target} | {source} |\n"),
+            );
+            let lift = lift_at(&bundle, &[&module]);
+            for (path, text, row) in [
+                ("spec/domain.md", &namespace, "partner"),
+                ("spec/repository.md", &repository, "store"),
+            ] {
+                assert_at_row(
+                    &lift,
+                    path,
+                    text,
+                    row,
+                    "requires 0..* and neither collection flag",
+                );
+            }
+        }
+    }
+}
+
+#[trace("TC-1930", "FR-094-AC-22")]
+#[test]
+fn tc_1930_typed_event_row_is_retained_by_quire_and_other_verb_is_refused() {
+    let scratch = tempfile::tempdir().expect("scratch");
+    let module = located_module(scratch.path());
+    let bundle = scratch.path().join("bundle");
+    let placed = format!("{LOCATED_AGGREGATE}| placed | emits | EV_001 | 0..1 | |\n");
+    write_located_bundle(&bundle, LOCATED_ENTITY, &placed);
+    fs::copy(
+        fixture("business/spec/functional/EV_001-order-placed.md"),
+        bundle.join("spec/event.md"),
+    )
+    .expect("event");
+    let lift = lift_at(&bundle, &[&module]);
+    assert!(
+        !is_blocked(&lift.lowered.diagnostics),
+        "{:#?}",
+        lift.lowered.diagnostics
+    );
+    let extracted = &lift.extractions.artifacts["OrderGroup"].extraction;
+    let located = extracted
+        .relations
+        .as_ref()
+        .expect("rows")
+        .iter()
+        .find(|relation| relation.verb == "emits")
+        .expect("typed event row");
+    assert_eq!(located.target, "ix://agent-ix/orders/EV_001");
+    assert_eq!(located.multiplicity.lower, 0);
+    assert_eq!(located.multiplicity.upper, Some(1));
+    assert_eq!(located.located.as_ref().expect("location").name, "placed");
+    assert_eq!(
+        extracted.record.as_ref().expect("typed record")["emits"],
+        json!(["ix://agent-ix/orders/EV_001"])
+    );
+    let types = types_json(&lift);
+    assert_eq!(relationships(type_named(&types, "OrderGroup")).len(), 2);
+
+    let both = format!("{placed}| other | references | EV_001 | 0..1 | |\n");
+    fs::write(bundle.join("spec/aggregate.md"), &both).expect("unprojected row");
+    assert_at_row(
+        &lift_at(&bundle, &[&module]),
+        "spec/aggregate.md",
+        &both,
+        "other",
+        "requires object type or process meanings",
+    );
 }
 
 const FR_006: &str = "spec/functional/FR-006-snapshot-entity.md";

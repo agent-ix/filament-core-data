@@ -47,18 +47,15 @@ use serde::Serialize;
 use crate::bundle::Construct;
 use crate::clauses::{Clause, Operation};
 use crate::diagnostics::{Code, Diagnostic, Disposition, Locus, NotLoweredReason};
-use crate::edges::Relationship;
+use crate::edges::{
+    ProjectedRelationship, Projection, Relationship, NAMESPACE_MEMBERSHIP, PERSISTENCE,
+};
 use crate::identity::Unsluggable;
 use crate::lower::{
     ArtifactContext, Field, LowerError, Lowering, Origin, TypeDefinition, IDENTITY_FIELD_EXTENSION,
 };
 use crate::resolve::{Resolution, Resolved, Site};
 use crate::scalars::KernelScalar;
-
-/// The verb whose targets a namespace-shaped construct groups.
-const NAMESPACE_MEMBERSHIP: &str = "contains";
-/// The frontmatter verb whose targets a construct persists.
-const PERSISTENCE: &str = "persists";
 
 /// `semantic-ir.schema.json#/$defs/typeDefinition`, the construct members
 /// (FR-141, FR-142). Every member is absent unless the construct carries it.
@@ -269,10 +266,14 @@ fn operations(definition: &TypeDefinition) -> &[Operation] {
 
 /// Relationship targets, first occurrence order, de-duplicated.
 fn targets<'a>(edges: impl Iterator<Item = &'a Relationship>) -> Vec<String> {
+    distinct_targets(edges.map(|edge| &edge.target_end.type_ref))
+}
+
+fn distinct_targets<'a>(targets: impl Iterator<Item = &'a String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for edge in edges {
-        if !out.contains(&edge.target_end.type_ref) {
-            out.push(edge.target_end.type_ref.clone());
+    for target in targets {
+        if !out.contains(target) {
+            out.push(target.clone());
         }
     }
     out
@@ -289,7 +290,7 @@ fn forbids(declaration: &Declaration, member: Member) -> bool {
 /// not admit it (FR-143 "Rules at the artifact"). An object type with no
 /// declaration keeps the record. `owner` is assigned afterwards by
 /// [`assign_owners`], which sees every construct.
-#[implements("FR-143-AC-16")]
+#[implements("FR-143-AC-16", "FR-143-AC-17")]
 pub(crate) fn shape(
     object: &str,
     extraction: &SemanticExtraction,
@@ -297,6 +298,7 @@ pub(crate) fn shape(
     definition: &mut TypeDefinition,
     resolutions: &[Resolved],
     ctx: &ArtifactContext<'_>,
+    projections: &[ProjectedRelationship],
 ) -> Result<(), LowerError> {
     let declaration = ctx.construct.map(|construct| &construct.declaration);
     if let Some(rule) = unlowered_declaration(declaration, extraction) {
@@ -413,19 +415,38 @@ pub(crate) fn shape(
             members.occurrence_field = Some(field.clone());
         }
     }
+    let located = extraction.format_version == SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION;
+    let projected_targets = |destination| {
+        distinct_targets(
+            projections
+                .iter()
+                .filter_map(|row| (row.destination == destination).then_some(&row.target)),
+        )
+    };
     if !forbids(declaration, Member::Members) {
         let edges = relationships(definition).iter();
         members.members = Some(if declaration.shape == Shape::Namespace {
-            targets(edges.filter(|r| r.source_end.role.as_deref() == Some(NAMESPACE_MEMBERSHIP)))
+            if located {
+                projected_targets(Projection::Members)
+            } else {
+                targets(
+                    edges.filter(|r| r.source_end.role.as_deref() == Some(NAMESPACE_MEMBERSHIP)),
+                )
+            }
         } else {
             targets(edges.filter(|r| r.composite))
         });
     }
     if !forbids(declaration, Member::Persists) {
-        members.persists =
-            Some(targets(relationships(definition).iter().filter(|r| {
-                r.source_end.role.as_deref() == Some(PERSISTENCE)
-            })));
+        members.persists = Some(if located {
+            projected_targets(Projection::Persists)
+        } else {
+            targets(
+                relationships(definition)
+                    .iter()
+                    .filter(|r| r.source_end.role.as_deref() == Some(PERSISTENCE)),
+            )
+        });
     }
     let lifted = |member: Member, authored: bool| {
         !forbids(declaration, member)
@@ -1327,6 +1348,8 @@ pub(crate) struct Pending {
     pub lowering: Lowering,
     /// The construct the artifact's object type declares, if any.
     pub construct: Option<Construct>,
+    /// Located dependencies whose rows contribute no navigation or owner.
+    pub projections: Vec<ProjectedRelationship>,
     /// Whether [`shape`] already set `construct.owner` directly from the
     /// engine's model (a systems `part` or `port` row), before this pass
     /// ever runs. Captured once, at construction, so a later round's
@@ -1429,7 +1452,7 @@ fn composite_owners(pending: &[Pending]) -> BTreeMap<String, Vec<Owner>> {
 }
 
 /// The rule `item` breaks this round, or `None` after assigning its owner.
-#[implements("FR-094-AC-19")]
+#[implements("FR-094-AC-19", "FR-143-AC-17")]
 fn refusal_rule(
     item: &mut Pending,
     owners: &BTreeMap<String, Vec<Owner>>,
@@ -1448,6 +1471,18 @@ fn refusal_rule(
             "its `{}` relationship targets {}, which lowers to nothing",
             edge.source_end.role.as_deref().unwrap_or(""),
             edge.target_end.type_ref
+        ));
+    }
+    if let Some(row) = item
+        .projections
+        .iter()
+        .find(|row| !lowered.contains(&row.target))
+    {
+        item.head = row.locus.clone();
+        return Some(format!(
+            "its `{}` relationship targets {}, which lowers to nothing",
+            row.destination.verb(),
+            row.target
         ));
     }
     let construct = &definition.construct;
