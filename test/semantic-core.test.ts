@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
@@ -7,10 +7,13 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import type { Program } from "@typespec/compiler";
 import { compile, NodeHost, navigateProgram } from "@typespec/compiler";
 import Ajv2020 from "ajv/dist/2020.js";
@@ -549,38 +552,48 @@ describe("FR-033 JSON Schema projection and fixtures (Task-043)", () => {
 	});
 
 	/** Traces: TC-264; FR-033-AC-4, FR-033-CON-1. */
-	it("regenerates byte-identically and fails the check on a mutated byte", () => {
-		const first = execFileSync(
-			"node",
-			["packages/semantic-core/scripts/generate.mjs", "--check"],
-			{ cwd: root, encoding: "utf8" },
-		);
-		expect(first).toContain("up to date");
-		const target = resolve(schemaDir, "EnumValue.json");
-		const original = readFileSync(target, "utf8");
+	it("regenerates byte-identically while a parallel check detects a changed scratch byte", async () => {
+		const scratch = mkdtempSync(resolve(tmpdir(), "semantic-core-check-"));
 		try {
-			writeFileSync(
-				target,
-				original.replace('"type": "object"', '"type": "object" '),
+			// The generator resolves its output relative to its own script.
+			const copy = resolve(scratch, "packages/semantic-core");
+			cpSync(packageRoot, copy, { recursive: true });
+			for (const name of ["package.json", "biome.json", ".gitignore"])
+				cpSync(resolve(root, name), resolve(scratch, name));
+			symlinkSync(
+				resolve(root, "node_modules"),
+				resolve(scratch, "node_modules"),
+				"junction",
 			);
-			let failed = false;
-			let message = "";
-			try {
-				execFileSync(
-					"node",
-					["packages/semantic-core/scripts/generate.mjs", "--check"],
-					{ cwd: root, encoding: "utf8", stdio: "pipe" },
-				);
-			} catch (error) {
-				failed = true;
-				message = String((error as { stderr?: string }).stderr ?? "");
-			}
-			expect(failed).toBe(true);
-			expect(message).toContain("EnumValue.json");
+
+			const source = resolve(schemaDir, "EnumValue.json");
+			const original = readFileSync(source, "utf8");
+			writeFileSync(
+				resolve(copy, "generated/json-schema/EnumValue.json"),
+				`${original} `,
+			);
+			const check = promisify(execFile);
+			const args = ["packages/semantic-core/scripts/generate.mjs", "--check"];
+			const [clean, changed] = await Promise.allSettled([
+				check(process.execPath, args, { cwd: root }),
+				check(process.execPath, args, { cwd: scratch }),
+			]);
+			expect(clean).toMatchObject({
+				status: "fulfilled",
+				value: { stdout: expect.stringContaining("up to date") },
+			});
+			expect(changed).toMatchObject({
+				status: "rejected",
+				reason: {
+					code: 1,
+					stderr: `semantic-core projection differs from the committed output:\n  ${relative(root, source)}\n`,
+				},
+			});
+			expect(readFileSync(source, "utf8")).toBe(original);
 		} finally {
-			writeFileSync(target, original);
+			rmSync(scratch, { recursive: true, force: true });
 		}
-	});
+	}, 30_000);
 
 	/** Traces: TC-266; FR-033-CON-2. */
 	it("isolates the #31 normalization to one function and one call", () => {
