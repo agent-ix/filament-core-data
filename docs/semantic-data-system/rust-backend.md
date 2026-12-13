@@ -196,9 +196,9 @@ because the published pattern still uses lookaheads.
 Python readers using the published JSON Schema inherit the tightened rule.
 The nine checked-in benchmark artifacts in
 `python_backend/generated/{msgspec_struct,pydantic_v2_basemodel,pydantic_v2_dataclass}/`
-still carry the earlier pattern in `common_schema.py`,
-`compiler_request_schema.py`, and `output_manifest_schema.py`. Their alignment
-is tracked in PLAT-2177 ([#381](https://github.com/agent-ix/filament-core-data/issues/381)).
+have carried the published pattern in `common_schema.py`,
+`compiler_request_schema.py`, and `output_manifest_schema.py` since
+[#410](https://github.com/agent-ix/filament-core-data/pull/410).
 TC-869 covers preservation and compilation of the published pattern by
 the Python schema preparation pass.
 

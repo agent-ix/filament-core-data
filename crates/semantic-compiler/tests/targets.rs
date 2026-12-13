@@ -657,3 +657,63 @@ fn native_rust_cli_writes_manifest_and_preserves_output_on_backend_refusal() {
     contents(&output, &output, &mut unchanged);
     assert_eq!(emitted, unchanged);
 }
+
+#[test]
+fn python_benchmarks_preserve_single_line_path_patterns() {
+    use agent_ix_semantic_schema::COMPILER_REQUEST;
+    let generated =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../python_backend/generated");
+    for (schema, pointer, module, field) in [
+        (
+            COMMON,
+            "/$defs/sourceLocus/properties/path",
+            "common",
+            "path",
+        ),
+        (
+            COMPILER_REQUEST,
+            "/properties/outputRoot",
+            "compiler_request",
+            "outputRoot",
+        ),
+        (
+            OUTPUT_MANIFEST,
+            "/properties/files/items/properties/path",
+            "output_manifest",
+            "path",
+        ),
+    ] {
+        let document: serde_json::Value = serde_json::from_str(schema).unwrap();
+        let property = document.pointer(pointer).expect("published path property");
+        let pattern = property["pattern"].as_str().expect("published pattern");
+        let literal = format!("pattern='{}'", pattern.replace('\\', "\\\\"));
+        for profile in [
+            "msgspec_struct",
+            "pydantic_v2_basemodel",
+            "pydantic_v2_dataclass",
+        ] {
+            let file = generated.join(profile).join(format!("{module}_schema.py"));
+            let source = std::fs::read_to_string(&file).unwrap();
+            let annotation = source
+                .split_once(&format!("    {field}: Annotated["))
+                .and_then(|(_, tail)| tail.split_once("\n    ]"))
+                .unwrap_or_else(|| panic!("missing {field} in {}", file.display()))
+                .0;
+            assert!(annotation.contains(&literal), "{} {field}", file.display());
+        }
+        let validator = jsonschema::draft202012::options().build(property).unwrap();
+        for separator in ['\n', '\r', '\u{2028}', '\u{2029}'] {
+            let path = format!("dir{separator}/file");
+            assert!(
+                !validator.is_valid(&serde_json::json!(path)),
+                "{module}: {path:?}"
+            );
+        }
+        for path in ["東京/café", "dir\t/file"] {
+            assert!(
+                validator.is_valid(&serde_json::json!(path)),
+                "{module}: {path:?}"
+            );
+        }
+    }
+}
