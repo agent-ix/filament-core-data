@@ -84,38 +84,27 @@ pub(super) fn diff(
         "population",
         |_| Disposition::Additive,
         recorder,
-        breaking_if("populations", |old, new| {
-            changed_members(
+        |identity, old, new, recorder| {
+            record_members(
+                identity,
+                "populations",
+                "population",
                 old,
                 new,
-                &["kind", "members", "extent"],
-                |member| match member {
-                    "members" => Value::Array(Vec::new()),
-                    _ => Value::Null,
-                },
-            )
-            .map(|changed| format!("a population's {changed} changed"))
-        }),
+                &POPULATION,
+                recorder,
+            );
+        },
     );
     constructs(before, after, recorder);
-    for (collection, family, noun, members) in [
-        (
-            "dimensions",
-            "dimension",
-            "dimension",
-            &["base", "terms"][..],
-        ),
-        (
-            "units",
-            "unit-definition",
-            "unit definition",
-            &["dimension", "target", "scale", "offset"][..],
-        ),
+    for (collection, family, noun, rule) in [
+        ("dimensions", "dimension", "dimension", &DIMENSION),
+        ("units", "unit-definition", "unit definition", &UNIT),
         (
             "dimensionEquivalences",
             "dimension-equivalence",
             "dimension equivalence",
-            &["dimensions", "rootScale"][..],
+            &DIMENSION_EQUIVALENCE,
         ),
     ] {
         keyed_nodes(
@@ -125,10 +114,9 @@ pub(super) fn diff(
             noun,
             |_| Disposition::Additive,
             recorder,
-            breaking_if(family, |old, new| {
-                changed_members(old, new, members, |_| Value::Null)
-                    .map(|changed| format!("a {noun}'s {changed} changed"))
-            }),
+            |identity, old, new, recorder| {
+                record_members(identity, family, noun, old, new, rule, recorder);
+            },
         );
     }
     document_members(before, after, recorder);
@@ -835,18 +823,6 @@ fn constraints(
     }
 }
 
-/// Wraps a check that names the changed members of a node as a breaking change.
-fn breaking_if(
-    family: &'static str,
-    changed: impl Fn(&Value, &Value) -> Option<String>,
-) -> impl FnMut(&str, &Value, &Value, &mut Recorder) {
-    move |identity, old, new, recorder| {
-        if let Some(rationale) = changed(old, new) {
-            recorder.record(identity, family, Disposition::Breaking, rationale);
-        }
-    }
-}
-
 fn keyed_nodes(
     before: &Value,
     after: &Value,
@@ -1074,6 +1050,26 @@ const TYPE: Rule = Rule {
     ],
     non_semantic: &["origin", "displayName"],
 };
+const POPULATION: Rule = Rule {
+    breaking: &["kind", "members", "extent", "symmetric"],
+    handled: &[],
+    non_semantic: &["origin", "displayName"],
+};
+const DIMENSION: Rule = Rule {
+    breaking: &["name", "base", "terms"],
+    handled: &[],
+    non_semantic: &["origin"],
+};
+const UNIT: Rule = Rule {
+    breaking: &["name", "dimension", "target", "scale", "offset"],
+    handled: &[],
+    non_semantic: &["origin"],
+};
+const DIMENSION_EQUIVALENCE: Rule = Rule {
+    breaking: &["dimensions", "rootScale"],
+    handled: &[],
+    non_semantic: &["origin"],
+};
 const PACKAGE: Rule = Rule {
     breaking: &[],
     handled: &[],
@@ -1117,6 +1113,7 @@ fn member_view(node: &Value, key: &str) -> Option<Value> {
                 .collect();
             (!kept.is_empty()).then_some(Value::Array(kept))
         }
+        ("symmetric", _) if value == &Value::Bool(false) => None,
         _ => Some(without_positions(value)),
     }
 }

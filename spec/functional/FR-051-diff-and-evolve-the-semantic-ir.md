@@ -87,7 +87,7 @@ artefacts rather than asserted in a pull-request description.
 | A field, element, tuple position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type; constraints only dropped; otherwise | `type` | `semantic` | `additive`; `conditional` |
 | A constraint outside the numeric rows above added; its operands changed; removed | `constraint` | `semantic` | `conditional`; `conditional`; `additive` |
 | A constraint's `keyword` changed | `constraint` | `semantic` | `breaking` |
-| A package's `version`, `mappingVersions` or `profileVersions`; a document's `source`, `canonicalization` or `occurrences`; a constraint's `diagnosticCode`; `origin`, `sourceSpan` or a documentation extension at any depth; a type's or field's `displayName` | `documentation` | `semantic` | `patch` |
+| A package's `version`, `mappingVersions` or `profileVersions`; a document's `source`, `canonicalization` or `occurrences`; a constraint's `diagnosticCode`; `origin`, `sourceSpan` or a documentation extension at any depth; a type's, field's or population's `displayName` | `documentation` | `semantic` | `patch` |
 | A member that no row above reads and that is not named by the positions and release metadata row | `type` | `semantic` | `unknown` |
 | Constraint keyword added to the vocabulary; removed; operands retyped | `constraint` | `semantic` | `additive`; `breaking`; `breaking` |
 | Kernel scalar member added; removed; re-represented | `type` | `semantic` | `additive`; `breaking`; `breaking` |
@@ -96,7 +96,7 @@ artefacts rather than asserted in a pull-request description.
 | A field's `subsets` changed | `field` | `semantic` | `breaking` |
 | A field's `redefines` target changed | `field` | `semantic` | `breaking` |
 | An operation's `frame` changed | `type` | `semantic` | `breaking` (classified with the owning operation; FR-013/FR-051 leave the frame's own body encoding and grant-range semantics to FSpec #101/#106) |
-| A population added; removed; its `kind`, `members` or `extent` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
+| A population added; removed; its `kind`, `members`, `extent` or `symmetric` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | A construct table entry added; removed; its `identity`, `shape`, `members`, `rules`, `references`, `immutable` or `meaning` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Generated name changed with no semantic identity change | `generated-api` | `target` | `patch` |
 | Profile `allowedOmissions` gained an identity | `profile` | `profile` | `breaking` |
@@ -143,8 +143,8 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-21 | Where every supplied policy's `unknownExtensions` is `preserve` or `surface` and evidence is current, an added optional field, enum member or union variant is classified `additive`. | Test |
 | FR-051-AC-22 | Where a supplied policy's `unknownExtensions` is `reject`, an added optional field, enum member or union variant is classified `breaking`. | Test |
 | FR-051-AC-23 | A policy whose `unknownModules` is `reject` and whose `unknownExtensions` is `surface` does not make an added optional field, enum member or union variant `breaking`. | Test |
-| FR-051-AC-24 | If two documents' normalized bytes differ in a member that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
-| FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items` or a map's `values` is classified `breaking`, except where a numeric alias row applies or the move is alias-equivalent. | Test |
+| FR-051-AC-24 | If two documents' normalized bytes differ in a member of a population, dimension, unit, dimension equivalence, type, field or any other node that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
+| FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items` or a map's `values` is classified `breaking`, except where a numeric alias row applies, the move is alias-equivalent, or it is a move to a constrained alias of the same type that FR-051-AC-40 classifies. | Test |
 | FR-051-AC-26 | A document extension added with `required` true, removed, or made required is classified `breaking`; one added with `required` false is classified `additive`. | Test |
 | FR-051-AC-27 | A field, element, tuple-position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit is classified `patch`. | Test |
 | FR-051-AC-28 | A type reference moved through a `reference`-kind definition is not classified `patch`. | Test |
@@ -154,7 +154,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-32 | A constraint whose `keyword` changed is classified `breaking`. | Test |
 | FR-051-AC-33 | An added relationship is classified `conditional`. | Test |
 | FR-051-AC-34 | A difference confined to `origin`, `sourceSpan` or a documentation extension, at any depth of a member, is classified `patch`. | Test |
-| FR-051-AC-35 | A difference confined to a package's `version`, `mappingVersions` or `profileVersions` is classified `patch`. | Test |
+| FR-051-AC-35 | A difference confined to a package's `version`, `mappingVersions` or `profileVersions`, or to a document's `occurrences`, is classified `patch`. | Test |
 | FR-051-AC-36 | A change to a document's `package.identity` is classified `breaking`. | Test |
 | FR-051-AC-37 | A change to an operation's `name`, `params`, `returns`, `fails`, `pre`, `post`, `frame` or `redefines` is classified `breaking`, as one change of the operation. | Test |
 | FR-051-AC-38 | A change to a relationship's `category`, `composite`, `direction`, `sourceEnd` or `targetEnd` is classified `breaking`. | Test |

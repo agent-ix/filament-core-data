@@ -131,6 +131,7 @@ pub(super) fn classify(
             "types",
             "source",
             "package",
+            "occurrences",
         ],
     ) {
         rank = rank.max(Classification::Unknown);
@@ -537,5 +538,26 @@ mod tests {
         }
         assert!(compared >= 24, "{compared} compatibility pairs");
         assert!(differences.is_empty(), "{}", differences.join("\n"));
+    }
+
+    #[test]
+    #[trace("FR-069-AC-28")]
+    fn occurrences_are_authored_data_and_do_not_change_the_classification() {
+        let document = |occurrences: &str| {
+            parse(&format!(
+                r#"{{"contractVersion":"1.0.0","types":[],"occurrences":{occurrences}}}"#
+            ))
+            .expect("document")
+        };
+        assert_eq!(
+            classify(
+                &document("[]"),
+                &document(r#"[{"identity":"a"}]"#),
+                None,
+                false,
+                VariantPolicy::Corpus
+            ),
+            Classification::Patch
+        );
     }
 }

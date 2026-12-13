@@ -457,6 +457,10 @@ fn hosted(kind: &str, member: &str, value: &Value) -> Value {
         "operation" => document["types"] = json!([host(json!({"operations": [node]}))]),
         "clause" => document["types"] = json!([host(json!({"clauses": [node]}))]),
         "constraint" => document["types"] = json!([host(json!({"constraints": [node]}))]),
+        "population" => document["populations"] = json!([node]),
+        "dimension" => document["dimensions"] = json!([node]),
+        "unit" => document["units"] = json!([node]),
+        "dimensionEquivalence" => document["dimensionEquivalences"] = json!([node]),
         other => panic!("unknown node kind {other}"),
     }
     if kind == "package" {
@@ -596,6 +600,33 @@ fn expected_for(kind: &str, member: &str) -> Option<Expect> {
             ("operands", Elsewhere),
             ("appliesTo", Unknown),
         ],
+        "population" => &[
+            ("origin", Patch),
+            ("displayName", Patch),
+            ("kind", Breaking),
+            ("members", Breaking),
+            ("extent", Breaking),
+            ("symmetric", Breaking),
+        ],
+        "dimension" => &[
+            ("origin", Patch),
+            ("name", Breaking),
+            ("base", Breaking),
+            ("terms", Breaking),
+        ],
+        "unit" => &[
+            ("origin", Patch),
+            ("name", Breaking),
+            ("dimension", Breaking),
+            ("target", Breaking),
+            ("scale", Breaking),
+            ("offset", Breaking),
+        ],
+        "dimensionEquivalence" => &[
+            ("origin", Patch),
+            ("dimensions", Breaking),
+            ("rootScale", Breaking),
+        ],
         other => panic!("unknown node kind {other}"),
     };
     table
@@ -629,6 +660,13 @@ fn every_schema_member_is_classified_or_declared_non_semantic() {
         ("operation", defs["operation"].clone()),
         ("clause", defs["clause"].clone()),
         ("constraint", defs["constraint"].clone()),
+        ("population", defs["population"].clone()),
+        ("dimension", defs["dimension"].clone()),
+        ("unit", defs["unit"].clone()),
+        (
+            "dimensionEquivalence",
+            json!({"properties": {"dimensions": {}, "rootScale": {}, "origin": {}}}),
+        ),
     ];
     let mut checked = 0;
     for (kind, definition) in nodes {
@@ -664,8 +702,46 @@ fn every_schema_member_is_classified_or_declared_non_semantic() {
         }
     }
     assert!(
-        checked > 40,
+        checked > 55,
         "the schema walk reached only {checked} members"
+    );
+}
+
+#[trace("FR-051-AC-24")]
+#[test]
+fn population_symmetry_is_a_semantic_member() {
+    let population = |extra: Value| {
+        let mut node = json!({
+            "identity": NODE,
+            "displayName": "Pop",
+            "kind": {"module": "agent-ix/foundation", "name": "thing"},
+            "members": [],
+            "extent": "closed"
+        });
+        for (key, member) in extra.as_object().expect("extra members") {
+            node[key] = member.clone();
+        }
+        let mut document = pair_document();
+        document["populations"] = json!([node]);
+        document
+    };
+    let absent = population(json!({}));
+    let off = population(json!({"symmetric": false}));
+    let on = population(json!({"symmetric": true}));
+    assert_eq!(
+        aggregate(&absent, &off, &Value::Null),
+        Disposition::Patch,
+        "absent and false are the same"
+    );
+    assert_eq!(aggregate(&off, &on, &Value::Null), Disposition::Breaking);
+    assert_eq!(aggregate(&on, &absent, &Value::Null), Disposition::Breaking);
+    assert_eq!(
+        aggregate(
+            &absent,
+            &population(json!({"displayName": "Renamed"})),
+            &Value::Null
+        ),
+        Disposition::Patch
     );
 }
 
