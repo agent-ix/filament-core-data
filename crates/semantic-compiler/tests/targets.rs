@@ -121,6 +121,25 @@ fn bounded_rational_preserves_reader_parity_before_target_refusal() {
 
 #[trace("TC-1935", "FR-142-AC-19")]
 #[test]
+fn bounded_rational_reserves_bound_semantics_for_filament() {
+    let mut ir: serde_json::Value = serde_json::from_str(RATIONAL).unwrap();
+    ir["types"][0]["constraints"][0]["operands"] = "deferred".into();
+    ir["types"][0]["constraints"][0]["appliesTo"] = "ix://acme/numeric/Other".into();
+    assert_eq!(admission(&ir)["resultState"], "success");
+    ir["types"][0]["constraints"][1]["identity"] =
+        ir["types"][0]["constraints"][0]["identity"].clone();
+    let answer = admission(&ir);
+    assert_eq!(answer["resultState"], "invalid");
+    assert_eq!(
+        answer["diagnostics"][0]["code"],
+        "agent-ix.semantic-ir.DUPLICATE_IDENTITY"
+    );
+    ir["types"][0]["constraints"] = serde_json::json!([]);
+    assert_eq!(admission(&ir)["resultState"], "success");
+}
+
+#[trace("TC-1935", "FR-142-AC-19")]
+#[test]
 fn bounded_rational_keeps_unrelated_types_invalid() {
     let mut request = request();
     request["ir"] = serde_json::from_str(RATIONAL).unwrap();
@@ -128,10 +147,17 @@ fn bounded_rational_keeps_unrelated_types_invalid() {
         .as_object_mut()
         .unwrap()
         .remove("unit");
-    request["ir"]["types"][0]["scalar"] = "integer".into();
-    let answer = admission(&request["ir"]);
+    let mut unrelated = request.clone();
+    unrelated["ir"]["types"][0]["kind"] = "scalar".into();
+    unrelated["ir"]["types"][0]["scalar"] = "integer".into();
+    unrelated["ir"]["constructs"] = serde_json::json!([]);
+    let bounds = unrelated["ir"]["types"][0]["constraints"].take();
+    unrelated["ir"]["types"][0]["constraints"] = serde_json::json!([]);
+    assert_eq!(admission(&unrelated["ir"])["resultState"], "success");
+    unrelated["ir"]["types"][0]["constraints"] = bounds;
+    let answer = admission(&unrelated["ir"]);
     assert_eq!(answer["resultState"], "invalid", "{answer}");
-    let parsed = parse_request(&request);
+    let parsed = parse_request(&unrelated);
     for target in Target::ALL {
         let result = generate_target(target, &parsed, |_, _| panic!("unexpected output")).unwrap();
         assert_eq!(
@@ -142,7 +168,6 @@ fn bounded_rational_keeps_unrelated_types_invalid() {
         );
         assert!(result.files.is_empty());
     }
-    request["ir"]["types"][0]["scalar"] = "rational".into();
     request["ir"]["constructs"][0]["construct"]["meaning"] =
         "filament.meaning.model.record-value-type/v1".into();
     assert_eq!(admission(&request["ir"])["resultState"], "invalid");

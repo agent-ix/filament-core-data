@@ -602,6 +602,10 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
 
 #[implements("FR-148-AC-8")]
 fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
+    enum Feature {
+        Shape(&'static str),
+        RationalBounds,
+    }
     let tuple_kinds: HashSet<_> = array(ir, "constructs")
         .iter()
         .filter(|node| {
@@ -617,15 +621,10 @@ fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
         .enumerate()
         .find_map(|(at, definition)| {
             let kind = definition.get("kind")?;
-            let pointer = index("/types", at);
-            let identity = definition
-                .get("identity")
-                .and_then(Json::as_str)
-                .unwrap_or("undefined");
             let shape = if kind.as_str() == Some("option") {
-                "option"
+                Feature::Shape("option")
             } else if kind_key(kind).is_some_and(|key| tuple_kinds.contains(&key)) {
-                "tuple"
+                Feature::Shape("tuple")
             } else if definition.get("scalar").and_then(Json::as_str) == Some("rational")
                 && array(definition, "constraints").iter().any(|constraint| {
                     matches!(
@@ -634,23 +633,25 @@ fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
                     )
                 })
             {
-                let message = format!(
-                    "backend {} ({}) cannot preserve the Rational bounds of {identity} at {pointer}",
-                    target.backend(),
-                    target.registration().0
-                );
-                return Some(diagnostic(
-                    pointer,
-                    "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
-                    message,
-                ));
+                Feature::RationalBounds
             } else {
                 return None;
             };
             let backend = target.backend();
-            let message = format!(
-                "backend {backend} renders no {shape} construct; {identity} at {pointer} is one"
-            );
+            let pointer = index("/types", at);
+            let identity = definition
+                .get("identity")
+                .and_then(Json::as_str)
+                .unwrap_or("undefined");
+            let message = match shape {
+                Feature::Shape(shape) => format!(
+                    "backend {backend} renders no {shape} construct; {identity} at {pointer} is one"
+                ),
+                Feature::RationalBounds => format!(
+                    "backend {backend} ({}) cannot preserve the Rational bounds of {identity} at {pointer}",
+                    target.registration().0
+                ),
+            };
             Some(diagnostic(
                 pointer,
                 "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
