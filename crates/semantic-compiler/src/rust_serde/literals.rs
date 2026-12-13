@@ -240,3 +240,229 @@ pub(super) fn rust_string(text: &str) -> String {
     output.push('"');
     output
 }
+
+/// The width past which rustfmt puts each call of a method chain on its own
+/// line.
+const CHAIN_WIDTH: usize = 60;
+
+/// The width past which rustfmt puts each argument of a call on its own line.
+const CALL_WIDTH: usize = 60;
+
+/// The lines of an `if` header over `test` as rustfmt lays them out when the
+/// statement starts `column` columns in. Each line begins with `indent`, which
+/// is where the caller's text is written. A condition that spans lines puts
+/// the opening brace on a line of its own, unless the condition is a single
+/// call or macro, whose closing bracket carries it.
+pub(super) fn if_header(indent: &str, column: usize, test: &str) -> Vec<String> {
+    let laid = lay(test, column, column + 3, 2, false);
+    let mut lines: Vec<String> = laid
+        .iter()
+        .enumerate()
+        .map(|(at, line)| {
+            if at == 0 {
+                format!("{indent}if {line}")
+            } else {
+                format!("{indent}{}", &line[column..])
+            }
+        })
+        .collect();
+    let compound = split_top_level(test, " || ").len() > 1 || split_operator(test).is_some();
+    if laid.len() == 1 {
+        lines[0].push_str(" {");
+    } else if compound {
+        lines.push(format!("{indent}{{"));
+    } else if let Some(last) = lines.last_mut() {
+        last.push_str(" {");
+    }
+    lines
+}
+
+fn spaces(count: usize) -> String {
+    " ".repeat(count)
+}
+
+/// A call or macro invocation cut into its name and arguments.
+fn split_call(expression: &str) -> Option<(&str, Vec<&str>)> {
+    let open = expression.find('(')?;
+    let name = &expression[..open];
+    if name.contains(['.', ' ', '(', '[']) || !expression.ends_with(')') {
+        return None;
+    }
+    let mut depth = 0usize;
+    for (at, character) in expression.char_indices().skip(open) {
+        match character {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => {
+                depth -= 1;
+                if depth == 0 && at + 1 != expression.len() {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+    }
+    let inner = &expression[open + 1..expression.len() - 1];
+    Some((
+        name,
+        split_top_level(inner, ",")
+            .into_iter()
+            .map(str::trim)
+            .collect(),
+    ))
+}
+
+/// Whether rustfmt breaks `expression` for a chain or an argument list that
+/// is too wide, wherever the line that holds it ends.
+fn too_wide(expression: &str) -> bool {
+    let operands = split_top_level(expression, " || ");
+    if operands.len() > 1 {
+        return operands.iter().any(|operand| too_wide(operand));
+    }
+    if let Some((left, _, right)) = split_operator(expression) {
+        return too_wide(left) || too_wide(right);
+    }
+    let bare = expression.strip_prefix('!').unwrap_or(expression);
+    if let Some((_, arguments)) = split_call(bare) {
+        return width(&arguments.join(", ")) > CALL_WIDTH
+            || arguments.iter().any(|argument| too_wide(argument));
+    }
+    split_chain(expression).len() > 2 && width(expression) > CHAIN_WIDTH
+}
+
+/// `expression` laid out where its first line starts at column `first` and
+/// its continuation lines are indented from `column`, leaving `reserve`
+/// columns after the last line for what follows it. The first line carries no
+/// indentation; the others carry their own.
+fn lay(
+    expression: &str,
+    column: usize,
+    first: usize,
+    reserve: usize,
+    in_macro: bool,
+) -> Vec<String> {
+    if first + width(expression) + reserve <= MAX_WIDTH && !too_wide(expression) {
+        return vec![expression.to_owned()];
+    }
+    let deeper = column + INDENT.len();
+    let operands = split_top_level(expression, " || ");
+    if operands.len() > 1 {
+        let mut lines = lay(operands[0], column, first, 0, in_macro);
+        for (at, operand) in operands.iter().enumerate().skip(1) {
+            let after = if at + 1 == operands.len() { reserve } else { 0 };
+            let inner = lay(operand, deeper, deeper + 3, after, in_macro);
+            lines.push(format!("{}|| {}", spaces(deeper), inner[0]));
+            lines.extend(inner.into_iter().skip(1));
+        }
+        return lines;
+    }
+    if let Some((left, operator, right)) = split_operator(expression) {
+        let mut lines = lay(left, column, first, 0, in_macro);
+        let inner = lay(
+            right,
+            deeper,
+            deeper + width(operator) + 1,
+            reserve,
+            in_macro,
+        );
+        lines.push(format!("{}{operator} {}", spaces(deeper), inner[0]));
+        lines.extend(inner.into_iter().skip(1));
+        return lines;
+    }
+    let (negation, bare) = expression
+        .strip_prefix('!')
+        .map_or(("", expression), |rest| ("!", rest));
+    if let Some((name, arguments)) = split_call(bare) {
+        let macro_call = name.ends_with('!');
+        let mut lines = vec![format!("{negation}{name}(")];
+        for (at, argument) in arguments.iter().enumerate() {
+            let last = at + 1 == arguments.len();
+            let comma = if last && (macro_call || in_macro) {
+                ""
+            } else {
+                ","
+            };
+            let inner = lay(
+                argument,
+                deeper,
+                deeper,
+                comma.len(),
+                macro_call || in_macro,
+            );
+            let count = inner.len();
+            for (index, line) in inner.into_iter().enumerate() {
+                let line = if index == 0 {
+                    format!("{}{line}", spaces(deeper))
+                } else {
+                    line
+                };
+                let end = if index + 1 == count { comma } else { "" };
+                lines.push(format!("{line}{end}"));
+            }
+        }
+        lines.push(format!("{})", spaces(column)));
+        return lines;
+    }
+    let links = split_chain(expression);
+    if links.len() > 1 {
+        let mut links = links.into_iter();
+        let mut root = links.next().unwrap_or_default();
+        if width(&root) <= INDENT.len() {
+            root.push_str(&links.next().unwrap_or_default());
+        }
+        let mut lines = vec![root];
+        lines.extend(links.map(|link| format!("{}{link}", spaces(deeper))));
+        return lines;
+    }
+    vec![expression.to_owned()]
+}
+
+/// `text` cut at each `separator` outside every bracket.
+fn split_top_level<'a>(text: &'a str, separator: &str) -> Vec<&'a str> {
+    let mut parts = Vec::new();
+    let mut depth = 0usize;
+    let mut start = 0;
+    for (at, character) in text.char_indices() {
+        match character {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 && text[at..].starts_with(separator) {
+            parts.push(&text[start..at]);
+            start = at + separator.len();
+        }
+    }
+    parts.push(&text[start..]);
+    parts
+}
+
+/// A comparison cut at its first operator outside every bracket.
+fn split_operator(test: &str) -> Option<(&str, &str, &str)> {
+    ["<=", ">=", "==", "!=", "<", ">"]
+        .iter()
+        .find_map(|operator| {
+            let pattern = format!(" {operator} ");
+            let parts = split_top_level(test, &pattern);
+            (parts.len() == 2).then(|| (parts[0], *operator, parts[1]))
+        })
+}
+
+/// A method chain cut into its root and one link per call.
+fn split_chain(expression: &str) -> Vec<String> {
+    let mut depth = 0usize;
+    let mut links = Vec::new();
+    let mut start = 0;
+    for (at, character) in expression.char_indices() {
+        match character {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            '.' if depth == 0 && at > 0 => {
+                links.push(expression[start..at].to_owned());
+                start = at;
+            }
+            _ => {}
+        }
+    }
+    links.push(expression[start..].to_owned());
+    links
+}

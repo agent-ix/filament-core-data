@@ -1268,11 +1268,15 @@ fn width_machines_document() -> Value {
 /// guarded transition, and the crate, which declares an abstract machine in
 /// the other document, compiles.
 #[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
+#[trace("TC-2073", "FR-060-AC-3")]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
     for (at, ir) in [
         width_machines_document(),
         nullable_collections_document(false),
+        decimal_grid_document(),
+        frame_state_document(),
+        frame_shapes_document(),
     ]
     .iter()
     .enumerate()
@@ -1483,6 +1487,79 @@ fn nullable_collections_document(decimals: bool) -> Value {
     ir
 }
 
+/// Records whose field names and decimal scalar names run through a grid of
+/// lengths, each holding a decimal, a unique and an optional collection of
+/// decimals, and a single and a collection of an alias with a length
+/// constraint, so a line the emitter wraps at one width is wrapped at another.
+fn decimal_grid_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let lengths = [1, 5, 9, 13, 17, 21, 25, 29];
+    for (scalar_index, scalar_length) in lengths.into_iter().enumerate() {
+        let name = format!("M{}", "m".repeat(scalar_length));
+        let mut money = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
+        money["identity"] = json!(format!("{prefix}{name}"));
+        money["displayName"] = json!(name);
+        money["scalar"] = json!("decimal");
+        money["decimal"] = json!({"precision": 10, "scale": 2});
+        money["extensions"] = json!([]);
+        ir["types"].as_array_mut().unwrap().push(money);
+        for (field_index, field_length) in lengths.into_iter().enumerate() {
+            let owner = format!(
+                "{prefix}Grid{}{}",
+                char::from(b'A' + scalar_index as u8),
+                char::from(b'A' + field_index as u8)
+            );
+            let stem = "f".repeat(field_length);
+            let field =
+                |suffix: &str, type_ref: &str, lower: i64, collection: bool, unique: bool| {
+                    let mut field =
+                        string_field(&owner, &format!("{stem}_{suffix}"), &origin, collection);
+                    field["typeRef"] = json!(type_ref);
+                    field["multiplicity"]["lower"] = json!(lower);
+                    field["multiplicity"]["unique"] = json!(unique);
+                    if lower > 0 {
+                        field["presence"] = json!("required");
+                    }
+                    field
+                };
+            let money = format!("{prefix}{name}");
+            let code = format!("{prefix}FR-001Note");
+            let mut record = template.clone();
+            let object = record.as_object_mut().unwrap();
+            object.insert("identity".into(), json!(owner));
+            object.insert(
+                "displayName".into(),
+                json!(format!(
+                    "Grid{}{}",
+                    char::from(b'A' + scalar_index as u8),
+                    char::from(b'A' + field_index as u8)
+                )),
+            );
+            object.insert(
+                "fields".into(),
+                json!([
+                    field("one", &money, 1, false, false),
+                    field("many", &money, 1, true, true),
+                    field("opt", &money, 0, true, false),
+                    field("code", &code, 1, false, false),
+                    field("codes", &code, 1, true, false),
+                ]),
+            );
+            for key in ["states", "transitions"] {
+                object.remove(key);
+            }
+            for key in ["clauses", "operations", "relationships"] {
+                object.insert(key.into(), json!([]));
+            }
+            ir["types"].as_array_mut().unwrap().push(record);
+        }
+    }
+    ir
+}
+
 const RUST_NULLABLE_COLLECTIONS: &str = r#"//! Reads a record whose collection fields are nullable.
 
 use agent_ix_orders::types::ledger::Ledger;
@@ -1659,6 +1736,37 @@ fn frame_state_document() -> Value {
             field["presence"] = json!("required");
         }
         fields.push(field);
+    }
+    ir
+}
+
+/// The frame document with decimal fields of every presence and nullability,
+/// single and collection, whose names run through a range of lengths, so the
+/// comparison the frame check emits wraps at several widths.
+fn frame_shapes_document() -> Value {
+    let mut ir = frame_state_document();
+    let owner = "ix://agent-ix/orders/SM-001";
+    let machine = node_mut(&mut ir, owner);
+    let origin = machine["origin"].clone();
+    let fields = machine["fields"].as_array_mut().unwrap();
+    for length in [1, 4, 8, 12, 16, 20, 24, 28, 32] {
+        let stem = "p".repeat(length);
+        for (suffix, collection, required, nullable) in [
+            ("many", true, true, false),
+            ("one", false, true, false),
+            ("maybe", false, false, true),
+            ("plain", false, false, false),
+            ("nullmany", true, false, true),
+            ("reqnull", true, true, true),
+        ] {
+            let mut field = string_field(owner, &format!("{stem}_{suffix}"), &origin, collection);
+            field["typeRef"] = json!("ix://agent-ix/orders/Money");
+            field["nullable"] = json!(nullable);
+            if required {
+                field["presence"] = json!("required");
+            }
+            fields.push(field);
+        }
     }
     ir
 }
