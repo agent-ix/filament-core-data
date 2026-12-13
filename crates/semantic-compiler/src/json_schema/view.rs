@@ -5,7 +5,7 @@ use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::{Declaration, Identity, Member, Presence, Shape};
 use ix_trace_rs::implements;
 
-use crate::enforcement::Generated;
+use crate::enforcement::{Generated, Subjects};
 
 use super::{
     compare_name, copy_nonempty, copy_present, get, keywords, list, loss, object, short_name,
@@ -16,7 +16,7 @@ pub(super) struct View<'a> {
     authored_types: &'a [Json],
     types: BTreeMap<&'a str, &'a Json>,
     declarations: BTreeMap<(&'a str, &'a str), Declaration>,
-    subjects: BTreeMap<&'a str, Vec<&'a Json>>,
+    subjects: Subjects<'a>,
 }
 
 impl<'a> View<'a> {
@@ -35,24 +35,16 @@ impl<'a> View<'a> {
             .iter()
             .map(|entry| (text(entry, "identity"), entry))
             .collect();
-        let mut subjects: BTreeMap<&str, Vec<&Json>> = BTreeMap::new();
-        for node in authored_types {
-            for entry in list(node, "constraints") {
-                let named = text(entry, "appliesTo");
-                let subject = if types.contains_key(named) {
-                    named
-                } else {
-                    text(node, "identity")
-                };
-                subjects.entry(subject).or_default().push(entry);
-            }
-        }
         Self {
             authored_types,
             types,
             declarations,
-            subjects,
+            subjects: Subjects::new(ir),
         }
+    }
+
+    pub(super) fn refused(&self) -> &[Located] {
+        self.subjects.refused()
     }
 
     fn declaration(&self, node: &'a Json) -> Option<&Declaration> {
@@ -132,11 +124,8 @@ impl<'a> View<'a> {
     /// The constraints whose subject is `node`: those of any type list whose
     /// `appliesTo` names it, and those of its own list that name no other type.
     #[implements("FR-100-AC-19")]
-    fn constraints_of(&self, node: &'a Json) -> Vec<&'a Json> {
-        self.subjects
-            .get(text(node, "identity"))
-            .cloned()
-            .unwrap_or_default()
+    pub(super) fn constraints_of(&self, node: &'a Json) -> Vec<&'a Json> {
+        self.subjects.of(text(node, "identity"))
     }
 
     fn integer_constraints(&self, identity: &str) -> Vec<&'a Json> {
@@ -172,15 +161,13 @@ impl<'a> View<'a> {
         let mut seen = BTreeSet::from([identity]);
         let mut ancestor = self.types.get(target).copied();
         while let Some(current) = ancestor.filter(|entry| seen.insert(text(entry, "identity"))) {
-            for entry in self.constraints_of(current) {
-                keywords::constraint(
-                    &mut schema,
-                    entry,
-                    text(current, "kind"),
-                    scalar,
-                    &Json::Null,
-                );
-            }
+            keywords::constrain(
+                &mut schema,
+                self.constraints_of(current),
+                text(current, "kind"),
+                scalar,
+                &Json::Null,
+            );
             ancestor = self
                 .is_alias(current)
                 .then(|| self.types.get(text(current, "target")).copied())
@@ -368,9 +355,13 @@ impl<'a> View<'a> {
 
         let scalar = self.scalar(identity, None);
         let policy = self.decimal_policy(identity);
-        for entry in self.constraints_of(node) {
-            keywords::constraint(&mut schema, entry, text(node, "kind"), scalar, policy);
-        }
+        keywords::constrain(
+            &mut schema,
+            self.constraints_of(node),
+            text(node, "kind"),
+            scalar,
+            policy,
+        );
         annotated(&mut schema, node);
         self.construct_annotations(&mut schema, node);
         let mut head = Object::new([("$schema", string(DRAFT)), ("$id", string(id))]);
@@ -424,7 +415,7 @@ impl<'a> View<'a> {
         schema.into_json()
     }
 
-    #[implements("FR-100-AC-18", "FR-100-AC-20")]
+    #[implements("FR-100-AC-18", "FR-100-AC-20", "FR-100-AC-21")]
     fn field(&self, field: &'a Json) -> Json {
         let reference = text(field, "typeRef");
         let mut schema = field
@@ -468,9 +459,7 @@ impl<'a> View<'a> {
                 .or_else(|| target.and_then(|target| get(target, "scalar").as_str()))
         };
         let kind = target.map_or("undefined", |node| text(node, "kind"));
-        for entry in own {
-            keywords::constraint(&mut schema, entry, kind, subject, policy);
-        }
+        keywords::constrain(&mut schema, own, kind, subject, policy);
         let integer_element = schema.get("type").and_then(Json::as_str) == Some("integer");
         if let Some(multiplicity) = field.get("multiplicity") {
             let upper = get(multiplicity, "upper").as_i64();
@@ -494,7 +483,10 @@ impl<'a> View<'a> {
                 Json::Array(vec![schema.into_json(), object([("type", string("null"))])]),
             )]);
         }
-        if text(field, "defaultKind") == "semantic" && field.has("defaultValue") {
+        if text(field, "defaultKind") == "semantic"
+            && field.has("defaultValue")
+            && self.fills_default(reference, own)
+        {
             let scale = (scalar == Some("decimal"))
                 .then(|| get(policy, "scale").as_i64())
                 .flatten()
@@ -502,19 +494,64 @@ impl<'a> View<'a> {
             let spelled = crate::enforcement::at_scale(get(field, "defaultValue"), scale);
             let default = &spelled;
             let wire = match default {
-                Json::Array(items) if integer_element => keywords::numeric_enum(items),
-                Json::Str(_) if integer_element => {
-                    keywords::numeric_enum(std::slice::from_ref(default))
-                        .as_array()
-                        .and_then(|items| items.first().cloned())
-                        .unwrap_or(Json::Null)
+                Json::Array(items) if integer_element => {
+                    Json::Array(items.iter().map(keywords::exact_integer).collect())
                 }
+                Json::Str(_) if integer_element => keywords::exact_integer(default),
                 other => other.clone(),
             };
             schema.set("default", wire);
         }
         annotated(&mut schema, field);
         schema.into_json()
+    }
+
+    /// Whether a Python model built from this schema reads a member's `default`
+    /// as the member's own type: a plain string, integer, decimal, boolean,
+    /// number or enumeration does, while a member whose schema carries a
+    /// `format` is read as a richer type than the text the default spells.
+    fn fills_default(&self, reference: &str, own: &[Json]) -> bool {
+        let format = |entries: &[&Json]| {
+            entries
+                .iter()
+                .any(|entry| text(entry, "keyword") == "format")
+        };
+        if format(&own.iter().collect::<Vec<_>>()) {
+            return false;
+        }
+        let mut seen = BTreeSet::new();
+        let mut current = reference;
+        while seen.insert(current) {
+            if let Some(name) = keywords::native(current) {
+                return matches!(
+                    name,
+                    "string" | "integer" | "decimal" | "boolean" | "float32" | "float64"
+                );
+            }
+            let Some(node) = self.types.get(current) else {
+                return false;
+            };
+            if format(&self.constraints_of(node)) {
+                return false;
+            }
+            match self.render_kind(node) {
+                "enum" => return true,
+                "alias" | "reference" => current = text(node, "target"),
+                _ => {
+                    return matches!(
+                        text(node, "scalar"),
+                        "string"
+                            | "integer"
+                            | "decimal"
+                            | "boolean"
+                            | "number"
+                            | "float32"
+                            | "float64"
+                    )
+                }
+            }
+        }
+        false
     }
 
     fn state_names(&self, node: &'a Json) -> Json {

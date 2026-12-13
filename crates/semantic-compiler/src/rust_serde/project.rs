@@ -506,7 +506,7 @@ fn with_loci(ir: &Json, mut diagnostics: Vec<Located>) -> Vec<Located> {
 #[implements("FR-054-AC-18", "FR-142-AC-7", "FR-055-AC-2", "FR-133-AC-4")]
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let types = Types::new(ir);
-    let mut diagnostics = Vec::new();
+    let mut diagnostics: Vec<_> = types.refused().to_vec();
     let omitted: BTreeSet<_> = allowed_omissions.iter().copied().collect();
     let mut entries = Vec::new();
     for (index, node) in list(ir, "types").iter().enumerate() {

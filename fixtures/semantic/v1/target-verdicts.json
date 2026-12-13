@@ -1336,8 +1336,169 @@
 							"ordered": false,
 							"unique": false
 						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Defaulted/whole",
+						"name": "whole",
+						"typeRef": "ix://filament/native/Decimal",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "semantic",
+						"defaultValue": "1",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/defaulted.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"decimal": {
+							"precision": 10,
+							"scale": 0
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Defaulted/nil",
+						"name": "nil",
+						"typeRef": "ix://filament/native/Decimal",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "semantic",
+						"defaultValue": "0",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/defaulted.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"decimal": {
+							"precision": 10,
+							"scale": 0
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Defaulted/minus",
+						"name": "minus",
+						"typeRef": "ix://filament/native/Decimal",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "semantic",
+						"defaultValue": "-3",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/defaulted.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"decimal": {
+							"precision": 10,
+							"scale": 0
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Defaulted/debt",
+						"name": "debt",
+						"typeRef": "ix://filament/native/Decimal",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "semantic",
+						"defaultValue": "-1.5",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/defaulted.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"decimal": {
+							"precision": 10,
+							"scale": 2
+						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Limit",
+				"displayName": "Limit",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/defaulted.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Limit/tagMax",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 5
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Tag",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/defaulted.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Limit/tagMin",
+						"keyword": "minLength",
+						"operands": {
+							"value": 2
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Tag",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/defaulted.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
 			}
 		],
 		"occurrences": [],
@@ -2629,6 +2790,57 @@
 			},
 			"canonicalSemanticValue": {
 				"label": "abcdefgh"
+			}
+		},
+		{
+			"id": "subject-two-lists-both-hold",
+			"type": "Labelled",
+			"value": {
+				"tag": "abcd"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "Two lists naming one type both constrain it, so a Tag over the first list maximum of three is refused though the second list allows five.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subject-two-lists-minimum",
+			"type": "Labelled",
+			"value": {
+				"tag": "a"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "A keyword only the second list sets still holds.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subject-two-lists-accepted",
+			"type": "Labelled",
+			"value": {
+				"tag": "ab"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "A Tag inside both lists is accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tag": "ab"
 			}
 		}
 	],

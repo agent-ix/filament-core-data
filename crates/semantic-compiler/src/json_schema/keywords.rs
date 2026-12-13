@@ -498,3 +498,78 @@ pub(super) fn octet_bounds(schema: &mut Object) {
     };
     schema.set("pattern", string(pattern));
 }
+
+/// An integer default as the JSON number it spells, written digit for digit
+/// so a value past the exact range of a binary64 is not rounded; anything that
+/// is not a whole-number spelling is returned as it is.
+pub(super) fn exact_integer(value: &Json) -> Json {
+    let spelled = match value {
+        Json::Str(text) | Json::Number(text) => text.parse::<i128>().ok(),
+        _ => None,
+    };
+    spelled.map_or_else(|| value.clone(), signed)
+}
+
+/// Applies every constraint of a subject, so that all of them hold.
+///
+/// Two entries that bound the same keyword are combined into the one bound
+/// that satisfies both: the larger of two lower bounds, the smaller of two
+/// upper bounds. [`repeated`] names the keywords that have no such bound.
+#[implements("FR-100-AC-23")]
+pub(super) fn constrain<'a>(
+    schema: &mut Object,
+    entries: impl IntoIterator<Item = &'a Json>,
+    kind: &str,
+    scalar: Option<&str>,
+    policy: &Json,
+) {
+    let mut set: Vec<String> = Vec::new();
+    for entry in entries {
+        let before = schema.0.clone();
+        constraint(schema, entry, kind, scalar, policy);
+        let changed: Vec<(String, Json)> = schema
+            .0
+            .iter()
+            .filter(|pair| !before.contains(pair))
+            .cloned()
+            .collect();
+        for (key, value) in changed {
+            if !set.contains(&key) {
+                set.push(key);
+                continue;
+            }
+            let Some((_, old)) = before.iter().find(|(name, _)| *name == key) else {
+                continue;
+            };
+            let lower = key.starts_with("min") || key.starts_with("exclusiveMin");
+            let upper = key.starts_with("max") || key.starts_with("exclusiveMax");
+            let kept = match (old.as_f64(), value.as_f64()) {
+                (Some(old_bound), Some(new_bound))
+                    if (lower && new_bound > old_bound) || (upper && new_bound < old_bound) =>
+                {
+                    value
+                }
+                _ => old.clone(),
+            };
+            schema.set(&key, kept);
+        }
+    }
+}
+
+/// The keywords a subject's entries repeat that no single bound satisfies at
+/// once: a second `pattern`, `format` or `enumValues` entry.
+pub(super) fn repeated<'a>(entries: &[&'a Json]) -> Vec<&'a str> {
+    let mut seen: Vec<&str> = Vec::new();
+    let mut repeats: Vec<&str> = Vec::new();
+    for entry in entries {
+        let keyword = get(entry, "keyword").as_str().unwrap_or_default();
+        if !matches!(keyword, "pattern" | "format" | "enumValues") {
+            continue;
+        }
+        if seen.contains(&keyword) && !repeats.contains(&keyword) {
+            repeats.push(keyword);
+        }
+        seen.push(keyword);
+    }
+    repeats
+}

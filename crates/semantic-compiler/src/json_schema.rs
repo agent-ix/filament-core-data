@@ -59,6 +59,7 @@ pub struct JsonSchemaProjection {
 pub fn project(ir: &Json) -> JsonSchemaProjection {
     let view = View::new(ir);
     let mut diagnostics = view.inherited_collisions();
+    diagnostics.extend(view.refused().iter().cloned());
     if diagnostics.is_empty() {
         if let Some(extension) = required_extension(ir) {
             diagnostics.push(loss(
@@ -78,6 +79,7 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
             ));
         } else {
             diagnostics = decimal_losses(&view, ir);
+            diagnostics.extend(repeated_losses(&view, ir));
             if diagnostics.is_empty() {
                 diagnostics = file_collisions(ir);
             }
@@ -192,14 +194,19 @@ fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
         if text(definition, "kind") == "sequence"
             && view.scalar(text(definition, "items"), None) == Some("decimal")
             && (get(get(definition, "multiplicity"), "unique").as_bool() == Some(true)
-                || list(definition, "constraints")
+                || view
+                    .constraints_of(definition)
                     .iter()
                     .any(|entry| text(entry, "keyword") == "unique"))
         {
             diagnostics.push(decimal_refusal(definition, "uniqueness"));
         }
         if view.scalar(text(definition, "identity"), None) == Some("decimal") {
-            decimal_bounds(definition, &mut diagnostics);
+            decimal_bounds(
+                definition,
+                &view.constraints_of(definition),
+                &mut diagnostics,
+            );
         }
         for field in view.effective_fields(definition) {
             if view.scalar(text(field, "typeRef"), None) != Some("decimal") {
@@ -208,14 +215,39 @@ fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
             if get(get(field, "multiplicity"), "unique").as_bool() == Some(true) {
                 diagnostics.push(decimal_refusal(field, "uniqueness"));
             }
-            decimal_bounds(field, &mut diagnostics);
+            decimal_bounds(
+                field,
+                &list(field, "constraints").iter().collect::<Vec<_>>(),
+                &mut diagnostics,
+            );
         }
     }
     diagnostics
 }
 
-fn decimal_bounds(node: &Json, diagnostics: &mut Vec<Located>) {
-    for entry in list(node, "constraints") {
+/// A subject whose entries repeat a keyword that no single bound satisfies: the
+/// generated schema would keep one of them and drop the other.
+fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
+    list(ir, "types")
+        .iter()
+        .flat_map(|definition| {
+            keywords::repeated(&view.constraints_of(definition))
+                .into_iter()
+                .map(|keyword| {
+                    loss(
+                        String::new(),
+                        format!(
+                            "JSON Schema cannot hold two {keyword} constraints on {} at once",
+                            text(definition, "identity")
+                        ),
+                    )
+                })
+        })
+        .collect()
+}
+
+fn decimal_bounds(node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {
+    for entry in entries {
         let keyword = text(entry, "keyword");
         if keywords::is_bound(keyword) {
             diagnostics.push(decimal_refusal(node, keyword));
@@ -385,6 +417,9 @@ fn pretty(value: &Json) -> String {
             Json::Null => out.push_str("null"),
             Json::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
             Json::Str(value) => write_string(out, value),
+            Json::Number(value) if agent_ix_semantic_ir::rules::is_canonical_integer(value) => {
+                out.push_str(value)
+            }
             Json::Number(value) => match value.parse::<f64>() {
                 Ok(number) if number.is_finite() => out.push_str(&ecma_number_to_string(number)),
                 _ => out.push_str("null"),

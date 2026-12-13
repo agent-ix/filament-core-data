@@ -1,5 +1,6 @@
 //! View of admitted types and their inherited constraint subjects.
 
+use crate::enforcement::Subjects;
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::{Declaration, Shape};
 use ix_trace_rs::implements;
@@ -9,10 +10,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Types<'a> {
     by_identity: BTreeMap<&'a str, &'a Json>,
     declarations: BTreeMap<(&'a str, &'a str), Declaration>,
-    /// The constraints of each type by the type they constrain: the type an
-    /// entry's `appliesTo` names, or the declaring type when it names no
-    /// type of the document.
-    subjects: BTreeMap<&'a str, Vec<&'a Json>>,
+    /// The constraints of each type by the type they constrain.
+    subjects: Subjects<'a>,
 }
 
 fn key(node: &Json) -> Option<(&str, &str)> {
@@ -53,34 +52,16 @@ impl<'a> Types<'a> {
                 Some((key, definition))
             })
             .collect();
-        let mut subjects: BTreeMap<&str, Vec<&Json>> = BTreeMap::new();
-        for node in ir.get("types").and_then(Json::as_array).unwrap_or_default() {
-            let own = node
-                .get("identity")
-                .and_then(Json::as_str)
-                .unwrap_or_default();
-            for entry in node
-                .get("constraints")
-                .and_then(Json::as_array)
-                .unwrap_or_default()
-            {
-                let named = entry
-                    .get("appliesTo")
-                    .and_then(Json::as_str)
-                    .unwrap_or_default();
-                let subject = if by_identity.contains_key(named) {
-                    named
-                } else {
-                    own
-                };
-                subjects.entry(subject).or_default().push(entry);
-            }
-        }
         Self {
             by_identity,
-            subjects,
+            subjects: Subjects::new(ir),
             declarations,
         }
+    }
+
+    /// The diagnostics for constraints that name no type of the document.
+    pub fn refused(&self) -> &[agent_ix_semantic_ir::diag::Located] {
+        self.subjects.refused()
     }
 
     /// Looks up one package-local type.
@@ -182,7 +163,7 @@ impl<'a> Types<'a> {
                     reference: current,
                 });
             };
-            let declared = self.subjects.get(current).cloned().unwrap_or_default();
+            let declared = self.subjects.of(current);
             constraints.push(declared);
             let kind = terminal.get("kind")?;
             if kind.as_str() != Some("alias") && self.shape(terminal) != Some(Shape::Alias) {
