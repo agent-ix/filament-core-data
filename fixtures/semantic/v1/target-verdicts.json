@@ -3,7 +3,8 @@
 		"The cross-target instance-verdict fixture: one instance document, and the verdict every generated target must give it.",
 		"Each row names a `type` of the IR this file carries; the target generates that IR and decides the row `value`. `verdicts` is the contract verdict per target; a row for which a target carries no decision says `not-decided`.",
 		"A rejecting row names no `diagnosticCode` unless a closed registry has a member for the defect: `conformance/diagnostic-codes.json` is the registry a named code must come from. Instance structure defects (a missing member, an unknown variant, a malformed Bytes string) have no member there, so those rows are decided on the verdict alone.",
-		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned and the reason; an entry the run does not reproduce fails the run."
+		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned and the reason; an entry the run does not reproduce fails the run.",
+		"The Pydantic and dataclass verdicts are the contract verdict; no committed test decides them."
 	],
 	"contractVersion": "2.0.0",
 	"diagnosticRegistry": "conformance/diagnostic-codes.json",
@@ -1113,6 +1114,15 @@
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
 			}
+		}
+	],
+	"knownDivergences": [
+		{
+			"row": "bytes-at-the-octet-bound",
+			"target": "json-schema",
+			"returned": "reject",
+			"requirement": "FR-100-AC-16",
+			"reason": "The generated schema renders a `maxLength` over a `bytes` subject as the JSON Schema character-count keyword, so the four characters of `AQID` exceed a bound of 3. FR-100 requires the bound as a pattern over octets and no `maxLength` keyword; the generator does not render it yet."
 		}
 	]
 }

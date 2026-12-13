@@ -229,7 +229,7 @@
 			"pointer": "/octets",
 			"code": "agent-ix.typescript-backend.NOT_BASE64",
 			"differential": "exempt",
-			"differentialReason": "The base64 well-formedness rule is a declared backend decision pending agent-ix/filament-core-data#58, not a published contract clause, so a hand-authored schema asserting it would restate the decision rather than check it."
+			"differentialReason": "The Bytes wire form is published (FR-032), but this differential types the member as a plain string and ajv does not assert `contentEncoding`, so the second decider cannot reach the rule. The cross-target verdict fixture decides it from the generated validator."
 		},
 		{
 			"id": "CONS-028",
