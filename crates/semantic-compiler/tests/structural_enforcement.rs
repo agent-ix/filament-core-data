@@ -1184,6 +1184,7 @@ fn the_generated_python_counts_a_supertype_reached_twice_once() {
 fn width_machines_document() -> Value {
     let mut ir = document(CONSTRUCTS);
     add_nullable_subsets(&mut ir);
+    add_wide_element(&mut ir);
     let template = node_mut(&mut ir, "ix://agent-ix/orders/SM-001").clone();
     let origin = template["origin"].clone();
     let prefix = "ix://agent-ix/orders/";
@@ -1364,4 +1365,33 @@ fn add_nullable_subsets(ir: &mut Value) {
         }
         ir["types"].as_array_mut().unwrap().push(record);
     }
+}
+
+/// A record whose optional nullable collection field has an element type name
+/// too long for its declaration to fit on the line after the field name.
+fn add_wide_element(ir: &mut Value) {
+    let name = "AnElementTypeNameLongEnoughToPassTheWidthOfTheNextLine";
+    let identity = format!("ix://agent-ix/orders/{name}");
+    let mut scalar = node_mut(ir, "ix://agent-ix/orders/String").clone();
+    scalar["identity"] = json!(identity);
+    scalar["displayName"] = json!(name);
+    scalar["extensions"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(scalar);
+    let mut record = node_mut(ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = record["origin"].clone();
+    let owner = "ix://agent-ix/orders/Parcel";
+    let mut lines = string_field(owner, "lines", &origin, true);
+    lines["nullable"] = json!(true);
+    lines["typeRef"] = json!(identity);
+    let object = record.as_object_mut().unwrap();
+    object.insert("identity".into(), json!(owner));
+    object.insert("displayName".into(), json!("Parcel"));
+    object.insert("fields".into(), json!([lines]));
+    for key in ["states", "transitions"] {
+        object.remove(key);
+    }
+    for key in ["clauses", "operations", "relationships"] {
+        object.insert(key.into(), json!([]));
+    }
+    ir["types"].as_array_mut().unwrap().push(record);
 }

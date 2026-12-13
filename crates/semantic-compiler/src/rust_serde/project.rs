@@ -902,20 +902,54 @@ mod tests {
             .unwrap();
         let own = fixture["types"][at]["fields"][0]["origin"]["source"].clone();
         let ancestor = fixture["types"][at]["origin"]["source"].clone();
+        let mut farther = ancestor.clone();
+        farther["startLine"] = json!(77);
         let invalid = json!("generated");
-        for (name, field, owner, expected) in [
-            ("own", own.clone(), invalid.clone(), Some(own.clone())),
+        for (name, field, owner, root, expected) in [
             (
-                "ancestor",
+                "own",
+                Some(own.clone()),
                 invalid.clone(),
+                None,
+                Some(own.clone()),
+            ),
+            (
+                "ancestor, own absent",
+                None,
                 ancestor.clone(),
+                None,
                 Some(ancestor.clone()),
             ),
-            ("none", invalid.clone(), invalid.clone(), None),
+            (
+                "ancestor, own invalid",
+                Some(invalid.clone()),
+                ancestor.clone(),
+                None,
+                Some(ancestor.clone()),
+            ),
+            (
+                "farther ancestor, nearest invalid",
+                None,
+                invalid.clone(),
+                Some(farther.clone()),
+                Some(farther.clone()),
+            ),
+            ("none", Some(invalid.clone()), invalid.clone(), None, None),
         ] {
             let mut document = fixture.clone();
             document["types"][at]["origin"]["source"] = owner;
-            document["types"][at]["fields"][0]["origin"]["source"] = field;
+            match field {
+                Some(source) => document["types"][at]["fields"][0]["origin"]["source"] = source,
+                None => {
+                    document["types"][at]["fields"][0]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("origin");
+                }
+            }
+            if let Some(source) = root {
+                document["origin"] = json!({ "source": source });
+            }
             document["types"][at]["fields"][0]["multiplicity"]["upper"] = json!(0);
             let ir = parse(&document.to_string()).unwrap();
             let projection = project(&ir, &[]);

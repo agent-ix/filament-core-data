@@ -782,6 +782,21 @@ fn a_definition_named_like_a_global_the_package_refers_to_still_compiles() {
             read.diagnostics()
         );
         let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{kind}: {error}"));
+        for name in GLOBALS {
+            let rendered = model
+                .entries
+                .iter()
+                .find(|entry| {
+                    entry
+                        .authored
+                        .get("displayName")
+                        .and_then(|value| value.as_str())
+                        == Some(*name)
+                })
+                .map(|entry| entry.name.as_str());
+            let expected = if *name == "Record" { "Record_" } else { name };
+            assert_eq!(rendered, Some(expected), "{kind}: {name}");
+        }
         let files = package::render(&model).unwrap_or_else(|error| panic!("{kind}: {error}"));
         compile_package(&files);
     }

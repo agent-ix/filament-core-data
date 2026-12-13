@@ -123,9 +123,9 @@ const MAX_WIDTH: usize = 100;
 /// The lines of `name: ty,` at `indent`, laid out as rustfmt lays them out.
 ///
 /// A line within the maximum width stays whole. Past it a struct field
-/// (`own_line`) moves its type to the next line while the type fits there, and
-/// a parameter breaks the type's generic arguments, one nesting level to a
-/// line.
+/// (`own_line`) moves its type to the next line while the type fits there; a
+/// type that does not, and a parameter, keep the head of the type on the line
+/// of the name and break its generic arguments, one nesting level to a line.
 #[implements("FR-060-AC-3")]
 fn declaration(indent: usize, name: &str, ty: &str, own_line: bool) -> Vec<String> {
     let pad = " ".repeat(indent);
@@ -136,9 +136,11 @@ fn declaration(indent: usize, name: &str, ty: &str, own_line: bool) -> Vec<Strin
     if !own_line {
         return broken(indent, &format!("{name}: "), ty);
     }
-    let mut lines = vec![format!("{pad}{name}:")];
-    lines.extend(broken(indent + 4, "", ty));
-    lines
+    let moved = format!("{}{ty},", " ".repeat(indent + 4));
+    if width(&moved) > MAX_WIDTH {
+        return broken(indent, &format!("{name}: "), ty);
+    }
+    vec![format!("{pad}{name}:"), moved]
 }
 
 /// `prefix` and `ty` as one trailing-comma item at `indent`, with the generic

@@ -133,7 +133,7 @@ rather than the raw document.
 
 - `identifierFor` SHALL derive a TypeScript identifier from a definition's `displayName`.
 - If a derived identifier is a TypeScript reserved word, then `identifierFor` SHALL mangle it by a stated deterministic rule rather than emitting invalid source.
-- If a derived identifier is the name of a global type or value that the generated package refers to from the global scope (`Record`, `Partial`, `Array`, `Object` and the like), then `identifierFor` SHALL mangle it by the same rule, because a declaration of that name shadows the global in every generated module and the package no longer compiles.
+- If a derived identifier is the name of a global type that generated modules name unqualified in a type position beside the imported definition names (today only `Record`), then `identifierFor` SHALL mangle it by the same rule, because a declaration of that name shadows the global in those modules and the package no longer compiles. Any other global renders unmangled.
 - If two distinct identities derive the same identifier, then `reserveNames` SHALL raise a blocking `agent-ix.typescript-backend.IDENTIFIER_COLLISION` diagnostic naming both identities, rather than letting one declaration overwrite the other.
 - `reserveNames` SHALL run while `buildModel` builds the model, so that a collision is reported before any file could be emitted rather than after a partial package exists.
 - The backend SHALL generate every integer and decimal bound exactly, as a `bigint` comparison for a wide `integer` or a `decimal` subject ([FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md)); `INTEGER_BOUND_NOT_EXACT` is deleted from the representability register of FR-068 and from `TARGET_LOSSES`.
@@ -197,7 +197,7 @@ rather than the raw document.
 | FR-064-AC-27 | A `max` of `"9007199254740993"` on an `integer` generates with no diagnostic, the subject renders as `string`, and the generated validator accepts `"9007199254740993"` and rejects `"9007199254740994"` with the constraint's code; a `max` of `"9007199254740991"` keeps the subject a `number`; `TARGET_LOSSES` has no `integer-bound-not-exact` row. | Test |
 | FR-064-AC-28 | An alias carrying `min` `"0"` and `max` `"18446744073709551615"` over an unbounded `integer` definition renders as `string` while its target renders as `number`, and an alias carrying `max` `"100"` over that definition renders as `number`. | Unit |
 | FR-064-AC-29 | The native compiler renders the TypeScript declaration fixture with the current public type names, the scalar form of its integer alias, and the declared field, variant, and reference types. Reversing input type order preserves all declaration bytes. | Test |
-| FR-064-AC-30 | A definition whose `displayName` is a global the generated package refers to, such as `Record`, renders a mangled identifier for every definition kind, and the generated package compiles under `tsc`. | Unit (TC-2020) |
+| FR-064-AC-30 | A definition named `Record` renders the mangled identifier `Record_` for every definition kind, a definition named for any other builtin global renders its own name, and the generated package compiles under `tsc` in each case. | Unit (TC-2020) |
 
 ## Dependencies
 
