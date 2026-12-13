@@ -1,0 +1,71 @@
+{
+	"id": "PROV-010",
+	"title": "An invalid source origin on the nearest ancestor falls through to the first valid ancestor",
+	"family": "provenance",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/origin",
+			"value": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root.tsp",
+					"startLine": 7,
+					"startColumn": 3
+				}
+			}
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/operations/0/origin",
+			"value": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root.tsp",
+					"startLine": 7,
+					"startColumn": 0
+				}
+			}
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic IR diagnostic severity and locus",
+			"quote": "nearest ancestor's valid `origin.source`. If neither yields a locus, use the"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2175",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/operations/0/origin/source/startColumn",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "minimum: must be >= 1 (comparison=\">=\" limit=1)",
+					"owner": "ix://agent-ix/conformance/Root/resize",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

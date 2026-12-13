@@ -1,0 +1,90 @@
+{
+	"id": "PROV-013",
+	"title": "A diagnostic on a node with no source origin and no clause span on its path carries no locus",
+	"family": "provenance",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root.tsp",
+					"startLine": 1,
+					"startColumn": 1
+				}
+			}
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"generated": {
+					"generatorIdentity": "ix://agent-ix/conformance/generator/case-author",
+					"generatorVersion": "1.0.0",
+					"inputIdentities": [
+						"ix://agent-ix/filament-core-data/source/typespec"
+					]
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/clauses/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/clause/root-size-again",
+				"language": "ocl",
+				"clauseId": "size-non-negative",
+				"text": "size >= 0",
+				"origin": {
+					"generated": {
+						"generatorIdentity": "ix://agent-ix/conformance/generator/case-author",
+						"generatorVersion": "1.0.0",
+						"inputIdentities": [
+							"ix://agent-ix/filament-core-data/source/typespec"
+						]
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic IR diagnostic severity and locus",
+			"quote": "Copy the first valid candidate verbatim. Omit `locus` when none is valid."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2175",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/clauses/2/clauseId",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID",
+					"severity": "error",
+					"message": "clauseId size-non-negative is declared twice on this type",
+					"owner": "ix://agent-ix/conformance/clause/root-size-again",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

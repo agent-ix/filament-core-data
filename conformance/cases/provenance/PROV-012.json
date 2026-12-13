@@ -1,0 +1,102 @@
+{
+	"id": "PROV-012",
+	"title": "A diagnostic whose every locus candidate is invalid carries no locus",
+	"family": "provenance",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root.tsp",
+					"startLine": 1,
+					"startColumn": 1
+				}
+			}
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"generated": {
+					"generatorIdentity": "ix://agent-ix/conformance/generator/case-author",
+					"generatorVersion": "1.0.0",
+					"inputIdentities": [
+						"ix://agent-ix/filament-core-data/source/typespec"
+					]
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/clauses/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/clause/root-size-again",
+				"language": "ocl",
+				"clauseId": "size-non-negative",
+				"text": "size >= 0",
+				"sourceSpan": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root-span.tsp",
+					"startLine": 12,
+					"startColumn": 0
+				},
+				"origin": {
+					"source": "model/root-clause.tsp"
+				}
+			}
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic IR diagnostic severity and locus",
+			"quote": "Copy the first valid candidate verbatim. Omit `locus` when none is valid."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2175",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/clauses/2/origin/source",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "type: must be object (type=\"object\")",
+					"owner": "ix://agent-ix/conformance/clause/root-size-again",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			},
+			{
+				"pointer": "/ir/types/9/clauses/2/sourceSpan/startColumn",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "minimum: must be >= 1 (comparison=\">=\" limit=1)",
+					"owner": "ix://agent-ix/conformance/clause/root-size-again",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

@@ -1,0 +1,106 @@
+{
+	"id": "PROV-008",
+	"title": "A span on a node that is not a clause locates nothing",
+	"family": "provenance",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root.tsp",
+					"startLine": 1,
+					"startColumn": 1
+				}
+			}
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/origin",
+			"value": {
+				"generated": {
+					"generatorIdentity": "ix://agent-ix/conformance/generator/case-author",
+					"generatorVersion": "1.0.0",
+					"inputIdentities": [
+						"ix://agent-ix/filament-core-data/source/typespec"
+					]
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/fields/0/origin",
+			"value": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+					"path": "model/root.tsp",
+					"startLine": 2,
+					"startColumn": 1
+				}
+			}
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/fields/0/origin",
+			"value": {
+				"generated": {
+					"generatorIdentity": "ix://agent-ix/conformance/generator/case-author",
+					"generatorVersion": "1.0.0",
+					"inputIdentities": [
+						"ix://agent-ix/filament-core-data/source/typespec"
+					]
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/fields/0/name",
+			"value": "name"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/fields/0/sourceSpan",
+			"value": {
+				"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+				"path": "model/root-span.tsp",
+				"startLine": 3,
+				"startColumn": 3
+			}
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic IR diagnostic severity and locus",
+			"quote": "nearest enclosing clause's `sourceSpan`, including the addressed node when it"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2175",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/fields/0",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "additionalProperties: must NOT have additional properties (additionalProperty=\"sourceSpan\")",
+					"owner": "ix://agent-ix/conformance/Root/name",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.0.2",
+	"corpusVersion": "4.1.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -836,6 +836,60 @@
 			"path": "conformance/cases/provenance/PROV-004.json",
 			"family": "provenance",
 			"class": "evolution"
+		},
+		{
+			"id": "PROV-005",
+			"path": "conformance/cases/provenance/PROV-005.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-006",
+			"path": "conformance/cases/provenance/PROV-006.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-007",
+			"path": "conformance/cases/provenance/PROV-007.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-008",
+			"path": "conformance/cases/provenance/PROV-008.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-009",
+			"path": "conformance/cases/provenance/PROV-009.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-010",
+			"path": "conformance/cases/provenance/PROV-010.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-011",
+			"path": "conformance/cases/provenance/PROV-011.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-012",
+			"path": "conformance/cases/provenance/PROV-012.json",
+			"family": "provenance",
+			"class": "boundary"
+		},
+		{
+			"id": "PROV-013",
+			"path": "conformance/cases/provenance/PROV-013.json",
+			"family": "provenance",
+			"class": "negative"
 		},
 		{
 			"id": "REC-001",

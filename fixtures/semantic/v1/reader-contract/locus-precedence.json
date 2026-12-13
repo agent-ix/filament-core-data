@@ -6,18 +6,37 @@
 			"criteria": ["FR-068-AC-33"],
 			"document": {
 				"a": {
-					"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "ancestor.tsp", "startLine": 1, "startColumn": 1 } },
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "ancestor.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
 					"clauses": [
 						{
 							"language": "ocl",
 							"text": "x",
-							"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "addressed.tsp", "startLine": 2, "startColumn": 2 } }
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/locus/source",
+									"path": "addressed.tsp",
+									"startLine": 2,
+									"startColumn": 2
+								}
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "addressed.tsp", "startLine": 2, "startColumn": 2 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "addressed.tsp",
+				"startLine": 2,
+				"startColumn": 2
+			}
 		},
 		{
 			"id": "addressed-origin-over-own-span",
@@ -28,50 +47,105 @@
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 },
-							"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "addressed.tsp", "startLine": 2, "startColumn": 2, "endLine": 2, "endColumn": 9 } }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							},
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/locus/source",
+									"path": "addressed.tsp",
+									"startLine": 2,
+									"startColumn": 2,
+									"endLine": 2,
+									"endColumn": 9
+								}
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "addressed.tsp", "startLine": 2, "startColumn": 2, "endLine": 2, "endColumn": 9 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "addressed.tsp",
+				"startLine": 2,
+				"startColumn": 2,
+				"endLine": 2,
+				"endColumn": 9
+			}
 		},
 		{
 			"id": "ancestor-origin-over-clause-span",
 			"criteria": ["FR-068-AC-34"],
 			"document": {
 				"a": {
-					"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "ancestor.tsp", "startLine": 1, "startColumn": 1 } },
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "ancestor.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
 					"clauses": [
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "ancestor.tsp", "startLine": 1, "startColumn": 1 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "ancestor.tsp",
+				"startLine": 1,
+				"startColumn": 1
+			}
 		},
 		{
 			"id": "ancestor-origin-over-enclosing-clause-span",
 			"criteria": ["FR-068-AC-34"],
 			"document": {
 				"a": {
-					"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "ancestor.tsp", "startLine": 1, "startColumn": 1 } },
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "ancestor.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
 					"clauses": [
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0/text",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "ancestor.tsp", "startLine": 1, "startColumn": 1 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "ancestor.tsp",
+				"startLine": 1,
+				"startColumn": 1
+			}
 		},
 		{
 			"id": "clause-with-only-a-span",
@@ -82,13 +156,27 @@
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3, "endLine": 3, "endColumn": 8 }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3,
+								"endLine": 3,
+								"endColumn": 8
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3, "endLine": 3, "endColumn": 8 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "span.tsp",
+				"startLine": 3,
+				"startColumn": 3,
+				"endLine": 3,
+				"endColumn": 8
+			}
 		},
 		{
 			"id": "member-of-a-clause-with-only-a-span",
@@ -99,13 +187,23 @@
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0/text",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "span.tsp",
+				"startLine": 3,
+				"startColumn": 3
+			}
 		},
 		{
 			"id": "non-clause-with-only-a-span",
@@ -115,7 +213,12 @@
 					"fields": [
 						{
 							"name": "f",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							}
 						}
 					]
 				}
@@ -128,66 +231,153 @@
 			"criteria": ["FR-068-AC-37"],
 			"document": {
 				"a": {
-					"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "ancestor.tsp", "startLine": 1, "startColumn": 1 } },
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "ancestor.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
 					"clauses": [
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 },
-							"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "addressed.tsp", "startLine": 0, "startColumn": 2 } }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							},
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/locus/source",
+									"path": "addressed.tsp",
+									"startLine": 0,
+									"startColumn": 2
+								}
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "ancestor.tsp", "startLine": 1, "startColumn": 1 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "ancestor.tsp",
+				"startLine": 1,
+				"startColumn": 1
+			}
 		},
 		{
 			"id": "invalid-nearest-ancestor-origin-falls-to-farther-ancestor",
 			"criteria": ["FR-068-AC-38"],
 			"document": {
 				"a": {
-					"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "far.tsp", "startLine": 1, "startColumn": 1 } },
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "far.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
 					"b": {
-						"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "../near.tsp", "startLine": 2, "startColumn": 1 } },
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "../near.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
 						"c": { "name": "leaf" }
 					}
 				}
 			},
 			"pointer": "/a/b/c/name",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "far.tsp", "startLine": 1, "startColumn": 1 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "far.tsp",
+				"startLine": 1,
+				"startColumn": 1
+			}
 		},
 		{
 			"id": "invalid-origins-fall-to-clause-span",
 			"criteria": ["FR-068-AC-39"],
 			"document": {
 				"a": {
-					"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "C:ancestor.tsp", "startLine": 1, "startColumn": 1 } },
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "C:ancestor.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
 					"clauses": [
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 },
-							"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "", "startLine": 2, "startColumn": 2 } }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							},
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/locus/source",
+									"path": "",
+									"startLine": 2,
+									"startColumn": 2
+								}
+							}
 						}
 					]
 				}
 			},
 			"pointer": "/a/clauses/0",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 3 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "span.tsp",
+				"startLine": 3,
+				"startColumn": 3
+			}
 		},
 		{
 			"id": "every-candidate-invalid",
 			"criteria": ["FR-068-AC-40"],
 			"document": {
 				"a": {
-					"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "/ancestor.tsp", "startLine": 1, "startColumn": 1 } },
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "/ancestor.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
 					"clauses": [
 						{
 							"language": "ocl",
 							"text": "x",
-							"sourceSpan": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "span.tsp", "startLine": 3, "startColumn": 0 },
-							"origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "addressed.tsp", "startLine": 2, "startColumn": 2, "extra": true } }
+							"sourceSpan": {
+								"sourceIdentity": "ix://agent-ix/locus/source",
+								"path": "span.tsp",
+								"startLine": 3,
+								"startColumn": 0
+							},
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/locus/source",
+									"path": "addressed.tsp",
+									"startLine": 2,
+									"startColumn": 2,
+									"extra": true
+								}
+							}
 						}
 					]
 				}
@@ -209,44 +399,121 @@
 		{
 			"id": "backslash-path-is-invalid",
 			"criteria": ["FR-068-AC-42"],
-			"document": { "a": { "origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "dir\\a.tsp", "startLine": 1, "startColumn": 1 } } } },
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "dir\\a.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			},
 			"pointer": "/a",
 			"locus": null
 		},
 		{
 			"id": "line-terminator-path-is-invalid",
 			"criteria": ["FR-068-AC-42"],
-			"document": { "a": { "origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "a .tsp", "startLine": 1, "startColumn": 1 } } } },
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "a .tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			},
 			"pointer": "/a",
 			"locus": null
 		},
 		{
 			"id": "dot-dot-segment-path-is-invalid",
 			"criteria": ["FR-068-AC-42"],
-			"document": { "a": { "origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "dir/../a.tsp", "startLine": 1, "startColumn": 1 } } } },
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "dir/../a.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			},
 			"pointer": "/a",
 			"locus": null
 		},
 		{
 			"id": "non-identity-source-identity-is-invalid",
 			"criteria": ["FR-068-AC-42"],
-			"document": { "a": { "origin": { "source": { "sourceIdentity": "agent-ix/locus/source", "path": "a.tsp", "startLine": 1, "startColumn": 1 } } } },
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "agent-ix/locus/source",
+							"path": "a.tsp",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			},
 			"pointer": "/a",
 			"locus": null
 		},
 		{
 			"id": "end-position-below-one-is-invalid",
 			"criteria": ["FR-068-AC-42"],
-			"document": { "a": { "origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "a.tsp", "startLine": 1, "startColumn": 1, "endLine": 0, "endColumn": 4 } } } },
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "a.tsp",
+							"startLine": 1,
+							"startColumn": 1,
+							"endLine": 0,
+							"endColumn": 4
+						}
+					}
+				}
+			},
 			"pointer": "/a",
 			"locus": null
 		},
 		{
 			"id": "relative-path-with-an-end-position-is-valid",
 			"criteria": ["FR-068-AC-42"],
-			"document": { "a": { "origin": { "source": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "dir/a.tsp", "startLine": 1, "startColumn": 1, "endLine": 2, "endColumn": 4 } } } },
+			"document": {
+				"a": {
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/locus/source",
+							"path": "dir/a.tsp",
+							"startLine": 1,
+							"startColumn": 1,
+							"endLine": 2,
+							"endColumn": 4
+						}
+					}
+				}
+			},
 			"pointer": "/a",
-			"locus": { "sourceIdentity": "ix://agent-ix/locus/source", "path": "dir/a.tsp", "startLine": 1, "startColumn": 1, "endLine": 2, "endColumn": 4 }
+			"locus": {
+				"sourceIdentity": "ix://agent-ix/locus/source",
+				"path": "dir/a.tsp",
+				"startLine": 1,
+				"startColumn": 1,
+				"endLine": 2,
+				"endColumn": 4
+			}
 		}
 	]
 }
