@@ -28,6 +28,8 @@ const ENUM_IMPORT: &str = "from enum import StrEnum";
 const VALIDATOR: &str = "_semantic_subsets";
 const NULL_VALIDATOR: &str = "_semantic_nulls";
 const NULL_REFUSED: &str = "null_not_permitted";
+const UNIQUE_VALIDATOR: &str = "_semantic_unique";
+const UNIQUE_REFUSED: &str = "unique_items_violated";
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
     static NULL: Json = Json::Null;
@@ -162,6 +164,7 @@ pub(super) fn apply(
             || !enforcement::subset_checks(&types, node).is_empty()
             || enforcement::machine(&types, node).is_some()
             || !enforcement::frames(&types, node).is_empty()
+            || !unique_members(&types, node).is_empty()
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
     });
@@ -181,12 +184,21 @@ pub(super) fn apply(
         let machine = enforcement::machine(&types, node);
         let frames = enforcement::frames(&types, node);
         let optional = not_nullable(&types, node);
-        if subsets.is_empty() && machine.is_none() && frames.is_empty() && optional.is_empty() {
+        let unique = unique_members(&types, node);
+        if subsets.is_empty()
+            && machine.is_none()
+            && frames.is_empty()
+            && optional.is_empty()
+            && unique.is_empty()
+        {
             continue;
         }
         let model = package.model(identity)?;
         if !optional.is_empty() {
             null_validator(&mut package, &model, &optional)?;
+        }
+        if !unique.is_empty() {
+            unique_validator(&mut package, &model, &unique)?;
         }
         if !subsets.is_empty() {
             subset_validator(&mut package, &model, &subsets)?;
@@ -805,6 +817,96 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
         "                    )".to_owned(),
         "        return value".to_owned(),
     ];
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
+
+/// The effective fields of a record whose type is a sequence that states a
+/// `unique` constraint, in its own list or in a list that names it, which the
+/// producer renders as a plain list.
+#[implements("FR-156-AC-39")]
+fn unique_members<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a Json> {
+    if enforcement::instance_shape(types, node).is_none() {
+        return Vec::new();
+    }
+    types
+        .fields(node)
+        .into_iter()
+        .filter(|field| {
+            types
+                .subject(text(field, "typeRef"))
+                .is_some_and(|subject| {
+                    types.kind(subject.terminal) == "sequence"
+                        && subject
+                            .constraints
+                            .iter()
+                            .any(|entry| text(entry, "keyword") == "unique")
+                })
+        })
+        .collect()
+}
+
+/// Inserts the model validator that refuses a repeated item in a field whose
+/// type is a sequence that states uniqueness. A field holds the sequence once
+/// or, in a collection, once per element.
+#[implements("FR-156-AC-39")]
+fn unique_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    fields: &[&Json],
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with(&format!("    def {UNIQUE_VALIDATOR}(")))
+    {
+        return Err(format!(
+            "the model {} already declares {UNIQUE_VALIDATOR}",
+            model.class
+        ));
+    }
+    let mut body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='after')".to_owned(),
+        format!("    def {UNIQUE_VALIDATOR}(self):"),
+    ];
+    for field in fields {
+        let name = attribute(&lines, header, end, text(field, "name")).ok_or_else(|| {
+            format!(
+                "the model {} declares no field {}",
+                model.class,
+                text(field, "name")
+            )
+        })?;
+        let message = format!("{} repeats an item", text(field, "name"));
+        body.extend([
+            format!(
+                "        for sequence in {}:",
+                items(&name, is_collection(field))
+            ),
+            "            members = getattr(sequence, 'root', sequence)".to_owned(),
+            "            for left in range(len(members)):".to_owned(),
+            "                if members[left] in members[left + 1:]:".to_owned(),
+            "                    raise _SemanticCustomError(".to_owned(),
+            format!("                        {},", string(UNIQUE_REFUSED)),
+            format!("                        {},", string(&message)),
+            "                    )".to_owned(),
+        ]);
+    }
+    body.push("        return self".to_owned());
     lines.splice(end..end, body);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');

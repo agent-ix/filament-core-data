@@ -1817,6 +1817,73 @@
 				]
 			},
 			{
+				"identity": "ix://agent-ix/verdicts/Distinct",
+				"displayName": "Distinct",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Distinct/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Distinct",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Distinct/uniqueLoose",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Loose",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Code"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Loose",
+				"displayName": "Loose",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Code"
+			},
+			{
 				"identity": "ix://agent-ix/verdicts/Filled",
 				"displayName": "Filled",
 				"kind": "sequence",
@@ -1905,6 +1972,50 @@
 				"extensions": [],
 				"unknownPolicy": "reject",
 				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/distinct",
+						"name": "distinct",
+						"typeRef": "ix://agent-ix/verdicts/Distinct",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/loose",
+						"name": "loose",
+						"typeRef": "ix://agent-ix/verdicts/Loose",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
 					{
 						"identity": "ix://agent-ix/verdicts/Collected/filled",
 						"name": "filled",
@@ -3462,6 +3573,76 @@
 			},
 			"canonicalSemanticValue": {
 				"hollow": "a"
+			}
+		},
+		{
+			"id": "collection-unique-duplicate",
+			"type": "Collected",
+			"value": {
+				"distinct": ["a", "a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A named sequence that states uniqueness refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-distinct",
+			"type": "Collected",
+			"value": {
+				"distinct": ["a", "b"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Distinct items satisfy the named sequence's uniqueness.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"distinct": ["a", "b"]
+			}
+		},
+		{
+			"id": "collection-unique-named-duplicate",
+			"type": "Collected",
+			"value": {
+				"loose": ["a", "a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A sequence named by another type's uniqueness entry refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-named-distinct",
+			"type": "Collected",
+			"value": {
+				"loose": ["a", "b"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Distinct items satisfy a uniqueness entry that names the sequence.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"loose": ["a", "b"]
 			}
 		},
 		{
