@@ -32,6 +32,9 @@ mod operands;
 enum Subject<'a> {
     Defined(&'a Json),
     Native(&'static str),
+    /// A well-formed `ix://filament/unit/<name>` reference: a quantity, which
+    /// the document does not declare and the consumer resolves.
+    Quantity,
     Missing,
     Cycle,
 }
@@ -113,6 +116,9 @@ impl<'a> Symbols<'a> {
             if let Some(scalar) = native(current) {
                 break (Subject::Native(scalar), 0);
             }
+            if quantity(current) {
+                break (Subject::Quantity, 0);
+            }
             let edge = if let Some(field) = self.fields.get(current) {
                 text(field, "typeRef")
             } else if let Some(definition) = self.types.get(current) {
@@ -137,6 +143,34 @@ impl<'a> Symbols<'a> {
         self.resolution.insert(start, (subject, distance));
         (subject, distance)
     }
+}
+
+/// Whether `identity` is a well-formed unit reference: segments joined by `/`, the
+/// last a unit name and each earlier one a unit name or a package-identity segment.
+fn quantity(identity: &str) -> bool {
+    let Some(name) = identity.strip_prefix("ix://filament/unit/") else {
+        return false;
+    };
+    let name_form = |part: &str| {
+        let mut bytes = part.bytes();
+        bytes
+            .next()
+            .is_some_and(|first| first.is_ascii_alphabetic())
+            && bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    };
+    let package_form = |part: &str| {
+        let mut bytes = part.bytes();
+        bytes
+            .next()
+            .is_some_and(|first| first.is_ascii_lowercase() || first.is_ascii_digit())
+            && bytes.all(|byte| {
+                byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || matches!(byte, b'.' | b'_' | b'-')
+            })
+    };
+    let mut parts = name.rsplit('/');
+    parts.next().is_some_and(name_form) && parts.all(|part| name_form(part) || package_form(part))
 }
 
 fn native(identity: &str) -> Option<&'static str> {
@@ -392,7 +426,7 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-142-AC-19", "FR-050-AC-20", "FR-050-AC-21")]
+    #[implements("FR-142-AC-19", "FR-050-AC-20", "FR-050-AC-21", "FR-050-AC-23")]
     fn constraints(&mut self, node: &'a Json, at: &str) {
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
             let site = index(&child(at, "constraints"), position);
@@ -421,6 +455,22 @@ impl<'a> Check<'a> {
                 identity
             };
             let (subject, hops) = self.symbols.resolve(subject_ref);
+            let own = text(node, "identity") == Some(identity);
+            if matches!(subject, Subject::Missing) && !own {
+                self.emit(
+                    UNRESOLVED_TYPE_REF,
+                    child(&site, "appliesTo"),
+                    "a constraint subject resolves to a declared type, field, parameter or native type",
+                );
+                continue;
+            }
+            if matches!(subject, Subject::Quantity) {
+                if let Some(defect) = operands::quantity_bound(constraint) {
+                    let pointer = self.defect_site(&site, &defect);
+                    self.emit(defect.code, pointer, defect.message);
+                }
+                continue;
+            }
             let (kind, scalar) = if hops > self.limits.max_alias_depth {
                 (None, None)
             } else {
@@ -433,12 +483,17 @@ impl<'a> Check<'a> {
                 }
             };
             if let Some(defect) = operands::check(constraint, kind, scalar) {
-                let pointer = defect.member.map_or_else(
-                    || site.clone(),
-                    |member| child(&child(&site, "operands"), member),
-                );
+                let pointer = self.defect_site(&site, &defect);
                 self.emit(defect.code, pointer, defect.message);
             }
+        }
+    }
+
+    fn defect_site(&self, constraint_at: &str, defect: &operands::Defect) -> String {
+        match defect.site {
+            operands::Site::Constraint => constraint_at.to_string(),
+            operands::Site::Keyword => child(constraint_at, "keyword"),
+            operands::Site::Operand(member) => child(&child(constraint_at, "operands"), member),
         }
     }
 

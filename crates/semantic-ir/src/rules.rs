@@ -2337,7 +2337,11 @@ fn is_canonical_decimal(text: &str) -> bool {
     if text.starts_with('-') && unsigned == "0" {
         return false;
     }
-    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let (whole, fraction) = match unsigned.split_once('.') {
+        Some((_, "")) => return false,
+        Some(parts) => parts,
+        None => (unsigned, ""),
+    };
     if whole.is_empty()
         || !whole.chars().all(|ch| ch.is_ascii_digit())
         || (whole.len() > 1 && whole.starts_with('0'))
@@ -2446,7 +2450,7 @@ fn ir_owned_type_constraints(definition: &Json) -> Option<&[Json]> {
 
 /// Decides one constraint. `owner` is the identity of the field or parameter
 /// whose own list holds it, and `None` for a type definition's list.
-#[implements("FR-050-AC-20", "FR-050-AC-21")]
+#[implements("FR-050-AC-20", "FR-050-AC-21", "FR-050-AC-23")]
 fn constraint_rules(
     document: &Document<'_>,
     constraint: &Json,
@@ -2472,6 +2476,19 @@ fn constraint_rules(
     if applies.is_some_and(special_type_ref)
         && applies.and_then(|a| document.special_of(a)).is_none()
     {
+        return;
+    }
+    if applies.is_some_and(|identity| {
+        !special_type_ref(identity)
+            && native_scalar(identity).is_none()
+            && document.field_of(identity).is_none()
+            && document.type_of(identity).is_none()
+    }) {
+        sink.emit(
+            child(constraint_at, "appliesTo"),
+            UNRESOLVED_TYPE_REF,
+            "a constraint subject resolves to a declared type, field, parameter or native type",
+        );
         return;
     }
     if let Some(special) = applies.and_then(|identity| document.special_of(identity)) {
@@ -3546,7 +3563,7 @@ mod tests {
     /// only in that member's own list; anywhere else it is refused at its
     /// `appliesTo`, while a type list may still name another type.
     #[test]
-    #[trace("TC-2060", "FR-050-AC-20", "FR-050-AC-21")]
+    #[trace("TC-2060", "TC-2090", "FR-050-AC-20", "FR-050-AC-21", "FR-050-AC-23")]
     fn a_constraint_naming_a_member_belongs_in_that_members_own_list() {
         const F: &str = "ix://acme/pkg/T/f";
         const G: &str = "ix://acme/pkg/T/g";
@@ -3554,6 +3571,7 @@ mod tests {
         const U: &str = "ix://acme/pkg/U";
         const A: &str = "ix://acme/pkg/A";
         const UNIT: &str = "ix://filament/unit/ms";
+        const MISSING: &str = "ix://acme/pkg/Nope";
         let constraint = |applies: &str| {
             let (keyword, operand) = if applies == UNIT {
                 ("min", r#""1""#)
@@ -3628,6 +3646,22 @@ mod tests {
             ("a field's list naming a type", &[], &[U], &[], &[], &[]),
             ("the type list naming an alias", &[A], &[], &[], &[], &[]),
             ("the type list naming a unit", &[UNIT], &[], &[], &[], &[]),
+            (
+                "the type list naming a missing type",
+                &[MISSING],
+                &[],
+                &[],
+                &[],
+                &[(refused, "/ir/types/0/constraints/0/appliesTo")],
+            ),
+            (
+                "a field's list naming a missing type",
+                &[],
+                &[MISSING],
+                &[],
+                &[],
+                &[(refused, "/ir/types/0/fields/0/constraints/0/appliesTo")],
+            ),
         ];
         for (name, type_list, f_list, g_list, p_list, expected) in table {
             let bundle = parse(&format!(
@@ -3644,6 +3678,57 @@ mod tests {
                 list(f_list),
                 list(g_list),
                 list(p_list),
+            ))
+            .expect("a document");
+            let found: Vec<(&str, String)> = decide(&bundle)
+                .iter()
+                .map(|located| (located.code, located.pointer.clone()))
+                .collect();
+            let expected: Vec<(&str, String)> = expected
+                .iter()
+                .map(|(code, pointer)| (*code, (*pointer).to_string()))
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
+    }
+
+    /// A decimal bound or enumerated value is a canonical decimal string: a
+    /// point with no fraction digits after it is not one.
+    #[test]
+    #[trace("TC-2091", "FR-050-AC-24")]
+    fn a_decimal_operand_is_a_canonical_decimal_string() {
+        const BOUND: &str = "/ir/types/0/fields/0/constraints/0/operands/value";
+        const VALUE: &str = "/ir/types/0/fields/0/constraints/0/operands/values/0";
+        let refused = "agent-ix.semantic-ir.INVALID_OPERAND";
+        // (name, keyword, operands, expected (code, pointer))
+        type Row<'a> = (&'a str, &'a str, &'a str, &'a [(&'a str, &'a str)]);
+        let table: &[Row] = &[
+            ("a bound", "min", r#""value":"1.5""#, &[]),
+            (
+                "a bound with a bare point",
+                "min",
+                r#""value":"1.""#,
+                &[(refused, BOUND)],
+            ),
+            (
+                "an enumerated value",
+                "enumValues",
+                r#""values":["1.5"]"#,
+                &[],
+            ),
+            (
+                "an enumerated value with a bare point",
+                "enumValues",
+                r#""values":["1."]"#,
+                &[(refused, VALUE)],
+            ),
+        ];
+        for (name, keyword, operands, expected) in table {
+            let bundle = parse(&format!(
+                r#"{{"ir":{{"contractVersion":"2.0.0","canonicalization":{{"algorithm":"rfc8785-v1"}},"types":[
+                    {{"identity":"ix://acme/pkg/T","kind":"record","fields":[
+                      {{"identity":"ix://acme/pkg/T/f","name":"f","typeRef":"ix://filament/native/Decimal","decimal":{{"precision":10,"scale":2}},"constraints":[
+                        {{"identity":"ix://acme/pkg/c","keyword":"{keyword}","appliesTo":"ix://acme/pkg/T/f","operands":{{{operands}}},"diagnosticCode":"agent-ix.acme.C"}}]}}]}}]}}}}"#
             ))
             .expect("a document");
             let found: Vec<(&str, String)> = decide(&bundle)

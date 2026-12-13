@@ -1,0 +1,54 @@
+{
+	"id": "CONS-013",
+	"title": "A parameter constraint aimed at its own parameter is admitted and judged over the parameter's type",
+	"family": "constraint",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/params/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize/size"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/params/0/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/resize-size-min",
+					"keyword": "min",
+					"appliesTo": "ix://agent-ix/conformance/Root/resize/size",
+					"operands": { "value": "0" },
+					"diagnosticCode": "agent-ix.conformance.RESIZE_SIZE_MIN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A constraint whose `appliesTo` names a field or operation parameter belongs in that"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2301",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

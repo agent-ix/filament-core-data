@@ -107,6 +107,31 @@ function decimalPolicies(
 	];
 }
 
+// FR-144: a decimal value is a canonical decimal string (an integer part with
+// no leading zero, a fraction part only when the value is not whole and with no
+// trailing zero, no exponent) that has at most `precision - scale` integer
+// digits and at most `scale` fraction digits under the subject's policy.
+function decimalWithinPolicy(value: unknown, policy: unknown): boolean {
+	if (typeof value !== "string" || !isObject(policy)) return false;
+	const { precision, scale } = policy;
+	if (typeof precision !== "number" || typeof scale !== "number") return false;
+	const negative = value.startsWith("-");
+	const parts = (negative ? value.slice(1) : value).split(".");
+	if (parts.length > 2) return false;
+	const [integerPart = "", fractionPart] = parts;
+	if (!/^[0-9]+$/.test(integerPart)) return false;
+	if (integerPart.length > 1 && integerPart.startsWith("0")) return false;
+	if (fractionPart === undefined) {
+		if (negative && integerPart === "0") return false;
+	} else if (!/^[0-9]*[1-9]$/.test(fractionPart)) {
+		return false;
+	}
+	const integerDigits = integerPart === "0" ? 0 : integerPart.length;
+	return (
+		integerDigits <= precision - scale && (fractionPart?.length ?? 0) <= scale
+	);
+}
+
 function valueAdmitted(scalar: string | undefined, value: unknown): boolean {
 	if (scalar === "integer") return canonicalInteger(value) && withinI128(value);
 	if (scalar === "decimal")
@@ -964,9 +989,11 @@ function checkConstraint(
 		const valid =
 			numeric && resolved.scalar === "integer"
 				? integerValue !== undefined && withinI128(integerValue)
-				: numeric
-					? typeof value === "number" && Number.isFinite(value)
-					: typeof value === "string";
+				: resolved.scalar === "decimal"
+					? decimalWithinPolicy(value, policies[0]?.decimal)
+					: numeric
+						? typeof value === "number" && Number.isFinite(value)
+						: typeof value === "string";
 		if (!valid) {
 			diagnostics.push({
 				code:
@@ -976,7 +1003,7 @@ function checkConstraint(
 						? "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128"
 						: "agent-ix.semantic-ir.INVALID_OPERAND",
 				path: `${path}.operands.value`,
-				message: `${keyword} on ${String(resolved.scalar)} takes a ${numeric ? "number" : "ISO 8601 string"}`,
+				message: `${keyword} on ${String(resolved.scalar)} takes a ${resolved.scalar === "decimal" ? "canonical decimal string" : numeric ? "number" : "ISO 8601 string"}`,
 			});
 		}
 	}

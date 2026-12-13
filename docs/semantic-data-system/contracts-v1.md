@@ -121,6 +121,8 @@ A constraint whose `appliesTo` names a field or operation parameter belongs in t
 member's own `constraints` list; in a type definition's `constraints` or in another
 member's list it raises `UNRESOLVED_TYPE_REF` at its `appliesTo`, because a subject
 outside the member's own list resolves to types and native or unit references only.
+A constraint whose `appliesTo` names no declared type, alias, field, parameter, native
+type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
 through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle

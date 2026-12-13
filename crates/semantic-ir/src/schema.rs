@@ -3383,6 +3383,7 @@ const TRANSFORMATION_MEMBERS: &[&str] = &[
     "presentationMediaType",
 ];
 
+#[implements("FR-022-AC-7")]
 fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
     if !expect_object(transformation, at, "a transformation", f) {
         return;
@@ -3482,6 +3483,20 @@ fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
     if transformation.get("purity").and_then(Json::as_str) == Some("effectful") {
         require_members(transformation, at, &["provenanceSources"], f);
     }
+    if transformation.get("purity").and_then(Json::as_str) == Some("pure") {
+        for name in ["externalReads", "externalWrites"] {
+            if transformation
+                .get(name)
+                .and_then(Json::as_array)
+                .is_some_and(|identities| !identities.is_empty())
+            {
+                f.push(
+                    &child(at, name),
+                    "a pure transformation declares no external reads or writes",
+                );
+            }
+        }
+    }
     if transformation.get("preservation").and_then(Json::as_str) == Some("declared-lossy") {
         require_members(transformation, at, &["omittedIdentities"], f);
     }
@@ -3569,7 +3584,8 @@ fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
 mod tests {
     use ix_trace_rs::trace;
 
-    use super::{is_clause_language, Findings};
+    use super::{is_clause_language, transformation_schema, Findings};
+    use crate::json::parse;
 
     /// Trace: FR-028-AC-5
     #[test]
@@ -3653,5 +3669,68 @@ mod tests {
                 .collect();
             assert_eq!(found, *expected, "{name}");
         }
+    }
+
+    /// A pure transformation declares neither external reads nor external
+    /// writes; an effectful one may.
+    #[test]
+    #[trace("TC-2093", "FR-022-AC-7")]
+    fn a_pure_transformation_declares_no_external_access() {
+        let table: &[(&str, &str, &str, &str, &[&str])] = &[
+            (
+                "pure with a read",
+                "pure",
+                r#"["ix://a/b"]"#,
+                "[]",
+                &["/mappings/0/transformation/externalReads"],
+            ),
+            (
+                "pure with a write",
+                "pure",
+                "[]",
+                r#"["ix://a/b"]"#,
+                &["/mappings/0/transformation/externalWrites"],
+            ),
+            ("pure with neither", "pure", "[]", "[]", &[]),
+            (
+                "effectful with a read",
+                "effectful",
+                r#"["ix://a/b"]"#,
+                "[]",
+                &[],
+            ),
+        ];
+        for (name, purity, reads, writes, expected) in table {
+            let transformation = parse(&format!(
+                r#"{{"kind":"codec","purity":"{purity}","deterministic":true,"externalReads":{reads},"externalWrites":{writes},"failureStates":[],"retryIdempotent":true,"preservation":"byte-lossless","encoding":"utf-8","decodePolicy":"strict","provenanceSources":["ix://a/p"]}}"#
+            ))
+            .expect("a transformation");
+            let mut findings = Findings::new();
+            transformation_schema(&transformation, "/mappings/0/transformation", &mut findings);
+            let found: Vec<String> = findings
+                .deepest()
+                .into_iter()
+                .map(|finding| finding.pointer)
+                .collect();
+            assert_eq!(found, *expected, "{name}");
+        }
+    }
+
+    /// A pure transformation that declares both external reads and external
+    /// writes is refused; which sites are reported is not pinned here.
+    #[test]
+    #[trace("TC-2093", "FR-022-AC-7")]
+    fn a_pure_transformation_with_reads_and_writes_is_refused() {
+        let transformation = parse(
+            r#"{"kind":"codec","purity":"pure","deterministic":true,"externalReads":["ix://a/b"],"externalWrites":["ix://a/c"],"failureStates":[],"retryIdempotent":true,"preservation":"byte-lossless","encoding":"utf-8","decodePolicy":"strict"}"#,
+        )
+        .expect("a transformation");
+        let mut findings = Findings::new();
+        transformation_schema(&transformation, "/mappings/0/transformation", &mut findings);
+        let found = findings.deepest();
+        assert!(!found.is_empty());
+        assert!(found
+            .iter()
+            .all(|finding| finding.pointer.starts_with("/mappings/0/transformation")));
     }
 }

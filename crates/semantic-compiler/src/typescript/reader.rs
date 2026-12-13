@@ -476,7 +476,14 @@ mod tests {
     /// A constraint naming a field or parameter is decided only in that
     /// member's own list; a type list may still name another type.
     #[test]
-    #[trace("TC-2061", "FR-050-AC-20", "FR-050-AC-21")]
+    #[trace(
+        "TC-2061",
+        "TC-2090",
+        "TC-2092",
+        "FR-050-AC-20",
+        "FR-050-AC-21",
+        "FR-050-AC-23"
+    )]
     fn a_constraint_naming_a_member_belongs_in_that_members_own_list() {
         const LABEL: &str = "ix://agent-ix/conformance/Node/label";
         const SIZE: &str = "ix://agent-ix/conformance/Root/resize/size";
@@ -491,7 +498,9 @@ mod tests {
         let label = constraint(LABEL, "maxLength", "5");
         let size = constraint(SIZE, "min", r#""0""#);
         let millis = constraint(MILLIS, "min", r#""0""#);
-        let table: [(&str, &str, String, Option<&str>); 9] = [
+        let missing = constraint("ix://agent-ix/conformance/Nope", "maxLength", "5");
+        let unit = constraint("ix://filament/unit/ms", "min", r#""1""#);
+        let table: [(&str, &str, String, Option<&str>); 12] = [
             (
                 "a field's own list naming it",
                 "/ir/types/8/fields/1/constraints",
@@ -546,6 +555,24 @@ mod tests {
                 format!("[{millis}]"),
                 None,
             ),
+            (
+                "the type list naming a missing type",
+                "/ir/types/8/constraints",
+                format!("[{missing}]"),
+                Some("/ir/types/8/constraints/0/appliesTo"),
+            ),
+            (
+                "a field's list naming a missing type",
+                "/ir/types/8/fields/0/constraints",
+                format!("[{missing}]"),
+                Some("/ir/types/8/fields/0/constraints/0/appliesTo"),
+            ),
+            (
+                "the type list naming a unit",
+                "/ir/types/8/constraints",
+                format!("[{unit}]"),
+                None,
+            ),
         ];
         let base = parse(CORE).expect("published base bundle");
         for (name, path, value, expected) in table {
@@ -565,6 +592,100 @@ mod tests {
                 .collect();
             let expected: Vec<(&str, &str)> = expected
                 .map(|pointer| ("agent-ix.semantic-ir.UNRESOLVED_TYPE_REF", pointer))
+                .into_iter()
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
+    }
+
+    /// A constraint naming a unit states a bound in that unit: `min` and `max`
+    /// take a canonical rational string and no other keyword applies.
+    #[test]
+    #[trace("TC-2092", "FR-050-AC-21")]
+    fn a_constraint_naming_a_unit_is_decided_as_a_quantity_bound() {
+        const NOT_APPLICABLE: &str = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+        const OUTSIDE_I128: &str = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
+        const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
+        const AT: &str = "/ir/types/8/constraints/0";
+        // (name, keyword, operand, expected (code, pointer suffix))
+        type Row<'a> = (&'a str, &'a str, &'a str, Option<(&'a str, &'a str)>);
+        let table: [Row; 11] = [
+            ("a whole bound", "min", r#""-3""#, None),
+            ("a fractional bound", "max", r#""5/2""#, None),
+            (
+                "a keyword that states no bound",
+                "maxLength",
+                "5",
+                Some((NOT_APPLICABLE, "/keyword")),
+            ),
+            (
+                "an unreduced bound",
+                "max",
+                r#""2/4""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a unit denominator",
+                "max",
+                r#""1/1""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a decimal spelling",
+                "min",
+                r#""1.5""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a zero numerator over a denominator",
+                "min",
+                r#""0/5""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a JSON number",
+                "max",
+                "3",
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a whole bound past i128",
+                "max",
+                r#""170141183460469231731687303715884105728""#,
+                Some((OUTSIDE_I128, "/operands/value")),
+            ),
+            (
+                "a numerator past i128",
+                "min",
+                r#""-170141183460469231731687303715884105729/3""#,
+                Some((OUTSIDE_I128, "/operands/value")),
+            ),
+            (
+                "a numerator with a leading zero",
+                "min",
+                r#""01/3""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+        ];
+        let base = parse(CORE).expect("published base bundle");
+        for (name, keyword, operand, expected) in table {
+            let ops = parse(&format!(
+                r#"[{{"op":"add","path":"/ir/types/8/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"ix://filament/unit/ms","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{{"source":{{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}}}}}]}}]"#
+            ))
+            .expect("patch");
+            let bundle = apply(&base, ops.as_array().unwrap()).expect("case materializes");
+            let answer =
+                check_document_members(&bundle, &Limits::default()).expect("valid bundle schema");
+            let MemberAdmission::Checked { diagnostics, .. } = answer else {
+                panic!("{name}: {answer:?}");
+            };
+            let found: Vec<(&str, String)> = diagnostics
+                .iter()
+                .map(|row| (row.code, row.pointer.clone()))
+                .collect();
+            let expected: Vec<(&str, String)> = expected
+                .as_ref()
+                .map(|(code, suffix)| (*code, format!("{AT}{suffix}")))
                 .into_iter()
                 .collect();
             assert_eq!(found, expected, "{name}");
@@ -861,6 +982,9 @@ mod tests {
     #[test]
     #[trace(
         "TC-2041",
+        "TC-2090",
+        "TC-2094",
+        "FR-050-AC-23",
         "FR-068-AC-29",
         "FR-068-AC-30",
         "FR-068-AC-31",
