@@ -1,0 +1,56 @@
+{
+	"id": "CONS-021",
+	"title": "A constraint without operands is refused at the constraint",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/0/constraints/0/identity",
+			"value": "ix://agent-ix/conformance/constraint/text-min-length"
+		},
+		{
+			"op": "remove",
+			"path": "/ir/types/0/constraints/0/operands"
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`SCHEMA_VIOLATION` per site. The sites depend on the schemas and the bundle"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2291",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/0/constraints/0",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "A constraint without operands is refused at the constraint (/ir/types/0/constraints/0)",
+					"owner": "ix://agent-ix/conformance/constraint/text-min-length",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 2,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

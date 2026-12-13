@@ -1,0 +1,92 @@
+{
+	"id": "ENUM-006",
+	"title": "A record without a kind is refused at each member the unconditioned type rules forbid",
+	"family": "enum",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "remove",
+			"path": "/ir/types/9/kind"
+		}
+	],
+	"covers": ["CR-enum"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`SCHEMA_VIOLATION` per site. The sites depend on the schemas and the bundle"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2291",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/clauses",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "A record without a kind is refused at each member the unconditioned type rules forbid (/ir/types/9/clauses)",
+					"owner": "ix://agent-ix/conformance/Root",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			},
+			{
+				"pointer": "/ir/types/9/fields",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "A record without a kind is refused at each member the unconditioned type rules forbid (/ir/types/9/fields)",
+					"owner": "ix://agent-ix/conformance/Root",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			},
+			{
+				"pointer": "/ir/types/9/operations",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "A record without a kind is refused at each member the unconditioned type rules forbid (/ir/types/9/operations)",
+					"owner": "ix://agent-ix/conformance/Root",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

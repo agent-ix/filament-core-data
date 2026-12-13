@@ -48,6 +48,30 @@
 			"verdict": "implementation-defect",
 			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
 			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-069",
+			"case": "ENUM-005",
+			"adapter": "python-backend",
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"owner": "python-backend owner under PLAT-2291",
+			"owningIssue": "PLAT-2291",
+			"severity": "medium",
+			"verdict": "implementation-defect",
+			"rationale": "The Python `jsonschema` library (4.26.0), not the adapter, places a failing `false` subschema at the node that holds the member. `Validator.descend` yields the \"False schema does not allow\" error and returns before it adds the member's path, so `properties: { \"operations\": false }` under the type's `then` reports `/ir/types/9` instead of `/ir/types/9/operations`. Minimal reproduction: schema `{\"properties\":{\"a\":false}}` on `{\"a\":1}` reports the error at the root, whose absolute path is empty; case ENUM-005 reaches it through the `typeDefinition` conditionals that forbid members. The adapter has no schema or member name to recover the location from.",
+			"reviewBy": "2027-01-31"
+		},
+		{
+			"id": "DIV-070",
+			"case": "ENUM-006",
+			"adapter": "python-backend",
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"owner": "python-backend owner under PLAT-2291",
+			"owningIssue": "PLAT-2291",
+			"severity": "medium",
+			"verdict": "implementation-defect",
+			"rationale": "The Python `jsonschema` library (4.26.0), not the adapter, places a failing `false` subschema at the node that holds the member. `Validator.descend` yields the \"False schema does not allow\" error and returns before it adds the member's path, so `properties: { \"operations\": false }` under the type's `then` reports `/ir/types/9` instead of `/ir/types/9/operations`. Minimal reproduction: schema `{\"properties\":{\"a\":false}}` on `{\"a\":1}` reports the error at the root, whose absolute path is empty; case ENUM-006 reaches it through the `typeDefinition` conditionals that forbid members. The adapter has no schema or member name to recover the location from.",
+			"reviewBy": "2027-01-31"
 		}
 	]
 }
