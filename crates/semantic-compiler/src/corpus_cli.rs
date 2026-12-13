@@ -140,3 +140,118 @@ fn answer(id: &str, case: &Json, limits: RuleLimits, out: &mut String) -> Result
 fn serde_value(value: &Json) -> Result<Value, String> {
     serde_json::from_str(&to_document_string(value)).map_err(|error| error.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
+    use agent_ix_semantic_ir::json::{to_canonical_string, Json};
+    use agent_ix_semantic_ir::patch::apply;
+    use ix_trace_rs::trace;
+
+    use super::{answer, parse, RuleLimits};
+
+    fn read(path: &str) -> Json {
+        let full = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(path);
+        let text = fs::read_to_string(&full)
+            .unwrap_or_else(|error| panic!("{} is readable: {error}", full.display()));
+        parse(&text).unwrap_or_else(|error| panic!("{path} is JSON: {error}"))
+    }
+
+    fn built(bases: &[(String, Json)], case: &Json, base: &str, ops: &str) -> Json {
+        let id = case.get(base).and_then(Json::as_str).unwrap_or_default();
+        let (_, document) = bases
+            .iter()
+            .find(|(known, _)| known == id)
+            .unwrap_or_else(|| panic!("the corpus indexes the base {id}"));
+        let operations = case.get(ops).and_then(Json::as_array).unwrap_or(&[]);
+        apply(document, operations)
+            .unwrap_or_else(|error| panic!("the patch applies: {}", error.message))
+    }
+
+    /// Every case the corpus declares, answered through the compiler-frontend
+    /// path under the corpus depth bound, equals its authored expectation. A
+    /// regression in admission or classification fails here by case id.
+    #[trace("FR-140-AC-8", "FR-140-AC-9")]
+    #[test]
+    fn every_case_matches_through_the_compiler_frontend() {
+        let manifest = read("conformance/corpus.json");
+        let limits = RuleLimits {
+            alias_depth: manifest
+                .get("depthLimit")
+                .and_then(Json::as_i64)
+                .and_then(|limit| usize::try_from(limit).ok()),
+        };
+        let bases: Vec<(String, Json)> = manifest
+            .get("bases")
+            .and_then(Json::as_array)
+            .expect("the manifest indexes its bases")
+            .iter()
+            .map(|base| {
+                let id = base.get("id").and_then(Json::as_str).unwrap_or_default();
+                let path = base.get("path").and_then(Json::as_str).unwrap_or_default();
+                (id.to_owned(), read(path))
+            })
+            .collect();
+        let cases = manifest
+            .get("cases")
+            .and_then(Json::as_array)
+            .expect("the manifest indexes its cases");
+        assert!(
+            cases.len() > 100,
+            "the corpus indexes {} cases",
+            cases.len()
+        );
+        let mut failures = Vec::new();
+        for row in cases {
+            let id = row.get("id").and_then(Json::as_str).unwrap_or_default();
+            let path = row.get("path").and_then(Json::as_str).unwrap_or_default();
+            let case = read(path);
+            let mut members = vec![("input".to_owned(), built(&bases, &case, "base", "ops"))];
+            if case.has("beforeBase") {
+                members.push((
+                    "before".to_owned(),
+                    built(&bases, &case, "beforeBase", "beforeOps"),
+                ));
+            }
+            let mut out = String::new();
+            if let Err(error) = answer(id, &Json::Object(members), limits, &mut out) {
+                failures.push(format!("{id}: {error}"));
+                continue;
+            }
+            let answered = parse(&out).expect("the answer is JSON");
+            let expected = case.get("expected").expect("an authored expectation");
+            let render = |value: Option<&Json>| value.map(to_canonical_string);
+            for member in ["resultState", "classification"] {
+                if render(answered.get(member)) != render(expected.get(member)) {
+                    failures.push(format!("{id}: {member} differs from the expectation"));
+                }
+            }
+            let list = |value: &Json| -> Vec<Json> {
+                value
+                    .get("diagnostics")
+                    .and_then(Json::as_array)
+                    .unwrap_or(&[])
+                    .to_vec()
+            };
+            let (got, want) = (list(&answered), list(expected));
+            let same_diagnostics = got.len() == want.len()
+                && got.iter().zip(&want).all(|(got, want)| {
+                    let inner = |value: &Json, name: &str| {
+                        render(value.get("diagnostic").and_then(|inner| inner.get(name)))
+                    };
+                    got.get("pointer") == want.get("pointer")
+                        && ["code", "severity", "owner", "blocking", "locus"]
+                            .iter()
+                            .all(|name| inner(got, name) == inner(want, name))
+                });
+            if !same_diagnostics {
+                failures.push(format!("{id}: diagnostics differ from the expectation"));
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+}
