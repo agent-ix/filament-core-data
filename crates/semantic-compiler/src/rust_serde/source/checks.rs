@@ -284,20 +284,17 @@ pub fn render(
                 None,
             )
         }
+        Check::Length(true, 0) => Vec::new(),
         Check::Length(minimum, limit) => {
             let op = if *minimum { "<" } else { ">" };
             let bytes = subject.scalar == Some("bytes");
-            let length = if bytes {
-                format!("{value}.as_slice().len()")
-            } else {
-                format!("{value}.chars().count()")
+            let violation = match (bytes, minimum, limit) {
+                (true, false, 0) => format!("!{value}.as_slice().is_empty()"),
+                (true, true, 1) => format!("{value}.as_slice().is_empty()"),
+                (true, _, _) => format!("{value}.as_slice().len() {op} {limit}usize"),
+                (false, _, _) => format!("{value}.chars().count() {op} {limit}usize"),
             };
-            condition(
-                check,
-                format!("{length} {op} {limit}usize"),
-                &limit.to_string(),
-                (!bytes).then(string),
-            )
+            condition(check, violation, &limit.to_string(), (!bytes).then(string))
         }
         Check::Decimal(operator, limit) => {
             let order = match operator {
@@ -448,8 +445,41 @@ pub fn render(
 
 #[cfg(test)]
 mod tests {
-    use super::matcher_condition;
+    use super::{matcher_condition, render, Check, Constraint, Subject};
     use ix_trace_rs::trace;
+
+    #[test]
+    fn byte_bounds_distinguish_empty_nonempty_and_larger_limits() {
+        let subject = Subject {
+            constant: "PAYLOAD",
+            scalar: Some("bytes"),
+            inner: "crate::support::Bytes",
+            value: "value",
+            item_type: None,
+            item_scalar: None,
+            wrapper_depth: 0,
+        };
+        let bound = |minimum, limit| {
+            let constraint = Constraint {
+                identity: "ix://example/constraint",
+                keyword: if minimum { "minLength" } else { "maxLength" },
+                check: Check::Length(minimum, limit),
+            };
+            render(&subject, &constraint, 0, 12)
+        };
+        assert!(bound(true, 0).is_empty());
+        for (minimum, limit, predicate) in [
+            (true, 1, "value.as_slice().is_empty()"),
+            (false, 0, "!value.as_slice().is_empty()"),
+            (true, 2, "value.as_slice().len() < 2usize"),
+            (false, 1, "value.as_slice().len() > 1usize"),
+        ] {
+            assert_eq!(
+                bound(minimum, limit)[0].trim(),
+                format!("if {predicate} {{")
+            );
+        }
+    }
 
     #[trace("FR-060-AC-3")]
     #[test]

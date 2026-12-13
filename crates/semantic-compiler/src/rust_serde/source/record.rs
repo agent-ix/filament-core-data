@@ -312,6 +312,8 @@ fn constructor(model: &Record<'_>, output: &mut Vec<String>, retained: bool) {
         ],
     );
     if parameters.len() > 7 {
+        // Each parameter carries one authored member or the retained unknowns.
+        // Keep construction atomic even when the record exceeds Clippy's threshold.
         output.push("    #[allow(clippy::too_many_arguments)]".to_owned());
     }
     let inline = format!(

@@ -253,31 +253,19 @@ pub(super) fn render(constant: &str, field: &RecordField<'_>, output: &mut Vec<S
         return false;
     }
     if field.optional || field.nullable {
-        let nested = field.optional && field.nullable;
-        let indentation = if nested {
-            "                "
-        } else {
-            "            "
-        };
-        let element = element_checks(field, &constant, "*value", indentation, error);
+        let element = element_checks(field, &constant, "*value", "            ", error);
         if element.is_empty() {
             return false;
         }
-        let binding = if field.optional {
+        let binding = if field.optional && field.nullable {
+            "Some(crate::support::Nullable::Value(value))"
+        } else if field.optional {
             "Some(value)"
         } else {
             "crate::support::Nullable::Value(value)"
         };
         output.push(format!("        if let {binding} = &{identifier} {{"));
-        if nested {
-            output.push(
-                "            if let crate::support::Nullable::Value(value) = value {".to_owned(),
-            );
-        }
         output.extend(element);
-        if nested {
-            output.push("            }".to_owned());
-        }
         output.push("        }".to_owned());
         return false;
     }
