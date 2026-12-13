@@ -72,8 +72,8 @@ artefacts rather than asserted in a pull-request description.
 | `unknownPolicy` tightened toward `reject` | `unknown-policy` | `semantic` | `breaking` |
 | Multiplicity widened; narrowed; `ordered` or `unique` flipped | `field` | `semantic` | `additive`; `breaking`; `breaking` |
 | `unit` changed | `field` | `semantic` | `breaking` |
-| Dimension added; removed; or, under an unchanged identity, `base` or `terms` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
-| Unit definition added; removed; or, under an unchanged identity, `dimension`, `target`, `scale` or `offset` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
+| Dimension added; removed; or, under an unchanged identity, `name`, `base` or `terms` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
+| Unit definition added; removed; or, under an unchanged identity, `name`, `dimension`, `target`, `scale` or `offset` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Dimension equivalence added; removed; or, under an unchanged identity, `dimensions` or `rootScale` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Relationship added; removed; retargeted; `composite`, `category`, `direction` or an end changed | `type` | `semantic` | `conditional`; `breaking`; `breaking`; `breaking` |
 | Operation added; its `name`, `params`, `returns`, `fails`, `pre`, `post`, `frame` or `redefines` changed | `type` | `semantic` | `additive`; `breaking` |
