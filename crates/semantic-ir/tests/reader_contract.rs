@@ -324,47 +324,56 @@ fn refuses_unused_kinds_outside_the_recognized_population_meaning() {
 }
 
 /// Decide the package base with the first `target` member equal to `from`
-/// replaced by `to`, and return the diagnostic codes.
-fn codes_after_retargeting(from: &str, to: &str) -> Vec<&'static str> {
+/// replaced by `to`, and return each diagnostic's code and pointer.
+fn diagnostics_after_retargeting(from: &str, to: &str) -> Vec<(&'static str, String)> {
     let old = format!(r#""target": "{from}""#);
     let input = PACKAGE_BASE.replacen(&old, &format!(r#""target": "{to}""#), 1);
     assert_ne!(input, PACKAGE_BASE, "expected to replace the target");
     decide(&parse(&input).expect("package base"))
         .diagnostics
         .iter()
-        .map(|row| row.code)
+        .map(|row| (row.code, row.pointer.clone()))
         .collect()
 }
 
 #[trace("FR-050-AC-19")]
 #[test]
 fn reference_target_provided_by_graph_export_resolves() {
-    let codes = codes_after_retargeting(
+    let found = diagnostics_after_retargeting(
         "ix://agent-ix/conformance/Node",
         "ix://agent-ix/kernel/Text",
     );
-    assert!(codes.is_empty(), "{codes:?}");
+    assert!(found.is_empty(), "{found:?}");
 }
 
 #[trace("FR-050-AC-19")]
 #[test]
 fn reference_target_in_no_export_is_unresolved() {
-    let codes = codes_after_retargeting(
+    let found = diagnostics_after_retargeting(
         "ix://agent-ix/conformance/Node",
         "ix://agent-ix/kernel/Absent",
     );
-    assert_eq!(codes, ["agent-ix.semantic-ir.UNRESOLVED_TYPE_REF"]);
+    assert_eq!(
+        found,
+        [(
+            "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+            "/ir/types/7/target".to_owned()
+        )]
+    );
 }
 
 #[trace("FR-050-AC-19")]
 #[test]
 fn alias_target_provided_by_graph_export_is_unresolved() {
-    let codes = codes_after_retargeting(
+    let found = diagnostics_after_retargeting(
         "ix://agent-ix/conformance/Count",
         "ix://agent-ix/kernel/Text",
     );
     assert!(
-        codes.contains(&"agent-ix.semantic-ir.UNRESOLVED_TYPE_REF"),
-        "{codes:?}"
+        found.contains(&(
+            "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+            "/ir/types/2/target".to_owned()
+        )),
+        "{found:?}"
     );
 }
