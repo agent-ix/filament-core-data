@@ -276,6 +276,102 @@
 			"verdict": "implementation-defect",
 			"rationale": "The corpus expects `conditional`; `diffSemanticContract` returns `additive`. The contract states that \"Optional additions are additive only when every target and known consumer preserves, ignores, or surfaces them as declared\", and this case declares no consumer policy at all — so no known consumer preserves the addition and the promotion is conditional. `additionDisposition` (`src/compiler/compat/diff.mjs:104`) reads an absent policy list as permission and returns `additive`, which is a relaxation the contract does not license. The observed change is the addition of the union variant `status`.",
 			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-057",
+			"case": "REF-005",
+			"adapter": "compiler-frontend",
+			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"owner": "compiler-frontend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "contracts-v1.md and ADR-0009 resolve a `reference` target against a document type or a selected package graph export, as a relationship target does. This reader resolves a reference target against document types and native types only, so it refuses a target that only a package graph export provides.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-058",
+			"case": "REF-005",
+			"adapter": "compiler-frontend",
+			"code": "result-state",
+			"owner": "compiler-frontend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-059",
+			"case": "REF-005",
+			"adapter": "python-backend",
+			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"owner": "python-backend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "contracts-v1.md and ADR-0009 resolve a `reference` target against a document type or a selected package graph export, as a relationship target does. This reader resolves a reference target against document types and native types only, so it refuses a target that only a package graph export provides.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-060",
+			"case": "REF-005",
+			"adapter": "python-backend",
+			"code": "result-state",
+			"owner": "python-backend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-061",
+			"case": "REF-005",
+			"adapter": "rust-backend",
+			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			"owner": "rust-backend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "contracts-v1.md and ADR-0009 resolve a `reference` target against a document type or a selected package graph export, as a relationship target does. This reader resolves a reference target against document types and native types only, so it refuses a target that only a package graph export provides.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-062",
+			"case": "REF-005",
+			"adapter": "rust-backend",
+			"code": "result-state",
+			"owner": "rust-backend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-063",
+			"case": "REL-010",
+			"adapter": "compiler-frontend",
+			"code": "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+			"owner": "compiler-frontend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The reader is given unknown exports in direct admission, so it suppresses a missing foreign relationship target instead of refusing it, even where the document names no import that could provide it. The oracle refuses a target no document type or package graph export provides.",
+			"reviewBy": "2026-12-31"
+		},
+		{
+			"id": "DIV-064",
+			"case": "REL-010",
+			"adapter": "compiler-frontend",
+			"code": "result-state",
+			"owner": "compiler-frontend owner under PLAT-2236",
+			"owningIssue": "PLAT-2236",
+			"severity": "high",
+			"verdict": "implementation-defect",
+			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
+			"reviewBy": "2026-12-31"
 		}
 	]
 }

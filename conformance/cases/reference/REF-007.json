@@ -1,0 +1,57 @@
+{
+	"id": "REF-007",
+	"title": "A reference target that no source provides is rejected beside a declared import",
+	"family": "reference",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/7/target",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/7/target",
+			"value": "ix://agent-ix/kernel/Absent"
+		}
+	],
+	"covers": ["CR-reference"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "Relationship targets resolve to a document type or a selected package graph"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-219",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/7/target",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+					"severity": "error",
+					"message": "the reference target resolves to no declared type",
+					"owner": "ix://agent-ix/conformance/NodeRef",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

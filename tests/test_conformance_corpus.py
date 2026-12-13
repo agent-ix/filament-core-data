@@ -316,10 +316,10 @@ def test_tc336_registers_name_their_owner() -> None:
     """TC-638: every contract gap and every adapter slot names its owning issue."""
     assert GAPS["gaps"], "the corpus found no contract gap, which would itself be news"
     for gap in GAPS["gaps"]:
-        assert re.search(r"#\d+$", gap["owningIssue"]), gap["id"]
+        assert re.search(r"(#\d+|^[A-Z]+-\d+)$", gap["owningIssue"]), gap["id"]
         assert gap["status"] == "open", gap["id"]
     for adapter in REGISTRY["adapters"]:
-        assert re.search(r"#\d+$", adapter["owningIssue"]), adapter["id"]
+        assert re.search(r"(#\d+|^[A-Z]+-\d+)$", adapter["owningIssue"]), adapter["id"]
 
 
 def test_tc325_thresholds_and_registry_agree() -> None:
