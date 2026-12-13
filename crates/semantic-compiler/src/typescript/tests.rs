@@ -466,7 +466,9 @@ assert.equal(refused.errors[0].code, "agent-ix.typescript-backend.ACCESSOR_MEMBE
     );
 }
 
-fn execute_package(files: &[crate::targets::File], script: &str) {
+/// Writes the package to a new directory and compiles it with the pinned
+/// `tsc` under the strictest flags the package supports.
+fn compile_package(files: &[crate::targets::File]) -> tempfile::TempDir {
     let scratch = tempfile::tempdir().expect("generated package directory");
     for file in files {
         fs::write(scratch.path().join(&file.path), &file.text).expect("generated file");
@@ -495,7 +497,11 @@ fn execute_package(files: &[crate::targets::File], script: &str) {
         String::from_utf8_lossy(&compiled.stdout),
         String::from_utf8_lossy(&compiled.stderr)
     );
+    scratch
+}
 
+fn execute_package(files: &[crate::targets::File], script: &str) {
+    let scratch = compile_package(files);
     let runtime = Command::new("node")
         .current_dir(scratch.path())
         .args(["--input-type=module", "--eval", script])
@@ -655,4 +661,128 @@ fn construct_projection_carries_declared_method_states_and_effective_fields() {
     assert!(result.contains("export interface OrderRepository {\n\tfindById(id: UUID): Order | undefined;\n\tsave(order: Order): Order;\n}"));
     assert!(result.contains("export type OrderLifecycleState = \"placed\" | \"shipped\";"));
     assert!(!result.contains("export interface Ordering"));
+}
+
+/// `node` as a new definition: its identity, and every identity under it, take
+/// `name`, and an identity outside the definition's own, such as a variant's or a
+/// constraint's, and a diagnostic code take it as a suffix.
+fn definition_named(node: &Value, name: &str) -> Value {
+    fn rewrite(value: &mut Value, from: &str, to: &str, name: &str) {
+        match value {
+            Value::String(text) => {
+                if text == from {
+                    *text = to.to_owned();
+                } else if let Some(rest) = text.strip_prefix(&format!("{from}/")) {
+                    *text = format!("{to}/{rest}");
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    rewrite(item, from, to, name);
+                }
+            }
+            Value::Object(members) => {
+                for (key, member) in members.iter_mut() {
+                    rewrite(member, from, to, name);
+                    let suffixed = match key.as_str() {
+                        "identity" => member
+                            .as_str()
+                            .filter(|text| !text.starts_with(to))
+                            .map(|text| format!("{text}-{name}")),
+                        "diagnosticCode" => member
+                            .as_str()
+                            .map(|text| format!("{text}_{}", name.to_uppercase())),
+                        _ => None,
+                    };
+                    if let Some(suffixed) = suffixed {
+                        *member = suffixed.into();
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let from = node["identity"].as_str().expect("identity").to_owned();
+    let to = format!("ix://agent-ix/conformance/{name}");
+    let mut renamed = node.clone();
+    rewrite(&mut renamed, &from, &to, name);
+    renamed["displayName"] = name.into();
+    renamed
+}
+
+#[test]
+#[trace("TC-2020", "FR-064-AC-30")]
+fn a_definition_named_like_a_global_the_package_refers_to_still_compiles() {
+    const GLOBALS: &[&str] = &[
+        "Array",
+        "ArrayBuffer",
+        "Awaited",
+        "BigInt",
+        "Boolean",
+        "DataView",
+        "Date",
+        "Error",
+        "Exclude",
+        "Extract",
+        "Float32Array",
+        "Function",
+        "Infinity",
+        "Intl",
+        "Iterable",
+        "Iterator",
+        "JSON",
+        "Map",
+        "Math",
+        "NaN",
+        "NonNullable",
+        "Number",
+        "Object",
+        "Omit",
+        "Partial",
+        "Pick",
+        "Promise",
+        "Readonly",
+        "ReadonlyArray",
+        "ReadonlyMap",
+        "ReadonlySet",
+        "Record",
+        "Reflect",
+        "RegExp",
+        "Required",
+        "Set",
+        "String",
+        "Symbol",
+        "TextDecoder",
+        "TextEncoder",
+        "Uint8Array",
+        "WeakMap",
+        "WeakSet",
+        "globalThis",
+    ];
+    let original: Value = serde_json::from_str(INPUT).expect("fixture JSON");
+    for kind in [
+        "Text", "Millis", "Status", "TextList", "TextMap", "Payload", "NodeRef", "Node",
+    ] {
+        let template = original["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["displayName"] == kind)
+            .expect("template definition");
+        let mut input = original.clone();
+        input["types"]
+            .as_array_mut()
+            .unwrap()
+            .extend(GLOBALS.iter().map(|name| definition_named(template, name)));
+        let read =
+            read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
+        assert!(
+            read.diagnostics().is_empty(),
+            "{kind}: {:?}",
+            read.diagnostics()
+        );
+        let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{kind}: {error}"));
+        let files = package::render(&model).unwrap_or_else(|error| panic!("{kind}: {error}"));
+        compile_package(&files);
+    }
 }

@@ -96,9 +96,11 @@ const RESERVED: &[&str] = &[
     "RELATIONSHIPS",
     "OCCURRENCES",
     "DOCUMENT_EXTENSIONS",
+    // The generated validators name this global type unqualified.
+    "Record",
 ];
 
-#[implements("FR-064-AC-13", "FR-064-AC-22")]
+#[implements("FR-064-AC-13", "FR-064-AC-22", "FR-064-AC-30")]
 pub(super) fn identifier_for(identity: &str, display_name: &str) -> String {
     let identifier_part =
         |character: char| character.is_ascii_alphanumeric() || matches!(character, '_' | '$');
@@ -163,13 +165,14 @@ mod tests {
     use ix_trace_rs::trace;
 
     #[test]
-    #[trace("FR-064-AC-13", "FR-064-AC-22")]
+    #[trace("FR-064-AC-13", "FR-064-AC-22", "FR-064-AC-30")]
     fn names_follow_the_display_name_with_stable_escapes_and_reservations() {
         let identity = "ix://agent-ix/conformance/FR-006";
         for (name, expected) in [
             ("Document", "Document"),
             ("interface", "interface_"),
             ("TYPE_IDENTITIES", "TYPE_IDENTITIES_"),
+            ("Record", "Record_"),
             ("__proto__", "__proto___"),
             ("9İ🦀$", "_9_u0130_u1f980$"),
             ("", "TypeFR_u002d006"),
