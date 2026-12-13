@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.3.0",
+	"corpusVersion": "4.4.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -510,6 +510,12 @@
 		{
 			"id": "CONS-010",
 			"path": "conformance/cases/constraint/CONS-010.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-011",
+			"path": "conformance/cases/constraint/CONS-011.json",
 			"family": "constraint",
 			"class": "negative"
 		},

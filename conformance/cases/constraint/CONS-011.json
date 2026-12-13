@@ -1,0 +1,68 @@
+{
+	"id": "CONS-011",
+	"title": "A type-level constraint aimed at an identity nothing declares is refused",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/8/constraints/-",
+			"value": {
+					"identity": "ix://agent-ix/conformance/constraint/nope-max-length",
+					"keyword": "maxLength",
+					"appliesTo": "ix://agent-ix/conformance/Nope",
+					"operands": { "value": 5 },
+					"diagnosticCode": "agent-ix.conformance.NOPE_MAX_LENGTH",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2301",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/constraints/0/appliesTo",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+					"severity": "error",
+					"message": "appliesTo does not resolve: ix://agent-ix/conformance/Nope",
+					"owner": "ix://agent-ix/conformance/constraint/nope-max-length",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			}
+		]
+	}
+}

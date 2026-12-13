@@ -476,7 +476,13 @@ mod tests {
     /// A constraint naming a field or parameter is decided only in that
     /// member's own list; a type list may still name another type.
     #[test]
-    #[trace("TC-2061", "FR-050-AC-20", "FR-050-AC-21")]
+    #[trace(
+        "TC-2061",
+        "TC-2090",
+        "FR-050-AC-20",
+        "FR-050-AC-21",
+        "FR-050-AC-23"
+    )]
     fn a_constraint_naming_a_member_belongs_in_that_members_own_list() {
         const LABEL: &str = "ix://agent-ix/conformance/Node/label";
         const SIZE: &str = "ix://agent-ix/conformance/Root/resize/size";
@@ -491,7 +497,8 @@ mod tests {
         let label = constraint(LABEL, "maxLength", "5");
         let size = constraint(SIZE, "min", r#""0""#);
         let millis = constraint(MILLIS, "min", r#""0""#);
-        let table: [(&str, &str, String, Option<&str>); 9] = [
+        let missing = constraint("ix://agent-ix/conformance/Nope", "maxLength", "5");
+        let table: [(&str, &str, String, Option<&str>); 11] = [
             (
                 "a field's own list naming it",
                 "/ir/types/8/fields/1/constraints",
@@ -545,6 +552,18 @@ mod tests {
                 "/ir/types/8/constraints",
                 format!("[{millis}]"),
                 None,
+            ),
+            (
+                "the type list naming a missing type",
+                "/ir/types/8/constraints",
+                format!("[{missing}]"),
+                Some("/ir/types/8/constraints/0/appliesTo"),
+            ),
+            (
+                "a field's list naming a missing type",
+                "/ir/types/8/fields/0/constraints",
+                format!("[{missing}]"),
+                Some("/ir/types/8/fields/0/constraints/0/appliesTo"),
             ),
         ];
         let base = parse(CORE).expect("published base bundle");

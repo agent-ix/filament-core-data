@@ -392,7 +392,7 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-142-AC-19", "FR-050-AC-20", "FR-050-AC-21")]
+    #[implements("FR-142-AC-19", "FR-050-AC-20", "FR-050-AC-21", "FR-050-AC-23")]
     fn constraints(&mut self, node: &'a Json, at: &str) {
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
             let site = index(&child(at, "constraints"), position);
@@ -421,6 +421,14 @@ impl<'a> Check<'a> {
                 identity
             };
             let (subject, hops) = self.symbols.resolve(subject_ref);
+            if matches!(subject, Subject::Missing) && text(node, "identity") != Some(identity) {
+                self.emit(
+                    UNRESOLVED_TYPE_REF,
+                    child(&site, "appliesTo"),
+                    "a constraint subject resolves to a declared type, field, parameter or native type",
+                );
+                continue;
+            }
             let (kind, scalar) = if hops > self.limits.max_alias_depth {
                 (None, None)
             } else {
