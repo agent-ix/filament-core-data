@@ -6,7 +6,7 @@ from __future__ import annotations
 from enum import Enum, StrEnum
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel, constr
+from pydantic import BaseModel, ConfigDict, Field, RootModel, StringConstraints
 from typing_extensions import TypeAliasType
 
 
@@ -328,7 +328,8 @@ class ConstructDeclaration(BaseModel):
     meaning: Annotated[
         str,
         Field(
-            description='Filament meaning id (e.g. filament.meaning.entity).', min_length=1
+            description='Filament meaning id (e.g. filament.meaning.entity).',
+            min_length=1,
         ),
     ]
     members: Annotated[
@@ -569,6 +570,12 @@ class RecordValidation(BaseModel):
     schema_: Annotated[str, Field(alias='schema', min_length=1)]
 
 
+class RecordVersion(RootModel[str]):
+    root: Annotated[
+        str, Field(pattern='^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$')
+    ]
+
+
 class Direction(Enum):
     outgoing = 'outgoing'
     incoming = 'incoming'
@@ -618,6 +625,7 @@ class Language(Enum):
 
 class Syntax(Enum):
     rust_attribute = 'rust_attribute'
+    python_decorator = 'python_decorator'
 
 
 class TraceImplementsForm(BaseModel):
@@ -630,7 +638,7 @@ class TraceImplementsForm(BaseModel):
     syntax: Annotated[
         Syntax | None,
         Field(
-            description='A complete outer Rust attribute attached to a declaration; Rust only.'
+            description='A Rust attribute or Python decorator attached to a declaration in the corresponding language.'
         ),
     ] = None
     template: str | None = None
@@ -784,6 +792,23 @@ class WhereValue(RootModel[str]):
             description='A non-blank string: one `where.values` entry.', pattern='\\S'
         ),
     ]
+
+
+class Profile(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: Annotated[str, Field(pattern='\\S')]
+    owner: Annotated[str, Field(pattern='\\S')]
+    version: RecordVersion
+
+
+class CoreRecord(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    profile: Profile
+    version: RecordVersion
 
 
 class ArchetypeEntry(BaseModel):
@@ -1075,6 +1100,12 @@ class FilamentModuleManifest(BaseModel):
             description='Rights-aware clause-set files, resolved relative to the module root.'
         ),
     ] = None
+    core_record: Annotated[
+        CoreRecord | None,
+        Field(
+            description='Exact Quire record and domain profile pins. The loader resolves the tuple offline.'
+        ),
+    ] = None
     depends_on: list[DependsOnItem] | None = None
     description: str | None = None
     doc_kinds: list[DocKind] | None = None
@@ -1085,7 +1116,7 @@ class FilamentModuleManifest(BaseModel):
         ),
     ] = None
     grammar_severity: Annotated[
-        dict[constr(pattern=r'^[^\s:]+:[^\s:]+$'), GrammarSeverity] | None,
+        dict[Annotated[str, StringConstraints(pattern=r'^[^\s:]+:[^\s:]+$')], GrammarSeverity] | None,
         Field(
             description='Mergeable per-check grammar severity registry (quire FR-048): `<grammar>:<check>` -> off | warning | error. Each key is exactly two non-empty, whitespace-free halves around one colon.'
         ),

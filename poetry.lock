@@ -233,15 +233,13 @@ files = [
 
 [[package]]
 name = "datamodel-code-generator"
-version = "0.76.0"
+version = "0.83.1.dev61+g8ea978daa"
 description = "Datamodel Code Generator"
 optional = false
 python-versions = ">=3.10"
 groups = ["python-backend"]
-files = [
-    {file = "datamodel_code_generator-0.76.0-py3-none-any.whl", hash = "sha256:cff9d19faa9072cfc19a04d11ac5e30d0e1a846bd1f843f05f37841941fe3e62"},
-    {file = "datamodel_code_generator-0.76.0.tar.gz", hash = "sha256:782ad3d17ea53f3a2300347d4058e281ba749ff57821712464f88c1ce75876c8"},
-]
+files = []
+develop = false
 
 [package.dependencies]
 argcomplete = ">=2.10.1,<4"
@@ -252,18 +250,27 @@ isort = {version = ">=4.3.21,<9", markers = "sys_platform != \"emscripten\""}
 jinja2 = ">=2.10.1,<4"
 pydantic = {version = ">=2,<3", markers = "python_version < \"3.14\""}
 pyyaml = ">=6.0.1"
+typing-extensions = ">=4.16,<5"
 
 [package.extras]
-all = ["graphql-core (>=3.2.3)", "grpcio-tools (>=1.62,<2)", "httpx (>=0.24.1)", "openapi-spec-validator (>=0.2.8,<0.8)", "prance (>=0.18.2)", "pysnooper (>=0.4.1,<2)", "ruff (>=0.9.10)", "watchfiles (>=1.1)"]
+all = ["black (>=19.10b0) ; sys_platform != \"emscripten\"", "graphql-core (>=3.2.3)", "grpcio-tools (>=1.62,<2)", "httpx (>=0.24.1)", "isort (>=4.3.21,<9) ; sys_platform != \"emscripten\"", "openapi-spec-validator (>=0.2.8,<0.8)", "prance (>=0.18.2)", "pysnooper (>=0.4.1,<2)", "ruff (>=0.9.10)", "watchfiles (>=1.1)"]
+black = ["black (>=19.10b0) ; sys_platform != \"emscripten\""]
 debug = ["pysnooper (>=0.4.1,<2)"]
 graphql = ["graphql-core (>=3.2.3)"]
 http = ["httpx (>=0.24.1)"]
 httpx2 = ["httpx2 (>=2,<3)"]
+isort = ["isort (>=4.3.21,<9) ; sys_platform != \"emscripten\""]
 protobuf = ["grpcio-tools (>=1.62,<2)"]
 ruff = ["ruff (>=0.9.10)"]
 ryaml = ["ryaml (>=0.5.1)"]
 validation = ["openapi-spec-validator (>=0.2.8,<0.8)", "prance (>=0.18.2)"]
 watch = ["watchfiles (>=1.1)"]
+
+[package.source]
+type = "git"
+url = "https://github.com/datamodel-code-generator/datamodel-code-generator.git"
+reference = "8ea978daa62097e23885b34e4003ea38edf35319"
+resolved_reference = "8ea978daa62097e23885b34e4003ea38edf35319"
 
 [[package]]
 name = "dunamai"
@@ -1682,4 +1689,4 @@ typing-extensions = ">=4.15.0"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<3.14"
-content-hash = "fa2c8bb05cfaf48c7c38d9c23bdd4b876b37764a40775723331ea5aec7d37d99"
+content-hash = "54d298d8eb4e172c0563680d8cb29d1956e460457e2b84040f1e4c17b16e6fa8"

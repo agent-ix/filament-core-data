@@ -942,7 +942,13 @@
 					"$ref": "common.schema.json#/$defs/origin"
 				},
 				"constraints": {
-					"type": "array"
+					"type": "array",
+					"items": {
+						"anyOf": [
+							{ "$ref": "#/$defs/rationalBoundConstraint" },
+							{ "$ref": "#/$defs/constraint" }
+						]
+					}
 				},
 				"extensions": {
 					"type": "array",
@@ -1125,16 +1131,7 @@
 					},
 					"then": {
 						"properties": {
-							"kind": { "$ref": "#/$defs/constructKind" },
-							"constraints": {
-								"type": "array",
-								"items": {
-									"anyOf": [
-										{ "$ref": "#/$defs/rationalBoundConstraint" },
-										{ "$ref": "#/$defs/constraint" }
-									]
-								}
-							}
+							"kind": { "$ref": "#/$defs/constructKind" }
 						}
 					},
 					"else": {

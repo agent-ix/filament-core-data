@@ -19,7 +19,7 @@ python = ">=3.13,<3.14"
 # against the versions that produced them, and the generator's advisory floor is
 # a version comparison, not a range. The `http` and `httpx2` extras are
 # deliberately absent so remote reference fetching has no transport at all.
-datamodel-code-generator = "0.76.0"
+datamodel-code-generator = { git = "https://github.com/datamodel-code-generator/datamodel-code-generator.git", rev = "8ea978daa62097e23885b34e4003ea38edf35319" }
 pydantic = "2.12.5"
 msgspec = "0.21.1"
 mypy = "1.19.1"

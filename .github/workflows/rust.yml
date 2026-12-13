@@ -44,6 +44,11 @@ jobs:
           npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
       - uses: ./.github/actions/warm-test-cargo-cache
 
+      - name: Fetch dependencies for the restored Quire defaults control
+        env:
+          CARGO_NET_OFFLINE: "false"
+        run: cargo test --offline --locked -j 4 -p agent-ix-extraction-frontend --test dependency_features tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rejected -- --exact --test-threads=4
+
       - name: Rust gates
         run: make test-rust
 

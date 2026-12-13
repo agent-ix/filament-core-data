@@ -24,7 +24,13 @@ fn checked(command: &mut Command) -> Vec<u8> {
     output.stdout
 }
 
-fn consumer_graph(frontend: &Path, consumer: &Path, lock: &Path, cli: bool) -> Value {
+fn consumer_graph(
+    frontend: &Path,
+    consumer: &Path,
+    lock: &Path,
+    cli: bool,
+    cargo_options: &[&str],
+) -> Value {
     fs::create_dir_all(consumer.join("src")).expect("consumer directories");
     // JSON string quoting is also TOML basic-string quoting for these paths.
     let path =
@@ -59,7 +65,8 @@ fn consumer_graph(frontend: &Path, consumer: &Path, lock: &Path, cli: bool) -> V
     fs::copy(lock, consumer.join("Cargo.lock")).expect("seed existing dependency selections");
     let bytes = checked(
         Command::new("cargo")
-            .args(["metadata", "--format-version", "1", "--offline"])
+            .args(["metadata", "--format-version", "1"])
+            .args(cargo_options)
             .arg("--manifest-path")
             .arg(consumer.join("Cargo.toml"))
             .current_dir(workspace_dir()),
@@ -185,6 +192,7 @@ fn tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rej
         &temp.path().join("candidate-consumer"),
         &root.join("Cargo.lock"),
         false,
+        &["--offline"],
     );
     assert!(
         parser_paths(&graph).is_empty(),
@@ -229,11 +237,14 @@ fn tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rej
     assert_eq!(edge.matches(selection).count(), 1, "selected owner edge");
     let defaults = edge.replacen(selection, "", 1);
     fs::write(&manifest, selected.replacen(edge, &defaults, 1)).expect("restore defaults");
+    // Follow the workspace's offline policy. CI cache provisioning can
+    // override it here to fetch dependencies absent from the real graph.
     let control = consumer_graph(
         &frontend,
         &temp.path().join("default-consumer"),
         &owner.join("Cargo.lock"),
         false,
+        &[],
     );
     let rejected = parser_paths(&control);
     for parser in ["quire-code-extraction", "quire-code-parse", "tree-sitter"] {
@@ -267,6 +278,7 @@ fn cli_feature_is_opt_in_for_library_consumers() {
         &temp.path().join("default-consumer"),
         &root.join("Cargo.lock"),
         false,
+        &["--offline"],
     );
     assert!(
         !reachable_package_names(&default_graph).contains("clap"),
@@ -278,6 +290,7 @@ fn cli_feature_is_opt_in_for_library_consumers() {
         &temp.path().join("cli-consumer"),
         &root.join("Cargo.lock"),
         true,
+        &["--offline"],
     );
     assert!(
         reachable_package_names(&cli_graph).contains("clap"),
