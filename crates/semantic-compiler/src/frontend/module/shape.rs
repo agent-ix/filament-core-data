@@ -1,6 +1,7 @@
 //! Reachable schema documents become helper types. Only registry entries
 //! become bindings. Always resolve before naming so versions cannot alias.
 use super::{json, BTreeMap, BTreeSet, Value};
+use ix_trace_rs::implements;
 
 pub(super) struct Graph<'a> {
     source: &'a str,
@@ -11,6 +12,7 @@ pub(super) struct Graph<'a> {
 }
 
 impl<'a> Graph<'a> {
+    #[implements("FR-155-AC-3")]
     pub(super) fn new(
         source: &'a str,
         documents: &'a BTreeMap<String, Value>,
@@ -33,6 +35,7 @@ impl<'a> Graph<'a> {
         })
     }
 
+    #[implements("FR-155-AC-2")]
     pub(super) fn finish(self) -> (Vec<Value>, BTreeMap<String, String>) {
         (
             self.types.into_values().collect(),
@@ -45,6 +48,7 @@ impl<'a> Graph<'a> {
 
     // Also resolve references that only participate in validation (for
     // example Entity's contains constraint). Never ask a URL retriever.
+    #[implements("FR-155-AC-3")]
     pub(super) fn check_links(&self, doc: &Value) -> Result<(), String> {
         let mut pending = vec![doc];
         let mut visited = BTreeSet::new();
@@ -71,14 +75,17 @@ impl<'a> Graph<'a> {
         Ok(())
     }
 
+    #[implements("FR-155-AC-3")]
     fn origin(&self, path: &str) -> Value {
         json!({"source":{"sourceIdentity":self.source,"path":path,"startLine":1,"startColumn":1}})
     }
 
+    #[implements("FR-155-AC-2")]
     fn identity(&self, name: &str) -> String {
         format!("{}/{name}", self.source)
     }
 
+    #[implements("FR-155-AC-2", "FR-155-AC-3")]
     fn insert(
         &mut self,
         name: &str,
@@ -97,6 +104,7 @@ impl<'a> Graph<'a> {
         Ok(id)
     }
 
+    #[implements("FR-155-AC-2", "FR-155-AC-3")]
     pub(super) fn record(&mut self, name: &str, path: &str, doc: &Value) -> Result<String, String> {
         if doc["type"] != "object" {
             return Err(format!("{path}: expected a record"));
@@ -148,6 +156,7 @@ impl<'a> Graph<'a> {
         )
     }
 
+    #[implements("FR-155-AC-2", "FR-155-AC-3")]
     fn reference(&mut self, site: &str, path: &str, schema: &Value) -> Result<String, String> {
         if let Some(url) = schema["$ref"].as_str() {
             if let Some(name) = self.names.get(url) {
@@ -196,6 +205,7 @@ impl<'a> Graph<'a> {
         }
     }
 
+    #[implements("FR-155-AC-2", "FR-155-AC-3")]
     fn definition(&mut self, name: &str, path: &str, schema: &Value) -> Result<String, String> {
         let id = self.identity(name);
         if let Some(branches) = schema["oneOf"].as_array() {

@@ -1,4 +1,5 @@
 use super::*;
+use ix_trace_rs::trace;
 
 use jsonschema::{Draft, Registry};
 use std::{
@@ -147,6 +148,7 @@ fn cases(
     Ok(result)
 }
 
+#[trace("TC-1964", "FR-155-AC-7")]
 #[test]
 fn incomplete_coverage_fails_at_affected_binding() {
     let fixtures = BTreeMap::from([(
@@ -175,6 +177,16 @@ fn incomplete_coverage_fails_at_affected_binding() {
     assert_eq!(check(&changed, &duplicate), label);
 }
 
+#[trace(
+    "TC-1962",
+    "TC-1963",
+    "FR-155-AC-1",
+    "FR-155-AC-2",
+    "FR-155-AC-4",
+    "FR-155-AC-5",
+    "FR-155-AC-6",
+    "FR-055-AC-2"
+)]
 #[test]
 fn native_module_qualification() {
     let root = tempfile::tempdir().unwrap();

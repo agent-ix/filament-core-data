@@ -1,6 +1,7 @@
 //! Compile the declaration records of one installed module. A declaration
 //! describes an authored document, independently of the instances it models.
 use agent_ix_semantic_ir::diag::is_relative_wire_path;
+use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,6 +56,7 @@ struct Entry {
     body_extraction: Option<Value>,
 }
 
+#[implements("FR-155-AC-1", "FR-155-AC-3")]
 fn record_from_locators(entry: &Entry) -> Result<Value, String> {
     let fields = entry
         .body_extraction
@@ -80,6 +82,7 @@ fn record_from_locators(entry: &Entry) -> Result<Value, String> {
     Ok(json!({"type":"object","properties":properties,"required":required}))
 }
 
+#[implements("FR-155-AC-3")]
 fn record(entry: &Entry, documents: &BTreeMap<String, Value>) -> Result<(String, Value), String> {
     match &entry.data_schema {
         Some(value) if value.get("schema").is_some() => {
@@ -102,6 +105,7 @@ fn record(entry: &Entry, documents: &BTreeMap<String, Value>) -> Result<(String,
     }
 }
 
+#[implements("FR-155-AC-1", "FR-155-AC-3")]
 fn public_name(registry: &str, name: &str) -> Result<String, String> {
     if !name.bytes().any(|b| b.is_ascii_alphanumeric())
         || !name
@@ -121,6 +125,7 @@ fn public_name(registry: &str, name: &str) -> Result<String, String> {
 impl Module<'_> {
     /// Resolve both registries and lower their transitive schema graph.
     /// No filesystem or network resolution occurs during this operation.
+    #[implements("FR-155-AC-1", "FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-4")]
     pub fn lower(&self) -> Result<Declarations, String> {
         let manifest: Manifest =
             yaml_serde::from_str(self.manifest).map_err(|e| format!("manifest.yaml: {e}"))?;

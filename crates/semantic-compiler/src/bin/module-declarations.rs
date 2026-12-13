@@ -1,8 +1,10 @@
 //! Prepare one module's native generation input and declaration map.
 use agent_ix_semantic_compiler::frontend::module::Module;
+use ix_trace_rs::implements;
 use serde_json::Value;
 use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
 
+#[implements("FR-155-AC-3")]
 fn schemas(root: &Path) -> Result<BTreeMap<String, Value>, String> {
     if root.is_symlink() {
         return Err(format!("schema directory link {}", root.display()));
@@ -27,6 +29,7 @@ fn schemas(root: &Path) -> Result<BTreeMap<String, Value>, String> {
     Ok(docs)
 }
 
+#[implements("FR-155-AC-2")]
 fn emit(source: &Path, core: &Path, namespace: &str) -> Result<BTreeMap<String, Value>, String> {
     let bridge = Path::new(env!("CARGO_MANIFEST_DIR")).join("typespec/module.mjs");
     let output = Command::new("node")
@@ -50,6 +53,7 @@ fn emit(source: &Path, core: &Path, namespace: &str) -> Result<BTreeMap<String, 
         .map(|(file, schema)| (format!("schemas/{file}"), schema))
         .collect())
 }
+#[implements("FR-155-AC-1", "FR-155-AC-2", "FR-155-AC-3")]
 fn main() -> Result<(), String> {
     let mut args = env::args_os().skip(1);
     let root = args.next().ok_or("expected module root")?;

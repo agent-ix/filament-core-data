@@ -1,9 +1,11 @@
 //! Pydantic dataclass codec for generated module declarations.
 //! Dataclasses lack BaseModel's fields-set tracker. Record omissions on
 //! the model at decode time with Pydantic's own missing-value sentinel.
+use ix_trace_rs::implements;
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict, PyList};
 
+#[implements("FR-155-AC-6")]
 fn mark_absent(
     decoded: &Bound<'_, PyAny>,
     wire: &Bound<'_, PyAny>,
@@ -40,6 +42,7 @@ fn mark_absent(
 
 /// Validate a JSON document and return its generated dataclass instance.
 #[pyfunction]
+#[implements("FR-155-AC-6")]
 pub fn decode<'py>(model: &Bound<'py, PyAny>, document: &str) -> PyResult<Bound<'py, PyAny>> {
     let py = model.py();
     let core = py.import("pydantic_core")?;
@@ -53,6 +56,7 @@ pub fn decode<'py>(model: &Bound<'py, PyAny>, document: &str) -> PyResult<Bound<
 
 /// Serialize current model values. Pydantic omits MISSING at every depth.
 #[pyfunction]
+#[implements("FR-155-AC-6")]
 pub fn encode<'py>(record: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyBytes>> {
     let options = PyDict::new(record.py());
     options.set_item("by_alias", true)?;
@@ -64,6 +68,7 @@ pub fn encode<'py>(record: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyBytes>> 
 }
 
 #[pymodule]
+#[implements("FR-155-AC-6")]
 fn module_dataclass(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(decode, module)?)?;
     module.add_function(wrap_pyfunction!(encode, module)?)?;

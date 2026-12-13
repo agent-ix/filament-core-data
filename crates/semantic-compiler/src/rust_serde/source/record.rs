@@ -66,6 +66,7 @@ impl RecordField<'_> {
         }
     }
 
+    #[implements("FR-055-AC-2")]
     fn field_constant(&self, record_constant: &str) -> String {
         // Raw identifier syntax belongs only at the start of an identifier.
         let field = self.identifier.strip_prefix("r#").unwrap_or(self.identifier);

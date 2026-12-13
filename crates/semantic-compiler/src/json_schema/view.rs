@@ -1,3 +1,4 @@
+use ix_trace_rs::implements;
 use std::collections::{BTreeMap, BTreeSet};
 
 use agent_ix_semantic_ir::diag::{Located, Severity};
@@ -363,6 +364,7 @@ impl<'a> View<'a> {
         schema
     }
 
+    #[implements("FR-100-AC-17")]
     fn union_variant(&self, variant: &'a Json) -> Json {
         let mut properties =
             Object::new([("kind", object([("const", get(variant, "name").clone())]))]);

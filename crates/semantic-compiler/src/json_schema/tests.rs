@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use super::project;
 
+#[trace("TC-1864", "FR-100-AC-17")]
 #[test]
 fn adjacent_union_schema_matches_the_native_wire_form() {
     use serde_json::json;

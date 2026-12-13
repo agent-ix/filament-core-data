@@ -1,5 +1,6 @@
 //! Offline module declaration binding and native consumer qualification.
 use agent_ix_semantic_compiler::frontend::module::Module;
+use ix_trace_rs::trace;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
@@ -20,6 +21,7 @@ fn lower(entries: Value, docs: &BTreeMap<String, Value>) -> Result<Value, String
     .map(|d| d.ir)
 }
 
+#[trace("TC-1960", "FR-155-AC-3")]
 #[test]
 fn inline_and_relative_bindings_match() {
     let schema =
@@ -37,6 +39,7 @@ fn inline_and_relative_bindings_match() {
     assert_eq!(field, shape(json!({"schema":"schemas/item.json"})));
 }
 
+#[trace("TC-1961", "FR-155-AC-3")]
 #[test]
 fn ambiguous_or_missing_binding_is_a_located_error() {
     let valid = json!({"name":"item","data_schema":{"type":"object","properties":{"label":{"type":"string"}}}});
