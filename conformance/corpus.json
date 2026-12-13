@@ -1030,6 +1030,30 @@
 			"class": "boundary"
 		},
 		{
+			"id": "PROV-018",
+			"path": "conformance/cases/provenance/PROV-018.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
+			"id": "PROV-019",
+			"path": "conformance/cases/provenance/PROV-019.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
+			"id": "PROV-020",
+			"path": "conformance/cases/provenance/PROV-020.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
+			"id": "PROV-021",
+			"path": "conformance/cases/provenance/PROV-021.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
 			"id": "REC-001",
 			"path": "conformance/cases/recursion/REC-001.json",
 			"family": "recursion",
