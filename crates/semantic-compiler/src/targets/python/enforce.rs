@@ -714,7 +714,9 @@ fn transitions(
     "FR-156-AC-32",
     "FR-156-AC-33",
     "FR-156-AC-34",
-    "FR-156-AC-35"
+    "FR-156-AC-35",
+    "FR-156-AC-36",
+    "FR-156-AC-38"
 )]
 fn frame_check(
     function: &str,
@@ -754,7 +756,7 @@ fn frame_check(
 /// The effective fields of a record that are optional and not nullable, by
 /// the name they carry in a document.
 fn not_nullable<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a str> {
-    if text(node, "kind") != "record" {
+    if enforcement::instance_shape(types, node).is_none() {
         return Vec::new();
     }
     types
@@ -769,7 +771,7 @@ fn not_nullable<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a str> {
 
 /// Inserts the model validator that refuses a written `null` for an optional
 /// field that is not nullable, which the producer types as `T | None`.
-#[implements("FR-054-AC-25")]
+#[implements("FR-066-AC-38")]
 fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> Result<(), String> {
     let source = package
         .files
@@ -825,8 +827,10 @@ def _semantic_state(model: _SemanticAny, attribute: str, wire: str) -> tuple[str
         return 'value', value
     written = getattr(model, '__pydantic_fields_set__', None)
     if written is None:
-        written = model.__dict__.get('_semantic_present', ())
-        return ('null' if wire in written else 'absent'), None
+        recorded = model.__dict__.get('_semantic_present')
+        if recorded is None:
+            return 'unobserved', None
+        return ('null' if wire in recorded else 'absent'), None
     return ('null' if attribute in written else 'absent'), None
 
 
@@ -839,9 +843,12 @@ def _semantic_same(
 ) -> bool:
     left = _semantic_state(before, attribute, wire)
     right = _semantic_state(after, attribute, wire)
-    if left[0] != right[0]:
+    kinds = (left[0], right[0])
+    if 'unobserved' in kinds:
+        kinds = tuple('absent' if kind != 'value' else kind for kind in kinds)
+    if kinds[0] != kinds[1]:
         return False
-    if left[0] != 'value' or not decimal:
+    if kinds[0] != 'value' or not decimal:
         return left[1] == right[1]
     one = [left[1]] if not isinstance(left[1], list) else left[1]
     other = [right[1]] if not isinstance(right[1], list) else right[1]
@@ -859,8 +866,11 @@ fn is_decimal(types: &Types<'_>, reference: &str) -> bool {
 }
 
 /// Records, for a model the producer renders as a validating dataclass, the
-/// members the input wrote, which the dataclass cannot tell from a default
-/// once it is built. A model class already tracks them.
+/// members a mapping wrote, which the dataclass cannot tell from a default
+/// once it is built. An instance built by its constructor, or copied from
+/// one, carries no record and reads an absent member and a null as the same.
+/// A model class already tracks the members it was given.
+#[implements("FR-156-AC-38")]
 fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), String> {
     let source = package
         .files
@@ -883,9 +893,8 @@ fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), St
         "    @classmethod",
         "    def _semantic_presence(cls, value, handler):",
         "        result = handler(value)",
-        "        given = value if isinstance(value, dict) else getattr(value, 'kwargs', None)",
-        "        if isinstance(given, dict):",
-        "            object.__setattr__(result, '_semantic_present', frozenset(given))",
+        "        if isinstance(value, dict):",
+        "            object.__setattr__(result, '_semantic_present', frozenset(value))",
         "        return result",
     ];
     lines.splice(end..end, body.iter().map(|line| (*line).to_owned()));

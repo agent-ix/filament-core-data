@@ -185,11 +185,24 @@ pub(super) fn call(indent: &str, head: &str, arguments: &[String], suffix: &str)
         }
     }
     let mut lines = vec![format!("{indent}{head}(")];
-    lines.extend(
-        arguments
-            .iter()
-            .map(|arg| format!("{indent}{INDENT}{arg},")),
-    );
+    let column = width(indent) + INDENT.len();
+    for argument in arguments {
+        let laid = if argument.starts_with('"') {
+            vec![argument.clone()]
+        } else {
+            lay(argument, column, column, 1, false)
+        };
+        let count = laid.len();
+        for (at, line) in laid.into_iter().enumerate() {
+            let line = if at == 0 {
+                format!("{indent}{INDENT}{line}")
+            } else {
+                line
+            };
+            let end = if at + 1 == count { "," } else { "" };
+            lines.push(format!("{line}{end}"));
+        }
+    }
     lines.push(format!("{indent}){suffix}"));
     lines
 }

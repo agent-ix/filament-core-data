@@ -631,13 +631,15 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Nullable<T> {
     }
 }
 
-/// Wraps whatever it is given in `Some`.
+/// Reads a present member as `T` and wraps it in `Some`.
 ///
-/// Serde invokes a `deserialize_with` only when the member is present, so a
-/// present `null` reaches `Nullable`'s own `Deserialize` and becomes
-/// `Some(Nullable::Null)`, while an absent member takes the `default` and
-/// becomes `None`. Without this helper `Option`'s own `Deserialize` consumes
-/// the `null` first and both states arrive as `None`.
+/// Serde invokes a `deserialize_with` only when the member is present, so an
+/// absent member takes the `default` and becomes `None`. For an optional
+/// nullable member `T` is `Nullable`, whose own `Deserialize` turns a present
+/// `null` into `Some(Nullable::Null)`; without this helper `Option`'s own
+/// `Deserialize` consumes the `null` first and both states arrive as `None`.
+/// For an optional member that is not nullable `T` is the value or the
+/// collection itself, which refuses a present `null`.
 pub fn present_or_absent<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,

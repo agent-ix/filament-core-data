@@ -39,9 +39,12 @@ fn collection_header(field: &RecordField<'_>) -> Option<Vec<String>> {
         (false, true) => "crate::support::Nullable::Value(items)",
         (true, true) => "Some(crate::support::Nullable::Value(items))",
     };
-    let line = format!("        if let {binding} = &{identifier} {{");
+    let line = format!("        if let {binding} = &{identifier}");
+    if width(&line) + 2 <= 100 {
+        return Some(vec![format!("{line} {{")]);
+    }
     if width(&line) <= 100 {
-        return Some(vec![line]);
+        return Some(vec![line, "        {".to_owned()]);
     }
     Some(vec![
         format!("        if let {binding} ="),
