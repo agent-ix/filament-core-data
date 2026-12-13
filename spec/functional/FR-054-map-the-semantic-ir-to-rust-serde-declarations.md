@@ -384,7 +384,7 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-22 | A `scalar: "bytes"` definition and a field of that type generate the `Bytes` support type; the values with the octets `00 ff` and `01 02 03 04` serialize as `"AP8="` and `"AQIDBA=="`, the empty sequence as `""`, and `"AP8="`, `"AQIDBA=="` and `""` deserialize to them; `"AP8"`, `"AP9="`, `"A P8="` and `"-_8="` each fail to deserialize with a serde error and build no value; the generated crate's `Cargo.toml` still names `serde` as its only dependency. | Test (TC-646) |
 | FR-054-AC-23 | An interface method whose operation's frame names only `modifies_receiver`, only `deletes_receiver: true` or only `deletes_parameters` takes `&mut self`, and one whose frame has every member empty takes `&self`. | Test (TC-2021) |
 | FR-054-AC-24 | A collection field whose `nullable` is true accepts `null` for the collection and refuses `null` as an element, and where its `presence` is optional an absent member, a written `null` and a value deserialize to three distinct states. | Test (TC-2050, TC-2051) |
-| FR-054-AC-25 | A field whose `presence` is optional and whose `nullable` is false refuses a written `null`, whether it is single or a collection. | Test (TC-2070) |
+| FR-054-AC-25 | The generated Rust of a field whose `presence` is optional and whose `nullable` is false refuses a written `null`, whether the field is single or a collection. | Test (TC-2070) |
 
 ## Dependencies
 
