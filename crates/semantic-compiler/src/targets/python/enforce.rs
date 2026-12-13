@@ -342,15 +342,24 @@ fn class_header(lines: &[String], class: &str) -> Result<usize, String> {
 
 /// The attribute the producer declared in a class body for the field named
 /// `name` in the document: the name itself, or the renamed attribute whose
-/// `Field(alias=...)` carries it.
+/// `Field(alias=...)` carries it, wherever the producer wrapped the
+/// declaration.
 fn attribute(lines: &[String], header: usize, end: usize, name: &str) -> Option<String> {
     let aliased = [format!("alias='{name}'"), format!("alias=\"{name}\"")];
-    lines[header + 1..end].iter().find_map(|line| {
+    let body = &lines[header + 1..end];
+    body.iter().enumerate().find_map(|(index, line)| {
         let declaration = line.strip_prefix("    ")?;
         if declaration.starts_with(' ') {
             return None;
         }
-        let (attribute, rest) = declaration.split_once(':')?;
+        let (attribute, first) = declaration.split_once(':')?;
+        let mut rest = first.to_owned();
+        for more in body[index + 1..]
+            .iter()
+            .take_while(|next| next.starts_with("     "))
+        {
+            rest.push_str(more);
+        }
         let named = attribute == name && !rest.contains("alias=");
         let renamed = aliased.iter().any(|alias| rest.contains(alias.as_str()));
         (named || renamed).then(|| attribute.to_owned())

@@ -202,6 +202,12 @@ fn rows(fixture: &Value) -> Value {
 }
 
 fn generate(fixture: &Value, target: &str, scratch: &Path) -> PathBuf {
+    generate_with_manifest(fixture, target, scratch).0
+}
+
+/// Generates the fixture's document and returns the output directory and the
+/// manifest the compiler printed.
+fn generate_with_manifest(fixture: &Value, target: &str, scratch: &Path) -> (PathBuf, Value) {
     let ir = scratch.join("ir.json");
     fs::write(&ir, serde_json::to_vec(&fixture["ir"]).unwrap()).unwrap();
     let out = scratch.join(target);
@@ -217,7 +223,8 @@ fn generate(fixture: &Value, target: &str, scratch: &Path) -> PathBuf {
         "{target}: {}",
         String::from_utf8_lossy(&result.stderr)
     );
-    out
+    let manifest = serde_json::from_slice(&result.stdout).expect("generation manifest");
+    (out, manifest)
 }
 
 fn verdicts(answers: &Value) -> BTreeMap<String, String> {
@@ -485,7 +492,14 @@ fn the_generated_typescript_validators_decide_every_row() {
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
     let scratch = tempfile::tempdir().unwrap();
-    let out = generate(&fixture, "json-schema", scratch.path());
+    let (out, manifest) = generate_with_manifest(&fixture, "json-schema", scratch.path());
+    let advisories: Vec<&str> = manifest["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["code"] == "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED")
+        .filter_map(|entry| entry["message"].as_str())
+        .collect();
     let mut documents = BTreeMap::new();
     let mut registry = Registry::new();
     for entry in fs::read_dir(&out).unwrap() {
@@ -506,16 +520,21 @@ fn the_generated_json_schema_decides_every_row() {
             let id = case["id"].as_str().unwrap().to_owned();
             let verdict = match documents.get(case["type"].as_str().unwrap()) {
                 None => NOT_DECIDED,
-                Some(_) if case["verdicts"]["json-schema"] == NOT_DECIDED => NOT_DECIDED,
                 Some(schema) => {
                     let validator = jsonschema::draft202012::options()
                         .with_registry(&registry)
                         .build(schema)
                         .expect("a generated schema compiles");
-                    if validator.is_valid(&case["value"]) {
-                        "accept"
-                    } else {
+                    let declared = case["exercises"].as_str().is_some_and(|member| {
+                        let carried = format!("carries {member} as data and enforces none");
+                        advisories.iter().any(|message| message.contains(&carried))
+                    });
+                    if !validator.is_valid(&case["value"]) {
                         "reject"
+                    } else if declared {
+                        NOT_DECIDED
+                    } else {
+                        "accept"
                     }
                 }
             };

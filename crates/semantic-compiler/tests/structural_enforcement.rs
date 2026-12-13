@@ -164,15 +164,25 @@ fn string_field(owner: &str, name: &str, origin: &Value, collection: bool) -> Va
 /// subsets the collection `class`.
 fn keyword_document() -> Value {
     let mut ir = document(CONSTRUCTS);
+    let long = "ix://agent-ix/orders/ALongScalarNameThatMakesTheProducerWrapTheDeclarationOfAnAliasedField";
+    let mut scalar = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
+    scalar["identity"] = json!(long);
+    scalar["displayName"] =
+        json!("ALongScalarNameThatMakesTheProducerWrapTheDeclarationOfAnAliasedField");
+    scalar["extensions"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(scalar);
     let machine = node_mut(&mut ir, "ix://agent-ix/orders/SM-001");
     let owner = "ix://agent-ix/orders/SM-001";
     let origin = machine["origin"].clone();
     let fields = machine["fields"].as_array_mut().unwrap();
     fields.push(string_field(owner, "from", &origin, false));
     fields.push(string_field(owner, "match", &origin, false));
-    fields.push(string_field(owner, "class", &origin, true));
+    let mut class = string_field(owner, "class", &origin, true);
+    class["typeRef"] = json!(long);
+    fields.push(class);
     let mut subsetting = string_field(owner, "in", &origin, true);
     subsetting["subsets"] = json!([format!("{owner}/class")]);
+    subsetting["typeRef"] = json!(long);
     fields.push(subsetting);
     ir
 }
@@ -1173,6 +1183,7 @@ fn the_generated_python_counts_a_supertype_reached_twice_once() {
 /// rustfmt gives a single guarded target.
 fn width_machines_document() -> Value {
     let mut ir = document(CONSTRUCTS);
+    add_nullable_subsets(&mut ir);
     let template = node_mut(&mut ir, "ix://agent-ix/orders/SM-001").clone();
     let origin = template["origin"].clone();
     let prefix = "ix://agent-ix/orders/";
@@ -1312,5 +1323,38 @@ fn the_advisory_names_a_check_only_when_every_occurrence_has_one() {
             "{target}: every occurrence has a check: {called:?}"
         );
         assert_advisories_name_generated_symbols(target, &manifest, &out);
+    }
+}
+
+/// Records whose subsetted collection allows null elements, as every
+/// combination of a collection and a single subsetting field does.
+fn add_nullable_subsets(ir: &mut Value) {
+    let template = node_mut(ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    for (name, subsetting_collection, subsetted_nullable, subsetting_nullable) in [
+        ("NullTagged", true, true, true),
+        ("NullOne", false, true, false),
+        ("NullMany", true, true, false),
+        ("NullHeld", true, false, true),
+    ] {
+        let owner = format!("ix://agent-ix/orders/{name}");
+        let mut many = string_field(&owner, "many", &origin, true);
+        many["nullable"] = json!(subsetted_nullable);
+        let mut one = string_field(&owner, "rest", &origin, subsetting_collection);
+        one["nullable"] = json!(subsetting_nullable);
+        one["subsets"] = json!([format!("{owner}/many")]);
+        let mut record = template.clone();
+        let object = record.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(owner));
+        object.insert("displayName".into(), json!(name));
+
+        object.insert("fields".into(), json!([many, one]));
+        for key in ["states", "transitions"] {
+            object.remove(key);
+        }
+        for key in ["clauses", "operations", "relationships"] {
+            object.insert(key.into(), json!([]));
+        }
+        ir["types"].as_array_mut().unwrap().push(record);
     }
 }

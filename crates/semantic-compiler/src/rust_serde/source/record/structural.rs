@@ -6,6 +6,8 @@ use crate::rust_serde::literals::{call, rust_string, width};
 use ix_trace_rs::implements;
 
 const MAX_WIDTH: usize = 100;
+/// The width past which rustfmt splits a chain of several calls.
+const CHAIN_WIDTH: usize = 60;
 
 /// One receiver frame check: the generated function, the operation it checks
 /// and the identities of the fields it compares.
@@ -20,10 +22,12 @@ pub(crate) struct FrameCheck {
     pub fields: Vec<String>,
 }
 
-/// A method chain, split one call per line when it does not fit.
+/// A method chain, split one call per line when the line does not fit or the
+/// chain of several calls is wider than rustfmt keeps on one line.
 fn chain(indent: &str, head: &str, base: &str, calls: &[&str], tail: &str) -> Vec<String> {
     let inline = format!("{indent}{head}{base}{}{tail}", calls.concat());
-    if width(&inline) <= MAX_WIDTH {
+    let chain_width = width(&format!("{base}{}", calls.concat()));
+    if width(&inline) <= MAX_WIDTH && (calls.len() < 2 || chain_width <= CHAIN_WIDTH) {
         return vec![inline];
     }
     let mut lines = vec![format!("{indent}{head}{base}")];
