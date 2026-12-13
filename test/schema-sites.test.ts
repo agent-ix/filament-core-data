@@ -20,6 +20,9 @@ const corpus = await load(join(REPO, "conformance", "corpus.mjs"));
 const layer = await load(
 	join(REPO, "conformance", "oracle", "schema-layer.mjs"),
 );
+const generator = await load(
+	join(REPO, "conformance", "runner", "schema-sites.mjs"),
+);
 const { applyPatch } = await load(
 	join(REPO, "conformance", "oracle", "json.mjs"),
 );
@@ -153,4 +156,26 @@ describe("the oracle's schema-violation sites", () => {
 			expect(pointers(bundleOf(row)), id).toEqual(row.sites);
 		}
 	});
+
+	/** Traces: TC-2115; FR-037-AC-12. */
+	it("TC-2115 the generated bundles reach every def and branch and every adapter agrees with the oracle", () => {
+		const first = generator.generate() as unknown[];
+		expect(JSON.stringify(first)).toBe(JSON.stringify(generator.generate()));
+		const report = generator.run() as {
+			coverage: { missingDefs: string[]; missingBranches: string[] };
+			bundles: number;
+			adapters: Record<string, { agree: number; differ: unknown[] }>;
+		};
+		expect(report.coverage.missingDefs).toEqual([]);
+		expect(report.coverage.missingBranches).toEqual([]);
+		expect(Object.keys(report.adapters).sort()).toEqual([
+			"compiler-frontend",
+			"python-backend",
+			"typescript-backend",
+		]);
+		for (const [id, row] of Object.entries(report.adapters)) {
+			expect(row.differ, id).toEqual([]);
+			expect(row.agree, id).toBe(report.bundles);
+		}
+	}, 900_000);
 });

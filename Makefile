@@ -143,6 +143,7 @@ semantic-core-check:
 .PHONY: conformance
 conformance:
 	node conformance/runner/differential.mjs
+	node conformance/runner/schema-sites.mjs
 
 .PHONY: conformance-audit
 conformance-audit:

@@ -1,6 +1,8 @@
 /**
  * The seeded schema-site test (FR-037-AC-12).
  *
+ * Traces: TC-2115; FR-037-AC-12.
+ *
  * It mutates schema-valid bundles, states each refused bundle's sites with the
  * oracle's walk, runs every pointer-compatible adapter over the same bundles
  * through its registered command, and reports each bundle on which an adapter's

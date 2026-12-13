@@ -532,6 +532,7 @@ fn expect_integer(value: Option<&Json>, pointer: &str, min: i64, what: &str, f: 
     }
 }
 
+#[implements("FR-144-AC-5")]
 fn decimal_policy_schema(policy: &Json, at: &str, f: &mut Findings) {
     if !expect_object(policy, at, "a decimal policy", f) {
         return;
@@ -2905,6 +2906,7 @@ fn clause_schema(clause: &Json, at: &str, f: &mut Findings) {
 
 const OCCURRENCE_MEMBERS: &[&str] = &["identity", "definition", "observedAt", "value"];
 
+#[implements("FR-068-AC-49")]
 fn occurrence_schema(occurrence: &Json, at: &str, f: &mut Findings) {
     if !expect_object(occurrence, at, "an occurrence", f) {
         return;
@@ -3289,6 +3291,7 @@ fn unique_identities(value: Option<&Json>, at: &str, f: &mut Findings) {
     }
 }
 
+#[implements("FR-068-AC-49")]
 fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
     if !expect_object(manifest, at, "a package manifest", f) {
         return;
@@ -3616,6 +3619,7 @@ const PROFILE_MEMBERS: &[&str] = &[
     "extensions",
 ];
 
+#[implements("FR-068-AC-49")]
 fn profile_schema(profile: &Json, at: &str, f: &mut Findings) {
     if !expect_object(profile, at, "a profile", f) {
         return;
@@ -3855,7 +3859,7 @@ const TRANSFORMATION_MEMBERS: &[&str] = &[
     "presentationMediaType",
 ];
 
-#[implements("FR-022-AC-7")]
+#[implements("FR-022-AC-7", "FR-022-AC-8")]
 fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
     if !expect_object(transformation, at, "a transformation", f) {
         return;
