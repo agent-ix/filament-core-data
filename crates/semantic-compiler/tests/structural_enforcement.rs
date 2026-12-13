@@ -1713,8 +1713,8 @@ fn layout_shapes_document() -> Value {
         // A function signature that passes 100 columns takes a layout of its own,
         // so the longer names carry only the members whose signature fits.
         let kept = match length {
-            ..=30 => 8,
-            ..=63 => 2,
+            0..=30 => 8,
+            31..=63 => 2,
             _ => 1,
         };
         let fields = members
@@ -1749,7 +1749,7 @@ fn layout_shapes_document() -> Value {
     ];
     types.push(record("DefaultWide", wide_fields));
     for width in 1..=8usize {
-        let names: Vec<String> = (0..26usize.min(30))
+        let names: Vec<String> = (0..26usize)
             .map(|at| {
                 let mut name = String::new();
                 let mut rest = at;
