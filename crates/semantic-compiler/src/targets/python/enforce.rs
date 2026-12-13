@@ -620,9 +620,6 @@ fn transitions(
         "\n\ndef {check}(\n    from_state: {state}, trigger: {trigger}, to: {state}{hook}\n) -> None:\n    \"\"\"Refuses a change of state that no declared transition makes.\"\"\"\n{loop_head}{accepted}    raise {REFUSAL}(\n        {},\n        f'{{from_state}} -{{trigger}}-> {{to}}',\n    )\n",
         string(TRANSITION_NOT_DECLARED)
     ));
-    if guarded {
-        output = output.replace("from enum import StrEnum", "from enum import StrEnum");
-    }
     Ok(output)
 }
 
