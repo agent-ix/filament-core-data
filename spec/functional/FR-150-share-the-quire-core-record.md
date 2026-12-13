@@ -37,10 +37,15 @@ explicit archetype override. Validators shall assert formats. Filament
 requires the edge verb. Document and corpus readers can default an omitted
 verb to `references` when local rules allow omission.
 
-The package starts at 1.0.0 and uses `quire-record-vX.Y.Z` release tags.
-Optional fields require a minor version and tighter constraints require a
-major version. The declaration grammar, its relationship carrier and its
-lowering inventory stay separate.
+The record contract starts at 1.0.0. Optional fields require a minor
+contract version and tighter constraints require a major contract version.
+The declaration grammar, its relationship carrier and its lowering inventory
+stay separate.
+
+The npm package starts at 0.1.0. A release dispatch supplies an exact stable
+major.minor.patch at or above that baseline. Staging sets the requested npm
+version in a temporary package without changing the source manifest, the
+schema ID, the profile version or module pins. Publication uses no Git tags.
 
 The engine resolves the exact profile tuple offline and rejects unknown
 pins. An object profile takes precedence over the artifact profile.
@@ -55,8 +60,8 @@ explicit payload ownership of `classification`.
 | FR-150-AC-1 | The open record requires only a nonempty string `type`. Optional `id`, `title`, `classification` and `status` accept strings. Optional `uuid` and `updated` accept UUID and calendar date strings respectively. A wrong type or format fails. | Test |
 | FR-150-AC-2 | Optional `relationships` accepts an array of open objects. Each requires a nonempty string `target`. Omission of `type` is valid and every supplied `type` must be a nonempty string. | Test |
 | FR-150-AC-3 | The manifest accepts an omitted `core_record` or a closed object with exactly `version` and `profile`. The closed profile requires nonblank `owner` and `id`, and `version`. Both versions are exact major.minor.patch strings. The separate `agent-ix/spec-objects-enterprise` profile `enterprise` version 1.0.0 admits `staff` and `leadership`. | Test |
-| FR-150-AC-4 | The npm archive exports the TypeSpec source, the schema with identifier `https://schemas.agent-ix.org/quire-record/<version>/CoreRecord.json` and the profile. Regeneration, the archive and the Rust embedding agree byte for byte on the schema. The profile matches the embedded bytes. A version mismatch or stale projection fails staging. | Test |
-| FR-150-AC-5 | Only a manual dispatch on main can publish the checked archive. For the first release only, a 1.0.0 source can stage npm version 1.0.0-rc.0 under the `bootstrap` dist-tag with the organization token. This exception changes only the package version. The schema ID remains at 1.0.0. OIDC publishes the stable version from the same source without that token. | Test and inspection |
+| FR-150-AC-4 | The npm archive exports the TypeSpec source, the schema with identifier `https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json` and the enterprise profile. Regeneration, the archive and the Rust embedding agree byte for byte on the schema. The profile matches the embedded bytes. Staging refuses an incorrect source baseline, mismatched archive version, wrong schema ID or stale projection. | Test |
+| FR-150-AC-5 | Only a manual dispatch on main can publish the checked archive. The first publish uses the organization npm token exclusively for stable 0.1.0 on the default latest channel. Later stable versions, including 0.1.1, use OIDC without that token. Staging refuses a prerelease, an inexact version or a version below 0.1.0. | Test and inspection |
 
 ## Dependencies
 

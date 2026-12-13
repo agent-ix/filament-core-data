@@ -1,4 +1,4 @@
-//! FR-150. Pack only the checked-in version after reproducing the schema.
+//! FR-150. Stage a stable npm version with the independently pinned record contract.
 use std::env;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
@@ -12,7 +12,6 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const SCHEMA: &str = "generated/json-schema/CoreRecord.json";
 const PROFILE: &str = "profiles/enterprise.json";
-const BOOTSTRAP: &str = "1.0.0-rc.0";
 
 fn output(command: &mut Command) -> Result<Vec<u8>> {
     let result = command.output()?;
@@ -57,32 +56,57 @@ fn check_projection(root: &Path, package: &Path, scratch: &Path, expected: &str)
     Ok(())
 }
 
-#[implements("FR-150-AC-5")]
-fn contract_version(version: &str) -> &str {
-    match version {
-        BOOTSTRAP => "1.0.0",
-        stable => stable,
+#[implements("FR-150-AC-4", "FR-150-AC-5")]
+fn check_release_version(manifest: &Value, version: &str) -> Result<()> {
+    if manifest["version"] != "0.1.0" {
+        return Err("expected the committed npm baseline 0.1.0".into());
     }
+    let mut parts = version.split('.');
+    let mut numbers = [0_u64; 3];
+    for number in &mut numbers {
+        let part = parts.next().ok_or("expected major.minor.patch")?;
+        *number = part
+            .parse()
+            .map_err(|_| "expected stable major.minor.patch")?;
+        if part != number.to_string() {
+            return Err("expected canonical major.minor.patch".into());
+        }
+    }
+    if parts.next().is_some() || numbers < [0, 1, 0] {
+        return Err("expected a stable npm version at or above 0.1.0".into());
+    }
+    Ok(())
 }
 
 #[implements("FR-150-AC-5")]
 fn package_to_pack(package: &Path, scratch: &Path, version: &str) -> Result<PathBuf> {
-    let mut manifest: Value = serde_json::from_slice(&fs::read(package.join("package.json"))?)?;
-    if manifest["version"] != contract_version(version) {
-        return Err("requested version does not match the committed contract".into());
-    }
-    if version != BOOTSTRAP {
-        return Ok(package.to_owned());
-    }
+    let manifest: Value = serde_json::from_slice(&fs::read(package.join("package.json"))?)?;
+    check_release_version(&manifest, version)?;
     let staged = scratch.join("package");
     fs::create_dir_all(staged.join("generated/json-schema"))?;
     fs::create_dir(staged.join("profiles"))?;
-    for path in ["main.tsp", "README.md", SCHEMA, PROFILE] {
+    for path in ["package.json", "main.tsp", "README.md", SCHEMA, PROFILE] {
         fs::copy(package.join(path), staged.join(path))?;
     }
-    manifest["version"] = Value::from(BOOTSTRAP);
-    fs::write(staged.join("package.json"), serde_json::to_vec(&manifest)?)?;
+    output(Command::new("npm").current_dir(&staged).args([
+        "version",
+        "--no-git-tag-version",
+        "--allow-same-version",
+        "--ignore-scripts",
+        version,
+    ]))?;
     Ok(staged)
+}
+
+#[implements("FR-150-AC-4")]
+fn check_contract(schema: &Value) -> Result<()> {
+    if schema["$id"] != "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json" {
+        return Err("expected the CoreRecord 1.0.0 schema identifier".into());
+    }
+    jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .build(schema)?;
+    Ok(())
 }
 
 #[implements("FR-150-AC-4")]
@@ -111,17 +135,7 @@ fn check_archive(archive: &Path, version: &str) -> Result<()> {
     {
         return Err("packed Quire record files differ from their sources".into());
     }
-    let schema: Value = serde_json::from_str(CORE_RECORD)?;
-    let contract = contract_version(version);
-    if schema["$id"]
-        != format!("https://schemas.agent-ix.org/quire-record/{contract}/CoreRecord.json")
-    {
-        return Err("CoreRecord.json does not declare the requested version".into());
-    }
-    jsonschema::draft202012::options()
-        .should_validate_formats(true)
-        .build(&schema)?;
-    Ok(())
+    check_contract(&serde_json::from_str(CORE_RECORD)?)
 }
 
 #[implements("FR-150-AC-4")]
@@ -181,33 +195,75 @@ mod tests {
     }
 
     #[test]
-    #[trace("TC-1926", "FR-150-AC-5")]
-    fn tc_1926_bootstrap_changes_only_the_npm_version() {
-        let destination = tempfile::tempdir().unwrap();
+    #[trace("TC-1926", "FR-150-AC-4", "FR-150-AC-5")]
+    fn tc_1926_stages_stable_packages_without_changing_the_contract() {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/quire-record");
         let original = fs::read(source.join("package.json")).unwrap();
-        stage(BOOTSTRAP, destination.path()).unwrap();
-        let archive = destination.path().join("quire-record.tgz");
-        let packed = output(
-            Command::new("tar")
-                .arg("-xOzf")
-                .arg(&archive)
-                .arg("package/package.json"),
-        )
-        .unwrap();
-        let mut expected: Value = serde_json::from_slice(&original).unwrap();
-        assert_eq!(expected["version"], "1.0.0");
-        expected["version"] = Value::from("1.0.0-rc.0");
-        assert_eq!(serde_json::from_slice::<Value>(&packed).unwrap(), expected);
-        assert_eq!(fs::read(source.join("package.json")).unwrap(), original);
-        for invalid in ["1.0.0-rc.1", "1.0.1", "latest"] {
-            assert!(package_to_pack(&source, destination.path(), invalid).is_err());
+        for version in ["0.1.0", "0.1.1"] {
+            let destination = tempfile::tempdir().unwrap();
+            stage(version, destination.path()).expect("stage a stable npm version");
+            let archive = destination.path().join("quire-record.tgz");
+            let read = |name: &str| {
+                output(
+                    Command::new("tar")
+                        .arg("-xOzf")
+                        .arg(&archive)
+                        .arg(format!("package/{name}")),
+                )
+                .unwrap()
+            };
+            let mut expected: Value = serde_json::from_slice(&original).unwrap();
+            assert_eq!(expected["version"], "0.1.0");
+            expected["version"] = Value::from(version);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&read("package.json")).unwrap(),
+                expected
+            );
+            for name in [SCHEMA, PROFILE, "main.tsp", "README.md"] {
+                assert_eq!(read(name), fs::read(source.join(name)).unwrap(), "{name}");
+            }
+            let schema: Value = serde_json::from_slice(&read(SCHEMA)).unwrap();
+            let profile: Value = serde_json::from_slice(&read(PROFILE)).unwrap();
+            assert_eq!(
+                schema["$id"],
+                "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json"
+            );
+            assert_eq!(profile["version"], "1.0.0");
         }
-        let other = destination.path().join("future");
-        fs::create_dir(&other).unwrap();
-        fs::write(other.join("package.json"), r#"{"version":"1.1.0"}"#).unwrap();
-        let error = package_to_pack(&other, destination.path(), BOOTSTRAP).unwrap_err();
-        assert!(error.to_string().contains("committed contract"), "{error}");
+        assert_eq!(fs::read(source.join("package.json")).unwrap(), original);
+    }
+
+    #[test]
+    #[trace("TC-1926", "FR-150-AC-4", "FR-150-AC-5")]
+    fn tc_1926_rejects_drift_and_inexact_or_earlier_versions() {
+        let source = serde_json::json!({"version":"0.1.0"});
+        for invalid in [
+            "0.0.9",
+            "0.1",
+            "0.1.0.0",
+            "0.1.0-beta",
+            "0.1.0+build",
+            "01.2.3",
+            "latest",
+            "patch",
+            "--help",
+            "../0.1.0",
+        ] {
+            assert!(
+                check_release_version(&source, invalid).is_err(),
+                "{invalid}"
+            );
+        }
+        for valid in ["0.1.2", "0.2.0", "1.0.0"] {
+            check_release_version(&source, valid).unwrap();
+        }
+        let drift = serde_json::json!({"version":"1.0.0"});
+        assert!(check_release_version(&drift, "1.0.0").is_err());
+        let mut schema: Value = serde_json::from_str(CORE_RECORD).unwrap();
+        schema["$id"] =
+            Value::from("https://schemas.agent-ix.org/quire-record/0.1.0/CoreRecord.json");
+        let error = check_contract(&schema).unwrap_err();
+        assert!(error.to_string().contains("schema identifier"), "{error}");
     }
 
     #[test]

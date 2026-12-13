@@ -47,7 +47,16 @@ fn main() {
             .map(|row| {
                 let name = row["type"].as_str().expect("row type");
                 let verdict = match py.import(format!("{package}.{name}")) {
-                    Err(error) if error.is_instance_of::<PyModuleNotFoundError>(py) => "not-decided",
+                    Err(error)
+                        if error.is_instance_of::<PyModuleNotFoundError>(py)
+                            && error
+                                .value(py)
+                                .getattr("name")
+                                .and_then(|missing| missing.extract::<String>())
+                                .is_ok_and(|missing| missing == format!("{package}.{name}")) =>
+                    {
+                        "not-decided"
+                    }
                     Err(error) => panic!("{name}: {error}"),
                     Ok(module) => {
                         let depth = PyDict::new(py);
@@ -300,6 +309,11 @@ fn the_generated_rust_crate_decides_every_row() {
         .map(|ty| format!("                \"{ty}\" => typed::<{name}::{ty}>(value),"))
         .collect::<Vec<_>>()
         .join("\n");
+    fs::write(
+        crate_root.join("Cargo.lock"),
+        include_str!("target_verdicts/rust-crate.Cargo.lock.in"),
+    )
+    .unwrap();
     fs::create_dir(crate_root.join("examples")).unwrap();
     fs::write(
         crate_root.join("examples/decide.rs"),
@@ -314,6 +328,7 @@ fn the_generated_rust_crate_decides_every_row() {
         .args([
             "run",
             "--offline",
+            "--locked",
             "--quiet",
             "-j",
             "4",
@@ -467,7 +482,12 @@ fn decide_with_python(target: &str) {
     fs::write(consumer.join("src/main.rs"), PYTHON_DRIVER).unwrap();
     fs::write(
         consumer.join("Cargo.toml"),
-        "[package]\nname = \"python-decider\"\nversion = \"0.1.0\"\nedition = \"2021\"\npublish = false\n\n[workspace]\n\n[dependencies]\npyo3 = { version = \"=0.29.0\", default-features = false, features = [\"auto-initialize\"] }\nserde_json = \"=1.0.151\"\n",
+        include_str!("target_verdicts/python-consumer.Cargo.toml.in"),
+    )
+    .unwrap();
+    fs::write(
+        consumer.join("Cargo.lock"),
+        include_str!("target_verdicts/python-consumer.Cargo.lock.in"),
     )
     .unwrap();
     let rows_path = scratch.path().join("rows.json");
@@ -476,7 +496,7 @@ fn decide_with_python(target: &str) {
     let site = python_site_packages(&root);
     let python = site.ancestors().nth(3).unwrap().join("bin/python");
     let run = Command::new(env!("CARGO"))
-        .args(["run", "--offline", "-j", "4", "--quiet", "--"])
+        .args(["run", "--offline", "--locked", "-j", "4", "--quiet", "--"])
         .arg(&rows_path)
         .arg(package)
         .current_dir(&consumer)

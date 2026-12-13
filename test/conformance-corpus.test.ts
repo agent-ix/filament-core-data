@@ -707,6 +707,40 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		}
 	});
 
+	it("TC-1971 reference and relationship targets resolve through document types and graph exports, and alias targets stay document-local", () => {
+		const verdictOf = (id: string) =>
+			corpus.oracleVerdict(corpus.loadCase(id)) as {
+				resultState: string;
+				diagnostics: { pointer: string; diagnostic: { code: string } }[];
+			};
+		for (const id of ["REF-005", "REL-011"]) {
+			expect(verdictOf(id).resultState, id).toBe("success");
+			expect(verdictOf(id).diagnostics, id).toEqual([]);
+		}
+		const refused: Record<string, [string, string]> = {
+			"REF-007": [
+				"agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+				"/ir/types/7/target",
+			],
+			"REL-010": [
+				"agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+				"/ir/types/9/relationships/0/targetEnd/type",
+			],
+			"ALIAS-005": [
+				"agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+				"/ir/types/10/target",
+			],
+		};
+		for (const [id, [code, pointer]] of Object.entries(refused)) {
+			const verdict = verdictOf(id);
+			expect(verdict.resultState, id).toBe("invalid");
+			expect(
+				verdict.diagnostics.map((one) => [one.pointer, one.diagnostic.code]),
+				id,
+			).toEqual([[pointer, code]]);
+		}
+	});
+
 	it("TC-298 each package-context rule fires with its bundle member and is silent without it", () => {
 		const expected: Record<string, string> = {
 			"PKG-002": "agent-ix.semantic-ir.UNRESOLVED_IMPORT",
@@ -1879,7 +1913,7 @@ describe("TC-635..419 blessing-free evidence and isolation (NFR-015, NFR-016)", 
 				"corpus-defect",
 				"contract-gap",
 			]).toContain(entry.verdict);
-			expect(entry.owningIssue).toMatch(/#\d+$/);
+			expect(entry.owningIssue).toMatch(/(#\d+|^[A-Z]+-\d+)$/);
 		}
 		const gaps = read(join(CONF, "contract-gaps.json")) as {
 			gaps: {
@@ -1891,7 +1925,7 @@ describe("TC-635..419 blessing-free evidence and isolation (NFR-015, NFR-016)", 
 		};
 		expect(gaps.gaps.length).toBeGreaterThan(0);
 		for (const gap of gaps.gaps) {
-			expect(gap.owningIssue, gap.id).toMatch(/#\d+$/);
+			expect(gap.owningIssue, gap.id).toMatch(/(#\d+|^[A-Z]+-\d+)$/);
 			expect(gap.status, gap.id).toBe("open");
 			expect(gap.corpusDisposition.length, gap.id).toBeGreaterThan(0);
 		}

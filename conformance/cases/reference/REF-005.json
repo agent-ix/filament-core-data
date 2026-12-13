@@ -1,0 +1,53 @@
+{
+	"id": "REF-005",
+	"title": "A reference target provided only by a package graph export is accepted",
+	"family": "reference",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/packageGraph/packages/1/exports/0",
+			"value": "ix://agent-ix/kernel/Text"
+		},
+		{
+			"op": "add",
+			"path": "/packageGraph/packages/1/exports/0",
+			"value": "ix://agent-ix/kernel/Count"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/7/target",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/7/target",
+			"value": "ix://agent-ix/kernel/Count"
+		}
+	],
+	"covers": ["CR-reference"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "Relationship targets resolve to a document type or a selected package graph"
+		},
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "export; composite relationship graphs are acyclic. The same rule governs a"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-219",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

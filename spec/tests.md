@@ -1422,7 +1422,7 @@ active test cases for those criteria.
 | TC-1923 | Check edge targets, omitted and supplied verbs, malformed entries and extension keys. | Unit | P0 | FR-150-AC-2 |
 | TC-1924 | Validate optional module pins, exact versions and profile ownership and values. | Unit | P0 | FR-150-AC-3 |
 | TC-1925 | Pack the module, compare generated and embedded bytes, and refuse release drift. | Integration | P0 | FR-150-AC-4 |
-| TC-1926 | Stage 1.0.0-rc.0 and stable from one source, compare the contracts and reject every other version override. | Integration | P0 | FR-150-AC-5 |
+| TC-1926 | Stage npm 0.1.0 and 0.1.1 from one source, compare the unchanged 1.0.0 contract and profile, and reject an incorrect baseline, malformed, prerelease or earlier npm version. | Integration | P0 | FR-150-AC-4, FR-150-AC-5 |
 | TC-1819 | A `@relationship` whose decorator `category` disagrees with the loaded edge vocabulary's declared `category` for that verb is refused `EDGE_CATEGORY_MISMATCH` | Unit | P1 | FR-094-AC-16 |
 
 ## Option Permutation Matrix
@@ -2116,3 +2116,4 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
 | TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |
 | TC-1972 | Decide every `target-verdicts.json` row from the generated Rust crate, TypeScript validators, JSON Schema, Pydantic models and dataclass models, require the register to name only driven targets, and fail on an unregistered or unreproduced divergence. | Integration | P0 | FR-090-AC-23, FR-032-AC-9, FR-066-AC-20, FR-100-AC-16, FR-100-AC-17 |
+| TC-1971 | A reference target provided only by a graph export is accepted, an alias target provided only by a graph export is refused, and a reference or relationship target no source provides is refused at its target pointer | Unit | P0 | FR-036-AC-12, FR-036-AC-13, FR-036-AC-14, FR-036-AC-15, FR-036-AC-16 |
