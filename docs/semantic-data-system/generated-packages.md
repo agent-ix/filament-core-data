@@ -44,6 +44,10 @@ columns, or Protobuf field numbers for the same type.
 - Stable semantic IDs and version metadata without forcing every value into a
   generic JSON map.
 - Optional validators and conversion traits that remain framework-neutral.
+- An operation that declares `fails` returns `Result<R, F>` (`Result<(), F>` with no
+  return type) on its trait method, so an implementation that returns the bare
+  value does not compile. A type that has no trait carries its failures in
+  `pub const OPERATION_FAILURES`.
 
 ### TypeScript
 
@@ -51,6 +55,11 @@ columns, or Protobuf field numbers for the same type.
 - Runtime validation helpers derived from JSON Schema rather than pretending
   erased TypeScript types validate input.
 - ESM-compatible package exports and schema/profile metadata.
+- An operation that declares `fails` returns the discriminated
+  `OperationResult<R, F>` (`OperationResult<void, F>` with no return type), which
+  the package emits only when some operation declares `fails`. A type that has no
+  interface carries its failures in `TYPE_OPERATION_FAILURES`. `strict` checking
+  rejects an implementation that returns the bare value.
 
 ### Python
 
@@ -60,6 +69,11 @@ columns, or Protobuf field numbers for the same type.
   Python decorators or a custom `@` tag syntax.
 - Type hints are generated from the accepted semantic definition, not scraped
   as the canonical source from application classes.
+- An operation that declares `fails` keeps its Protocol signature. The package adds
+  one `<F>Failure` exception class per failure type, carrying the failure as
+  `.error`, and an `OPERATION_FAILURES` table naming the exception each
+  `Type.operation` raises. Python has no checked exceptions, so no type checker
+  verifies that an implementation raises it; the Protocol method documents it.
 
 ### JSON Schema
 
@@ -68,6 +82,8 @@ columns, or Protobuf field numbers for the same type.
 - Portable validation and exchange surface for dynamic tools and LLM workflows.
 - Generated from the TypeSpec source by the official emitter; never an
   authoring source ([ADR-0005](adr/0005-typespec-structural-source.md)).
+- An operation's `fails` stays annotation data under `x-agent-ix-operations`; JSON
+  Schema has no error channel to map it to.
 
 ## Dependency exclusions
 
