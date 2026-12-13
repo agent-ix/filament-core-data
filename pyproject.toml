@@ -32,6 +32,7 @@ pytest = "^9.0.2"
 ruff = "^0.14.13"
 jsonschema = "^4.26.0"
 jupyter-client = "8.6.3"
+rfc3339-validator = "^0.1.4"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

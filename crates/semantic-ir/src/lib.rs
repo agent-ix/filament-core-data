@@ -355,7 +355,7 @@ mod tests {
             .iter()
             .any(|diagnostic| {
                 diagnostic.code == "agent-ix.semantic-ir.SCHEMA_VIOLATION"
-                    && diagnostic.pointer == "/ir/types/0/decimal"
+                    && diagnostic.pointer == "/ir/types/0/decimal/precision"
             }));
     }
 

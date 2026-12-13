@@ -568,6 +568,60 @@ is a clause. Each candidate must satisfy the full
 including its relative path and position rules. Skip an invalid candidate.
 Copy the first valid candidate verbatim. Omit `locus` when none is valid.
 
+### Schema-violation sites
+
+A bundle that fails
+[`input-bundle.schema.json`](../../conformance/schema/input-bundle.schema.json)
+and the published schemas it composes through `$ref` is refused with one
+`SCHEMA_VIOLATION` per site. The sites depend on the schemas and the bundle
+alone, never on how a validator lays out its errors.
+
+Evaluating a schema on a value at location L yields a set of failure locations,
+empty exactly when the value satisfies the schema.
+
+- A `false` schema yields L.
+- Each failing `type`, `const`, `enum`, `minimum`, `maximum`, `minLength`,
+  `maxLength`, `pattern`, `format`, `minItems`, `maxItems`, `uniqueItems`,
+  `required`, `dependentRequired`, `additionalProperties: false` or
+  `propertyNames` yields L. The published schemas use no keyword outside this
+  list and the applicators below; a schema version that adds one extends this
+  rule.
+- `$ref`, `allOf` and the `then` or `else` that `if` selects yield their
+  subschemas' sets at L. `if` itself yields nothing: a value that fails the `if`
+  subschema selects `else`, and a missing `else` selects nothing.
+- `properties`, `items` and a schema-valued `additionalProperties` yield the
+  set of each member or element at its own location.
+- A failing `not` yields L.
+- A failing `anyOf` or `oneOf` yields L when two or more `oneOf` branches hold.
+  Otherwise a branch is *selected* when none of its discriminating assertions
+  fails. A discriminating assertion is a `type`, `const`, `enum` or `required`
+  on the value, a `const` or `enum` on a member that is present, or a nested
+  `anyOf` or `oneOf`, which counts as one assertion and fails when every one of
+  its branches has a failing discriminating assertion. Only assertions reached
+  from the branch through `$ref` and `allOf` count, and a member's own
+  subschema is followed through `$ref` and `allOf` in the same way. The
+  combinator yields the selected branch's set when exactly one branch is
+  selected, and L otherwise.
+- `format: date-time` is an assertion by the RFC 3339 section 5.6 `date-time`
+  grammar: a valid calendar date and time, a numeric offset or `Z`, and a leap
+  second only at 23:59:60 UTC. The date and time are separated by `T` and the
+  offset is `Z` or `+hh:mm` or `-hh:mm` with its colon; the letters `T` and `Z`
+  may be lower case, as RFC 3339 section 5.6 allows. An `integer` is a number with a zero fractional
+  part. A `pattern` is an ECMA-262 regular expression with the `u` flag, searched
+  in the string, where `$` matches only at the end of the input.
+
+The sites are the set the bundle schema yields at the empty location, less every
+location that is a strict prefix of another in it, in code-unit order. A failure
+is not reported where a failure below it is, so one violation under a
+combinator, conditional or `$ref` is reported once, at the deepest failing
+location, and an independent violation at a shallower location can be hidden.
+
+The schema-violation sites decide a refused bundle alone. The rules that also
+raise `SCHEMA_VIOLATION` and that JSON Schema cannot express (construct
+declaration obligations, a line or column of 2^53 or more, the rational
+value-type rules and the package graph `order` rows) apply only to a bundle that
+has no schema-violation site.
+
 Rust exposes native structs, enums, newtypes, unions, Serde behavior, and
 framework-neutral validation. TypeScript pairs static types with runtime
 validation from the same normalized IR. Python uses qualified generation for Pydantic v2

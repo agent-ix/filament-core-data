@@ -1,0 +1,38 @@
+{
+	"id": "PROV-020",
+	"title": "An observation time with a leap second and a fraction is admitted",
+	"family": "provenance",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/occurrences/0/observedAt",
+			"value": "2026-01-01T00:00:00Z"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/occurrences/0/observedAt",
+			"value": "2026-12-31T23:59:60.5Z"
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "grammar: a valid calendar date and time, a numeric offset or `Z`, and a leap"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2291",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

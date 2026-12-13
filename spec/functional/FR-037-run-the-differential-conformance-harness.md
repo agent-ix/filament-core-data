@@ -83,6 +83,7 @@ divergence register does not record.
 | FR-037-AC-8 | An `unsupported` result is accepted only where the case declares that adapter in `unsupportedBy`; an undeclared one fails and names the case and the adapter. | Test |
 | FR-037-AC-9 | A source analysis of `conformance/runner/` reports no comparison between two adapter results and no import of an adapter's internals. | Analysis |
 | FR-037-AC-11 | A `pointerCompatible: false` adapter that matches on code, severity, locus, classification, and normalized bytes passes despite a different pointer scheme; the same adapter fails on a wrong locus. | Test |
+| FR-037-AC-12 | The schema-site test generates seeded schema-invalid bundles from the corpus bases, every schema-valid corpus input and the reader-contract fixtures, identical across two runs with one seed, with values derived from the published schemas. It fails when a `$def` or a combinator branch is never reached, and fails, naming the bundle, the adapter and both site sets, when a pointer-compatible adapter's `SCHEMA_VIOLATION` pointers differ from the oracle's. | Test |
 
 ## Dependencies
 

@@ -1,12 +1,12 @@
 /**
  * The pinned JSON Schema 2020-12 layer of the oracle (issue #20, FR-036).
  *
- * It validates each present bundle member against its published v1 schema and
- * collapses the validator's error list to one diagnostic per distinct failing
- * instance location, discarding any location that is a strict prefix of another
- * reported location. One violation inside a `oneOf` or `allOf` cascade
- * therefore yields one diagnostic at the deepest failing node, which is what
- * makes "a negative case yields exactly one diagnostic" decidable.
+ * A pinned validator decides whether a bundle satisfies the published schemas.
+ * The sites a refusal reports come from this module's own walk of the schemas,
+ * written from the contracts-v1 "Schema-violation sites" rule and not from the
+ * validator's error list: every failing assertion fails at the location it
+ * applies to, a failing combinator passes on its one selected branch, and a
+ * location that is a strict prefix of another is dropped.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -16,12 +16,20 @@ import { fileURLToPath } from "node:url";
 import Ajv from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
-import { compareCodeUnits, isObject } from "./json.mjs";
+import {
+	canonical,
+	compareCodeUnits,
+	escapeToken,
+	isObject,
+	resolvePointer,
+} from "./json.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLISHED = join(HERE, "..", "..", "schema", "semantic", "v1");
 const CONFORMANCE = join(HERE, "..", "schema");
 const BASE = "https://schemas.agent-ix.org/filament-core-data/v1/";
+const BUNDLE_SCHEMA =
+	"https://schemas.agent-ix.org/filament-core-data/conformance/v1/input-bundle.schema.json";
 
 /** The bundle member → published schema file the contract binds it to. */
 export const MEMBER_SCHEMAS = {
@@ -42,18 +50,25 @@ export function validators() {
 	if (cached) return cached;
 	const ajv = new Ajv({ strict: false, allErrors: true });
 	addFormats(ajv);
-	for (const file of readdirSync(PUBLISHED).sort(compareCodeUnits)) {
-		if (file.endsWith(".schema.json")) {
-			ajv.addSchema(JSON.parse(readFileSync(join(PUBLISHED, file), "utf8")));
-		}
-	}
-	for (const file of readdirSync(CONFORMANCE).sort(compareCodeUnits)) {
-		if (file.endsWith(".schema.json")) {
-			ajv.addSchema(JSON.parse(readFileSync(join(CONFORMANCE, file), "utf8")));
-		}
-	}
+	// One grammar decides `date-time` for the validator and for the site walk.
+	ajv.addFormat("date-time", isDateTime);
+	for (const file of schemaFiles()) ajv.addSchema(readSchema(file));
 	cached = ajv;
 	return ajv;
+}
+
+function schemaFiles() {
+	const files = [];
+	for (const dir of [PUBLISHED, CONFORMANCE]) {
+		for (const file of readdirSync(dir).sort(compareCodeUnits)) {
+			if (file.endsWith(".schema.json")) files.push(join(dir, file));
+		}
+	}
+	return files;
+}
+
+function readSchema(path) {
+	return JSON.parse(readFileSync(path, "utf8"));
 }
 
 /** Validates one value against a schema `$id`, returning ajv errors or `[]`. */
@@ -70,30 +85,452 @@ export function validatePublished(file, value) {
 
 /** Validates against a conformance schema by file name. */
 export function validateConformance(file, value) {
-	const errors = validateAgainst(
+	return validateAgainst(
 		`https://schemas.agent-ix.org/filament-core-data/conformance/v1/${file}`,
 		value,
 	);
-	return file === "package-graph.schema.json" && errors.length === 0
-		? packageGraphOrderErrors(value)
-		: errors;
+}
+
+/* ------------------------------------------------------- the site walk ---- */
+
+const ANNOTATIONS = new Set([
+	"$schema",
+	"$id",
+	"$comment",
+	"$defs",
+	"title",
+	"description",
+	"default",
+	"examples",
+	"deprecated",
+]);
+const ASSERTIONS = new Set([
+	"type",
+	"const",
+	"enum",
+	"minimum",
+	"maximum",
+	"minLength",
+	"maxLength",
+	"pattern",
+	"format",
+	"minItems",
+	"maxItems",
+	"uniqueItems",
+	"required",
+	"dependentRequired",
+	"additionalProperties",
+	"propertyNames",
+	"properties",
+	"items",
+	"$ref",
+	"allOf",
+	"anyOf",
+	"oneOf",
+	"not",
+	"if",
+	"then",
+	"else",
+]);
+
+let registry;
+
+/** The published and conformance schemas, by `$id`. */
+export function schemaRegistry() {
+	if (registry) return registry;
+	registry = new Map();
+	for (const path of schemaFiles()) {
+		const document = readSchema(path);
+		registry.set(document.$id, document);
+	}
+	return registry;
+}
+
+/** A schema together with the `$id` its relative references resolve against. */
+function scoped(schema, base) {
+	return { schema, base };
+}
+
+let documents;
+let observer;
+
+/**
+ * Installs a walk observer and returns the previous one. An observer may
+ * define `enter(at, schema, value)`, called for every schema object applied to
+ * a value; `ref(key, holds)`, called for every `$ref` followed, keyed by the
+ * target's `$id` and fragment; and `branch(schema, holds)`, called for every
+ * `anyOf` and `oneOf` branch. The test generator reads coverage through it.
+ */
+export function observe(next) {
+	const previous = observer;
+	observer = next;
+	return previous;
+}
+
+function follow(ref, base) {
+	const target = new URL(ref, base);
+	const fragment = decodeURIComponent(target.hash.replace(/^#/, ""));
+	target.hash = "";
+	const id = target.href;
+	const document = documents.get(id);
+	if (document === undefined) throw new Error(`schema not registered: ${id}`);
+	const schema =
+		fragment === "" ? document : resolvePointer(document, fragment);
+	if (schema === undefined) throw new Error(`unresolved reference: ${ref}`);
+	return { ...scoped(schema, id), key: `${id}#${fragment}` };
+}
+
+const isNumber = (value) => typeof value === "number";
+
+function typeHolds(name, value) {
+	switch (name) {
+		case "object":
+			return isObject(value);
+		case "array":
+			return Array.isArray(value);
+		case "string":
+			return typeof value === "string";
+		case "number":
+			return isNumber(value);
+		case "integer":
+			return isNumber(value) && Number.isInteger(value);
+		case "boolean":
+			return typeof value === "boolean";
+		case "null":
+			return value === null;
+		default:
+			throw new Error(`unknown type: ${name}`);
+	}
+}
+
+const DATE_TIME =
+	/^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|([+-])(\d{2}):(\d{2}))$/u;
+
+/** RFC 3339 section 5.6 `date-time`. */
+function isDateTime(text) {
+	const match = DATE_TIME.exec(text);
+	if (match === null) return false;
+	const [year, month, day, hour, minute, second] = match
+		.slice(1, 7)
+		.map(Number);
+	const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+	const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+	if (month < 1 || month > 12 || day < 1 || day > days[month - 1]) return false;
+	if (hour > 23 || minute > 59 || second > 60) return false;
+	let offset = 0;
+	if (match[7] !== undefined) {
+		const offsetHour = Number(match[8]);
+		const offsetMinute = Number(match[9]);
+		if (offsetHour > 23 || offsetMinute > 59) return false;
+		offset = (match[7] === "-" ? -1 : 1) * (offsetHour * 60 + offsetMinute);
+	}
+	if (second === 60) {
+		const utc = (((hour * 60 + minute - offset) % 1440) + 1440) % 1440;
+		return utc === 23 * 60 + 59;
+	}
+	return true;
+}
+
+function formatHolds(name, value) {
+	if (typeof value !== "string") return true;
+	if (name === "date-time") return isDateTime(value);
+	throw new Error(`unknown format: ${name}`);
+}
+
+const sameValue = (left, right) => canonical(left) === canonical(right);
+
+/** True when the value breaks the assertion `keyword` of `schema`. */
+function assertionFails(keyword, schema, value) {
+	const argument = schema[keyword];
+	switch (keyword) {
+		case "type":
+			return !(Array.isArray(argument) ? argument : [argument]).some((name) =>
+				typeHolds(name, value),
+			);
+		case "const":
+			return !sameValue(argument, value);
+		case "enum":
+			return !argument.some((entry) => sameValue(entry, value));
+		case "minimum":
+			return isNumber(value) && value < argument;
+		case "maximum":
+			return isNumber(value) && value > argument;
+		case "minLength":
+			return typeof value === "string" && [...value].length < argument;
+		case "maxLength":
+			return typeof value === "string" && [...value].length > argument;
+		case "pattern":
+			return (
+				typeof value === "string" && !new RegExp(argument, "u").test(value)
+			);
+		case "format":
+			return !formatHolds(argument, value);
+		case "minItems":
+			return Array.isArray(value) && value.length < argument;
+		case "maxItems":
+			return Array.isArray(value) && value.length > argument;
+		case "uniqueItems":
+			return (
+				argument === true &&
+				Array.isArray(value) &&
+				new Set(value.map(canonical)).size !== value.length
+			);
+		case "required":
+			return isObject(value) && argument.some((name) => !(name in value));
+		case "dependentRequired":
+			return (
+				isObject(value) &&
+				Object.entries(argument).some(
+					([name, needs]) =>
+						name in value && needs.some((need) => !(need in value)),
+				)
+			);
+		default:
+			throw new Error(`not an assertion: ${keyword}`);
+	}
+}
+
+const LEAF_ASSERTIONS = [
+	"type",
+	"const",
+	"enum",
+	"minimum",
+	"maximum",
+	"minLength",
+	"maxLength",
+	"pattern",
+	"format",
+	"minItems",
+	"maxItems",
+	"uniqueItems",
+	"required",
+	"dependentRequired",
+];
+
+/**
+ * True when a discriminating assertion of the branch fails: a `type`, `const`,
+ * `enum` or `required` on the value, a `const` or `enum` on a member that is
+ * present, or a nested `anyOf` or `oneOf` whose branches all have one failing.
+ * Only assertions reached through `$ref` and `allOf` count.
+ */
+function discriminatorFails(entry, value, onMember = false) {
+	const { schema, base } = entry;
+	if (typeof schema === "boolean") return false;
+	const direct = onMember
+		? ["const", "enum"]
+		: ["type", "const", "enum", "required"];
+	for (const keyword of direct) {
+		if (keyword in schema && assertionFails(keyword, schema, value))
+			return true;
+	}
+	if (
+		"$ref" in schema &&
+		discriminatorFails(follow(schema.$ref, base), value, onMember)
+	) {
+		return true;
+	}
+	for (const part of schema.allOf ?? []) {
+		if (discriminatorFails(scoped(part, base), value, onMember)) return true;
+	}
+	if (!onMember) {
+		for (const keyword of ["anyOf", "oneOf"]) {
+			const branches = schema[keyword];
+			if (
+				branches?.every((branch) =>
+					discriminatorFails(scoped(branch, base), value),
+				)
+			) {
+				return true;
+			}
+		}
+		if (isObject(value) && isObject(schema.properties)) {
+			for (const [name, member] of Object.entries(schema.properties)) {
+				if (
+					name in value &&
+					discriminatorFails(scoped(member, base), value[name], true)
+				) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * Evaluates a schema on a value at `at`, returning the failure locations as a
+ * map from location to the first failing keyword's text.
+ */
+function evaluate(entry, value, at, out) {
+	const { schema, base } = entry;
+	if (schema === true) return;
+	if (schema === false) {
+		note(out, at, "false schema");
+		return;
+	}
+	observer?.enter?.(at, schema, value);
+	for (const key of Object.keys(schema)) {
+		if (
+			!ANNOTATIONS.has(key) &&
+			!ASSERTIONS.has(key) &&
+			!key.startsWith("x-")
+		) {
+			throw new Error(`unsupported schema keyword: ${key}`);
+		}
+	}
+	for (const keyword of LEAF_ASSERTIONS) {
+		if (keyword in schema && assertionFails(keyword, schema, value)) {
+			note(out, at, keyword);
+		}
+	}
+	if (schema.additionalProperties === false && isObject(value)) {
+		const known = schema.properties ?? {};
+		if (Object.keys(value).some((name) => !(name in known))) {
+			note(out, at, "additionalProperties");
+		}
+	}
+	if ("propertyNames" in schema && isObject(value)) {
+		for (const name of Object.keys(value)) {
+			const inner = new Map();
+			evaluate(scoped(schema.propertyNames, base), name, at, inner);
+			if (inner.size > 0) note(out, at, "propertyNames");
+		}
+	}
+	if (isObject(value)) {
+		for (const [name, member] of Object.entries(schema.properties ?? {})) {
+			if (name in value) {
+				evaluate(
+					scoped(member, base),
+					value[name],
+					`${at}/${escapeToken(name)}`,
+					out,
+				);
+			}
+		}
+		const extra = schema.additionalProperties;
+		if (isObject(extra) || extra === true) {
+			for (const name of Object.keys(value)) {
+				if (!(name in (schema.properties ?? {}))) {
+					evaluate(
+						scoped(extra, base),
+						value[name],
+						`${at}/${escapeToken(name)}`,
+						out,
+					);
+				}
+			}
+		}
+	}
+	if (Array.isArray(value) && "items" in schema) {
+		for (const [index, item] of value.entries()) {
+			evaluate(scoped(schema.items, base), item, `${at}/${index}`, out);
+		}
+	}
+	if ("$ref" in schema) {
+		const target = follow(schema.$ref, base);
+		if (observer?.ref) {
+			const probe = new Map();
+			evaluate(target, value, at, probe);
+			observer.ref(target.key, at, probe.size === 0);
+			for (const [location, text] of probe) note(out, location, text);
+		} else {
+			evaluate(target, value, at, out);
+		}
+	}
+	for (const part of schema.allOf ?? []) {
+		evaluate(scoped(part, base), value, at, out);
+	}
+	if ("if" in schema) {
+		const probe = new Map();
+		evaluate(scoped(schema.if, base), value, at, probe);
+		const chosen = probe.size === 0 ? schema.then : schema.else;
+		if (chosen !== undefined) evaluate(scoped(chosen, base), value, at, out);
+	}
+	if ("not" in schema) {
+		const probe = new Map();
+		evaluate(scoped(schema.not, base), value, at, probe);
+		if (probe.size === 0) note(out, at, "not");
+	}
+	for (const keyword of ["anyOf", "oneOf"]) {
+		if (keyword in schema)
+			combinator(keyword, schema[keyword], entry, value, at, out);
+	}
+}
+
+function note(out, at, keyword) {
+	if (!out.has(at) || compareCodeUnits(keyword, out.get(at)) < 0)
+		out.set(at, keyword);
+}
+
+function combinator(keyword, branches, entry, value, at, out) {
+	const results = branches.map((branch) => {
+		const found = new Map();
+		evaluate(scoped(branch, entry.base), value, at, found);
+		return found;
+	});
+	for (const [index, found] of results.entries()) {
+		observer?.branch?.(branches[index], found.size === 0);
+	}
+	const holding = results.filter((found) => found.size === 0).length;
+	if (keyword === "anyOf" ? holding > 0 : holding === 1) return;
+	if (keyword === "oneOf" && holding > 1) {
+		note(out, at, keyword);
+		return;
+	}
+	const selected = branches
+		.map((branch, index) => ({ branch, index }))
+		.filter(
+			({ branch }) => !discriminatorFails(scoped(branch, entry.base), value),
+		);
+	if (selected.length !== 1) {
+		note(out, at, keyword);
+		return;
+	}
+	for (const [location, text] of results[selected[0].index])
+		note(out, location, text);
+}
+
+/**
+ * The sites of a bundle against the bundle schema: the failure locations, less
+ * every location that is a strict prefix of another, in code-unit order.
+ */
+export function schemaSites(bundle, schemas = schemaRegistry()) {
+	documents = schemas;
+	const found = new Map();
+	evaluate(follow(BUNDLE_SCHEMA, BUNDLE_SCHEMA), bundle, "", found);
+	const locations = [...found.keys()];
+	return locations
+		.filter(
+			(path) =>
+				!locations.some(
+					(other) => other !== path && other.startsWith(`${path}/`),
+				),
+		)
+		.sort(compareCodeUnits)
+		.map((pointer) => ({
+			pointer,
+			message: `${found.get(pointer)}: schema violation`,
+		}));
 }
 
 /** Cross-entry constraints that JSON Schema cannot express by itself. */
 function packageGraphOrderErrors(graph) {
-	const errors = [];
-	const emit = (instancePath, message) =>
-		errors.push({ instancePath, keyword: "order", message, params: {} });
+	const rows = [];
+	const emit = (pointer, message) =>
+		rows.push({ pointer, message: `order: ${message}` });
 	const packages = graph.packages;
 	if (
 		packages.filter((entry) => entry.identity === graph.rootPackage).length !==
 		1
 	) {
-		emit("/rootPackage", "root package must appear exactly once");
+		emit("/packageGraph/rootPackage", "root package must appear exactly once");
 	}
 	for (let i = 1; i < packages.length; i += 1) {
 		if (compareCodeUnits(packages[i - 1].identity, packages[i].identity) >= 0) {
-			emit(`/packages/${i}/identity`, "package identities must increase");
+			emit(
+				`/packageGraph/packages/${i}/identity`,
+				"package identities must increase",
+			);
 		}
 	}
 	for (const [i, entry] of packages.entries()) {
@@ -101,116 +538,38 @@ function packageGraphOrderErrors(graph) {
 			for (let j = 1; j < entry[name].length; j += 1) {
 				if (compareCodeUnits(entry[name][j - 1], entry[name][j]) >= 0) {
 					emit(
-						`/packages/${i}/${name}/${j}`,
+						`/packageGraph/packages/${i}/${name}/${j}`,
 						`${name} must increase by identity`,
 					);
 				}
 			}
 		}
 	}
-	return errors;
-}
-
-function message(error) {
-	const params = Object.entries(error.params ?? {})
-		.sort(([left], [right]) => compareCodeUnits(left, right))
-		.map(([key, value]) => `${key}=${JSON.stringify(value)}`)
-		.join(" ");
-	return params
-		? `${error.keyword}: ${error.message} (${params})`
-		: `${error.keyword}: ${error.message}`;
-}
-
-/**
- * Collapses ajv errors to one row per deepest distinct instance location.
- *
- * `prefix` is prepended so that a member's errors are addressed inside the
- * bundle (`/ir/types/0/kind`, not `/types/0/kind`).
- */
-export function collapse(errors, prefix) {
-	const byPath = new Map();
-	for (const error of errors) {
-		const path = `${prefix}${error.instancePath}`;
-		const existing = byPath.get(path);
-		const text = message(error);
-		if (existing === undefined || compareCodeUnits(text, existing) < 0) {
-			byPath.set(path, text);
-		}
-	}
-	const paths = [...byPath.keys()].sort(compareCodeUnits);
-	let deepest = paths.filter(
-		(path) =>
-			!paths.some((other) => other !== path && other.startsWith(`${path}/`)),
-	);
-	// A `oneOf` or `allOf` cascade reports one violation at several sibling
-	// locations under the node the cascade guards. When that node itself
-	// failed and carries more than one reported descendant, it is the
-	// violation's location and the siblings are its branches.
-	for (const ancestor of paths.slice().reverse()) {
-		const under = deepest.filter((path) => path.startsWith(`${ancestor}/`));
-		if (under.length > 1) {
-			deepest = deepest.filter((path) => !under.includes(path));
-			deepest.push(ancestor);
-		}
-	}
-	return [...new Set(deepest)].sort(compareCodeUnits).map((path) => ({
-		pointer: path,
-		message: byPath.get(path) ?? "schema violation",
-	}));
+	return rows;
 }
 
 /**
  * Runs the schema layer over an input bundle.
  *
- * Returns `[{ pointer, message }]`, already collapsed and ordered by pointer.
+ * The pinned validator decides validity once, over the whole bundle. A refused
+ * bundle yields its sites alone; the package graph `order` rows, which JSON
+ * Schema cannot express, apply only to a bundle with no site. Returns
+ * `[{ pointer, message }]` ordered by pointer.
  */
 export function schemaDiagnostics(bundle) {
-	if (!isObject(bundle)) {
-		return [{ pointer: "", message: "type: must be object" }];
-	}
-	const rows = [];
-	const shape = validateConformance("input-bundle.schema.json", bundle);
-	if (shape.length > 0) {
-		// Report only the envelope's own violations here; member-level detail
-		// comes from the per-member runs below, which give better pointers.
-		const envelope = shape.filter(
-			(error) =>
-				error.instancePath === "" ||
-				!(
-					error.instancePath.split("/")[1] in { ...MEMBER_SCHEMAS, mappings: 1 }
-				),
-		);
-		rows.push(...collapse(envelope, ""));
-	}
-	for (const [member, file] of Object.entries(MEMBER_SCHEMAS)) {
-		if (bundle[member] === undefined) continue;
-		rows.push(
-			...collapse(
-				member === "packageGraph"
-					? validateConformance(file, bundle[member])
-					: validatePublished(file, bundle[member]),
-				`/${member}`,
-			),
+	const refused = validateAgainst(BUNDLE_SCHEMA, bundle).length > 0;
+	const sites = schemaSites(bundle);
+	if (refused !== sites.length > 0) {
+		throw new Error(
+			`the site walk and the pinned validator disagree: validator ${
+				refused ? "refuses" : "admits"
+			} the bundle, the walk finds ${sites.length} site(s)`,
 		);
 	}
-	if (Array.isArray(bundle.mappings)) {
-		for (const [index, mapping] of bundle.mappings.entries()) {
-			rows.push(
-				...collapse(
-					validatePublished(MAPPING_SCHEMA, mapping),
-					`/mappings/${index}`,
-				),
-			);
-		}
-	}
-	const paths = rows.map((row) => row.pointer);
-	return rows
-		.filter(
-			(row) =>
-				!paths.some(
-					(other) =>
-						other !== row.pointer && other.startsWith(`${row.pointer}/`),
-				),
-		)
-		.sort((left, right) => compareCodeUnits(left.pointer, right.pointer));
+	if (refused) return sites;
+	return isObject(bundle) && isObject(bundle.packageGraph)
+		? packageGraphOrderErrors(bundle.packageGraph).sort((left, right) =>
+				compareCodeUnits(left.pointer, right.pointer),
+			)
+		: [];
 }

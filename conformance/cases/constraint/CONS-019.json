@@ -1,0 +1,57 @@
+{
+	"id": "CONS-019",
+	"title": "A constraint operand of the wrong type is refused at the operand",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/0/constraints/0/operands/value",
+			"value": 1
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/0/constraints/0/operands/value",
+			"value": true
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`SCHEMA_VIOLATION` per site. The sites depend on the schemas and the bundle"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2291",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/0/constraints/0/operands/value",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "A constraint operand of the wrong type is refused at the operand (/ir/types/0/constraints/0/operands/value)",
+					"owner": "ix://agent-ix/conformance/constraint/text-min-length",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 2,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

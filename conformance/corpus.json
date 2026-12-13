@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.4.0",
+	"corpusVersion": "4.5.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -562,6 +562,24 @@
 			"class": "negative"
 		},
 		{
+			"id": "CONS-019",
+			"path": "conformance/cases/constraint/CONS-019.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-020",
+			"path": "conformance/cases/constraint/CONS-020.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-021",
+			"path": "conformance/cases/constraint/CONS-021.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",
@@ -610,6 +628,18 @@
 			"class": "evolution"
 		},
 		{
+			"id": "ENUM-005",
+			"path": "conformance/cases/enum/ENUM-005.json",
+			"family": "enum",
+			"class": "boundary"
+		},
+		{
+			"id": "ENUM-006",
+			"path": "conformance/cases/enum/ENUM-006.json",
+			"family": "enum",
+			"class": "boundary"
+		},
+		{
 			"id": "ENV-001",
 			"path": "conformance/cases/envelope/ENV-001.json",
 			"family": "envelope",
@@ -632,6 +662,12 @@
 			"path": "conformance/cases/envelope/ENV-005.json",
 			"family": "envelope",
 			"class": "boundary"
+		},
+		{
+			"id": "ENV-006",
+			"path": "conformance/cases/envelope/ENV-006.json",
+			"family": "envelope",
+			"class": "negative"
 		},
 		{
 			"id": "EXT-001",
@@ -786,6 +822,18 @@
 		{
 			"id": "PKG-009",
 			"path": "conformance/cases/package/PKG-009.json",
+			"family": "package",
+			"class": "negative"
+		},
+		{
+			"id": "PKG-010",
+			"path": "conformance/cases/package/PKG-010.json",
+			"family": "package",
+			"class": "boundary"
+		},
+		{
+			"id": "PKG-011",
+			"path": "conformance/cases/package/PKG-011.json",
 			"family": "package",
 			"class": "negative"
 		},
@@ -964,6 +1012,48 @@
 			"class": "boundary"
 		},
 		{
+			"id": "PROV-015",
+			"path": "conformance/cases/provenance/PROV-015.json",
+			"family": "provenance",
+			"class": "boundary"
+		},
+		{
+			"id": "PROV-016",
+			"path": "conformance/cases/provenance/PROV-016.json",
+			"family": "provenance",
+			"class": "boundary"
+		},
+		{
+			"id": "PROV-017",
+			"path": "conformance/cases/provenance/PROV-017.json",
+			"family": "provenance",
+			"class": "boundary"
+		},
+		{
+			"id": "PROV-018",
+			"path": "conformance/cases/provenance/PROV-018.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
+			"id": "PROV-019",
+			"path": "conformance/cases/provenance/PROV-019.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
+			"id": "PROV-020",
+			"path": "conformance/cases/provenance/PROV-020.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
+			"id": "PROV-021",
+			"path": "conformance/cases/provenance/PROV-021.json",
+			"family": "provenance",
+			"class": "positive"
+		},
+		{
 			"id": "REC-001",
 			"path": "conformance/cases/recursion/REC-001.json",
 			"family": "recursion",
@@ -1124,6 +1214,12 @@
 			"path": "conformance/cases/scalar/SCAL-004.json",
 			"family": "scalar",
 			"class": "evolution"
+		},
+		{
+			"id": "SCAL-005",
+			"path": "conformance/cases/scalar/SCAL-005.json",
+			"family": "scalar",
+			"class": "negative"
 		},
 		{
 			"id": "SEQMAP-001",

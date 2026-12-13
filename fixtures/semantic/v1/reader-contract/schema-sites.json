@@ -1,0 +1,910 @@
+{
+	"$comment": "Schema-violation sites (FR-036-AC-18, FR-068-AC-45, FR-068-AC-46). Each row patches a base bundle with `ops` (RFC 6902 add, replace, remove) and states the `SCHEMA_VIOLATION` pointers every implementation reports under the contracts-v1 schema-violation site rule. `derivation` shows how the sites follow from the rule, not from an implementation's output. A base `rational-value-type` is the reader-contract fixture of that name as the bundle's `ir`. Read by the oracle, the Rust IR reader, the Rust TypeScript admission and the Python adapter.",
+	"rows": [
+		{
+			"id": "pure-one-list",
+			"applicator": "if/then",
+			"criteria": ["FR-022-AC-7", "FR-036-AC-18"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/mappings/0/transformation/externalReads",
+					"value": ["ix://agent-ix/conformance/Root/name"]
+				}
+			],
+			"sites": ["/mappings/0/transformation/externalReads"],
+			"derivation": "purity pure selects the then; its properties.externalReads maxItems 0 fails at the member and nothing lies below it."
+		},
+		{
+			"id": "pure-both-lists",
+			"applicator": "if/then",
+			"criteria": ["FR-022-AC-7", "FR-036-AC-20"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/mappings/0/transformation/externalReads",
+					"value": ["ix://agent-ix/conformance/Root/name"]
+				},
+				{
+					"op": "replace",
+					"path": "/mappings/0/transformation/externalWrites",
+					"value": ["ix://agent-ix/conformance/Root/node"]
+				}
+			],
+			"sites": [
+				"/mappings/0/transformation/externalReads",
+				"/mappings/0/transformation/externalWrites"
+			],
+			"derivation": "the then of the pure conditional fails maxItems at each of the two members; the transformation has no failure of its own."
+		},
+		{
+			"id": "codec-without-encoding",
+			"applicator": "then required",
+			"criteria": ["FR-036-AC-18"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "remove",
+					"path": "/mappings/0/transformation/encoding"
+				}
+			],
+			"sites": ["/mappings/0/transformation"],
+			"derivation": "kind codec selects a then whose required fails at the transformation, the value the required applies to."
+		},
+		{
+			"id": "effectful-both-lists-empty",
+			"applicator": "then anyOf",
+			"criteria": ["FR-022-AC-8"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/mappings/0/transformation/purity",
+					"value": "effectful"
+				},
+				{
+					"op": "add",
+					"path": "/mappings/0/transformation/provenanceSources",
+					"value": ["ix://agent-ix/conformance/source/one"]
+				}
+			],
+			"sites": ["/mappings/0/transformation"],
+			"derivation": "the effectful then holds a two-branch anyOf with no discriminating assertion, so both branches are selected, none holds and the anyOf fails at the transformation."
+		},
+		{
+			"id": "effectful-empty-provenance",
+			"applicator": "anyOf beside minItems",
+			"criteria": ["FR-022-AC-9"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/mappings/0/transformation/purity",
+					"value": "effectful"
+				},
+				{
+					"op": "add",
+					"path": "/mappings/0/transformation/provenanceSources",
+					"value": []
+				}
+			],
+			"sites": ["/mappings/0/transformation/provenanceSources"],
+			"derivation": "the minItems of provenanceSources fails at that member, and the anyOf failure at the transformation is its strict prefix."
+		},
+		{
+			"id": "field-text-profile-else",
+			"applicator": "else",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/0/textProfile",
+					"value": "no-such-profile"
+				}
+			],
+			"sites": ["/ir/types/8/fields/0/textProfile"],
+			"derivation": "the field's typeRef is not a clock, so the else of the first conditional applies the textProfile enum at the member."
+		},
+		{
+			"id": "default-value-with-none",
+			"applicator": "if/then/not",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/0/defaultValue",
+					"value": "x"
+				}
+			],
+			"sites": ["/ir/types/8/fields/0"],
+			"derivation": "defaultKind none selects a then whose not fails at the field, the value the not applies to."
+		},
+		{
+			"id": "field-required-member",
+			"applicator": "required",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "remove",
+					"path": "/ir/types/8/fields/0/nullable"
+				}
+			],
+			"sites": ["/ir/types/8/fields/0"],
+			"derivation": "required fails at the field that lacks the member."
+		},
+		{
+			"id": "one-position",
+			"applicator": "oneOf selected by required",
+			"criteria": ["FR-036-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 0
+				}
+			],
+			"sites": ["/ir/types/9/origin/source/startLine"],
+			"derivation": "the origin oneOf selects the source branch because required source holds and required generated fails; that branch fails minimum at startLine."
+		},
+		{
+			"id": "two-positions",
+			"applicator": "oneOf selected",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 0
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startColumn",
+					"value": 0
+				}
+			],
+			"sites": [
+				"/ir/types/9/origin/source/startColumn",
+				"/ir/types/9/origin/source/startLine"
+			],
+			"derivation": "the source branch is selected and fails minimum at each of the two positions, which are independent locations."
+		},
+		{
+			"id": "two-positions-and-extra-member",
+			"applicator": "additionalProperties masked",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 0
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startColumn",
+					"value": 0
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/9/origin/source/bogus",
+					"value": 1
+				}
+			],
+			"sites": [
+				"/ir/types/9/origin/source/startColumn",
+				"/ir/types/9/origin/source/startLine"
+			],
+			"derivation": "additionalProperties false fails at the source, which is a strict prefix of both positions and is dropped."
+		},
+		{
+			"id": "extra-member-alone",
+			"applicator": "additionalProperties",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/9/origin/source/bogus",
+					"value": 1
+				}
+			],
+			"sites": ["/ir/types/9/origin/source"],
+			"derivation": "additionalProperties false fails at the source with nothing below it."
+		},
+		{
+			"id": "empty-origin",
+			"applicator": "oneOf none selected",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin",
+					"value": {}
+				}
+			],
+			"sites": ["/ir/types/9/origin"],
+			"derivation": "required source and required generated both fail, so no branch is selected and the oneOf fails at the origin."
+		},
+		{
+			"id": "origin-source-is-a-string",
+			"applicator": "oneOf selected, type",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source",
+					"value": "x"
+				}
+			],
+			"sites": ["/ir/types/9/origin/source"],
+			"derivation": "the source branch is selected by required, and its type object fails at the source member."
+		},
+		{
+			"id": "constraint-operand-value",
+			"applicator": "anyOf to oneOf to anyOf",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/0/constraints/0/operands/value",
+					"value": true
+				}
+			],
+			"sites": ["/ir/types/0/constraints/0/operands/value"],
+			"derivation": "the rational branch fails its keyword enum; the constraint branch is a nested oneOf whose branches do not all fail theirs, so it is selected, and so is the minLength branch inside it, which fails type integer at the operand value."
+		},
+		{
+			"id": "constraint-position",
+			"applicator": "nested oneOf",
+			"criteria": ["FR-036-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/0/constraints/0/origin/source/startLine",
+					"value": 0
+				}
+			],
+			"sites": ["/ir/types/0/constraints/0/origin/source/startLine"],
+			"derivation": "the constraint branch and, inside it, the minLength branch are selected; the origin oneOf selects its source branch, which fails minimum at startLine."
+		},
+		{
+			"id": "constraint-without-operands",
+			"applicator": "nested oneOf none selected",
+			"criteria": ["FR-036-AC-22"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "remove",
+					"path": "/ir/types/0/constraints/0/operands"
+				}
+			],
+			"sites": ["/ir/types/0/constraints/0"],
+			"derivation": "the rational branch fails its keyword enum and the nested oneOf fails because every inner branch has a failing keyword enum or required, so no branch is selected and the anyOf fails at the constraint."
+		},
+		{
+			"id": "constraint-unknown-keyword",
+			"applicator": "nested oneOf none selected",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/0/constraints/0/keyword",
+					"value": "startsWith"
+				}
+			],
+			"sites": ["/ir/types/0/constraints/0"],
+			"derivation": "no branch of the anyOf or of the nested oneOf has a keyword enum that holds, so no branch is selected and the anyOf fails at the constraint."
+		},
+		{
+			"id": "rational-bound-position",
+			"applicator": "anyOf with a nested combinator",
+			"criteria": ["FR-036-AC-21", "FR-036-AC-25"],
+			"base": "rational-value-type",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/0/constraints/0/origin/source/startLine",
+					"value": 0
+				}
+			],
+			"sites": ["/ir/types/0/constraints/0/origin/source/startLine"],
+			"derivation": "the constraint branch is a nested oneOf that counts as one discriminator and fails because every inner keyword enum fails, so only the rational branch is selected and its origin fails at startLine."
+		},
+		{
+			"id": "rational-bound-diagnostic-code",
+			"applicator": "anyOf with a nested combinator",
+			"criteria": ["FR-036-AC-25"],
+			"base": "rational-value-type",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/0/constraints/2/diagnosticCode",
+					"value": ""
+				}
+			],
+			"sites": ["/ir/types/0/constraints/2/diagnosticCode"],
+			"derivation": "only the rational branch is selected, and its diagnosticCode fails minLength at the member."
+		},
+		{
+			"id": "rational-bound-identity",
+			"applicator": "anyOf with a nested combinator",
+			"criteria": ["FR-036-AC-25"],
+			"base": "rational-value-type",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/0/constraints/2/identity",
+					"value": "nope"
+				}
+			],
+			"sites": ["/ir/types/0/constraints/2/identity"],
+			"derivation": "only the rational branch is selected, and its identity fails the semanticIdentity pattern at the member."
+		},
+		{
+			"id": "rational-bound-beside-undeclared-construct",
+			"applicator": "schema layer first",
+			"criteria": ["FR-036-AC-26"],
+			"base": "rational-value-type",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/constructs",
+					"value": []
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/0/constraints/0/origin/source/startLine",
+					"value": 0
+				}
+			],
+			"sites": ["/ir/types/0/constraints/0/origin/source/startLine"],
+			"derivation": "the schema site is the position; the rule that an undeclared construct kind raises SCHEMA_VIOLATION applies only to a bundle with no site."
+		},
+		{
+			"id": "contract-item-defect",
+			"applicator": "type-discriminated anyOf",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/operations/0/pre/0",
+					"value": {
+						"language": "ocl",
+						"text": "x",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/root.tsp",
+								"startLine": 0,
+								"startColumn": 1
+							}
+						}
+					}
+				}
+			],
+			"sites": ["/ir/types/9/operations/0/pre/0/origin/source/startLine"],
+			"derivation": "the string branch fails type and is not selected; the inlineClause branch holds type object and required, so it is selected and fails minimum at startLine."
+		},
+		{
+			"id": "contract-item-wrong-type",
+			"applicator": "type-discriminated anyOf none selected",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/operations/0/pre/0",
+					"value": 5
+				}
+			],
+			"sites": ["/ir/types/9/operations/0/pre/0"],
+			"derivation": "type string and type object both fail, so no branch is selected and the anyOf fails at the item."
+		},
+		{
+			"id": "contract-item-missing-member",
+			"applicator": "required discriminator",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/operations/0/pre/0",
+					"value": {
+						"language": "ocl",
+						"text": "x"
+					}
+				}
+			],
+			"sites": ["/ir/types/9/operations/0/pre/0"],
+			"derivation": "required origin fails in the inlineClause branch, which makes required a failing discriminator, and the string branch fails type, so the anyOf fails at the item."
+		},
+		{
+			"id": "kind-not-a-string",
+			"applicator": "anyOf no branch selected",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/kind",
+					"value": 5
+				}
+			],
+			"sites": ["/ir/types/9/kind"],
+			"derivation": "the enum and the constructKind branch both fail a discriminator, and every if of the type holds nowhere, so the anyOf fails at kind."
+		},
+		{
+			"id": "record-kind-enum",
+			"applicator": "if/then false",
+			"criteria": ["FR-036-AC-24"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/kind",
+					"value": "enum"
+				}
+			],
+			"sites": ["/ir/types/9/operations", "/ir/types/9/relationships"],
+			"derivation": "kind enum selects the thens that require variants (at the type, a strict prefix) and forbid relationships and operations, which are false schemas that fail at those members."
+		},
+		{
+			"id": "record-without-kind",
+			"applicator": "vacuous if",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "remove",
+					"path": "/ir/types/9/kind"
+				}
+			],
+			"sites": [
+				"/ir/types/9/clauses",
+				"/ir/types/9/fields",
+				"/ir/types/9/operations"
+			],
+			"derivation": "the ifs that name only properties.kind hold when kind is absent; the map then forbids fields, operations and clauses, which the record carries, and the other thens fail at the type, a strict prefix."
+		},
+		{
+			"id": "extra-member-and-two-positions",
+			"applicator": "masking across fields",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/9/bogus",
+					"value": 1
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/9/fields/0/origin/source/startLine",
+					"value": 0
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/9/fields/1/origin/source/startColumn",
+					"value": 0
+				}
+			],
+			"sites": [
+				"/ir/types/9/fields/0/origin/source/startLine",
+				"/ir/types/9/fields/1/origin/source/startColumn"
+			],
+			"derivation": "the extra member fails at the type, a strict prefix of both positions, which are in separate fields."
+		},
+		{
+			"id": "missing-member-and-position",
+			"applicator": "required masked",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "remove",
+					"path": "/ir/types/9/unknownPolicy"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 0
+				}
+			],
+			"sites": ["/ir/types/9/origin/source/startLine"],
+			"derivation": "required fails at the type, a strict prefix of the position, and is dropped."
+		},
+		{
+			"id": "decimal-scale-above-precision",
+			"applicator": "allOf if/then maximum",
+			"criteria": ["FR-144-AC-5"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/decimal",
+					"value": {
+						"precision": 2,
+						"scale": 3
+					}
+				}
+			],
+			"sites": ["/ir/types/8/fields/1/decimal/scale"],
+			"derivation": "precision 2 selects a then whose maximum 2 fails at scale."
+		},
+		{
+			"id": "decimal-precision-zero",
+			"applicator": "minimum",
+			"criteria": ["FR-144-AC-5"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/decimal",
+					"value": {
+						"precision": 0,
+						"scale": 0
+					}
+				}
+			],
+			"sites": ["/ir/types/8/fields/1/decimal/precision"],
+			"derivation": "minimum 1 fails at precision and no conditional matches precision 0."
+		},
+		{
+			"id": "map-keys-without-bound",
+			"applicator": "dependentRequired",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/5/keys",
+					"value": "ix://agent-ix/conformance/Text"
+				}
+			],
+			"sites": ["/ir/types/5"],
+			"derivation": "keys without bound fails dependentRequired at the type."
+		},
+		{
+			"id": "construct-member-name",
+			"applicator": "propertyNames",
+			"criteria": ["FR-036-AC-18"],
+			"base": "rational-value-type",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/0/construct/members/bogus",
+					"value": "required"
+				}
+			],
+			"sites": ["/ir/constructs/0/construct/members"],
+			"derivation": "propertyNames fails at the object that carries the name."
+		},
+		{
+			"id": "extra-envelope-member",
+			"applicator": "additionalProperties at the envelope",
+			"criteria": ["FR-036-AC-18"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/bogus",
+					"value": 1
+				}
+			],
+			"sites": [""],
+			"derivation": "additionalProperties false fails at the bundle."
+		},
+		{
+			"id": "mappings-not-an-array",
+			"applicator": "envelope type",
+			"criteria": ["FR-036-AC-28"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/mappings",
+					"value": {}
+				}
+			],
+			"sites": ["/mappings"],
+			"derivation": "the envelope evaluates properties.mappings once and type array fails at /mappings."
+		},
+		{
+			"id": "mappings-a-string",
+			"applicator": "envelope type",
+			"criteria": ["FR-036-AC-28"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/mappings",
+					"value": "x"
+				}
+			],
+			"sites": ["/mappings"],
+			"derivation": "type array fails at /mappings."
+		},
+		{
+			"id": "sites-across-members",
+			"applicator": "independent subtrees",
+			"criteria": ["FR-036-AC-18"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 0
+				},
+				{
+					"op": "remove",
+					"path": "/mappings/0/transformation/encoding"
+				}
+			],
+			"sites": [
+				"/ir/types/9/origin/source/startLine",
+				"/mappings/0/transformation"
+			],
+			"derivation": "the two failures lie in different bundle members and neither is a prefix of the other."
+		},
+		{
+			"id": "sibling-positions-in-fields",
+			"applicator": "independent subtrees",
+			"criteria": ["FR-036-AC-17"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/0/origin/source/startLine",
+					"value": 0
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/1/origin/source/startLine",
+					"value": 0
+				}
+			],
+			"sites": [
+				"/ir/types/8/fields/0/origin/source/startLine",
+				"/ir/types/8/fields/1/origin/source/startLine"
+			],
+			"derivation": "two selected origin branches in separate fields each fail at their own position."
+		},
+		{
+			"id": "manifest-source-root",
+			"applicator": "items type",
+			"criteria": ["FR-068-AC-49"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/manifest/sourceRoots/0",
+					"value": 5
+				}
+			],
+			"sites": ["/manifest/sourceRoots/0"],
+			"derivation": "items type string fails at the element."
+		},
+		{
+			"id": "manifest-profile-members",
+			"applicator": "properties type",
+			"criteria": ["FR-068-AC-50"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/manifest/profiles/0/name",
+					"value": 5
+				},
+				{
+					"op": "replace",
+					"path": "/manifest/profiles/0/exports",
+					"value": "x"
+				},
+				{
+					"op": "replace",
+					"path": "/manifest/profiles/0/mappings",
+					"value": "x"
+				},
+				{
+					"op": "replace",
+					"path": "/manifest/profiles/0/options",
+					"value": 5
+				}
+			],
+			"sites": [
+				"/manifest/profiles/0/exports",
+				"/manifest/profiles/0/mappings",
+				"/manifest/profiles/0/name",
+				"/manifest/profiles/0/options"
+			],
+			"derivation": "each profile member fails its own type at its own location."
+		},
+		{
+			"id": "date-time-not-a-date",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "not-a-date"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar and the value is not a date-time."
+		},
+		{
+			"id": "date-time-month-13",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-13-01T00:00:00Z"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar and the value has month 13."
+		},
+		{
+			"id": "date-time-leap-second-at-noon",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01T12:00:60Z"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar and the value has a leap second away from 23:59:60 UTC."
+		},
+		{
+			"id": "date-time-no-offset",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01T00:00:00"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar and the value has no offset."
+		},
+		{
+			"id": "two-thousand-fifty-three-beside-a-site",
+			"applicator": "schema layer first",
+			"criteria": ["FR-036-AC-26"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 9007199254740992
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/origin/source/startLine",
+					"value": 0
+				}
+			],
+			"sites": ["/ir/types/8/origin/source/startLine"],
+			"derivation": "a position of 2^53 satisfies the published schema; the hand rule that refuses it applies only to a bundle with no site."
+		},
+		{
+			"id": "date-time-space-separator",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01 00:00:00Z"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar, which separates the date and time by T, and the value uses a space."
+		},
+		{
+			"id": "date-time-offset-without-colon",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01T00:00:00+0100"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar, whose numeric offset is hh:mm with its colon, and the value has none."
+		},
+		{
+			"id": "date-time-hour-only-offset",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01T00:00:00+01"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar, whose numeric offset carries the minutes, and the value carries the hour alone."
+		},
+		{
+			"id": "package-graph-order-beside-a-site",
+			"applicator": "schema layer first",
+			"criteria": ["FR-036-AC-26"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 0
+				},
+				{
+					"op": "replace",
+					"path": "/packageGraph/rootPackage",
+					"value": "agent-ix/absent"
+				}
+			],
+			"sites": ["/ir/types/9/origin/source/startLine"],
+			"derivation": "the root package that no package declares breaks a package-graph order rule, which applies only when the schema site set is empty, and the zero line is a schema site."
+		},
+		{
+			"id": "purity-absent",
+			"applicator": "if without required",
+			"criteria": ["FR-036-AC-18"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "remove",
+					"path": "/mappings/0/transformation/purity"
+				}
+			],
+			"sites": ["/mappings/0/transformation"],
+			"derivation": "an if on purity without required holds when purity is absent, so the effectful then applies; with required purity also failing at the transformation, the site is the transformation."
+		},
+		{
+			"id": "package-graph-duplicate-import",
+			"applicator": "uniqueItems",
+			"criteria": ["FR-036-AC-18"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/packageGraph/packages/0/imports",
+					"value": ["agent-ix/kernel", "agent-ix/kernel"]
+				}
+			],
+			"sites": ["/packageGraph/packages/0/imports"],
+			"derivation": "uniqueItems fails at the array."
+		}
+	]
+}

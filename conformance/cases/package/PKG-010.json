@@ -1,0 +1,73 @@
+{
+	"id": "PKG-010",
+	"title": "A pure transformation that declares reads and writes is refused at each list",
+	"family": "package",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/mappings/0/transformation/externalReads",
+			"value": []
+		},
+		{
+			"op": "replace",
+			"path": "/mappings/0/transformation/externalReads",
+			"value": ["ix://agent-ix/conformance/Root/name"]
+		},
+		{
+			"op": "test",
+			"path": "/mappings/0/transformation/externalWrites",
+			"value": []
+		},
+		{
+			"op": "replace",
+			"path": "/mappings/0/transformation/externalWrites",
+			"value": ["ix://agent-ix/conformance/Root/node"]
+		}
+	],
+	"covers": ["CR-package"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`SCHEMA_VIOLATION` per site. The sites depend on the schemas and the bundle"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2291",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/mappings/0/transformation/externalReads",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "A pure transformation that declares reads and writes is refused at each list (/mappings/0/transformation/externalReads)",
+					"owner": "ix://agent-ix/conformance/mapping/root-json",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			},
+			{
+				"pointer": "/mappings/0/transformation/externalWrites",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "A pure transformation that declares reads and writes is refused at each list (/mappings/0/transformation/externalWrites)",
+					"owner": "ix://agent-ix/conformance/mapping/root-json",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

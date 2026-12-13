@@ -1,0 +1,1264 @@
+{
+	"$comment": "Schema-valid bundles that reach the constructs no corpus input builds, so the generated schema-site test's coverage gate holds (FR-037-AC-12). They are valid against the published schemas and are not claimed valid under the cross-field rules.",
+	"bundles": [
+		{
+			"ir": {
+				"contractVersion": "2.0.0",
+				"canonicalization": {
+					"algorithm": "rfc8785-v1"
+				},
+				"constructs": [],
+				"source": {
+					"identity": "ix://agent-ix/filament-core-data/source/typespec",
+					"version": "1.0.0",
+					"dialect": "typespec"
+				},
+				"package": {
+					"identity": "agent-ix/conformance",
+					"version": "1.0.0",
+					"mappingVersions": ["1.0.0"],
+					"profileVersions": ["1.0.0"]
+				},
+				"types": [
+					{
+						"identity": "ix://agent-ix/conformance/Text",
+						"displayName": "Text",
+						"kind": "scalar",
+						"roles": ["agent-ix:value"],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/conformance/constraint/text-min-length",
+								"keyword": "minLength",
+								"operands": {
+									"value": 1
+								},
+								"appliesTo": "ix://agent-ix/conformance/Text",
+								"diagnosticCode": "agent-ix.conformance.TEXT_MIN_LENGTH",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/scalars.tsp",
+										"startLine": 2,
+										"startColumn": 3
+									}
+								}
+							}
+						],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "string"
+					},
+					{
+						"identity": "ix://agent-ix/conformance/Count",
+						"displayName": "Count",
+						"kind": "scalar",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/conformance/constraint/count-min",
+								"keyword": "min",
+								"operands": {
+									"value": "0"
+								},
+								"appliesTo": "ix://agent-ix/conformance/Count",
+								"diagnosticCode": "agent-ix.conformance.COUNT_MIN",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/scalars.tsp",
+										"startLine": 6,
+										"startColumn": 3
+									}
+								}
+							}
+						],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "integer"
+					},
+					{
+						"identity": "ix://agent-ix/conformance/Millis",
+						"displayName": "Millis",
+						"kind": "alias",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 9,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"target": "ix://agent-ix/conformance/Count"
+					},
+					{
+						"identity": "ix://agent-ix/conformance/Status",
+						"displayName": "Status",
+						"kind": "enum",
+						"roles": ["agent-ix:state"],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/status.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"variants": [
+							{
+								"identity": "ix://agent-ix/conformance/variant/status-draft",
+								"name": "draft",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/status.tsp",
+										"startLine": 2,
+										"startColumn": 3
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/variant/status-final",
+								"name": "final",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/status.tsp",
+										"startLine": 3,
+										"startColumn": 3
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/conformance/TextList",
+						"displayName": "TextList",
+						"kind": "sequence",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collections.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"items": "ix://agent-ix/conformance/Text"
+					},
+					{
+						"identity": "ix://agent-ix/conformance/TextMap",
+						"displayName": "TextMap",
+						"kind": "map",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collections.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "preserve",
+						"values": "ix://agent-ix/conformance/Text"
+					},
+					{
+						"identity": "ix://agent-ix/conformance/Payload",
+						"displayName": "Payload",
+						"kind": "union",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/payload.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "surface",
+						"variants": [
+							{
+								"identity": "ix://agent-ix/conformance/variant/payload-text",
+								"name": "text",
+								"payloadType": "ix://agent-ix/conformance/Text",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/payload.tsp",
+										"startLine": 2,
+										"startColumn": 3
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/variant/payload-count",
+								"name": "count",
+								"payloadType": "ix://agent-ix/conformance/Count",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/payload.tsp",
+										"startLine": 3,
+										"startColumn": 3
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/conformance/NodeRef",
+						"displayName": "NodeRef",
+						"kind": "reference",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/node.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"target": "ix://agent-ix/conformance/Node"
+					},
+					{
+						"identity": "ix://agent-ix/conformance/Node",
+						"displayName": "Node",
+						"kind": "record",
+						"roles": ["agent-ix:entity"],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/node.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"fields": [
+							{
+								"identity": "ix://agent-ix/conformance/Node/id",
+								"name": "id",
+								"typeRef": "ix://agent-ix/conformance/Text",
+								"presence": "required",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 5,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 1,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Node/label",
+								"name": "label",
+								"typeRef": "ix://agent-ix/conformance/Text",
+								"presence": "optional",
+								"nullable": true,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 6,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Node/elapsed",
+								"name": "elapsed",
+								"typeRef": "ix://agent-ix/conformance/Millis",
+								"presence": "required",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 7,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 1,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								},
+								"unit": "ms"
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Node/status",
+								"name": "status",
+								"typeRef": "ix://agent-ix/conformance/Status",
+								"presence": "required",
+								"nullable": false,
+								"defaultKind": "semantic",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 8,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 1,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								},
+								"defaultValue": "draft"
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Node/children",
+								"name": "children",
+								"typeRef": "ix://agent-ix/conformance/NodeRef",
+								"presence": "optional",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 9,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"ordered": true,
+									"unique": true
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Node/tags",
+								"name": "tags",
+								"typeRef": "ix://agent-ix/conformance/TextList",
+								"presence": "optional",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 10,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Node/attrs",
+								"name": "attrs",
+								"typeRef": "ix://agent-ix/conformance/TextMap",
+								"presence": "optional",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 11,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Node/payload",
+								"name": "payload",
+								"typeRef": "ix://agent-ix/conformance/Payload",
+								"presence": "optional",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 12,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							}
+						],
+						"relationships": [
+							{
+								"category": "dependency",
+								"composite": false,
+								"direction": "source-to-target",
+								"identity": "ix://agent-ix/conformance/relationship/node-references-node",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/node.tsp",
+										"startLine": 14,
+										"startColumn": 3
+									}
+								},
+								"sourceEnd": {
+									"multiplicity": {
+										"lower": 0,
+										"ordered": false,
+										"unique": false
+									},
+									"role": "references",
+									"type": "ix://agent-ix/conformance/Node"
+								},
+								"targetEnd": {
+									"multiplicity": {
+										"lower": 0,
+										"ordered": true,
+										"unique": true
+									},
+									"type": "ix://agent-ix/conformance/Node"
+								}
+							}
+						],
+						"operations": [],
+						"clauses": []
+					},
+					{
+						"identity": "ix://agent-ix/conformance/Root",
+						"displayName": "Root",
+						"kind": "record",
+						"roles": ["agent-ix:entity", "agent-ix:aggregate"],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/root.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"fields": [
+							{
+								"identity": "ix://agent-ix/conformance/Root/name",
+								"name": "name",
+								"typeRef": "ix://agent-ix/conformance/Text",
+								"presence": "required",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/root.tsp",
+										"startLine": 2,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 1,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/Root/node",
+								"name": "node",
+								"typeRef": "ix://agent-ix/conformance/NodeRef",
+								"presence": "required",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/root.tsp",
+										"startLine": 3,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 1,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							}
+						],
+						"relationships": [
+							{
+								"category": "structural",
+								"composite": true,
+								"direction": "source-to-target",
+								"identity": "ix://agent-ix/conformance/relationship/root-contains-node",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/root.tsp",
+										"startLine": 5,
+										"startColumn": 3
+									}
+								},
+								"sourceEnd": {
+									"multiplicity": {
+										"lower": 0,
+										"ordered": false,
+										"unique": false
+									},
+									"role": "contains",
+									"type": "ix://agent-ix/conformance/Root"
+								},
+								"targetEnd": {
+									"multiplicity": {
+										"lower": 1,
+										"ordered": true,
+										"unique": true
+									},
+									"role": "part_of",
+									"type": "ix://agent-ix/conformance/Node"
+								}
+							}
+						],
+						"operations": [
+							{
+								"identity": "ix://agent-ix/conformance/Root/resize",
+								"name": "resize",
+								"params": [
+									{
+										"identity": "ix://agent-ix/conformance/Root/resize/size",
+										"name": "size",
+										"typeRef": "ix://agent-ix/conformance/Count",
+										"presence": "required",
+										"nullable": false,
+										"defaultKind": "none",
+										"origin": {
+											"source": {
+												"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+												"path": "model/root.tsp",
+												"startLine": 7,
+												"startColumn": 1
+											}
+										},
+										"multiplicity": {
+											"lower": 1,
+											"upper": 1,
+											"ordered": false,
+											"unique": false
+										}
+									}
+								],
+								"returns": {
+									"typeRef": "ix://agent-ix/conformance/Node",
+									"multiplicity": {
+										"lower": 1,
+										"upper": 1,
+										"ordered": false,
+										"unique": false
+									},
+									"nullable": false
+								},
+								"pre": ["size-non-negative"],
+								"post": ["node-returned"],
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/root.tsp",
+										"startLine": 7,
+										"startColumn": 3
+									}
+								}
+							}
+						],
+						"clauses": [
+							{
+								"identity": "ix://agent-ix/conformance/clause/root-size-non-negative",
+								"language": "ocl",
+								"clauseId": "size-non-negative",
+								"text": "size >= 0",
+								"sourceSpan": {
+									"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+									"path": "model/root.tsp",
+									"startLine": 9,
+									"startColumn": 3,
+									"endLine": 9,
+									"endColumn": 24
+								},
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/root.tsp",
+										"startLine": 9,
+										"startColumn": 3
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/conformance/clause/root-node-returned",
+								"language": "ocl",
+								"clauseId": "node-returned",
+								"text": "result.oclIsKindOf(Node)",
+								"sourceSpan": {
+									"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+									"path": "model/root.tsp",
+									"startLine": 10,
+									"startColumn": 3,
+									"endLine": 10,
+									"endColumn": 34
+								},
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/root.tsp",
+										"startLine": 10,
+										"startColumn": 3
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/seed/Item",
+						"displayName": "Item",
+						"kind": "record",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/seed/c/nonempty",
+								"keyword": "nonEmpty",
+								"operands": {},
+								"appliesTo": "ix://agent-ix/seed/Item",
+								"diagnosticCode": "seed.nonempty",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 6,
+										"startColumn": 1
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/seed/c/unique",
+								"keyword": "unique",
+								"operands": {},
+								"appliesTo": "ix://agent-ix/seed/Item",
+								"diagnosticCode": "seed.unique",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 6,
+										"startColumn": 1
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/seed/c/format",
+								"keyword": "format",
+								"operands": {
+									"name": "ns:name"
+								},
+								"appliesTo": "ix://agent-ix/seed/Item",
+								"diagnosticCode": "seed.format",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 6,
+										"startColumn": 1
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/seed/c/values",
+								"keyword": "enumValues",
+								"operands": {
+									"values": ["a", 1, true]
+								},
+								"appliesTo": "ix://agent-ix/seed/Item",
+								"diagnosticCode": "seed.values",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 6,
+										"startColumn": 1
+									}
+								}
+							}
+						],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"fields": [
+							{
+								"identity": "ix://agent-ix/seed/Item/when",
+								"name": "when",
+								"typeRef": "ix://filament/native/Clock",
+								"presence": "optional",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 4,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							},
+							{
+								"identity": "ix://agent-ix/seed/Item/length",
+								"name": "length",
+								"typeRef": "ix://filament/unit/length/Meter",
+								"presence": "optional",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 4,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								}
+							},
+							{
+								"identity": "ix://agent-ix/seed/Item/text",
+								"name": "text",
+								"typeRef": "ix://agent-ix/conformance/Text",
+								"presence": "optional",
+								"nullable": false,
+								"defaultKind": "none",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 4,
+										"startColumn": 1
+									}
+								},
+								"multiplicity": {
+									"lower": 0,
+									"upper": 1,
+									"ordered": false,
+									"unique": false
+								},
+								"textProfile": "nfc"
+							}
+						],
+						"relationships": [],
+						"operations": [
+							{
+								"identity": "ix://agent-ix/seed/Item/op",
+								"name": "op",
+								"params": [],
+								"returns": {
+									"typeRef": "ix://agent-ix/conformance/Text",
+									"multiplicity": {
+										"lower": 0,
+										"upper": 1,
+										"ordered": false,
+										"unique": false
+									},
+									"nullable": false
+								},
+								"pre": [
+									{
+										"language": "ocl",
+										"text": "true",
+										"origin": {
+											"source": {
+												"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+												"path": "model/seed.tsp",
+												"startLine": 7,
+												"startColumn": 1
+											}
+										}
+									}
+								],
+								"post": ["done"],
+								"frame": {
+									"modifies": [],
+									"creates": [],
+									"deletes": [],
+									"modifies_receiver": ["self"],
+									"deletes_receiver": false,
+									"deletes_parameters": []
+								},
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 8,
+										"startColumn": 1
+									}
+								}
+							}
+						],
+						"clauses": []
+					},
+					{
+						"identity": "ix://agent-ix/seed/Pairs",
+						"displayName": "Pairs",
+						"kind": "map",
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"values": "ix://agent-ix/conformance/Text",
+						"keys": "ix://agent-ix/conformance/Text",
+						"bound": {
+							"lower": 0,
+							"upper": 4
+						}
+					},
+					{
+						"identity": "ix://agent-ix/seed/Tuple",
+						"displayName": "Tuple",
+						"kind": {
+							"module": "agent-ix/seed",
+							"name": "tuple_type"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"positions": [
+							{
+								"identity": "ix://agent-ix/seed/Tuple/p0",
+								"typeRef": "ix://agent-ix/conformance/Text",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 9,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/seed/Machine",
+						"displayName": "Machine",
+						"kind": {
+							"module": "agent-ix/seed",
+							"name": "machine_type"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"states": [
+							{
+								"identity": "ix://agent-ix/seed/Machine/idle",
+								"name": "idle",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 10,
+										"startColumn": 1
+									}
+								}
+							}
+						],
+						"transitions": [
+							{
+								"identity": "ix://agent-ix/seed/Machine/go",
+								"from": "ix://agent-ix/seed/Machine/idle",
+								"to": "ix://agent-ix/seed/Machine/idle",
+								"trigger": "ix://agent-ix/seed/Machine/event",
+								"guard": "ready",
+								"emits": ["ix://agent-ix/seed/Machine/event"],
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 11,
+										"startColumn": 1
+									}
+								}
+							}
+						],
+						"steps": [
+							{
+								"identity": "ix://agent-ix/seed/Machine/step",
+								"name": "step",
+								"stepKind": "command",
+								"consumes": [],
+								"emits": [],
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 12,
+										"startColumn": 1
+									}
+								}
+							}
+						],
+						"vocabulary": [
+							{
+								"term": "idle",
+								"doc": "waiting",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/seed.tsp",
+										"startLine": 13,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/seed/Link",
+						"displayName": "Link",
+						"kind": {
+							"module": "agent-ix/seed",
+							"name": "link_type"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"sourceEnd": {
+							"type": "ix://agent-ix/seed/Item",
+							"multiplicity": {
+								"lower": 0,
+								"upper": 1,
+								"ordered": false,
+								"unique": false
+							}
+						},
+						"targetEnd": {
+							"type": "ix://agent-ix/seed/Item"
+						}
+					}
+				],
+				"occurrences": [
+					{
+						"identity": "ix://agent-ix/conformance/occurrence/root-1",
+						"definition": "ix://agent-ix/conformance/Root",
+						"observedAt": "2026-01-01T00:00:00Z",
+						"value": {
+							"name": "root",
+							"node": "ix://agent-ix/conformance/Node"
+						}
+					}
+				],
+				"extensions": [
+					{
+						"identity": "ix://agent-ix/conformance/ext/doc",
+						"version": "1.0.0",
+						"required": false,
+						"capability": "documentation",
+						"payload": {
+							"text": "conformance base"
+						}
+					}
+				],
+				"dimensions": [
+					{
+						"identity": "ix://agent-ix/seed/dim/length",
+						"name": "Length",
+						"base": true,
+						"terms": [
+							{
+								"dimension": "ix://agent-ix/seed/dim/length",
+								"exponent": "1"
+							}
+						],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"units": [
+					{
+						"identity": "ix://agent-ix/seed/unit/meter",
+						"name": "Meter",
+						"dimension": "ix://agent-ix/seed/dim/length",
+						"target": "ix://agent-ix/seed/unit/meter",
+						"scale": "1",
+						"offset": "0",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"populations": [
+					{
+						"identity": "ix://agent-ix/seed/population/one",
+						"displayName": "One",
+						"kind": {
+							"module": "agent-ix/seed",
+							"name": "population_kind"
+						},
+						"members": ["ix://agent-ix/seed/Item"],
+						"extent": "closed",
+						"symmetric": true,
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/seed.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			"manifest": {
+				"contractVersion": "1.0.0",
+				"package": {
+					"identity": "agent-ix/conformance",
+					"version": "1.0.0"
+				},
+				"schemaDialect": "https://json-schema.org/draft/2020-12/schema",
+				"sourceRoots": ["model"],
+				"exports": [
+					{
+						"name": "Root",
+						"typeIdentity": "ix://agent-ix/conformance/Root",
+						"visibility": "public"
+					},
+					{
+						"name": "Node",
+						"typeIdentity": "ix://agent-ix/conformance/Node",
+						"visibility": "public"
+					}
+				],
+				"imports": [
+					{
+						"packageIdentity": "agent-ix/kernel",
+						"versionConstraint": "1.0.0",
+						"exports": ["Text"],
+						"capabilities": ["documentation"]
+					}
+				],
+				"profiles": [
+					{
+						"name": "default",
+						"version": "1.0.0",
+						"exports": ["Root", "Node"],
+						"targets": ["json-schema", "json"],
+						"mappings": ["ix://agent-ix/conformance/mapping/root-json"],
+						"options": {},
+						"compatibilityPosture": "strict"
+					}
+				],
+				"targets": ["json-schema", "json"],
+				"mappings": ["ix://agent-ix/conformance/mapping/root-json"],
+				"extensions": []
+			},
+			"packageGraph": {
+				"rootPackage": "agent-ix/conformance",
+				"packages": [
+					{
+						"identity": "agent-ix/conformance",
+						"version": "1.0.0",
+						"imports": ["agent-ix/kernel"],
+						"exports": [
+							"ix://agent-ix/conformance/Node",
+							"ix://agent-ix/conformance/Root"
+						]
+					},
+					{
+						"identity": "agent-ix/kernel",
+						"version": "1.0.0",
+						"imports": [],
+						"exports": ["ix://agent-ix/kernel/Text"]
+					}
+				]
+			},
+			"profile": {
+				"contractVersion": "1.0.0",
+				"identity": "ix://agent-ix/conformance/profile/default",
+				"version": "1.0.0",
+				"authority": "semantic-source",
+				"editDirection": "read-only",
+				"roundTrip": "semantic-lossless",
+				"unknownPolicy": "reject",
+				"allowedOmissions": [],
+				"enrichment": false,
+				"materializationLifetime": "run"
+			},
+			"mappings": [
+				{
+					"contractVersion": "1.0.0",
+					"identity": "ix://agent-ix/conformance/mapping/root-json",
+					"version": "1.0.0",
+					"sourceType": "ix://agent-ix/conformance/Root",
+					"targetType": "ix://agent-ix/conformance/Root",
+					"representation": "json",
+					"correspondences": [
+						{
+							"sourceIdentity": "ix://agent-ix/conformance/Root/name",
+							"targetLocus": "$.name"
+						},
+						{
+							"sourceIdentity": "ix://agent-ix/conformance/Root/node",
+							"targetLocus": "$.node"
+						}
+					],
+					"transformation": {
+						"kind": "codec",
+						"purity": "effectful",
+						"deterministic": true,
+						"externalReads": ["ix://agent-ix/seed/Item/when"],
+						"externalWrites": ["ix://agent-ix/seed/Item/text"],
+						"failureStates": ["invalid"],
+						"retryIdempotent": true,
+						"encoding": "utf-8",
+						"decodePolicy": "strict",
+						"provenanceSources": ["ix://agent-ix/seed/Item"]
+					}
+				}
+			],
+			"consumerPolicy": {
+				"contractVersion": "1.0.0",
+				"consumer": "ix://agent-ix/conformance/consumer/reference",
+				"mode": "generated",
+				"exports": [
+					"ix://agent-ix/conformance/Root",
+					"ix://agent-ix/conformance/Node"
+				],
+				"unknownModules": "reject",
+				"unknownExtensions": "surface",
+				"identityPlanes": [
+					"package",
+					"type",
+					"field",
+					"profile",
+					"mapping",
+					"fingerprint"
+				]
+			}
+		}
+	]
+}

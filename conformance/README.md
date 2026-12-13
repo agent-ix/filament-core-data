@@ -89,7 +89,9 @@ been retired.
 ## Versioning
 
 `corpusVersion` is SemVer and is the only version a consumer pins for corpus
-content.
+content. A minor version adds cases and changes no expected result of an
+existing case, and it may tighten the oracle's verdict on inputs outside the
+corpus.
 
 ## Running it
 
