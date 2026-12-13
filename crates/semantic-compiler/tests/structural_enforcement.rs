@@ -2331,7 +2331,9 @@ fn assert_frame_states(lines: &[String]) {
     "FR-156-AC-32",
     "FR-156-AC-33",
     "FR-156-AC-34",
-    "FR-156-AC-35"
+    "FR-156-AC-35",
+    "FR-156-AC-37",
+    "TC-2136"
 )]
 #[test]
 fn the_generated_rust_frame_check_tells_absent_null_and_empty_apart() {
@@ -2350,7 +2352,9 @@ fn the_generated_rust_frame_check_tells_absent_null_and_empty_apart() {
     "FR-156-AC-32",
     "FR-156-AC-33",
     "FR-156-AC-34",
-    "FR-156-AC-35"
+    "FR-156-AC-35",
+    "FR-156-AC-37",
+    "TC-2136"
 )]
 #[test]
 fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
@@ -2370,7 +2374,9 @@ fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
     "FR-156-AC-33",
     "FR-156-AC-34",
     "FR-156-AC-35",
-    "FR-156-AC-38"
+    "FR-156-AC-38",
+    "FR-156-AC-37",
+    "TC-2136"
 )]
 #[test]
 fn the_generated_python_frame_check_tells_absent_null_and_empty_apart() {
