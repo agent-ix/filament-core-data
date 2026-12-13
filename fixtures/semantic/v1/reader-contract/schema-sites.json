@@ -876,6 +876,35 @@
 			],
 			"sites": ["/ir/types/9/origin/source/startLine"],
 			"derivation": "the root package that no package declares breaks a package-graph order rule, which applies only when the schema site set is empty, and the zero line is a schema site."
+		},
+		{
+			"id": "purity-absent",
+			"applicator": "if without required",
+			"criteria": ["FR-036-AC-18"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "remove",
+					"path": "/mappings/0/transformation/purity"
+				}
+			],
+			"sites": ["/mappings/0/transformation"],
+			"derivation": "an if on purity without required holds when purity is absent, so the effectful then applies; with required purity also failing at the transformation, the site is the transformation."
+		},
+		{
+			"id": "package-graph-duplicate-import",
+			"applicator": "uniqueItems",
+			"criteria": ["FR-036-AC-18"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/packageGraph/packages/0/imports",
+					"value": ["agent-ix/kernel", "agent-ix/kernel"]
+				}
+			],
+			"sites": ["/packageGraph/packages/0/imports"],
+			"derivation": "uniqueItems fails at the array."
 		}
 	]
 }
