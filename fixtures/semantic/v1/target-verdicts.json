@@ -3,7 +3,7 @@
 		"The cross-target instance-verdict fixture: one instance document, and the verdict every generated target must give it.",
 		"Each row names a `type` of the IR this file carries; the target generates that IR and decides the row `value`. `verdicts` is the contract verdict per target; a row for which a target carries no decision says `not-decided`.",
 		"A rejecting row names no `diagnosticCode` unless a closed registry has a member for the defect: `conformance/diagnostic-codes.json` holds reader and compiler codes and `conformance/instance-codes.json` the codes a generated target reports when it refuses an instance value; a named code must come from one of the registries in `diagnosticRegistries`. Instance structure defects (a missing member, an unknown variant, a malformed Bytes string) have no member in either, so those rows are decided on the verdict alone. Every target whose verdict for a row with a `diagnosticCode` is reject must return that code.",
-		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned and the reason; an entry the run does not reproduce fails the run."
+		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned, the reason and the ticket that owns closing it; an entry the run does not reproduce fails the run."
 	],
 	"contractVersion": "2.0.0",
 	"diagnosticRegistries": [
@@ -601,6 +601,91 @@
 					}
 				],
 				"supertypes": ["ix://agent-ix/verdicts/Tagged"]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/NullTagged",
+				"displayName": "NullTagged",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/null-tagged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/NullTagged/many",
+						"name": "many",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/null-tagged.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NullTagged/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/null-tagged.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"subsets": ["ix://agent-ix/verdicts/NullTagged/many"]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NullTagged/rest",
+						"name": "rest",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/null-tagged.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						},
+						"subsets": ["ix://agent-ix/verdicts/NullTagged/many"]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -617,7 +702,7 @@
 			"rule": "FR-156 subsets",
 			"rationale": "Every element of the subsetting field is an element of the subsetted field.",
 			"verdicts": {
-				"json-schema": "accept",
+				"json-schema": "not-decided",
 				"rust": "accept",
 				"typescript": "accept",
 				"python-pydantic-v2": "accept",
@@ -639,7 +724,7 @@
 			"rationale": "An element of the subsetting field is missing from the subsetted field.",
 			"diagnosticCode": "agent-ix.instance.SUBSET_VIOLATION",
 			"verdicts": {
-				"json-schema": "reject",
+				"json-schema": "not-decided",
 				"rust": "reject",
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
@@ -660,7 +745,7 @@
 			"rationale": "An absent subsetted field counts as empty, so no element can be a member of it.",
 			"diagnosticCode": "agent-ix.instance.SUBSET_VIOLATION",
 			"verdicts": {
-				"json-schema": "reject",
+				"json-schema": "not-decided",
 				"rust": "reject",
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
@@ -679,7 +764,7 @@
 			"rule": "FR-156 subsets",
 			"rationale": "An absent subsetting field has no element to check.",
 			"verdicts": {
-				"json-schema": "accept",
+				"json-schema": "not-decided",
 				"rust": "accept",
 				"typescript": "accept",
 				"python-pydantic-v2": "accept",
@@ -700,7 +785,7 @@
 			"rationale": "The subsetted field is read through the field that redefines it.",
 			"diagnosticCode": "agent-ix.instance.SUBSET_VIOLATION",
 			"verdicts": {
-				"json-schema": "reject",
+				"json-schema": "not-decided",
 				"rust": "reject",
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
@@ -709,6 +794,48 @@
 			"canonicalSemanticValue": {
 				"labels": ["a"],
 				"badges": ["z"]
+			}
+		},
+		{
+			"id": "subsets-null-single",
+			"type": "NullTagged",
+			"value": {
+				"many": ["a"],
+				"one": null
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "A null subsetting value satisfies a subsets declaration.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"many": ["a"],
+				"one": null
+			}
+		},
+		{
+			"id": "subsets-null-element",
+			"type": "NullTagged",
+			"value": {
+				"many": ["a"],
+				"rest": ["a", null]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "A null element of a nullable subsetting collection satisfies a subsets declaration.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"many": ["a"],
+				"rest": ["a", null]
 			}
 		},
 		{
@@ -1520,22 +1647,25 @@
 	],
 	"knownDivergences": [
 		{
-			"row": "subsets-outside",
-			"target": "json-schema",
-			"returned": "accept",
-			"reason": "JSON Schema carries subsets as data and cannot compare two members of one instance; the advisory names the loss."
+			"row": "subsets-null-element",
+			"target": "typescript",
+			"returned": "reject",
+			"owner": "PLAT-2285",
+			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
 		},
 		{
-			"row": "subsets-subsetted-absent",
-			"target": "json-schema",
-			"returned": "accept",
-			"reason": "JSON Schema carries subsets as data and cannot compare two members of one instance; the advisory names the loss."
+			"row": "subsets-null-element",
+			"target": "python-pydantic-v2",
+			"returned": "reject",
+			"owner": "PLAT-2285",
+			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
 		},
 		{
-			"row": "subsets-through-redefinition",
-			"target": "json-schema",
-			"returned": "accept",
-			"reason": "JSON Schema carries subsets as data and cannot compare two members of one instance; the advisory names the loss."
+			"row": "subsets-null-element",
+			"target": "python-dataclass",
+			"returned": "reject",
+			"owner": "PLAT-2285",
+			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
 		}
 	]
 }

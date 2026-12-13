@@ -110,7 +110,11 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-23 | The Rust error's keyword, the TypeScript error's `code` and the Python validation error's `type` are each the registered code of an admission refusal. | Test (TC-2000) |
 | FR-156-AC-24 | For a document that declares no subsets, no transitions and no frame, each target generates the output of the committed goldens. | Test (TC-2006) |
 | FR-156-AC-25 | For a document that declares no subsets, no transitions and no frame, the Python enforcement pass returns the files it received unchanged. | Test (TC-2006) |
-| FR-156-AC-26 | The advisory that reports a member this requirement does not enforce at admission is placed and worded by FR-142-AC-8, and by no criterion here. | Test (TC-2007) |
+| FR-156-AC-26 | The advisory of a member kind that a target does not enforce at admission sits at the first occurrence of that kind with no generated check, and names a callable check only when every unenforced occurrence of the kind has one. | Test (TC-2007) |
+| FR-156-AC-27 | No target generates a transition check for an abstract state machine, and no advisory names one. | Test (TC-2002) |
+| FR-156-AC-28 | A concrete state machine generates the transition check over the effective transitions it inherits from its abstract supertypes. | Test (TC-2003) |
+| FR-156-AC-29 | The Python enforcement pass returns a backend contract violation and no files when a class it must edit is missing from the producer output. | Test (TC-2006) |
+| FR-156-AC-30 | The Python checks read each field through the attribute the producer declared for it, including a field the producer renamed because its name is a reserved word. | Test (TC-2004) |
 
 
 ## Constraints

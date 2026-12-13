@@ -248,7 +248,9 @@ pub(crate) fn effective_states<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a
     "FR-156-AC-16"
 )]
 pub(crate) fn machine<'a>(types: &Types<'a>, node: &'a Json) -> Option<Machine<'a>> {
-    if types.shape(node) != Some(Shape::StateMachine) {
+    if types.shape(node) != Some(Shape::StateMachine)
+        || get(node, "abstract").as_bool() == Some(true)
+    {
         return None;
     }
     let lineage = lineage_types(types, node);

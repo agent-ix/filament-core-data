@@ -545,7 +545,11 @@ pub(crate) fn render_construct_record(
         format!("//! Semantic identity: {}.", escape_doc(model.identity)),
         String::new(),
     ];
-    if !construct.abstract_record {
+    let derives_serde = construct
+        .members
+        .iter()
+        .any(|member| member.contains("Serialize"));
+    if !construct.abstract_record || derives_serde {
         lines(&mut output, &["use serde::{Deserialize, Serialize};", ""]);
     }
     metadata(model, &mut output);

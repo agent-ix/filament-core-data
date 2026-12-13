@@ -599,6 +599,10 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             methods.push(format!("                {to},"));
             methods.push(format!("                {held},"));
             methods.push("            )],".to_owned());
+        } else if matches!(targets.as_slice(), [(_, Some(_))]) {
+            methods.push(format!("            {pattern} => {{"));
+            methods.push(format!("                &[{}]", rendered[0]));
+            methods.push("            }".to_owned());
         } else {
             methods.push(format!("            {pattern} => &["));
             for ((to, held), one) in targets.iter().zip(&rendered) {

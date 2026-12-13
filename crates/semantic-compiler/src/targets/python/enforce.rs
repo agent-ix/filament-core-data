@@ -216,7 +216,14 @@ pub(super) fn apply(
                     "two operations generate the frame check {function}"
                 ));
             }
-            constructs.push_str(&frame_check(&function, &model.class, operation, frame));
+            let attributes = attributes(&package, &model, &frame.checked)?;
+            constructs.push_str(&frame_check(
+                &function,
+                &model.class,
+                operation,
+                frame,
+                &attributes,
+            ));
             let position = list(node, "operations")
                 .iter()
                 .position(|candidate| std::ptr::eq(candidate, frame.operation));
@@ -333,15 +340,52 @@ fn class_header(lines: &[String], class: &str) -> Result<usize, String> {
         .ok_or_else(|| format!("missing model class {class}"))
 }
 
-/// Whether a class body declares the attribute `name`.
-fn declares(lines: &[String], header: usize, end: usize, name: &str) -> bool {
-    lines[header + 1..end]
-        .iter()
-        .any(|line| line.strip_prefix(&format!("    {name}:")).is_some())
+/// The attribute the producer declared in a class body for the field named
+/// `name` in the document: the name itself, or the renamed attribute whose
+/// `Field(alias=...)` carries it.
+fn attribute(lines: &[String], header: usize, end: usize, name: &str) -> Option<String> {
+    let aliased = [format!("alias='{name}'"), format!("alias=\"{name}\"")];
+    lines[header + 1..end].iter().find_map(|line| {
+        let declaration = line.strip_prefix("    ")?;
+        if declaration.starts_with(' ') {
+            return None;
+        }
+        let (attribute, rest) = declaration.split_once(':')?;
+        let named = attribute == name && !rest.contains("alias=");
+        let renamed = aliased.iter().any(|alias| rest.contains(alias.as_str()));
+        (named || renamed).then(|| attribute.to_owned())
+    })
 }
 
-fn items(field: &Json, collection: bool) -> String {
-    let name = text(field, "name");
+/// The attribute of every field `fields` names in the class `class` of the
+/// module `module`.
+fn attributes(
+    package: &Package<'_>,
+    model: &Model,
+    fields: &[&Json],
+) -> Result<Vec<String>, String> {
+    let source = package
+        .files
+        .get(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    fields
+        .iter()
+        .map(|field| {
+            attribute(&lines, header, end, text(field, "name")).ok_or_else(|| {
+                format!(
+                    "the model {} declares no field {}",
+                    model.class,
+                    text(field, "name")
+                )
+            })
+        })
+        .collect()
+}
+
+fn items(name: &str, collection: bool) -> String {
     if collection {
         format!("(self.{name} or ())")
     } else {
@@ -391,15 +435,21 @@ fn subset_validator(
         format!("    def {VALIDATOR}(self):"),
     ];
     for subset in subsets {
-        for field in [subset.subsetting, subset.subsetted] {
-            if !declares(&lines, header, end, text(field, "name")) {
-                return Err(format!(
-                    "the model {} declares no field {}",
-                    model.class,
-                    text(field, "name")
-                ));
-            }
-        }
+        let names = [subset.subsetting, subset.subsetted]
+            .map(|field| attribute(&lines, header, end, text(field, "name")));
+        let [Some(subsetting), Some(subsetted)] = names else {
+            let missing = if names[0].is_none() {
+                subset.subsetting
+            } else {
+                subset.subsetted
+            };
+            return Err(format!(
+                "the model {} declares no field {}",
+                model.class,
+                text(missing, "name")
+            ));
+        };
+        let names = [subsetting, subsetted];
         let message = format!(
             "{} is not a subset of {}",
             text(subset.subsetting, "name"),
@@ -407,11 +457,11 @@ fn subset_validator(
         );
         body.push(format!(
             "        for item in {}:",
-            items(subset.subsetting, is_collection(subset.subsetting))
+            items(&names[0], is_collection(subset.subsetting))
         ));
         body.push(format!(
             "            if item is not None and item not in {}:",
-            items(subset.subsetted, is_collection(subset.subsetted))
+            items(&names[1], is_collection(subset.subsetted))
         ));
         body.push("                raise _SemanticCustomError(".to_owned());
         body.push(format!("                    {},", string(SUBSET_VIOLATION)));
@@ -630,6 +680,7 @@ fn frame_check(
     class: &str,
     operation: &str,
     frame: &enforcement::Frame<'_>,
+    attributes: &[String],
 ) -> String {
     let (before, after) = if frame.checked.is_empty() {
         ("_before", "_after")
@@ -639,12 +690,12 @@ fn frame_check(
     let mut output = format!(
         "\n\ndef {function}({before}: {class}, {after}: {class}) -> None:\n    \"\"\"Refuses a change to a field the frame of `{operation}` does not grant.\"\"\"\n"
     );
-    for field in &frame.checked {
+    for (field, attribute) in frame.checked.iter().zip(attributes) {
         let name = text(field, "name");
         let message =
             format!("the field {name} changed and the frame of {operation} does not grant it");
         output.push_str(&format!(
-            "    if before.{name} != after.{name}:\n        raise {REFUSAL}(\n            {},\n            {},\n        )\n",
+            "    if before.{attribute} != after.{attribute}:\n        raise {REFUSAL}(\n            {},\n            {},\n        )\n",
             string(FRAME_VIOLATION),
             string(&message)
         ));
