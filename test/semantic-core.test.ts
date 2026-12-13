@@ -551,7 +551,7 @@ describe("FR-033 JSON Schema projection and fixtures (Task-043)", () => {
 		).toBe(true);
 	});
 
-	/** Traces: TC-264; FR-033-AC-4, FR-033-CON-1. */
+	/** Trace: FR-033-AC-4, FR-033-CON-1. TC-264. */
 	it("regenerates byte-identically while a parallel check detects a changed scratch byte", async () => {
 		const scratch = mkdtempSync(resolve(tmpdir(), "semantic-core-check-"));
 		try {
