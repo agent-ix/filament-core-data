@@ -5,6 +5,8 @@ use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::{Declaration, Identity, Member, Presence, Shape};
 use ix_trace_rs::implements;
 
+use crate::enforcement::Generated;
+
 use super::{
     compare_name, copy_nonempty, copy_present, get, keywords, list, loss, object, short_name,
     string, text, Object, COMPILER, DRAFT, NULL,
@@ -687,14 +689,21 @@ fn annotated(schema: &mut Object, node: &Json) {
     copy_nonempty(schema, node, "constraints", "x-agent-ix-constraints");
 }
 
-pub(crate) fn advisories(ir: &Json, backend: &str) -> Vec<Located> {
-    let mut pointers = BTreeMap::new();
+/// The one advisory per member kind a backend leaves unenforced at admission.
+///
+/// The advisory sits at the first occurrence of the kind that no generated
+/// check covers. When every occurrence admission does not enforce has a
+/// callable check, it sits at the first such occurrence and names that check.
+#[implements("FR-142-AC-8", "FR-156-AC-26")]
+pub(crate) fn advisories(ir: &Json, backend: &str, generated: &Generated) -> Vec<Located> {
+    let mut occurrences: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    let mut add = |member: &'static str, pointer: String| {
+        occurrences.entry(member).or_default().push(pointer);
+    };
     for (index, ty) in list(ir, "types").iter().enumerate() {
         let at = format!("/ir/types/{index}");
         if !list(ty, "clauses").is_empty() {
-            pointers
-                .entry("clauses")
-                .or_insert_with(|| format!("{at}/clauses"));
+            add("clauses", format!("{at}/clauses"));
         }
         for (index, operation) in list(ty, "operations").iter().enumerate() {
             for member in ["pre", "post"] {
@@ -702,43 +711,42 @@ pub(crate) fn advisories(ir: &Json, backend: &str) -> Vec<Located> {
                     .iter()
                     .any(|value| value.as_object().is_some())
                 {
-                    pointers
-                        .entry("clauses")
-                        .or_insert_with(|| format!("{at}/operations/{index}/{member}"));
+                    add("clauses", format!("{at}/operations/{index}/{member}"));
                 }
             }
             if get(operation, "frame").as_object().is_some() {
-                pointers
-                    .entry("frames")
-                    .or_insert_with(|| format!("{at}/operations/{index}/frame"));
+                add("frames", format!("{at}/operations/{index}/frame"));
             }
         }
         for (index, transition) in list(ty, "transitions").iter().enumerate() {
-            pointers
-                .entry("transitions")
-                .or_insert_with(|| format!("{at}/transitions/{index}"));
+            add("transitions", format!("{at}/transitions/{index}"));
             if get(transition, "guard").as_str().is_some() {
-                pointers
-                    .entry("guards")
-                    .or_insert_with(|| format!("{at}/transitions/{index}/guard"));
+                add("guards", format!("{at}/transitions/{index}/guard"));
             }
         }
         for (index, field) in list(ty, "fields").iter().enumerate() {
             if !list(field, "subsets").is_empty() {
-                pointers
-                    .entry("subsets")
-                    .or_insert_with(|| format!("{at}/fields/{index}/subsets"));
+                add("subsets", format!("{at}/fields/{index}/subsets"));
             }
         }
     }
     if !list(ir, "populations").is_empty() {
-        pointers.insert("populations", "/ir/populations".to_owned());
+        add("populations", "/ir/populations".to_owned());
     }
     ["clauses", "guards", "transitions", "subsets", "frames", "populations"].into_iter()
         .enumerate().filter_map(|(offset, member)| {
-            let pointer = pointers.remove(member)?;
+            let open: Vec<&String> = occurrences
+                .get(member)?
+                .iter()
+                .filter(|pointer| !generated.admitted.contains(*pointer))
+                .collect();
+            let bare = open.iter().find(|pointer| !generated.callable.contains_key(**pointer));
+            let pointer = (*bare.or(open.first())?).clone();
             let issue = 159 + offset;
-            let message = format!("{pointer}: the {backend} backend carries {member} as data and enforces none (declared loss, agent-ix/filament-core-data#{issue})");
+            let message = match (bare, generated.callable.get(&pointer)) {
+                (None, Some(check)) => format!("{pointer}: the {backend} backend carries {member} as data and enforces none at admission; the generated check `{check}` refuses a violation only when called (declared loss, agent-ix/filament-core-data#{issue})"),
+                _ => format!("{pointer}: the {backend} backend carries {member} as data and enforces none (declared loss, agent-ix/filament-core-data#{issue})"),
+            };
             Some(Located { pointer, code: "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED", message, owner: COMPILER.to_owned(), blocking: false, severity: Severity::Info, locus: None })
         }).collect()
 }

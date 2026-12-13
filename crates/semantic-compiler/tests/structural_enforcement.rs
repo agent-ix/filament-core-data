@@ -1,0 +1,1367 @@
+//! Compiles and runs the structural checks generated for subsets,
+//! transitions, guards and frames in every target, and reads the generated
+//! text where a check must be absent.
+//!
+//! Each case generates a document through the native compiler's `generate`
+//! command, builds the output (a Rust crate, a compiled TypeScript package, a
+//! Python package driven by an embedded interpreter) and calls the generated
+//! functions with a value they accept and a value they refuse.
+
+use ix_trace_rs::trace;
+use serde_json::{json, Value};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+const BUSINESS: &str = "../extraction-frontend/fixtures/business/expected/semantic-ir.json";
+const CONSTRUCTS: &str = "../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json";
+const TRANSITION: &str = "agent-ix.instance.TRANSITION_NOT_DECLARED";
+const FRAME: &str = "agent-ix.instance.FRAME_VIOLATION";
+
+fn document(relative: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(relative);
+    serde_json::from_slice(&fs::read(&path).unwrap_or_else(|error| panic!("{path:?}: {error}")))
+        .expect("an IR document")
+}
+
+fn node_mut<'a>(ir: &'a mut Value, identity: &str) -> &'a mut Value {
+    ir["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|node| node["identity"] == identity)
+        .unwrap_or_else(|| panic!("{identity}"))
+}
+
+/// The constructs fixture with a field the frame of the state machine's
+/// operation does not grant, and a machine that inherits it, adds a state and
+/// a transition behind a guard of the same clause id, and declares an
+/// operation without a frame.
+fn constructs_with_inheritance() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let machine = node_mut(&mut ir, "ix://agent-ix/orders/SM-001");
+    let origin = machine["origin"].clone();
+    machine["fields"].as_array_mut().unwrap().push(json!({
+        "identity": "ix://agent-ix/orders/SM-001/note",
+        "name": "note",
+        "typeRef": "ix://agent-ix/orders/String",
+        "presence": "optional",
+        "nullable": false,
+        "defaultKind": "none",
+        "extensions": [],
+        "origin": origin,
+        "multiplicity": {"lower": 0, "upper": 1, "ordered": false, "unique": false}
+    }));
+    let machine = machine.clone();
+    let child = "ix://agent-ix/orders/SM-002";
+    let mut cancel = machine["operations"][0].clone();
+    let text = cancel
+        .to_string()
+        .replace("SM-001/advance", "SM-002/cancel");
+    cancel = serde_json::from_str(&text).unwrap();
+    cancel["name"] = json!("cancel");
+    cancel.as_object_mut().unwrap().remove("frame");
+    let mut clause = machine["clauses"][0].clone();
+    clause["identity"] = json!(format!("{child}/can_ship"));
+    ir["types"].as_array_mut().unwrap().push(json!({
+        "identity": child,
+        "displayName": "ChildLifecycle",
+        "kind": machine["kind"],
+        "roles": machine["roles"],
+        "origin": origin,
+        "extensions": [],
+        "constraints": [],
+        "unknownPolicy": "reject",
+        "abstract": false,
+        "supertypes": [machine["identity"]],
+        "fields": [],
+        "operations": [cancel],
+        "relationships": [],
+        "clauses": [clause],
+        "states": [{"identity": format!("{child}/cancelled"), "name": "cancelled", "origin": origin}],
+        "transitions": [{
+            "identity": format!("{child}/transition0"),
+            "from": "ix://agent-ix/orders/SM-001/placed",
+            "to": format!("{child}/cancelled"),
+            "trigger": "ix://agent-ix/orders/SM-001/advance",
+            "guard": "can_ship",
+            "emits": [],
+            "origin": origin
+        }]
+    }));
+    ir
+}
+
+fn generate(ir: &Value, target: &str, scratch: &Path) -> (PathBuf, Value) {
+    fs::create_dir_all(scratch).unwrap();
+    let input = scratch.join(format!("{target}.ir.json"));
+    fs::write(&input, serde_json::to_vec(ir).unwrap()).unwrap();
+    let out = scratch.join(target);
+    let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["generate", "--target", target, "--ir"])
+        .arg(&input)
+        .arg("--out-root")
+        .arg(&out)
+        .output()
+        .expect("native compiler invocation");
+    assert!(
+        result.status.success(),
+        "{target}: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let manifest = serde_json::from_slice(&result.stdout).expect("generation manifest");
+    (out, manifest)
+}
+
+fn lines(output: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(output)
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+fn answer<'a>(lines: &'a [String], name: &str) -> &'a str {
+    lines
+        .iter()
+        .find_map(|line| line.strip_prefix(&format!("{name} ")))
+        .unwrap_or_else(|| panic!("no answer for {name}: {lines:#?}"))
+}
+
+fn accepted(lines: &[String], name: &str) {
+    assert_eq!(answer(lines, name), "ok", "{name}");
+}
+
+fn refused(lines: &[String], name: &str, code: &str) {
+    let got = answer(lines, name);
+    assert!(got.contains(code), "{name}: {got}");
+}
+
+/// One optional string field of an owner.
+fn string_field(owner: &str, name: &str, origin: &Value, collection: bool) -> Value {
+    let multiplicity = if collection {
+        json!({"lower": 0, "ordered": false, "unique": false})
+    } else {
+        json!({"lower": 0, "upper": 1, "ordered": false, "unique": false})
+    };
+    json!({
+        "identity": format!("{owner}/{name}"),
+        "name": name,
+        "typeRef": "ix://agent-ix/orders/String",
+        "presence": "optional",
+        "nullable": false,
+        "defaultKind": "none",
+        "extensions": [],
+        "origin": origin,
+        "multiplicity": multiplicity
+    })
+}
+
+/// The constructs fixture whose state machine declares fields named by
+/// Python reserved words and soft keywords: `from` and `match` are scalars
+/// the frame of its operation does not grant, and `in` is a collection that
+/// subsets the collection `class`.
+fn keyword_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let long = "ix://agent-ix/orders/ALongScalarNameThatMakesTheProducerWrapTheDeclarationOfAnAliasedField";
+    let mut scalar = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
+    scalar["identity"] = json!(long);
+    scalar["displayName"] =
+        json!("ALongScalarNameThatMakesTheProducerWrapTheDeclarationOfAnAliasedField");
+    scalar["extensions"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(scalar);
+    let machine = node_mut(&mut ir, "ix://agent-ix/orders/SM-001");
+    let owner = "ix://agent-ix/orders/SM-001";
+    let origin = machine["origin"].clone();
+    let fields = machine["fields"].as_array_mut().unwrap();
+    fields.push(string_field(owner, "from", &origin, false));
+    fields.push(string_field(owner, "match", &origin, false));
+    let mut class = string_field(owner, "class", &origin, true);
+    class["typeRef"] = json!(long);
+    fields.push(class);
+    let mut subsetting = string_field(owner, "in", &origin, true);
+    subsetting["subsets"] = json!([format!("{owner}/class")]);
+    subsetting["typeRef"] = json!(long);
+    fields.push(subsetting);
+    ir
+}
+
+/// An abstract machine `MachineA`, a machine `MachineC` that extends it and
+/// a machine `MachineB` that extends both, so that `MachineA` is reached
+/// twice. Each concrete machine adds a state, and `MachineC` and `MachineB`
+/// add a transition; `MachineA` and `MachineC` guard theirs under one clause
+/// id.
+fn machines_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/SM-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let operation = |owner: &str, name: &str, frame: Value| {
+        let mut one = json!({
+            "identity": format!("{prefix}{owner}/{name}"),
+            "name": name,
+            "origin": origin,
+            "params": [],
+            "pre": [],
+            "post": []
+        });
+        if !frame.is_null() {
+            one["frame"] = frame;
+        }
+        one
+    };
+    let transition =
+        |owner: &str, index: usize, from: &str, to: &str, trigger: &str, guard: Option<&str>| {
+            let mut one = json!({
+                "identity": format!("{prefix}{owner}/t{index}"),
+                "from": format!("{prefix}{from}"),
+                "to": format!("{prefix}{to}"),
+                "trigger": format!("{prefix}{trigger}"),
+                "emits": [],
+                "origin": origin
+            });
+            if let Some(guard) = guard {
+                one["guard"] = json!(guard);
+            }
+            one
+        };
+    let state = |owner: &str, name: &str| json!({"identity": format!("{prefix}{owner}/{name}"), "name": name, "origin": origin});
+    let clause = |owner: &str| {
+        let mut one = template["clauses"][0].clone();
+        one["clauseId"] = json!("ok");
+        one["identity"] = json!(format!("{prefix}{owner}/ok"));
+        one
+    };
+    let machine = |owner: &str,
+                   name: &str,
+                   is_abstract: bool,
+                   supertypes: &[&str],
+                   states: Vec<Value>,
+                   transitions: Vec<Value>,
+                   clauses: Vec<Value>,
+                   operations: Vec<Value>| {
+        let mut one = template.clone();
+        let object = one.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(format!("{prefix}{owner}")));
+        object.insert("displayName".into(), json!(name));
+        object.insert("abstract".into(), json!(is_abstract));
+        object.insert(
+            "supertypes".into(),
+            json!(supertypes
+                .iter()
+                .map(|one| format!("{prefix}{one}"))
+                .collect::<Vec<_>>()),
+        );
+        let fields = if supertypes.is_empty() {
+            vec![string_field(
+                &format!("{prefix}{owner}"),
+                "level",
+                &origin,
+                false,
+            )]
+        } else {
+            Vec::new()
+        };
+        object.insert("fields".into(), json!(fields));
+        object.insert("states".into(), json!(states));
+        object.insert("transitions".into(), json!(transitions));
+        object.insert("clauses".into(), json!(clauses));
+        object.insert("operations".into(), json!(operations));
+        object.insert("relationships".into(), json!([]));
+        one
+    };
+    let types = ir["types"].as_array_mut().unwrap();
+    types.push(machine(
+        "SM-A",
+        "MachineA",
+        true,
+        &[],
+        vec![state("SM-A", "a1"), state("SM-A", "a2")],
+        vec![transition(
+            "SM-A",
+            0,
+            "SM-A/a1",
+            "SM-A/a2",
+            "SM-A/go",
+            Some("ok"),
+        )],
+        vec![clause("SM-A")],
+        vec![operation("SM-A", "go", Value::Null)],
+    ));
+    types.push(machine(
+        "SM-C",
+        "MachineC",
+        false,
+        &["SM-A"],
+        vec![state("SM-C", "in")],
+        vec![transition(
+            "SM-C",
+            0,
+            "SM-A/a2",
+            "SM-C/in",
+            "SM-A/go",
+            Some("ok"),
+        )],
+        vec![clause("SM-C")],
+        vec![operation("SM-C", "poke", Value::Null)],
+    ));
+    types.push(machine(
+        "SM-B",
+        "MachineB",
+        false,
+        &["SM-A", "SM-C"],
+        vec![state("SM-B", "b1")],
+        vec![
+            transition("SM-B", 0, "SM-C/in", "SM-B/b1", "SM-B/back", None),
+            transition("SM-B", 1, "SM-A/a1", "SM-B/b1", "SM-A/go", None),
+        ],
+        vec![],
+        vec![operation("SM-B", "back", Value::Null)],
+    ));
+    ir
+}
+
+const RUST_MACHINES: &str = r#"//! Calls the generated checks of an inherited machine.
+
+use agent_ix_orders::types::machine_b::{
+    MachineB as B, MachineBGuard as G, MachineBState as S, MachineBTrigger as T,
+};
+
+fn show(result: Result<(), agent_ix_orders::support::ValidationError>) -> String {
+    match result {
+        Ok(()) => "ok".to_owned(),
+        Err(error) => error.to_string(),
+    }
+}
+
+fn main() {
+    let ok = |key: G| move |given: G| given == key;
+    println!("a1-a2 {}", show(B::check_transition(S::A1, T::Go, S::A2, ok(G::MachineAOk))));
+    println!("a1-b1 {}", show(B::check_transition(S::A1, T::Go, S::B1, |_| false)));
+    println!("a2-in-own {}", show(B::check_transition(S::A2, T::Go, S::In, ok(G::MachineCOk))));
+    println!("a2-in-wrong-key {}", show(B::check_transition(S::A2, T::Go, S::In, ok(G::MachineAOk))));
+    println!("in-b1 {}", show(B::check_transition(S::In, T::Back, S::B1, |_| false)));
+    println!("b1-a1 {}", show(B::check_transition(S::B1, T::Go, S::A1, |_| true)));
+    println!("a1-targets {}", B::transitions_from(S::A1, T::Go).len());
+    println!("states {}", [S::A1 as u8, S::A2 as u8, S::B1 as u8, S::In as u8].map(|one| one.to_string()).join(","));
+}
+"#;
+
+const RUST_KEYWORDS: &str = r#"//! Calls the generated checks of a machine whose fields are Python keywords.
+
+use agent_ix_orders::types::order_lifecycle::OrderLifecycle as L;
+use serde_json::{json, Value};
+
+fn parse(document: Value) -> Result<L, String> {
+    serde_json::from_value(document).map_err(|error| error.to_string())
+}
+
+fn show<T>(result: Result<T, impl ToString>) -> String {
+    match result {
+        Ok(_) => "ok".to_owned(),
+        Err(error) => error.to_string(),
+    }
+}
+
+fn model(from: &str, matched: &str, class: &[&str]) -> L {
+    parse(json!({"current": "draft", "from": from, "match": matched, "class": class, "in": ["a"]}))
+        .expect("a lifecycle")
+}
+
+fn main() {
+    println!("subsets-ok {}", show(parse(json!({"current": "draft", "class": ["a"], "in": ["a"]}))));
+    println!("subsets-bad {}", show(parse(json!({"current": "draft", "class": ["a"], "in": ["z"]}))));
+    let before = model("a", "a", &["a"]);
+    let frame = |after: L| show(L::check_advance_frame(&before, &after));
+    println!("frame-same {}", frame(model("a", "a", &["a"])));
+    println!("frame-from {}", frame(model("b", "a", &["a"])));
+    println!("frame-match {}", frame(model("a", "b", &["a"])));
+    println!("frame-class {}", frame(model("a", "a", &["a", "b"])));
+}
+"#;
+
+const RUST_BUSINESS: &str = r#"//! Calls the generated transition check.
+
+use agent_ix_orders::types::order_lifecycle::{
+    OrderLifecycle as L, OrderLifecycleState as S, OrderLifecycleTrigger as T,
+};
+
+fn show(result: Result<(), agent_ix_orders::support::ValidationError>) -> String {
+    match result {
+        Ok(()) => "ok".to_owned(),
+        Err(error) => error.to_string(),
+    }
+}
+
+fn main() {
+    println!("draft-placed {}", show(L::check_transition(S::Draft, T::Advance, S::Placed)));
+    println!("placed-shipped {}", show(L::check_transition(S::Placed, T::Advance, S::Shipped)));
+    println!("placed-cancelled {}", show(L::check_transition(S::Placed, T::Advance, S::Cancelled)));
+    println!("draft-shipped {}", show(L::check_transition(S::Draft, T::Advance, S::Shipped)));
+    println!("targets {}", L::transitions_from(S::Placed, T::Advance).len());
+}
+"#;
+
+const RUST_INHERITED: &str = r#"//! Calls the generated transition and frame checks.
+
+use agent_ix_orders::types::child_lifecycle::{
+    ChildLifecycle as C, ChildLifecycleGuard as CG, ChildLifecycleState as CS,
+    ChildLifecycleTrigger as CT,
+};
+use agent_ix_orders::types::order_lifecycle::{
+    OrderLifecycle as L, OrderLifecycleState as S, OrderLifecycleTrigger as T,
+};
+use serde_json::json;
+
+fn show(result: Result<(), agent_ix_orders::support::ValidationError>) -> String {
+    match result {
+        Ok(()) => "ok".to_owned(),
+        Err(error) => error.to_string(),
+    }
+}
+
+fn model(note: &str, current: &str) -> L {
+    serde_json::from_value(json!({"current": current, "note": note})).expect("a lifecycle")
+}
+
+fn main() {
+    println!("guard-true {}", show(L::check_transition(S::Placed, T::Advance, S::Shipped, |_| true)));
+    println!("guard-false {}", show(L::check_transition(S::Placed, T::Advance, S::Shipped, |_| false)));
+    println!("undeclared {}", show(L::check_transition(S::Shipped, T::Advance, S::Placed, |_| true)));
+    println!("frame-same {}", show(L::check_advance_frame(&model("a", "draft"), &model("a", "placed"))));
+    println!("frame-changed {}", show(L::check_advance_frame(&model("a", "draft"), &model("b", "draft"))));
+    println!("child-states {}", C::transitions_from(CS::Placed, CT::Advance).len());
+    println!(
+        "child-own {}",
+        show(C::check_transition(CS::Placed, CT::Advance, CS::Cancelled, |key| key == CG::ChildLifecycleCanShip))
+    );
+    println!(
+        "child-own-wrong-key {}",
+        show(C::check_transition(CS::Placed, CT::Advance, CS::Cancelled, |key| key == CG::OrderLifecycleCanShip))
+    );
+    println!(
+        "child-inherited {}",
+        show(C::check_transition(CS::Placed, CT::Advance, CS::Shipped, |key| key == CG::OrderLifecycleCanShip))
+    );
+}
+"#;
+
+fn run_rust(ir: &Value, driver: &str, scratch: &Path) -> Vec<String> {
+    let (crate_root, _) = generate(ir, "rust", scratch);
+    let manifest = fs::read_to_string(crate_root.join("Cargo.toml")).unwrap();
+    fs::write(
+        crate_root.join("Cargo.toml"),
+        format!("{manifest}\n[dev-dependencies]\nserde_json = \"=1.0.151\"\n"),
+    )
+    .unwrap();
+    fs::create_dir(crate_root.join("examples")).unwrap();
+    fs::write(crate_root.join("examples/probe.rs"), driver).unwrap();
+    let run = Command::new(env!("CARGO"))
+        .args([
+            "run",
+            "--offline",
+            "--quiet",
+            "-j",
+            "4",
+            "--example",
+            "probe",
+        ])
+        .current_dir(&crate_root)
+        .env("RUSTC", Path::new(env!("CARGO")).with_file_name("rustc"))
+        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_TARGET_DIR", scratch.join("target"))
+        .output()
+        .expect("cargo run");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    lines(&run.stdout)
+}
+
+const TYPESCRIPT_DRIVER: &str = r#"
+import { pathToFileURL } from "node:url";
+const v = await import(pathToFileURL(process.argv[1]).href);
+const show = (result) => (result.ok ? "ok" : result.errors.map((error) => error.code).join(","));
+const out = [];
+const say = (name, value) => out.push(`${name} ${value}`);
+if (process.argv[2] === "business") {
+	const t = (from, to) => show(v.checkOrderLifecycleTransition(from, "advance", to));
+	say("draft-placed", t("draft", "placed"));
+	say("placed-shipped", t("placed", "shipped"));
+	say("placed-cancelled", t("placed", "cancelled"));
+	say("draft-shipped", t("draft", "shipped"));
+	say("targets", v.transitionsFromOrderLifecycle("placed", "advance").length);
+} else if (process.argv[2] === "machines") {
+	const check = (from, on, to, key) => show(v.checkMachineBTransition(from, on, to, (given) => given === key));
+	say("a1-a2", check("a1", "go", "a2", "MachineA.ok"));
+	say("a1-b1", check("a1", "go", "b1", "none"));
+	say("a2-in-own", check("a2", "go", "in", "MachineC.ok"));
+	say("a2-in-wrong-key", check("a2", "go", "in", "MachineA.ok"));
+	say("in-b1", check("in", "back", "b1", "none"));
+	say("b1-a1", check("b1", "go", "a1", "none"));
+	say("a1-targets", v.transitionsFromMachineB("a1", "go").length);
+} else if (process.argv[2] === "keywords") {
+	const base = { current: "draft", from: "a", match: "a", class: ["a"], in: ["a"] };
+	say("subsets-ok", show(v.validateOrderLifecycle(base)));
+	say("subsets-bad", show(v.validateOrderLifecycle({ current: "draft", class: ["a"], in: ["z"] })));
+	const frame = (change) => show(v.checkOrderLifecycleAdvanceFrame(base, { ...base, ...change }));
+	say("frame-same", frame({ current: "placed" }));
+	say("frame-from", frame({ from: "b" }));
+	say("frame-match", frame({ match: "b" }));
+	say("frame-class", frame({ class: ["a", "b"] }));
+} else {
+	const gate = (open) => () => open;
+	say("guard-true", show(v.checkOrderLifecycleTransition("placed", "advance", "shipped", gate(true))));
+	say("guard-false", show(v.checkOrderLifecycleTransition("placed", "advance", "shipped", gate(false))));
+	say("undeclared", show(v.checkOrderLifecycleTransition("shipped", "advance", "placed", gate(true))));
+	const frame = (before, after) => show(v.checkOrderLifecycleAdvanceFrame(before, after));
+	say("frame-same", frame({ current: "draft", note: "a" }, { current: "placed", note: "a" }));
+	say("frame-changed", frame({ current: "draft", note: "a" }, { current: "draft", note: "b" }));
+	say("child-states", v.transitionsFromChildLifecycle("placed", "advance").length);
+	const child = (to, key) => show(v.checkChildLifecycleTransition("placed", "advance", to, (given) => given === key));
+	say("child-own", child("cancelled", "ChildLifecycle.can_ship"));
+	say("child-own-wrong-key", child("cancelled", "OrderLifecycle.can_ship"));
+	say("child-inherited", child("shipped", "OrderLifecycle.can_ship"));
+	say("child-frame-exported", typeof v.checkChildLifecycleCancelFrame);
+}
+process.stdout.write(out.join("\n") + "\n");
+"#;
+
+fn run_typescript(ir: &Value, scenario: &str, scratch: &Path) -> Vec<String> {
+    let (package, _) = generate(ir, "typescript", scratch);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let compiled = scratch.join("compiled");
+    let tsc = Command::new(root.join("node_modules/.bin/tsc"))
+        .args([
+            "--strict",
+            "--module",
+            "NodeNext",
+            "--moduleResolution",
+            "NodeNext",
+            "--target",
+            "ES2022",
+            "--declaration",
+            "false",
+            "--skipLibCheck",
+            "--outDir",
+        ])
+        .arg(&compiled)
+        .arg(package.join("validators.ts"))
+        .output()
+        .expect("the pinned TypeScript compiler");
+    assert!(
+        tsc.status.success(),
+        "{}",
+        String::from_utf8_lossy(&tsc.stdout)
+    );
+    fs::write(compiled.join("package.json"), r#"{"type":"module"}"#).unwrap();
+    let run = Command::new("node")
+        .args(["--input-type=module", "-e", TYPESCRIPT_DRIVER])
+        .arg(compiled.join("validators.js"))
+        .arg(scenario)
+        .output()
+        .expect("node");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    lines(&run.stdout)
+}
+
+/// Calls the generated Python functions through an embedded interpreter,
+/// building each hook from callables the standard library provides.
+const PYTHON_DRIVER: &str = r##"use pyo3::prelude::*;
+use pyo3::types::PyDict;
+
+fn show(result: PyResult<Bound<'_, PyAny>>, py: Python<'_>) -> String {
+    match result {
+        Ok(_) => "ok".to_owned(),
+        Err(error) => {
+            let value = error.value(py);
+            if let Ok(code) = value.getattr("code").and_then(|code| code.extract::<String>()) {
+                return code;
+            }
+            if let Ok(first) = value.call_method0("errors").and_then(|all| all.get_item(0)) {
+                if let Ok(kind) = first.get_item("type").and_then(|kind| kind.extract::<String>()) {
+                    return kind;
+                }
+            }
+            format!("not a refusal: {error}")
+        }
+    }
+}
+
+fn validate<'py>(py: Python<'py>, module: &str, class: &str, document: &str) -> PyResult<Bound<'py, PyAny>> {
+    let value = py.import("json")?.call_method1("loads", (document,))?;
+    let adapter = py.import("pydantic")?.getattr("TypeAdapter")?;
+    let class = py.import(format!("generated_models.{module}"))?.getattr(class)?;
+    let depth = PyDict::new(py);
+    depth.set_item("_parent_depth", 0)?;
+    adapter.call((class,), Some(&depth))?.call_method1("validate_python", (value,))
+}
+
+fn say(name: &str, value: String) {
+    println!("{name} {value}");
+}
+
+fn main() {
+    let mut arguments = std::env::args().skip(1);
+    let scenario = arguments.next().expect("the scenario");
+    let package_dir = arguments.next().expect("the package directory");
+    Python::attach(|py| {
+        let mut modules = 0;
+        for entry in std::fs::read_dir(&package_dir).unwrap() {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            let Some(stem) = name.strip_suffix(".py") else { continue };
+            let module = if stem == "__init__" { "generated_models".to_owned() } else { format!("generated_models.{stem}") };
+            py.import(module.as_str()).unwrap_or_else(|error| panic!("{module} does not import: {error}"));
+            modules += 1;
+        }
+        say("modules", modules.to_string());
+        let package = py.import("generated_models").unwrap();
+        let operator = py.import("operator").unwrap();
+        let functools = py.import("functools").unwrap();
+        let equal_to = |key: &str| functools.getattr("partial").unwrap().call1((operator.getattr("eq").unwrap(), key)).unwrap();
+        let names = |list: Bound<'_, PyAny>| -> String {
+            list.try_iter().unwrap().map(|item| {
+                let item = item.unwrap();
+                let state = item.get_item(0).unwrap_or(item);
+                state.getattr("value").unwrap().extract::<String>().unwrap()
+            }).collect::<Vec<_>>().join(",")
+        };
+        match scenario.as_str() {
+            "business" => {
+                let lifecycle = py.import("generated_models.OrderLifecycle").unwrap();
+                let state = |name: &str| lifecycle.getattr("OrderLifecycleState").unwrap().call1((name,)).unwrap();
+                let trigger = |name: &str| package.getattr("OrderLifecycleTrigger").unwrap().call1((name,)).unwrap();
+                let check = package.getattr("check_order_lifecycle_transition").unwrap();
+                let t = |from: &str, to: &str| show(check.call1((state(from), trigger("advance"), state(to))), py);
+                say("draft-placed", t("draft", "placed"));
+                say("placed-shipped", t("placed", "shipped"));
+                say("placed-cancelled", t("placed", "cancelled"));
+                say("draft-shipped", t("draft", "shipped"));
+                let from = package.getattr("order_lifecycle_transitions_from").unwrap();
+                say("targets", from.call1((state("placed"), trigger("advance"))).unwrap().len().unwrap().to_string());
+            }
+            "machines" => {
+                let machine = py.import("generated_models.MachineB").unwrap();
+                let state = |name: &str| machine.getattr("MachineBState").unwrap().call1((name,)).unwrap();
+                let trigger = |name: &str| package.getattr("MachineBTrigger").unwrap().call1((name,)).unwrap();
+                let check = package.getattr("check_machine_b_transition").unwrap();
+                let t = |from: &str, on: &str, to: &str, key: &str| show(check.call1((state(from), trigger(on), state(to), equal_to(key))), py);
+                say("a1-a2", t("a1", "go", "a2", "MachineA.ok"));
+                say("a1-b1", t("a1", "go", "b1", "MachineA.ok"));
+                say("a2-in-own", t("a2", "go", "in", "MachineC.ok"));
+                say("a2-in-wrong-key", t("a2", "go", "in", "MachineA.ok"));
+                say("in-b1", t("in", "back", "b1", "none"));
+                say("b1-a1", t("b1", "go", "a1", "none"));
+                let from = package.getattr("machine_b_transitions_from").unwrap();
+                say("a1-targets", names(from.call1((state("a1"), trigger("go"))).unwrap()));
+                say("states", machine.getattr("MachineBState").unwrap().try_iter().unwrap().map(|one| one.unwrap().getattr("value").unwrap().extract::<String>().unwrap()).collect::<Vec<_>>().join(","));
+                let abstract_check = package.hasattr("check_machine_a_transition").unwrap();
+                say("abstract-check", if abstract_check { "function".to_owned() } else { "undefined".to_owned() });
+            }
+            "keywords" => {
+                let module = "OrderLifecycle";
+                let class = "OrderLifecycle";
+                let base = r#"{"current": "draft", "from": "a", "match": "a", "class": ["a"], "in": ["a"]}"#;
+                say("subsets-ok", show(validate(py, module, class, base), py));
+                say("subsets-bad", show(validate(py, module, class, r#"{"current": "draft", "class": ["a"], "in": ["z"]}"#), py));
+                let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
+                let before = validate(py, module, class, base).unwrap();
+                for (name, document) in [
+                    ("frame-same", r#"{"current": "placed", "from": "a", "match": "a", "class": ["a"], "in": ["a"]}"#),
+                    ("frame-from", r#"{"current": "draft", "from": "b", "match": "a", "class": ["a"], "in": ["a"]}"#),
+                    ("frame-match", r#"{"current": "draft", "from": "a", "match": "b", "class": ["a"], "in": ["a"]}"#),
+                    ("frame-class", r#"{"current": "draft", "from": "a", "match": "a", "class": ["a", "b"], "in": ["a"]}"#),
+                ] {
+                    let after = validate(py, module, class, document).unwrap();
+                    say(name, show(frame.call1((&before, after)), py));
+                }
+            }
+            _ => {
+                let lifecycle = py.import("generated_models.OrderLifecycle").unwrap();
+                let state = |name: &str| lifecycle.getattr("OrderLifecycleState").unwrap().call1((name,)).unwrap();
+                let trigger = |name: &str| package.getattr("OrderLifecycleTrigger").unwrap().call1((name,)).unwrap();
+                let check = package.getattr("check_order_lifecycle_transition").unwrap();
+                let open = py.import("builtins").unwrap().getattr("bool").unwrap();
+                let shut = operator.getattr("not_").unwrap();
+                say("guard-true", show(check.call1((state("placed"), trigger("advance"), state("shipped"), open.clone())), py));
+                say("guard-false", show(check.call1((state("placed"), trigger("advance"), state("shipped"), shut.clone())), py));
+                say("undeclared", show(check.call1((state("shipped"), trigger("advance"), state("placed"), open.clone())), py));
+                let model = |note: &str, current: &str| validate(py, "OrderLifecycle", "OrderLifecycle", &format!(r#"{{"current": "{current}", "note": "{note}"}}"#)).unwrap();
+                let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
+                say("frame-same", show(frame.call1((model("a", "draft"), model("a", "placed"))), py));
+                say("frame-changed", show(frame.call1((model("a", "draft"), model("b", "draft"))), py));
+                let child_module = py.import("generated_models.ChildLifecycle").unwrap();
+                let child_state = |name: &str| child_module.getattr("ChildLifecycleState").unwrap().call1((name,)).unwrap();
+                let child_trigger = package.getattr("ChildLifecycleTrigger").unwrap().call1(("advance",)).unwrap();
+                let child_from = package.getattr("child_lifecycle_transitions_from").unwrap();
+                say("child-states", child_from.call1((child_state("placed"), &child_trigger)).unwrap().len().unwrap().to_string());
+                let child_check = package.getattr("check_child_lifecycle_transition").unwrap();
+                let child = |to: &str, key: &str| show(child_check.call1((child_state("placed"), &child_trigger, child_state(to), equal_to(key))), py);
+                say("child-own", child("cancelled", "ChildLifecycle.can_ship"));
+                say("child-own-wrong-key", child("cancelled", "OrderLifecycle.can_ship"));
+                say("child-inherited", child("shipped", "OrderLifecycle.can_ship"));
+                let exported = package.hasattr("check_child_lifecycle_cancel_frame").unwrap();
+                say("child-frame-exported", if exported { "function".to_owned() } else { "undefined".to_owned() });
+            }
+        }
+    });
+}
+"##;
+
+fn run_python(ir: &Value, target: &str, scenario: &str, scratch: &Path) -> Vec<String> {
+    let (generated, _) = generate(ir, target, scratch);
+    let site_root = scratch.join("site");
+    fs::create_dir(&site_root).unwrap();
+    fs::rename(&generated, site_root.join("generated_models")).unwrap();
+    let consumer = scratch.join("consumer");
+    fs::create_dir_all(consumer.join("src")).unwrap();
+    fs::write(consumer.join("src/main.rs"), PYTHON_DRIVER).unwrap();
+    fs::write(
+        consumer.join("Cargo.toml"),
+        include_str!("target_verdicts/python-consumer.Cargo.toml.in"),
+    )
+    .unwrap();
+    fs::write(
+        consumer.join("Cargo.lock"),
+        include_str!("target_verdicts/python-consumer.Cargo.lock.in"),
+    )
+    .unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let environment = std::env::var_os("VIRTUAL_ENV")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join(".venv"));
+    let site = fs::read_dir(environment.join("lib"))
+        .expect("the Python environment: run `poetry install`")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path().join("site-packages"))
+        .find(|path| path.is_dir())
+        .expect("a site-packages directory");
+    let python = environment.join("bin/python");
+    let run = Command::new(env!("CARGO"))
+        .args(["run", "--offline", "--locked", "-j", "4", "--quiet", "--"])
+        .arg(scenario)
+        .arg(site_root.join("generated_models"))
+        .current_dir(&consumer)
+        .env("RUSTC", Path::new(env!("CARGO")).with_file_name("rustc"))
+        .env("CARGO_TARGET_DIR", scratch.join("target"))
+        .env("PYO3_PYTHON", python)
+        .env(
+            "PYTHONPATH",
+            std::env::join_paths([site, site_root]).unwrap(),
+        )
+        .output()
+        .expect("cargo run");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    lines(&run.stdout)
+}
+
+fn assert_business(lines: &[String]) {
+    accepted(lines, "draft-placed");
+    accepted(lines, "placed-shipped");
+    accepted(lines, "placed-cancelled");
+    refused(lines, "draft-shipped", TRANSITION);
+    assert_eq!(answer(lines, "targets"), "2");
+}
+
+fn assert_inherited(lines: &[String]) {
+    accepted(lines, "guard-true");
+    refused(lines, "guard-false", TRANSITION);
+    refused(lines, "undeclared", TRANSITION);
+    accepted(lines, "frame-same");
+    refused(lines, "frame-changed", FRAME);
+    assert_eq!(answer(lines, "child-states"), "2");
+    accepted(lines, "child-own");
+    refused(lines, "child-own-wrong-key", TRANSITION);
+    accepted(lines, "child-inherited");
+}
+
+#[trace(
+    "TC-2002",
+    "FR-156-AC-8",
+    "FR-156-AC-9",
+    "FR-156-AC-10",
+    "FR-156-AC-11"
+)]
+#[test]
+fn the_generated_rust_crate_checks_the_business_transitions() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_business(&run_rust(
+        &document(BUSINESS),
+        RUST_BUSINESS,
+        scratch.path(),
+    ));
+}
+
+#[trace(
+    "TC-2002",
+    "FR-156-AC-8",
+    "FR-156-AC-9",
+    "FR-156-AC-10",
+    "FR-156-AC-11"
+)]
+#[test]
+fn the_generated_typescript_checks_the_business_transitions() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_business(&run_typescript(
+        &document(BUSINESS),
+        "business",
+        scratch.path(),
+    ));
+}
+
+#[trace(
+    "TC-2002",
+    "FR-156-AC-8",
+    "FR-156-AC-9",
+    "FR-156-AC-10",
+    "FR-156-AC-11"
+)]
+#[test]
+fn the_generated_python_checks_the_business_transitions() {
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        assert_business(&run_python(
+            &document(BUSINESS),
+            target,
+            "business",
+            scratch.path(),
+        ));
+    }
+}
+
+#[trace(
+    "TC-2002",
+    "TC-2003",
+    "TC-2004",
+    "FR-156-AC-8",
+    "FR-156-AC-12",
+    "FR-156-AC-13",
+    "FR-156-AC-14",
+    "FR-156-AC-16",
+    "FR-156-AC-17",
+    "FR-156-AC-18"
+)]
+#[test]
+fn the_generated_rust_crate_checks_guards_frames_and_inherited_machines() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_inherited(&run_rust(
+        &constructs_with_inheritance(),
+        RUST_INHERITED,
+        scratch.path(),
+    ));
+}
+
+#[trace(
+    "TC-2002",
+    "TC-2003",
+    "TC-2004",
+    "FR-156-AC-8",
+    "FR-156-AC-12",
+    "FR-156-AC-13",
+    "FR-156-AC-14",
+    "FR-156-AC-16",
+    "FR-156-AC-17",
+    "FR-156-AC-18",
+    "FR-156-AC-19"
+)]
+#[test]
+fn the_generated_typescript_checks_guards_frames_and_inherited_machines() {
+    let scratch = tempfile::tempdir().unwrap();
+    let got = run_typescript(&constructs_with_inheritance(), "constructs", scratch.path());
+    assert_inherited(&got);
+    assert_eq!(answer(&got, "child-frame-exported"), "undefined");
+}
+
+#[trace(
+    "TC-2002",
+    "TC-2003",
+    "TC-2004",
+    "FR-156-AC-8",
+    "FR-156-AC-12",
+    "FR-156-AC-13",
+    "FR-156-AC-14",
+    "FR-156-AC-16",
+    "FR-156-AC-17",
+    "FR-156-AC-18",
+    "FR-156-AC-19"
+)]
+#[test]
+fn the_generated_python_checks_guards_frames_and_inherited_machines() {
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(
+            &constructs_with_inheritance(),
+            target,
+            "constructs",
+            scratch.path(),
+        );
+        assert_inherited(&got);
+        assert_eq!(answer(&got, "child-frame-exported"), "undefined");
+    }
+}
+
+fn advisories(manifest: &Value) -> Vec<String> {
+    manifest["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entry| entry["message"].as_str().map(str::to_owned))
+        .collect()
+}
+
+fn assert_subsets_without_a_check(ir: &Value) {
+    let scratch = tempfile::tempdir().unwrap();
+    for target in [
+        "rust",
+        "typescript",
+        "python-pydantic-v2",
+        "python-dataclass",
+    ] {
+        let (out, manifest) = generate(ir, target, &scratch.path().join(target));
+        assert!(
+            advisories(&manifest)
+                .iter()
+                .any(|message| message.contains("carries subsets as data and enforces none")),
+            "{target}: the subsets advisory stays"
+        );
+        let mut generated = String::new();
+        for entry in walk(&out) {
+            generated.push_str(&fs::read_to_string(entry).unwrap_or_default());
+        }
+        assert!(!generated.contains("SUBSET_VIOLATION"), "{target}");
+    }
+}
+
+#[trace("TC-2001", "FR-156-AC-7", "FR-142-AC-8")]
+#[test]
+fn subsets_over_different_types_generate_no_check_and_keep_the_advisory() {
+    let mut ir = document(CONSTRUCTS);
+    let order = node_mut(&mut ir, "ix://agent-ix/orders/FR-001");
+    for field in order["fields"].as_array_mut().unwrap() {
+        if field["name"] == "badges" {
+            field["typeRef"] = json!("ix://agent-ix/orders/FR-001Note");
+        }
+    }
+    assert_subsets_without_a_check(&ir);
+}
+
+#[trace("TC-2001", "FR-156-AC-7", "FR-142-AC-8")]
+#[test]
+fn subsets_over_different_element_nullability_generate_no_check_and_keep_the_advisory() {
+    let mut ir = document(CONSTRUCTS);
+    let order = node_mut(&mut ir, "ix://agent-ix/orders/FR-001");
+    for field in order["fields"].as_array_mut().unwrap() {
+        if field["name"] == "badges" {
+            field["nullable"] = json!(true);
+        }
+    }
+    assert_subsets_without_a_check(&ir);
+}
+
+fn walk(directory: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            found.extend(walk(&path));
+        } else {
+            found.push(path);
+        }
+    }
+    found
+}
+
+#[trace("TC-2004", "FR-156-AC-19")]
+#[test]
+fn an_interface_owner_gets_no_frame_check() {
+    let mut ir = document(CONSTRUCTS);
+    let repository = node_mut(&mut ir, "ix://agent-ix/orders/RP-001");
+    for operation in repository["operations"].as_array_mut().unwrap() {
+        operation["frame"] = json!({"modifies": ["ix://agent-ix/orders/SM-001/current"], "creates": [], "deletes": []});
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let (out, _) = generate(&ir, "rust", scratch.path());
+    let repository = fs::read_to_string(out.join("src/types/order_repository.rs")).unwrap();
+    assert!(!repository.contains("_frame"));
+    let (out, _) = generate(&ir, "typescript", scratch.path());
+    let validators = fs::read_to_string(out.join("validators.ts")).unwrap();
+    assert!(!validators.contains("checkOrderRepository"));
+}
+
+fn assert_keywords(lines: &[String]) {
+    accepted(lines, "subsets-ok");
+    refused(lines, "subsets-bad", "SUBSET_VIOLATION");
+    accepted(lines, "frame-same");
+    refused(lines, "frame-from", FRAME);
+    refused(lines, "frame-match", FRAME);
+    refused(lines, "frame-class", FRAME);
+}
+
+fn assert_machines(lines: &[String]) {
+    assert_machines_with(lines, "2");
+}
+
+fn assert_machines_with(lines: &[String], targets: &str) {
+    accepted(lines, "a1-a2");
+    accepted(lines, "a1-b1");
+    accepted(lines, "a2-in-own");
+    refused(lines, "a2-in-wrong-key", TRANSITION);
+    accepted(lines, "in-b1");
+    refused(lines, "b1-a1", TRANSITION);
+    assert_eq!(answer(lines, "a1-targets"), targets);
+}
+
+#[trace("TC-2004", "FR-156-AC-1", "FR-156-AC-18", "FR-156-AC-30")]
+#[test]
+fn the_generated_rust_crate_reads_fields_named_by_keywords() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_keywords(&run_rust(
+        &keyword_document(),
+        RUST_KEYWORDS,
+        scratch.path(),
+    ));
+}
+
+#[trace("TC-2004", "FR-156-AC-1", "FR-156-AC-18", "FR-156-AC-30")]
+#[test]
+fn the_generated_typescript_reads_fields_named_by_keywords() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_keywords(&run_typescript(
+        &keyword_document(),
+        "keywords",
+        scratch.path(),
+    ));
+}
+
+#[trace("TC-2004", "FR-156-AC-1", "FR-156-AC-18", "FR-156-AC-30")]
+#[test]
+fn the_generated_python_reads_fields_named_by_keywords_in_every_profile() {
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&keyword_document(), target, "keywords", scratch.path());
+        assert!(
+            answer(&got, "modules").parse::<usize>().unwrap() > 0,
+            "{target}"
+        );
+        assert_keywords(&got);
+    }
+}
+
+/// Every symbol an advisory names as a generated check appears in the output
+/// of the target that reported it.
+fn assert_advisories_name_generated_symbols(target: &str, manifest: &Value, out: &Path) {
+    let mut generated = String::new();
+    for entry in walk(out) {
+        generated.push_str(&fs::read_to_string(entry).unwrap_or_default());
+    }
+    for message in advisories(manifest) {
+        if !message.contains("refuses a violation only when called") {
+            continue;
+        }
+        let named = message.split('`').skip(1).step_by(2);
+        for symbol in named {
+            let symbol = symbol.rsplit("::").next().unwrap();
+            assert!(
+                generated.contains(symbol),
+                "{target}: the advisory names {symbol}, which the output does not define: {message}"
+            );
+        }
+    }
+}
+
+/// No target generates a transition check for the abstract machine, and
+/// no advisory names one.
+#[trace("TC-2002", "FR-156-AC-27")]
+#[test]
+fn no_target_generates_a_transition_check_for_an_abstract_machine() {
+    let ir = machines_document();
+    let scratch = tempfile::tempdir().unwrap();
+    for (target, symbol) in [
+        ("rust", "MachineA::check_transition"),
+        ("typescript", "checkMachineATransition"),
+        ("python-pydantic-v2", "check_machine_a_transition"),
+        ("python-dataclass", "check_machine_a_transition"),
+    ] {
+        let (out, manifest) = generate(&ir, target, &scratch.path().join(target));
+        let mut generated = String::new();
+        for entry in walk(&out) {
+            generated.push_str(&fs::read_to_string(entry).unwrap_or_default());
+        }
+        let bare = symbol.rsplit("::").next().unwrap();
+        assert!(
+            generated.contains(
+                &bare
+                    .replace("MachineA", "MachineB")
+                    .replace("machine_a", "machine_b")
+            ),
+            "{target}: the concrete machine keeps its check"
+        );
+        let abstract_check = if target == "rust" {
+            generated.contains("impl MachineA")
+        } else {
+            generated.contains(bare)
+        };
+        assert!(!abstract_check, "{target}: {symbol}");
+        for message in advisories(&manifest) {
+            assert!(!message.contains(symbol), "{target}: {message}");
+        }
+        assert_advisories_name_generated_symbols(target, &manifest, &out);
+    }
+}
+
+#[trace(
+    "TC-2003",
+    "FR-156-AC-13",
+    "FR-156-AC-14",
+    "FR-156-AC-15",
+    "FR-156-AC-16",
+    "FR-156-AC-28"
+)]
+#[test]
+fn the_generated_rust_crate_counts_a_supertype_reached_twice_once() {
+    let scratch = tempfile::tempdir().unwrap();
+    let got = run_rust(&machines_document(), RUST_MACHINES, scratch.path());
+    assert_machines(&got);
+    assert_eq!(answer(&got, "states"), "0,1,2,3");
+}
+
+#[trace(
+    "TC-2003",
+    "FR-156-AC-13",
+    "FR-156-AC-14",
+    "FR-156-AC-15",
+    "FR-156-AC-16",
+    "FR-156-AC-28"
+)]
+#[test]
+fn the_generated_typescript_counts_a_supertype_reached_twice_once() {
+    let scratch = tempfile::tempdir().unwrap();
+    let ir = machines_document();
+    assert_machines(&run_typescript(&ir, "machines", scratch.path()));
+    let (out, _) = generate(&ir, "typescript", &scratch.path().join("text"));
+    let types = fs::read_to_string(out.join("types.ts")).unwrap();
+    assert!(types.contains(r#"export type MachineBState = "a1" | "a2" | "b1" | "in";"#));
+    assert!(types.contains(r#"export type MachineBGuard = "MachineA.ok" | "MachineC.ok";"#));
+}
+
+#[trace(
+    "TC-2003",
+    "FR-156-AC-13",
+    "FR-156-AC-14",
+    "FR-156-AC-15",
+    "FR-156-AC-16",
+    "FR-156-AC-28"
+)]
+#[test]
+fn the_generated_python_counts_a_supertype_reached_twice_once() {
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&machines_document(), target, "machines", scratch.path());
+        assert!(
+            answer(&got, "modules").parse::<usize>().unwrap() > 0,
+            "{target}"
+        );
+        assert_machines_with(&got, "a2,b1");
+        assert_eq!(answer(&got, "states"), "a1,a2,b1,in");
+        assert_eq!(answer(&got, "abstract-check"), "undefined");
+    }
+}
+
+/// Machines whose one guarded transition has every combination of state and
+/// guard name length, so that the generated lookup takes each of the shapes
+/// rustfmt gives a single guarded target.
+fn width_machines_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    add_nullable_subsets(&mut ir);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/SM-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    for (state_index, state_length) in [2, 6, 10, 14, 18, 22, 26, 30].into_iter().enumerate() {
+        for (guard_index, guard_length) in [2, 6, 10, 14, 18, 22, 26, 30].into_iter().enumerate() {
+            let owner = format!("W{state_index}-{guard_index}");
+            let from = format!("{prefix}{owner}/{}", "a".repeat(state_length));
+            let to = format!("{prefix}{owner}/{}", "b".repeat(state_length));
+            let guard = "g".repeat(guard_length);
+            let mut clause = template["clauses"][0].clone();
+            clause["clauseId"] = json!(guard);
+            clause["identity"] = json!(format!("{prefix}{owner}/{guard}"));
+            let mut one = template.clone();
+            let object = one.as_object_mut().unwrap();
+            object.insert("identity".into(), json!(format!("{prefix}{owner}")));
+            object.insert(
+                "displayName".into(),
+                json!(format!(
+                    "Width{}{}",
+                    char::from(b'A' + state_index as u8),
+                    char::from(b'A' + guard_index as u8)
+                )),
+            );
+            object.insert("fields".into(), json!([]));
+            object.insert("clauses".into(), json!([clause]));
+            object.insert(
+                "operations".into(),
+                json!([{
+                    "identity": format!("{prefix}{owner}/go"),
+                    "name": "go",
+                    "origin": origin,
+                    "params": [],
+                    "pre": [],
+                    "post": []
+                }]),
+            );
+            object.insert("relationships".into(), json!([]));
+            object.insert(
+                "states".into(),
+                json!([
+                    {"identity": from, "name": "a".repeat(state_length), "origin": origin},
+                    {"identity": to, "name": "b".repeat(state_length), "origin": origin}
+                ]),
+            );
+            object.insert(
+                "transitions".into(),
+                json!([{
+                    "identity": format!("{prefix}{owner}/t0"),
+                    "from": from,
+                    "to": to,
+                    "trigger": format!("{prefix}{owner}/go"),
+                    "guard": guard,
+                    "emits": [],
+                    "origin": origin
+                }]),
+            );
+            ir["types"].as_array_mut().unwrap().push(one);
+        }
+    }
+    ir
+}
+
+/// The generated Rust is a rustfmt fixed point for every length of a single
+/// guarded transition, and the crate, which declares an abstract machine in
+/// the other document, compiles.
+#[trace("TC-2002", "FR-060-AC-3", "FR-156-AC-11")]
+#[test]
+fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (crate_root, _) = generate(&width_machines_document(), "rust", scratch.path());
+    let format = Command::new(env!("CARGO"))
+        .args(["fmt", "--check"])
+        .current_dir(&crate_root)
+        .output()
+        .expect("cargo fmt");
+    assert!(
+        format.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&format.stdout),
+        String::from_utf8_lossy(&format.stderr)
+    );
+}
+
+/// The advisory of a member kind sits at the first occurrence no check
+/// covers, and names a callable check only when every occurrence has one.
+#[trace("TC-2007", "FR-142-AC-8", "FR-156-AC-26")]
+#[test]
+fn the_advisory_names_a_check_only_when_every_occurrence_has_one() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mixed = machines_document();
+    let abstract_index = mixed["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|node| node["identity"] == "ix://agent-ix/orders/SM-A")
+        .unwrap();
+    let whole = document(CONSTRUCTS);
+    for target in [
+        "rust",
+        "typescript",
+        "python-pydantic-v2",
+        "python-dataclass",
+    ] {
+        let (out, manifest) = generate(&mixed, target, &scratch.path().join(target));
+        let entries = manifest["diagnostics"].as_array().unwrap();
+        let transitions = entries
+            .iter()
+            .find(|entry| {
+                entry["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("carries transitions")
+            })
+            .unwrap();
+        let message = transitions["message"].as_str().unwrap();
+        assert!(
+            !message.contains("refuses a violation only when called"),
+            "{target}: an occurrence has no check: {message}"
+        );
+        assert!(
+            message.contains(&format!("/ir/types/{abstract_index}/transitions/0")),
+            "{target}: the advisory sits at the abstract machine: {message}"
+        );
+        assert_advisories_name_generated_symbols(target, &manifest, &out);
+
+        let (out, manifest) = generate(
+            &whole,
+            target,
+            &scratch.path().join(format!("{target}-whole")),
+        );
+        let called = advisories(&manifest)
+            .into_iter()
+            .filter(|message| message.contains("carries transitions"))
+            .collect::<Vec<_>>();
+        assert!(
+            called[0].contains("refuses a violation only when called"),
+            "{target}: every occurrence has a check: {called:?}"
+        );
+        assert_advisories_name_generated_symbols(target, &manifest, &out);
+    }
+}
+
+/// Records whose subsetted collection allows null elements, as every
+/// combination of a collection and a single subsetting field does.
+fn add_nullable_subsets(ir: &mut Value) {
+    let template = node_mut(ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    for (name, field, subsetting_collection, subsetted_nullable, subsetting_nullable) in [
+        ("NullTagged", "rest", true, true, true),
+        ("NullOne", "rest", false, true, false),
+        ("NullMany", "rest", true, true, false),
+        ("NullHeld", "rest", true, false, true),
+        (
+            "NullLong",
+            "a_rather_long_subsetting_field_name_here",
+            true,
+            false,
+            false,
+        ),
+    ] {
+        let owner = format!("ix://agent-ix/orders/{name}");
+        let mut many = string_field(&owner, "many", &origin, true);
+        many["nullable"] = json!(subsetted_nullable);
+        let mut one = string_field(&owner, field, &origin, subsetting_collection);
+        one["nullable"] = json!(subsetting_nullable);
+        one["subsets"] = json!([format!("{owner}/many")]);
+        let mut record = template.clone();
+        let object = record.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(owner));
+        object.insert("displayName".into(), json!(name));
+
+        object.insert("fields".into(), json!([many, one]));
+        for key in ["states", "transitions"] {
+            object.remove(key);
+        }
+        for key in ["clauses", "operations", "relationships"] {
+            object.insert(key.into(), json!([]));
+        }
+        ir["types"].as_array_mut().unwrap().push(record);
+    }
+}

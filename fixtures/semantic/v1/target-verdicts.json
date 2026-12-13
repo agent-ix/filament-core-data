@@ -2,11 +2,14 @@
 	"$comment": [
 		"The cross-target instance-verdict fixture: one instance document, and the verdict every generated target must give it.",
 		"Each row names a `type` of the IR this file carries; the target generates that IR and decides the row `value`. `verdicts` is the contract verdict per target; a row for which a target carries no decision says `not-decided`.",
-		"A rejecting row names no `diagnosticCode` unless a closed registry has a member for the defect: `conformance/diagnostic-codes.json` is the registry a named code must come from. Instance structure defects (a missing member, an unknown variant, a malformed Bytes string) have no member there, so those rows are decided on the verdict alone.",
-		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned and the reason; an entry the run does not reproduce fails the run."
+		"A rejecting row names no `diagnosticCode` unless a closed registry has a member for the defect: `conformance/diagnostic-codes.json` holds reader and compiler codes and `conformance/instance-codes.json` the codes a generated target reports when it refuses an instance value; a named code must come from one of the registries in `diagnosticRegistries`. Instance structure defects (a missing member, an unknown variant, a malformed Bytes string) have no member in either, so those rows are decided on the verdict alone. Every target whose verdict for a row with a `diagnosticCode` is reject must return that code.",
+		"`knownDivergences` registers each row and target whose generated output returns a verdict other than the contract one. Each entry names the verdict actually returned, the reason and the ticket that owns closing it; an entry the run does not reproduce fails the run."
 	],
 	"contractVersion": "2.0.0",
-	"diagnosticRegistry": "conformance/diagnostic-codes.json",
+	"diagnosticRegistries": [
+		"conformance/diagnostic-codes.json",
+		"conformance/instance-codes.json"
+	],
 	"targets": [
 		"json-schema",
 		"rust",
@@ -494,12 +497,354 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Tagged",
+				"displayName": "Tagged",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/tagged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Tagged/labels",
+						"name": "labels",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/tagged.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Tagged/badges",
+						"name": "badges",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/tagged.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						},
+						"subsets": ["ix://agent-ix/verdicts/Tagged/labels"]
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/TaggedChild",
+				"displayName": "TaggedChild",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/tagged-child.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/TaggedChild/labels",
+						"name": "labels",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/tagged-child.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						},
+						"redefines": "ix://agent-ix/verdicts/Tagged/labels"
+					}
+				],
+				"supertypes": ["ix://agent-ix/verdicts/Tagged"]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/NullTagged",
+				"displayName": "NullTagged",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/null-tagged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/NullTagged/many",
+						"name": "many",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/null-tagged.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NullTagged/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/null-tagged.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"subsets": ["ix://agent-ix/verdicts/NullTagged/many"]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NullTagged/rest",
+						"name": "rest",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/null-tagged.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						},
+						"subsets": ["ix://agent-ix/verdicts/NullTagged/many"]
+					}
+				]
 			}
 		],
 		"occurrences": [],
 		"extensions": []
 	},
 	"cases": [
+		{
+			"id": "subsets-within",
+			"type": "Tagged",
+			"value": {
+				"labels": ["a", "b"],
+				"badges": ["a"]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "Every element of the subsetting field is an element of the subsetted field.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"labels": ["a", "b"],
+				"badges": ["a"]
+			},
+			"exercises": "subsets"
+		},
+		{
+			"id": "subsets-outside",
+			"type": "Tagged",
+			"value": {
+				"labels": ["a"],
+				"badges": ["z"]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "An element of the subsetting field is missing from the subsetted field.",
+			"diagnosticCode": "agent-ix.instance.SUBSET_VIOLATION",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			},
+			"canonicalSemanticValue": {
+				"labels": ["a"],
+				"badges": ["z"]
+			},
+			"exercises": "subsets"
+		},
+		{
+			"id": "subsets-subsetted-absent",
+			"type": "Tagged",
+			"value": {
+				"badges": ["a"]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "An absent subsetted field counts as empty, so no element can be a member of it.",
+			"diagnosticCode": "agent-ix.instance.SUBSET_VIOLATION",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			},
+			"canonicalSemanticValue": {
+				"badges": ["a"]
+			},
+			"exercises": "subsets"
+		},
+		{
+			"id": "subsets-subsetting-absent",
+			"type": "Tagged",
+			"value": {
+				"labels": ["a"]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "An absent subsetting field has no element to check.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"labels": ["a"]
+			},
+			"exercises": "subsets"
+		},
+		{
+			"id": "subsets-through-redefinition",
+			"type": "TaggedChild",
+			"value": {
+				"labels": ["a"],
+				"badges": ["z"]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "The subsetted field is read through the field that redefines it.",
+			"diagnosticCode": "agent-ix.instance.SUBSET_VIOLATION",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			},
+			"canonicalSemanticValue": {
+				"labels": ["a"],
+				"badges": ["z"]
+			},
+			"exercises": "subsets"
+		},
+		{
+			"id": "subsets-null-single",
+			"type": "NullTagged",
+			"value": {
+				"many": ["a"],
+				"one": null
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "A null subsetting value satisfies a subsets declaration.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"many": ["a"],
+				"one": null
+			},
+			"exercises": "subsets"
+		},
+		{
+			"id": "subsets-null-element",
+			"type": "NullTagged",
+			"value": {
+				"many": ["a"],
+				"rest": ["a", null]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "A null element of a nullable subsetting collection satisfies a subsets declaration.",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"many": ["a"],
+				"rest": ["a", null]
+			},
+			"exercises": "subsets"
+		},
 		{
 			"id": "unknown-preservable-extension",
 			"type": "Extension",
@@ -1307,5 +1652,34 @@
 			}
 		}
 	],
-	"knownDivergences": []
+	"knownDivergences": [
+		{
+			"row": "subsets-null-element",
+			"target": "typescript",
+			"returned": "reject",
+			"owner": "PLAT-2285",
+			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
+		},
+		{
+			"row": "subsets-null-element",
+			"target": "python-pydantic-v2",
+			"returned": "reject",
+			"owner": "PLAT-2285",
+			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
+		},
+		{
+			"row": "subsets-null-element",
+			"target": "python-dataclass",
+			"returned": "reject",
+			"owner": "PLAT-2285",
+			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
+		},
+		{
+			"row": "subsets-null-element",
+			"target": "json-schema",
+			"returned": "reject",
+			"owner": "PLAT-2285",
+			"reason": "The schema refuses a null element of a nullable collection, where Rust accepts it and the subsets relation is decided by no schema keyword."
+		}
+	]
 }

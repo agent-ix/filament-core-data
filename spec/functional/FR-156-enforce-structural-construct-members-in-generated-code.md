@@ -1,0 +1,134 @@
+---
+id: FR-156
+title: "Enforce structural construct members in generated code"
+type: FR
+relationships:
+  - target: "ix://agent-ix/filament-core-data/US-006"
+    type: "implements"
+  - target: "ix://agent-ix/filament-core-data/FR-057"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-066"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-090"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-136"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-141"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-142"
+    type: "depends_on"
+---
+# FR-156: Enforce structural construct members in generated code
+
+## Description
+
+A document can declare `subsets` on a field, `transitions` and guards on a
+state machine, and a `frame` on an operation. This requirement states what each
+generated target does with them beyond carrying them as data.
+
+A check is **enforced at admission** when it runs unavoidably whenever a value
+is built through the target's construction or deserialization path: the Rust
+`try_new` and `Deserialize`, the TypeScript `validate<Name>`, and the Python
+model constructor and `model_validate*`. A check is **callable** when the
+generated code offers it and a consumer must call it. Only an admission check
+withdraws the `CONSTRUCT_MEMBER_UNENFORCED` advisory of
+[FR-142](./FR-142-declare-one-construct-per-object-type.md) for an occurrence.
+
+| Member | Rust, TypeScript, Python | JSON Schema |
+|---|---|---|
+| `subsets` | enforced at admission, where the two fields have one element type | carried as data |
+| `transitions` and guards | callable: `check_transition` and `transitions_from` for a `state_machine` | carried as data |
+| operation `frame` | callable: `check_<operation>_frame` for an operation of a `record` or `state_machine` | carried as data |
+| clauses, `pre` and `post` | carried as data | carried as data |
+| populations | declared loss | declared loss |
+
+Clauses and populations are not generated, so their advisories stay: no
+generated code evaluates Filament clause or guard text, and generated code holds
+no population store.
+
+A transition cannot be enforced at admission. A transition relates two states
+and an admission check sees one value, and no IR member names the field of an
+instance that holds a state machine's state. The transition check is therefore
+one a consumer calls. A frame states what an operation changes, which needs a
+value before and after the operation, so the frame check also takes both. The
+residual gaps are that Rust public fields and TypeScript object literals bypass
+admission, and that Python assignment is not re-validated.
+
+Instance refusals are registered in `conformance/instance-codes.json`, under the
+`agent-ix.instance.` namespace, separate from the reader diagnostics of
+`conformance/diagnostic-codes.json`.
+
+## Inputs
+
+- A semantic IR document at `contractVersion` `2.0.0` declaring `subsets` on a
+  field, `transitions` on a type whose construct shape is `state_machine`, or a
+  `frame` on an operation.
+
+## Outputs
+
+- Rust, TypeScript and Python output that refuses a subset violation at
+  admission and offers a transition check, a transition table and a frame check.
+- One `conformance/instance-codes.json` row per instance code.
+
+## Behavior
+
+- The effective fields of a type are its own fields and those of its transitive
+  supertypes, with a redefined field replaced by its redefiner.
+- The effective states and transitions of a state machine are those of the type
+  and its transitive supertypes, each type counted once.
+- Where a guard hook is generated, the hook's answer is the consumer's: no
+  target reads or evaluates guard text.
+- Equality in a subset or frame check is the equality each target already uses
+  for the uniqueness of a multiplicity.
+
+## Acceptance Criteria
+
+| ID | Criteria | Verification |
+|---|---|---|
+| FR-156-AC-1 | The Rust, TypeScript and Python targets each refuse a value with `agent-ix.instance.SUBSET_VIOLATION` when a non-null element of a subsetting field equals no element of the subsetted field and the two fields have the identical `typeRef` and the same element nullability. | Test (TC-2000) |
+| FR-156-AC-2 | The Rust, TypeScript and Python targets each do not refuse under FR-156-AC-1 a value in which every non-null element of the subsetting field equals an element of the subsetted field. | Test (TC-2000) |
+| FR-156-AC-3 | A subsets declaration is checked against the instance's effective field that is the subsetted identity or redefines it, directly or transitively. | Test (TC-2000) |
+| FR-156-AC-4 | A subsets declaration applies to every subtype whose effective fields contain the subsetting field or a redefinition of it. | Test (TC-2000) |
+| FR-156-AC-5 | A null element of the subsetting field satisfies a subsets declaration, for every target that admits a null element of the collection. | Test (TC-2000) |
+| FR-156-AC-6 | An absent subsetted field counts as empty in a subsets check. | Test (TC-2000) |
+| FR-156-AC-7 | A subsets declaration whose fields differ in `typeRef` or in element nullability generates no check, and its advisory stays at that occurrence. | Test (TC-2001) |
+| FR-156-AC-8 | Each target generates, for a type whose construct shape is `state_machine`, a transition check that accepts a from state, a trigger and a to state if and only if an effective transition has that from state, trigger and to state and either has no guard or the guard hook answers true for its guard key. | Test (TC-2002) |
+| FR-156-AC-9 | The transition check refuses every other triple with `agent-ix.instance.TRANSITION_NOT_DECLARED`. | Test (TC-2002) |
+| FR-156-AC-10 | When a `state_machine` declares several transitions with one from state and trigger, the transition check accepts the to state of each of them. | Test (TC-2002) |
+| FR-156-AC-11 | Each target generates a `transitions_from` lookup that lists every declared to state of a from state and trigger. | Test (TC-2002) |
+| FR-156-AC-12 | A `state_machine` with no guarded effective transition takes no guard hook. | Test (TC-2002) |
+| FR-156-AC-13 | The generated state type of a `state_machine` lists the states of the type and of its transitive supertypes, each state once. | Test (TC-2003) |
+| FR-156-AC-14 | The generated trigger type of a `state_machine` lists the triggers of the effective transitions of the type and of its transitive supertypes, each trigger once. | Test (TC-2003) |
+| FR-156-AC-15 | The effective types of a `state_machine` are ordered by type identity as UTF-8 bytes, and the declarations of one type keep their position, and a supertype reached twice counts once. | Test (TC-2003) |
+| FR-156-AC-16 | A guard is keyed by its declaring type and its clause id, so two effective types that reuse one clause id generate two guard keys. | Test (TC-2003) |
+| FR-156-AC-17 | Each target generates, for an operation with a `frame` owned by a type of shape `record` or `state_machine`, a frame check over a before and an after value of that type. | Test (TC-2004) |
+| FR-156-AC-18 | The frame check refuses with `agent-ix.instance.FRAME_VIOLATION`, naming the first differing field, when an effective field that neither `modifies_receiver` nor a `modifies` entry names differs between the two values. | Test (TC-2004) |
+| FR-156-AC-19 | No target generates a frame check for an operation owned by an interface, a namespace or any shape other than `record` or `state_machine`. | Test (TC-2004) |
+| FR-156-AC-20 | Every `agent-ix.instance.` code a target emits is a row of `conformance/instance-codes.json`. | Test (TC-2005) |
+| FR-156-AC-21 | Every target a row of `conformance/instance-codes.json` lists emits that row's code. | Test (TC-2005) |
+| FR-156-AC-22 | The `agent-ix.instance.` namespace is disjoint from the namespace of every other conformance registry. | Test (TC-2005) |
+| FR-156-AC-23 | The Rust error's keyword, the TypeScript error's `code` and the Python validation error's `type` are each the registered code of an admission refusal. | Test (TC-2000) |
+| FR-156-AC-24 | For a document that declares no subsets, no transitions and no frame, each target generates the output of the committed goldens. | Test (TC-2006) |
+| FR-156-AC-25 | For a document that declares no subsets, no transitions and no frame, the Python enforcement pass returns the files it received unchanged. | Test (TC-2006) |
+| FR-156-AC-26 | The advisory of a member kind that a target does not enforce at admission sits at the first occurrence of that kind with no generated check, and names a callable check only when every unenforced occurrence of the kind has one. | Test (TC-2007) |
+| FR-156-AC-27 | No target generates a transition check for an abstract state machine, and no advisory names one. | Test (TC-2002) |
+| FR-156-AC-28 | A concrete state machine generates the transition check over the effective transitions it inherits from its abstract supertypes. | Test (TC-2003) |
+| FR-156-AC-29 | The Python enforcement pass returns a backend contract violation and no files when a class it must edit is missing from the producer output. | Test (TC-2006) |
+| FR-156-AC-30 | The Python checks read each field through the attribute the producer declared for it, including a field the producer renamed because its name is a reserved word. | Test (TC-2004) |
+
+
+## Constraints
+
+| ID | Constraint | Type | Validation |
+|---|---|---|---|
+| FR-156-CON-1 | No target SHALL evaluate clause or guard text. | Correctness | Analysis |
+
+## Dependencies
+
+[FR-057](./FR-057-generate-rust-constructors-that-enforce-field-constraints.md)
+and [FR-066](./FR-066-generate-runtime-validators.md) define admission for Rust
+and TypeScript, and [FR-136](./FR-136-register-the-python-backends-in-the-generation-seam.md)
+for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
+[FR-142](./FR-142-declare-one-construct-per-object-type.md) define the members.
+[FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
+cross-target verdict fixture.

@@ -1,6 +1,9 @@
 //! Source renderer for record-shaped Rust and Serde declarations.
 
+mod structural;
 mod validation;
+
+pub(crate) use structural::FrameCheck;
 
 use super::checks::{self, Constraint, Subject};
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
@@ -69,7 +72,10 @@ impl RecordField<'_> {
     #[implements("FR-055-AC-2")]
     fn field_constant(&self, record_constant: &str) -> String {
         // Raw identifier syntax belongs only at the start of an identifier.
-        let field = self.identifier.strip_prefix("r#").unwrap_or(self.identifier);
+        let field = self
+            .identifier
+            .strip_prefix("r#")
+            .unwrap_or(self.identifier);
         format!("{record_constant}_{}", field.to_uppercase())
     }
 }
@@ -104,6 +110,12 @@ pub(crate) struct ConstructRecord<'a> {
     pub(crate) immutable: bool,
     pub(crate) abstract_record: bool,
     pub(crate) implementations: &'a [String],
+    /// The subsetting and subsetted field identities `try_new` checks.
+    pub(crate) subsets: &'a [(String, String)],
+    /// The receiver frame checks of the record.
+    pub(crate) frames: &'a [FrameCheck],
+    /// Further associated functions, already rendered.
+    pub(crate) methods: &'a [String],
 }
 
 fn lines(output: &mut Vec<String>, lines: &[&str]) {
@@ -296,7 +308,12 @@ fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
 }
 
 #[implements("FR-060-AC-16")]
-fn constructor(model: &Record<'_>, output: &mut Vec<String>, retained: bool) {
+fn constructor(
+    model: &Record<'_>,
+    output: &mut Vec<String>,
+    retained: bool,
+    subsets: &[(String, String)],
+) {
     let mut parameters: Vec<_> = model
         .fields
         .iter()
@@ -339,6 +356,19 @@ fn constructor(model: &Record<'_>, output: &mut Vec<String>, retained: bool) {
     for (index, field) in model.fields.iter().enumerate() {
         validation::normalize_decimal(field, index, output);
         impossible |= validation::render(model.constant, field, output);
+    }
+    if !impossible {
+        for (subsetting, subsetted) in subsets {
+            let find = |identity: &str| {
+                model
+                    .fields
+                    .iter()
+                    .find(|field| field.text("identity") == identity)
+            };
+            if let (Some(subsetting), Some(subsetted)) = (find(subsetting), find(subsetted)) {
+                structural::subset(subsetting, subsetted, output);
+            }
+        }
     }
     if !impossible {
         let body = initializers.join(", ");
@@ -494,7 +524,7 @@ fn validate(model: &Record<'_>, output: &mut Vec<String>) {
     } else {
         output.push("        Vec::new()".to_owned());
     }
-    lines(output, &["    }", "}", ""]);
+    output.push("    }".to_owned());
 }
 
 /// Renders record fields, checked construction and both Serde directions.
@@ -515,7 +545,11 @@ pub(crate) fn render_construct_record(
         format!("//! Semantic identity: {}.", escape_doc(model.identity)),
         String::new(),
     ];
-    if !construct.abstract_record {
+    let derives_serde = construct
+        .members
+        .iter()
+        .any(|member| member.contains("Serialize"));
+    if !construct.abstract_record || derives_serde {
         lines(&mut output, &["use serde::{Deserialize, Serialize};", ""]);
     }
     metadata(model, &mut output);
@@ -555,8 +589,20 @@ pub(crate) fn render_construct_record(
     output.extend_from_slice(construct.implementations);
     wire_struct(model, &mut output, retained, empty);
     output.push(format!("impl {} {{", model.name));
-    constructor(model, &mut output, retained);
+    constructor(model, &mut output, retained, construct.subsets);
     validate(model, &mut output);
+    for check in construct.frames {
+        output.push(String::new());
+        structural::frame(model.fields, check, &mut output);
+    }
+    if !construct.methods.is_empty() {
+        output.push(String::new());
+        output.extend(construct.methods.iter().cloned());
+    }
+    lines(&mut output, &["}", ""]);
+    if structural::needs_decimal_helper(model.fields, construct.frames) {
+        structural::decimal_helper(&mut output);
+    }
     if construct.immutable && (!model.fields.is_empty() || retained) {
         let names = model
             .fields

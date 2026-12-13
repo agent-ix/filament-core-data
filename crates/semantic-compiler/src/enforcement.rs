@@ -1,0 +1,403 @@
+//! The structural checks a document's `subsets`, transitions and frames call
+//! for, decided once so every target generates the same ones.
+//!
+//! A subsets check runs at admission. A transition check and a frame check are
+//! callable: the target generates them and a consumer calls them. This module
+//! owns the effective views the checks read (fields, states, transitions) and
+//! the occurrence pointers the advisories of [`crate::json_schema`] consult.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::vocabulary::Shape;
+use ix_trace_rs::implements;
+
+use crate::rust_serde::model::Types;
+
+/// The code of a value that breaks a `subsets` declaration.
+pub(crate) const SUBSET_VIOLATION: &str = "agent-ix.instance.SUBSET_VIOLATION";
+/// The code of a transition no effective transition declares.
+pub(crate) const TRANSITION_NOT_DECLARED: &str = "agent-ix.instance.TRANSITION_NOT_DECLARED";
+/// The code of a receiver field an operation's frame does not grant.
+pub(crate) const FRAME_VIOLATION: &str = "agent-ix.instance.FRAME_VIOLATION";
+
+fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
+    static NULL: Json = Json::Null;
+    node.get(key).unwrap_or(&NULL)
+}
+
+fn list<'a>(node: &'a Json, key: &str) -> &'a [Json] {
+    get(node, key).as_array().unwrap_or_default()
+}
+
+fn text<'a>(node: &'a Json, key: &str) -> &'a str {
+    get(node, key).as_str().unwrap_or_default()
+}
+
+fn is_abstract(node: &Json) -> bool {
+    get(node, "abstract").as_bool() == Some(true)
+}
+
+/// The shape of a type that renders an instance with fields: a core `record`
+/// or a construct of shape `record` or `state_machine`.
+fn instance_shape<'a>(types: &Types<'a>, node: &'a Json) -> Option<Shape> {
+    match types.shape(node) {
+        Some(shape @ (Shape::Record | Shape::StateMachine)) => Some(shape),
+        Some(_) => None,
+        None => (types.kind(node) == "record").then_some(Shape::Record),
+    }
+}
+
+/// Every type a type specializes, directly or not, and the type itself,
+/// ordered by identity as UTF-8 bytes, each once.
+fn lineage_types<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a Json> {
+    let mut all: Vec<&Json> = types.ancestors(node);
+    all.push(node);
+    all.sort_by(|left, right| text(left, "identity").cmp(text(right, "identity")));
+    all.dedup_by(|left, right| text(left, "identity") == text(right, "identity"));
+    all
+}
+
+/// The identities a field answers to: its own and those it redefines,
+/// directly or transitively.
+fn field_names<'a>(declared: &[&'a Json], field: &'a Json) -> Vec<&'a str> {
+    let mut names = vec![text(field, "identity")];
+    let mut current = field;
+    while let Some(next) = get(current, "redefines").as_str() {
+        if names.contains(&next) {
+            break;
+        }
+        names.push(next);
+        let Some(found) = declared.iter().find(|one| text(one, "identity") == next) else {
+            break;
+        };
+        current = found;
+    }
+    names
+}
+
+/// Every field a type or its supertypes declare, redefined ones included.
+fn declared_fields<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a Json> {
+    types
+        .ancestors(node)
+        .into_iter()
+        .chain([node])
+        .flat_map(|one| list(one, "fields"))
+        .collect()
+}
+
+/// One subsets declaration a type's instances satisfy.
+pub(crate) struct Subset<'a> {
+    /// The effective field whose elements must appear in `subsetted`.
+    pub subsetting: &'a Json,
+    /// The effective field that holds them.
+    pub subsetted: &'a Json,
+    /// The identity of the field that declares the subsets entry.
+    pub declared_by: &'a str,
+    /// The identity the declaration names, before any redefinition.
+    pub declared_target: &'a str,
+}
+
+/// The subsets checks generated for the instances of a type.
+///
+/// A declaration maps to the instance's effective fields: the subsetting
+/// field is the one that is, or redefines, the declaring field, and the
+/// subsetted field is the one that is, or redefines, the named identity. A
+/// check exists only where both fields have the identical `typeRef` and the
+/// same element nullability; no other declaration has a comparison that holds
+/// in every target.
+#[implements("FR-156-AC-3", "FR-156-AC-4", "FR-156-AC-7")]
+pub(crate) fn subset_checks<'a>(types: &Types<'a>, node: &'a Json) -> Vec<Subset<'a>> {
+    if is_abstract(node) {
+        return Vec::new();
+    }
+    let declared = declared_fields(types, node);
+    let effective = types.fields(node);
+    let mut checks = Vec::new();
+    for subsetting in &effective {
+        let names = field_names(&declared, subsetting);
+        for field in declared
+            .iter()
+            .filter(|field| names.contains(&text(field, "identity")))
+        {
+            for target in list(field, "subsets").iter().filter_map(Json::as_str) {
+                let Some(subsetted) = effective
+                    .iter()
+                    .find(|one| field_names(&declared, one).contains(&target))
+                else {
+                    continue;
+                };
+                if std::ptr::eq(*subsetting, *subsetted)
+                    || text(subsetting, "typeRef") != text(subsetted, "typeRef")
+                    || get(subsetting, "nullable") != get(subsetted, "nullable")
+                {
+                    continue;
+                }
+                checks.push(Subset {
+                    subsetting,
+                    subsetted,
+                    declared_by: text(field, "identity"),
+                    declared_target: target,
+                });
+            }
+        }
+    }
+    checks
+}
+
+/// The pointers of the subsets declarations every instantiable type that
+/// carries them checks, so a target that generated the checks for `emitted`
+/// types withdraws the advisory there.
+pub(crate) fn subset_pointers(ir: &Json, emitted: &dyn Fn(&str) -> bool) -> BTreeSet<String> {
+    let types = Types::new(ir);
+    let nodes = list(ir, "types");
+    let mut admitted = BTreeSet::new();
+    for (type_index, owner) in nodes.iter().enumerate() {
+        for (field_index, field) in list(owner, "fields").iter().enumerate() {
+            let targets: Vec<&str> = list(field, "subsets")
+                .iter()
+                .filter_map(Json::as_str)
+                .collect();
+            if targets.is_empty() {
+                continue;
+            }
+            let carriers: Vec<&Json> = nodes
+                .iter()
+                .filter(|node| {
+                    !is_abstract(node)
+                        && emitted(text(node, "identity"))
+                        && (std::ptr::eq(*node, owner)
+                            || types
+                                .ancestors(node)
+                                .iter()
+                                .any(|one| std::ptr::eq(*one, owner)))
+                })
+                .collect();
+            let checked = |carrier: &&Json| {
+                let checks = subset_checks(&types, carrier);
+                targets.iter().all(|target| {
+                    checks.iter().any(|check| {
+                        check.declared_by == text(field, "identity")
+                            && check.declared_target == *target
+                    })
+                })
+            };
+            if !carriers.is_empty() && carriers.iter().all(checked) {
+                admitted.insert(format!(
+                    "/ir/types/{type_index}/fields/{field_index}/subsets"
+                ));
+            }
+        }
+    }
+    admitted
+}
+
+/// One declared transition over effective states and triggers.
+pub(crate) struct Move<'a> {
+    /// The state the transition leaves.
+    pub from: &'a Json,
+    /// The state it enters.
+    pub to: &'a Json,
+    /// The name of the operation that triggers it.
+    pub trigger: &'a str,
+    /// The index into [`Machine::guards`], when the transition is guarded.
+    pub guard: Option<usize>,
+}
+
+/// A guard key: the declaring type and the clause id.
+pub(crate) struct Guard<'a> {
+    /// The type that declares the transition the guard belongs to.
+    pub declaring: &'a Json,
+    /// The id of the guarding clause.
+    pub clause_id: &'a str,
+    /// Whether another guard of the machine uses the same clause id.
+    pub shared_clause_id: bool,
+}
+
+/// The effective states, triggers and transitions of a state machine.
+pub(crate) struct Machine<'a> {
+    /// The states of the type and its supertypes, each once.
+    pub states: Vec<&'a Json>,
+    /// The distinct trigger names, in the order the transitions use them.
+    pub triggers: Vec<&'a str>,
+    /// The effective transitions.
+    pub moves: Vec<Move<'a>>,
+    /// The distinct guard keys, in the order the transitions use them.
+    pub guards: Vec<Guard<'a>>,
+}
+
+/// The states of a type and its supertypes, each once, ordered by declaring
+/// type identity as bytes and then by position.
+#[implements("FR-156-AC-13", "FR-156-AC-15")]
+pub(crate) fn effective_states<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a Json> {
+    let mut seen = BTreeSet::new();
+    lineage_types(types, node)
+        .into_iter()
+        .flat_map(|one| list(one, "states"))
+        .filter(|state| seen.insert(text(state, "identity")))
+        .collect()
+}
+
+/// The machine of a type of shape `state_machine` with at least one
+/// transition; none for any other type.
+#[implements(
+    "FR-156-AC-8",
+    "FR-156-AC-13",
+    "FR-156-AC-14",
+    "FR-156-AC-15",
+    "FR-156-AC-16"
+)]
+pub(crate) fn machine<'a>(types: &Types<'a>, node: &'a Json) -> Option<Machine<'a>> {
+    if types.shape(node) != Some(Shape::StateMachine)
+        || get(node, "abstract").as_bool() == Some(true)
+    {
+        return None;
+    }
+    let lineage = lineage_types(types, node);
+    let states = effective_states(types, node);
+    let operations: BTreeMap<&str, &str> = lineage
+        .iter()
+        .flat_map(|one| list(one, "operations"))
+        .map(|operation| (text(operation, "identity"), text(operation, "name")))
+        .collect();
+    let mut triggers: Vec<&str> = Vec::new();
+    let mut guards: Vec<Guard<'a>> = Vec::new();
+    let mut moves = Vec::new();
+    for owner in &lineage {
+        for transition in list(owner, "transitions") {
+            let find = |key: &str| {
+                states
+                    .iter()
+                    .find(|state| text(state, "identity") == text(transition, key))
+                    .copied()
+            };
+            let (Some(from), Some(to), Some(trigger)) = (
+                find("from"),
+                find("to"),
+                operations.get(text(transition, "trigger")).copied(),
+            ) else {
+                continue;
+            };
+            if !triggers.contains(&trigger) {
+                triggers.push(trigger);
+            }
+            let guard = get(transition, "guard").as_str().map(|clause_id| {
+                let known = guards.iter().position(|guard| {
+                    std::ptr::eq(guard.declaring, *owner) && guard.clause_id == clause_id
+                });
+                known.unwrap_or_else(|| {
+                    guards.push(Guard {
+                        declaring: owner,
+                        clause_id,
+                        shared_clause_id: false,
+                    });
+                    guards.len() - 1
+                })
+            });
+            moves.push(Move {
+                from,
+                to,
+                trigger,
+                guard,
+            });
+        }
+    }
+    let ids: Vec<&str> = guards.iter().map(|guard| guard.clause_id).collect();
+    for guard in &mut guards {
+        guard.shared_clause_id = ids.iter().filter(|id| **id == guard.clause_id).count() > 1;
+    }
+    (!moves.is_empty()).then_some(Machine {
+        states,
+        triggers,
+        moves,
+        guards,
+    })
+}
+
+/// One operation frame a type's instances can be checked against.
+pub(crate) struct Frame<'a> {
+    /// The operation the frame belongs to.
+    pub operation: &'a Json,
+    /// The effective fields the frame does not grant, in effective order.
+    pub checked: Vec<&'a Json>,
+}
+
+/// The frame checks of a type: one per operation it declares with a frame,
+/// when the type renders an instance with fields.
+///
+/// A `modifies` entry is a class-wide grant, so a field of the instance
+/// granted by `modifies` or `modifies_receiver` is not compared. An entry
+/// grants the effective field that is, or redefines, the identity it names.
+#[implements("FR-156-AC-17", "FR-156-AC-18", "FR-156-AC-19")]
+pub(crate) fn frames<'a>(types: &Types<'a>, node: &'a Json) -> Vec<Frame<'a>> {
+    if is_abstract(node) || instance_shape(types, node).is_none() {
+        return Vec::new();
+    }
+    let declared = declared_fields(types, node);
+    let effective = types.fields(node);
+    list(node, "operations")
+        .iter()
+        .filter(|operation| get(operation, "frame").as_object().is_some())
+        .map(|operation| {
+            let frame = get(operation, "frame");
+            let granted: Vec<&str> = ["modifies", "modifies_receiver"]
+                .iter()
+                .flat_map(|key| list(frame, key))
+                .filter_map(Json::as_str)
+                .collect();
+            let checked = effective
+                .iter()
+                .filter(|field| {
+                    !field_names(&declared, field)
+                        .iter()
+                        .any(|name| granted.contains(name))
+                })
+                .copied()
+                .collect();
+            Frame { operation, checked }
+        })
+        .collect()
+}
+
+/// The generated callable checks of a document, by the occurrence pointer
+/// whose advisory they qualify. Each target adds the checks it generated.
+#[derive(Debug, Default)]
+pub(crate) struct Generated {
+    /// The occurrences refused at admission.
+    pub admitted: BTreeSet<String>,
+    /// The occurrences a callable check covers, with the check's name.
+    pub callable: BTreeMap<String, String>,
+}
+
+impl Generated {
+    /// Records the callable transition and guard checks of the state machine
+    /// declared by type `index`.
+    pub(crate) fn transitions(&mut self, ir: &Json, index: usize, check: &str) {
+        let node = &list(ir, "types")[index];
+        for (position, transition) in list(node, "transitions").iter().enumerate() {
+            let at = format!("/ir/types/{index}/transitions/{position}");
+            if get(transition, "guard").as_str().is_some() {
+                self.callable
+                    .insert(format!("{at}/guard"), check.to_owned());
+            }
+            self.callable.insert(at, check.to_owned());
+        }
+    }
+
+    /// Records the frame check of operation `position` of type `index`.
+    pub(crate) fn frame(&mut self, index: usize, position: usize, check: &str) {
+        self.callable.insert(
+            format!("/ir/types/{index}/operations/{position}/frame"),
+            check.to_owned(),
+        );
+    }
+}
+
+/// The position of each type's identity in the document, for pointers.
+pub(crate) fn type_index(ir: &Json) -> BTreeMap<&str, usize> {
+    list(ir, "types")
+        .iter()
+        .enumerate()
+        .map(|(index, node)| (text(node, "identity"), index))
+        .collect()
+}

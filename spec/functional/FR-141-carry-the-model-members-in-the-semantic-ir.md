@@ -48,11 +48,10 @@ relationship or type the document declares — FSpec FR-340 admits any
 declared field or relationship node in the package as a `modifies` target,
 and FR-013 has no reachability limit, so resolution is never narrowed to
 the operation's own type or its supertypes. The frame's body encoding and
-its grant-range semantics (what a `modifies` entry ranges over, what
-`creates`/`deletes` differ over, and relationship-end scope) are open in
-agent-ix/filament-specification#101 (Q3 still open with Peter) and
-agent-ix/filament-specification#106; this requirement carries no shape for
-either question until FSpec decides it.
+its grant-range semantics are those of the IR members `modifies`,
+`modifies_receiver`, `creates`, `deletes`, `deletes_receiver` and
+`deletes_parameters`; a plain `modifies` entry names a field of any type, so
+generated code reads it as a grant to the receiver's field of that identity too.
 
 ## Inputs
 

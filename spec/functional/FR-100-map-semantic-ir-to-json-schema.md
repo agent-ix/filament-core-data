@@ -106,7 +106,7 @@ frontend, a generated programming-language package, or an ambient registry.
   meaning no schema keyword states; the annotations carry them. For clauses
   [#159](https://github.com/agent-ix/filament-core-data/issues/159), guards [#160](https://github.com/agent-ix/filament-core-data/issues/160), transitions [#161](https://github.com/agent-ix/filament-core-data/issues/161), subsets [#162](https://github.com/agent-ix/filament-core-data/issues/162), frames
   [#163](https://github.com/agent-ix/filament-core-data/issues/163) and populations [#164](https://github.com/agent-ix/filament-core-data/issues/164) the backend SHALL emit one non-blocking
-  `CONSTRUCT_MEMBER_UNENFORCED` per member kind the document declares. If two
+  `CONSTRUCT_MEMBER_UNENFORCED` per member kind the document declares. JSON Schema enforces none of the six, by design, so it reports all of them, one advisory per member kind at the first occurrence ([FR-142](./FR-142-declare-one-construct-per-object-type.md)). If two
   effective fields of a subtype carry one name, then the backend SHALL return a
   blocking diagnostic at the type's `fields` and emit no file.
 - An `enum` definition SHALL render an `enum` array of its variant wire names.

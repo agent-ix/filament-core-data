@@ -126,7 +126,7 @@ construct shaped `interface` or `namespace`, which has no class, its `displayNam
 | `abstract` | an `abc.ABC` with one abstract property per field, which does not construct; `ABSTRACT` marks the type |
 | `subsets`, `redefines` | `FIELD_SUBSETS` and `FIELD_REDEFINES`, by class and field name |
 | operation `frame` and inline `pre` and `post` clauses | `OPERATION_FRAMES` and `OPERATION_CLAUSES`, keyed `<Class>.<operation>` |
-| document `populations` | `POPULATIONS`, each member as (class, lower, upper extent), read from `index.json` |
+| document `populations` | `POPULATIONS`, keyed by display name: (extent, member classes), read from `index.json` |
 | `TYPE_KIND` | the construct kind of each type |
 
 Carried, not enforced: clauses
@@ -136,8 +136,8 @@ Carried, not enforced: clauses
 [#162](https://github.com/agent-ix/filament-core-data/issues/162), frames
 [#163](https://github.com/agent-ix/filament-core-data/issues/163) and populations
 [#164](https://github.com/agent-ix/filament-core-data/issues/164) are carried in
-`constructs.py` as data and checked by no generated code; the backend emits one
-non-blocking `CONSTRUCT_MEMBER_UNENFORCED` per member kind the document declares.
+`constructs.py` as data. A `model_validator` of the model class enforces `subsets` where the two fields have one element type ([FR-156](./FR-156-enforce-structural-construct-members-in-generated-code.md)), and `constructs.py` carries the callable `check_<name>_transition`, `<name>_transitions_from` and `check_<name>_<operation>_frame` (the snake-case spelling of the display name and operation name) of a state machine or record; a transition, a guard and a frame are checked only when a consumer calls them. The backend emits one
+non-blocking `CONSTRUCT_MEMBER_UNENFORCED` per member kind the document declares and admission does not enforce.
 
 The runner refuses, and the producer exits non-zero, when a generated module is
 named `constructs.py` in any letter case, a type's field holds a value of an abstract type (a `reference` to one holds its identity and is allowed), a type's name

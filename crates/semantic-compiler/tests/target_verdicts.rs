@@ -17,7 +17,16 @@ use std::{
 };
 
 const FIXTURE: &str = include_str!("../../../fixtures/semantic/v1/target-verdicts.json");
-const REGISTRY: &str = include_str!("../../../conformance/diagnostic-codes.json");
+const REGISTRIES: [(&str, &str); 2] = [
+    (
+        "conformance/diagnostic-codes.json",
+        include_str!("../../../conformance/diagnostic-codes.json"),
+    ),
+    (
+        "conformance/instance-codes.json",
+        include_str!("../../../conformance/instance-codes.json"),
+    ),
+];
 const NOT_DECIDED: &str = "not-decided";
 const DRIVEN_TARGETS: [&str; 5] = [
     "json-schema",
@@ -46,6 +55,7 @@ fn main() {
         rows.iter()
             .map(|row| {
                 let name = row["type"].as_str().expect("row type");
+                let mut code = Value::Null;
                 let verdict = match py.import(format!("{package}.{name}")) {
                     Err(error)
                         if error.is_instance_of::<PyModuleNotFoundError>(py)
@@ -66,12 +76,21 @@ fn main() {
                             .unwrap();
                         match model.call_method1("validate_json", (row["value"].to_string(),)) {
                             Ok(_) => "accept",
-                            Err(error) if error.get_type(py).name().unwrap() == "ValidationError" => "reject",
+                            Err(error) if error.get_type(py).name().unwrap() == "ValidationError" => {
+                                let first = error
+                                    .value(py)
+                                    .call_method0("errors")
+                                    .unwrap()
+                                    .get_item(0)
+                                    .unwrap();
+                                code = json!(first.get_item("type").unwrap().extract::<String>().unwrap());
+                                "reject"
+                            }
                             Err(error) => panic!("{name}: {error}"),
                         }
                     }
                 };
-                json!({ "id": row["id"], "verdict": verdict })
+                json!({ "id": row["id"], "verdict": verdict, "code": code })
             })
             .collect()
     });
@@ -89,7 +108,10 @@ const rows = JSON.parse(readFileSync(rowsPath, "utf8"));
 const decide = ({ id, type, value }) => {
 	const validate = validators[`validate${type}`];
 	if (typeof validate !== "function") return { id, verdict: "not-decided" };
-	return { id, verdict: validate(value).ok ? "accept" : "reject" };
+	const result = validate(value);
+	return result.ok
+		? { id, verdict: "accept" }
+		: { id, verdict: "reject", code: result.errors[0].code };
 };
 process.stdout.write(JSON.stringify(rows.map(decide)));
 "#;
@@ -105,8 +127,22 @@ fn typed<T: serde::de::DeserializeOwned + serde::Serialize>(value: &Value) -> Va
             "verdict": "accept",
             "roundTrip": serde_json::to_value(&decoded).expect("a decoded value encodes"),
         }),
-        Err(_) => json!({ "verdict": "reject" }),
+        Err(error) => json!({ "verdict": "reject", "code": registered(&error.to_string()) }),
     }
+}
+
+/// The `agent-ix.instance.` code a refusal message carries.
+fn registered(message: &str) -> Value {
+    message
+        .find("agent-ix.instance.")
+        .map(|start| {
+            let rest = &message[start..];
+            let end = rest
+                .find(|character: char| !(character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')))
+                .unwrap_or(rest.len());
+            json!(&rest[..end])
+        })
+        .unwrap_or(Value::Null)
 }
 
 fn extension(value: &Value) -> Value {
@@ -166,6 +202,12 @@ fn rows(fixture: &Value) -> Value {
 }
 
 fn generate(fixture: &Value, target: &str, scratch: &Path) -> PathBuf {
+    generate_with_manifest(fixture, target, scratch).0
+}
+
+/// Generates the fixture's document and returns the output directory and the
+/// manifest the compiler printed.
+fn generate_with_manifest(fixture: &Value, target: &str, scratch: &Path) -> (PathBuf, Value) {
     let ir = scratch.join("ir.json");
     fs::write(&ir, serde_json::to_vec(&fixture["ir"]).unwrap()).unwrap();
     let out = scratch.join(target);
@@ -181,7 +223,8 @@ fn generate(fixture: &Value, target: &str, scratch: &Path) -> PathBuf {
         "{target}: {}",
         String::from_utf8_lossy(&result.stderr)
     );
-    out
+    let manifest = serde_json::from_slice(&result.stdout).expect("generation manifest");
+    (out, manifest)
 }
 
 fn verdicts(answers: &Value) -> BTreeMap<String, String> {
@@ -196,6 +239,25 @@ fn verdicts(answers: &Value) -> BTreeMap<String, String> {
             )
         })
         .collect()
+}
+
+/// Checks that every target whose contract verdict for a row is reject returns
+/// the code the row names.
+fn assert_codes(fixture: &Value, target: &str, answers: &Value) {
+    let answers = answers.as_array().expect("one answer list");
+    for case in cases(fixture) {
+        let Some(code) = case.get("diagnosticCode") else {
+            continue;
+        };
+        if case["verdicts"][target] != "reject" {
+            continue;
+        }
+        let answer = answers
+            .iter()
+            .find(|answer| answer["id"] == case["id"])
+            .expect("an answer for the row");
+        assert_eq!(&answer["code"], code, "{target}: {}", case["id"]);
+    }
 }
 
 /// Compares what a target returned with the fixture's contract verdicts and
@@ -257,14 +319,17 @@ fn assert_target(fixture: &Value, target: &str, actual: &BTreeMap<String, String
 }
 
 #[trace("TC-707", "FR-059-AC-10")]
+#[trace("TC-2005", "FR-156-AC-20")]
 #[test]
 fn every_diagnostic_code_the_fixture_names_is_registered() {
     let fixture = fixture();
-    let registry: Value = serde_json::from_str(REGISTRY).expect("the diagnostic registry");
-    let registered: BTreeSet<_> = registry["codes"]
-        .as_array()
-        .expect("registry codes")
+    let registries: Vec<Value> = REGISTRIES
         .iter()
+        .map(|(_, text)| serde_json::from_str(text).expect("a diagnostic registry"))
+        .collect();
+    let registered: BTreeSet<_> = registries
+        .iter()
+        .flat_map(|registry| registry["codes"].as_array().expect("registry codes"))
         .filter_map(|entry| entry["code"].as_str())
         .collect();
     let mut named = 0;
@@ -275,13 +340,22 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
         }
     }
     assert!(named > 0, "the fixture names no registry code");
-    assert_eq!(
-        fixture["diagnosticRegistry"],
-        "conformance/diagnostic-codes.json"
-    );
+    let named: Vec<_> = REGISTRIES.iter().map(|(path, _)| json!(path)).collect();
+    assert_eq!(fixture["diagnosticRegistries"], Value::Array(named));
+    assert!(fixture.get("diagnosticRegistry").is_none());
 }
 
 #[trace("TC-707", "TC-1972", "FR-059-AC-10", "FR-090-AC-23")]
+#[trace(
+    "TC-2000",
+    "FR-156-AC-1",
+    "FR-156-AC-2",
+    "FR-156-AC-3",
+    "FR-156-AC-4",
+    "FR-156-AC-5",
+    "FR-156-AC-6",
+    "FR-156-AC-23"
+)]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     let fixture = fixture();
@@ -359,13 +433,12 @@ fn the_generated_rust_crate_decides_every_row() {
                 case["id"]
             );
         }
-        if let Some(code) = case.get("diagnosticCode") {
-            assert_eq!(&answer["code"], code, "{}", case["id"]);
-        }
     }
+    assert_codes(&fixture, "rust", &answers);
 }
 
 #[trace("TC-1972", "FR-090-AC-23", "FR-066-AC-20")]
+#[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     let fixture = fixture();
@@ -411,6 +484,7 @@ fn the_generated_typescript_validators_decide_every_row() {
     );
     let answers: Value = serde_json::from_slice(&run.stdout).expect("driver answers");
     assert_target(&fixture, "typescript", &verdicts(&answers));
+    assert_codes(&fixture, "typescript", &answers);
 }
 
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
@@ -418,7 +492,14 @@ fn the_generated_typescript_validators_decide_every_row() {
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
     let scratch = tempfile::tempdir().unwrap();
-    let out = generate(&fixture, "json-schema", scratch.path());
+    let (out, manifest) = generate_with_manifest(&fixture, "json-schema", scratch.path());
+    let advisories: Vec<&str> = manifest["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["code"] == "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED")
+        .filter_map(|entry| entry["message"].as_str())
+        .collect();
     let mut documents = BTreeMap::new();
     let mut registry = Registry::new();
     for entry in fs::read_dir(&out).unwrap() {
@@ -444,10 +525,16 @@ fn the_generated_json_schema_decides_every_row() {
                         .with_registry(&registry)
                         .build(schema)
                         .expect("a generated schema compiles");
-                    if validator.is_valid(&case["value"]) {
-                        "accept"
-                    } else {
+                    let declared = case["exercises"].as_str().is_some_and(|member| {
+                        let carried = format!("carries {member} as data and enforces none");
+                        advisories.iter().any(|message| message.contains(&carried))
+                    });
+                    if !validator.is_valid(&case["value"]) {
                         "reject"
+                    } else if declared {
+                        NOT_DECIDED
+                    } else {
+                        "accept"
                     }
                 }
             };
@@ -516,15 +603,18 @@ fn decide_with_python(target: &str) {
     );
     let answers: Value = serde_json::from_slice(&run.stdout).expect("driver answers");
     assert_target(&fixture, target, &verdicts(&answers));
+    assert_codes(&fixture, target, &answers);
 }
 
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
+#[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
     decide_with_python("python-pydantic-v2");
 }
 
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
+#[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");

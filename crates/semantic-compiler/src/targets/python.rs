@@ -8,6 +8,7 @@ use agent_ix_semantic_ir::{
     json::{parse, Json},
 };
 
+mod enforce;
 mod failures;
 mod naming;
 mod structure;
@@ -75,6 +76,15 @@ pub(super) fn render(
         )));
         return Ok(result(target, State::Invalid, Vec::new(), findings));
     }
+    let generated = match enforce::apply(ir, &input, &mut files) {
+        Ok(generated) => generated,
+        Err(message) => {
+            findings.push(failure(format!(
+                "the Python structural checks cannot be generated: {message}"
+            )));
+            return Ok(result(target, State::Invalid, Vec::new(), findings));
+        }
+    };
     let package_identity = ir
         .get("package")
         .and_then(|package| package.get("identity"))
@@ -100,7 +110,11 @@ pub(super) fn render(
             }
         })
         .collect();
-    findings.extend(json_schema::advisories(ir, target.registration().0));
+    findings.extend(json_schema::advisories(
+        ir,
+        target.registration().0,
+        &generated,
+    ));
     Ok(result(target, State::Success, files, findings))
 }
 

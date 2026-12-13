@@ -1099,7 +1099,7 @@ describe("semantic package contract v1", () => {
 		}
 	});
 
-	/** Traces: TC-181, TC-182, TC-183, TC-184. */
+	/** Traces: TC-181, TC-182, TC-183, TC-184, TC-2000. */
 	it("publishes one cross-target verdict and canonical-value contract", () => {
 		const matrix = object(
 			readJson("target-verdicts.json"),
@@ -1115,13 +1115,14 @@ describe("semantic package contract v1", () => {
 		]);
 		expect(matrix.contractVersion).toBe("2.0.0");
 		const registered = new Set(
-			array(
-				object(
-					readJson(resolve(root, String(matrix.diagnosticRegistry))),
-					"diagnostic registry",
-				).codes,
-				"registry codes",
-			).map((entry) => String(object(entry, "registry entry").code)),
+			array(matrix.diagnosticRegistries, "diagnostic registries").flatMap(
+				(path) =>
+					array(
+						object(readJson(resolve(root, String(path))), "diagnostic registry")
+							.codes,
+						"registry codes",
+					).map((entry) => String(object(entry, "registry entry").code)),
+			),
 		);
 		for (const rawCase of array(matrix.cases, "cases")) {
 			const fixture = object(rawCase, "target fixture");

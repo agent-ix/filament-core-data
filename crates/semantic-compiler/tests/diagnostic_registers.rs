@@ -363,3 +363,136 @@ fn shared_diagnostics_reconcile_from_the_combined_registry() {
     assert_eq!(render(&[a, b]), regenerated);
     check(true);
 }
+
+const INSTANCE_NAMESPACE: &str = "agent-ix.instance.";
+
+fn generated_text(directory: &Path) -> String {
+    let mut text = String::new();
+    for entry in fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            text.push_str(&generated_text(&path));
+        } else if let Ok(source) = fs::read_to_string(&path) {
+            text.push_str(&source);
+        }
+    }
+    text
+}
+
+/// What `target` generates for the document at `ir`.
+fn generate(ir: &Value, target: &str, scratch: &Path) -> String {
+    fs::create_dir_all(scratch).unwrap();
+    let input = scratch.join(format!("{target}.ir.json"));
+    fs::write(&input, serde_json::to_vec(ir).unwrap()).unwrap();
+    let out = scratch.join(target);
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["generate", "--target", target, "--ir"])
+        .arg(&input)
+        .arg("--out-root")
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{target}: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    generated_text(&out)
+}
+
+/// The constructs fixture with a field the operation frame of the state
+/// machine does not grant, so the frame check has something to compare.
+fn constructs_with_ungranted_field() -> Value {
+    let mut ir: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json"
+    ))
+    .unwrap();
+    let machine = ir["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|node| node["identity"] == "ix://agent-ix/orders/SM-001")
+        .unwrap();
+    let origin = machine["fields"][0]["origin"].clone();
+    machine["fields"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "identity": "ix://agent-ix/orders/SM-001/note",
+            "name": "note",
+            "typeRef": "ix://agent-ix/orders/String",
+            "presence": "optional",
+            "nullable": false,
+            "defaultKind": "none",
+            "extensions": [],
+            "origin": origin,
+            "multiplicity": {"lower": 0, "upper": 1, "ordered": false, "unique": false}
+        }));
+    ir
+}
+
+#[trace("TC-2005", "FR-156-AC-20", "FR-156-AC-21", "FR-156-AC-22")]
+#[test]
+fn instance_codes_form_a_closed_register_generated_code_carries() {
+    let registry: Value =
+        serde_json::from_str(include_str!("../../../conformance/instance-codes.json")).unwrap();
+    let rows = registry["codes"].as_array().unwrap();
+    let declared: BTreeSet<String> = rows
+        .iter()
+        .map(|row| row["code"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(declared.len(), rows.len(), "duplicate instance codes");
+    for row in rows {
+        assert_eq!(row["decidedBy"], "instance");
+        assert!(declared
+            .iter()
+            .all(|code| code.starts_with(INSTANCE_NAMESPACE)));
+    }
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let live = rust_codes(&root, INSTANCE_NAMESPACE);
+    assert_eq!(
+        live, declared,
+        "the instance codes in source and in the register"
+    );
+
+    let others = [
+        include_str!("../../../conformance/diagnostic-codes.json"),
+        include_str!("../data/diagnostics.json"),
+        include_str!("../data/rust-serde/diagnostics.json"),
+    ];
+    for other in others {
+        assert!(
+            codes(other, INSTANCE_NAMESPACE).is_empty(),
+            "another register claims the instance namespace"
+        );
+    }
+
+    let scratch = tempfile::tempdir().unwrap();
+    let verdicts: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/semantic/v1/target-verdicts.json"
+    ))
+    .unwrap();
+    let documents = [verdicts["ir"].clone(), constructs_with_ungranted_field()];
+    for target in [
+        "rust",
+        "typescript",
+        "python-pydantic-v2",
+        "python-dataclass",
+    ] {
+        let emitted: String = documents
+            .iter()
+            .enumerate()
+            .map(|(at, ir)| generate(ir, target, &scratch.path().join(at.to_string())))
+            .collect();
+        for row in rows {
+            let listed = row["targets"].as_array().unwrap();
+            let code = row["code"].as_str().unwrap();
+            assert_eq!(
+                listed.iter().any(|name| name == target),
+                emitted.contains(code),
+                "{code} for {target}"
+            );
+        }
+    }
+}

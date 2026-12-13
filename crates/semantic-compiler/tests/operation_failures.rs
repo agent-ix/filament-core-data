@@ -258,9 +258,26 @@ fn runner_files(input: &Json) -> BTreeMap<String, String> {
         let title = document.get("title").and_then(Json::as_str).unwrap();
         if document.get("not").is_none() {
             let class = title.replace([' ', '-'], "");
+            let members: String = document
+                .get("properties")
+                .and_then(Json::as_object)
+                .unwrap_or_default()
+                .iter()
+                .map(|(name, _)| format!("    {name}: object\n"))
+                .collect();
+            let states = if class == "OrderLifecycle" {
+                "from enum import StrEnum\n\nclass OrderLifecycleState(StrEnum):\n    placed = 'placed'\n    shipped = 'shipped'\n\n"
+            } else {
+                ""
+            };
+            let body = if members.is_empty() {
+                "    pass\n"
+            } else {
+                &members
+            };
             files.insert(
                 format!("{}.py", path.trim_end_matches(".json")),
-                format!("from __future__ import annotations\n\nclass {class}:\n    pass\n"),
+                format!("from __future__ import annotations\n\n{states}class {class}:\n{body}"),
             );
         }
     }
@@ -306,13 +323,16 @@ fn runner_files(input: &Json) -> BTreeMap<String, String> {
     files
 }
 
-fn python_with(
-    ir: &Value,
-    tweak: impl Fn(&mut BTreeMap<String, String>),
-) -> (
+/// A change a test makes to the files the stub producer returned.
+type Tweak = fn(&mut BTreeMap<String, String>);
+
+/// The files the stub producer returned and the generation built from them.
+type PythonRun = (
     BTreeMap<String, String>,
     agent_ix_semantic_compiler::targets::Generation,
-) {
+);
+
+fn python_with(ir: &Value, tweak: impl Fn(&mut BTreeMap<String, String>)) -> PythonRun {
     let request = parse(
         &json!({
             "contractVersion": "1.0.0",
@@ -419,10 +439,38 @@ fn python_leaves_the_protocol_signature_unchanged() {
     assert!(constructs.contains("    def find_by_id(self, id: UUIDModel) -> Order | None: ...\n"));
 }
 
+/// The document without transitions, frames and subsets, so that the
+/// structural pass has nothing to add and every file can be compared.
+fn without_structure(mut ir: Value) -> Value {
+    for node in ir["types"].as_array_mut().unwrap() {
+        let node = node.as_object_mut().unwrap();
+        if node.contains_key("transitions") {
+            node.insert("transitions".into(), json!([]));
+        }
+        for operation in node
+            .get_mut("operations")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            operation.as_object_mut().unwrap().remove("frame");
+        }
+        for field in node
+            .get_mut("fields")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            field.as_object_mut().unwrap().remove("subsets");
+        }
+    }
+    ir
+}
+
 #[trace("TC-1979", "FR-157-AC-15")]
 #[test]
 fn python_output_is_unchanged_when_no_operation_declares_a_failure() {
-    let (produced, files) = python(&plain());
+    let (produced, files) = python(&without_structure(plain()));
     assert_eq!(produced, files);
 }
 
@@ -520,7 +568,7 @@ fn typescript_refuses_a_type_named_like_the_emitted_operation_result() {
 #[trace("TC-1986", "FR-157-AC-24")]
 #[test]
 fn python_refuses_a_generated_name_the_package_already_binds() {
-    let clashes: [(&str, fn(&mut BTreeMap<String, String>)); 3] = [
+    let clashes: [(&str, Tweak); 3] = [
         ("an imported model", |files| {
             let constructs = files.get_mut("constructs.py").unwrap();
             *constructs = constructs.replace(
@@ -561,16 +609,24 @@ fn python_refuses_a_generated_name_the_package_already_binds() {
 fn python_exports_the_generated_names_from_the_package_root() {
     let (_, files) = python(&failing(true));
     assert!(files["__init__.py"].contains(concat!(
-        "from .constructs import ABSTRACT, OPERATION_FAILURES, OrderPlacedFailure, ",
-        "OrderRepository, StringFailure\n"
+        "from .constructs import ABSTRACT, InstanceRefusal, OPERATION_FAILURES, OrderLifecycleGuard, ",
+        "OrderLifecycleTrigger, OrderPlacedFailure, OrderRepository, StringFailure, ",
+        "check_order_lifecycle_advance_frame, check_order_lifecycle_transition, ",
+        "order_lifecycle_transitions_from\n"
     )));
     assert!(files["__init__.py"].contains(concat!(
         "__all__ = [\n",
         "    \"ABSTRACT\",\n",
+        "    \"InstanceRefusal\",\n",
         "    \"OPERATION_FAILURES\",\n",
+        "    \"OrderLifecycleGuard\",\n",
+        "    \"OrderLifecycleTrigger\",\n",
         "    \"OrderPlacedFailure\",\n",
         "    \"OrderRepository\",\n",
         "    \"StringFailure\",\n",
+        "    \"check_order_lifecycle_advance_frame\",\n",
+        "    \"check_order_lifecycle_transition\",\n",
+        "    \"order_lifecycle_transitions_from\",\n",
         "]\n"
     )));
 }

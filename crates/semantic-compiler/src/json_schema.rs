@@ -8,6 +8,7 @@ mod view;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
+use crate::enforcement::Generated;
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::{write_string, Json};
 use agent_ix_semantic_ir::number::ecma_number_to_string;
@@ -141,7 +142,7 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
         semantic_identities: vec![format!("ix://{package}")],
         text: pretty(&manifest.into_json()),
     });
-    diagnostics = advisories(ir, "JSON Schema");
+    diagnostics = advisories(ir, "JSON Schema", &Generated::default());
     JsonSchemaProjection { files, diagnostics }
 }
 

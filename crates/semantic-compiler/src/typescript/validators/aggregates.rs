@@ -254,7 +254,9 @@ pub(super) fn record<'a>(
             "\t\t}\n\t}\n",
         ));
     }
-    constraints(check, entry)
+    constraints(check, entry)?;
+    super::super::structural::subsets(check, targets.model, entry, fields);
+    Ok(())
 }
 
 fn prepare_field(output: &mut String, field: &Member<'_>, subject: &Subject<'_, '_>) {

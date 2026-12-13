@@ -3,10 +3,11 @@
 use super::{
     defaults, docs, get, list, name_error, native_scalar, text, Context, Entry, ProjectionResult,
 };
+use crate::enforcement::Generated;
 use crate::rust_serde::names::{self, NameCase};
 use crate::rust_serde::rows::{self, FieldMapping, FieldRefusal};
 use crate::rust_serde::source::{
-    render_construct_record, Constraint, ConstructRecord, Record, RecordField,
+    render_construct_record, Constraint, ConstructRecord, FrameCheck, Record, RecordField,
 };
 use agent_ix_semantic_ir::json::Json;
 use ix_trace_rs::implements;
@@ -176,6 +177,8 @@ pub(super) fn render(
     context: &Context<'_>,
     entry: &Entry<'_>,
     items: &[String],
+    machine: &[String],
+    generated: &mut Generated,
 ) -> ProjectionResult<String> {
     let fields: Vec<_> = context
         .types
@@ -261,6 +264,20 @@ pub(super) fn render(
     } else {
         abstract_traits(context, entry, &fields)?
     };
+    let subsets: Vec<(String, String)> = if abstract_record {
+        Vec::new()
+    } else {
+        crate::enforcement::subset_checks(&context.types, entry.node)
+            .iter()
+            .map(|check| {
+                (
+                    text(check.subsetting, "identity").to_owned(),
+                    text(check.subsetted, "identity").to_owned(),
+                )
+            })
+            .collect()
+    };
+    let frames = frame_checks(context, entry, generated)?;
     let fields = fields.iter().map(Mapped::declaration).collect::<Vec<_>>();
 
     Ok(render_construct_record(
@@ -281,6 +298,9 @@ pub(super) fn render(
             immutable,
             abstract_record,
             implementations: &implementations,
+            subsets: &subsets,
+            frames: &frames,
+            methods: machine,
         },
     ))
 }
@@ -396,4 +416,58 @@ fn abstract_traits(
         output.push(String::new());
     }
     Ok(output)
+}
+
+/// The receiver frame checks of a record, one per operation that declares a
+/// frame, named for the operation.
+#[implements("FR-156-AC-17", "FR-156-AC-19")]
+fn frame_checks(
+    context: &Context<'_>,
+    entry: &Entry<'_>,
+    generated: &mut Generated,
+) -> ProjectionResult<Vec<FrameCheck>> {
+    let operations = list(entry.node, "operations");
+    let mut checks = Vec::new();
+    for frame in crate::enforcement::frames(&context.types, entry.node) {
+        let operation = text(frame.operation, "name");
+        let identity = text(frame.operation, "identity");
+        let snake = names::derive(operation, identity, NameCase::Snake)
+            .map_err(|error| name_error(frame.operation, entry.pointer(), error))?;
+        let function = format!("check_{snake}_frame");
+        if let Some(position) = operations
+            .iter()
+            .position(|candidate| std::ptr::eq(candidate, frame.operation))
+        {
+            generated.frame(
+                entry.index,
+                position,
+                &format!("{}::{function}", entry.name),
+            );
+        }
+        checks.push(FrameCheck {
+            function,
+            identity: identity.to_owned(),
+            operation: operation.to_owned(),
+            fields: frame
+                .checked
+                .iter()
+                .map(|field| text(field, "identity").to_owned())
+                .collect(),
+        });
+    }
+    let claims = checks
+        .iter()
+        .map(|check| (check.function.as_str(), check.identity.as_str()));
+    if let Some(collision) = names::collisions(claims).first() {
+        return Err(rust_error!(
+            "NAME_COLLISION",
+            entry.node,
+            entry.pointer(),
+            format!(
+                "the frame check name {} is claimed by {} and {}",
+                collision.identifier, collision.first, collision.second
+            )
+        ));
+    }
+    Ok(checks)
 }
