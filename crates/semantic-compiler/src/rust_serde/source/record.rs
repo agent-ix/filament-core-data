@@ -781,7 +781,7 @@ mod tests {
                         let default = (text(node, "defaultKind") == "semantic").then(|| {
                             let name = text(node, "defaultValue");
                             format!(
-                                "{element}::{}",
+                                "    {element}::{}",
                                 derive(name, type_ref, NameCase::Pascal).unwrap()
                             )
                         });
