@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.1.0",
+	"corpusVersion": "4.2.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -890,6 +890,12 @@
 			"path": "conformance/cases/provenance/PROV-013.json",
 			"family": "provenance",
 			"class": "negative"
+		},
+		{
+			"id": "PROV-014",
+			"path": "conformance/cases/provenance/PROV-014.json",
+			"family": "provenance",
+			"class": "boundary"
 		},
 		{
 			"id": "REC-001",
