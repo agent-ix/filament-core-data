@@ -100,8 +100,11 @@ for (const [path, content] of Object.entries(outputs)) {
 		} catch {
 			current = "";
 		}
+		// @implements NFR-041-AC-3
 		if (current !== content) {
-			process.stderr.write(`stale: ${path}\n`);
+			process.stderr.write(
+				`stale: ${path}\nRun node scripts/build-compiler-docs.mjs to regenerate it.\n`,
+			);
 			stale += 1;
 		}
 		continue;
