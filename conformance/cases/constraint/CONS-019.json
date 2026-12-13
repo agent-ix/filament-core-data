@@ -9,8 +9,8 @@
 	"ops": [
 		{
 			"op": "test",
-			"path": "/ir/types/0/constraints/0/identity",
-			"value": "ix://agent-ix/conformance/constraint/text-min-length"
+			"path": "/ir/types/0/constraints/0/operands/value",
+			"value": 1
 		},
 		{
 			"op": "replace",

@@ -19,8 +19,8 @@
 		},
 		{
 			"op": "test",
-			"path": "/ir/types/9/fields/0/identity",
-			"value": "ix://agent-ix/conformance/Root/name"
+			"path": "/ir/types/9/fields/0/origin/source/startLine",
+			"value": 2
 		},
 		{
 			"op": "replace",
@@ -29,8 +29,8 @@
 		},
 		{
 			"op": "test",
-			"path": "/ir/types/9/fields/1/identity",
-			"value": "ix://agent-ix/conformance/Root/node"
+			"path": "/ir/types/9/fields/1/origin/source/startColumn",
+			"value": 1
 		},
 		{
 			"op": "replace",

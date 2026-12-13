@@ -9,8 +9,8 @@
 	"ops": [
 		{
 			"op": "test",
-			"path": "/ir/types/9/identity",
-			"value": "ix://agent-ix/conformance/Root"
+			"path": "/ir/types/9/origin/source/startLine",
+			"value": 1
 		},
 		{
 			"op": "replace",
@@ -19,8 +19,8 @@
 		},
 		{
 			"op": "test",
-			"path": "/ir/types/9/identity",
-			"value": "ix://agent-ix/conformance/Root"
+			"path": "/ir/types/9/origin/source/startColumn",
+			"value": 1
 		},
 		{
 			"op": "replace",

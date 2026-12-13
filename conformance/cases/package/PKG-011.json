@@ -9,8 +9,8 @@
 	"ops": [
 		{
 			"op": "test",
-			"path": "/mappings/0/identity",
-			"value": "ix://agent-ix/conformance/mapping/root-json"
+			"path": "/mappings/0/transformation/purity",
+			"value": "pure"
 		},
 		{
 			"op": "replace",
