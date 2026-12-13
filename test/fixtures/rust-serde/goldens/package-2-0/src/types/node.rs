@@ -348,17 +348,15 @@ impl Node {
                 (id).get().as_str(),
             ));
         }
-        if let Some(value) = &label {
-            if let crate::support::Nullable::Value(value) = value {
-                if (*value).get().chars().count() < 1usize {
-                    return Err(crate::support::ValidationError::with_input(
-                        "ix://agent-ix/conformance/constraint/text-min-length",
-                        "minLength",
-                        "",
-                        "1",
-                        (*value).get().as_str(),
-                    ));
-                }
+        if let Some(crate::support::Nullable::Value(value)) = &label {
+            if (*value).get().chars().count() < 1usize {
+                return Err(crate::support::ValidationError::with_input(
+                    "ix://agent-ix/conformance/constraint/text-min-length",
+                    "minLength",
+                    "",
+                    "1",
+                    (*value).get().as_str(),
+                ));
             }
         }
         if *(elapsed).get() < 0i64 {

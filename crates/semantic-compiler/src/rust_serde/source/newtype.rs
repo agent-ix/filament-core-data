@@ -159,6 +159,7 @@ pub(super) fn impossible<'a, 'b>(
     }
 }
 
+#[implements("FR-057-AC-1", "FR-060-AC-16")]
 fn constructor<'a>(
     lines: &mut Vec<String>,
     model: &Newtype<'a>,
@@ -211,11 +212,14 @@ fn constructor<'a>(
         return;
     }
     implicit_checks(lines, model, constraints);
-    if !constraints.is_empty() {
+    let rendered: Vec<_> = constraints
+        .iter()
+        .enumerate()
+        .flat_map(|(index, constraint)| checks::render(subject, constraint, index, 12))
+        .collect();
+    if !rendered.is_empty() {
         lines.push("        {".to_owned());
-        for (index, constraint) in constraints.iter().enumerate() {
-            lines.extend(checks::render(subject, constraint, index, 12));
-        }
+        lines.extend(rendered);
         lines.push("        }".to_owned());
     }
     lines.push("        Ok(Self(value))".to_owned());
