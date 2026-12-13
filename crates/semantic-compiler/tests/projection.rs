@@ -119,3 +119,314 @@ fn projection_rejects_undeclared_and_false_lossless() {
     req["mapping"]["transformation"]["preservation"] = json!("semantic-lossless");
     run(tmp.path(), &req, "invalid");
 }
+
+fn archive_request() -> Value {
+    let mut req = request("kpar");
+    req["mapping"]["correspondences"][0]["targetLocus"] = json!("key");
+    req["mapping"]["correspondences"][1]["targetLocus"] = json!("revision");
+    req["fixture"] = json!({"project":{"publisher":"agent-ix","name":"config-service","version":"1.0.0","license":"AGPL-3.0-only"},"index":{"config_service":"model.sysml"}});
+    req
+}
+
+#[test]
+fn projection_rejects_stale_project_before_packaging() {
+    let tmp = tempdir().unwrap();
+    let mut req = archive_request();
+    req["fixture"]["project"]["version"] = json!("9.0.0");
+    run(tmp.path(), &req, "invalid");
+    let mut req = archive_request();
+    req["fixture"]["index"] = json!({"config_service":"other.sysml"});
+    run(tmp.path(), &req, "invalid");
+}
+
+#[test]
+fn projection_native_archive() {
+    let tmp = tempdir().unwrap();
+    let mut req = archive_request();
+    if Command::new("sysand").arg("--version").output().is_err() {
+        run(tmp.path(), &req, "unavailable");
+        return;
+    }
+    let result = run(tmp.path(), &req, "success");
+    assert_eq!(
+        result["evidence"]["metadata"]["index"],
+        req["fixture"]["index"]
+    );
+    let bytes = fs::read(tmp.path().join("out/model.kpar")).unwrap();
+    assert!(bytes.starts_with(b"PK"));
+    req["fixture"]["project"]["name"] = json!("other");
+    run(tmp.path(), &req, "invalid");
+    assert_eq!(fs::read(tmp.path().join("out/model.kpar")).unwrap(), bytes);
+}
+
+fn columns(req: &mut Value) {
+    req["mapping"]["correspondences"][0]["targetLocus"] = json!("name");
+    req["mapping"]["correspondences"][1]["targetLocus"] = json!("revision");
+}
+
+#[test]
+fn projection_arrow_and_tabular_cycles() {
+    let tmp = tempdir().unwrap();
+    let mut req = request("arrow");
+    columns(&mut req);
+    req["source"]["types"][2]["fields"][1]["typeRef"] =
+        json!("ix://agent-ix/config-service/String");
+    req["fixture"] = json!({"schema":{"export":EXPORT,"fields":[
+ {"name":"name","type":"Utf8","nullable":false,"identity":format!("{EXPORT}/key")},
+ {"name":"revision","type":"Utf8","nullable":false,"identity":format!("{EXPORT}/revision")}] }});
+    if sdk_installed("apache-arrow") {
+        let result = run(tmp.path(), &req, "success");
+        assert_eq!(result["evidence"], req["fixture"]["schema"]);
+    } else {
+        run(tmp.path(), &req, "unavailable");
+    }
+    let mut cyclic = req.clone();
+    cyclic["source"]["types"][2]["fields"][0]["typeRef"] = json!(EXPORT);
+    let mut other = cyclic["source"]["types"][2].clone();
+    let id = "ix://agent-ix/config-service/Other";
+    other["identity"] = json!(id);
+    other["displayName"] = json!("Other");
+    other["fields"].as_array_mut().unwrap().pop();
+    other["fields"][0]["identity"] = json!(format!("{id}/key"));
+    let mut indirect = cyclic.clone();
+    indirect["source"]["types"]
+        .as_array_mut()
+        .unwrap()
+        .push(other);
+    indirect["source"]["types"][2]["fields"][0]["typeRef"] = json!(id);
+    for format in ["arrow", "csv", "tsv", "parquet"] {
+        for sample in [&mut cyclic, &mut indirect] {
+            sample["format"] = json!(format);
+            sample["mapping"]["representation"] = json!(format);
+            let rejected = run(tmp.path(), sample, "invalid");
+            assert!(
+                rejected["diagnostics"][0]["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("recursive field graph"),
+                "{rejected}"
+            );
+        }
+        if format != "arrow" {
+            req["format"] = json!(format);
+            req["mapping"]["representation"] = json!(format);
+            run(tmp.path(), &req, "unsupported");
+        }
+    }
+}
+
+#[test]
+fn projection_markdown_loci_are_unique() {
+    let tmp = tempdir().unwrap();
+    let mut req = request("markdown");
+    req["fixture"]["document"]=json!("---\nid: example\nrelationships:\n  - type: parent\n    target: doc-1\n---\n# Revision\n42\n\n| Key |\n| --- |\n| one |\n");
+    for (locus, expected) in [
+        ("heading:Revision", json!("Revision")),
+        ("heading:Revision/column:Key", json!(["one"])),
+        ("relationship:parent", json!("doc-1")),
+    ] {
+        req["mapping"]["correspondences"][1]["targetLocus"] = json!(locus);
+        run(tmp.path(), &req, "success");
+        let rows: Value =
+            serde_json::from_slice(&fs::read(tmp.path().join("out/loci.json")).unwrap()).unwrap();
+        assert_eq!(rows[1]["value"], expected);
+    }
+    req["mapping"]["correspondences"][1]["targetLocus"] = json!("heading:Missing");
+    run(tmp.path(), &req, "invalid");
+    req["mapping"]["correspondences"][1]["targetLocus"] = json!("heading:Revision");
+    req["fixture"]["document"] = json!("---\nid: example\n---\n# Revision\n42\n# Revision\n43\n");
+    run(tmp.path(), &req, "invalid");
+}
+
+#[test]
+fn projection_avro_compatibility() {
+    let tmp = tempdir().unwrap();
+    let mut req = request("avro");
+    columns(&mut req);
+    req["profile"]["authority"] = json!("compatibility-bridge");
+    let schema = json!({"type":"record","name":"Revision","fields":[{"type":"string","name":"name"},{"type":"long","name":"revision"}]});
+    let mut reader = schema.clone();
+    reader["fields"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"name":"added","type":"boolean","default":true}));
+    req["fixture"] = json!({"writer":schema,"reader":reader,"record":{"key":"doc","revision":12},"expected":{"name":"doc","revision":12,"added":true}});
+    let result = run(tmp.path(), &req, "success");
+    assert_eq!(result["authority"], "compatibility-bridge");
+    assert_eq!(result["evidence"]["decoded"], req["fixture"]["expected"]);
+    req["fixture"]["reader"]["fields"][1]["type"] = json!("boolean");
+    run(tmp.path(), &req, "invalid");
+}
+
+fn sdk_installed(package: &str) -> bool {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../node_modules")
+        .join(package)
+        .join("package.json")
+        .is_file()
+        && Command::new("node").arg("--version").output().is_ok()
+}
+fn official(format: &str) -> Value {
+    let mut req = request(format);
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../spikes/typespec-feasibility");
+    let model = if format == "json" {
+        "AgentIx.Semantic.Core.Artifact"
+    } else {
+        "AgentIx.Semantic.Wire.ArtifactMessage"
+    };
+    let export = format!("ix://agent-ix/semantic/{model}");
+    let mut files = json!({});
+    for path in [
+        "main.tsp",
+        "packages/semantic-core/main.tsp",
+        "packages/assurance/main.tsp",
+        "packages/wire/main.tsp",
+    ] {
+        files[path] = json!(fs::read_to_string(base.join(path)).unwrap());
+    }
+    req["source"] = json!({"model":model,"package":{"identity":"agent-ix/semantic","version":"0.1.0","mappingVersions":["1.0.0"],"profileVersions":["1.0.0"]},"files":files});
+    req["export"] = json!(export);
+    req["mapping"]["sourceType"] = json!(export);
+    req["mapping"]["targetType"] = json!(export);
+    req["mapping"]["transformation"]["selectedIdentities"] = json!([export]);
+    let members: &[&str] = if format == "json" {
+        &[
+            "artifactType",
+            "explicitNullNote",
+            "extensions",
+            "id",
+            "kind",
+            "legacyLabel",
+            "objects",
+            "provenance",
+            "relations",
+            "role",
+            "summary",
+            "title",
+        ]
+    } else {
+        &["id", "artifact_type", "title", "summary", "provenance_json"]
+    };
+    req["mapping"]["correspondences"] = Value::Array(
+        members
+            .iter()
+            .map(|name| json!({"sourceIdentity":format!("{export}/{name}"),"targetLocus":name}))
+            .collect(),
+    );
+    if format == "json" {
+        let load = |name: &str| {
+            serde_json::from_slice::<Value>(
+                &fs::read(base.join("generated/fixtures").join(name)).unwrap(),
+            )
+            .unwrap()["artifact"]
+                .clone()
+        };
+        req["fixture"] = json!({"schemaId":"https://schemas.agent-ix.org/semantic-core/0.1.0/artifact",
+ "valid":load("representative.json"),"invalid":load("invalid.json"),
+ "workaround":{"owner":"agent-ix/filament-core-data","upstream":"https://github.com/agent-ix/filament-core-data/issues/31",
+ "regression":"projection_schema_aliases","removal":"Unaliased helper resolves both pinned namespaces",
+ "pins":{"@typespec/compiler":"1.15.0","@typespec/json-schema":"1.15.0","@typespec/protobuf":"0.85.0","@typespec/versioning":"0.85.0","ajv":"8.20.0","ajv-formats":"3.0.1"}}});
+    } else {
+        let expected = json!({"package":"agentix.semantic.v1","definitions":{"ArtifactMessage":{"oneofs":{"_summary":{"oneof":["summary"]}},"fields":{"id":{"type":"string","id":1},"artifact_type":{"type":"string","id":2},"title":{"type":"string","id":3},"summary":{"type":"string","id":4,"options":{"proto3_optional":true}},"provenance_json":{"type":"string","id":5}},"reserved":[[6,6],[7,7],"legacy_path"]},"EventMessage":{"oneofs":{"_correlation_id":{"oneof":["correlation_id"]}},"fields":{"id":{"type":"string","id":1},"event_type":{"type":"string","id":2},"subject_id":{"type":"string","id":3},"occurred_at":{"type":"string","id":4},"payload_json":{"type":"string","id":5},"correlation_id":{"type":"string","id":6,"options":{"proto3_optional":true}}}}}});
+        let mut previous = expected.clone();
+        previous["definitions"]["ArtifactMessage"]["fields"]
+            .as_object_mut()
+            .unwrap()
+            .remove("title");
+        req["fixture"] = json!({"package":"agentix.semantic.v1","message":"ArtifactMessage","expected":expected,"previous":previous});
+    }
+    req
+}
+
+#[test]
+fn projection_schema_aliases() {
+    let tmp = tempdir().unwrap();
+    let mut req = official("json");
+    if !sdk_installed("@typespec/compiler") {
+        run(tmp.path(), &req, "unavailable");
+        return;
+    }
+    let result = run(tmp.path(), &req, "success");
+    assert_eq!(
+        result["evidence"]["workaround"]["aliases"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        fs::read(tmp.path().join("out/raw-schema.json")).unwrap(),
+        include_bytes!(
+            "../../../spikes/typespec-feasibility/generated/official/json-schema/semantic.json"
+        )
+    );
+    req["fixture"]["workaround"]["pins"]["ajv"] = json!("8.0.0");
+    run(tmp.path(), &req, "invalid");
+    req["fixture"]["workaround"]["pins"]["ajv"] = json!("8.20.0");
+    req["fixture"]["workaround"]["owner"] = Value::Null;
+    run(tmp.path(), &req, "invalid");
+    let mut third = official("json");
+    let path = "packages/assurance/main.tsp";
+    let body = third["source"]["files"][path]
+        .as_str()
+        .unwrap()
+        .replace("/assurance/0.1.0/", "/other/0.1.0/");
+    third["source"]["files"][path] = json!(body);
+    run(tmp.path(), &third, "invalid");
+}
+
+#[test]
+fn projection_wire_descriptor() {
+    let tmp = tempdir().unwrap();
+    let mut req = official("protobuf");
+    if !sdk_installed("@typespec/compiler") {
+        run(tmp.path(), &req, "unavailable");
+        return;
+    }
+    run(tmp.path(), &req, "success");
+    assert_eq!(
+        fs::read(tmp.path().join("out/raw-wire.proto")).unwrap(),
+        include_bytes!(
+            "../../../spikes/typespec-feasibility/generated/official/protobuf/semantic.proto"
+        )
+    );
+    req["fixture"]["previous"]["definitions"]["ArtifactMessage"]["fields"]["id"]["id"] = json!(8);
+    run(tmp.path(), &req, "invalid");
+}
+
+#[test]
+fn projection_unavailable_tool_preserves_previous_output() {
+    let tmp = tempdir().unwrap();
+    let root = tmp.path();
+    run(root, &request("markdown"), "success");
+    let original = fs::read(root.join("out/projection.json")).unwrap();
+    let input = root.join("request.json");
+    fs::write(&input, serde_json::to_vec(&archive_request()).unwrap()).unwrap();
+    let run_tool = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .env("PATH", root)
+            .arg("project")
+            .arg("--request")
+            .arg(&input)
+            .arg("--out-root")
+            .arg(root.join("out"))
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let manifest: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(manifest["state"], "unavailable", "{manifest}");
+        assert_eq!(
+            fs::read(root.join("out/projection.json")).unwrap(),
+            original
+        );
+    };
+    run_tool();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("/usr/bin/true", root.join("sysand")).unwrap();
+        run_tool();
+    }
+    fs::write(root.join("out/unrelated"), "untouched").unwrap();
+    run(root, &request("markdown"), "invalid");
+    assert_eq!(fs::read(root.join("out/unrelated")).unwrap(), b"untouched");
+}

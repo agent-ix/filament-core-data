@@ -9,7 +9,10 @@ use std::{
     path::Path,
 };
 
+mod archive;
 mod mapped;
+mod official;
+mod sdk;
 
 type Result<T> = std::result::Result<T, Failure>;
 
@@ -103,9 +106,18 @@ impl<'a> Request<'a> {
                 .map_err(|e| invalid(format!("{name} {}: {e}", e.instance_path())))?;
         }
         let transformation = &mapping["transformation"];
+        if !matches!(
+            profile["authority"].as_str(),
+            Some("derived-projection" | "compatibility-bridge")
+        ) && !(format == "markdown" && profile["authority"] == "authored-representation")
+        {
+            return Err(invalid("projection cannot take source authority"));
+        }
         if mapping["representation"] != format
             || mapping["sourceType"] != export
             || transformation["kind"] != "projection"
+            || transformation["purity"] != "pure"
+            || transformation["deterministic"] != true
             || transformation["selectedIdentities"] != json!([export])
             || transformation["preservation"] != profile["roundTrip"]
         {
@@ -134,14 +146,6 @@ impl<'a> Request<'a> {
 
     fn render(&self) -> Result<Output> {
         let source = &self.raw["source"];
-        let ir = read_ir(&serde_json::to_vec(source)?, ImportedExports::Unknown)
-            .map_err(|e| invalid(e.to_string()))?;
-        if let Some(diag) = ir.diagnostics().iter().find(|d| d.blocking) {
-            return Err(invalid(format!(
-                "source {}: {}",
-                diag.pointer, diag.message
-            )));
-        }
         let package = &source["package"];
         for (key, version) in [
             ("mappingVersions", &self.mapping["version"]),
@@ -150,6 +154,17 @@ impl<'a> Request<'a> {
             if !list(package, key)?.contains(version) {
                 return Err(invalid(format!("unbound {key}")));
             }
+        }
+        if matches!(self.format, "json" | "protobuf") {
+            return official::emit(self);
+        }
+        let ir = read_ir(&serde_json::to_vec(source)?, ImportedExports::Unknown)
+            .map_err(|e| invalid(e.to_string()))?;
+        if let Some(diag) = ir.diagnostics().iter().find(|d| d.blocking) {
+            return Err(invalid(format!(
+                "source {}: {}",
+                diag.pointer, diag.message
+            )));
         }
         let definitions = list(source, "types")?;
         let selected = definitions
@@ -171,6 +186,10 @@ impl<'a> Request<'a> {
         }
         let mut output = match self.format {
             "markdown" => mapped::markdown(self)?,
+            "arrow" | "csv" | "tsv" | "parquet" => mapped::tabular(self, definitions, selected)?,
+            "avro" => mapped::avro(self, selected, definitions)?,
+            "kpar" if omitted.is_empty() => archive::package(self, ir.document(), selected)?,
+            "kpar" => return Err(invalid("SysML project mapping cannot omit package members")),
             _ => {
                 return Err(Failure::Unsupported(format!(
                     "unsupported representation {}",
@@ -210,14 +229,28 @@ impl<'a> Request<'a> {
                 "lossy results cannot claim canonical authority or a lossless round trip",
             ));
         }
-        let files:Vec<Value>=output.files.iter().map(|(path,bytes)|json!({"path":path,"sha256":digest(bytes),"raw":path.starts_with("raw-")})).collect();
-        let manifest = json!({"state":if lost.is_empty(){"success"}else{"lossy"},
- "format":self.format,"targetVersion":self.raw["targetVersion"],"boundary":self.raw["boundary"],
- "sourceFingerprint":digest(&serde_json::to_vec(&self.raw["source"])?),
- "sourcePackage":self.raw["source"]["package"],"export":self.export,
- "mapping":self.mapping,"profile":profile,"authority":profile["authority"],
- "roundTrip":profile["roundTrip"],"allowedOmissions":allowed,"losses":lost,
- "provenance":self.mapping["correspondences"],"tools":output.tools,"evidence":output.evidence,"files":files});
+        let files: Vec<Value> = output.files.iter().map(|(path, bytes)| {
+            json!({"path":path, "sha256":digest(bytes), "raw":path.starts_with("raw-")})
+        }).collect();
+        let manifest = json!({
+            "state": if lost.is_empty() { "success" } else { "lossy" },
+            "format": self.format,
+            "targetVersion": self.raw["targetVersion"],
+            "boundary": self.raw["boundary"],
+            "sourceFingerprint": digest(&serde_json::to_vec(&self.raw["source"])?),
+            "sourcePackage": self.raw["source"]["package"],
+            "export": self.export,
+            "mapping": self.mapping,
+            "profile": profile,
+            "authority": profile["authority"],
+            "roundTrip": profile["roundTrip"],
+            "allowedOmissions": allowed,
+            "losses": lost,
+            "provenance": self.mapping["correspondences"],
+            "tools": output.tools,
+            "evidence": output.evidence,
+            "files": files,
+        });
         replace(root, &output.files, &manifest)?;
         Ok(manifest)
     }

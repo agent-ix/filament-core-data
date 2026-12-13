@@ -1217,7 +1217,7 @@ active test cases for those criteria.
 | TC-1548 | Two runs over one input produce byte-identical output across working directory, locale and time zone | Integration | P0 | FR-138-AC-4, FR-138-CON-1 |
 | TC-1549 | Every IR node either maps to a named SysML construct or produces a diagnostic carrying its source locus | Unit | P0 | FR-138-AC-5 |
 | TC-1550 | A node with no mapping produces a diagnostic and no silently truncated file is written | Unit | P0 | FR-138-AC-6 |
-| TC-1551 | The target declares a one-way round trip and no module of this repository reads a .sysml file | Static | P1 | FR-138-AC-7, FR-138-CON-2 |
+| TC-1551 | SysML output stays one-way. Only opaque packaging and validation read the emitted bytes, with no semantic import. | Static | P1 | FR-138-AC-7, FR-138-CON-2 |
 | TC-1552 | A default of a number, string, boolean, null and array each round-trips through the IR without narrowing to an object | Unit | P0 | FR-139-AC-1 |
 | TC-1553 | An unconstrained value and a zero-field record produce distinct IR documents and distinct generated declarations, and compare unequal at every layer: the IR node, the normalized bytes, the compatibility report, the JSON Schema declaration and the Rust declaration; the spec-bundle lift emits the `any` scalar | Unit | P0 | FR-139-AC-2, FR-139-CON-1 |
 | TC-1554 | A valid 2.0.0 document preserves its zero-field record through IR reading and normalization | Integration | P0 | FR-139-AC-3 |
