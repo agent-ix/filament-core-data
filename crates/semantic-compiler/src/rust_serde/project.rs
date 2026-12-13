@@ -8,7 +8,7 @@ use super::names::{self, NameCase};
 use super::source::{self, Constraint, Enumeration, Variant};
 use super::support;
 use crate::enforcement::Generated;
-use agent_ix_semantic_ir::diag::{Located, Severity};
+use agent_ix_semantic_ir::diag::{locus_for, Located, Severity};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::Shape;
 use ix_trace_rs::implements;
@@ -141,13 +141,7 @@ fn docs(node: &Json, identity: &str, unit: Option<&str>) -> Vec<String> {
     )
 }
 
-fn located(
-    code: &'static str,
-    node: &Json,
-    pointer: String,
-    diagnostic: String,
-    warning: bool,
-) -> Located {
+fn located(code: &'static str, pointer: String, diagnostic: String, warning: bool) -> Located {
     Located {
         pointer,
         code,
@@ -163,15 +157,14 @@ fn located(
             OWNER.to_owned()
         },
         blocking: !warning,
-        locus: get(node, "origin").get("source").cloned(),
+        locus: None,
     }
 }
 
 macro_rules! rust_error {
-    ($code:literal, $node:expr, $pointer:expr, $message:expr $(,)?) => {
+    ($code:literal, $pointer:expr, $message:expr $(,)?) => {
         Box::new($crate::rust_serde::project::located(
             concat!("agent-ix.rust-backend.", $code),
-            $node,
             $pointer,
             $message,
             false,
@@ -210,11 +203,10 @@ fn limit_fragment(raw: &str) -> String {
     fragment
 }
 
-fn name_error(node: &Json, pointer: String, error: names::NameRefusal) -> Box<Located> {
+fn name_error(pointer: String, error: names::NameRefusal) -> Box<Located> {
     let identity = limit_fragment(&error.identity);
     rust_error!(
         "UNRENDERABLE_NAME",
-        node,
         pointer,
         format!("the name of {identity} {}", error.reason)
     )
@@ -229,7 +221,7 @@ fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> ProjectionResul
     let display_name = authored.unwrap_or_else(|| identity.rsplit('/').next().unwrap_or(identity));
     let derived = |name, case| {
         names::derive(name, identity, case)
-            .map_err(|error| name_error(node, format!("/ir/types/{index}"), error))
+            .map_err(|error| name_error(format!("/ir/types/{index}"), error))
     };
     let name = derived(display_name, NameCase::Pascal)?;
     let kind = types.kind(node);
@@ -250,7 +242,7 @@ fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> ProjectionResul
     };
     let name = if support.is_none() && RESERVED.contains(&name.as_str()) {
         let qualifier = names::package_qualifier(identity)
-            .map_err(|error| name_error(node, format!("/ir/types/{index}"), error))?;
+            .map_err(|error| name_error(format!("/ir/types/{index}"), error))?;
         format!("{qualifier}{name}")
     } else {
         name
@@ -311,7 +303,7 @@ impl<'a> Context<'a> {
         let identity = limit_fragment(reference);
         if self.omitted.contains(reference) {
             return Err(Box::new(located(
-                "agent-ix.semantic-ir.UNDECLARED_LOSS", source.node, source.pointer(),
+                "agent-ix.semantic-ir.UNDECLARED_LOSS", source.pointer(),
                 format!("the {position} of {owner} names {identity}, which the profile drops while {owner} is retained; the profile does not list {owner} in allowedOmissions"),
                 false,
             )));
@@ -319,15 +311,13 @@ impl<'a> Context<'a> {
         let Some(target) = self.entry(reference) else {
             return Err(Box::new(located(
                 "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-                source.node,
                 source.pointer(),
                 format!("the {position} of {owner} names {identity}, which resolves to nothing"),
                 false,
             )));
         };
         if get(target.node, "abstract").as_bool() == Some(true) && position != "reference target" {
-            return Err(rust_error!(
-                "UNSUPPORTED_CONSTRUCT", source.node, source.pointer(),
+            return Err(rust_error!("UNSUPPORTED_CONSTRUCT", source.pointer(),
                 format!("the {position} of {owner} names the abstract type {identity}, which has no Rust value type of its own"),
             ));
         }
@@ -344,7 +334,6 @@ impl<'a> Context<'a> {
 
     fn constraints(
         &self,
-        node: &Json,
         pointer: String,
         declared: impl IntoIterator<Item = &'a Json>,
         kind: &str,
@@ -370,7 +359,7 @@ impl<'a> Context<'a> {
                     ("CONSTRAINT_NOT_APPLICABLE", true) => "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
                     _ => "agent-ix.semantic-ir.INVALID_OPERAND",
                 };
-                Box::new(located(code, node, pointer.clone(), format!("the constraint {} {detail}", limit_fragment(identity)), false))
+                Box::new(located(code, pointer.clone(), format!("the constraint {} {detail}", limit_fragment(identity)), false))
             })?;
             Ok(Constraint { identity, keyword, check })
         }).collect()
@@ -388,7 +377,6 @@ fn check_namespace(
         if let Some(first) = claimed.get(name) {
             diagnostics.push(*rust_error!(
                 "NAME_COLLISION",
-                entry.node,
                 entry.pointer(),
                 format!(
                     "the generated name {name} is claimed by {first} and {}",
@@ -428,7 +416,6 @@ fn check_state_names<'a>(types: &Types<'a>, entries: &[Entry<'a>], diagnostics: 
             if let Some(previous) = names.insert(name.clone(), entry.identity) {
                 diagnostics.push(*rust_error!(
                     "NAME_COLLISION",
-                    entry.node,
                     entry.pointer(),
                     format!(
                         "the generated name {name} is claimed by {previous} and {}",
@@ -449,11 +436,10 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<Str
         let wire = text(variant, "name");
         let pointer = format!("{}/variants/{index}", entry.pointer());
         let derived = names::derive(wire, identity, NameCase::Pascal)
-            .map_err(|error| name_error(variant, pointer.clone(), error))?;
+            .map_err(|error| name_error(pointer.clone(), error))?;
         let payload = get(variant, "payloadType").as_str().map(|reference| {
             if !union {
-                return Err(rust_error!(
-                    "PAYLOAD_ON_ENUM_VARIANT", variant, pointer,
+                return Err(rust_error!("PAYLOAD_ON_ENUM_VARIANT", pointer,
                     format!("the enum variant {} carries a payloadType, which only a union variant may", limit_fragment(identity)),
                 ));
             }
@@ -475,7 +461,6 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<Str
     if let Some(collision) = names::collisions(claimed).first() {
         return Err(rust_error!(
             "NAME_COLLISION",
-            entry.node,
             entry.pointer(),
             format!(
                 "the variant name {} is claimed by {} and {}",
@@ -504,6 +489,19 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<Str
     }))
 }
 
+/// Gives each diagnostic the locus the shared precedence selects for its
+/// pointer. A pointer names a node of the bundle, whose `ir` member is `ir`.
+#[implements("FR-068-AC-33", "FR-068-AC-34", "FR-068-AC-37", "FR-068-AC-38")]
+fn with_loci(ir: &Json, mut diagnostics: Vec<Located>) -> Vec<Located> {
+    for diagnostic in &mut diagnostics {
+        diagnostic.locus = diagnostic
+            .pointer
+            .strip_prefix("/ir")
+            .and_then(|pointer| locus_for(ir, pointer));
+    }
+    diagnostics
+}
+
 /// Projects all files of a Rust crate or returns diagnostics with an empty file set.
 #[implements("FR-054-AC-18", "FR-142-AC-7", "FR-055-AC-2", "FR-133-AC-4")]
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
@@ -515,7 +513,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         let identity = text(node, "identity");
         if omitted.contains(identity) {
             diagnostics.push(located(
-                "agent-ix.rust-backend.DECLARED_LOSS", node, format!("/ir/types/{index}"),
+                "agent-ix.rust-backend.DECLARED_LOSS", format!("/ir/types/{index}"),
                 format!("the type {} is dropped from the generated crate because the profile lists it in allowedOmissions", limit_fragment(identity)), true,
             ));
             continue;
@@ -533,12 +531,12 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let package_id = format!("ix://{package_name}");
     let package_files =
         envelope::package_files(package_name, text(package, "version")).map_err(|error| {
-            diagnostics.push(*name_error(package, "/ir/package".to_owned(), error));
+            diagnostics.push(*name_error("/ir/package".to_owned(), error));
         });
     let Ok(package_files) = package_files else {
         return Projection {
             files: vec![],
-            diagnostics,
+            diagnostics: with_loci(ir, diagnostics),
         };
     };
     let (names, boxed) = graph::layout(&entries, &types);
@@ -587,7 +585,6 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             "namespace" => Ok(constructs::namespace(entry, &items)),
             other => Err(rust_error!(
                 "UNSUPPORTED_CONSTRUCT",
-                entry.node,
                 entry.pointer(),
                 format!(
                     "the type {} declares the kind {other}, which selects no mapping row",
@@ -608,7 +605,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     if diagnostics.iter().any(|entry| entry.blocking) {
         return Projection {
             files: vec![],
-            diagnostics,
+            diagnostics: with_loci(ir, diagnostics),
         };
     }
 
@@ -628,13 +625,12 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         Err(error) => {
             diagnostics.push(*rust_error!(
                 "UNSUPPORTED_CONSTRUCT",
-                ir,
                 "/ir".to_owned(),
                 error
             ));
             return Projection {
                 files: vec![],
-                diagnostics,
+                diagnostics: with_loci(ir, diagnostics),
             };
         }
     };
@@ -666,6 +662,7 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         .extend(crate::enforcement::subset_pointers(ir, &|identity| {
             records.contains(identity)
         }));
+    let mut diagnostics = with_loci(ir, diagnostics);
     diagnostics.extend(crate::json_schema::advisories(ir, "Rust", &generated));
     Projection { files, diagnostics }
 }
@@ -876,6 +873,61 @@ mod tests {
                 };
                 assert_eq!(file.identity, identity, "{base}/{}", file.path);
             }
+        }
+    }
+
+    /// A refusal of a field takes the locus of the shared precedence: the field's
+    /// own origin, else the nearest valid ancestor's, else none.
+    #[trace(
+        "TC-2022",
+        "FR-068-AC-33",
+        "FR-068-AC-34",
+        "FR-068-AC-37",
+        "FR-068-AC-38"
+    )]
+    #[test]
+    fn a_refusal_takes_the_locus_of_the_shared_precedence() {
+        use agent_ix_semantic_ir::json::to_canonical_string;
+        use serde_json::json;
+
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json"
+        ))
+        .unwrap();
+        let at = fixture["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|node| node["displayName"] == "OrderLine")
+            .unwrap();
+        let own = fixture["types"][at]["fields"][0]["origin"]["source"].clone();
+        let ancestor = fixture["types"][at]["origin"]["source"].clone();
+        let invalid = json!("generated");
+        for (name, field, owner, expected) in [
+            ("own", own.clone(), invalid.clone(), Some(own.clone())),
+            (
+                "ancestor",
+                invalid.clone(),
+                ancestor.clone(),
+                Some(ancestor.clone()),
+            ),
+            ("none", invalid.clone(), invalid.clone(), None),
+        ] {
+            let mut document = fixture.clone();
+            document["types"][at]["origin"]["source"] = owner;
+            document["types"][at]["fields"][0]["origin"]["source"] = field;
+            document["types"][at]["fields"][0]["multiplicity"]["upper"] = json!(0);
+            let ir = parse(&document.to_string()).unwrap();
+            let projection = project(&ir, &[]);
+            let refusal = projection
+                .diagnostics
+                .iter()
+                .find(|entry| entry.code == "agent-ix.rust-backend.UNSUPPORTED_MULTIPLICITY")
+                .unwrap_or_else(|| panic!("{name}: {:?}", projection.diagnostics));
+            let expected =
+                expected.map(|locus| to_canonical_string(&parse(&locus.to_string()).unwrap()));
+            let found = refusal.locus.as_ref().map(to_canonical_string);
+            assert_eq!(found, expected, "{name}");
         }
     }
 }

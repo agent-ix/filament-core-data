@@ -370,12 +370,8 @@ pub(super) struct StateItems {
     pub methods: Vec<String>,
 }
 
-fn variant_error(
-    entry: &Entry<'_>,
-    node: &Json,
-    error: crate::rust_serde::names::NameRefusal,
-) -> Box<Located> {
-    name_error(node, format!("{}/states", entry.pointer()), error)
+fn variant_error(entry: &Entry<'_>, error: crate::rust_serde::names::NameRefusal) -> Box<Located> {
+    name_error(format!("{}/states", entry.pointer()), error)
 }
 
 fn enumeration_lines(
@@ -393,7 +389,6 @@ fn enumeration_lines(
     if let Some(collision) = collisions.first() {
         return Err(rust_error!(
             "NAME_COLLISION",
-            entry.node,
             entry.pointer(),
             format!(
                 "the variant name {} of {name} is claimed by {} and {}",
@@ -450,7 +445,7 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
         let wire = text(state, "name");
         let identity = text(state, "identity");
         let variant = derive(wire, identity, NameCase::Pascal)
-            .map_err(|error| variant_error(entry, state, error))?;
+            .map_err(|error| variant_error(entry, error))?;
         variants.push((variant, wire, Some(identity.to_owned())));
     }
     let mut items = enumeration_lines(
@@ -475,8 +470,8 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
     let trigger = format!("{record}Trigger");
     let mut triggers = Vec::new();
     for wire in &machine.triggers {
-        let variant = derive(wire, wire, NameCase::Pascal)
-            .map_err(|error| variant_error(entry, entry.node, error))?;
+        let variant =
+            derive(wire, wire, NameCase::Pascal).map_err(|error| variant_error(entry, error))?;
         triggers.push((variant, *wire, None));
     }
     items.extend(enumeration_lines(
@@ -507,7 +502,7 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             key.clause_id.to_owned()
         };
         let variant = derive(&source, text(key.declaring, "identity"), NameCase::Pascal)
-            .map_err(|error| variant_error(entry, key.declaring, error))?;
+            .map_err(|error| variant_error(entry, error))?;
         guard_variants.push((variant, wire.as_str(), None));
     }
     if guarded {
@@ -760,7 +755,6 @@ fn method_type(context: &Context<'_>, owner: &Entry<'_>, node: &Json) -> Project
         .map_err(|_| {
             rust_error!(
                 "UNSUPPORTED_MULTIPLICITY",
-                node,
                 owner.pointer(),
                 format!("the operation member {identity} cannot round trip its multiplicity")
             )
@@ -798,11 +792,10 @@ pub(super) fn interface(
     for field in context.types.fields(node) {
         let identity = text(field, "identity");
         let name = derive(text(field, "name"), identity, NameCase::Snake)
-            .map_err(|error| name_error(field, entry.pointer(), error))?;
+            .map_err(|error| name_error(entry.pointer(), error))?;
         if !names.insert(name.clone()) {
             return Err(rust_error!(
                 "NAME_COLLISION",
-                field,
                 entry.pointer(),
                 format!("the interface member {name} is declared twice")
             ));
@@ -819,11 +812,10 @@ pub(super) fn interface(
         let identity = text(operation, "identity");
         let name = text(operation, "name");
         let method = derive(name, identity, NameCase::Snake)
-            .map_err(|error| name_error(operation, pointer.clone(), error))?;
+            .map_err(|error| name_error(pointer.clone(), error))?;
         if !names.insert(method.clone()) {
             return Err(rust_error!(
                 "NAME_COLLISION",
-                operation,
                 pointer,
                 format!("the interface member {method} is declared twice")
             ));
@@ -840,7 +832,7 @@ pub(super) fn interface(
                 text(parameter, "identity"),
                 NameCase::Snake,
             )
-            .map_err(|error| name_error(parameter, pointer.clone(), error))?;
+            .map_err(|error| name_error(pointer.clone(), error))?;
             parameters.push(format!(
                 "{name}: {}",
                 method_type(context, entry, parameter)?

@@ -19,7 +19,6 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResu
         context.types.kind(terminal)
     };
     let constraints = context.constraints(
-        entry.node,
         entry.pointer(),
         resolved.constraints.iter().copied(),
         subject_kind,
@@ -43,7 +42,6 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResu
         "scalar" => scalar.and_then(scalar_base).ok_or_else(|| {
             rust_error!(
                 "UNSUPPORTED_SCALAR",
-                entry.node,
                 entry.pointer(),
                 format!(
                     "the type {identity} names the scalar {}, which this backend does not support",
