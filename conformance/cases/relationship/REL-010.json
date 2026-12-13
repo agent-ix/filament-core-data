@@ -1,0 +1,48 @@
+{
+	"id": "REL-010",
+	"title": "A relationship target provided only by a declared manifest import export is accepted",
+	"family": "relationship",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/manifest/imports/0/packageIdentity",
+			"value": "agent-ix/kernel"
+		},
+		{
+			"op": "add",
+			"path": "/manifest/imports/0/exports/-",
+			"value": "Count"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/relationships/0/targetEnd/type",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/relationships/0/targetEnd/type",
+			"value": "ix://agent-ix/kernel/Count"
+		}
+	],
+	"covers": ["CR-relationship"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "resolves: an export named by a declared manifest import. A target resolving to"
+		}
+	],
+	"provenance": {
+		"authoredFor": "agent-ix/filament-core-data#20",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

@@ -545,7 +545,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	}
 }
 
-function checkTypeDefinition(definition, at, types, graphExports, out) {
+function checkTypeDefinition(definition, at, types, foreignExports, out) {
 	const fields = Array.isArray(definition.fields) ? definition.fields : [];
 	const seenFieldNames = new Set();
 	for (const [i, field] of fields.entries()) {
@@ -610,7 +610,12 @@ function checkTypeDefinition(definition, at, types, graphExports, out) {
 					`alias expansion exceeded the declared depth limit of ${DEPTH_LIMIT}`,
 				),
 			);
-		} else if (resolved.status === "unresolved") {
+		} else if (
+			resolved.status === "unresolved" &&
+			!(
+				definition.kind === "reference" && foreignExports.has(definition.target)
+			)
+		) {
 			out.push(
 				diagnostic(
 					"UNRESOLVED_TYPE_REF",
@@ -681,12 +686,12 @@ function checkTypeDefinition(definition, at, types, graphExports, out) {
 			? relationship.targetEnd
 			: {};
 		const target = String(targetEnd.type);
-		if (!types.has(target) && !graphExports.has(target)) {
+		if (!types.has(target) && !foreignExports.has(target)) {
 			out.push(
 				diagnostic(
 					"UNRESOLVED_RELATIONSHIP_TARGET",
 					`${at}/relationships/${i}/targetEnd/type`,
-					`relationship target resolves to neither a document type nor a graph export: ${target}`,
+					`relationship target resolves to no document type, graph export or imported export: ${target}`,
 				),
 			);
 		}
@@ -1100,15 +1105,28 @@ export function verdict(bundle, schemaRows = []) {
 
 	const out = [];
 	const { byIdentity } = indexTypes(ir);
-	const graphExports = new Set(
-		isObject(bundle.packageGraph) && Array.isArray(bundle.packageGraph.packages)
+	const foreignExports = new Set([
+		...(isObject(bundle.packageGraph) &&
+		Array.isArray(bundle.packageGraph.packages)
 			? bundle.packageGraph.packages
 					.filter(isObject)
 					.flatMap((entry) =>
 						Array.isArray(entry.exports) ? entry.exports : [],
 					)
-			: [],
-	);
+			: []),
+		...(isObject(bundle.manifest) && Array.isArray(bundle.manifest.imports)
+			? bundle.manifest.imports
+					.filter(isObject)
+					.flatMap((entry) =>
+						Array.isArray(entry.exports)
+							? entry.exports.map(
+									(name) =>
+										`ix://${String(entry.packageIdentity)}/${String(name)}`,
+								)
+							: [],
+					)
+			: []),
+	]);
 
 	const seen = new Map();
 	for (const [identity, at] of identityNodes(ir)) {
@@ -1135,7 +1153,7 @@ export function verdict(bundle, schemaRows = []) {
 				definition,
 				pointer("ir", "types", t),
 				byIdentity,
-				graphExports,
+				foreignExports,
 				out,
 			);
 		}
