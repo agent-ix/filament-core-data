@@ -8,6 +8,7 @@ use agent_ix_semantic_ir::{
     json::{parse, Json},
     ResultState,
 };
+use ix_trace_rs::trace;
 
 const BASE: &str =
     include_str!("../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json");
@@ -33,12 +34,12 @@ fn with_guard(target: &str, trigger: &str, guard: Option<&str>) -> Json {
         "operations":[{{"identity":"ix://agent-ix/orders/SM-Express/expedite","name":"expedite","params":[],"pre":[],"post":[],"origin":{ORIGIN}}}],
         "transitions":[
             {{"identity":"ix://agent-ix/orders/transition/SM-Express-expedite",
-              "from":"ix://agent-ix/orders/state/SM-001-placed",
+              "from":"ix://agent-ix/orders/SM-001/placed",
               "to":"ix://agent-ix/orders/state/SM-Express-expedited",
               "trigger":"ix://agent-ix/orders/SM-Express/expedite","emits":[],"origin":{ORIGIN}}},
             {{"identity":"ix://agent-ix/orders/transition/SM-Express-advance",
               "from":"ix://agent-ix/orders/state/SM-Express-expedited",
-              "to":"ix://agent-ix/orders/state/SM-001-shipped",
+              "to":"ix://agent-ix/orders/SM-001/shipped",
               "trigger":"ix://agent-ix/orders/SM-001/advance","emits":[],"origin":{ORIGIN}}}
         ]
     }}"#
@@ -54,7 +55,7 @@ fn with_guard(target: &str, trigger: &str, guard: Option<&str>) -> Json {
         "states":[{{"identity":"ix://agent-ix/orders/state/SM-Urgent-done","name":"done","origin":{ORIGIN}}}],
         "operations":[{{"identity":"ix://agent-ix/orders/SM-Urgent/finish","name":"finish","params":[],"pre":[],"post":[],"origin":{ORIGIN}}}],
         "transitions":[{{"identity":"ix://agent-ix/orders/transition/SM-Urgent-finish",
-            "from":"ix://agent-ix/orders/state/SM-001-placed",
+            "from":"ix://agent-ix/orders/SM-001/placed",
             {guard}"to":"{target}", "trigger":"{trigger}","emits":[],"origin":{ORIGIN}}}]
     }}"#
     );
@@ -74,8 +75,8 @@ fn with_guard(target: &str, trigger: &str, guard: Option<&str>) -> Json {
     Json::Object(vec![("ir".into(), ir)])
 }
 
-/// Trace: FR-142-AC-16
 /// Provenance: AGE-2239, FSL TC-235 M19 run 1.
+#[trace("FR-142-AC-16")]
 #[test]
 fn subtype_transition_resolves_own_and_inherited_states_and_operations() {
     let verdict = decide(&document(
@@ -86,8 +87,8 @@ fn subtype_transition_resolves_own_and_inherited_states_and_operations() {
     assert!(verdict.diagnostics.is_empty());
 }
 
-/// Trace: FR-142-AC-4, FR-142-AC-16
 /// Provenance: AGE-2239.
+#[trace("FR-142-AC-4", "FR-142-AC-16")]
 #[test]
 fn subtype_transition_refuses_state_and_trigger_absent_from_all_ancestors() {
     let verdict = decide(&document(
@@ -138,8 +139,8 @@ fn assert_guard_dangling(guard: &str) {
     );
 }
 
-/// Trace: FR-142-AC-16
 /// Provenance: FSL TC-235 M19 run 7, FR-208-AC-12.
+#[trace("FR-142-AC-16")]
 #[test]
 fn subtype_transition_guard_resolves_clause_of_a_supertype() {
     // `can_ship` is declared on SM-001, two levels above UrgentLifecycle.
@@ -148,7 +149,7 @@ fn subtype_transition_guard_resolves_clause_of_a_supertype() {
     assert!(verdict.diagnostics.is_empty());
 }
 
-/// Trace: FR-142-AC-16
+#[trace("FR-142-AC-4")]
 #[test]
 fn subtype_transition_guard_resolves_clause_of_its_own_type() {
     let verdict = guard_verdict("urgent_own");
@@ -156,13 +157,13 @@ fn subtype_transition_guard_resolves_clause_of_its_own_type() {
     assert!(verdict.diagnostics.is_empty());
 }
 
-/// Trace: FR-142-AC-16
+#[trace("FR-142-AC-4")]
 #[test]
 fn subtype_transition_guard_naming_no_clause_is_dangling() {
     assert_guard_dangling("nowhere");
 }
 
-/// Trace: FR-142-AC-16
+#[trace("FR-142-AC-4")]
 #[test]
 fn subtype_transition_guard_naming_clause_of_unrelated_type_is_dangling() {
     // `capped` is declared on an unrelated type of the fixture.
