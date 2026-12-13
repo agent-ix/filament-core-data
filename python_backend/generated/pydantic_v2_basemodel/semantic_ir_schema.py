@@ -612,6 +612,13 @@ class Extent(Enum):
     open = 'open'
 
 
+class Keyword6(Enum):
+    minNumerator = 'minNumerator'
+    maxNumerator = 'maxNumerator'
+    minDenominator = 'minDenominator'
+    maxDenominator = 'maxDenominator'
+
+
 class Category(Enum):
     structural = 'structural'
     behavioral = 'behavioral'
@@ -698,6 +705,7 @@ class Scalar(Enum):
     duration = 'duration'
     uuid = 'uuid'
     any = 'any'
+    rational = 'rational'
 
 
 class Package(BaseModel):
@@ -908,6 +916,18 @@ class Position(BaseModel):
     typeRef: common_schema.SemanticIdentity
 
 
+class RationalBoundConstraint(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    appliesTo: common_schema.SemanticIdentity
+    diagnosticCode: Annotated[str, Field(min_length=1)]
+    identity: common_schema.SemanticIdentity
+    keyword: Keyword6
+    operands: Any
+    origin: common_schema.Origin
+
+
 class Relationship(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1013,7 +1033,7 @@ class TypeDefinition(BaseModel):
     abstract: bool | None = None
     bound: MapBound | None = None
     clauses: list[Clause] | None = None
-    constraints: list[Constraint]
+    constraints: list[RationalBoundConstraint | Constraint]
     decimal: DecimalPolicy | None = None
     declaredType: common_schema.SemanticIdentity | None = None
     direction: Direction2 | None = None
@@ -1054,6 +1074,12 @@ class TypeDefinition(BaseModel):
     targetEnd: ConnectionEnd | None = None
     textProfile: common_schema.TextProfile | None = None
     transitions: list[Transition] | None = None
+    unit: Annotated[
+        Any | None,
+        Field(
+            description="A Rational value type's unit. Filament validates and resolves it."
+        ),
+    ] = None
     unknownPolicy: common_schema.UnknownPolicy
     values: common_schema.SemanticIdentity | None = None
     variants: list[Variant] | None = None

@@ -290,7 +290,10 @@ class ConstructDeclaration(Struct):
     ]
     meaning: Annotated[
         str,
-        Meta(description='Filament meaning id (e.g. filament.meaning.entity).', min_length=1),
+        Meta(
+            description='Filament meaning id (e.g. filament.meaning.entity).',
+            min_length=1,
+        ),
     ]
     members: Annotated[
         dict[str, Members],
@@ -551,6 +554,11 @@ class RecordValidation(Struct):
     schema: Annotated[str, Meta(min_length=1)]
 
 
+type RecordVersion = Annotated[
+    str, Meta(pattern='^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$')
+]
+
+
 class Direction(Enum):
     outgoing = 'outgoing'
     incoming = 'incoming'
@@ -590,6 +598,7 @@ class Language(Enum):
 
 class Syntax(Enum):
     rust_attribute = 'rust_attribute'
+    python_decorator = 'python_decorator'
 
 
 class TraceImplementsForm(Struct):
@@ -600,7 +609,7 @@ class TraceImplementsForm(Struct):
         Annotated[
             Syntax,
             Meta(
-                description='A complete outer Rust attribute attached to a declaration; Rust only.'
+                description='A Rust attribute or Python decorator attached to a declaration in the corresponding language.'
             ),
         ]
         | UnsetType
@@ -741,6 +750,17 @@ type WhereValue = Annotated[
     str,
     Meta(description='A non-blank string: one `where.values` entry.', pattern='\\S'),
 ]
+
+
+class Profile(Struct):
+    id: Annotated[str, Meta(pattern='\\S')]
+    owner: Annotated[str, Meta(pattern='\\S')]
+    version: RecordVersion
+
+
+class CoreRecord(Struct):
+    profile: Profile
+    version: RecordVersion
 
 
 class ArchetypeEntry(Struct):
@@ -1050,6 +1070,15 @@ class FilamentModuleManifest(Struct):
             list[ClauseSet],
             Meta(
                 description='Rights-aware clause-set files, resolved relative to the module root.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    core_record: (
+        Annotated[
+            CoreRecord,
+            Meta(
+                description='Exact Quire record and domain profile pins. The loader resolves the tuple offline.'
             ),
         ]
         | UnsetType

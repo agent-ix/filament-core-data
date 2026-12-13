@@ -78,7 +78,7 @@ class SourceLocus:
         str,
         Field(
             min_length=1,
-            pattern='^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$',
+            pattern='^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$',
         ),
     ]
     sourceIdentity: SemanticIdentity

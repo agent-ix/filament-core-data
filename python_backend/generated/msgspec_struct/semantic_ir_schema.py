@@ -368,6 +368,13 @@ class Extent(Enum):
     open = 'open'
 
 
+class Keyword6(Enum):
+    minNumerator = 'minNumerator'
+    maxNumerator = 'maxNumerator'
+    minDenominator = 'minDenominator'
+    maxDenominator = 'maxDenominator'
+
+
 class Category(Enum):
     structural = 'structural'
     behavioral = 'behavioral'
@@ -447,6 +454,7 @@ class Scalar(Enum):
     duration = 'duration'
     uuid = 'uuid'
     any = 'any'
+    rational = 'rational'
 
 
 class Package(Struct):
@@ -599,6 +607,15 @@ class Position(Struct):
     typeRef: common_schema.SemanticIdentity
 
 
+class RationalBoundConstraint(Struct):
+    appliesTo: common_schema.SemanticIdentity
+    diagnosticCode: Annotated[str, Meta(min_length=1)]
+    identity: common_schema.SemanticIdentity
+    keyword: Keyword6
+    operands: Any
+    origin: common_schema.Origin
+
+
 class Relationship(Struct):
     category: Category
     composite: bool
@@ -673,7 +690,7 @@ class Operation(Struct):
 
 
 class TypeDefinition(Struct):
-    constraints: list[Constraint]
+    constraints: list[RationalBoundConstraint | Constraint]
     displayName: Annotated[str, Meta(min_length=1)]
     extensions: list[common_schema.Extension]
     identity: common_schema.SemanticIdentity
@@ -718,6 +735,15 @@ class TypeDefinition(Struct):
     targetEnd: ConnectionEnd | UnsetType = UNSET
     textProfile: common_schema.TextProfile | UnsetType = UNSET
     transitions: list[Transition] | UnsetType = UNSET
+    unit: (
+        Annotated[
+            Any,
+            Meta(
+                description="A Rational value type's unit. Filament validates and resolves it."
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     values: common_schema.SemanticIdentity | UnsetType = UNSET
     variants: list[Variant] | UnsetType = UNSET
     vocabulary: list[Term1] | UnsetType = UNSET

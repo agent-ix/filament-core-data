@@ -10,13 +10,13 @@ from .compatibility_report_schema import AffectedConsumer, Change, ConsumerEvide
 from .compiler_request_schema import Backend, FilamentCompilerRequestV1, Limits, SupportedFeature
 from .consumer_policy_schema import FilamentSemanticConsumerPolicyV1, IdentityPlane, Mode
 from .mapping_schema import Base, ConflictPolicy, Correspondence, DecodePolicy, FilamentSemanticMappingV1, GetPutLaw, LateDataPolicy, Lifetime, Preservation, Purity, Transformation
-from .module_manifest_schema import AcyclicEdge, AllowedLink, AmbiguityTermEntry, ArchetypeEntry, ArtifactTypeEntry, BodyExtraction, Category1, ClauseSet, Column, ColumnPatternsAdditionalProperty, ColumnVocabularies, ColumnVocabulariesAdditionalProperty, CombinatorialColumns, DataSchema, Defaults, DependsOnItem, DocKind, DocumentReference, DocumentType, Edge, EdgeTypeEntry, EmitEdge, Evidence, Example, FilamentModuleManifest, From, From1, From2, GrammarEntry, GrammarSeverity, ImportTypesAdditionalPropertyItem, ImportsAdditionalProperty, IterateOver, Language, LegacyForms, LintRuleEntry, LintRulesRefItem, Locator, Locator1, LocatorAssert, LocatorPrimitive, Nav, ObjectTypeEntry, ObligationSource, ObligationSource1, ObligationSource2, OptionalColumn, PlainLanguageProfile, PropertyIdiomEntry, RecordValidation, Reference, RequiredRelation, RoleEntry, Section, SectionList, SectionListItem, SectionPathItem, Semantic, Shape1, StateSchemas, StatusVocabulary, Syntax, Target2, ToItem, TraceImplementsForm, TraceMarkerForm, TraceTagGrammar, TraceTarget, TraceTarget1, TraceTarget2, TraceabilityModel, Type, VerificationMethodEntry, VocabularyCoverage, VocabularyTerm, Where, WhereValue, YieldPattern
+from .module_manifest_schema import AcyclicEdge, AllowedLink, AmbiguityTermEntry, ArchetypeEntry, ArtifactTypeEntry, BodyExtraction, Category1, ClauseSet, Column, ColumnPatternsAdditionalProperty, ColumnVocabularies, ColumnVocabulariesAdditionalProperty, CombinatorialColumns, CoreRecord, DataSchema, Defaults, DependsOnItem, DocKind, DocumentReference, DocumentType, Edge, EdgeTypeEntry, EmitEdge, Evidence, Example, FilamentModuleManifest, From, From1, From2, GrammarEntry, GrammarSeverity, ImportTypesAdditionalPropertyItem, ImportsAdditionalProperty, IterateOver, Language, LegacyForms, LintRuleEntry, LintRulesRefItem, Locator, Locator1, LocatorAssert, LocatorPrimitive, Nav, ObjectTypeEntry, ObligationSource, ObligationSource1, ObligationSource2, OptionalColumn, PlainLanguageProfile, PropertyIdiomEntry, RecordValidation, RecordVersion, Reference, RequiredRelation, RoleEntry, Section, SectionList, SectionListItem, SectionPathItem, Semantic, Shape1, StateSchemas, StatusVocabulary, Syntax, Target2, ToItem, TraceImplementsForm, TraceMarkerForm, TraceTagGrammar, TraceTarget, TraceTarget1, TraceTarget2, TraceabilityModel, Type, VerificationMethodEntry, VocabularyCoverage, VocabularyTerm, Where, WhereValue, YieldPattern
 from .module_semantic_block_schema import FilamentModuleManifestSemanticBlockV1, ImportTypesAdditionalProperty1Item
 from .output_manifest_schema import FilamentCompilerOutputManifestV1, File
-from .package_manifest_schema import Capability, Export3, FilamentSemanticPackageManifestV1, Import, Profile, SourceRoot, Visibility
+from .package_manifest_schema import Capability, Export3, FilamentSemanticPackageManifestV1, Import, SourceRoot, Visibility
 from .profile_schema import EditDirection, FilamentRepresentationProfileV1, MaterializationLifetime
 from .representation_schema import Avro, BestFitItem, Columnar, Delimited, EnumNumbersAdditionalProperty, FieldNumbersAdditionalProperty, FilamentRepresentationContractV1, Json, Kind3, Locus, Markdown, NonUs, Postgresql, Protobuf, ReservedName, ReservedNumber
-from .semantic_ir_schema import Clause, ConnectionEnd, Constraint, Constraint1, Constraint2, Constraint3, Constraint4, Constraint5, Constraint6, Construct, ConstructKind, ContractItem, ContractItem1, ContractVersion, DecimalPolicy, DecimalPolicy1, DecimalPolicy10, DecimalPolicy11, DecimalPolicy12, DecimalPolicy13, DecimalPolicy14, DecimalPolicy15, DecimalPolicy16, DecimalPolicy17, DecimalPolicy18, DecimalPolicy19, DecimalPolicy2, DecimalPolicy20, DecimalPolicy21, DecimalPolicy22, DecimalPolicy23, DecimalPolicy24, DecimalPolicy25, DecimalPolicy26, DecimalPolicy27, DecimalPolicy28, DecimalPolicy29, DecimalPolicy3, DecimalPolicy30, DecimalPolicy31, DecimalPolicy32, DecimalPolicy33, DecimalPolicy34, DecimalPolicy35, DecimalPolicy36, DecimalPolicy37, DecimalPolicy38, DecimalPolicy4, DecimalPolicy5, DecimalPolicy6, DecimalPolicy7, DecimalPolicy8, DecimalPolicy9, DefaultKind, Dimension, Direction2, Extent, Field, FilamentSemanticIrV1ContractVersion200, FlowDirection, Frame, IdentityList, InlineClause, Keyword, Keyword1, Keyword2, Keyword3, Keyword4, Keyword5, MapBound, Multiplicity, Occurrence, Operands, Operands1, Operands2, Operands3, Operands4, Operation, PackageRevision, PackageRevision1, Population, Position, Presence, ReferencesAdditionalProperty, ReferencesAdditionalPropertyItem, Relationship, RelationshipSourceEnd, RelationshipTargetEnd, Returns, Scalar, Source, State, Step, StepKind, Term, Term1, Transition, TypeDefinition, Unit, Value, Variant
+from .semantic_ir_schema import Clause, ConnectionEnd, Constraint, Constraint1, Constraint2, Constraint3, Constraint4, Constraint5, Constraint6, Construct, ConstructKind, ContractItem, ContractItem1, ContractVersion, DecimalPolicy, DecimalPolicy1, DecimalPolicy10, DecimalPolicy11, DecimalPolicy12, DecimalPolicy13, DecimalPolicy14, DecimalPolicy15, DecimalPolicy16, DecimalPolicy17, DecimalPolicy18, DecimalPolicy19, DecimalPolicy2, DecimalPolicy20, DecimalPolicy21, DecimalPolicy22, DecimalPolicy23, DecimalPolicy24, DecimalPolicy25, DecimalPolicy26, DecimalPolicy27, DecimalPolicy28, DecimalPolicy29, DecimalPolicy3, DecimalPolicy30, DecimalPolicy31, DecimalPolicy32, DecimalPolicy33, DecimalPolicy34, DecimalPolicy35, DecimalPolicy36, DecimalPolicy37, DecimalPolicy38, DecimalPolicy4, DecimalPolicy5, DecimalPolicy6, DecimalPolicy7, DecimalPolicy8, DecimalPolicy9, DefaultKind, Dimension, Direction2, Extent, Field, FilamentSemanticIrV1ContractVersion200, FlowDirection, Frame, IdentityList, InlineClause, Keyword, Keyword1, Keyword2, Keyword3, Keyword4, Keyword5, Keyword6, MapBound, Multiplicity, Occurrence, Operands, Operands1, Operands2, Operands3, Operands4, Operation, PackageRevision, PackageRevision1, Population, Position, Presence, RationalBoundConstraint, ReferencesAdditionalProperty, ReferencesAdditionalPropertyItem, Relationship, RelationshipSourceEnd, RelationshipTargetEnd, Returns, Scalar, Source, State, Step, StepKind, Term, Term1, Transition, TypeDefinition, Unit, Value, Variant
 from .target_contract_schema import BackendQualification, ExecutableGeneratorDependency, FilamentGeneratedTargetContractV1, NativeApiItem, ProhibitedDependency, PythonAuthoring, SecurityFinding, UnsupportedFeaturePolicy
 
 __all__ = [
@@ -58,6 +58,7 @@ __all__ = [
     "ContractItem",
     "ContractItem1",
     "ContractVersion",
+    "CoreRecord",
     "Correspondence",
     "DataSchema",
     "DecimalPolicy",
@@ -164,6 +165,7 @@ __all__ = [
     "Keyword3",
     "Keyword4",
     "Keyword5",
+    "Keyword6",
     "Kind3",
     "Language",
     "LateDataPolicy",
@@ -211,13 +213,14 @@ __all__ = [
     "Postgresql",
     "Presence",
     "Preservation",
-    "Profile",
     "ProhibitedDependency",
     "PropertyIdiomEntry",
     "Protobuf",
     "Purity",
     "PythonAuthoring",
+    "RationalBoundConstraint",
     "RecordValidation",
+    "RecordVersion",
     "Reference",
     "ReferencesAdditionalProperty",
     "ReferencesAdditionalPropertyItem",
