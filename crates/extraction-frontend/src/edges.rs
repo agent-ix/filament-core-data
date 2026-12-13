@@ -10,6 +10,8 @@
 //! the explicit registry flag for located rows and the historical
 //! `part_of` inverse rule for legacy frontmatter.
 
+use std::collections::BTreeSet;
+
 use agent_ix_semantic_ir::vocabulary::{Declaration, Member, Presence, Shape};
 use ix_trace_rs::implements;
 use quire_rs::corpus::harvest_edges;
@@ -328,6 +330,8 @@ fn lower_located_relationships(
     let mut sink = Sink::default();
     let mut out = RelationshipRows::default();
     let owner = ctx.construct.map(|construct| &construct.declaration);
+    let events = projected_targets(extraction, EMITS);
+    let persisted = projected_targets(extraction, PERSISTENCE);
     for relation in extraction.relations.iter().flatten() {
         let Some(row) = &relation.located else {
             // The construct gate diagnoses legacy rows which cannot be lifted.
@@ -371,7 +375,12 @@ fn lower_located_relationships(
         let target_object = target
             .object()
             .and_then(|object| bundle.object_type(object));
-        match projection(owner, target_object, relation, extraction) {
+        let typed = match relation.verb.as_str() {
+            EMITS => events.contains(relation.target.as_str()),
+            PERSISTENCE => persisted.contains(relation.target.as_str()),
+            _ => false,
+        };
+        match projection(owner, target_object, relation, typed) {
             Ok(Some(destination)) => {
                 out.projections.push(ProjectedRelationship {
                     destination,
@@ -433,7 +442,7 @@ fn projection(
     owner: Option<&Declaration>,
     target: Option<&ObjectType>,
     relation: &RelationDecl,
-    extraction: &SemanticExtraction,
+    typed: bool,
 ) -> Result<Option<Projection>, &'static str> {
     let target_declaration = target.and_then(|object| {
         object
@@ -442,7 +451,7 @@ fn projection(
             .map(|construct| &construct.declaration)
     });
     let target_meaning = target_declaration.map(|declaration| declaration.meaning.as_str());
-    if relation.verb == EMITS && projects_target(extraction, relation) {
+    if relation.verb == EMITS && typed {
         return if target_meaning == Some(EVENT_MEANING) {
             Ok(Some(Projection::Event))
         } else {
@@ -458,15 +467,11 @@ fn projection(
             Member::Members,
             target_declaration.is_none_or(|declaration| declaration.shape != Shape::Namespace),
         ),
-        PERSISTENCE
-            if owner.meaning == PERSISTENCE_MEANING && projects_target(extraction, relation) =>
-        {
-            (
-                Projection::Persists,
-                Member::Persists,
-                target_meaning == Some(OBJECT_MEANING),
-            )
-        }
+        PERSISTENCE if owner.meaning == PERSISTENCE_MEANING && typed => (
+            Projection::Persists,
+            Member::Persists,
+            target_meaning == Some(OBJECT_MEANING),
+        ),
         _ => {
             if owner.meaning.starts_with("filament.meaning.model.")
                 && !(matches!(owner.meaning.as_str(), OBJECT_MEANING | PROCESS_MEANING)
@@ -505,30 +510,39 @@ fn projection(
 }
 
 /// A format-2 typed record projection carries the first contributing row's
-/// span as its source. Match that span as well as the target to distinguish
-/// a typed relationship projection from an unrelated record field.
+/// span as its source. Verify it once and index the projected targets without
+/// changing the order in which authored rows are lowered.
 #[implements("FR-094-AC-21", "FR-094-AC-22")]
-fn projects_target(extraction: &SemanticExtraction, relation: &RelationDecl) -> bool {
-    extraction
+fn projected_targets<'a>(extraction: &'a SemanticExtraction, verb: &str) -> BTreeSet<&'a str> {
+    let Some(targets) = extraction
         .record
         .as_ref()
-        .and_then(|record| record.get(&relation.verb))
+        .and_then(|record| record.get(verb))
         .and_then(serde_json::Value::as_array)
-        .is_some_and(|targets| {
-            targets
-                .iter()
-                .any(|target| target.as_str() == Some(&relation.target))
-        })
-        && extraction.record_sources.iter().flatten().any(|source| {
-            source.key == relation.verb
-                && extraction.relations.iter().flatten().any(|row| {
-                    row.verb == relation.verb
-                        && row
-                            .located
-                            .as_ref()
-                            .is_some_and(|located| located.source_span == source.source_span)
-                })
-        })
+    else {
+        return BTreeSet::new();
+    };
+    let Some(first_row) = extraction
+        .relations
+        .iter()
+        .flatten()
+        .filter(|row| row.verb == verb)
+        .find_map(|row| row.located.as_ref())
+    else {
+        return BTreeSet::new();
+    };
+    if !extraction
+        .record_sources
+        .iter()
+        .flatten()
+        .any(|source| source.key == verb && source.source_span == first_row.source_span)
+    {
+        return BTreeSet::new();
+    }
+    targets
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect()
 }
 
 /// The artifact `token` names through the bundle index (by `id`, `title`

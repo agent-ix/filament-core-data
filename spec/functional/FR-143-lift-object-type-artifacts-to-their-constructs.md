@@ -112,7 +112,7 @@ declaration raw as the engine loaded it; nothing else reads the key.
   - has a relationship whose target is an artifact of the bundle that lowers to nothing;
   - has an unavailable `model` extraction;
   - declares a model feature its construct has no member for: a supertype, an `abstract` flag, Presence cells on a construct whose fields are not lifted, Subsets or Redefines cells, Modifies, Creates or Deletes lines, a population or `Members` table, a `Values`, `States`, `Transitions`, `Workflow` or `Ubiquitous Language` table its declaration does not admit, a systems `part`, `port`, `connection` or `allocation` table, or a `Features` table; the engine's `stages`, `stageCapabilityBindings`, `dimension`, `terms` and `unit` model members have no lowering rule here and are refused by this same rule;
-  - declares `## Relationships` rows, whether the engine extracted them or reported them unavailable (their lowering is filament-core-data#156);
+  - declares `## Relationships` rows without a supported located carrier, or declares rows the engine reports as unavailable. When the module selects the located carrier, the frontend SHALL lower admitted rows through the navigation or projection rules of FR-094 and SHALL report an unsupported row at its authored span;
   - has a transition whose trigger names no operation or whose guard names no clause of the artifact;
   - has a transition or step whose `emits` or `consumes` names no admitted artifact id of the bundle, names one artifact twice in one cell, or names an artifact that lowers to nothing.
 - A refused artifact SHALL emit no type definition and no alias, and SHALL keep its own diagnostics.

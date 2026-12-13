@@ -467,13 +467,69 @@ fn tc_1927_located_identity_lists_keep_order_without_navigation() {
 
     let declared = module.join("manifest.yaml");
     let manifest = fs::read_to_string(&declared).expect("manifest");
-    let manifest = manifest
+    let wrong_meaning_manifest = manifest
+        .replace(
+            "roles: [composite-owner]\n  construct:",
+            "roles: [composite-owner, persistable]\n  construct:",
+        )
+        .replace(
+            "contains: [entity, nested_entity,",
+            "contains: [domain, entity, nested_entity,",
+        )
+        .replace(
+            "persists: [aggregate_root, entity, nested_entity]",
+            "persists: [domain, aggregate_root, entity, nested_entity]",
+        );
+    fs::write(&declared, wrong_meaning_manifest).expect("manifest admitting namespace links");
+    let namespace = write_rows(
+        &bundle,
+        "domain.md",
+        LOCATED_NAMESPACE,
+        "| other | contains | Other | 0..* | |\n",
+    );
+    write_rows(
+        &bundle,
+        "other.md",
+        &LOCATED_NAMESPACE.replace("Root", "Other"),
+        "| independent | contains | GraphOnly | 0..* | |\n",
+    );
+    let repository = write_rows(
+        &bundle,
+        "repository.md",
+        LOCATED_REPOSITORY,
+        "| store | persists | Other | 0..* | |\n",
+    );
+    let lift = lift_at(&bundle, &[&module]);
+    for (path, text, row) in [
+        ("spec/domain.md", &namespace, "other"),
+        ("spec/repository.md", &repository, "store"),
+    ] {
+        assert_at_row(
+            &lift,
+            path,
+            text,
+            row,
+            "has no admitted identity projection for its owner and target meanings",
+        );
+    }
+    assert_eq!(
+        type_named(&types_json(&lift), "Other")["members"],
+        json!(["ix://agent-ix/orders/GraphOnly"])
+    );
+    write_rows(
+        &bundle,
+        "domain.md",
+        LOCATED_NAMESPACE,
+        "| partner | contains | Partner | 0..* | |\n",
+    );
+
+    let wrong_role_manifest = manifest
         .replace("persists: [persistable]", "persists: [composite-owner]")
         .replace(
             "roles: [domain-object, persistable, aggregate-member, composite-owner]",
             "roles: [domain-object, persistable, aggregate-member]",
         );
-    fs::write(declared, manifest).expect("manifest with ineligible target role");
+    fs::write(declared, wrong_role_manifest).expect("manifest with ineligible target role");
     let store = write_rows(
         &bundle,
         "repository.md",
