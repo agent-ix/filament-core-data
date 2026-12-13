@@ -87,6 +87,7 @@ from no implementation under test.
 | FR-036-AC-9 | Each of the five package-context rules fires on a bundle that supplies the member it needs, and none fires on a bundle that omits it. | Test |
 | FR-036-AC-10 | Every schema-decided case yields one diagnostic at the deepest failing instance location, and no ancestor location is reported beside it. | Test |
 | FR-036-AC-11 | Every code the oracle emits has a `conformance/diagnostic-codes.json` row citing a contract clause, and the sixteen codes frozen in `reader-cases.json` are reused verbatim. | Test |
+| FR-036-AC-12 | A `reference`-kind target, and a relationship target, resolves to a document type, a package graph export, or an export a declared manifest import names (ADR-0009); each source alone admits a target the other two do not provide, and a target none of them provides is refused with `UNRESOLVED_TYPE_REF` (or `UNRESOLVED_RELATIONSHIP_TARGET`) at the target pointer. | Test |
 
 ## Dependencies
 
