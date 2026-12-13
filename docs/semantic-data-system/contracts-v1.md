@@ -123,6 +123,11 @@ member's list it raises `UNRESOLVED_TYPE_REF` at its `appliesTo`, because a subj
 outside the member's own list resolves to types and native or unit references only.
 A constraint whose `appliesTo` names no declared type, alias, field, parameter, native
 type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`.
+A constraint whose `appliesTo` is `ix://filament/native/Clock` is admitted with `min` or
+`max` and a canonical non-negative rational `operands.value`; any other keyword
+raises `CONSTRAINT_NOT_APPLICABLE` at the constraint's `keyword`, a value that is
+not that form raises `INVALID_OPERAND` at `operands/value`, and a part outside
+`i128` raises `INTEGER_OUTSIDE_I128` there.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
 through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle
@@ -618,9 +623,14 @@ location, and an independent violation at a shallower location can be hidden.
 
 The schema-violation sites decide a refused bundle alone. The rules that also
 raise `SCHEMA_VIOLATION` and that JSON Schema cannot express (construct
-declaration obligations, a line or column of 2^53 or more, the rational
+declaration obligations, a counter of 2^53 or more, the rational
 value-type rules and the package graph `order` rows) apply only to a bundle that
 has no schema-violation site.
+
+The package graph `order` rows are the root package named by exactly one entry of
+`packages` (refused at `rootPackage`), `packages` increasing by `identity` and
+each `imports` and `exports` list increasing, in code-unit order (refused at the
+entry out of place).
 
 Rust exposes native structs, enums, newtypes, unions, Serde behavior, and
 framework-neutral validation. TypeScript pairs static types with runtime

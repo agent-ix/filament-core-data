@@ -57,8 +57,8 @@ Every number the IR carries is spelled by one encoding, shared with
 filament-spec-language's QSL-642 rule (FSL FR-092, "A preimage holds integers in
 two kinds of place"), so FSL intake and the FCD readers agree by construction:
 
-- A *counter* (a count or position: `multiplicity.lower` and `upper`, a
-  `minLength` or `maxLength` operand, a source span's line and column, a
+- A *counter* (a count or position: `multiplicity.lower` and `upper`, a map
+  bound's `lower` and `upper`, a `minLength` or `maxLength` operand, a source span's line and column, a
   decimal policy's `precision` and `scale`) is a JSON integer.
 - An *integer value* (an integer bound, default, or enumerated value) is a
   canonical integer string at every magnitude, never a JSON number.
@@ -218,6 +218,13 @@ field whose subject is `any` is not a value site (FR-139).
   FSL FR-092's counter rule a counter is a JSON number up to 2^53 - 1 and a
   decimal string beyond; the IR admits no counter beyond, so every counter the
   IR holds is spelled the same under both rules.
+- Every reader and the independent oracle SHALL apply that counter limit alike. A
+  counter is a field's or an end's `multiplicity` `lower` and `upper`, a map
+  bound's `lower` and `upper`, a source span's `startLine`, `startColumn`,
+  `endLine` and `endColumn`, and a `minLength` or `maxLength` operand. A
+  counter of `9007199254740992` or more is refused with `SCHEMA_VIOLATION` at the
+  counter, a rule the published schema does not state, and `9007199254740991` is
+  admitted. The refusal applies only to a bundle with no schema-violation site.
 - A reader entry point that receives an already-parsed value SHALL apply every
   rule above except the two exact-number cases, which need the source text.
 
@@ -504,6 +511,10 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-24 | The numeric instance cases in FR-050-AC-15 produce its exact full codes and pointers in the generated validators, conformance adapters and independent oracle, including safe integer `"5"`, `1.5` and `9007199254740992`, wide integer `5`, `9007199254740992`, `"01"` and `"1e0"`, and float32 `3.5e38`. Safe `5`, wide `"5"` and the largest finite binary32 instance are accepted when their authored bounds admit them. A canonical wide value outside an authored bound reports that constraint's code, while one outside a missing side's default reports `INTEGER_OUT_OF_SAFE_RANGE`. | Test |
 | FR-144-AC-25 | A required non-nullable collection `value` with lower multiplicity 1 and integer element bounds `min: "0"`, `max: "-1"` generates Rust whose type and constructor compile without warnings; construction and validation admit no instance. Omission reports `MISSING_REQUIRED` at `/value`, `[]` reports `COLLECTION_TOO_SHORT` at `/value`, `[0]` reports the max constraint's code at `/value/0`, and `[-1]` reports the min constraint's code there. Only `MISSING_REQUIRED` and `COLLECTION_TOO_SHORT` use FR-050's `agent-ix.typescript-backend` namespace; the min and max failures retain their authored `diagnosticCode` unchanged. Changing only lower multiplicity to 0 admits `[]`; making only presence optional admits omission, and making only nullability true admits `null`. | Test |
 | FR-144-AC-26 | Over a `float32` item subject, Rust and TypeScript validators reject unique collections `[0.1, 0.10000000149011612]` and `[0, -0]`, and accept `[0.1, 0.2]`. JSON Schema generation refuses the unique field or sequence constraint with blocking `agent-ix.semantic-ir.UNDECLARED_LOSS` and zero files, and the Python backends inherit that refusal. | Test |
+| FR-144-AC-27 | The independent oracle, the Rust TypeScript admission and the Python conformance adapter admit each counter at `9007199254740991` and refuse it at `9007199254740992` with `SCHEMA_VIOLATION` at the counter: a `multiplicity` `lower` and `upper`, a map bound's `lower` and `upper`, a source span's `startLine`, `startColumn`, `endLine` and `endColumn`, and a `minLength` and `maxLength` operand. | Test (TC-2140) |
+| FR-144-AC-28 | A bundle holding a counter of `9007199254740992` and a schema-violation site elsewhere is refused with the schema-violation sites alone by the Rust IR reader, the Rust TypeScript admission and the Python conformance adapter, as the oracle does (FR-036-AC-26). | Test (TC-2141) |
+| FR-144-AC-29 | The Rust TypeScript admission refuses a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `decimal` subject that is canonical and exceeds the subject's decimal policy, with `INVALID_OPERAND` at `…/operands/value`: more fraction digits than `scale`, or more integer digits than `precision - scale`; it admits an operand at exactly each limit. | Test (TC-2144) |
+| FR-144-AC-30 | The Rust TypeScript admission and the TypeScript v1-1 reader refuse an `enumValues` item outside the wire domain of the subject scalar with `INVALID_OPERAND` at `…/operands/values/<i>` (a non-canonical integer string, a decimal outside the subject's decimal policy, a float that is not a JSON number or not exactly a binary32 value on `float32`), `INTEGER_OUTSIDE_I128` for an integer string outside `i128`, and admit every item inside it. | Test (TC-2145) |
 
 ## Dependencies
 
