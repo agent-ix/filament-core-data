@@ -69,8 +69,9 @@ fn declaration(output: &mut String, entry: &Entry<'_>) {
             }
             Ok(())
         }
-        Form::Interface(operations) => {
+        Form::Interface { fields, operations } => {
             let mut body = String::new();
+            properties(&mut body, fields);
             for operation in operations {
                 method(&mut body, operation);
             }
@@ -105,6 +106,14 @@ fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
         )
         .expect("write into String");
     }
+    properties(&mut body, fields);
+    if open {
+        body.push_str("\treadonly [key: string]: unknown;\n");
+    }
+    interface(output, &entry.name, &body).expect("write into String");
+}
+
+fn properties(body: &mut String, fields: &[Member<'_>]) {
     for field in fields {
         let unit = field
             .authored
@@ -119,7 +128,7 @@ fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
                 to_document_string(field.authored.get("defaultValue").unwrap_or(&Json::Null));
             format!("Default ({default_kind}): {value}.")
         };
-        jsdoc(&mut body, "\t", [doc(field.authored), &unit, &default]);
+        jsdoc(body, "\t", [doc(field.authored), &unit, &default]);
         writeln!(
             body,
             "\treadonly {}{}: {};",
@@ -129,10 +138,6 @@ fn record(output: &mut String, entry: &Entry<'_>, fields: &[Member<'_>]) {
         )
         .expect("write into String");
     }
-    if open {
-        body.push_str("\treadonly [key: string]: unknown;\n");
-    }
-    interface(output, &entry.name, &body).expect("write into String");
 }
 
 fn union(output: &mut String, name: &str, variants: &[Variant<'_>], untagged: bool) {

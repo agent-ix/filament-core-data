@@ -56,7 +56,7 @@ pub(super) fn render(model: &Model<'_>) -> String {
         tables
             .type_policy
             .insert(id.to_owned(), literal(text(authored, "unknownPolicy")));
-        if let Form::Record { fields, .. } = &entry.form {
+        if let Form::Record { fields, .. } | Form::Interface { fields, .. } = &entry.form {
             if model
                 .declaration(authored)
                 .is_some_and(|declaration| declaration.identity == Identity::Identified)

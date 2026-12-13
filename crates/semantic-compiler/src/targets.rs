@@ -17,6 +17,30 @@ use std::{collections::HashSet, fmt, str::FromStr, sync::OnceLock};
 mod python;
 pub use python::Producer;
 
+/// Structural values describe a declaration. They never become instance fields.
+pub(crate) fn structural_members(
+    node: &Json,
+) -> impl Iterator<Item = (&'static str, &'static str, &Json)> {
+    use agent_ix_semantic_ir::vocabulary::Member;
+    [
+        (Member::Direction, "DIRECTION"),
+        (Member::InterfaceType, "INTERFACE_TYPE"),
+        (Member::DeclaredType, "DECLARED_TYPE"),
+        (Member::Multiplicity, "MULTIPLICITY"),
+        (Member::FlowDirection, "FLOW_DIRECTION"),
+        (Member::SourceEnd, "SOURCE_END"),
+        (Member::TargetEnd, "TARGET_END"),
+        (Member::SourceElement, "SOURCE_ELEMENT"),
+        (Member::TargetElement, "TARGET_ELEMENT"),
+        (Member::FeatureOrder, "FEATURE_ORDER"),
+    ]
+    .into_iter()
+    .filter_map(|(member, name)| {
+        let key = member.name();
+        node.get(key).map(|value| (key, name, value))
+    })
+}
+
 const COMPILER: &str = "ix://agent-ix/filament-core-data/compiler";
 
 /// One of the published generation targets.

@@ -49,6 +49,12 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
                 set("TYPE_OWNER", literal(owner));
             }
         }
+        let structure: Table = crate::targets::structural_members(node)
+            .map(|(key, _, member)| (key.to_owned(), value(member, "\t\t")))
+            .collect();
+        if !structure.is_empty() {
+            set("TYPE_STRUCTURE", object(structure, "\t"));
+        }
         if admits(Member::OccurrenceField) {
             if let Some(occurrence) = node.get("occurrenceField").and_then(Json::as_str) {
                 set("TYPE_OCCURRENCE_FIELD", literal(field_name(occurrence)));
@@ -131,6 +137,15 @@ pub(super) fn render(output: &mut String, model: &Model<'_>) {
         return;
     }
     output.push_str(CONSTRUCT_HEADER);
+    if let Some(structure) = tables.remove("TYPE_STRUCTURE") {
+        map(
+            output,
+            "TYPE_STRUCTURE",
+            "Structural declaration members by type.",
+            "Partial<Record<ExportedTypeName, Readonly<Record<string, unknown>>>>",
+            structure,
+        );
+    }
     for (name, description, kind) in [
         (
             "TYPE_SUPERTYPES",

@@ -201,7 +201,9 @@ impl<'a> View<'a> {
     }
 
     pub(super) fn effective_fields(&self, node: &'a Json) -> Vec<&'a Json> {
-        if self.render_kind(node) != "record" || list(node, "supertypes").is_empty() {
+        if !matches!(self.render_kind(node), "record" | "interface")
+            || list(node, "supertypes").is_empty()
+        {
             return list(node, "fields").iter().collect();
         }
         let declared = self.declared_fields(node);
@@ -223,16 +225,22 @@ impl<'a> View<'a> {
         let mut diagnostics = Vec::new();
         // The author's type order controls the source indices in the diagnostic.
         for (index, definition) in self.authored_types.iter().enumerate() {
-            if self.render_kind(definition) != "record" || list(definition, "supertypes").is_empty()
-            {
+            if !matches!(self.render_kind(definition), "record" | "interface") {
                 continue;
             }
             let mut seen = BTreeSet::new();
+            if self.render_kind(definition) == "interface" {
+                seen.extend(
+                    list(definition, "operations")
+                        .iter()
+                        .map(|operation| text(operation, "name")),
+                );
+            }
             for field in self.effective_fields(definition) {
                 let name = text(field, "name");
                 if !seen.insert(name) {
                     let pointer = format!("/ir/types/{index}/fields");
-                    let message = format!("{pointer}: two effective fields are named {name}; one would be dropped, since neither redefines the other");
+                    let message = format!("{pointer}: two effective members are named {name}; one would be dropped, since neither redefines the other");
                     diagnostics.push(loss(pointer, message));
                 }
             }
@@ -487,6 +495,28 @@ impl<'a> View<'a> {
         let Some(declaration) = declaration else {
             return;
         };
+        let structure: Vec<_> = crate::targets::structural_members(node)
+            .map(|(key, _, value)| (key.to_owned(), value.clone()))
+            .collect();
+        if !structure.is_empty() {
+            schema.set("x-agent-ix-structure", Json::Object(structure));
+        }
+        if declaration.shape == Shape::Interface {
+            let fields = self.effective_fields(node);
+            if !fields.is_empty() {
+                schema.set(
+                    "x-agent-ix-interface-fields",
+                    Json::Array(fields.into_iter().cloned().collect()),
+                );
+            }
+            if !schema
+                .0
+                .iter()
+                .any(|(key, _)| key == "x-agent-ix-operations")
+            {
+                schema.set("x-agent-ix-operations", Json::Array(Vec::new()));
+            }
+        }
         let fields = self.declared_fields(node);
         let mut by_id: BTreeMap<_, _> = list(node, "fields")
             .iter()
