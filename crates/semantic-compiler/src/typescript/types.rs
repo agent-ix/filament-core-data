@@ -7,13 +7,35 @@ use super::model::{extension, text, Entry, Form, Member, Model, Operation, Varia
 
 const DOC: &str = "ix://agent-ix/semantic-core/ext/doc";
 
-#[implements("FR-064-AC-1", "FR-064-AC-15", "FR-064-AC-16", "FR-064-AC-29")]
+/// The outcome of an operation that declares a failure type.
+const OPERATION_RESULT: &str = concat!(
+    "\n/** The outcome of an operation that declares a failure type: a value, or the declared failure. */\n",
+    "export type OperationResult<T, E> =\n",
+    "\t| { readonly ok: true; readonly value: T }\n",
+    "\t| { readonly ok: false; readonly error: E };\n",
+);
+
+#[implements(
+    "FR-064-AC-1",
+    "FR-064-AC-15",
+    "FR-064-AC-16",
+    "FR-064-AC-29",
+    "FR-157-AC-11"
+)]
 pub(super) fn render(model: &Model<'_>) -> String {
     let mut source = String::from(concat!(
         "/**\n * The property that discriminates every generated union.\n",
         " * Exported as one constant so that a `switch` over it narrows the default arm to `never`, and so that a ruling on agent-ix/filament-core-data#58 — which records that the published contract states no JSON wire form for a discriminated union — moves one declaration rather than every union.\n",
         " */\nexport const UNION_DISCRIMINANT = \"kind\";\n",
     ));
+    if model.entries.iter().any(|entry| match &entry.form {
+        Form::Interface { operations, .. } => {
+            operations.iter().any(|operation| operation.fails.is_some())
+        }
+        _ => false,
+    }) {
+        source.push_str(OPERATION_RESULT);
+    }
     for entry in &model.entries {
         if !matches!(entry.form, Form::Namespace) {
             source.push('\n');
@@ -187,6 +209,7 @@ fn reference(output: &mut String, name: &str) -> std::fmt::Result {
     writeln!(output, "export function {name}Of(value: string): {name} {{\n\tif ({name}Is(value)) return value;\n\tthrow new Error(\"unreachable: every string brands as {name}\");\n}}")
 }
 
+#[implements("FR-157-AC-10")]
 fn method(output: &mut String, operation: &Operation<'_>) {
     let params = operation
         .params
@@ -201,10 +224,14 @@ fn method(output: &mut String, operation: &Operation<'_>) {
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let returns = operation
+    let value = operation
         .returns
         .as_ref()
         .map_or_else(|| "void".to_owned(), |result| member_type(result, true));
+    let returns = match &operation.fails {
+        Some(failure) => format!("OperationResult<{value}, {failure}>"),
+        None => value,
+    };
     writeln!(
         output,
         "\t{}({params}): {returns};",

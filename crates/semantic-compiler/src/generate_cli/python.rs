@@ -1,4 +1,5 @@
 //! Rust projection for the qualified Python producer's declaration surfaces.
+use agent_ix_semantic_compiler::targets::python::naming;
 use agent_ix_semantic_ir::json::{to_document_string, Json};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
@@ -68,27 +69,15 @@ pub(super) fn bind_structure(
         if !protocol && members.is_empty() {
             continue;
         }
-        // Match the qualified renderer's title and document naming rules.
-        let words = |c: char| !c.is_ascii_alphanumeric();
         let title = document
             .get("title")
             .and_then(Json::as_str)
             .ok_or("missing schema title")?;
-        let class: String = title
-            .split(words)
-            .filter(|s| !s.is_empty())
-            .map(|word| format!("{}{}", word[..1].to_ascii_uppercase(), &word[1..]))
-            .collect();
+        let class = naming::class_name(title);
         let module = if protocol {
             "constructs.py".to_owned()
         } else {
-            let stem = path
-                .trim_end_matches(".json")
-                .split(words)
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join("_");
-            format!("{stem}.py")
+            naming::module_file(path)
         };
         let source = files
             .get_mut(&module)
@@ -103,19 +92,17 @@ pub(super) fn bind_structure(
             let start = source.find(future).ok_or("missing annotations import")? + future.len();
             source.insert_str(start, &format!("\n\n{import}"));
         }
-        let classes = source.match_indices("\nclass ").filter_map(|(at, _)| {
-            let header = source[at + 1..].lines().next()?;
-            let name = header.strip_prefix("class ")?.split(['(', ':']).next()?;
-            Some((name, at + 1 + header.len()))
-        });
+        let classes = naming::declared_classes(source);
         // Only a concrete module can rename its class to avoid an import.
         // Protocols share constructs.py, where FooModel can be a sibling.
-        let expected = if protocol || classes.clone().any(|(name, _)| name == class) {
+        let expected = if protocol || classes.iter().any(|(name, _)| *name == class) {
             class.clone()
         } else {
             format!("{class}Model")
         };
-        let mut matches = classes.filter_map(|(name, at)| (name == expected).then_some(at));
+        let mut matches = classes
+            .iter()
+            .filter_map(|(name, at)| (*name == expected).then_some(*at));
         let mut at = matches
             .next()
             .ok_or_else(|| format!("missing model class {class}"))?;

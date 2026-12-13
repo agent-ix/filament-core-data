@@ -12,6 +12,11 @@ use crate::array;
 
 const WIRE_FORM: &str = "ix://agent-ix/semantic-core/extension/untagged-union-wire-form";
 
+/// The identity under which the generated `OperationResult` type reserves its
+/// name, so a document type of that name is refused as a collision.
+const OPERATION_RESULT: (&str, &str) =
+    ("ix://agent-ix/generated/OperationResult", "OperationResult");
+
 pub(super) struct Model<'a> {
     pub(super) entries: Vec<Entry<'a>>,
     pub(super) document: &'a Json,
@@ -160,6 +165,8 @@ pub(super) struct Operation<'a> {
     pub(super) name: &'a str,
     pub(super) params: Vec<Member<'a>>,
     pub(super) returns: Option<Member<'a>>,
+    /// The element type of the declared failure.
+    pub(super) fails: Option<String>,
 }
 
 #[derive(Debug)]
@@ -211,10 +218,16 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
     let ir = bundle.get("ir").ok_or(ModelError::Invalid)?;
     let document = Document::read(bundle).ok_or(ModelError::Invalid)?;
     let definitions = ordered(array(ir, "types"));
+    let declares_failure = definitions.iter().any(|node| {
+        array(node, "operations")
+            .iter()
+            .any(|operation| operation.get("fails").is_some())
+    });
     let names = reserve(
         definitions
             .iter()
-            .map(|node| (text(node, "identity"), text(node, "displayName"))),
+            .map(|node| (text(node, "identity"), text(node, "displayName")))
+            .chain(declares_failure.then_some(OPERATION_RESULT)),
     )
     .map_err(ModelError::Names)?;
     let constructs = array(ir, "constructs")
@@ -329,6 +342,9 @@ impl<'a> Resolver<'a> {
                             .map(|parameter| self.member(parameter))
                             .collect(),
                         returns: operation.get("returns").map(|returns| self.member(returns)),
+                        fails: operation
+                            .get("fails")
+                            .map(|fails| self.element(text(fails, "typeRef"))),
                     })
                     .collect(),
             },
