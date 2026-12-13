@@ -34,7 +34,13 @@ pub struct Finding {
 
 /// Collects schema-layer defects.
 pub struct Findings {
+    /// Failures of the published schemas.
     items: Vec<Finding>,
+    /// Failures of the rules that raise the same code beyond what JSON Schema
+    /// expresses: construct obligations, a counter of 2^53 or more, and the
+    /// rational value-type rules. They apply only to a bundle with no schema
+    /// failure.
+    rules: Vec<Finding>,
     /// Identities of the core aliases whose target chain reaches a clock or a
     /// well-formed quantity type reference: a member typed by one is a
     /// clock or quantity member, as one typed by the reference itself.
@@ -42,9 +48,20 @@ pub struct Findings {
 }
 
 impl Findings {
+    /// Whether an object names a member outside `allowed`, which
+    /// `propertyNames` refuses at the object.
+    fn has_name_outside(&self, value: &Json, allowed: &[&str]) -> bool {
+        value.as_object().is_some_and(|members| {
+            members
+                .iter()
+                .any(|(name, _)| !allowed.contains(&name.as_str()))
+        })
+    }
+
     fn new() -> Self {
         Findings {
             items: Vec::new(),
+            rules: Vec::new(),
             special_aliases: std::collections::HashSet::new(),
         }
     }
@@ -56,11 +73,22 @@ impl Findings {
         });
     }
 
-    /// The findings, with every location that is a strict prefix of another
-    /// dropped, so one violation inside a cascade yields one diagnostic at the
-    /// deepest failing node.
-    #[implements("FR-068-AC-46")]
-    fn deepest(self) -> Vec<Finding> {
+    fn rule(&mut self, pointer: &str, message: impl Into<String>) {
+        self.rules.push(Finding {
+            pointer: pointer.to_string(),
+            message: message.into(),
+        });
+    }
+
+    /// The schema failures, or the rule failures when there are none, with
+    /// every location that is a strict prefix of another dropped, so one
+    /// violation inside a cascade yields one diagnostic at the deepest failing
+    /// node.
+    #[implements("FR-036-AC-26", "FR-068-AC-46")]
+    fn deepest(mut self) -> Vec<Finding> {
+        if self.items.is_empty() {
+            self.items = std::mem::take(&mut self.rules);
+        }
         // A finding is shadowed when another pointer begins with it followed
         // by `/`. Every such pointer lists the shadowed one among the
         // prefixes that end before one of its own `/`, so collecting those
@@ -204,9 +232,100 @@ fn is_unit(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| ('!'..='~').contains(&c))
 }
 
+/// RFC 3339 section 5.6 `date-time`: a valid calendar date and time, a numeric
+/// offset or `Z`, and a leap second only at 23:59:60 UTC.
+#[implements("FR-068-AC-49")]
+fn is_date_time(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let digits = |from: usize, count: usize| -> Option<u32> {
+        let part = bytes.get(from..from + count)?;
+        part.iter().all(u8::is_ascii_digit).then(|| {
+            part.iter()
+                .fold(0, |sum, digit| sum * 10 + u32::from(digit - b'0'))
+        })
+    };
+    let separator =
+        |at: usize, expected: &[u8]| bytes.get(at).is_some_and(|byte| expected.contains(byte));
+    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
+        digits(0, 4),
+        digits(5, 2),
+        digits(8, 2),
+        digits(11, 2),
+        digits(14, 2),
+        digits(17, 2),
+    ) else {
+        return false;
+    };
+    if !(separator(4, b"-")
+        && separator(7, b"-")
+        && separator(10, b"Tt")
+        && separator(13, b":")
+        && separator(16, b":"))
+    {
+        return false;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if !(1..=12).contains(&month) || day < 1 || day > days[month as usize - 1] {
+        return false;
+    }
+    if hour > 23 || minute > 59 || second > 60 {
+        return false;
+    }
+    let mut rest = 19;
+    if separator(rest, b".") {
+        let fraction = bytes[rest + 1..]
+            .iter()
+            .take_while(|byte| byte.is_ascii_digit())
+            .count();
+        if fraction == 0 {
+            return false;
+        }
+        rest += 1 + fraction;
+    }
+    let offset_minutes: i64 = match bytes.get(rest) {
+        Some(b'Z' | b'z') if rest + 1 == bytes.len() => 0,
+        Some(sign @ (b'+' | b'-')) if rest + 6 == bytes.len() && separator(rest + 3, b":") => {
+            let (Some(offset_hour), Some(offset_minute)) =
+                (digits(rest + 1, 2), digits(rest + 4, 2))
+            else {
+                return false;
+            };
+            if offset_hour > 23 || offset_minute > 59 {
+                return false;
+            }
+            let minutes = i64::from(offset_hour * 60 + offset_minute);
+            if *sign == b'-' {
+                -minutes
+            } else {
+                minutes
+            }
+        }
+        _ => return false,
+    };
+    if second == 60 {
+        let utc = (i64::from(hour * 60 + minute) - offset_minutes).rem_euclid(1440);
+        return utc == 23 * 60 + 59;
+    }
+    true
+}
+
 const SCALARS: &[&str] = &[
     "boolean", "integer", "decimal", "float32", "float64", "string", "bytes", "date", "datetime",
-    "duration", "uuid", "any",
+    "duration", "uuid", "any", "rational",
 ];
 /// The inclusive upper bound for an FR-144 JSON integer counter in Semantic IR.
 pub const MAX_SAFE_INTEGER: i64 = 9_007_199_254_740_991;
@@ -396,8 +515,20 @@ fn expect_integer(value: Option<&Json>, pointer: &str, min: i64, what: &str, f: 
         None => return,
     };
     match value.as_i64() {
-        Some(number) if number >= min && number <= MAX_SAFE_INTEGER => {}
-        _ => f.push(pointer, what.to_string()),
+        Some(number) if number >= min => {}
+        Some(_) => f.push(pointer, what.to_string()),
+        None => match value.as_f64() {
+            // An integer beyond the safe range satisfies the published schema;
+            // only the counter rule refuses it.
+            Some(number)
+                if number.is_finite()
+                    && number.fract() == 0.0
+                    && number > MAX_SAFE_INTEGER as f64 =>
+            {
+                f.rule(pointer, what.to_string());
+            }
+            _ => f.push(pointer, what.to_string()),
+        },
     }
 }
 
@@ -424,12 +555,16 @@ fn decimal_policy_schema(policy: &Json, at: &str, f: &mut Findings) {
         f,
     );
     if let Some(precision) = policy.get("precision").and_then(Json::as_i64) {
-        if !(1..=38).contains(&precision) {
-            f.push(at, "a decimal precision is between 1 and 38");
+        let in_range = (1..=38).contains(&precision);
+        if !in_range {
+            f.push(&precision_at, "a decimal precision is between 1 and 38");
         }
         if let Some(scale) = policy.get("scale").and_then(Json::as_i64) {
-            if !(0..=38).contains(&scale) || scale > precision {
-                f.push(at, "a decimal scale is between zero and the precision");
+            if !(0..=38).contains(&scale) || (in_range && scale > precision) {
+                f.push(
+                    &scale_at,
+                    "a decimal scale is between zero and the precision",
+                );
             }
         }
     }
@@ -570,6 +705,256 @@ pub fn is_construct_name(text: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
+/// The members a construct declaration may list under `members`.
+const DECLARATION_MEMBER_NAMES: &[&str] = &[
+    "fields",
+    "variants",
+    "relationships",
+    "operations",
+    "clauses",
+    "supertypes",
+    "abstract",
+    "identityFields",
+    "owner",
+    "members",
+    "occurrenceField",
+    "states",
+    "transitions",
+    "steps",
+    "persists",
+    "vocabulary",
+    "direction",
+    "interfaceType",
+    "multiplicity",
+    "declaredType",
+    "flowDirection",
+    "sourceEnd",
+    "targetEnd",
+    "sourceElement",
+    "targetElement",
+    "featureOrder",
+    "target",
+    "positions",
+];
+
+/// The members a construct declaration may list under `references`.
+const DECLARATION_REFERENCE_NAMES: &[&str] = &[
+    "owner",
+    "members",
+    "transitions",
+    "steps",
+    "persists",
+    "interfaceType",
+    "declaredType",
+    "sourceEnd",
+    "targetEnd",
+    "sourceElement",
+    "targetElement",
+    "target",
+];
+
+const DECLARATION_RULES: &[&str] = &[
+    "identity_field_required",
+    "identity_field_forbidden",
+    "min_clauses",
+    "occurrence_field_required",
+    "no_fields",
+    "no_operations",
+    "min_operations",
+    "single_owner",
+    "exclusive_membership",
+    "members_not_namespace",
+];
+
+/// `semantic-ir.schema.json#/$defs/constructDeclaration`: its members and the
+/// conditionals that bind `members.target` and `members.positions` to the
+/// declared shape and meaning.
+fn construct_declaration_schema(construct: &Json, at: &str, f: &mut Findings) {
+    if !expect_object(construct, at, "a construct declaration", f) {
+        return;
+    }
+    const MEMBERS: &[&str] = &[
+        "identity",
+        "shape",
+        "members",
+        "references",
+        "rules",
+        "meaning",
+        "immutable",
+    ];
+    require_members(
+        construct,
+        at,
+        &["identity", "shape", "members", "meaning"],
+        f,
+    );
+    forbid_extra(construct, at, MEMBERS, f);
+    expect_enum(
+        construct.get("identity"),
+        &child(at, "identity"),
+        &["identified", "value", "none"],
+        "a declaration identity",
+        f,
+    );
+    let shapes = &[
+        "record",
+        "enumeration",
+        "interface",
+        "state_machine",
+        "sequence",
+        "namespace",
+        "alias",
+        "tuple",
+    ];
+    expect_enum(
+        construct.get("shape"),
+        &child(at, "shape"),
+        shapes,
+        "a declaration shape",
+        f,
+    );
+    expect_string(
+        construct.get("meaning"),
+        &child(at, "meaning"),
+        1,
+        "a meaning",
+        f,
+    );
+    expect_bool(
+        construct.get("immutable"),
+        &child(at, "immutable"),
+        "immutable",
+        f,
+    );
+    let members_at = child(at, "members");
+    if let Some(members) = construct.get("members") {
+        if expect_object(members, &members_at, "declaration members", f) {
+            if f.has_name_outside(members, DECLARATION_MEMBER_NAMES) {
+                f.push(&members_at, "declaration members name core members only");
+            }
+            for (name, presence) in members.as_object().unwrap_or(&[]) {
+                expect_enum(
+                    Some(presence),
+                    &child(&members_at, name),
+                    &["required", "optional", "forbidden"],
+                    "a member presence",
+                    f,
+                );
+            }
+        }
+    }
+    let references_at = child(at, "references");
+    if let Some(references) = construct.get("references") {
+        if expect_object(references, &references_at, "declaration references", f) {
+            if f.has_name_outside(references, DECLARATION_REFERENCE_NAMES) {
+                f.push(
+                    &references_at,
+                    "declaration references name core members only",
+                );
+            }
+            for (name, roles) in references.as_object().unwrap_or(&[]) {
+                let roles_at = child(&references_at, name);
+                if !expect_array(roles, &roles_at, "a reference's roles", f) {
+                    continue;
+                }
+                let items = roles.as_array().unwrap_or(&[]);
+                if items.is_empty() {
+                    f.push(&roles_at, "a reference admits at least one role");
+                }
+                for (position, role) in items.iter().enumerate() {
+                    expect_shape(
+                        Some(role),
+                        &index(&roles_at, position),
+                        is_namespaced_name,
+                        "a role is <ns>:<name>",
+                        f,
+                    );
+                }
+                if has_duplicate_strings(items) {
+                    f.push(&roles_at, "roles are unique");
+                }
+            }
+        }
+    }
+    if let Some(rules) = construct.get("rules") {
+        let rules_at = child(at, "rules");
+        if expect_array(rules, &rules_at, "rules", f) {
+            let items = rules.as_array().unwrap_or(&[]);
+            for (position, rule) in items.iter().enumerate() {
+                expect_enum(
+                    Some(rule),
+                    &index(&rules_at, position),
+                    DECLARATION_RULES,
+                    "a declaration rule",
+                    f,
+                );
+            }
+            if has_duplicate_strings(items) {
+                f.push(&rules_at, "rules are unique");
+            }
+        }
+    }
+    // The conditionals on the declared shape and meaning.
+    let shape = construct.get("shape");
+    let is_shape = |name: &str| shape.and_then(Json::as_str) == Some(name);
+    let meaning_is_value_type =
+        construct.get("meaning").and_then(Json::as_str) == Some(VALUE_TYPE_MEANING);
+    let target = construct.get("members").and_then(|m| m.get("target"));
+    let positions = construct.get("members").and_then(|m| m.get("positions"));
+    let members_object = construct
+        .get("members")
+        .is_some_and(|members| members.as_object().is_some());
+    let target_is = |allowed: &[&str]| {
+        target.is_none_or(|presence| {
+            presence
+                .as_str()
+                .is_some_and(|text| allowed.contains(&text))
+        })
+    };
+    if shape.is_some() && is_shape("alias") {
+        if members_object && target.is_none() {
+            f.push(&members_at, "an alias declares its target");
+        } else if !target_is(&["required"]) {
+            f.push(
+                &child(&members_at, "target"),
+                "an alias requires its target",
+            );
+        }
+    }
+    if shape.is_some() && !is_shape("alias") {
+        let allowed: &[&str] = if meaning_is_value_type && construct.has("meaning") {
+            &["optional", "forbidden"]
+        } else {
+            &["forbidden"]
+        };
+        if !target_is(allowed) {
+            f.push(
+                &child(&members_at, "target"),
+                "only an alias or a value type admits a target",
+            );
+        }
+    }
+    if shape.is_some() && is_shape("tuple") {
+        if members_object && positions.is_none() {
+            f.push(&members_at, "a tuple declares its positions");
+        } else if positions.is_some_and(|presence| presence.as_str() != Some("required")) {
+            f.push(
+                &child(&members_at, "positions"),
+                "a tuple requires its positions",
+            );
+        }
+    }
+    if shape.is_some()
+        && !is_shape("tuple")
+        && positions.is_some_and(|presence| presence.as_str() != Some("forbidden"))
+    {
+        f.push(
+            &child(&members_at, "positions"),
+            "only a tuple admits positions",
+        );
+    }
+}
+
 /// Walks the `constructs` table: each entry's shape and declaration, and one
 /// entry per kind.
 fn constructs_schema<'a>(constructs: &'a Json, at: &str, f: &mut Findings) -> ConstructTable<'a> {
@@ -594,27 +979,19 @@ fn constructs_schema<'a>(constructs: &'a Json, at: &str, f: &mut Findings) -> Co
             f,
         );
         let construct_at = child(&entry_at, "construct");
+        if let Some(construct) = entry.get("construct") {
+            construct_declaration_schema(construct, &construct_at, f);
+        }
         let declaration = entry.get("construct").and_then(|construct| {
             Declaration::read(construct)
                 .map_err(|refused| {
-                    f.push(
+                    f.rule(
                         &format!("{construct_at}{}", refused.pointer),
                         refused.message,
                     );
                 })
                 .ok()
         });
-        if let Some(declaration) = &declaration {
-            let references_at = child(&construct_at, "references");
-            for (member, roles) in &declaration.references {
-                let member_at = child(&references_at, member.name());
-                for (position, role) in roles.iter().enumerate() {
-                    if !is_namespaced_name(role) {
-                        f.push(&index(&member_at, position), "a role is <ns>:<name>");
-                    }
-                }
-            }
-        }
         let kind_at = child(&entry_at, "kind");
         let Some((module, name)) = entry
             .get("kind")
@@ -623,7 +1000,7 @@ fn constructs_schema<'a>(constructs: &'a Json, at: &str, f: &mut Findings) -> Co
             continue;
         };
         if table.position(module, name).is_some() {
-            f.push(
+            f.rule(
                 &kind_at,
                 format!("constructs declares the kind {module}/{name} once"),
             );
@@ -870,7 +1247,7 @@ fn semantic_ir(ir: &Json, at: &str, f: &mut Findings) {
                     .and_then(Json::as_str)
                     != Some(POPULATION_MEANING)
             {
-                f.push(
+                f.rule(
                     &child(&index(&constructs_at, position), "kind"),
                     format!("constructs declares {module}/{name}, and no type definition or population is of that kind"),
                 );
@@ -949,7 +1326,7 @@ fn population_schema(
     {
         match table.position(module, name) {
             Some(found) => table.entries[found].used = true,
-            None => f.push(
+            None => f.rule(
                 &kind_at,
                 format!("the kind {module}/{name} names no constructs entry"),
             ),
@@ -1146,8 +1523,14 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         && declaration_position
             .and_then(|position| table.entries[position].declaration.as_ref())
             .is_some_and(|declaration| declaration.meaning == VALUE_TYPE_MEANING);
-    if definition.has("unit") && !rational_value_type {
-        f.push(
+    if rational && !rational_value_type {
+        f.rule(
+            &child(at, "scalar"),
+            "the Rational scalar is carried by a Rational value type only",
+        );
+    }
+    if definition.has("unit") && rational && !rational_value_type {
+        f.rule(
             &child(at, "unit"),
             "a type-level unit is carried by a Rational value type only",
         );
@@ -1184,12 +1567,7 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         let constraints_at = child(at, "constraints");
         if expect_array(constraints, &constraints_at, "constraints", f) {
             for (position, constraint) in constraints.as_array().unwrap_or(&[]).iter().enumerate() {
-                constraint_schema(
-                    constraint,
-                    &index(&constraints_at, position),
-                    rational_value_type,
-                    f,
-                );
+                constraint_schema(constraint, &index(&constraints_at, position), rational, f);
             }
         }
     }
@@ -1197,30 +1575,11 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         extension_array(extensions, &child(at, "extensions"), f);
     }
 
-    let kind = definition.get("kind").and_then(Json::as_str).unwrap_or("");
-    // The member each core kind requires, and the article its name takes.
-    let required = match kind {
-        "scalar" => Some(("a", "scalar")),
-        "record" => Some(("a", "fields")),
-        "enum" | "union" => Some(("an", "variants")),
-        "alias" | "reference" => Some(("an", "target")),
-        "sequence" => Some(("a", "items")),
-        "map" => Some(("a", "values")),
-        "option" => Some(("an", "inner")),
-        _ => None,
-    };
-    if let Some((article, member)) = required {
-        if !definition.has(member) {
-            f.push(
-                at,
-                format!("{article} {kind} type definition requires {member}"),
-            );
-        }
-    }
-    option_schema(definition, at, kind, f);
-    map_schema(definition, at, kind, f);
-    match construct {
-        Some((module, name)) => match declaration_position {
+    kind_conditionals(definition, at, f);
+    option_schema(definition, at, f);
+    map_schema(definition, at, f);
+    if let Some((module, name)) = construct {
+        match declaration_position {
             Some(found) => {
                 let entry = &mut table.entries[found];
                 entry.used = true;
@@ -1228,30 +1587,10 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
                     construct_schema(definition, at, name, declaration, f);
                 }
             }
-            None => f.push(
+            None => f.rule(
                 &kind_at,
                 format!("the kind {module}/{name} names no constructs entry"),
             ),
-        },
-        None => {
-            let construct_members = Member::ALL
-                .iter()
-                .filter(|member| member.default_presence() == Presence::Forbidden);
-            for member in construct_members {
-                // `target` is shared by the two core alias kinds as well as
-                // by construct aliases; the core kind's required-member rule
-                // above validates its presence.
-                if *member == Member::Target && matches!(kind, "alias" | "reference") {
-                    continue;
-                }
-                let name = member.name();
-                if definition.has(name) {
-                    f.push(
-                        &child(at, name),
-                        format!("{name} is carried by a construct kind only"),
-                    );
-                }
-            }
         }
     }
     expect_bool(
@@ -1305,26 +1644,13 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         );
     }
     construct_lists(definition, at, f);
-    if definition.get("kind").and_then(Json::as_str).is_some() && kind != "record" {
-        for name in ["relationships", "operations"] {
-            if definition.has(name) {
-                f.push(
-                    &child(at, name),
-                    format!("{name} are carried by a record type definition only"),
-                );
-            }
-        }
-    }
-
-    if !rational_value_type {
-        expect_enum(
-            definition.get("scalar"),
-            &child(at, "scalar"),
-            SCALARS,
-            "scalar",
-            f,
-        );
-    }
+    expect_enum(
+        definition.get("scalar"),
+        &child(at, "scalar"),
+        SCALARS,
+        "scalar",
+        f,
+    );
     expect_enum(
         definition.get("textProfile"),
         &child(at, "textProfile"),
@@ -1332,15 +1658,6 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         "textProfile",
         f,
     );
-    if definition.has("textProfile")
-        && (definition.get("kind").and_then(Json::as_str) != Some("scalar")
-            || definition.get("scalar").and_then(Json::as_str) != Some("string"))
-    {
-        f.push(
-            &child(at, "textProfile"),
-            "a text profile is carried by a scalar type definition of scalar string only",
-        );
-    }
     for name in ["target", "items", "values"] {
         expect_shape(
             definition.get(name),
@@ -1407,13 +1724,14 @@ fn construct_schema(
 ) {
     let value_type = declaration.shape != Shape::Alias && declaration.meaning == VALUE_TYPE_MEANING;
     if declaration.shape == Shape::Alias || value_type {
-        expect_shape(
-            definition.get("target"),
-            &child(at, "target"),
-            is_semantic_identity,
-            "an alias target is a document or native type identity",
-            f,
-        );
+        if let Some(target) = definition.get("target") {
+            if !target.as_str().is_some_and(is_semantic_identity) {
+                f.rule(
+                    &child(at, "target"),
+                    "an alias target is a document or native type identity",
+                );
+            }
+        }
     }
     for member in Member::ALL {
         let name = member.name();
@@ -1424,10 +1742,10 @@ fn construct_schema(
         };
         match presence {
             Presence::Required if !definition.has(name) => {
-                f.push(at, format!("a {kind} construct requires {name}"));
+                f.rule(at, format!("a {kind} construct requires {name}"));
             }
             Presence::Forbidden if definition.has(name) => {
-                f.push(
+                f.rule(
                     &child(at, name),
                     format!("a {kind} construct carries no {name}"),
                 );
@@ -1442,7 +1760,7 @@ fn construct_schema(
             .and_then(Json::as_array)
             .is_some_and(<[Json]>::is_empty)
         {
-            f.push(
+            f.rule(
                 &child(at, name),
                 format!("a {kind} construct declares at least one of {name}"),
             );
@@ -1458,39 +1776,14 @@ fn construct_schema(
             .and_then(Json::as_array)
             .is_some_and(<[Json]>::is_empty)
         {
-            f.push(&child(at, name), message);
+            f.rule(&child(at, name), message);
         }
     }
 }
 
-/// The members an option value type never carries (FR-148, FSpec FR-154
-/// "Option value types"): it has exactly one `inner`, a type identity.
-/// `target` and `positions` are refused by the construct-member rule that
-/// every core kind shares.
-const OPTION_FOREIGN_MEMBERS: &[&str] = &[
-    "fields",
-    "supertypes",
-    "items",
-    "values",
-    "variants",
-    "clauses",
-    "operations",
-    "relationships",
-];
-
-/// The shape of the core kind `option` and of its `inner` member (FR-148).
-/// A well-formed identity that names no type, a nested option and a clock
-/// are decided by the rule layer, not here.
-fn option_schema(definition: &Json, at: &str, kind: &str, f: &mut Findings) {
-    if kind != "option" {
-        if definition.has("inner") {
-            f.push(
-                &child(at, "inner"),
-                "inner is carried by an option type only",
-            );
-        }
-        return;
-    }
+/// The shape of an option type's `inner` (FR-148). A well-formed identity that
+/// names no type, a nested option and a clock are decided by the rule layer.
+fn option_schema(definition: &Json, at: &str, f: &mut Findings) {
     expect_shape(
         definition.get("inner"),
         &child(at, "inner"),
@@ -1498,74 +1791,12 @@ fn option_schema(definition: &Json, at: &str, kind: &str, f: &mut Findings) {
         "an option inner is one type identity ix://<owner>/<name>",
         f,
     );
-    for name in OPTION_FOREIGN_MEMBERS {
-        if definition.has(name) {
-            f.push(
-                &child(at, name),
-                format!("an option type carries no {name}, only inner"),
-            );
-        }
-    }
-    if definition
-        .get("constraints")
-        .and_then(Json::as_array)
-        .is_some_and(|constraints| !constraints.is_empty())
-    {
-        f.push(
-            &child(at, "constraints"),
-            "an option type carries no constraints",
-        );
-    }
 }
 
-/// The members a map type never carries (FSpec FR-154 "Map types"): it has
-/// `keys`, `values` and `bound` and nothing another kind declares. `target`
-/// is refused by the construct-member rule that every core kind shares.
-const MAP_FOREIGN_MEMBERS: &[&str] = &[
-    "fields",
-    "identityFields",
-    "operations",
-    "supertypes",
-    "clauses",
-    "positions",
-    "variants",
-    "items",
-    "inner",
-];
-
-/// The shape of a map type's `keys` and `bound` (FSpec FR-154 "Map types",
-/// FR-154-AC-48). Both are optional on a map, so a map written before them is
-/// unchanged, but one without the other is a map with no default to fall back
-/// on and is refused at the type. A key that names no type, or no scalar key
-/// type, and an unordered bound are decided by the rule layer, not here.
-fn map_schema(definition: &Json, at: &str, kind: &str, f: &mut Findings) {
-    if kind != "map" {
-        for name in ["keys", "bound"] {
-            if definition.has(name) {
-                f.push(
-                    &child(at, name),
-                    format!("{name} is carried by a map type only"),
-                );
-            }
-        }
-        return;
-    }
-    for name in MAP_FOREIGN_MEMBERS {
-        if definition.has(name) {
-            f.push(
-                &child(at, name),
-                format!("a map type carries keys, values and bound, not {name}"),
-            );
-        }
-    }
-    for (present, absent) in [("keys", "bound"), ("bound", "keys")] {
-        if definition.has(present) && !definition.has(absent) {
-            f.push(
-                at,
-                format!("a map type that declares {present} declares {absent}"),
-            );
-        }
-    }
+/// The shape of a map type's `keys` and `bound` (FSpec FR-154 "Map types").
+/// A key that names no type, or no scalar key type, and an unordered bound are
+/// decided by the rule layer.
+fn map_schema(definition: &Json, at: &str, f: &mut Findings) {
     expect_shape(
         definition.get("keys"),
         &child(at, "keys"),
@@ -1585,6 +1816,175 @@ fn map_schema(definition: &Json, at: &str, kind: &str, f: &mut Findings) {
                 expect_integer(bound.get(name), &child(&bound_at, name), 0, what, f);
             }
         }
+    }
+}
+
+/// The conditionals of `typeDefinition.allOf` that turn on `kind`, `scalar` and
+/// `textProfile`. A conditional that names `properties.kind` without requiring
+/// it holds when `kind` is absent, so its `then` applies to the type.
+#[implements("FR-036-AC-24")]
+fn kind_conditionals(definition: &Json, at: &str, f: &mut Findings) {
+    const CONSTRUCT_MEMBERS: &[&str] = &[
+        "identityFields",
+        "owner",
+        "members",
+        "occurrenceField",
+        "states",
+        "transitions",
+        "steps",
+        "persists",
+        "vocabulary",
+        "direction",
+        "interfaceType",
+        "multiplicity",
+        "declaredType",
+        "flowDirection",
+        "sourceEnd",
+        "targetEnd",
+        "sourceElement",
+        "targetElement",
+        "featureOrder",
+        "positions",
+    ];
+    let kind = definition.get("kind");
+    let text = kind.and_then(Json::as_str);
+    let present = kind.is_some();
+    let is = |names: &[&str]| !present || text.is_some_and(|text| names.contains(&text));
+    let forbid = |names: &[&str], f: &mut Findings| {
+        for name in names {
+            if definition.has(name) {
+                f.push(
+                    &child(at, name),
+                    format!("{name} is not admitted by this kind"),
+                );
+            }
+        }
+    };
+    let require = |name: &str, f: &mut Findings| {
+        if !definition.has(name) {
+            f.push(at, format!("this kind requires {name}"));
+        }
+    };
+    if definition.has("textProfile") {
+        if !present || !definition.has("scalar") {
+            require("kind", f);
+            require("scalar", f);
+        }
+        if present && text != Some("scalar") {
+            f.push(
+                &child(at, "kind"),
+                "a text profile is carried by a scalar type",
+            );
+        }
+        if definition
+            .get("scalar")
+            .is_some_and(|scalar| scalar.as_str() != Some("string"))
+        {
+            f.push(
+                &child(at, "scalar"),
+                "a text profile is carried by a string scalar",
+            );
+        }
+    }
+    if definition.get("scalar").and_then(Json::as_str) == Some("rational") {
+        if present && kind.is_some_and(|kind| kind.as_object().is_none()) {
+            f.push(&child(at, "kind"), "a Rational type names a construct kind");
+        }
+    } else {
+        forbid(&["unit"], f);
+    }
+    if is(&["scalar"]) {
+        require("scalar", f);
+    }
+    if is(&[
+        "scalar", "record", "enum", "union", "sequence", "map", "option",
+    ]) && present
+    {
+        forbid(&["target"], f);
+    }
+    if is(&["record"]) {
+        require("fields", f);
+    }
+    if is(&["enum", "union"]) {
+        require("variants", f);
+    }
+    if is(&["alias", "reference"]) {
+        require("target", f);
+    }
+    if is(&["sequence"]) {
+        require("items", f);
+    }
+    if is(&["map"]) {
+        require("values", f);
+        if definition.has("keys") != definition.has("bound") {
+            f.push(
+                at,
+                "a map type that declares keys declares bound, and the reverse",
+            );
+        }
+        forbid(
+            &[
+                "fields",
+                "identityFields",
+                "operations",
+                "supertypes",
+                "clauses",
+                "positions",
+                "variants",
+                "items",
+                "inner",
+            ],
+            f,
+        );
+    }
+    if present && text != Some("map") {
+        forbid(&["keys", "bound"], f);
+    }
+    if text == Some("option") {
+        require("inner", f);
+        forbid(
+            &[
+                "fields",
+                "supertypes",
+                "items",
+                "values",
+                "variants",
+                "positions",
+                "clauses",
+            ],
+            f,
+        );
+        if definition
+            .get("constraints")
+            .and_then(Json::as_array)
+            .is_some_and(|constraints| !constraints.is_empty())
+        {
+            f.push(
+                &child(at, "constraints"),
+                "an option type carries no constraints",
+            );
+        }
+    }
+    if present && text != Some("option") {
+        forbid(&["inner"], f);
+    }
+    if text.is_some_and(|text| {
+        [
+            "scalar",
+            "enum",
+            "union",
+            "alias",
+            "sequence",
+            "map",
+            "reference",
+            "option",
+        ]
+        .contains(&text)
+    }) {
+        forbid(&["relationships", "operations"], f);
+    }
+    if text.is_some() {
+        forbid(CONSTRUCT_MEMBERS, f);
     }
 }
 
@@ -2175,7 +2575,6 @@ fn relationship_target_end_schema(end: Option<&Json>, at: &str, f: &mut Findings
 /// checks, and `role` format check.
 fn relationship_end_schema(end: Option<&Json>, at: &str, required: &[&str], f: &mut Findings) {
     let Some(end) = end else {
-        f.push(at, "a relationship end is required");
         return;
     };
     if !expect_object(end, at, "a relationship end", f) {
@@ -2522,8 +2921,11 @@ fn occurrence_schema(occurrence: &Json, at: &str, f: &mut Findings) {
         );
     }
     if let Some(observed) = occurrence.get("observedAt") {
-        if observed.as_str().is_none() {
-            f.push(&child(at, "observedAt"), "observedAt is a date-time string");
+        if !observed.as_str().is_some_and(is_date_time) {
+            f.push(
+                &child(at, "observedAt"),
+                "observedAt is an RFC 3339 date-time",
+            );
         }
     }
 }
@@ -2858,6 +3260,35 @@ const MANIFEST_MEMBERS: &[&str] = &[
     "extensions",
 ];
 
+/// An array of non-empty strings, with the `minItems` and `uniqueItems` the
+/// published schema states for it.
+fn string_array(value: Option<&Json>, at: &str, min_items: usize, unique: bool, f: &mut Findings) {
+    let Some(values) = value else { return };
+    if !expect_array(values, at, "a list of strings", f) {
+        return;
+    }
+    let items = values.as_array().unwrap_or(&[]);
+    if items.len() < min_items {
+        f.push(at, "a list carries at least one entry");
+    }
+    for (position, item) in items.iter().enumerate() {
+        expect_string(Some(item), &index(at, position), 1, "an entry", f);
+    }
+    if unique && has_duplicate_strings(items) {
+        f.push(at, "entries are unique");
+    }
+}
+
+/// An array of identities that repeats none.
+fn unique_identities(value: Option<&Json>, at: &str, f: &mut Findings) {
+    identity_array(value, at, f);
+    if let Some(items) = value.and_then(Json::as_array) {
+        if has_duplicate_strings(items) {
+            f.push(at, "entries are unique");
+        }
+    }
+}
+
 fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
     if !expect_object(manifest, at, "a package manifest", f) {
         return;
@@ -2899,6 +3330,14 @@ fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
             );
         }
     }
+    string_array(
+        manifest.get("sourceRoots"),
+        &child(at, "sourceRoots"),
+        1,
+        true,
+        f,
+    );
+    unique_identities(manifest.get("mappings"), &child(at, "mappings"), f);
     if let Some(exports) = manifest.get("exports") {
         let exports_at = child(at, "exports");
         if expect_array(exports, &exports_at, "exports", f) {
@@ -2964,6 +3403,9 @@ fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
                     "a version constraint",
                     f,
                 );
+                for name in ["exports", "capabilities"] {
+                    string_array(import.get(name), &child(&import_at, name), 0, true, f);
+                }
             }
         }
     }
@@ -3001,6 +3443,29 @@ fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
                     f,
                 );
                 manifest_targets(profile.get("targets"), &child(&profile_at, "targets"), f);
+                expect_string(
+                    profile.get("name"),
+                    &child(&profile_at, "name"),
+                    1,
+                    "a profile name",
+                    f,
+                );
+                string_array(
+                    profile.get("exports"),
+                    &child(&profile_at, "exports"),
+                    0,
+                    true,
+                    f,
+                );
+                unique_identities(profile.get("mappings"), &child(&profile_at, "mappings"), f);
+                if let Some(options) = profile.get("options") {
+                    expect_object(
+                        options,
+                        &child(&profile_at, "options"),
+                        "profile options",
+                        f,
+                    );
+                }
             }
         }
     }
@@ -3018,7 +3483,11 @@ fn manifest_targets(targets: Option<&Json>, at: &str, f: &mut Findings) {
     if !expect_array(targets, at, "targets", f) {
         return;
     }
-    for (position, target) in targets.as_array().unwrap_or(&[]).iter().enumerate() {
+    let entries = targets.as_array().unwrap_or(&[]);
+    if has_duplicate_strings(entries) {
+        f.push(at, "targets are unique");
+    }
+    for (position, target) in entries.iter().enumerate() {
         match target.as_str() {
             Some(text) if TARGETS.contains(&text) || REPRESENTATION_FORMATS.contains(&text) => {}
             _ => f.push(
@@ -3237,11 +3706,14 @@ fn profile_schema(profile: &Json, at: &str, f: &mut Findings) {
         "enrichment",
         f,
     );
-    identity_array(
+    unique_identities(
         profile.get("allowedOmissions"),
         &child(at, "allowedOmissions"),
         f,
     );
+    if let Some(options) = profile.get("options") {
+        expect_object(options, &child(at, "options"), "profile options", f);
+    }
     if let Some(extensions) = profile.get("extensions") {
         extension_array(extensions, &child(at, "extensions"), f);
     }
@@ -3448,8 +3920,100 @@ fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
             }
         }
     }
-    for name in ["externalReads", "externalWrites", "omittedIdentities"] {
+    for name in [
+        "externalReads",
+        "externalWrites",
+        "omittedIdentities",
+        "provenanceSources",
+        "groupingKeys",
+        "selectedIdentities",
+    ] {
         identity_array(transformation.get(name), &child(at, name), f);
+    }
+    for name in ["omittedIdentities", "selectedIdentities", "failureStates"] {
+        if let Some(items) = transformation.get(name).and_then(Json::as_array) {
+            if has_duplicate_strings(items) {
+                f.push(&child(at, name), "entries are unique");
+            }
+        }
+    }
+    if transformation
+        .get("selectedIdentities")
+        .and_then(Json::as_array)
+        .is_some_and(<[Json]>::is_empty)
+    {
+        f.push(
+            &child(at, "selectedIdentities"),
+            "at least one identity is selected",
+        );
+    }
+    string_array(
+        transformation.get("sourceLoci"),
+        &child(at, "sourceLoci"),
+        1,
+        true,
+        f,
+    );
+    for name in [
+        "window",
+        "ordering",
+        "aggregateSemantics",
+        "encoding",
+        "presentationMediaType",
+    ] {
+        expect_string(
+            transformation.get(name),
+            &child(at, name),
+            1,
+            "a text member",
+            f,
+        );
+    }
+    expect_enum(
+        transformation.get("conflictPolicy"),
+        &child(at, "conflictPolicy"),
+        &["reject", "source-wins", "target-wins", "merge"],
+        "a conflict policy",
+        f,
+    );
+    expect_enum(
+        transformation.get("lateDataPolicy"),
+        &child(at, "lateDataPolicy"),
+        &["reject", "revise", "side-output"],
+        "a late data policy",
+        f,
+    );
+    expect_enum(
+        transformation.get("lifetime"),
+        &child(at, "lifetime"),
+        &["request", "run", "session", "durable"],
+        "a lifetime",
+        f,
+    );
+    expect_enum(
+        transformation.get("decodePolicy"),
+        &child(at, "decodePolicy"),
+        &["strict", "preserve-unknown"],
+        "a decode policy",
+        f,
+    );
+    if let Some(laws) = transformation.get("getPutLaws") {
+        let laws_at = child(at, "getPutLaws");
+        if expect_array(laws, &laws_at, "getPutLaws", f) {
+            let items = laws.as_array().unwrap_or(&[]);
+            for (position, law) in items.iter().enumerate() {
+                expect_enum(
+                    Some(law),
+                    &index(&laws_at, position),
+                    &["get-put", "put-get", "put-put"],
+                    "a lens law",
+                    f,
+                );
+            }
+            if has_duplicate_strings(items) {
+                f.push(&laws_at, "laws are unique");
+            }
+        }
     }
     expect_enum(
         transformation.get("preservation"),
@@ -3482,6 +4046,23 @@ fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
     require_members(transformation, at, obliged, f);
     if transformation.get("purity").and_then(Json::as_str) == Some("effectful") {
         require_members(transformation, at, &["provenanceSources"], f);
+        let lacks_entries = |name: &str| {
+            transformation
+                .get(name)
+                .is_some_and(|value| value.as_array().is_none_or(<[Json]>::is_empty))
+        };
+        if lacks_entries("provenanceSources") {
+            f.push(
+                &child(at, "provenanceSources"),
+                "an effectful transformation names at least one provenance source",
+            );
+        }
+        if lacks_entries("externalReads") && lacks_entries("externalWrites") {
+            f.push(
+                at,
+                "an effectful transformation declares an external read or write",
+            );
+        }
     }
     if transformation.get("purity").and_then(Json::as_str) == Some("pure") {
         for name in ["externalReads", "externalWrites"] {

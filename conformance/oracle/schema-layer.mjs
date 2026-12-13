@@ -150,6 +150,20 @@ function scoped(schema, base) {
 }
 
 let documents;
+let observer;
+
+/**
+ * Installs a walk observer and returns the previous one. An observer may
+ * define `enter(at, schema, value)`, called for every schema object applied to
+ * a value; `ref(key, holds)`, called for every `$ref` followed, keyed by the
+ * target's `$id` and fragment; and `branch(schema, holds)`, called for every
+ * `anyOf` and `oneOf` branch. The test generator reads coverage through it.
+ */
+export function observe(next) {
+	const previous = observer;
+	observer = next;
+	return previous;
+}
 
 function follow(ref, base) {
 	const target = new URL(ref, base);
@@ -161,7 +175,7 @@ function follow(ref, base) {
 	const schema =
 		fragment === "" ? document : resolvePointer(document, fragment);
 	if (schema === undefined) throw new Error(`unresolved reference: ${ref}`);
-	return scoped(schema, id);
+	return { ...scoped(schema, id), key: `${id}#${fragment}` };
 }
 
 const isNumber = (value) => typeof value === "number";
@@ -352,6 +366,7 @@ function evaluate(entry, value, at, out) {
 		note(out, at, "false schema");
 		return;
 	}
+	observer?.enter?.(at, schema, value);
 	for (const key of Object.keys(schema)) {
 		if (
 			!ANNOTATIONS.has(key) &&
@@ -409,7 +424,17 @@ function evaluate(entry, value, at, out) {
 			evaluate(scoped(schema.items, base), item, `${at}/${index}`, out);
 		}
 	}
-	if ("$ref" in schema) evaluate(follow(schema.$ref, base), value, at, out);
+	if ("$ref" in schema) {
+		const target = follow(schema.$ref, base);
+		if (observer?.ref) {
+			const probe = new Map();
+			evaluate(target, value, at, probe);
+			observer.ref(target.key, at, probe.size === 0);
+			for (const [location, text] of probe) note(out, location, text);
+		} else {
+			evaluate(target, value, at, out);
+		}
+	}
 	for (const part of schema.allOf ?? []) {
 		evaluate(scoped(part, base), value, at, out);
 	}
@@ -441,6 +466,9 @@ function combinator(keyword, branches, entry, value, at, out) {
 		evaluate(scoped(branch, entry.base), value, at, found);
 		return found;
 	});
+	for (const [index, found] of results.entries()) {
+		observer?.branch?.(branches[index], found.size === 0);
+	}
 	const holding = results.filter((found) => found.size === 0).length;
 	if (keyword === "anyOf" ? holding > 0 : holding === 1) return;
 	if (keyword === "oneOf" && holding > 1) {
