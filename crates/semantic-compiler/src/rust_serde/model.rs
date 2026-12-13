@@ -2,12 +2,17 @@
 
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::{Declaration, Shape};
+use ix_trace_rs::implements;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Indexed types, retaining declaration references in document order.
 pub struct Types<'a> {
     by_identity: BTreeMap<&'a str, &'a Json>,
     declarations: BTreeMap<(&'a str, &'a str), Declaration>,
+    /// The constraints of each type by the type they constrain: the type an
+    /// entry's `appliesTo` names, or the declaring type when it names no
+    /// type of the document.
+    subjects: BTreeMap<&'a str, Vec<&'a Json>>,
 }
 
 fn key(node: &Json) -> Option<(&str, &str)> {
@@ -28,8 +33,9 @@ pub struct Subject<'a> {
 
 impl<'a> Types<'a> {
     /// Indexes the declarations in a Semantic IR body already admitted by the reader.
+    #[implements("FR-100-AC-19")]
     pub fn new(ir: &'a Json) -> Self {
-        let by_identity = ir
+        let by_identity: BTreeMap<&str, &Json> = ir
             .get("types")
             .and_then(Json::as_array)
             .unwrap_or_default()
@@ -47,8 +53,32 @@ impl<'a> Types<'a> {
                 Some((key, definition))
             })
             .collect();
+        let mut subjects: BTreeMap<&str, Vec<&Json>> = BTreeMap::new();
+        for node in ir.get("types").and_then(Json::as_array).unwrap_or_default() {
+            let own = node
+                .get("identity")
+                .and_then(Json::as_str)
+                .unwrap_or_default();
+            for entry in node
+                .get("constraints")
+                .and_then(Json::as_array)
+                .unwrap_or_default()
+            {
+                let named = entry
+                    .get("appliesTo")
+                    .and_then(Json::as_str)
+                    .unwrap_or_default();
+                let subject = if by_identity.contains_key(named) {
+                    named
+                } else {
+                    own
+                };
+                subjects.entry(subject).or_default().push(entry);
+            }
+        }
         Self {
             by_identity,
+            subjects,
             declarations,
         }
     }
@@ -152,10 +182,7 @@ impl<'a> Types<'a> {
                     reference: current,
                 });
             };
-            let declared = terminal
-                .get("constraints")
-                .and_then(Json::as_array)
-                .unwrap_or_default();
+            let declared = self.subjects.get(current).cloned().unwrap_or_default();
             constraints.push(declared);
             let kind = terminal.get("kind")?;
             if kind.as_str() != Some("alias") && self.shape(terminal) != Some(Shape::Alias) {

@@ -1063,6 +1063,144 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Label",
+				"displayName": "Label",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/labelled.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Label/tagLength",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 3
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Tag",
+						"diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/labelled.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Tag",
+				"displayName": "Tag",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/labelled.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/Text"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Labelled",
+				"displayName": "Labelled",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/labelled.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Labelled/label",
+						"name": "label",
+						"typeRef": "ix://agent-ix/verdicts/Label",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/labelled.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Labelled/tag",
+						"name": "tag",
+						"typeRef": "ix://agent-ix/verdicts/Tag",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/labelled.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Labelled/tags",
+						"name": "tags",
+						"typeRef": "ix://agent-ix/verdicts/Tag",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/labelled.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -2282,6 +2420,78 @@
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subject-named-type-refused",
+			"type": "Labelled",
+			"value": {
+				"tag": "abcd"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "A constraint listed on another type constrains the type its appliesTo names, so a Tag over three characters is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subject-named-type-refused-in-collection",
+			"type": "Labelled",
+			"value": {
+				"tags": ["abc", "abcd"]
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "The named type is constrained wherever it is used, including as the element of a collection.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subject-named-type-accepted",
+			"type": "Labelled",
+			"value": {
+				"tag": "abc",
+				"tags": ["ab"]
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "A Tag within the constraint is accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tag": "abc",
+				"tags": ["ab"]
+			}
+		},
+		{
+			"id": "subject-declaring-type-free",
+			"type": "Labelled",
+			"value": {
+				"label": "abcdefgh"
+			},
+			"rule": "FR-100 constraint subject",
+			"rationale": "The declaring type is not constrained by an entry that names another type.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"label": "abcdefgh"
 			}
 		}
 	],

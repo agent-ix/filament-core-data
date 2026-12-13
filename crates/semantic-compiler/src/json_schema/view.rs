@@ -16,6 +16,7 @@ pub(super) struct View<'a> {
     authored_types: &'a [Json],
     types: BTreeMap<&'a str, &'a Json>,
     declarations: BTreeMap<(&'a str, &'a str), Declaration>,
+    subjects: BTreeMap<&'a str, Vec<&'a Json>>,
 }
 
 impl<'a> View<'a> {
@@ -30,14 +31,27 @@ impl<'a> View<'a> {
             })
             .collect();
         let authored_types = list(ir, "types");
-        let types = authored_types
+        let types: BTreeMap<&str, &Json> = authored_types
             .iter()
             .map(|entry| (text(entry, "identity"), entry))
             .collect();
+        let mut subjects: BTreeMap<&str, Vec<&Json>> = BTreeMap::new();
+        for node in authored_types {
+            for entry in list(node, "constraints") {
+                let named = text(entry, "appliesTo");
+                let subject = if types.contains_key(named) {
+                    named
+                } else {
+                    text(node, "identity")
+                };
+                subjects.entry(subject).or_default().push(entry);
+            }
+        }
         Self {
             authored_types,
             types,
             declarations,
+            subjects,
         }
     }
 
@@ -115,6 +129,16 @@ impl<'a> View<'a> {
         &NULL
     }
 
+    /// The constraints whose subject is `node`: those of any type list whose
+    /// `appliesTo` names it, and those of its own list that name no other type.
+    #[implements("FR-100-AC-19")]
+    fn constraints_of(&self, node: &'a Json) -> Vec<&'a Json> {
+        self.subjects
+            .get(text(node, "identity"))
+            .cloned()
+            .unwrap_or_default()
+    }
+
     fn integer_constraints(&self, identity: &str) -> Vec<&'a Json> {
         let mut chain = Vec::new();
         let mut seen = BTreeSet::new();
@@ -123,7 +147,7 @@ impl<'a> View<'a> {
             let Some(node) = self.types.get(current) else {
                 break;
             };
-            chain.push(list(node, "constraints"));
+            chain.push(self.constraints_of(node));
             if !self.is_alias(node) && text(node, "kind") != "reference" {
                 break;
             }
@@ -148,7 +172,7 @@ impl<'a> View<'a> {
         let mut seen = BTreeSet::from([identity]);
         let mut ancestor = self.types.get(target).copied();
         while let Some(current) = ancestor.filter(|entry| seen.insert(text(entry, "identity"))) {
-            for entry in list(current, "constraints") {
+            for entry in self.constraints_of(current) {
                 keywords::constraint(
                     &mut schema,
                     entry,
@@ -264,7 +288,7 @@ impl<'a> View<'a> {
         let facts = self.declaration(node);
         let mut schema = match kind {
             "scalar" => match text(node, "scalar") {
-                "integer" => keywords::integer(list(node, "constraints").iter()),
+                "integer" => keywords::integer(self.constraints_of(node).into_iter()),
                 "decimal" if node.has("decimal") => keywords::decimal(get(node, "decimal")),
                 scalar => keywords::scalar(scalar).unwrap_or_default(),
             },
@@ -344,7 +368,7 @@ impl<'a> View<'a> {
 
         let scalar = self.scalar(identity, None);
         let policy = self.decimal_policy(identity);
-        for entry in list(node, "constraints") {
+        for entry in self.constraints_of(node) {
             keywords::constraint(&mut schema, entry, text(node, "kind"), scalar, policy);
         }
         annotated(&mut schema, node);
