@@ -2070,6 +2070,15 @@ const FRAME_CASES: &str = r#"[
 {"name": "default-absent-vs-other-value", "refused": true,
  "before": {"current": "draft", "req_prices": []},
  "after": {"current": "draft", "req_prices": [], "with_default": "y"}},
+{"name": "null-default-absent-vs-null", "refused": false,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "with_null_stamp": null}},
+{"name": "null-default-null-vs-absent", "refused": false,
+ "before": {"current": "draft", "req_prices": [], "with_null_stamp": null},
+ "after": {"current": "draft", "req_prices": []}},
+{"name": "null-default-absent-vs-value", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "with_null_stamp": "2020-01-01T00:00:00Z"}},
 {"name": "null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": [], "opt_prices": null},
  "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
@@ -2187,6 +2196,12 @@ fn frame_state_document() -> Value {
     defaulted["defaultKind"] = json!("semantic");
     defaulted["defaultValue"] = json!("x");
     fields.push(defaulted);
+    let mut stamped = string_field(owner, "with_null_stamp", &origin, false);
+    stamped["typeRef"] = json!("ix://filament/native/Timestamp");
+    stamped["nullable"] = json!(true);
+    stamped["defaultKind"] = json!("semantic");
+    stamped["defaultValue"] = Value::Null;
+    fields.push(stamped);
     ir
 }
 

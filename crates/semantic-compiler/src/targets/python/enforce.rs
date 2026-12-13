@@ -249,7 +249,11 @@ pub(super) fn apply(
                     helpers = true;
                     constructs.push_str(FRAME_HELPERS);
                 }
-                presence_validator(&mut package, &model)?;
+                presence_validator(
+                    &mut package,
+                    &model,
+                    &defaults.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
+                )?;
             }
             let decimals: Vec<bool> = frame
                 .checked
@@ -835,39 +839,67 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
     Ok(())
 }
 
-/// The effective fields of a record whose type is a sequence that states a
-/// `unique` constraint, in its own list or in a list that names it, which the
-/// producer renders as a plain list.
+/// Where a member's value holds a sequence that states `unique`, as the Python
+/// expression the generated check walks: `('unique', inner)` for such a
+/// sequence, `('items', inner)` for a sequence that only holds one deeper,
+/// `('values', inner)` for a map's values, and `None` where nothing repeats.
+fn unique_path(types: &Types<'_>, identity: &str, depth: usize) -> Option<String> {
+    if depth > 8 {
+        return None;
+    }
+    let subject = types.subject(identity)?;
+    let identity = |reference: &str| unique_path(types, reference, depth + 1);
+    match types.kind(subject.terminal) {
+        "sequence" => {
+            let inner = identity(text(subject.terminal, "items"));
+            let unique = subject
+                .constraints
+                .iter()
+                .any(|entry| text(entry, "keyword") == "unique");
+            let kind = if unique { "unique" } else { "items" };
+            (unique || inner.is_some())
+                .then(|| format!("('{kind}', {})", inner.unwrap_or_else(|| "None".to_owned())))
+        }
+        "map" => {
+            identity(text(subject.terminal, "values")).map(|inner| format!("('values', {inner})"))
+        }
+        _ => None,
+    }
+}
+
+/// The effective fields of a record whose value holds a sequence that states a
+/// `unique` constraint, in its own list or in a list that names it, as the
+/// member, its elements, a map's values or a named sequence's items, with the
+/// path to it.
 #[implements("FR-156-AC-39")]
-fn unique_members<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a Json> {
+fn unique_members<'a>(types: &Types<'a>, node: &'a Json) -> Vec<(&'a Json, String)> {
     if enforcement::instance_shape(types, node).is_none() {
         return Vec::new();
     }
     types
         .fields(node)
         .into_iter()
-        .filter(|field| {
-            types
-                .subject(text(field, "typeRef"))
-                .is_some_and(|subject| {
-                    types.kind(subject.terminal) == "sequence"
-                        && subject
-                            .constraints
-                            .iter()
-                            .any(|entry| text(entry, "keyword") == "unique")
-                })
+        .filter_map(|field| {
+            let path = unique_path(types, text(field, "typeRef"), 0)?;
+            let path = if is_collection(field) {
+                format!("('items', {path})")
+            } else {
+                path
+            };
+            Some((field, path))
         })
         .collect()
 }
 
-/// Inserts the model validator that refuses a repeated item in a field whose
-/// type is a sequence that states uniqueness. A field holds the sequence once
-/// or, in a collection, once per element.
+/// Inserts the model validator that refuses a repeated item in a member that
+/// holds a sequence stating uniqueness. It reads the mapping a document wrote,
+/// so two items are the same when their wire values are the same and an absent
+/// member differs from a null one.
 #[implements("FR-156-AC-39")]
 fn unique_validator(
     package: &mut Package<'_>,
     model: &Model,
-    fields: &[&Json],
+    fields: &[(&Json, String)],
 ) -> Result<(), String> {
     let source = package
         .files
@@ -887,39 +919,50 @@ fn unique_validator(
     }
     let mut body = vec![
         String::new(),
-        "    @_semantic_model_validator(mode='after')".to_owned(),
-        format!("    def {UNIQUE_VALIDATOR}(self):"),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        format!("    def {UNIQUE_VALIDATOR}(cls, value):"),
+        "        def walk(item, path, name):".to_owned(),
+        "            if path is None or item is None:".to_owned(),
+        "                return".to_owned(),
+        "            kind, inner = path".to_owned(),
+        "            if kind == 'values':".to_owned(),
+        "                for one in item.values() if isinstance(item, dict) else ():".to_owned(),
+        "                    walk(one, inner, name)".to_owned(),
+        "                return".to_owned(),
+        "            if not isinstance(item, (list, tuple)):".to_owned(),
+        "                return".to_owned(),
+        "            if kind == 'unique':".to_owned(),
+        "                keys = [_semantic_json.dumps(one, sort_keys=True, default=repr) for one in item]".to_owned(),
+        "                if len(set(keys)) != len(keys):".to_owned(),
+        "                    raise _SemanticCustomError(".to_owned(),
+        format!("                        {},", string(UNIQUE_REFUSED)),
+        "                        name + ' repeats an item',".to_owned(),
+        "                    )".to_owned(),
+        "            for one in item:".to_owned(),
+        "                walk(one, inner, name)".to_owned(),
+        String::new(),
+        "        if isinstance(value, dict):".to_owned(),
     ];
-    for field in fields {
-        let name = attribute(&lines, header, end, text(field, "name")).ok_or_else(|| {
-            format!(
-                "the model {} declares no field {}",
-                model.class,
-                text(field, "name")
-            )
-        })?;
-        let message = format!("{} repeats an item", text(field, "name"));
-        body.extend([
-            format!(
-                "        for sequence in {}:",
-                items(&name, is_collection(field))
-            ),
-            "            members = getattr(sequence, 'root', sequence)".to_owned(),
-            "            for left in range(len(members)):".to_owned(),
-            "                if members[left] in members[left + 1:]:".to_owned(),
-            "                    raise _SemanticCustomError(".to_owned(),
-            format!("                        {},", string(UNIQUE_REFUSED)),
-            format!("                        {},", string(&message)),
-            "                    )".to_owned(),
-        ]);
+    for (field, path) in fields {
+        let wire = text(field, "name");
+        body.push(format!(
+            "            walk(value.get({}), {path}, {})",
+            string(wire),
+            string(wire)
+        ));
     }
-    body.push("        return self".to_owned());
+    body.push("        return value".to_owned());
     lines.splice(end..end, body);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
     add_imports(
         &mut rewritten,
-        &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+        &BTreeSet::from([
+            VALIDATOR_IMPORT.to_owned(),
+            ERROR_IMPORT.to_owned(),
+            "import json as _semantic_json".to_owned(),
+        ]),
     )?;
     *source = rewritten;
     Ok(())
@@ -1085,9 +1128,15 @@ fn is_decimal(types: &Types<'_>, reference: &str) -> bool {
 /// members a mapping wrote, which the dataclass cannot tell from a default
 /// once it is built. An instance built by its constructor, or copied from
 /// one, carries no record and reads an absent member and a null as the same.
+/// A member the model fills with its declared default counts as written, as it
+/// does in a model class, which sees the filled mapping.
 /// A model class already tracks the members it was given.
 #[implements("FR-156-AC-38")]
-fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), String> {
+fn presence_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    filled: &[&str],
+) -> Result<(), String> {
     let source = package
         .files
         .get_mut(&model.module)
@@ -1103,6 +1152,11 @@ fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), St
     {
         return Ok(());
     }
+    let written: Vec<String> = filled.iter().map(|name| string(name)).collect();
+    let record = format!(
+        "            object.__setattr__(result, '_semantic_present', frozenset(value) | frozenset([{}]))",
+        written.join(", ")
+    );
     let body = [
         "",
         "    @_semantic_model_validator(mode='wrap')",
@@ -1110,7 +1164,7 @@ fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), St
         "    def _semantic_presence(cls, value, handler):",
         "        result = handler(value)",
         "        if isinstance(value, dict):",
-        "            object.__setattr__(result, '_semantic_present', frozenset(value))",
+        record.as_str(),
         "        return result",
     ];
     lines.splice(end..end, body.iter().map(|line| (*line).to_owned()));
