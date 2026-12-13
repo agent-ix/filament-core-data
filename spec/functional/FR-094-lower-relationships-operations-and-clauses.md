@@ -20,13 +20,12 @@ relationships:
 
 ## Description
 
-The extraction frontend SHALL lower each lowered record's selected
-relationship declarations, each `OperationDecl`, and each `ClauseRef` to IR
-`relationships[]`, `operations[]`, and `clauses[]` nodes carrying identity and
-origin, taking the verb's category from the loaded module registries and the
-clause text from the engine verbatim, so that a domain declaration's edges,
-behavior signatures, and formal clauses reach the IR as nodes rather than as
-prose.
+The extraction frontend SHALL route each lowered record's selected
+relationship declarations to their semantic destinations. It SHALL emit
+navigable rows as `relationships[]`, each `OperationDecl` as an `operations[]`
+node, and each `ClauseRef` as a `clauses[]` node. The nodes carry identity and
+origin. The frontend SHALL take the verb's category from the loaded module
+registries and carry the engine's clause text verbatim.
 
 Artifact-axis verbs such as `traces_to`, `implements`, `satisfies`, and
 `depends_on` are requirement lineage rather than domain relationships, which is
@@ -35,7 +34,7 @@ why only verbs the object type lists under `allowed_links` are lowered.
 ## Inputs
 
 - The `(target, verb)` pairs `quire_rs::corpus::harvest_edges` returns for each lowered document's frontmatter `relationships:` list
-- Quire's semantic-core 0.5.0 located `RelationDecl` stream for modules selecting `relationships` and `located-relationships`
+- Quire's semantic-core 0.5.0 located `RelationDecl` stream and the typed record projections with their source spans for modules selecting `relationships` and `located-relationships`
 - The `allowed_links` map (verb → target object types) of the document's object type in the loaded module, through `Registry::resolve_allowed_links` called for the object archetype only, never for the artifact axis, whose `allowed_links` would admit `traces_to` and `implements`
 - The merged `edge_types` registry of the loaded module set: verb → `EdgeTypeDef { category, inverse }` (`EdgeCategory` is one of `structural`, `behavioral`, `dataflow`, `dependency`, `realization`, `governance`, `traceability`). spec-objects-business `7b7b0bc` declares `allowed_links` and the `edge_types` its object types use, byte-identical to the FR-040 registry in spec-artifacts-iso (lines 872–975 of its manifest), which is vendored as `fixtures/modules/edge-vocabulary/` (FR-098); every lift loads both module roots
 - `SemanticExtraction.clauses`, `clause_text`, and `operations` from FR-091
@@ -46,7 +45,8 @@ why only verbs the object type lists under `allowed_links` are lowered.
 - `crates/extraction-frontend/src/edges.rs`: `lower_relationships(record, edges, registries, index) -> Result<Vec<Relationship>, Vec<Diagnostic>>`
 - `crates/extraction-frontend/src/clauses.rs`: `lower_clauses(record, extraction) -> Result<Vec<Clause>, LowerError>` (`UNSLUGGABLE_NAME` when a `clauseId` slugs to the empty string) and `lower_operations(record, extraction, resolutions) -> Result<Vec<Operation>, Vec<Diagnostic>>`
 - `src/compiler/frontend/typespec/lib/lib.mjs`: the TypeSpec decorator library's edge vocabulary (verb to `category` and optional `inverse`). The relationship decorator checks the vocabulary and records the resolved entry for lowering.
-- One `relationship`, `operation`, and `clause` node per declaration, each carrying `identity` and `origin`
+- One `relationship` per navigable declaration and one `operation` or `clause` per corresponding declaration, each carrying `identity` and `origin`
+- Resolved identity lists and source-located dependencies for FR-143
 
 ## Behavior
 

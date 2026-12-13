@@ -1,16 +1,10 @@
 //! FR-094 relationships lower from Quire's located rows for opted-in
 //! modules and from harvested frontmatter pairs for legacy modules.
 //!
-//! # What is and is not read
-//!
-//! The pairs come from `quire_rs::corpus::harvest_edges` over the loaded
-//! document (decision D5). That function also harvests `ix://` autolinks
-//! from the document body as `references` edges; this module keeps only the
-//! pairs the frontmatter `relationships:` list declares, because the body
-//! is the engine's to read and the Relationships-section bullet grammar exists
-//! in no contract (FR-094 "SHALL NOT read a Relationships-section section",
-//! FR-091-CON-3). No the Properties table row becomes a relationship: `parent |
-//! Snapshot | 0..1` is a field (FR-094-AC-8).
+//! Located rows come from Quire's typed carrier and record projections. This
+//! module lowers navigable rows and keeps the source loci of projected
+//! dependencies for the construct fixed point. Legacy lowering keeps only
+//! pairs declared in frontmatter from `quire_rs::corpus::harvest_edges`.
 //!
 //! The declared inverse supplies the target role. Composition comes from
 //! the explicit registry flag for located rows and the historical
@@ -178,11 +172,9 @@ pub fn frontmatter_edges(document: &Document) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Lower the frontmatter edges of `document` — the record `ctx` names,
-/// declared under `object_type` — to relationships (FR-094
-/// "Relationships").
+/// Lower the navigable relationships of the record `ctx` names (FR-094).
 ///
-/// Every pair whose verb the object type does not list under
+/// For legacy frontmatter, every pair whose verb the object type does not list under
 /// `allowed_links` is skipped without a diagnostic (artifact-axis verbs:
 /// `traces_to`, `implements`, `depends_on`, ...). A listed verb no loaded
 /// module's `edge_types` declares raises `UNKNOWN_EDGE_VERB`; a target the
