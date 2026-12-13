@@ -686,6 +686,46 @@
 						"subsets": ["ix://agent-ix/verdicts/NullTagged/many"]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/NullBounded",
+				"displayName": "NullBounded",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/null-bounded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/NullBounded/items",
+						"name": "items",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/null-bounded.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"ordered": false,
+							"unique": true
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -830,8 +870,25 @@
 				"many": ["a"],
 				"rest": ["a", null]
 			},
+			"rule": "FR-066 nullable collection",
+			"rationale": "A nullable collection field admits a null collection and no null element, so the value is refused before the subsets check runs.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "subsets-null-collection",
+			"type": "NullTagged",
+			"value": {
+				"many": ["a"],
+				"rest": null
+			},
 			"rule": "FR-156 subsets",
-			"rationale": "A null element of a nullable subsetting collection satisfies a subsets declaration.",
+			"rationale": "A subsetting collection written null counts as empty and satisfies a subsets declaration.",
 			"verdicts": {
 				"json-schema": "not-decided",
 				"rust": "accept",
@@ -841,9 +898,86 @@
 			},
 			"canonicalSemanticValue": {
 				"many": ["a"],
-				"rest": ["a", null]
+				"rest": null
 			},
 			"exercises": "subsets"
+		},
+		{
+			"id": "subsets-null-subsetted",
+			"type": "NullTagged",
+			"value": {
+				"many": null,
+				"rest": ["a"]
+			},
+			"rule": "FR-156 subsets",
+			"rationale": "A subsetted collection written null counts as empty, so an element of the subsetting field is missing from it.",
+			"diagnosticCode": "agent-ix.instance.SUBSET_VIOLATION",
+			"verdicts": {
+				"json-schema": "not-decided",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			},
+			"canonicalSemanticValue": {
+				"many": null,
+				"rest": ["a"]
+			},
+			"exercises": "subsets"
+		},
+		{
+			"id": "nullable-collection-null-below-lower-bound",
+			"type": "NullBounded",
+			"value": {
+				"items": null
+			},
+			"rule": "FR-066 nullable collection",
+			"rationale": "A null collection has no bounds, uniqueness or element constraints to violate.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"items": null
+			}
+		},
+		{
+			"id": "nullable-collection-null",
+			"type": "NullTagged",
+			"value": {
+				"many": null
+			},
+			"rule": "FR-066 nullable collection",
+			"rationale": "A nullable collection field admits null for the collection.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"many": null
+			}
+		},
+		{
+			"id": "nullable-collection-null-element",
+			"type": "NullTagged",
+			"value": {
+				"many": ["a", null]
+			},
+			"rule": "FR-066 nullable collection",
+			"rationale": "A nullable collection field makes the collection nullable, never an element.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
 		},
 		{
 			"id": "unknown-preservable-extension",
@@ -1652,34 +1786,5 @@
 			}
 		}
 	],
-	"knownDivergences": [
-		{
-			"row": "subsets-null-element",
-			"target": "typescript",
-			"returned": "reject",
-			"owner": "PLAT-2285",
-			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
-		},
-		{
-			"row": "subsets-null-element",
-			"target": "python-pydantic-v2",
-			"returned": "reject",
-			"owner": "PLAT-2285",
-			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
-		},
-		{
-			"row": "subsets-null-element",
-			"target": "python-dataclass",
-			"returned": "reject",
-			"owner": "PLAT-2285",
-			"reason": "The target refuses a null element of a nullable collection before the subsets check runs, where Rust accepts it."
-		},
-		{
-			"row": "subsets-null-element",
-			"target": "json-schema",
-			"returned": "reject",
-			"owner": "PLAT-2285",
-			"reason": "The schema refuses a null element of a nullable collection, where Rust accepts it and the subsets relation is decided by no schema keyword."
-		}
-	]
+	"knownDivergences": []
 }
