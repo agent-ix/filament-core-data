@@ -27,7 +27,8 @@ fn operation<'a>(ir: &'a mut Value, identity: &str) -> &'a mut Value {
         .as_array_mut()
         .unwrap()
         .iter_mut()
-        .flat_map(|ty| ty["operations"].as_array_mut().into_iter().flatten())
+        .filter_map(|ty| ty.get_mut("operations")?.as_array_mut())
+        .flatten()
         .find(|operation| operation["identity"] == identity)
         .expect("fixture operation")
 }
@@ -130,7 +131,8 @@ fn a_rust_consumer_must_return_the_declared_result() {
     };
     let implementation = |save: &str| {
         format!(
-            "use agent_ix_orders::{{support::Uuid, Order, OrderPlaced, OrderRepository}};\n\
+            "#![allow(dead_code, missing_docs)]\n\
+             use agent_ix_orders::{{support::Uuid, Order, OrderPlaced, OrderRepository}};\n\
              struct Store;\n\
              impl OrderRepository for Store {{\n\
                  fn find_by_id(&mut self, _id: Uuid) -> Order {{ unimplemented!() }}\n\
@@ -295,9 +297,26 @@ fn python(ir: &Value) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
         &json!({
             "contractVersion": "1.0.0",
             "ir": ir,
-            "profile": {"identity": "ix://agent-ix/filament-core-data/profile/python"},
+            "profile": {
+                "contractVersion": "1.0.0",
+                "identity": "ix://agent-ix/filament-core-data/profile/python",
+                "version": "2.0.0",
+                "authority": "semantic-source",
+                "editDirection": "read-only",
+                "roundTrip": "one-way",
+                "unknownPolicy": "reject",
+                "allowedOmissions": [],
+                "enrichment": false,
+                "materializationLifetime": "durable"
+            },
             "mappings": [],
-            "backend": {"identity": "ix://agent-ix/filament-core-data/backend/python"},
+            "backend": {
+                "identity": "ix://agent-ix/filament-core-data/python-target",
+                "version": "1.0.0",
+                "supportedIrVersions": ["2.0.0"],
+                "supportedFeatures": ["record"],
+                "options": {}
+            },
             "outputRoot": "generated/python",
             "limits": {"maxInputBytes": 16777216, "maxDepth": 128, "maxNodes": 100000, "maxCollectionItems": 10000, "maxDiagnostics": 1000}
         })

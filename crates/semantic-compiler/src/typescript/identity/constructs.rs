@@ -14,7 +14,7 @@ const TYPE_STRING: &str = "Partial<Record<ExportedTypeName, string>>";
 const TYPE_STRINGS: &str = "Partial<Record<ExportedTypeName, readonly string[]>>";
 const TYPE_TRUE: &str = "Partial<Record<ExportedTypeName, true>>";
 
-#[implements("FR-067-AC-19", "FR-067-AC-20")]
+#[implements("FR-067-AC-19", "FR-067-AC-20", "FR-157-AC-22")]
 pub(super) fn render(output: &mut String, model: &Model<'_>) {
     let populations = array(model.document, "populations");
     let mut tables: BTreeMap<&str, Table> = BTreeMap::new();
