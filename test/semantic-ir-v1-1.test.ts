@@ -1512,6 +1512,13 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 			["a trailing zero", "1.50", [refused]],
 			["more fraction digits than the scale", "1.255", [refused]],
 			["more integer digits than the policy", "123456789", [refused]],
+			["exactly the precision", "12345678.12", []],
+			["one integer digit over", "123456789.1", [refused]],
+			["a negative value", "-1.5", []],
+			["a negative zero", "-0", [refused]],
+			["a fraction below one", "0.05", []],
+			["a leading zero", "00.5", [refused]],
+			["a bare fraction point", "1.", [refused]],
 		];
 		for (const [label, operand, expected] of table) {
 			expect(

@@ -107,21 +107,28 @@ function decimalPolicies(
 	];
 }
 
-// FR-144: a decimal value is a canonical decimal string that is a value of the
-// subject's decimal policy.
+// FR-144: a decimal value is a canonical decimal string (an integer part with
+// no leading zero, a fraction part only when the value is not whole and with no
+// trailing zero, no exponent) that has at most `precision - scale` integer
+// digits and at most `scale` fraction digits under the subject's policy.
 function decimalWithinPolicy(value: unknown, policy: unknown): boolean {
-	if (
-		typeof value !== "string" ||
-		!/^(0|-?(0\.[0-9]*[1-9]|[1-9][0-9]*(\.[0-9]*[1-9])?))$/.test(value) ||
-		!isObject(policy)
-	)
-		return false;
+	if (typeof value !== "string" || !isObject(policy)) return false;
 	const { precision, scale } = policy;
 	if (typeof precision !== "number" || typeof scale !== "number") return false;
-	const [whole = "", fraction = ""] = value.replace("-", "").split(".");
+	const negative = value.startsWith("-");
+	const parts = (negative ? value.slice(1) : value).split(".");
+	if (parts.length > 2) return false;
+	const [integerPart = "", fractionPart] = parts;
+	if (!/^[0-9]+$/.test(integerPart)) return false;
+	if (integerPart.length > 1 && integerPart.startsWith("0")) return false;
+	if (fractionPart === undefined) {
+		if (negative && integerPart === "0") return false;
+	} else if (!/^[0-9]*[1-9]$/.test(fractionPart)) {
+		return false;
+	}
+	const integerDigits = integerPart === "0" ? 0 : integerPart.length;
 	return (
-		(whole === "0" ? 0 : whole.length) <= precision - scale &&
-		fraction.length <= scale
+		integerDigits <= precision - scale && (fractionPart?.length ?? 0) <= scale
 	);
 }
 
