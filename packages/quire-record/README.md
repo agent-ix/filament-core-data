@@ -6,6 +6,10 @@ in a Draft 2020-12 validator with format assertions enabled. The schema
 stays open so a module can add properties and narrow the shared fields.
 Check local closure after composing the root properties.
 
+The npm package starts at `0.1.0`. Its release number is independent of
+the record contract and the enterprise profile. Pin both to `1.0.0` for
+this schema, including when installing the `0.1.1` package.
+
 Bundle routing requires `type`. An explicit archetype override may supply
 the type when absent. A relationship always needs a target. Filament
 also requires its type. Readers that allow omission default it to

@@ -1422,7 +1422,7 @@ active test cases for those criteria.
 | TC-1923 | Check edge targets, omitted and supplied verbs, malformed entries and extension keys. | Unit | P0 | FR-150-AC-2 |
 | TC-1924 | Validate optional module pins, exact versions and profile ownership and values. | Unit | P0 | FR-150-AC-3 |
 | TC-1925 | Pack the module, compare generated and embedded bytes, and refuse release drift. | Integration | P0 | FR-150-AC-4 |
-| TC-1926 | Stage 1.0.0-rc.0 and stable from one source, compare the contracts and reject every other version override. | Integration | P0 | FR-150-AC-5 |
+| TC-1926 | Stage npm 0.1.0 and 0.1.1 from one source, compare the unchanged 1.0.0 contract and profile, and reject an incorrect baseline, malformed, prerelease or earlier npm version. | Integration | P0 | FR-150-AC-4, FR-150-AC-5 |
 | TC-1819 | A `@relationship` whose decorator `category` disagrees with the loaded edge vocabulary's declared `category` for that verb is refused `EDGE_CATEGORY_MISMATCH` | Unit | P1 | FR-094-AC-16 |
 
 ## Option Permutation Matrix

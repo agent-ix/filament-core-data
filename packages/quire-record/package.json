@@ -1,6 +1,6 @@
 {
 	"name": "@agent-ix/quire-record",
-	"version": "1.0.0",
+	"version": "0.1.0",
 	"description": "Shared Quire record metadata, JSON Schema and domain classification profiles.",
 	"license": "AGPL-3.0-or-later",
 	"repository": {
