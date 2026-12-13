@@ -326,6 +326,16 @@ function optionShape(
 		: undefined;
 }
 
+/** Whether `typeRef` names a type whose construct shape holds no instances. */
+function hasNoInstances(
+	types: Map<string, JsonObject>,
+	typeRef: unknown,
+): boolean {
+	const node = typeof typeRef === "string" ? types.get(typeRef) : undefined;
+	const shape = node === undefined ? undefined : optionShape(types, node);
+	return shape === "interface" || shape === "namespace";
+}
+
 function optionLeaf(
 	types: Map<string, JsonObject>,
 	reference: unknown,
@@ -1193,6 +1203,22 @@ function checkTypeDefinition(
 				`${path}.operations.${index}.returns.multiplicity`,
 				diagnostics,
 			);
+		}
+		if (isObject(operation.fails)) {
+			const failsAt = `${path}.operations.${index}.fails.typeRef`;
+			if (!resolveKind(types, operation.fails.typeRef)) {
+				diagnostics.push({
+					code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+					path: failsAt,
+					message: "fails.typeRef does not resolve",
+				});
+			} else if (hasNoInstances(types, operation.fails.typeRef)) {
+				diagnostics.push({
+					code: "agent-ix.semantic-ir.INVALID_FAILURE_TYPE",
+					path: failsAt,
+					message: "fails.typeRef names an interface or a namespace, which have no instances",
+				});
+			}
 		}
 		// FR-141: `filament` is the one checked clause language; an inline clause
 		// in any other admitted language is carried unchecked (an advisory).

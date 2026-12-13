@@ -11,6 +11,8 @@
 
 use std::collections::{BTreeSet, HashSet};
 
+use ix_trace_rs::implements;
+
 use crate::diag::{child, index};
 use crate::json::Json;
 use crate::rules::{
@@ -41,6 +43,7 @@ codes! {
     INCOMPLETE_FEATURE_ORDER => "agent-ix.semantic-ir.INCOMPLETE_FEATURE_ORDER",
     INVALID_TUPLE => "agent-ix.semantic-ir.INVALID_TUPLE",
     INVALID_TUPLE_POSITION => "agent-ix.semantic-ir.INVALID_TUPLE_POSITION",
+    INVALID_FAILURE_TYPE => "agent-ix.semantic-ir.INVALID_FAILURE_TYPE",
 }
 
 /// The one clause language a reader checks; every other admitted language is
@@ -217,6 +220,7 @@ pub(crate) fn decide(document: &Document<'_>, sink: &mut Sink<'_>) {
         );
         features(document, definition, &type_at, sink);
         frames(document, &frame_targets, definition, &type_at, sink);
+        failure_types(document, definition, &type_at, sink);
         inline_clauses(definition, &type_at, sink);
         let Some(declaration) = declarations.of(definition) else {
             continue;
@@ -911,6 +915,35 @@ fn frames(
                     );
                 }
             }
+        }
+    }
+}
+
+/// An operation's `fails` names a type that has instances: a type whose
+/// construct shape is `interface` or `namespace` holds none, so no value of it
+/// can be raised. An unresolved identity is `UNRESOLVED_TYPE_REF`, decided
+/// with the other type references.
+#[implements("FR-157-AC-4")]
+fn failure_types(document: &Document<'_>, definition: &Json, type_at: &str, sink: &mut Sink<'_>) {
+    let operations_at = child(type_at, "operations");
+    for (position, operation) in items(definition, "operations").iter().enumerate() {
+        let Some(identity) = operation
+            .get("fails")
+            .and_then(|fails| fails.get("typeRef"))
+            .and_then(Json::as_str)
+        else {
+            continue;
+        };
+        let instanceless = document
+            .type_of(identity)
+            .and_then(|failure| shape_of(document, failure))
+            .is_some_and(|shape| matches!(shape, Shape::Interface | Shape::Namespace));
+        if instanceless {
+            sink.emit(
+                child(&child(&index(&operations_at, position), "fails"), "typeRef"),
+                INVALID_FAILURE_TYPE,
+                "an operation failure type has instances: an interface or a namespace has none",
+            );
         }
     }
 }

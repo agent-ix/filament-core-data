@@ -1383,6 +1383,7 @@ impl ReferenceContext<'_, '_> {
 
 #[implements("FR-028-AC-14")]
 #[implements("FR-050-AC-19")]
+#[implements("FR-157-AC-3")]
 fn per_type<'a>(
     document: &Document<'a>,
     exports: Option<ImportedExports<'a>>,
@@ -1693,6 +1694,19 @@ fn per_type<'a>(
                                 "the operation return type resolves to no declared type",
                             );
                         }
+                    }
+                }
+                if let Some(type_ref) = operation
+                    .get("fails")
+                    .and_then(|fails| fails.get("typeRef"))
+                    .and_then(Json::as_str)
+                {
+                    if !special_type_ref(type_ref) && !resolves(&declared, type_ref) {
+                        sink.emit(
+                            child(&child(&operation_at, "fails"), "typeRef"),
+                            UNRESOLVED_TYPE_REF,
+                            "the operation failure type resolves to no declared type",
+                        );
                     }
                 }
                 for binding in ["pre", "post"] {

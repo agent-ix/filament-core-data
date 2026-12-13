@@ -12,6 +12,8 @@
 //! profile, mapping, representation, generated-target, and consumer-evidence
 //! surfaces.
 
+use ix_trace_rs::implements;
+
 use crate::json::{to_canonical_string, Json};
 use crate::rules::{Document, Resolved};
 
@@ -551,6 +553,7 @@ fn compare_relationships(earlier: &Json, later: &Json, report: &mut Report) {
     }
 }
 
+#[implements("FR-157-AC-16")]
 fn compare_operations(
     before_doc: &Document<'_>,
     earlier: &Json,
@@ -590,6 +593,8 @@ fn compare_operations(
                 if operation.get("name") != other.get("name")
                     || to_canonical_string(operation.get("returns").unwrap_or(&Json::Null))
                         != to_canonical_string(other.get("returns").unwrap_or(&Json::Null))
+                    || to_canonical_string(operation.get("fails").unwrap_or(&Json::Null))
+                        != to_canonical_string(other.get("fails").unwrap_or(&Json::Null))
                 {
                     report.note(Classification::Breaking);
                 }

@@ -97,8 +97,8 @@ The IR declares exactly one `contractVersion`, `2.0.0`; the schema admits no oth
 A record type definition carries first-class `relationships[]` (category,
 `composite` flag, `sourceEnd`/`targetEnd`, origin — see
 [Relationships](#contract-200-issues-93-146-and-172) below),
-`operations[]` (params as field nodes, bounded `returns`, `pre[]`/`post[]`
-bound by `clauseId`), and any type definition carries `clauses[]`
+`operations[]` (params as field nodes, bounded `returns`, an optional `fails { typeRef }`,
+`pre[]`/`post[]` bound by `clauseId`), and any type definition carries `clauses[]`
 (`language` of `filament`, `ocl`, `sysml`, `fretish`, or `<ns>:<name>`; `clauseId` unique
 per type; opaque `text`; `sourceSpan` when source-originated). The IR never
 parses clause text. Relationship targets resolve to a document type or a selected package graph
@@ -106,6 +106,12 @@ export; composite relationship graphs are acyclic. The same rule governs a
 `reference`-kind definition's `target`, and for both kinds a third source
 resolves: an export named by a declared manifest import. A target resolving to
 none of the three is refused (ADR-0009).
+
+An operation's optional `fails` names the one type it fails with, resolved as `returns.typeRef` is
+and raising `UNRESOLVED_TYPE_REF` at `fails/typeRef` when it resolves to no type. A failure type that
+resolves to a type of construct shape `interface` or `namespace` has no instances and raises
+`INVALID_FAILURE_TYPE`. Several failures are authored as one union or enumeration type. A document
+that declares no `fails` is unaffected, and `contractVersion` stays `2.0.0`.
 
 The constraint `keyword` is a closed set (`min`, `max`, `exclusiveMin`,
 `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `nonEmpty`,
