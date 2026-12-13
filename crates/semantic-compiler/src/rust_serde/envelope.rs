@@ -183,18 +183,15 @@ pub(super) fn doc_comments(output: &mut String, parts: &[String], indent: &str) 
 #[implements("FR-056-AC-4")]
 pub fn lib(identity: &str, types: &[Export<'_>], package_extensions: &[&str]) -> String {
     let mut output = LIB_BEGIN.replace("{package}", &format!("\x60{identity}\x60"));
+    // rustfmt orders `use` items by path segment, so `g1` precedes `g10` and
+    // `code` precedes `code2`, which a comparison of the whole line does not give.
     let mut reexports: Vec<_> = types
         .iter()
-        .map(|ty| {
-            format!(
-                "pub use crate::types::{}::{};",
-                ty.module_name, ty.type_name
-            )
-        })
+        .map(|ty| (ty.module_name, ty.type_name))
         .collect();
     reexports.sort_unstable();
-    for reexport in reexports {
-        let _ = writeln!(output, "{reexport}");
+    for (module, name) in reexports {
+        let _ = writeln!(output, "pub use crate::types::{module}::{name};");
     }
 
     output.push_str(ENUM_BEGIN);

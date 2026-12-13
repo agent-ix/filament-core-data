@@ -1,12 +1,13 @@
 //! Canonical Rust expressions for admitted semantic defaults.
 
 use super::{get, list, text, Context};
-use crate::rust_serde::literals::rust_string;
+use crate::rust_serde::literals::{rust_string, width};
 use crate::rust_serde::names::{derive, NameCase};
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::number::ecma_number_to_string;
 use agent_ix_semantic_ir::rules::is_canonical_integer;
 use ix_trace_rs::implements;
+use std::cell::{Cell, RefCell};
 
 fn semantic_value(value: &Json) -> Option<String> {
     let path = "crate::support::SemanticValue";
@@ -93,6 +94,8 @@ pub(super) fn render(
     }: Axes,
 ) -> Option<String> {
     let target = context.entry(text(field, "typeRef"));
+    let bound = Cell::new(0usize);
+    let bindings: RefCell<Vec<String>> = RefCell::new(Vec::new());
     let build = |value: &Json| -> Option<String> {
         if element == "crate::support::SemanticValue" {
             return semantic_value(value);
@@ -118,7 +121,14 @@ pub(super) fn render(
             "scalar" => {
                 let representation = primitive.unwrap_or("i64");
                 let literal = scalar(text(target.node, "scalar"), value, representation)?;
-                Some(format!("crate::{}::try_new({literal})\n        .expect(\"the contract declares a default its own constraints reject\")", target.name))
+                let name = format!("item{}", bound.get());
+                bound.set(bound.get() + 1);
+                bindings.borrow_mut().extend(binding(
+                    &name,
+                    &format!("crate::{}::try_new", target.name),
+                    &literal,
+                ));
+                Some(name)
             }
             _ => None,
         }
@@ -140,7 +150,13 @@ pub(super) fn render(
             "crate::support::Nullable::Null".to_owned()
         } else {
             let items: Vec<_> = value.as_array()?.iter().map(build).collect::<Option<_>>()?;
-            let items = format!("vec![{}]", items.join(", "));
+            let items = if bindings.borrow().is_empty() {
+                format!("vec![{}]", items.join(", "))
+            } else {
+                let list = bind_list(&items);
+                bindings.borrow_mut().extend(list);
+                "items".to_owned()
+            };
             if nullable {
                 format!("crate::support::Nullable::Value({items})")
             } else {
@@ -150,9 +166,87 @@ pub(super) fn render(
     } else {
         single(value)?
     };
-    Some(if optional {
+    let expression = if optional {
         format!("Some({expression})")
     } else {
         expression
-    })
+    };
+    let mut body = bindings.into_inner();
+    body.push(format!("    {expression}"));
+    Some(body.join("\n"))
+}
+
+const REJECTED: &str = ".expect(\"the contract declares a default its own constraints reject\")";
+
+/// Binds `name` to a constructor call that must accept its own declared
+/// default, in the layout rustfmt gives the chain, which it keeps under 100
+/// columns rather than at them: on one line with the
+/// constructor, after the `=`, or with the constructor arguments broken out.
+fn binding(name: &str, constructor: &str, argument: &str) -> Vec<String> {
+    let call = format!("{constructor}({argument})");
+    let head = format!("    let {name} = {call}");
+    if width(&head) < 100 {
+        return vec![head, format!("        {REJECTED};")];
+    }
+    let next = format!("        {call}");
+    if width(&next) < 100 {
+        return vec![
+            format!("    let {name} ="),
+            next,
+            format!("            {REJECTED};"),
+        ];
+    }
+    let opened = format!("    let {name} = {constructor}(");
+    let inner = format!("        {argument},");
+    if width(&opened) < 100 {
+        if width(&inner) > 100 {
+            if let Some(literal) = argument
+                .strip_prefix("String::from(")
+                .and_then(|rest| rest.strip_suffix(')'))
+            {
+                return vec![
+                    format!("    let {name} = {constructor}(String::from("),
+                    format!("        {literal},"),
+                    "    ))".to_owned(),
+                    format!("    {REJECTED};"),
+                ];
+            }
+        }
+        return vec![
+            opened,
+            inner,
+            "    )".to_owned(),
+            format!("    {REJECTED};"),
+        ];
+    }
+    vec![
+        format!("    let {name} ="),
+        format!("        {constructor}("),
+        format!("            {argument},"),
+        "        )".to_owned(),
+        format!("        {REJECTED};"),
+    ]
+}
+
+/// Binds `items` to a vector of the bound element names, one line when the
+/// elements fit in a short array and otherwise packed, as rustfmt packs short
+/// elements.
+fn bind_list(names: &[String]) -> Vec<String> {
+    let joined = names.join(", ");
+    let line = format!("    let items = vec![{joined}];");
+    if width(&joined) <= 60 && width(&line) <= 100 {
+        return vec![line];
+    }
+    let mut lines = vec!["    let items = vec![".to_owned()];
+    let mut current = String::from("       ");
+    for name in names {
+        let piece = format!(" {name},");
+        if width(&current) + width(&piece) > 100 && current.trim() != "" {
+            lines.push(std::mem::replace(&mut current, String::from("       ")));
+        }
+        current.push_str(&piece);
+    }
+    lines.push(current);
+    lines.push("    ];".to_owned());
+    lines
 }

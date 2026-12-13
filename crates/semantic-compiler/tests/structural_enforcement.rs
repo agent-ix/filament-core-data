@@ -1321,12 +1321,14 @@ fn width_machines_document() -> Value {
 /// the other document, compiles.
 #[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
 #[trace("TC-2073", "FR-060-AC-3")]
+#[trace("TC-2102", "FR-060-AC-3")]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
     for (at, ir) in [
         width_machines_document(),
         nullable_collections_document(false),
         decimal_grid_document(),
+        layout_shapes_document(),
         frame_state_document(),
         frame_shapes_document(),
     ]
@@ -1548,8 +1550,8 @@ fn decimal_grid_document() -> Value {
     let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
     let origin = template["origin"].clone();
     let prefix = "ix://agent-ix/orders/";
-    let lengths = [1, 5, 9, 13, 17, 21, 25, 29];
-    let field_lengths = [1, 12, 24, 36, 37, 42, 48, 60];
+    let lengths = [1, 5, 9, 13, 17, 21, 25, 29, 64, 80];
+    let field_lengths = [1, 12, 24, 36, 37, 42, 48, 60, 70];
     for (scalar_index, scalar_length) in lengths.into_iter().enumerate() {
         let name = format!("M{}", "m".repeat(scalar_length));
         let mut money = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
@@ -1624,6 +1626,154 @@ fn decimal_grid_document() -> Value {
             ir["types"].as_array_mut().unwrap().push(record);
         }
     }
+    ir
+}
+
+/// Records and scalars that take the layouts rustfmt gives the generated
+/// shapes the other grids do not reach: crate re-exports whose names share a
+/// prefix or differ by a number, defaults built through a constructor over
+/// type names of every length, a deserializing constructor over many field
+/// names of every width up to the packing limit, and a scalar of a wide
+/// integer.
+fn layout_shapes_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let scalar = |ir: &Value, name: &str, kind: &str| {
+        let mut node = ir["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["identity"] == "ix://agent-ix/orders/String")
+            .unwrap()
+            .clone();
+        node["identity"] = json!(format!("{prefix}{name}"));
+        node["displayName"] = json!(name);
+        node["scalar"] = json!(kind);
+        node["extensions"] = json!([]);
+        node
+    };
+    let record = |name: &str, fields: Vec<Value>| {
+        let mut record = template.clone();
+        let object = record.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(format!("{prefix}{name}")));
+        object.insert("displayName".into(), json!(name));
+        object.insert("fields".into(), json!(fields));
+        for key in ["states", "transitions"] {
+            object.remove(key);
+        }
+        for key in ["clauses", "operations", "relationships"] {
+            object.insert(key.into(), json!([]));
+        }
+        record
+    };
+    let field = |owner: &str, name: &str, type_ref: &str, collection: bool| {
+        let mut field = string_field(&format!("{prefix}{owner}"), name, &origin, collection);
+        field["typeRef"] = json!(format!("{prefix}{type_ref}"));
+        field
+    };
+    let defaulted = |mut field: Value, value: Value| {
+        field["defaultKind"] = json!("semantic");
+        field["defaultValue"] = value;
+        field
+    };
+    let mut wide = scalar(&ir, "Wide", "integer");
+    wide["constraints"] = json!([{
+        "identity": format!("{prefix}constraint/Wide/max"),
+        "keyword": "max",
+        "operands": {"value": "18446744073709551615"},
+        "appliesTo": format!("{prefix}Wide"),
+        "diagnosticCode": "agent-ix.orders.WIDE_MAX",
+        "origin": origin
+    }]);
+    let mut types = vec![wide];
+    for name in ["code", "code2", "g1", "g2", "g10", "g11", "g19", "g20"] {
+        let mut shown = name.to_owned();
+        shown[..1].make_ascii_uppercase();
+        types.push(record(&shown, Vec::new()));
+    }
+    for (at, length) in [8, 20, 40, 46, 47, 48, 50, 55, 56, 57, 60, 65, 69, 70]
+        .into_iter()
+        .enumerate()
+    {
+        let name = format!("T{}", "t".repeat(length));
+        types.push(scalar(&ir, &name, "string"));
+        let owner = format!("Default{at}");
+        let members = [
+            (false, false, false),
+            (false, true, false),
+            (true, false, false),
+            (true, true, false),
+            (false, false, true),
+            (true, false, true),
+            (false, true, true),
+            (true, true, true),
+        ];
+        // A function signature that passes 100 columns takes a layout of its own,
+        // so the longer names carry only the members whose signature fits.
+        let kept = match length {
+            ..=30 => 8,
+            ..=63 => 2,
+            _ => 1,
+        };
+        let fields = members
+            .into_iter()
+            .enumerate()
+            .take(kept)
+            .map(|(index, (nullable, optional, collection))| {
+                let value = if collection {
+                    json!(["a", "b"])
+                } else {
+                    json!("x")
+                };
+                let mut one = defaulted(
+                    field(&owner, &format!("m{index}"), &name, collection),
+                    value,
+                );
+                one["nullable"] = json!(nullable);
+                if !optional {
+                    one["presence"] = json!("required");
+                }
+                one
+            })
+            .collect();
+        types.push(record(&owner, fields));
+    }
+    let wide_fields = vec![
+        defaulted(field("DefaultWide", "one", "Wide", false), json!("7")),
+        defaulted(
+            field("DefaultWide", "many", "Wide", true),
+            json!(["7", "8"]),
+        ),
+    ];
+    types.push(record("DefaultWide", wide_fields));
+    for width in 1..=8usize {
+        let names: Vec<String> = (0..26usize.min(30))
+            .map(|at| {
+                let mut name = String::new();
+                let mut rest = at;
+                for _ in 0..width {
+                    name.push(char::from(b'a' + (rest % 26) as u8));
+                    rest /= 26;
+                }
+                name
+            })
+            .collect();
+        for count in [3, 7, 12, 26] {
+            let owner = format!("Short{width}x{count}");
+            let fields = names[..count]
+                .iter()
+                .map(|name| {
+                    let mut one = field(&owner, name, "String", false);
+                    one["presence"] = json!("required");
+                    one
+                })
+                .collect();
+            types.push(record(&owner, fields));
+        }
+    }
+    ir["types"].as_array_mut().unwrap().extend(types);
     ir
 }
 
