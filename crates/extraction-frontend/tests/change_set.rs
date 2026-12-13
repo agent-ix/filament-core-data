@@ -114,16 +114,29 @@ fn tc_1311_no_edge_from_semantic_ir_or_the_adapter_and_the_only_path_edge_is_sem
         .iter()
         .find(|p| p["name"] == PACKAGE)
         .expect("the frontend is a workspace member");
-    let path_edges: Vec<&str> = frontend["dependencies"]
+    let path_edges: Vec<_> = frontend["dependencies"]
         .as_array()
         .expect("dependencies")
         .iter()
         .filter(|d| d["path"].is_string())
-        .map(|d| d["name"].as_str().expect("name"))
+        .map(|d| (d["name"].as_str().expect("name"), d["kind"].as_str()))
         .collect();
-    assert_eq!(path_edges, ["agent-ix-semantic-ir"]);
-    // And the resolved edge is present.
-    assert!(deps_of(PACKAGE).iter().any(|d| d == "agent-ix-semantic-ir"));
+    let expected_path_edges = [
+        ("agent-ix-semantic-ir", None),
+        ("agent-ix-semantic-schema", Some("dev")),
+    ];
+    assert_eq!(path_edges, expected_path_edges);
+
+    let frontend_deps = node_for(PACKAGE)["deps"].as_array().expect("frontend deps");
+    for (expected_name, expected_kind) in expected_path_edges {
+        let dependency = frontend_deps
+            .iter()
+            .find(|d| name_of(d["pkg"].as_str().expect("pkg")) == expected_name)
+            .unwrap_or_else(|| panic!("missing resolved edge to {expected_name}"));
+        let kinds = dependency["dep_kinds"].as_array().expect("resolved kinds");
+        assert_eq!(kinds.len(), 1, "{expected_name} resolved as {kinds:?}");
+        assert_eq!(kinds[0]["kind"].as_str(), expected_kind, "{expected_name}");
+    }
 }
 
 // ---------------------------------------------------------------------------

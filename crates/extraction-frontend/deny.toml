@@ -24,8 +24,7 @@ allow = [
 exceptions = [
     { allow = ["AGPL-3.0-or-later"], crate = "quire-rs" },
     { allow = ["AGPL-3.0-or-later"], crate = "quire-code-parse" },
-    # The trace marker is AGPL like the rest of the toolchain. A dev-dependency
-    # only, and not transitive, so this admits nothing into a consumer's graph.
+    # The trace marker is an AGPL compile-time proc macro with no runtime dependencies.
     { allow = ["AGPL-3.0-or-later"], crate = "ix-trace-rs" },
 ]
 confidence-threshold = 0.9
