@@ -258,9 +258,26 @@ fn runner_files(input: &Json) -> BTreeMap<String, String> {
         let title = document.get("title").and_then(Json::as_str).unwrap();
         if document.get("not").is_none() {
             let class = title.replace([' ', '-'], "");
+            let members: String = document
+                .get("properties")
+                .and_then(Json::as_object)
+                .unwrap_or_default()
+                .iter()
+                .map(|(name, _)| format!("    {name}: object\n"))
+                .collect();
+            let states = if class == "OrderLifecycle" {
+                "from enum import StrEnum\n\nclass OrderLifecycleState(StrEnum):\n    placed = 'placed'\n    shipped = 'shipped'\n\n"
+            } else {
+                ""
+            };
+            let body = if members.is_empty() {
+                "    pass\n"
+            } else {
+                &members
+            };
             files.insert(
                 format!("{}.py", path.trim_end_matches(".json")),
-                format!("from __future__ import annotations\n\nclass {class}:\n    pass\n"),
+                format!("from __future__ import annotations\n\n{states}class {class}:\n{body}"),
             );
         }
     }
@@ -423,7 +440,19 @@ fn python_leaves_the_protocol_signature_unchanged() {
 #[test]
 fn python_output_is_unchanged_when_no_operation_declares_a_failure() {
     let (produced, files) = python(&plain());
-    assert_eq!(produced, files);
+    assert!(!files["constructs.py"].contains("OPERATION_FAILURES"));
+    for (path, text) in &produced {
+        if ![
+            "Order.py",
+            "OrderLifecycle.py",
+            "__init__.py",
+            "constructs.py",
+        ]
+        .contains(&path.as_str())
+        {
+            assert_eq!(&files[path], text, "{path}");
+        }
+    }
 }
 
 #[trace("TC-1981", "FR-157-AC-20")]
@@ -561,16 +590,24 @@ fn python_refuses_a_generated_name_the_package_already_binds() {
 fn python_exports_the_generated_names_from_the_package_root() {
     let (_, files) = python(&failing(true));
     assert!(files["__init__.py"].contains(concat!(
-        "from .constructs import ABSTRACT, OPERATION_FAILURES, OrderPlacedFailure, ",
-        "OrderRepository, StringFailure\n"
+        "from .constructs import ABSTRACT, InstanceRefusal, OPERATION_FAILURES, OrderLifecycleGuard, ",
+        "OrderLifecycleTrigger, OrderPlacedFailure, OrderRepository, StringFailure, ",
+        "check_order_lifecycle_advance_frame, check_order_lifecycle_transition, ",
+        "order_lifecycle_transitions_from\n"
     )));
     assert!(files["__init__.py"].contains(concat!(
         "__all__ = [\n",
         "    \"ABSTRACT\",\n",
+        "    \"InstanceRefusal\",\n",
         "    \"OPERATION_FAILURES\",\n",
+        "    \"OrderLifecycleGuard\",\n",
+        "    \"OrderLifecycleTrigger\",\n",
         "    \"OrderPlacedFailure\",\n",
         "    \"OrderRepository\",\n",
         "    \"StringFailure\",\n",
+        "    \"check_order_lifecycle_advance_frame\",\n",
+        "    \"check_order_lifecycle_transition\",\n",
+        "    \"order_lifecycle_transitions_from\",\n",
         "]\n"
     )));
 }

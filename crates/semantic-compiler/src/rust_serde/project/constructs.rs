@@ -484,7 +484,7 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
         &trigger,
         &format!("/// The operations that trigger a transition of \x60{record}\x60."),
         &triggers,
-        "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]",
+        "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]",
     )?);
     let guarded = !machine.guards.is_empty();
     let guard = format!("{record}Guard");
@@ -506,7 +506,7 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             &guard,
             &docs,
             &guard_variants,
-            "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]",
+            "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]",
         )?);
     }
     let mut methods = Vec::new();
@@ -858,13 +858,27 @@ mod test {
         "../../../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json"
     );
 
-    #[trace("FR-054-AC-17", "FR-054-AC-18", "FR-054-AC-19", "FR-142-AC-5")]
+    #[trace(
+        "FR-054-AC-17",
+        "FR-054-AC-18",
+        "FR-054-AC-19",
+        "FR-142-AC-5",
+        "FR-142-AC-8",
+        "FR-156-AC-26"
+    )]
     #[test]
     fn projects_declared_construct_shapes_and_reports_deferred_enforcement() {
         let ir = read_ir(CONSTRUCTS, ImportedExports::Unknown).unwrap();
         assert!(ir.diagnostics().is_empty(), "{:?}", ir.diagnostics());
         let projection = project(ir.document(), &[]);
-        assert_eq!(projection.diagnostics.len(), 6);
+        assert_eq!(projection.diagnostics.len(), 5);
+        assert!(projection
+            .diagnostics
+            .iter()
+            .all(|entry| !entry.message.contains("subsets")));
+        assert!(projection.diagnostics.iter().any(|entry| entry
+            .message
+            .contains("the generated check `OrderLifecycle::check_transition` refuses")));
         assert!(projection.diagnostics.iter().all(|entry| {
             !entry.blocking && entry.code == "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED"
         }));

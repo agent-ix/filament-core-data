@@ -359,7 +359,7 @@ pub(crate) fn frames<'a>(types: &Types<'a>, node: &'a Json) -> Vec<Frame<'a>> {
 
 /// The generated callable checks of a document, by the occurrence pointer
 /// whose advisory they qualify. Each target adds the checks it generated.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(crate) struct Generated {
     /// The occurrences refused at admission.
     pub admitted: BTreeSet<String>,

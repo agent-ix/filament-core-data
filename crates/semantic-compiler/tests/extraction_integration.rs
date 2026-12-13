@@ -172,6 +172,7 @@ fn tc_1291_both_halves_reference_the_same_kernel_scalars() {
 
 #[trace("TC-1749", "FR-142-AC-5")]
 #[trace("TC-1749", "FR-142-CON-2")]
+#[trace("TC-2007", "FR-142-AC-8", "FR-156-AC-26")]
 #[test]
 fn tc_1749_backends_render_every_construct_kind_and_refuse_none() {
     let ir = workspace_dir().join("fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json");
@@ -190,7 +191,30 @@ fn tc_1749_backends_render_every_construct_kind_and_refuse_none() {
         let manifest = generate(&ir, target, &out);
         assert_eq!(manifest["state"], "success", "{target}");
         let diagnostics = manifest["diagnostics"].as_array().expect("diagnostics");
-        assert_eq!(diagnostics.len(), 6, "{target}: {diagnostics:?}");
+        let enforced = if target == "json-schema" { 0 } else { 1 };
+        assert_eq!(diagnostics.len(), 6 - enforced, "{target}: {diagnostics:?}");
+        let called = diagnostics
+            .iter()
+            .filter(|entry| {
+                entry["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("refuses a violation only when called"))
+            })
+            .count();
+        assert_eq!(
+            called,
+            if enforced == 1 { 3 } else { 0 },
+            "{target}: {diagnostics:?}"
+        );
+        assert!(
+            diagnostics.iter().all(|entry| {
+                enforced == 0
+                    || !entry["message"]
+                        .as_str()
+                        .is_some_and(|message| message.contains("carries subsets"))
+            }),
+            "{target}: the subsets advisory is withdrawn"
+        );
         for entry in diagnostics {
             assert_eq!(
                 entry["code"], "agent-ix.compiler.CONSTRUCT_MEMBER_UNENFORCED",

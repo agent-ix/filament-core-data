@@ -8,13 +8,13 @@ static SOURCE: LazyLock<String> =
     LazyLock::new(|| RUNTIME.replace("@BYTES_PATTERN@", BYTES_PATTERN));
 
 #[cfg(test)]
-#[implements("FR-066-AC-32", "FR-066-AC-20")]
 pub(super) fn source() -> &'static str {
     &SOURCE
 }
 
 /// The fixed source with the `agent-ix.instance.` codes the generated checks
 /// report added to the structural code register.
+#[implements("FR-066-AC-32", "FR-066-AC-20", "FR-156-AC-23")]
 pub(super) fn source_with(instance: &[(&str, &str)]) -> String {
     let mut added = String::new();
     for (name, code) in instance {
