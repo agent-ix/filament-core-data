@@ -1,7 +1,9 @@
 //! Exercise the generated code as an independent crate, outside the workspace lint gate.
 
+use ix_trace_rs::trace;
 use std::{fs, process::Command};
 
+#[trace("FR-060-AC-16", "TC-1941")]
 #[test]
 fn wide_record_with_optional_nullable_bytes_passes_clippy() {
     let scratch = tempfile::tempdir().unwrap();

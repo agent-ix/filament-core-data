@@ -159,6 +159,7 @@ pub(super) fn impossible<'a, 'b>(
     }
 }
 
+#[implements("FR-057-AC-1", "FR-060-AC-16")]
 fn constructor<'a>(
     lines: &mut Vec<String>,
     model: &Newtype<'a>,

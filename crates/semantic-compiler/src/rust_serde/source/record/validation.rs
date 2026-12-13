@@ -202,7 +202,7 @@ fn element_checks(
 
 /// Emit field checks in the only scope where the optional and nullable values
 /// are present. Returns whether required construction cannot succeed.
-#[implements("FR-144-AC-24")]
+#[implements("FR-144-AC-24", "FR-057-AC-1", "FR-060-AC-16")]
 pub(super) fn render(constant: &str, field: &RecordField<'_>, output: &mut Vec<String>) -> bool {
     let constant = field.field_constant(constant);
     let identifier = field.identifier;

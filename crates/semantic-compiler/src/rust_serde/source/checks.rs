@@ -221,6 +221,7 @@ fn matcher_condition(program: &str, expression: &str, indentation: usize) -> Vec
     }
 }
 
+#[implements("FR-057-AC-1", "FR-060-AC-16")]
 pub fn render(
     subject: &Subject<'_>,
     check: &Constraint<'_>,
@@ -448,6 +449,7 @@ mod tests {
     use super::{matcher_condition, render, Check, Constraint, Subject};
     use ix_trace_rs::trace;
 
+    #[trace("FR-060-AC-16", "TC-1941")]
     #[test]
     fn byte_bounds_distinguish_empty_nonempty_and_larger_limits() {
         let subject = Subject {

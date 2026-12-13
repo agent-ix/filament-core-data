@@ -292,6 +292,7 @@ fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
     output.push(String::new());
 }
 
+#[implements("FR-060-AC-16")]
 fn constructor(model: &Record<'_>, output: &mut Vec<String>, retained: bool) {
     let mut parameters: Vec<_> = model
         .fields
