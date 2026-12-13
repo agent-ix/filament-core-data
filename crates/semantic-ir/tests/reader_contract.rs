@@ -8,35 +8,51 @@ use agent_ix_semantic_ir::{
     json::{parse, to_canonical_string},
     ResultState,
 };
+use ix_trace_rs::trace;
 
 const K2_BOUNDARY: &str =
     include_str!("../../../fixtures/semantic/v1/reader-contract/k2-boundary.json");
 const PACKAGE_BASE: &str = include_str!("../../../conformance/bases/package-2-0.json");
 
-/// Trace: FR-035-AC-1
+#[trace("TC-239", "FR-028-AC-9")]
 #[test]
 fn selected_graph_export_resolves_relationship_target() {
-    let target = "ix://agent-ix/conformance/type/Node";
-    let selected = "ix://agent-ix/kernel/Text";
+    let target = r#""type": "ix://agent-ix/conformance/Node""#;
+    let selected = r#""type": "ix://agent-ix/kernel/Text""#;
     let at = PACKAGE_BASE
         .find("\"targetEnd\": {")
         .expect("relationship target");
     let (prefix, suffix) = PACKAGE_BASE.split_at(at);
-    let input = format!("{prefix}{}", suffix.replacen(target, selected, 1));
+    let relationship = suffix.replacen(target, selected, 1);
+    assert_ne!(relationship, suffix, "expected to replace the local target");
+    let input = format!("{prefix}{relationship}");
     let bundle = parse(&input).expect("package base");
-    assert!(decide(&bundle).diagnostics.is_empty());
+    let verdict = decide(&bundle);
+    assert_eq!(verdict.result_state, ResultState::Success);
+    assert!(verdict.diagnostics.is_empty(), "{:?}", verdict.diagnostics);
 
     let graph_at = input.find("\"packageGraph\": {").expect("selected graph");
     let (prefix, suffix) = input.split_at(graph_at);
-    let missing = format!(
-        "{prefix}{}",
-        suffix.replacen(selected, "ix://agent-ix/kernel/Other", 1)
+    let graph = suffix.replacen(
+        r#""ix://agent-ix/kernel/Text""#,
+        r#""ix://agent-ix/kernel/Other""#,
+        1,
     );
+    assert_ne!(graph, suffix, "expected to replace the selected export");
+    let missing = format!("{prefix}{graph}");
     let verdict = decide(&parse(&missing).expect("missing selected export"));
-    assert!(verdict
-        .diagnostics
-        .iter()
-        .any(|row| { row.code == "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET" }));
+    assert_eq!(verdict.result_state, ResultState::Invalid);
+    assert_eq!(
+        verdict
+            .diagnostics
+            .iter()
+            .map(|row| (row.code, row.pointer.as_str()))
+            .collect::<Vec<_>>(),
+        [(
+            "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+            "/ir/types/8/relationships/0/targetEnd/type",
+        )]
+    );
 }
 
 /// Trace: FR-035-AC-1
