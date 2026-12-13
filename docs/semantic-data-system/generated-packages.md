@@ -48,6 +48,13 @@ columns, or Protobuf field numbers for the same type.
   return type) on its trait method, so an implementation that returns the bare
   value does not compile. A type that has no trait carries its failures in
   `pub const OPERATION_FAILURES`.
+- A field that subsets another of the same element type is refused by `try_new` and
+  `Deserialize` with `agent-ix.instance.SUBSET_VIOLATION`. A state machine gets
+  `transitions_from(from, trigger)` and `check_transition(from, trigger, to[, guard])`
+  (a `guard` closure when the machine has guards, keyed by `<Name>Guard`), and a
+  record or state machine gets `check_<operation>_frame(before, after)` for each
+  operation with a frame. The checks return `ValidationError`s whose keyword is the
+  registered code; they refuse only when called.
 
 ### TypeScript
 
@@ -60,6 +67,10 @@ columns, or Protobuf field numbers for the same type.
   the package emits only when some operation declares `fails`. A type that has no
   interface carries its failures in `TYPE_OPERATION_FAILURES`. `strict` checking
   rejects an implementation that returns the bare value.
+- `validate<Name>` refuses a violated subset with `ValidationError.code` set to
+  `agent-ix.instance.SUBSET_VIOLATION`. A state machine exports `transitionsFrom<Name>`
+  and `check<Name>Transition`, and a record or state machine `check<Name><Operation>Frame`.
+  These return `ValidationResult` and refuse only when called.
 
 ### Python
 
@@ -74,6 +85,11 @@ columns, or Protobuf field numbers for the same type.
   `.error`, and an `OPERATION_FAILURES` table naming the exception each
   `Type.operation` raises. Python has no checked exceptions, so no type checker
   verifies that an implementation raises it; the Protocol method documents it.
+- A model validator refuses a violated subset with a `PydanticCustomError` whose type
+  is `agent-ix.instance.SUBSET_VIOLATION`. `constructs.py` adds `InstanceRefusal` (with
+  `.code`), `<Name>Trigger` and `<Name>Guard` enumerations, `<name>_transitions_from`,
+  `check_<name>_transition` and `check_<name>_<operation>_frame`. These raise
+  `InstanceRefusal` and run only when called.
 
 ### JSON Schema
 
