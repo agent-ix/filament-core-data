@@ -121,7 +121,7 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-34 | The frame check treats a member written `null` and a member written with a value, including an empty collection, as different values. | Test (TC-2072) |
 | FR-156-AC-35 | The frame check treats two decimal values as the same when they are equal by numeric value at the declared scale. | Test (TC-2072) |
 | FR-156-AC-36 | A frame check over an instance and its copy made by `model_copy` or `dataclasses.replace`, with no member changed, passes, whether a member of the original was absent or written `null`. | Test (TC-2072) |
-| FR-156-AC-37 | In the Rust and TypeScript targets, a member that declares a default and is absent in an instance read from a document compares in the frame check as that default. | Analysis |
+| FR-156-AC-37 | In every generated target, a member that declares a default and is absent in an instance read from a document reads as that default and compares in the frame check as that default. | Test (TC-2101) |
 | FR-156-AC-38 | In the Python dataclass profile, the frame check decides an absent member and a member written `null` as different only for two instances read from a mapping; an instance built by the constructor, or copied from one, reads them as the same. | Test (TC-2072) |
 
 
@@ -141,4 +141,3 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
 
-Open question: the Python targets render a field default as `None`, so FR-156-AC-37 does not yet hold for them (PLAT-2306).
