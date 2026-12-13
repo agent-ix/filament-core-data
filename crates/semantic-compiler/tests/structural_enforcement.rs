@@ -1249,7 +1249,7 @@ fn width_machines_document() -> Value {
 /// The generated Rust is a rustfmt fixed point for every length of a single
 /// guarded transition, and the crate, which declares an abstract machine in
 /// the other document, compiles.
-#[trace("TC-2002", "FR-060-AC-3", "FR-156-AC-11")]
+#[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
     let scratch = tempfile::tempdir().unwrap();
@@ -1340,8 +1340,8 @@ fn add_nullable_subsets(ir: &mut Value) {
             "NullLong",
             "a_rather_long_subsetting_field_name_here",
             true,
-            false,
-            false,
+            true,
+            true,
         ),
     ] {
         let owner = format!("ix://agent-ix/orders/{name}");
