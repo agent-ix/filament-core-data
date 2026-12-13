@@ -63,10 +63,10 @@ maps a single type.
 | FR-157-AC-1 | The schema admits an optional `fails` member holding one `typeRef` identity on an operation of a `2.0.0` document. | Test (TC-1973) |
 | FR-157-AC-2 | The schema refuses an operation `fails` that carries a member other than `typeRef`, or a `typeRef` that is not an identity, with `SCHEMA_VIOLATION`. | Test (TC-1973) |
 | FR-157-AC-3 | The Rust reader, the TypeScript reader and the oracle each raise `UNRESOLVED_TYPE_REF` at the `typeRef` pointer of `fails` when `fails.typeRef` resolves to no declared type, import export or native type. | Test (TC-1974) |
-| FR-157-AC-4 | The Rust reader and the TypeScript reader each raise `INVALID_FAILURE_TYPE` at the `typeRef` pointer of `fails` when `fails.typeRef` resolves to a type whose construct shape is `interface` or `namespace`. | Test (TC-1974) |
+| FR-157-AC-4 | The Rust reader and the TypeScript reader each raise `INVALID_FAILURE_TYPE` at the `typeRef` pointer of `fails` when `fails.typeRef` names a type whose construct shape is `interface` or `namespace`. | Test (TC-1974) |
 | FR-157-AC-5 | The TypeSpec frontend lowers `@fails(T)` on an operation to `fails.typeRef` naming the identity of `T`. | Test (TC-1975) |
 | FR-157-AC-6 | The TypeSpec frontend raises `DUPLICATE_DECORATOR` for a second `@fails` on one operation. | Test (TC-1975) |
-| FR-157-AC-7 | The TypeSpec frontend refuses a `@fails` argument that is not a type with `INVALID_DECORATOR_ARGUMENT`. | Test (TC-1975) |
+| FR-157-AC-7 | The TypeSpec frontend refuses a `@fails` argument that is a literal or a value rather than a type with `INVALID_DECORATOR_ARGUMENT`. | Test (TC-1975) |
 | FR-157-AC-8 | The TypeSpec frontend refuses a `@fails` argument that is an interface or a namespace with `UNSUPPORTED_DECLARATION`. | Test (TC-1975) |
 | FR-157-AC-9 | The Rust target renders an interface operation that declares `fails` as `Result<R, F>`, or `Result<(), F>` when the operation declares no `returns`. | Test (TC-1976) |
 | FR-157-AC-10 | The TypeScript target renders an interface operation that declares `fails` as `OperationResult<R, F>`, or `OperationResult<void, F>` when the operation declares no `returns`. | Test (TC-1977) |
@@ -80,6 +80,8 @@ maps a single type.
 | FR-157-AC-18 | The TypeScript generation classifier reports `breaking` when `fails` is added to, removed from or changed on an existing operation. | Test (TC-1980) |
 | FR-157-AC-19 | The oracle compatibility classifier reports `breaking` when `fails` is added to, removed from or changed on an existing operation. | Test (TC-1980) |
 | FR-157-AC-20 | The JSON Schema target carries an operation's `fails` unchanged inside `x-agent-ix-operations`. | Test (TC-1981) |
+| FR-157-AC-21 | The Rust target lists each operation that declares `fails` on a type it renders without trait methods in an `OPERATION_FAILURES` constant of the type's module, as an operation name and a failure type identity. | Test (TC-1976) |
+| FR-157-AC-22 | The TypeScript target lists each operation that declares `fails` on a type it renders without interface methods in a `TYPE_OPERATION_FAILURES` constant, as an operation name and a failure type identity. | Test (TC-1977) |
 
 ## Dependencies
 
