@@ -445,10 +445,8 @@ function checkField(field, at, types, out) {
 	// A constrained field keeps its constraints inline, with no alias node
 	// between them (gap 1 of FCD #199/#200, finding 2 of the FCD #199/#200
 	// review): each one runs through `checkConstraint`, the same as a
-	// type-level constraint. This oracle's own `resolve` has no field-as-
-	// subject branch (unlike the three readers' `Document::resolve` /
-	// `resolve_kind` / `resolveKind`), so a corpus case exercising this loop
-	// must point `appliesTo` at a type, not the field's own identity.
+	// type-level constraint. `appliesTo` may name a type, or the field itself,
+	// which `checkConstraint` judges over the field's own type.
 	for (const [i, constraint] of (Array.isArray(field.constraints)
 		? field.constraints
 		: []
@@ -466,7 +464,16 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	// reaches this layer; the applicability table is the only rule left.
 	const allowed = KEYWORD_APPLICABILITY[keyword];
 	if (!allowed) return;
-	const resolved = resolve(types, constraint.appliesTo);
+	// The contract places a constraint that names a field or parameter in that
+	// member's own `constraints` list, where it is judged over the member's
+	// type. Anywhere else a field or parameter identity is no type, so it
+	// resolves to nothing and is refused below.
+	const own =
+		field !== undefined &&
+		typeof field.identity === "string" &&
+		constraint.appliesTo === field.identity;
+	const resolved = resolve(types, own ? field.typeRef : constraint.appliesTo);
+	if (own && resolved.status !== "resolved") return;
 	if (resolved.status === "cycle") {
 		out.push(
 			diagnostic(
