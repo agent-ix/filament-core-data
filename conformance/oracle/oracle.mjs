@@ -556,7 +556,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 				!valueAdmitted(
 					resolved.scalar,
 					value,
-					decimalPolicyFor(types, undefined, resolved),
+					decimalPolicyFor(types, field, resolved),
 				)
 			) {
 				out.push(

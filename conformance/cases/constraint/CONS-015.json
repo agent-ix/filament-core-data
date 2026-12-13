@@ -65,7 +65,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "A constraint whose `appliesTo` names a field or operation parameter belongs in that"
+			"quote": "a `decimal` subject is a canonical decimal string (no exponent, no trailing"
 		}
 	],
 	"provenance": {
