@@ -40,7 +40,7 @@ fn is_abstract(node: &Json) -> bool {
 
 /// The shape of a type that renders an instance with fields: a core `record`
 /// or a construct of shape `record` or `state_machine`.
-fn instance_shape<'a>(types: &Types<'a>, node: &'a Json) -> Option<Shape> {
+pub(crate) fn instance_shape<'a>(types: &Types<'a>, node: &'a Json) -> Option<Shape> {
     match types.shape(node) {
         Some(shape @ (Shape::Record | Shape::StateMachine)) => Some(shape),
         Some(_) => None,

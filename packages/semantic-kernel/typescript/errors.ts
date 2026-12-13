@@ -60,7 +60,7 @@ export function compareDecimal(left: string, right: string): number {
 		const negative = value.startsWith("-");
 		const unsigned = negative ? value.slice(1) : value;
 		const [whole, fraction = ""] = unsigned.split(".");
-		const coefficient = BigInt(whole + (fraction || "0"));
+		const coefficient = BigInt(whole + fraction);
 		return { negative, coefficient, scale: fraction.length };
 	};
 	const a = parse(left);

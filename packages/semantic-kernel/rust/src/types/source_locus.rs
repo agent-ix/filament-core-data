@@ -272,9 +272,17 @@ struct SourceLocusWire {
     start_line: crate::SourceLocusStartLine,
     #[serde(rename = "startColumn")]
     start_column: crate::SourceLocusStartColumn,
-    #[serde(rename = "endLine", default)]
+    #[serde(
+        rename = "endLine",
+        default,
+        deserialize_with = "crate::support::present_or_absent"
+    )]
     end_line: Option<crate::SourceLocusEndLine>,
-    #[serde(rename = "endColumn", default)]
+    #[serde(
+        rename = "endColumn",
+        default,
+        deserialize_with = "crate::support::present_or_absent"
+    )]
     end_column: Option<crate::SourceLocusEndColumn>,
 }
 

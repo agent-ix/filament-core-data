@@ -215,11 +215,11 @@ pub struct OperationDecl {
 struct OperationDeclWire {
     name: crate::Identifier,
     params: Vec<crate::FieldDecl>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     returns: Option<crate::TypeRef>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     pre: Option<Vec<crate::ClauseRef>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     post: Option<Vec<crate::ClauseRef>>,
 }
 

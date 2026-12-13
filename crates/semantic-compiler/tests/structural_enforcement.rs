@@ -504,8 +504,12 @@ if (process.argv[2] === "business") {
 	say("b1-a1", check("b1", "go", "a1", "none"));
 	say("a1-targets", v.transitionsFromMachineB("a1", "go").length);
 } else if (process.argv[2] === "states") {
-	for (const one of JSON.parse(String.raw`__CASES__`).filter((one) => !one.rustOnly)) {
+	for (const one of JSON.parse(String.raw`__CASES__`)) {
 		say(one.name, show(v.checkOrderLifecycleAdvanceFrame(one.before, one.after)));
+	}
+} else if (process.argv[2] === "decimals") {
+	for (const one of JSON.parse(String.raw`__DECIMAL_CASES__`)) {
+		say(one.name, show(v.validateMeasure(one.document)));
 	}
 } else if (process.argv[2] === "keywords") {
 	const base = { current: "draft", from: "a", match: "a", class: ["a"], in: ["a"] };
@@ -564,7 +568,11 @@ fn run_typescript(ir: &Value, scenario: &str, scratch: &Path) -> Vec<String> {
     fs::write(compiled.join("package.json"), r#"{"type":"module"}"#).unwrap();
     let run = Command::new("node")
         .args(["--input-type=module", "-e"])
-        .arg(TYPESCRIPT_DRIVER.replace("__CASES__", FRAME_CASES))
+        .arg(
+            TYPESCRIPT_DRIVER
+                .replace("__CASES__", FRAME_CASES)
+                .replace("__DECIMAL_CASES__", DECIMAL_CASES),
+        )
         .arg(compiled.join("validators.js"))
         .arg(scenario)
         .output()
@@ -673,10 +681,40 @@ fn main() {
             "states" => {
                 let cases: Vec<serde_json::Value> = serde_json::from_str(r#"__CASES__"#).unwrap();
                 let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
-                for case in cases.iter().filter(|case| case["rustOnly"] != true) {
+                for case in cases.iter() {
                     let read = |key: &str| validate(py, "OrderLifecycle", "OrderLifecycle", &case[key].to_string()).unwrap();
                     say(case["name"].as_str().unwrap(), show(frame.call1((read("before"), read("after"))), py));
                 }
+            }
+            "copies" => {
+                let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
+                let dataclasses = py.import("dataclasses").unwrap();
+                for (name, document) in [
+                    ("copy-absent", r#"{"current": "draft", "req_prices": []}"#),
+                    ("copy-null", r#"{"current": "draft", "req_prices": [], "opt_prices": null, "one_name": null}"#),
+                ] {
+                    let before = validate(py, "OrderLifecycle", "OrderLifecycle", document).unwrap();
+                    let after = if before.hasattr("model_copy").unwrap() {
+                        before.call_method0("model_copy").unwrap()
+                    } else {
+                        dataclasses.getattr("replace").unwrap().call1((&before,)).unwrap()
+                    };
+                    say(name, show(frame.call1((&before, &after)), py));
+                    say(&format!("{name}-reversed"), show(frame.call1((&after, &before)), py));
+                }
+            }
+            "constructor" => {
+                let class = py.import("generated_models.OrderLifecycle").unwrap().getattr("OrderLifecycle").unwrap();
+                let built = |member: &str| {
+                    let keywords = PyDict::new(py);
+                    keywords.set_item("current", "draft").unwrap();
+                    keywords.set_item("req_prices", Vec::<String>::new()).unwrap();
+                    keywords.set_item(member, py.None()).unwrap();
+                    if class.call((), Some(&keywords)).is_ok() { "accepted" } else { "refused" }.to_owned()
+                };
+                say("constructor-optional-null", built("plain_prices"));
+                say("constructor-nullable-null", built("opt_prices"));
+                say("validated-optional-null", show(validate(py, "OrderLifecycle", "OrderLifecycle", r#"{"current": "draft", "req_prices": [], "plain_prices": null}"#), py));
             }
             "keywords" => {
                 let module = "OrderLifecycle";
@@ -1268,11 +1306,15 @@ fn width_machines_document() -> Value {
 /// guarded transition, and the crate, which declares an abstract machine in
 /// the other document, compiles.
 #[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
+#[trace("TC-2073", "FR-060-AC-3")]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
     for (at, ir) in [
         width_machines_document(),
         nullable_collections_document(false),
+        decimal_grid_document(),
+        frame_state_document(),
+        frame_shapes_document(),
     ]
     .iter()
     .enumerate()
@@ -1483,6 +1525,94 @@ fn nullable_collections_document(decimals: bool) -> Value {
     ir
 }
 
+/// Records whose field names and decimal scalar names run through a grid of
+/// lengths, each holding a decimal, a unique and an optional collection of
+/// decimals, and a single and a collection of an alias with a length
+/// constraint, so a line the emitter wraps at one width is wrapped at another.
+fn decimal_grid_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let lengths = [1, 5, 9, 13, 17, 21, 25, 29];
+    let field_lengths = [1, 12, 24, 36, 37, 42, 48, 60];
+    for (scalar_index, scalar_length) in lengths.into_iter().enumerate() {
+        let name = format!("M{}", "m".repeat(scalar_length));
+        let mut money = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
+        money["identity"] = json!(format!("{prefix}{name}"));
+        money["displayName"] = json!(name);
+        money["scalar"] = json!("decimal");
+        money["decimal"] = json!({"precision": 10, "scale": 2});
+        money["extensions"] = json!([]);
+        money["constraints"] = json!([{
+            "identity": format!("{prefix}constraint/{name}/min"),
+            "keyword": "min",
+            "operands": {"value": "0.5"},
+            "appliesTo": format!("{prefix}{name}"),
+            "diagnosticCode": format!("agent-ix.orders.{}_MIN", name.to_uppercase()),
+            "origin": origin
+        }]);
+        ir["types"].as_array_mut().unwrap().push(money);
+        for (field_index, field_length) in field_lengths.into_iter().enumerate() {
+            let owner = format!(
+                "{prefix}Grid{}{}",
+                char::from(b'A' + scalar_index as u8),
+                char::from(b'A' + field_index as u8)
+            );
+            let stem = "f".repeat(field_length);
+            let field =
+                |suffix: &str, type_ref: &str, lower: i64, collection: bool, unique: bool| {
+                    let mut field =
+                        string_field(&owner, &format!("{stem}_{suffix}"), &origin, collection);
+                    field["typeRef"] = json!(type_ref);
+                    field["multiplicity"]["lower"] = json!(lower);
+                    field["multiplicity"]["unique"] = json!(unique);
+                    if lower > 0 {
+                        field["presence"] = json!("required");
+                    }
+                    field
+                };
+            let nullable = |mut field: Value| {
+                field["nullable"] = json!(true);
+                field
+            };
+            let money = format!("{prefix}{name}");
+            let code = format!("{prefix}FR-001Note");
+            let mut record = template.clone();
+            let object = record.as_object_mut().unwrap();
+            object.insert("identity".into(), json!(owner));
+            object.insert(
+                "displayName".into(),
+                json!(format!(
+                    "Grid{}{}",
+                    char::from(b'A' + scalar_index as u8),
+                    char::from(b'A' + field_index as u8)
+                )),
+            );
+            object.insert(
+                "fields".into(),
+                json!([
+                    field("one", &money, 1, false, false),
+                    field("many", &money, 1, true, true),
+                    field("opt", &money, 0, true, false),
+                    field("code", &code, 1, false, false),
+                    field("codes", &code, 1, true, false),
+                    nullable(field("nullcodes", &code, 0, true, false)),
+                    nullable(field("reqnullcodes", &code, 1, true, false)),
+                ]),
+            );
+            for key in ["states", "transitions"] {
+                object.remove(key);
+            }
+            for key in ["clauses", "operations", "relationships"] {
+                object.insert(key.into(), json!([]));
+            }
+            ir["types"].as_array_mut().unwrap().push(record);
+        }
+    }
+    ir
+}
+
 const RUST_NULLABLE_COLLECTIONS: &str = r#"//! Reads a record whose collection fields are nullable.
 
 use agent_ix_orders::types::ledger::Ledger;
@@ -1594,24 +1724,78 @@ const FRAME_CASES: &str = r#"[
 {"name": "null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": [], "opt_prices": null},
  "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
-{"name": "absent-vs-null", "refused": true, "rustOnly": true,
+{"name": "absent-vs-null", "refused": true,
  "before": {"current": "draft", "req_prices": []},
  "after": {"current": "draft", "req_prices": [], "opt_prices": null}},
-{"name": "absent-vs-empty", "refused": true, "rustOnly": true,
+{"name": "absent-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": []},
  "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
 {"name": "required-null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": null},
  "after": {"current": "draft", "req_prices": []}},
-{"name": "plain-absent-vs-empty", "refused": true, "rustOnly": true,
+{"name": "plain-absent-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": []},
  "after": {"current": "draft", "req_prices": [], "plain_prices": []}},
 {"name": "names-null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": [], "opt_names": null},
  "after": {"current": "draft", "req_prices": [], "opt_names": []}},
+{"name": "single-name-absent-vs-null", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "one_name": null}},
+{"name": "single-name-absent-vs-value", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "one_name": "a"}},
+{"name": "single-name-null-vs-value", "refused": true,
+ "before": {"current": "draft", "req_prices": [], "one_name": null},
+ "after": {"current": "draft", "req_prices": [], "one_name": "a"}},
+{"name": "single-name-other-value", "refused": true,
+ "before": {"current": "draft", "req_prices": [], "one_name": "a"},
+ "after": {"current": "draft", "req_prices": [], "one_name": "b"}},
+{"name": "single-name-same-value", "refused": false,
+ "before": {"current": "draft", "req_prices": [], "one_name": "a"},
+ "after": {"current": "placed", "req_prices": [], "one_name": "a"}},
+{"name": "single-price-absent-vs-null", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "one_price": null}},
+{"name": "single-price-absent-vs-value", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "one_price": "1.5"}},
+{"name": "single-price-null-vs-value", "refused": true,
+ "before": {"current": "draft", "req_prices": [], "one_price": null},
+ "after": {"current": "draft", "req_prices": [], "one_price": "1.5"}},
+{"name": "single-price-rescaled", "refused": false,
+ "before": {"current": "draft", "req_prices": [], "one_price": "1.5"},
+ "after": {"current": "placed", "req_prices": [], "one_price": "1.50"}},
+{"name": "single-price-other-value", "refused": true,
+ "before": {"current": "draft", "req_prices": [], "one_price": "1.5"},
+ "after": {"current": "draft", "req_prices": [], "one_price": "1.6"}},
+{"name": "names-absent-vs-null", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "opt_names": null}},
+{"name": "names-absent-vs-empty", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "opt_names": []}},
+{"name": "names-empty-vs-value", "refused": true,
+ "before": {"current": "draft", "req_prices": [], "opt_names": []},
+ "after": {"current": "draft", "req_prices": [], "opt_names": ["a"]}},
+{"name": "names-same-values", "refused": false,
+ "before": {"current": "draft", "req_prices": [], "opt_names": ["a", "b"]},
+ "after": {"current": "placed", "req_prices": [], "opt_names": ["a", "b"]}},
 {"name": "same-null", "refused": false,
  "before": {"current": "draft", "req_prices": [], "opt_prices": null},
  "after": {"current": "placed", "req_prices": [], "opt_prices": null}},
+{"name": "required-rescaled", "refused": false,
+ "before": {"current": "draft", "req_prices": ["1", "2.5"]},
+ "after": {"current": "placed", "req_prices": ["1.0", "2.50"]}},
+{"name": "optional-rescaled", "refused": false,
+ "before": {"current": "draft", "req_prices": [], "opt_prices": ["1"]},
+ "after": {"current": "placed", "req_prices": [], "opt_prices": ["1.00"]}},
+{"name": "different-value", "refused": true,
+ "before": {"current": "draft", "req_prices": ["1.5"]},
+ "after": {"current": "draft", "req_prices": ["1.51"]}},
+{"name": "same-absent", "refused": false,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "placed", "req_prices": []}},
 {"name": "same-values", "refused": false,
  "before": {"current": "draft", "req_prices": ["1.5"], "opt_prices": ["2"]},
  "after": {"current": "placed", "req_prices": ["1.5"], "opt_prices": ["2"]}}
@@ -1634,19 +1818,52 @@ fn frame_state_document() -> Value {
     let machine = node_mut(&mut ir, owner);
     let origin = machine["origin"].clone();
     let fields = machine["fields"].as_array_mut().unwrap();
-    for (name, type_ref, required, nullable) in [
-        ("req_prices", "Money", true, true),
-        ("opt_prices", "Money", false, true),
-        ("plain_prices", "Money", false, false),
-        ("opt_names", "String", false, true),
+    for (name, type_ref, required, nullable, collection) in [
+        ("req_prices", "Money", true, true, true),
+        ("opt_prices", "Money", false, true, true),
+        ("plain_prices", "Money", false, false, true),
+        ("opt_names", "String", false, true, true),
+        ("one_name", "String", false, true, false),
+        ("one_price", "Money", false, true, false),
     ] {
-        let mut field = string_field(owner, name, &origin, true);
+        let mut field = string_field(owner, name, &origin, collection);
         field["typeRef"] = json!(format!("ix://agent-ix/orders/{type_ref}"));
         field["nullable"] = json!(nullable);
         if required {
             field["presence"] = json!("required");
         }
         fields.push(field);
+    }
+    ir
+}
+
+/// The frame document with decimal fields of every presence and nullability,
+/// single and collection, whose names run through a range of lengths, so the
+/// comparison the frame check emits wraps at several widths.
+fn frame_shapes_document() -> Value {
+    let mut ir = frame_state_document();
+    let owner = "ix://agent-ix/orders/SM-001";
+    let machine = node_mut(&mut ir, owner);
+    let origin = machine["origin"].clone();
+    let fields = machine["fields"].as_array_mut().unwrap();
+    for length in [1, 4, 8, 12, 16, 20, 24, 28, 32] {
+        let stem = "p".repeat(length);
+        for (suffix, collection, required, nullable) in [
+            ("many", true, true, false),
+            ("one", false, true, false),
+            ("maybe", false, false, true),
+            ("plain", false, false, false),
+            ("nullmany", true, false, true),
+            ("reqnull", true, true, true),
+        ] {
+            let mut field = string_field(owner, &format!("{stem}_{suffix}"), &origin, collection);
+            field["typeRef"] = json!("ix://agent-ix/orders/Money");
+            field["nullable"] = json!(nullable);
+            if required {
+                field["presence"] = json!("required");
+            }
+            fields.push(field);
+        }
     }
     ir
 }
@@ -1672,12 +1889,9 @@ fn main() {
 }
 "##;
 
-fn assert_frame_states(lines: &[String], rust: bool) {
+fn assert_frame_states(lines: &[String]) {
     let cases: Vec<Value> = serde_json::from_str(FRAME_CASES).unwrap();
     for case in cases {
-        if case["rustOnly"] == json!(true) && !rust {
-            continue;
-        }
         let name = case["name"].as_str().unwrap();
         if case["refused"] == json!(true) {
             refused(lines, name, FRAME);
@@ -1687,39 +1901,229 @@ fn assert_frame_states(lines: &[String], rust: bool) {
     }
 }
 
-/// The frame check refuses a change between a written `null` and an empty
-/// collection in every target that decides it, and a change from an absent
-/// member in Rust, where the member is distinct from both.
+/// The frame check of every target that decides it tells an absent member, a
+/// written `null` and a value, an empty collection included, apart, and
+/// reads decimals that are equal by value as the same.
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace(
+    "TC-2072",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35"
+)]
 #[test]
 fn the_generated_rust_frame_check_tells_absent_null_and_empty_apart() {
     let scratch = tempfile::tempdir().unwrap();
-    assert_frame_states(
-        &run_rust(
-            &frame_state_document(),
-            &RUST_FRAME_STATES.replace("__CASES__", FRAME_CASES),
-            scratch.path(),
-        ),
-        true,
-    );
+    assert_frame_states(&run_rust(
+        &frame_state_document(),
+        &RUST_FRAME_STATES.replace("__CASES__", FRAME_CASES),
+        scratch.path(),
+    ));
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace(
+    "TC-2072",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35"
+)]
 #[test]
 fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
     let scratch = tempfile::tempdir().unwrap();
-    assert_frame_states(
-        &run_typescript(&frame_state_document(), "states", scratch.path()),
-        false,
-    );
+    assert_frame_states(&run_typescript(
+        &frame_state_document(),
+        "states",
+        scratch.path(),
+    ));
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace(
+    "TC-2072",
+    "FR-156-AC-32",
+    "FR-156-AC-33",
+    "FR-156-AC-34",
+    "FR-156-AC-35",
+    "FR-156-AC-38"
+)]
 #[test]
 fn the_generated_python_frame_check_tells_absent_null_and_empty_apart() {
     for target in ["python-pydantic-v2", "python-dataclass"] {
         let scratch = tempfile::tempdir().unwrap();
         let got = run_python(&frame_state_document(), target, "states", scratch.path());
-        assert_frame_states(&got, false);
+        assert_frame_states(&got);
     }
+}
+
+/// A copy of an instance, whether made by `model_copy` or `dataclasses.replace`,
+/// is the same value as the original, whether the original's member was absent
+/// or written `null`.
+#[trace("TC-2072", "FR-156-AC-36", "FR-156-AC-38")]
+#[test]
+fn a_copy_of_a_python_instance_passes_the_frame_check_of_its_original() {
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&frame_state_document(), target, "copies", scratch.path());
+        for name in ["copy-absent", "copy-null"] {
+            accepted(&got, name);
+            accepted(&got, &format!("{name}-reversed"));
+        }
+    }
+}
+
+/// A written `null` for an optional member that is not nullable is refused
+/// when validated from a mapping, and by the constructor of the model class;
+/// the dataclass constructor reads a keyword `None` as the member being absent.
+#[trace("TC-2070", "FR-066-AC-38", "FR-066-AC-39")]
+#[test]
+fn the_python_profiles_refuse_a_written_null_where_the_wire_is_read() {
+    let scratch = tempfile::tempdir().unwrap();
+    let got = run_python(
+        &frame_state_document(),
+        "python-pydantic-v2",
+        "constructor",
+        scratch.path(),
+    );
+    assert_eq!(answer(&got, "constructor-optional-null"), "refused");
+    assert_eq!(answer(&got, "constructor-nullable-null"), "accepted");
+    refused(&got, "validated-optional-null", "null_not_permitted");
+    let scratch = tempfile::tempdir().unwrap();
+    let got = run_python(
+        &frame_state_document(),
+        "python-dataclass",
+        "constructor",
+        scratch.path(),
+    );
+    assert_eq!(answer(&got, "constructor-optional-null"), "accepted");
+    assert_eq!(answer(&got, "constructor-nullable-null"), "accepted");
+    refused(&got, "validated-optional-null", "null_not_permitted");
+}
+
+/// Decimal documents and whether a decimal reads each as inside its bounds:
+/// a fractional bound, an integer-valued bound and a value written without a
+/// fraction, and two spellings of one value in a unique collection.
+const DECIMAL_CASES: &str = r#"[
+{"name": "over-integer-max", "document": {"amount": "10.5"}, "ok": false},
+{"name": "at-integer-max", "document": {"amount": "10"}, "ok": true},
+{"name": "under-fractional-min", "document": {"amount": "0.4"}, "ok": false},
+{"name": "whole-under-fractional-max", "document": {"ceiling": "1"}, "ok": true},
+{"name": "over-fractional-max", "document": {"ceiling": "1.6"}, "ok": false},
+{"name": "distinct-values-unique", "document": {"set": ["1", "2"]}, "ok": true},
+{"name": "one-value-twice-unique", "document": {"set": ["1", "1.0"]}, "ok": false}
+]"#;
+
+/// A record of decimals with a fractional and an integer-valued bound and a
+/// unique collection of them.
+fn decimal_bounds_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
+    let record_template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = record_template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    for (name, bounds) in [
+        ("Amount", vec![("min", "0.5"), ("max", "10")]),
+        ("Ceiling", vec![("max", "1.5")]),
+    ] {
+        let mut scalar = template.clone();
+        scalar["identity"] = json!(format!("{prefix}{name}"));
+        scalar["displayName"] = json!(name);
+        scalar["scalar"] = json!("decimal");
+        scalar["decimal"] = json!({"precision": 10, "scale": 2});
+        scalar["extensions"] = json!([]);
+        scalar["constraints"] = json!(bounds
+            .iter()
+            .map(|(keyword, value)| json!({
+                "identity": format!("{prefix}constraint/{name}/{keyword}"),
+                "keyword": keyword,
+                "operands": {"value": value},
+                "appliesTo": format!("{prefix}{name}"),
+                "diagnosticCode": format!("agent-ix.orders.{}_{}", name.to_uppercase(), keyword.to_uppercase()),
+                "origin": origin
+            }))
+            .collect::<Vec<_>>());
+        ir["types"].as_array_mut().unwrap().push(scalar);
+    }
+    let owner = format!("{prefix}Measure");
+    let field = |name: &str, type_ref: &str, collection: bool| {
+        let mut field = string_field(&owner, name, &origin, collection);
+        field["typeRef"] = json!(format!("{prefix}{type_ref}"));
+        if collection {
+            field["multiplicity"]["unique"] = json!(true);
+        }
+        field
+    };
+    let mut record = record_template;
+    let object = record.as_object_mut().unwrap();
+    object.insert("identity".into(), json!(owner));
+    object.insert("displayName".into(), json!("Measure"));
+    object.insert(
+        "fields".into(),
+        json!([
+            field("amount", "Amount", false),
+            field("ceiling", "Ceiling", false),
+            field("set", "Amount", true)
+        ]),
+    );
+    for key in ["states", "transitions"] {
+        object.remove(key);
+    }
+    for key in ["clauses", "operations", "relationships"] {
+        object.insert(key.into(), json!([]));
+    }
+    ir["types"].as_array_mut().unwrap().push(record);
+    ir
+}
+
+const RUST_DECIMAL_BOUNDS: &str = r##"//! Reads each decimal document into the record.
+
+use agent_ix_orders::types::measure::Measure;
+use serde_json::Value;
+
+fn main() {
+    let cases: Vec<Value> = serde_json::from_str(r#"__CASES__"#).unwrap();
+    for case in &cases {
+        let result = match serde_json::from_value::<Measure>(case["document"].clone()) {
+            Ok(_) => "ok".to_owned(),
+            Err(error) => error.to_string().lines().next().unwrap_or_default().to_owned(),
+        };
+        println!("{} {result}", case["name"].as_str().unwrap());
+    }
+}
+"##;
+
+fn assert_decimal_cases(lines: &[String]) {
+    let cases: Vec<Value> = serde_json::from_str(DECIMAL_CASES).unwrap();
+    for case in cases {
+        let name = case["name"].as_str().unwrap();
+        if case["ok"] == json!(true) {
+            accepted(lines, name);
+        } else {
+            assert_ne!(answer(lines, name), "ok", "{name}");
+        }
+    }
+}
+
+/// A decimal is inside a bound by numeric value in the targets that generate
+/// decimal bounds, whatever the spelling of the value or of the bound, and a
+/// unique collection of decimals treats two spellings of one value as a
+/// repeat. JSON Schema refuses to generate a decimal bound, and the Python
+/// targets are projected from it, so they have no row here.
+#[trace("TC-2074", "FR-066-AC-40")]
+#[test]
+fn the_rust_and_typescript_targets_compare_decimals_by_value() {
+    let scratch = tempfile::tempdir().unwrap();
+    assert_decimal_cases(&run_rust(
+        &decimal_bounds_document(),
+        &RUST_DECIMAL_BOUNDS.replace("__CASES__", DECIMAL_CASES),
+        scratch.path(),
+    ));
+    let scratch = tempfile::tempdir().unwrap();
+    assert_decimal_cases(&run_typescript(
+        &decimal_bounds_document(),
+        "decimals",
+        scratch.path(),
+    ));
 }

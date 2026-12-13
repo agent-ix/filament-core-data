@@ -161,7 +161,7 @@ pub struct Multiplicity {
 #[serde(deny_unknown_fields)]
 struct MultiplicityWire {
     lower: crate::MultiplicityLower,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     upper: Option<crate::MultiplicityUpper>,
     ordered: crate::MultiplicityOrdered,
     unique: crate::MultiplicityUnique,

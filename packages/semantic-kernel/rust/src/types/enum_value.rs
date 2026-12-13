@@ -118,7 +118,7 @@ pub struct EnumValue {
 #[serde(deny_unknown_fields)]
 struct EnumValueWire {
     value: crate::EnumValueName,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     doc: Option<crate::EnumValueDoc>,
 }
 

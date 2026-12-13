@@ -206,7 +206,11 @@ struct ClauseRefWire {
     language: crate::ClauseLanguage,
     #[serde(rename = "clauseId")]
     clause_id: crate::Identifier,
-    #[serde(rename = "sourceSpan", default)]
+    #[serde(
+        rename = "sourceSpan",
+        default,
+        deserialize_with = "crate::support::present_or_absent"
+    )]
     source_span: Option<crate::SourceLocus>,
 }
 

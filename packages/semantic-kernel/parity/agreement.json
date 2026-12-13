@@ -755,8 +755,8 @@
 					"unknownFate": "not-exercised"
 				},
 				"rust": {
-					"resultState": "success",
-					"agreesWithContract": false,
+					"resultState": "invalid",
+					"agreesWithContract": true,
 					"unknownFate": "not-exercised"
 				}
 			}

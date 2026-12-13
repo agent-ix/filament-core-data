@@ -109,13 +109,20 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-22 | The `agent-ix.instance.` namespace is disjoint from the namespace of every other conformance registry. | Test (TC-2005) |
 | FR-156-AC-23 | The Rust error's keyword, the TypeScript error's `code` and the Python validation error's `type` are each the registered code of an admission refusal. | Test (TC-2000) |
 | FR-156-AC-24 | For a document that declares no subsets, no transitions and no frame, each target generates the output of the committed goldens. | Test (TC-2006) |
-| FR-156-AC-25 | For a document that declares no subsets, no transitions and no frame, the Python enforcement pass returns the files it received unchanged. | Test (TC-2006) |
+| FR-156-AC-25 | For a document that declares no subsets, no transitions, no frame and no optional member that is not nullable, the Python enforcement pass returns the files it received unchanged. | Test (TC-2006) |
 | FR-156-AC-26 | The advisory of a member kind that a target does not enforce at admission sits at the first occurrence of that kind with no generated check, and names a callable check only when every unenforced occurrence of the kind has one. | Test (TC-2007) |
 | FR-156-AC-27 | No target generates a transition check for an abstract state machine, and no advisory names one. | Test (TC-2002) |
 | FR-156-AC-28 | A concrete state machine generates the transition check over the effective transitions it inherits from its abstract supertypes. | Test (TC-2003) |
 | FR-156-AC-29 | The Python enforcement pass returns a backend contract violation and no files when a class it must edit is missing from the producer output. | Test (TC-2006) |
 | FR-156-AC-30 | The Python checks read each field through the attribute the producer declared for it, including a field the producer renamed because its name is a reserved word. | Test (TC-2004) |
 | FR-156-AC-31 | A subsetted field written `null` counts as empty in a subsets check. | Test (TC-2000) |
+| FR-156-AC-32 | For two instances read from a document, the frame check treats an absent member and a member written `null` as different values. | Test (TC-2072) |
+| FR-156-AC-33 | The frame check treats an absent member and a member written with a value, including an empty collection, as different values. | Test (TC-2072) |
+| FR-156-AC-34 | The frame check treats a member written `null` and a member written with a value, including an empty collection, as different values. | Test (TC-2072) |
+| FR-156-AC-35 | The frame check treats two decimal values as the same when they are equal by numeric value at the declared scale. | Test (TC-2072) |
+| FR-156-AC-36 | A frame check over an instance and its copy made by `model_copy` or `dataclasses.replace`, with no member changed, passes, whether a member of the original was absent or written `null`. | Test (TC-2072) |
+| FR-156-AC-37 | In the Rust and TypeScript targets, a member that declares a default and is absent in an instance read from a document compares in the frame check as that default. | Analysis |
+| FR-156-AC-38 | In the Python dataclass profile, the frame check decides an absent member and a member written `null` as different only for two instances read from a mapping; an instance built by the constructor, or copied from one, reads them as the same. | Test (TC-2072) |
 
 
 ## Constraints
@@ -133,3 +140,5 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-142](./FR-142-declare-one-construct-per-object-type.md) define the members.
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
+
+Open question: the Python targets render a field default as `None`, so FR-156-AC-37 does not yet hold for them (PLAT-2306).

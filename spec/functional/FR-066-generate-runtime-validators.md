@@ -247,6 +247,9 @@ contract itself rather than against an erased TypeScript type.
 | FR-066-AC-35 | Native TypeScript validators check direct Boolean, Integer, String and Float32 type references nested in a record, map, union or sequence from the same shared scalar names as native IR admission. A Float32 sequence's uniqueness uses binary32 equivalence. | Test |
 | FR-066-AC-36 | Native TypeScript enforces field-local string length and exact integer bounds at the field pointer using each constraint's diagnostic code. A field-local wide bound changes that field's declared wire type to string and leaves the referenced scalar's declaration unchanged. | Test |
 | FR-066-AC-37 | A nullable collection field written `null` is accepted though its multiplicity has a lower bound above zero, requires uniqueness or has constrained elements. | Test (TC-2051) |
+| FR-066-AC-38 | A member that is not nullable refuses a written `null` in every target, whether the member is optional or required, single or a collection. | Test (TC-2070) |
+| FR-066-AC-39 | A keyword argument `None` for an optional, non-nullable member of a generated Python dataclass denotes the member absent. | Test (TC-2070) |
+| FR-066-AC-40 | A TypeScript decimal bound, enumeration and uniqueness compare decimal values by numeric value, whatever the spelling of the value or of the bound. | Test (TC-2074) |
 
 ## Dependencies
 

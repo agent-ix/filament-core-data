@@ -285,15 +285,15 @@ pub struct FieldDecl {
 struct FieldDeclWire {
     name: crate::Identifier,
     r#type: crate::TypeRef,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     identity: Option<crate::FieldDeclIdentity>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     nullable: Option<crate::FieldDeclNullable>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     default: Option<crate::DefaultDecl>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     doc: Option<crate::FieldDeclDoc>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::support::present_or_absent")]
     constraints: Option<Vec<crate::ConstraintDecl>>,
 }
 

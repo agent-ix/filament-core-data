@@ -374,9 +374,10 @@
 			"rustForm": "Option<T>",
 			"serdeAttributes": [
 				"default",
-				"skip_serializing_if = \"Option::is_none\""
+				"skip_serializing_if = \"Option::is_none\"",
+				"deserialize_with = \"present_or_absent\""
 			],
-			"mechanism": "the composed member type",
+			"mechanism": "present_or_absent reads the member as the value, so a written null is refused",
 			"diagnosticCode": null
 		},
 		{
@@ -435,9 +436,10 @@
 			"rustForm": "Option<Vec<T>>",
 			"serdeAttributes": [
 				"default",
-				"skip_serializing_if = \"Option::is_none\""
+				"skip_serializing_if = \"Option::is_none\"",
+				"deserialize_with = \"present_or_absent\""
 			],
-			"mechanism": "the composed member type; boundedness does not change it",
+			"mechanism": "present_or_absent reads the member as the collection, so a written null is refused; boundedness does not change it",
 			"diagnosticCode": null
 		},
 		{
