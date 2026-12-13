@@ -105,13 +105,14 @@ pub(super) fn subset(
     } else {
         "item"
     };
-    output.extend(chain(
-        "        ",
-        &format!("for {binding} in "),
-        &base,
-        &calls,
-        " {",
-    ));
+    let mut header = chain("        ", &format!("for {binding} in "), &base, &calls, "");
+    if header.len() == 1 {
+        header[0].push_str(" {");
+        output.extend(header);
+    } else {
+        output.extend(header);
+        output.push("        {".to_owned());
+    }
     if subsetting.nullable {
         output.extend([
             "            let Some(item) = item.value() else {".to_owned(),

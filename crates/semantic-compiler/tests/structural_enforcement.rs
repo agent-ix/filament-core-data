@@ -1331,16 +1331,23 @@ fn the_advisory_names_a_check_only_when_every_occurrence_has_one() {
 fn add_nullable_subsets(ir: &mut Value) {
     let template = node_mut(ir, "ix://agent-ix/orders/VO-001").clone();
     let origin = template["origin"].clone();
-    for (name, subsetting_collection, subsetted_nullable, subsetting_nullable) in [
-        ("NullTagged", true, true, true),
-        ("NullOne", false, true, false),
-        ("NullMany", true, true, false),
-        ("NullHeld", true, false, true),
+    for (name, field, subsetting_collection, subsetted_nullable, subsetting_nullable) in [
+        ("NullTagged", "rest", true, true, true),
+        ("NullOne", "rest", false, true, false),
+        ("NullMany", "rest", true, true, false),
+        ("NullHeld", "rest", true, false, true),
+        (
+            "NullLong",
+            "a_rather_long_subsetting_field_name_here",
+            true,
+            true,
+            true,
+        ),
     ] {
         let owner = format!("ix://agent-ix/orders/{name}");
         let mut many = string_field(&owner, "many", &origin, true);
         many["nullable"] = json!(subsetted_nullable);
-        let mut one = string_field(&owner, "rest", &origin, subsetting_collection);
+        let mut one = string_field(&owner, field, &origin, subsetting_collection);
         one["nullable"] = json!(subsetting_nullable);
         one["subsets"] = json!([format!("{owner}/many")]);
         let mut record = template.clone();
