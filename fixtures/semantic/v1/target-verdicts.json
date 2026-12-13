@@ -1815,6 +1815,206 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Filled",
+				"displayName": "Filled",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Filled/nonEmpty",
+						"keyword": "nonEmpty",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Filled",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Code"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Dictionary",
+				"displayName": "Dictionary",
+				"kind": "map",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Dictionary/nonEmpty",
+						"keyword": "nonEmpty",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Dictionary",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"keys": "ix://agent-ix/verdicts/Text",
+				"values": "ix://agent-ix/verdicts/Code",
+				"bound": {
+					"lower": 0
+				}
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Collected",
+				"displayName": "Collected",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/filled",
+						"name": "filled",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/dictionary",
+						"name": "dictionary",
+						"typeRef": "ix://agent-ix/verdicts/Dictionary",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/nullableFilled",
+						"name": "nullableFilled",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/many",
+						"name": "many",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/bounded",
+						"name": "bounded",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 2,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -3262,6 +3462,201 @@
 			},
 			"canonicalSemanticValue": {
 				"hollow": "a"
+			}
+		},
+		{
+			"id": "collection-nonempty-empty",
+			"type": "Collected",
+			"value": {
+				"filled": []
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A named sequence that states nonEmpty refuses an empty value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-nonempty-filled",
+			"type": "Collected",
+			"value": {
+				"filled": ["a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "One item satisfies the named sequence's nonEmpty.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"filled": ["a"]
+			}
+		},
+		{
+			"id": "collection-nonempty-null-member",
+			"type": "Collected",
+			"value": {
+				"nullableFilled": []
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A nullable use of a nonEmpty named sequence still refuses an empty value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-nonempty-null-accepted",
+			"type": "Collected",
+			"value": {
+				"nullableFilled": null
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A null in a nullable use of the named sequence is accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"nullableFilled": null
+			}
+		},
+		{
+			"id": "collection-nonempty-element-empty",
+			"type": "Collected",
+			"value": {
+				"many": [["a"], []]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Each named sequence in a collection of them is non-empty.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-nonempty-elements-filled",
+			"type": "Collected",
+			"value": {
+				"many": [["a"], ["b"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Every named sequence in the collection is non-empty.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"many": [["a"], ["b"]]
+			}
+		},
+		{
+			"id": "collection-map-nonempty-empty",
+			"type": "Collected",
+			"value": {
+				"dictionary": {}
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A named map that states nonEmpty refuses an empty value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-map-nonempty-filled",
+			"type": "Collected",
+			"value": {
+				"dictionary": {
+					"k": "a"
+				}
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "One entry satisfies the named map's nonEmpty.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"dictionary": {
+					"k": "a"
+				}
+			}
+		},
+		{
+			"id": "collection-bounded-below",
+			"type": "Collected",
+			"value": {
+				"bounded": []
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A field of named sequences with a lower multiplicity of one refuses none.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-bounded-above",
+			"type": "Collected",
+			"value": {
+				"bounded": [["a"], ["b"], ["c"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A field of named sequences with an upper multiplicity of two refuses three.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-bounded-within",
+			"type": "Collected",
+			"value": {
+				"bounded": [["a"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "One named sequence lies within the field multiplicity.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bounded": [["a"]]
 			}
 		}
 	],
