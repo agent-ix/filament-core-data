@@ -604,11 +604,12 @@ mod tests {
     #[trace("TC-2092", "FR-050-AC-21")]
     fn a_constraint_naming_a_unit_is_decided_as_a_quantity_bound() {
         const NOT_APPLICABLE: &str = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+        const OUTSIDE_I128: &str = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
         const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
         const AT: &str = "/ir/types/8/constraints/0";
         // (name, keyword, operand, expected (code, pointer suffix))
         type Row<'a> = (&'a str, &'a str, &'a str, Option<(&'a str, &'a str)>);
-        let table: [Row; 8] = [
+        let table: [Row; 11] = [
             ("a whole bound", "min", r#""-3""#, None),
             ("a fractional bound", "max", r#""5/2""#, None),
             (
@@ -645,6 +646,24 @@ mod tests {
                 "a JSON number",
                 "max",
                 "3",
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a whole bound past i128",
+                "max",
+                r#""170141183460469231731687303715884105728""#,
+                Some((OUTSIDE_I128, "/operands/value")),
+            ),
+            (
+                "a numerator past i128",
+                "min",
+                r#""-170141183460469231731687303715884105729/3""#,
+                Some((OUTSIDE_I128, "/operands/value")),
+            ),
+            (
+                "a numerator with a leading zero",
+                "min",
+                r#""01/3""#,
                 Some((INVALID_OPERAND, "/operands/value")),
             ),
         ];

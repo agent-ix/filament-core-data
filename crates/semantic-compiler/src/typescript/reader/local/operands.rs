@@ -94,6 +94,11 @@ fn valid_bound(kind: &str, value: Option<&Json>) -> bool {
 }
 
 fn integer(value: &str) -> bool {
+    integer_shape(value) && value.parse::<i128>().is_ok()
+}
+
+/// Whether `value` is spelled as a canonical integer, whatever its magnitude.
+fn integer_shape(value: &str) -> bool {
     if value == "0" {
         return true;
     }
@@ -103,7 +108,6 @@ fn integer(value: &str) -> bool {
         .first()
         .is_some_and(|digit| digit.is_ascii_digit() && *digit != b'0')
         && digits.bytes().all(|digit| digit.is_ascii_digit())
-        && value.parse::<i128>().is_ok()
 }
 
 fn decimal(value: &str) -> bool {
@@ -147,30 +151,54 @@ pub(super) fn quantity_bound(constraint: &Json) -> Option<Defect> {
         .get("operands")
         .and_then(|operands| operands.get("value"))
         .and_then(Json::as_str);
-    if bound.is_some_and(rational) {
-        return None;
-    }
+    let code = match bound.map_or(Err(INVALID_OPERAND), rational) {
+        Ok(()) => return None,
+        Err(code) => code,
+    };
     Some(Defect {
-        code: "agent-ix.semantic-ir.INVALID_OPERAND",
+        code,
         site: Site::Operand("value"),
         message: "a quantity bound is a canonical rational string",
     })
 }
 
-fn rational(value: &str) -> bool {
+/// Decides a quantity bound: `Ok` for a canonical rational within `i128`, otherwise the
+/// code that refuses it, `INTEGER_OUTSIDE_I128` when a canonically spelled part is too large.
+fn rational(value: &str) -> Result<(), &'static str> {
     let Some((numerator, denominator)) = value.split_once('/') else {
-        return integer(value);
+        return whole(value);
     };
+    if [numerator, denominator]
+        .into_iter()
+        .any(|part| integer_shape(part) && !integer(part))
+    {
+        return Err(OUTSIDE_I128);
+    }
     if !integer(numerator) || !integer(denominator) {
-        return false;
+        return Err(INVALID_OPERAND);
     }
     let (Ok(numerator), Ok(denominator)) = (numerator.parse::<i128>(), denominator.parse::<i128>())
     else {
-        return false;
+        return Err(INVALID_OPERAND);
     };
     let (mut left, mut right) = (numerator.unsigned_abs(), denominator.unsigned_abs());
     while right != 0 {
         (left, right) = (right, left % right);
     }
-    numerator != 0 && denominator >= 2 && left == 1
+    if numerator != 0 && denominator >= 2 && left == 1 {
+        Ok(())
+    } else {
+        Err(INVALID_OPERAND)
+    }
 }
+
+fn whole(value: &str) -> Result<(), &'static str> {
+    match (integer_shape(value), integer(value)) {
+        (_, true) => Ok(()),
+        (true, false) => Err(OUTSIDE_I128),
+        _ => Err(INVALID_OPERAND),
+    }
+}
+
+const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
+const OUTSIDE_I128: &str = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
