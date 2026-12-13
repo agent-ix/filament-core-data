@@ -424,7 +424,7 @@ impl<'a> View<'a> {
         schema.into_json()
     }
 
-    #[implements("FR-100-AC-18")]
+    #[implements("FR-100-AC-18", "FR-100-AC-20")]
     fn field(&self, field: &'a Json) -> Json {
         let reference = text(field, "typeRef");
         let mut schema = field
@@ -471,6 +471,7 @@ impl<'a> View<'a> {
         for entry in own {
             keywords::constraint(&mut schema, entry, kind, subject, policy);
         }
+        let integer_element = schema.get("type").and_then(Json::as_str) == Some("integer");
         if let Some(multiplicity) = field.get("multiplicity") {
             let upper = get(multiplicity, "upper").as_i64();
             if upper.is_none_or(|value| value > 1) {
@@ -492,6 +493,25 @@ impl<'a> View<'a> {
                 "anyOf",
                 Json::Array(vec![schema.into_json(), object([("type", string("null"))])]),
             )]);
+        }
+        if text(field, "defaultKind") == "semantic" && field.has("defaultValue") {
+            let scale = (scalar == Some("decimal"))
+                .then(|| get(policy, "scale").as_i64())
+                .flatten()
+                .and_then(|scale| usize::try_from(scale).ok());
+            let spelled = crate::enforcement::at_scale(get(field, "defaultValue"), scale);
+            let default = &spelled;
+            let wire = match default {
+                Json::Array(items) if integer_element => keywords::numeric_enum(items),
+                Json::Str(_) if integer_element => {
+                    keywords::numeric_enum(std::slice::from_ref(default))
+                        .as_array()
+                        .and_then(|items| items.first().cloned())
+                        .unwrap_or(Json::Null)
+                }
+                other => other.clone(),
+            };
+            schema.set("default", wire);
         }
         annotated(&mut schema, field);
         schema.into_json()

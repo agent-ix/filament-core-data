@@ -505,8 +505,16 @@ if (process.argv[2] === "business") {
 	say("a1-targets", v.transitionsFromMachineB("a1", "go").length);
 } else if (process.argv[2] === "states") {
 	for (const one of JSON.parse(String.raw`__CASES__`)) {
-		say(one.name, show(v.checkOrderLifecycleAdvanceFrame(one.before, one.after)));
+		const read = (document) => {
+		const result = v.validateOrderLifecycle(document);
+		return result.ok ? result.value : document;
+	};
+		say(one.name, show(v.checkOrderLifecycleAdvanceFrame(read(one.before), read(one.after))));
 	}
+} else if (process.argv[2] === "defaults") {
+	const result = v.validateDefaulted({});
+	const sorted = (value) => Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value;
+	say("read", JSON.stringify(result.ok ? sorted(result.value) : { error: show(result) }));
 } else if (process.argv[2] === "decimals") {
 	for (const one of JSON.parse(String.raw`__DECIMAL_CASES__`)) {
 		say(one.name, show(v.validateMeasure(one.document)));
@@ -685,6 +693,12 @@ fn main() {
                     let read = |key: &str| validate(py, "OrderLifecycle", "OrderLifecycle", &case[key].to_string()).unwrap();
                     say(case["name"].as_str().unwrap(), show(frame.call1((read("before"), read("after"))), py));
                 }
+            }
+            "defaults" => {
+                let read = validate(py, "Defaulted", "Defaulted", "{}").unwrap();
+                let wire = py.import("pydantic_core").unwrap().call_method1("to_jsonable_python", (&read,)).unwrap();
+                let dumped = py.import("json").unwrap().call_method1("dumps", (wire,)).unwrap();
+                say("read", dumped.extract::<String>().unwrap());
             }
             "copies" => {
                 let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
@@ -1721,6 +1735,12 @@ fn the_generated_rust_admits_a_null_collection_and_refuses_a_null_element() {
 /// of strings, with the frame check refusing every pair that differs in a
 /// field the frame of `advance` does not grant.
 const FRAME_CASES: &str = r#"[
+{"name": "default-absent-vs-same-value", "refused": false,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "with_default": "x"}},
+{"name": "default-absent-vs-other-value", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "with_default": "y"}},
 {"name": "null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": [], "opt_prices": null},
  "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
@@ -1834,6 +1854,10 @@ fn frame_state_document() -> Value {
         }
         fields.push(field);
     }
+    let mut defaulted = string_field(owner, "with_default", &origin, false);
+    defaulted["defaultKind"] = json!("semantic");
+    defaulted["defaultValue"] = json!("x");
+    fields.push(defaulted);
     ir
 }
 
@@ -1905,6 +1929,7 @@ fn assert_frame_states(lines: &[String]) {
 /// written `null` and a value, an empty collection included, apart, and
 /// reads decimals that are equal by value as the same.
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace("TC-2101", "FR-156-AC-37")]
 #[trace(
     "TC-2072",
     "FR-156-AC-32",
@@ -1923,6 +1948,7 @@ fn the_generated_rust_frame_check_tells_absent_null_and_empty_apart() {
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace("TC-2101", "FR-156-AC-37")]
 #[trace(
     "TC-2072",
     "FR-156-AC-32",
@@ -1941,6 +1967,7 @@ fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace("TC-2101", "FR-156-AC-37")]
 #[trace(
     "TC-2072",
     "FR-156-AC-32",
@@ -2126,4 +2153,55 @@ fn the_rust_and_typescript_targets_compare_decimals_by_value() {
         "decimals",
         scratch.path(),
     ));
+}
+
+/// The members of the defaulted record of the cross-target fixture, read from
+/// the empty document.
+const DEFAULTED: &str =
+    r#"{"amount":"1.50","count":42,"names":["a","b"],"status":"closed","text":"x"}"#;
+
+const RUST_DEFAULTS: &str = r##"//! Reads the empty document into the defaulted record and writes it back.
+
+use agent_ix_verdicts::Defaulted;
+
+fn main() {
+    let read: Defaulted = serde_json::from_str("{}").expect("an empty document");
+    let wire = serde_json::to_value(&read).unwrap();
+    println!("read {}", serde_json::to_string(&wire).unwrap());
+}
+"##;
+
+fn verdict_fixture() -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/semantic/v1/target-verdicts.json");
+    let fixture: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    fixture["ir"].clone()
+}
+
+fn canonical(text: &str) -> Value {
+    serde_json::from_str(text).unwrap_or_else(|error| panic!("{text}: {error}"))
+}
+
+/// A defaulted member that is absent reads as its declared default in every
+/// target: a string, an integer, a decimal, an enumeration member and a
+/// collection.
+#[trace("TC-2101", "FR-156-AC-37")]
+#[test]
+fn an_absent_defaulted_member_reads_as_its_default_in_every_target() {
+    let expected = canonical(DEFAULTED);
+    let scratch = tempfile::tempdir().unwrap();
+    let rust = run_rust(&verdict_fixture(), RUST_DEFAULTS, scratch.path());
+    assert_eq!(canonical(answer(&rust, "read")), expected, "rust");
+    let scratch = tempfile::tempdir().unwrap();
+    let typescript = run_typescript(&verdict_fixture(), "defaults", scratch.path());
+    assert_eq!(
+        canonical(answer(&typescript, "read")),
+        expected,
+        "typescript"
+    );
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let python = run_python(&verdict_fixture(), target, "defaults", scratch.path());
+        assert_eq!(canonical(answer(&python, "read")), expected, "{target}");
+    }
 }

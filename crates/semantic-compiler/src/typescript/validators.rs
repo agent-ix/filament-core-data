@@ -215,6 +215,15 @@ impl Subject<'_, '_> {
         }
     }
 
+    /// The scale of a decimal subject, at which a substituted default is written.
+    fn decimal_scale(&self) -> Option<usize> {
+        let scale = match self {
+            Self::Named(entry) => entry.validation.decimal?.get("scale")?.as_i64()?,
+            Self::Native { decimal, .. } => (*decimal)?.1,
+        };
+        usize::try_from(scale).ok()
+    }
+
     fn prepare(&self, value: &str) -> String {
         match self {
             Self::Named(entry) => format!("prepare{}({value}, depth + 1)", entry.name),

@@ -282,6 +282,7 @@ fn prepare_field(output: &mut String, field: &Member<'_>, subject: &Subject<'_, 
                 || matches!(subject, Subject::Named(entry) if entry.validation.wide()),
                 |local| local.rules.wide(),
             );
+        let default = &crate::enforcement::at_scale(default, subject.decimal_scale());
         let rendered = if safe {
             match default.as_array() {
                 Some(values) => format!(

@@ -401,3 +401,24 @@ pub(crate) fn type_index(ir: &Json) -> BTreeMap<&str, usize> {
         .map(|(index, node)| (text(node, "identity"), index))
         .collect()
 }
+
+/// A decimal default spelled at the scale of its subject, so `"1.5"` on a
+/// scale-2 subject is `"1.50"`; a value that is not a plain decimal spelling is
+/// returned as it is.
+#[implements("FR-066-AC-30", "FR-100-AC-20")]
+pub(crate) fn at_scale(default: &Json, scale: Option<usize>) -> Json {
+    let Some(scale) = scale else {
+        return default.clone();
+    };
+    let pad = |value: &Json| match value.as_str() {
+        Some(text) if !text.contains(['e', 'E']) => {
+            let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+            Json::Str(format!("{whole}.{fraction:0<scale$}"))
+        }
+        _ => value.clone(),
+    };
+    match default.as_array() {
+        Some(items) => Json::Array(items.iter().map(pad).collect()),
+        None => pad(default),
+    }
+}
