@@ -92,7 +92,7 @@ from no implementation under test.
 | FR-036-AC-14 | The oracle resolves an alias target against document types only, so an alias whose target only a package graph export provides is refused with `UNRESOLVED_TYPE_REF`. | Test |
 | FR-036-AC-15 | The oracle refuses a `reference` target that no document type or package graph export provides with `UNRESOLVED_TYPE_REF` at the target pointer, including beside a declared manifest import that does not name it (GAP-013 leaves a target the import does name open). | Test |
 | FR-036-AC-16 | The oracle refuses a relationship target that no document type or package graph export provides with `UNRESOLVED_RELATIONSHIP_TARGET` at the target type pointer, including beside a declared manifest import that does not name it (GAP-013 leaves a target the import does name open). | Test |
-| FR-036-AC-17 | A schema-decided case with violations at two different depths, neither location a strict prefix of the other, yields one diagnostic at each location. | Test |
+| FR-036-AC-17 | A schema-decided case with violations in two separate `origin.source` members at different depths, neither location a strict prefix of the other, yields one diagnostic at each location. | Test |
 
 ## Dependencies
 
