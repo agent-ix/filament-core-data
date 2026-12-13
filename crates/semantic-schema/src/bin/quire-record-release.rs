@@ -56,6 +56,7 @@ fn check_projection(root: &Path, package: &Path, scratch: &Path, expected: &str)
     Ok(())
 }
 
+#[implements("FR-150-AC-4", "FR-150-AC-5")]
 fn check_release_version(manifest: &Value, version: &str) -> Result<()> {
     if manifest["version"] != "0.1.0" {
         return Err("expected the committed npm baseline 0.1.0".into());
@@ -97,6 +98,7 @@ fn package_to_pack(package: &Path, scratch: &Path, version: &str) -> Result<Path
     Ok(staged)
 }
 
+#[implements("FR-150-AC-4")]
 fn check_contract(schema: &Value) -> Result<()> {
     if schema["$id"] != "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json" {
         return Err("expected the CoreRecord 1.0.0 schema identifier".into());
