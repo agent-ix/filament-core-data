@@ -37,6 +37,7 @@ import {
 	ROOT,
 } from "../corpus.mjs";
 import {
+	applyPatch,
 	canonical,
 	compareCodeUnits,
 	escapeToken,
@@ -81,6 +82,16 @@ export const EXCLUSIONS = [
  */
 const NOT_STAGED = new Set(["rust-backend"]);
 
+/**
+ * Adapters whose schema library reports a failing `false` subschema at the
+ * node that holds the member instead of at the member. The Python
+ * `jsonschema` `descend` returns that error before it adds the member's path,
+ * so `python-backend` states the node that carries a member the schema
+ * forbids. The expectation for such an adapter moves each `false` site to its
+ * parent and drops strict prefixes again.
+ */
+const FALSE_SCHEMA_AT_PARENT = new Set(["python-backend"]);
+
 const BUNDLE_SCHEMA =
 	"https://schemas.agent-ix.org/filament-core-data/conformance/v1/input-bundle.schema.json";
 const FIXTURES = join(
@@ -104,6 +115,53 @@ export function prng(seed) {
 }
 
 const sites = (bundle) => schemaSites(bundle).map((site) => site.pointer);
+
+/** The sites an adapter states, given how its library places a `false` schema's failure. */
+function sitesFor(adapterId, bundle) {
+	const found = schemaSites(bundle);
+	if (!FALSE_SCHEMA_AT_PARENT.has(adapterId))
+		return found.map((s) => s.pointer);
+	const moved = new Set(
+		found.map((site) =>
+			site.message.startsWith("false schema")
+				? site.pointer.slice(0, site.pointer.lastIndexOf("/"))
+				: site.pointer,
+		),
+	);
+	return [...moved]
+		.filter(
+			(path) =>
+				![...moved].some(
+					(other) => other !== path && other.startsWith(`${path}/`),
+				),
+		)
+		.sort(compareCodeUnits);
+}
+
+/** The rows of the shared table as bundles with the sites the table states. */
+export function tableBundles() {
+	const table = JSON.parse(
+		readFileSync(join(FIXTURES, "schema-sites.json"), "utf8"),
+	);
+	return table.rows.map((row) => {
+		const base =
+			row.base === "rational-value-type"
+				? {
+						ir: JSON.parse(
+							readFileSync(join(FIXTURES, "rational-value-type.json"), "utf8"),
+						),
+					}
+				: loadBase(row.base);
+		return {
+			id: `table-${row.id}`,
+			tag: "table",
+			seed: row.base,
+			ops: row.ops,
+			bundle: applyPatch(base, row.ops),
+			sites: row.sites,
+		};
+	});
+}
 const valid = (bundle) => sites(bundle).length === 0;
 
 /** Every schema-valid bundle the corpus and the reader-contract fixtures hold. */
@@ -524,7 +582,10 @@ export function run(options = {}) {
 	);
 	const seedList = seeds();
 	const reached = coverage(seedList);
-	const generated = generate(seedList, options.seed ?? SEED);
+	const generated = [
+		...tableBundles(),
+		...generate(seedList, options.seed ?? SEED),
+	];
 	const adapters = registry.adapters.filter(
 		(adapter) =>
 			adapter.pointerCompatible === true &&
@@ -548,7 +609,7 @@ export function run(options = {}) {
 				.filter((entry) => entry.diagnostic.code.endsWith(".SCHEMA_VIOLATION"))
 				.map((entry) => entry.pointer)
 				.sort(compareCodeUnits);
-			const want = sites(row.bundle);
+			const want = sitesFor(adapter.id, row.bundle);
 			if (canonical(got) === canonical(want)) agree += 1;
 			else
 				differ.push({

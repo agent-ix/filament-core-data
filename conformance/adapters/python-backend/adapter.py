@@ -191,7 +191,11 @@ def _validator(schema_id: str) -> Any:
     if schema_id not in _validators:
         registry = _schema_registry()
         schema = registry.get_or_retrieve(schema_id).value.contents
-        _validators[schema_id] = Draft202012Validator(schema, registry=registry)
+        _validators[schema_id] = Draft202012Validator(
+            schema,
+            registry=registry,
+            format_checker=Draft202012Validator.FORMAT_CHECKER,
+        )
     return _validators[schema_id]
 
 
@@ -203,51 +207,85 @@ def _instance_pointer(error: Any) -> str:
     return out
 
 
-def _flatten(errors: list[Any]) -> list[Any]:
-    """Every error including those a combinator keeps in its own context.
+def _flatten(errors: list[Any], discriminators: bool = False) -> list[Any]:
+    """The failures that sit at the schema-violation sites, one per failing node.
 
-    A ``oneOf`` reports one error at the guarded node and keeps each branch's
-    failures inside it. The deepest failing location is in those branches, so a
-    layer that reads only the top level addresses the cascade rather than the
-    violation.
+    A failing ``anyOf`` or ``oneOf`` that no branch decides is itself the
+    failure. When exactly one branch has none of its discriminators failing,
+    that branch's failures stand for it. A discriminator is a failing
+    ``type``, ``const``, ``enum`` or ``required`` on the value, a failing
+    ``const`` or ``enum`` on a member the value carries, or a nested combinator
+    whose every branch has a failing discriminator, each reached through
+    ``$ref`` and ``allOf`` only (``if`` and ``then`` are not).
+
+    With ``discriminators`` set, ``errors`` are one branch's failures and the
+    result is those that are discriminators.
     """
     out: list[Any] = []
     for error in errors:
-        out.append(error)
-        out.extend(_flatten(list(error.context or ())))
+        steps = list(error.relative_schema_path)[1 if discriminators else 0 :]
+        combinator = error.validator in {"anyOf", "oneOf"}
+        branches = [
+            [
+                inner
+                for inner in error.context or ()
+                if list(inner.relative_schema_path)[0] == index
+            ]
+            for index in range(len(error.validator_value) if combinator else 0)
+        ]
+        holding = sum(1 for branch in branches if not branch)
+        if discriminators:
+            through = all(
+                step == "allOf" or isinstance(step, int) for step in steps[:-1]
+            )
+            value_level = not error.relative_path and error.validator in {
+                "type",
+                "const",
+                "enum",
+                "required",
+            }
+            if combinator:
+                if through and all(_flatten(branch, True) for branch in branches):
+                    out.append(error)
+            elif through and value_level:
+                out.append(error)
+            elif (
+                len(error.relative_path) == 1
+                and error.validator in {"const", "enum"}
+                and "properties" in steps
+                and "then" not in steps
+                and "else" not in steps
+                and all(
+                    step == "allOf" or isinstance(step, int)
+                    for step in steps[: steps.index("properties")]
+                    + steps[steps.index("properties") + 2 : -1]
+                )
+            ):
+                out.append(error)
+        elif (
+            not combinator
+            or not error.context
+            or holding != 0
+            and error.validator == "oneOf"
+        ):
+            out.append(error)
+        else:
+            selected = [
+                branch for branch in branches if branch and not _flatten(branch, True)
+            ]
+            out.extend(_flatten(selected[0]) if len(selected) == 1 else [error])
     return out
 
 
 def _collapse(errors: list[Any], prefix: str) -> list[dict[str, str]]:
-    """One row per deepest distinct failing location.
-
-    A ``oneOf`` or ``allOf`` cascade reports one violation at several sibling
-    locations beneath the node the cascade guards. Where that node itself failed
-    and carries more than one reported descendant, it is the violation's
-    location and the siblings are its branches — which is what makes "a negative
-    case yields exactly one diagnostic" a decidable statement rather than a hope.
-    """
+    """One row per distinct failing location, in pointer order."""
     by_path: dict[str, str] = {}
     for error in errors:
         path = prefix + _instance_pointer(error)
         text = f"{error.validator}: {error.message}"
         if path not in by_path or text < by_path[path]:
             by_path[path] = text
-    paths = sorted(by_path)
-    deepest = [
-        path
-        for path in paths
-        if not any(other != path and other.startswith(path + "/") for other in paths)
-    ]
-    for ancestor in reversed(paths):
-        under = [path for path in deepest if path.startswith(ancestor + "/")]
-        if len(under) > 1:
-            deepest = [path for path in deepest if path not in under]
-            deepest.append(ancestor)
-    return [
-        {"pointer": path, "message": by_path.get(path, "schema violation")}
-        for path in sorted(set(deepest))
-    ]
+    return [{"pointer": path, "message": by_path[path]} for path in sorted(by_path)]
 
 
 def _graph_order_rows(graph: dict[str, Any]) -> list[dict[str, str]]:
@@ -287,66 +325,32 @@ def _graph_order_rows(graph: dict[str, Any]) -> list[dict[str, str]]:
 def schema_diagnostics(bundle: Any) -> list[dict[str, str]]:
     """The schema layer's rows over one input bundle, collapsed and ordered.
 
-    When it reports anything the schema layer decided the case, and the
-    cross-field rules are not consulted: a document the published schema rejects
-    is not a document whose cross-field meaning is worth an opinion.
+    The bundle schema is evaluated once. Only when it reports nothing are the
+    rules the published schemas cannot express consulted: a document the
+    schemas reject is not a document whose cross-field meaning is worth an
+    opinion.
     """
     if not isinstance(bundle, dict):
         return [{"pointer": "", "message": "type: must be object"}]
-    rows: list[dict[str, str]] = []
-    envelope = [
-        error
-        for error in _flatten(
+    rows = _collapse(
+        _flatten(
             list(
                 _validator(CONFORMANCE_BASE + "input-bundle.schema.json").iter_errors(
                     bundle
                 )
             )
-        )
-        if not error.absolute_path
-        or str(list(error.absolute_path)[0]) not in {*MEMBER_SCHEMAS, "mappings"}
-    ]
-    rows.extend(_collapse(envelope, ""))
-    for member, file in MEMBER_SCHEMAS.items():
-        if bundle.get(member) is None:
-            continue
-        errors = _flatten(
-            list(
-                _validator(
-                    (CONFORMANCE_BASE if member == "packageGraph" else PUBLISHED_BASE)
-                    + file
-                ).iter_errors(bundle[member])
-            )
-        )
-        rows.extend(
-            _collapse(
-                errors,
-                f"/{member}",
-            )
-        )
-        if member == "packageGraph" and not errors:
-            rows.extend(_graph_order_rows(bundle[member]))
-    ir = bundle.get("ir")
-    if isinstance(ir, dict) and not any(
-        row["pointer"].startswith("/ir") for row in rows
-    ):
-        rows.extend(
-            {"pointer": pointer("/ir", row["path"]), "message": row["message"]}
-            for row in reader.construct_diagnostics(ir)
-        )
-    if isinstance(bundle.get("mappings"), list):
-        for index, mapping in enumerate(bundle["mappings"]):
+        ),
+        "",
+    )
+    if not rows:
+        graph = bundle.get("packageGraph")
+        if isinstance(graph, dict):
+            rows.extend(_graph_order_rows(graph))
+        ir = bundle.get("ir")
+        if isinstance(ir, dict):
             rows.extend(
-                _collapse(
-                    _flatten(
-                        list(
-                            _validator(PUBLISHED_BASE + MAPPING_SCHEMA).iter_errors(
-                                mapping
-                            )
-                        )
-                    ),
-                    f"/mappings/{index}",
-                )
+                {"pointer": pointer("/ir", row["path"]), "message": row["message"]}
+                for row in reader.construct_diagnostics(ir)
             )
     paths = [row["pointer"] for row in rows]
     return sorted(
