@@ -19,11 +19,18 @@ impl<'a> Graph<'a> {
         imports: &'a [Value],
     ) -> Result<Self, String> {
         let mut schemas = BTreeMap::new();
-        for document in documents.values().chain(imports) {
+        let mut locations = BTreeMap::new();
+        let local = documents.iter().map(|(path, doc)| (path.clone(), doc));
+        let imported = imports
+            .iter()
+            .enumerate()
+            .map(|(index, doc)| (format!("imports/{index}"), doc));
+        for (path, document) in local.chain(imported) {
             if let Some(id) = document["$id"].as_str() {
-                if schemas.insert(id, document).is_some() {
-                    return Err(format!("duplicate schema identifier {id}"));
+                if let Some(previous) = locations.insert(id, path.clone()) {
+                    return Err(format!("{path}/$id: duplicate schema identifier {id}, first defined at {previous}/$id"));
                 }
+                schemas.insert(id, document);
             }
         }
         Ok(Self {
@@ -104,8 +111,45 @@ impl<'a> Graph<'a> {
         Ok(id)
     }
 
+    // A reference or adjacent union is a complete shape. Annotations
+    // may accompany it, but a second shape would silently narrow the type.
+    fn check_shape(schema: &Value) -> Result<(), String> {
+        let object = schema.as_object().ok_or("expected schema object")?;
+        for keyword in ["$ref", "oneOf", "enum", "const"] {
+            if !object.contains_key(keyword) {
+                continue;
+            }
+            for key in object.keys() {
+                if key == keyword
+                    || matches!(
+                        key.as_str(),
+                        "$schema" | "$id" | "$comment" | "description" | "title" | "examples"
+                    )
+                    || key.starts_with("x-")
+                {
+                    continue;
+                }
+                if matches!(keyword, "enum" | "const")
+                    && key == "type"
+                    && schema["type"] == "string"
+                {
+                    continue;
+                }
+                return Err(format!("ambiguous schema: {keyword} with {key}"));
+            }
+            if keyword == "oneOf" && !schema[keyword].is_array() {
+                return Err("expected oneOf array".into());
+            }
+        }
+        if object.contains_key("anyOf") {
+            return Err("unsupported anyOf schema".into());
+        }
+        Ok(())
+    }
+
     #[implements("FR-155-AC-2", "FR-155-AC-3")]
     pub(super) fn record(&mut self, name: &str, path: &str, doc: &Value) -> Result<String, String> {
+        Self::check_shape(doc).map_err(|error| format!("{path}: {error}"))?;
         if doc["type"] != "object" {
             return Err(format!("{path}: expected a record"));
         }
@@ -129,6 +173,8 @@ impl<'a> Graph<'a> {
             let array = schema["type"] == "array";
             let mut bounds = json!({"ordered":array,"unique":false});
             let item = if array {
+                Self::check_shape(schema)
+                    .map_err(|error| format!("{path}/properties/{key}: {error}"))?;
                 bounds["lower"] = schema.get("minItems").cloned().unwrap_or(json!(0));
                 schema
                     .get("items")
@@ -158,6 +204,7 @@ impl<'a> Graph<'a> {
 
     #[implements("FR-155-AC-2", "FR-155-AC-3")]
     fn reference(&mut self, site: &str, path: &str, schema: &Value) -> Result<String, String> {
+        Self::check_shape(schema)?;
         if let Some(url) = schema["$ref"].as_str() {
             if let Some(name) = self.names.get(url) {
                 return Ok(self.identity(name));
@@ -166,6 +213,7 @@ impl<'a> Graph<'a> {
                 .schemas
                 .get(url)
                 .ok_or_else(|| format!("unresolved schema {url}"))?;
+            Self::check_shape(doc).map_err(|error| format!("{url}: {error}"))?;
             let (directory, file) = url
                 .rsplit_once('/')
                 .ok_or("schema identifier has no directory")?;
@@ -190,19 +238,18 @@ impl<'a> Graph<'a> {
             self.depth -= 1;
             return result;
         }
-        match schema["type"].as_str() {
-            Some("string")
-                if schema.get("const").is_none()
-                    && schema.get("enum").is_none()
-                    && schema.get("minLength").is_none()
-                    && schema.get("pattern").is_none() =>
-            {
-                Ok("ix://filament/native/String".into())
+        // Only bare primitives can skip declaration lowering. In
+        // particular a bounded number must carry the same constraints
+        // whether inline or pulled from a provider.
+        if schema.as_object().is_some_and(|object| object.len() == 1) {
+            match schema["type"].as_str() {
+                Some("string") => return Ok("ix://filament/native/String".into()),
+                Some("boolean") => return Ok("ix://filament/native/Boolean".into()),
+                Some("number") => return Ok("ix://filament/native/Float64".into()),
+                _ => {}
             }
-            Some("boolean") => Ok("ix://filament/native/Boolean".into()),
-            Some("number") => Ok("ix://filament/native/Float64".into()),
-            _ => self.definition(site, path, schema),
         }
+        self.definition(site, path, schema)
     }
 
     #[implements("FR-155-AC-2", "FR-155-AC-3")]

@@ -31,7 +31,17 @@ fn schemas(root: &Path) -> Result<BTreeMap<String, Value>, String> {
 
 #[implements("FR-155-AC-2")]
 fn emit(source: &Path, core: &Path, namespace: &str) -> Result<BTreeMap<String, Value>, String> {
-    let bridge = Path::new(env!("CARGO_MANIFEST_DIR")).join("typespec/module.mjs");
+    let runtime = env::var_os("FCD_MODULE_RUNTIME")
+        .map(std::path::PathBuf::from)
+        .map_or_else(env::current_dir, Ok)
+        .map_err(|e| e.to_string())?;
+    let bridge = runtime.join("crates/semantic-compiler/typespec/module.mjs");
+    if !bridge.is_file() {
+        return Err(format!(
+            "missing TypeSpec bridge at {}. Run from the repository root or set FCD_MODULE_RUNTIME",
+            bridge.display()
+        ));
+    }
     let output = Command::new("node")
         .arg(bridge)
         .arg(source)

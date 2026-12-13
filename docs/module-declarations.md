@@ -6,7 +6,10 @@ directories supply offline schema providers. Each provider must have a unique
 published identifier. The optional TypeSpec arguments select a single source,
 its pinned semantic-core source and the namespace to emit instead of reading
 the installed schemas. The bridge accepts only semantic-core and the official
-JSON Schema emitter as imports.
+JSON Schema emitter as imports. The CLI looks for the bridge under
+`crates/semantic-compiler/typespec/module.mjs` in the current directory.
+When running elsewhere, set `FCD_MODULE_RUNTIME` to the trusted repository
+root containing that bridge and its locked pnpm installation.
 
 From the repository root with both compiler binaries on PATH, generate one
 Business package with these commands. Write the intermediate file in a fresh

@@ -51,7 +51,7 @@ instance of the entity carries values for those fields.
 | ID | Criteria | Verification |
 |---|---|---|
 | FR-155-AC-1 | Business 0.12.0 yields exactly 13 object mappings and no artifact mappings. Process 0.41.0 yields 18 artifact mappings and one object mapping. The artifact `Standard` and the object `standard` remain distinct. A helper schema adds no registration. | Test |
-| FR-155-AC-2 | Lowering Business from `AgentIx.SpecObjects.Business` and from its JSON Schemas yields the same declaration identities, field types, presence and reference targets. Imported kernel declarations remain external. An unrelated namespace contributes no declarations. | Test |
+| FR-155-AC-2 | Lowering Business from `AgentIx.SpecObjects.Business` and from its JSON Schemas yields the same declaration identities, field types, presence and reference targets. Imported kernel declarations retain their exact external schema identifiers in the provider map. Their local helper types receive no module registry bindings. An unrelated namespace contributes no declarations. | Test |
 | FR-155-AC-3 | Equivalent inline and file-backed data schemas produce the same record shape. A missing dependency, duplicate schema identifier, escaping path or ambiguous binding produces a located refusal without fetching a document or replacing existing output. | Test |
 | FR-155-AC-4 | The generated Rust crate compiles. A consumer uses each mapped public type to deserialize and serialize its fixtures through Serde and passes the record comparisons below. | Test |
 | FR-155-AC-5 | The generated TypeScript package and consumer compile under strict checking. Each mapped type passes runtime validation and the record comparisons below after JSON decoding and encoding. | Test |

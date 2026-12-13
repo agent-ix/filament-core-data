@@ -121,6 +121,15 @@ fn cases(
                 .get(&(key.clone(), entry.clone()))
                 .ok_or_else(|| error.clone())?
                 .clone();
+            let export = if target == "rust" {
+                &declarations["rust_names"][binding.as_str().ok_or_else(|| error.clone())?]
+            } else {
+                binding
+            };
+            let native_name = export
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| error.clone())?;
             let valid = declarations["ir"]["types"]
                 .as_array()
                 .unwrap()
@@ -132,11 +141,13 @@ fn cases(
                 })
                 .count()
                 == 1;
-            if !valid || !seen.insert(binding.as_str().unwrap()) || !case["record"].is_object() {
+            if !valid || !seen.insert(native_name) || !case["record"].is_object() {
                 return Err(error);
             }
             case["name"] = binding.clone();
-            case["rust"] = declarations["rust_names"][binding.as_str().unwrap()].clone();
+            if target == "rust" {
+                case["rust"] = export.clone();
+            }
             result.push(case);
         }
     }
@@ -155,26 +166,44 @@ fn incomplete_coverage_fails_at_affected_binding() {
         ("object_types".into(), "item".into()),
         json!({"record":{"x":1}}),
     )]);
-    let good = json!({"bindings":{"object_types":{"item":"Item"}},"ir":{"types":[{"kind":"record","displayName":"Item","fields":[{"name":"x"}]}]}});
-    let check = |d: &Value, f: &BTreeMap<_, _>| cases("sample", "rust", d, f).unwrap_err();
-    let label = "sample object_types item rust";
-    assert_eq!(check(&good, &BTreeMap::new()), label);
-    let mut changed = good.clone();
-    changed["bindings"]["object_types"] = json!({});
-    assert_eq!(check(&changed, &fixtures), label);
-    changed = good.clone();
-    changed["ir"]["types"][0]["kind"] = json!("any");
-    assert_eq!(check(&changed, &fixtures), label);
-    changed["ir"]["types"] = json!([]);
-    assert_eq!(check(&changed, &fixtures), label);
-    let mut duplicate = fixtures.clone();
-    duplicate.insert(
-        ("object_types".into(), "alias".into()),
-        json!({"record":{"x":1}}),
-    );
-    changed = good.clone();
-    changed["bindings"]["object_types"]["alias"] = json!("Item");
-    assert_eq!(check(&changed, &duplicate), label);
+    let good = json!({"bindings":{"object_types":{"item":"Item"}},"rust_names":{"Item":"Item"},"ir":{"types":[{"kind":"record","displayName":"Item","fields":[{"name":"x"}]}]}});
+    for (target, _) in TARGETS {
+        let check = |d: &Value, f: &BTreeMap<_, _>| cases("sample", target, d, f).unwrap_err();
+        let label = format!("sample object_types item {target}");
+        assert_eq!(cases("sample", target, &good, &fixtures).unwrap().len(), 1);
+        assert_eq!(check(&good, &BTreeMap::new()), label);
+        let mut changed = good.clone();
+        changed["bindings"]["object_types"] = json!({});
+        assert_eq!(check(&changed, &fixtures), label);
+        changed = good.clone();
+        changed["ir"]["types"][0]["kind"] = json!("any");
+        assert_eq!(check(&changed, &fixtures), label);
+        changed["ir"]["types"] = json!([]);
+        assert_eq!(check(&changed, &fixtures), label);
+        if target == "rust" {
+            changed = good.clone();
+            changed.as_object_mut().unwrap().remove("rust_names");
+            assert_eq!(check(&changed, &fixtures), label);
+            changed["rust_names"] = json!({"Item":""});
+            assert_eq!(check(&changed, &fixtures), label);
+        }
+        let mut duplicate = fixtures.clone();
+        duplicate.insert(
+            ("object_types".into(), "alias".into()),
+            json!({"record":{"x":1}}),
+        );
+        changed = good.clone();
+        changed["bindings"]["object_types"]["alias"] = json!("Item");
+        if target == "rust" {
+            changed["bindings"]["object_types"]["alias"] = json!("Alternate");
+            changed["rust_names"]["Alternate"] = json!("Item");
+            changed["ir"]["types"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"kind":"record","displayName":"Alternate","fields":[{"name":"x"}]}));
+        }
+        assert_eq!(check(&changed, &duplicate), label);
+    }
 }
 
 #[trace(
@@ -214,7 +243,9 @@ fn native_module_qualification() {
         if module == "business" {
             let typespec = |name: &str| {
                 let mut cmd = lower();
-                cmd.arg(&input)
+                cmd.current_dir(root.path())
+                    .env("FCD_MODULE_RUNTIME", &workspace)
+                    .arg(&input)
                     .arg("--typespec")
                     .arg(input.join("../typespec/main.tsp"))
                     .arg(core.join("main.tsp"))
@@ -225,6 +256,15 @@ fn native_module_qualification() {
             assert!(
                 output(&mut typespec("AgentIx.SpecObjects.Business")) == package,
                 "Business frontends produced different declarations"
+            );
+            let missing = typespec("AgentIx.SpecObjects.Business")
+                .env_remove("FCD_MODULE_RUNTIME")
+                .output()
+                .unwrap();
+            assert!(
+                !missing.status.success()
+                    && missing.stdout.is_empty()
+                    && String::from_utf8_lossy(&missing.stderr).contains("FCD_MODULE_RUNTIME")
             );
             let refusal = typespec("AgentIx.Other").output().unwrap();
             assert!(

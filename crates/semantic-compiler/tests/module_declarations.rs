@@ -81,7 +81,68 @@ fn ambiguous_or_missing_binding_is_a_located_error() {
     }
     let schema = json!({"$id":"https://invalid.example/dup.json"});
     let docs = BTreeMap::from([("a.json".into(), schema.clone()), ("b.json".into(), schema)]);
-    assert!(lower(json!([valid]), &docs)
-        .unwrap_err()
-        .contains("duplicate schema identifier https://invalid.example/dup.json"));
+    let error = lower(json!([valid]), &docs).unwrap_err();
+    assert!(
+        error.contains("duplicate schema identifier https://invalid.example/dup.json")
+            && error.contains("a.json/$id")
+            && error.contains("b.json/$id"),
+        "{error}"
+    );
+}
+
+#[test]
+fn inline_and_provider_fields_preserve_bounds_and_reject_competing_shapes() {
+    let url = "https://invalid.example/Value.json";
+    let field = |shape: Value, via_ref: bool| {
+        let mut provider = shape.clone();
+        provider["$id"] = json!(url);
+        let docs = BTreeMap::from([("schemas/Value.json".into(), provider)]);
+        let property = if via_ref { json!({"$ref":url}) } else { shape };
+        lower(
+            json!([{"name":"item","data_schema":{"type":"object","properties":{"amount":property}}}]),
+            &docs,
+        )
+    };
+    for via_ref in [false, true] {
+        let ir = field(
+            json!({"type":"number","minimum":1.5,"maximum":8.75}),
+            via_ref,
+        )
+        .unwrap();
+        let types = ir["types"].as_array().unwrap();
+        let reference = &types
+            .iter()
+            .find(|t| t["displayName"] == "ObjectItem")
+            .unwrap()["fields"][0]["typeRef"];
+        let scalar = types.iter().find(|t| t["identity"] == *reference).unwrap();
+        assert_eq!(scalar["scalar"], "float64");
+        let constraints = &scalar["constraints"];
+        assert_eq!(constraints[0]["keyword"], "min");
+        assert_eq!(constraints[0]["operands"]["value"], 1.5);
+        assert_eq!(constraints[1]["keyword"], "max");
+        assert_eq!(constraints[1]["operands"]["value"], 8.75);
+        for kind in ["string", "number", "boolean", "object", "array"] {
+            let error = field(
+                json!({"type":kind,"oneOf":[{"type":"boolean"},{"type":"string"}]}),
+                via_ref,
+            )
+            .unwrap_err();
+            assert!(
+                error.contains("ambiguous schema")
+                    && error.contains("oneOf")
+                    && error.contains("amount"),
+                "{error}"
+            );
+        }
+    }
+    let error = field(json!({"$ref":url,"type":"number"}), false).unwrap_err();
+    assert!(
+        error.contains("ambiguous schema") && error.contains("$ref"),
+        "{error}"
+    );
+    let error=lower(json!([{"name":"item","data_schema":{"type":"object","properties":{"amount":{"type":"number"}},"oneOf":[{},{}]}}]),&BTreeMap::new()).unwrap_err();
+    assert!(
+        error.contains("ambiguous schema") && error.contains("oneOf") && error.contains("item"),
+        "{error}"
+    );
 }
