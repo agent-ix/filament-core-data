@@ -39,7 +39,10 @@ fn base(id: &str) -> Json {
     "TC-2110",
     "FR-068-AC-46",
     "FR-068-AC-49",
+    "FR-068-AC-50",
+    "FR-068-AC-51",
     "FR-022-AC-8",
+    "FR-022-AC-9",
     "FR-144-AC-5"
 )]
 #[test]

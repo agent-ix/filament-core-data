@@ -144,16 +144,42 @@ describe("the oracle's schema-violation sites", () => {
 		expect(sites()).toEqual(row.sites);
 	});
 
-	/** Traces: TC-2112; FR-036-AC-26; FR-036-AC-27. */
+	/** Traces: TC-2112; FR-036-AC-26; FR-036-AC-27; FR-036-AC-28. */
 	it("TC-2112 gives a refused bundle its sites alone and refuses a non-array mappings", () => {
 		for (const id of [
 			"rational-bound-beside-undeclared-construct",
 			"two-thousand-fifty-three-beside-a-site",
 			"mappings-not-an-array",
 			"mappings-a-string",
+			"package-graph-order-beside-a-site",
+			"date-time-space-separator",
+			"date-time-offset-without-colon",
+			"date-time-hour-only-offset",
 		]) {
 			const row = table.rows.find((entry) => entry.id === id) as Row;
 			expect(pointers(bundleOf(row)), id).toEqual(row.sites);
+		}
+	});
+
+	/** Traces: TC-2112; FR-036-AC-29. */
+	it("TC-2112 admits the date-time shapes RFC 3339 allows", () => {
+		const row = table.rows.find(
+			(entry) => entry.id === "date-time-no-offset",
+		) as Row;
+		for (const value of [
+			"2026-12-31T23:59:60Z",
+			"2026-12-31T18:59:60-05:00",
+			"2026-12-31T23:59:60.5Z",
+			"0000-01-01T00:00:00Z",
+			"2026-01-01t00:00:00z",
+			"2026-01-01T00:00:00.25+01:00",
+		]) {
+			const bundle = bundleOf({
+				...row,
+				ops: [{ op: "replace", path: "/ir/occurrences/0/observedAt", value }],
+			});
+			expect(pointers(bundle), value).toEqual([]);
+			expect(refuses(bundle), value).toBe(false);
 		}
 	});
 

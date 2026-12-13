@@ -50,6 +50,8 @@ export function validators() {
 	if (cached) return cached;
 	const ajv = new Ajv({ strict: false, allErrors: true });
 	addFormats(ajv);
+	// One grammar decides `date-time` for the validator and for the site walk.
+	ajv.addFormat("date-time", isDateTime);
 	for (const file of schemaFiles()) ajv.addSchema(readSchema(file));
 	cached = ajv;
 	return ajv;

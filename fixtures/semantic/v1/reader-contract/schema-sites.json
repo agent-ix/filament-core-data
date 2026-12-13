@@ -76,7 +76,7 @@
 		{
 			"id": "effectful-empty-provenance",
 			"applicator": "anyOf beside minItems",
-			"criteria": ["FR-022-AC-8"],
+			"criteria": ["FR-022-AC-9"],
 			"base": "package-2-0",
 			"ops": [
 				{
@@ -610,7 +610,7 @@
 		{
 			"id": "mappings-not-an-array",
 			"applicator": "envelope type",
-			"criteria": ["FR-036-AC-27"],
+			"criteria": ["FR-036-AC-28"],
 			"base": "package-2-0",
 			"ops": [
 				{
@@ -625,7 +625,7 @@
 		{
 			"id": "mappings-a-string",
 			"applicator": "envelope type",
-			"criteria": ["FR-036-AC-27"],
+			"criteria": ["FR-036-AC-28"],
 			"base": "package-2-0",
 			"ops": [
 				{
@@ -700,7 +700,7 @@
 		{
 			"id": "manifest-profile-members",
 			"applicator": "properties type",
-			"criteria": ["FR-068-AC-49"],
+			"criteria": ["FR-068-AC-50"],
 			"base": "package-2-0",
 			"ops": [
 				{
@@ -735,7 +735,7 @@
 		{
 			"id": "date-time-not-a-date",
 			"applicator": "format",
-			"criteria": ["FR-036-AC-27", "FR-068-AC-49"],
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
 			"base": "core-2-0",
 			"ops": [
 				{
@@ -750,7 +750,7 @@
 		{
 			"id": "date-time-month-13",
 			"applicator": "format",
-			"criteria": ["FR-036-AC-27", "FR-068-AC-49"],
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
 			"base": "core-2-0",
 			"ops": [
 				{
@@ -765,7 +765,7 @@
 		{
 			"id": "date-time-leap-second-at-noon",
 			"applicator": "format",
-			"criteria": ["FR-036-AC-27", "FR-068-AC-49"],
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
 			"base": "core-2-0",
 			"ops": [
 				{
@@ -780,7 +780,7 @@
 		{
 			"id": "date-time-no-offset",
 			"applicator": "format",
-			"criteria": ["FR-036-AC-27", "FR-068-AC-49"],
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
 			"base": "core-2-0",
 			"ops": [
 				{
@@ -811,6 +811,71 @@
 			],
 			"sites": ["/ir/types/8/origin/source/startLine"],
 			"derivation": "a position of 2^53 satisfies the published schema; the hand rule that refuses it applies only to a bundle with no site."
+		},
+		{
+			"id": "date-time-space-separator",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01 00:00:00Z"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar, which separates the date and time by T, and the value uses a space."
+		},
+		{
+			"id": "date-time-offset-without-colon",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01T00:00:00+0100"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar, whose numeric offset is hh:mm with its colon, and the value has none."
+		},
+		{
+			"id": "date-time-hour-only-offset",
+			"applicator": "format",
+			"criteria": ["FR-036-AC-27", "FR-068-AC-51"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/occurrences/0/observedAt",
+					"value": "2026-01-01T00:00:00+01"
+				}
+			],
+			"sites": ["/ir/occurrences/0/observedAt"],
+			"derivation": "format date-time is an assertion by the RFC 3339 grammar, whose numeric offset carries the minutes, and the value carries the hour alone."
+		},
+		{
+			"id": "package-graph-order-beside-a-site",
+			"applicator": "schema layer first",
+			"criteria": ["FR-036-AC-26"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 0
+				},
+				{
+					"op": "replace",
+					"path": "/packageGraph/rootPackage",
+					"value": "agent-ix/absent"
+				}
+			],
+			"sites": ["/ir/types/9/origin/source/startLine"],
+			"derivation": "the root package that no package declares breaks a package-graph order rule, which applies only when the schema site set is empty, and the zero line is a schema site."
 		}
 	]
 }

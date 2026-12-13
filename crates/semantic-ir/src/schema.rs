@@ -234,7 +234,7 @@ fn is_unit(text: &str) -> bool {
 
 /// RFC 3339 section 5.6 `date-time`: a valid calendar date and time, a numeric
 /// offset or `Z`, and a leap second only at 23:59:60 UTC.
-#[implements("FR-068-AC-49")]
+#[implements("FR-068-AC-51")]
 fn is_date_time(text: &str) -> bool {
     let bytes = text.as_bytes();
     let digits = |from: usize, count: usize| -> Option<u32> {
@@ -2906,7 +2906,7 @@ fn clause_schema(clause: &Json, at: &str, f: &mut Findings) {
 
 const OCCURRENCE_MEMBERS: &[&str] = &["identity", "definition", "observedAt", "value"];
 
-#[implements("FR-068-AC-49")]
+#[implements("FR-068-AC-51")]
 fn occurrence_schema(occurrence: &Json, at: &str, f: &mut Findings) {
     if !expect_object(occurrence, at, "an occurrence", f) {
         return;
@@ -3291,7 +3291,7 @@ fn unique_identities(value: Option<&Json>, at: &str, f: &mut Findings) {
     }
 }
 
-#[implements("FR-068-AC-49")]
+#[implements("FR-068-AC-49", "FR-068-AC-50")]
 fn package_manifest(manifest: &Json, at: &str, f: &mut Findings) {
     if !expect_object(manifest, at, "a package manifest", f) {
         return;
@@ -3619,7 +3619,7 @@ const PROFILE_MEMBERS: &[&str] = &[
     "extensions",
 ];
 
-#[implements("FR-068-AC-49")]
+#[implements("FR-068-AC-50")]
 fn profile_schema(profile: &Json, at: &str, f: &mut Findings) {
     if !expect_object(profile, at, "a profile", f) {
         return;
@@ -3859,7 +3859,7 @@ const TRANSFORMATION_MEMBERS: &[&str] = &[
     "presentationMediaType",
 ];
 
-#[implements("FR-022-AC-7", "FR-022-AC-8")]
+#[implements("FR-022-AC-7", "FR-022-AC-8", "FR-022-AC-9")]
 fn transformation_schema(transformation: &Json, at: &str, f: &mut Findings) {
     if !expect_object(transformation, at, "a transformation", f) {
         return;
