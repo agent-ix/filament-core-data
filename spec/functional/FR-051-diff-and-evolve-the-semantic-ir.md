@@ -145,7 +145,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-24 | If two documents' normalized bytes differ in a member that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
 | FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items`, a map's `values`, a document's `package.identity`, or the `params`, `returns`, `pre`, `post` or `frame` of an operation, or the `category`, `composite`, `direction` or ends of a relationship, is classified `breaking`, except where a numeric alias row applies. | Test |
 | FR-051-AC-26 | A document extension added with `required` true, removed, or made required is classified `breaking`; one added with `required` false is classified `additive`. | Test |
-| FR-051-AC-27 | A field, element, tuple-position, payload or operation type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit is classified `patch`. | Test |
+| FR-051-AC-27 | A field, element, tuple-position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit is classified `patch`. | Test |
 | FR-051-AC-28 | A type reference moved through a `reference`-kind definition is not classified `patch`. | Test |
 | FR-051-AC-29 | A clause whose `text` changed with its identity and `language` unchanged is classified `unknown`. | Test |
 | FR-051-AC-30 | A constraint outside the numeric-bound rows that was added, or whose operands changed, is classified `conditional`. | Test |

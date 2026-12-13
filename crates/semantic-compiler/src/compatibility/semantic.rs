@@ -82,7 +82,7 @@ pub(super) fn diff(
         &after["populations"],
         "populations",
         "population",
-        Disposition::Additive,
+        |_| Disposition::Additive,
         recorder,
         breaking_if("populations", |old, new| {
             changed_members(
@@ -123,7 +123,7 @@ pub(super) fn diff(
             &after[collection],
             family,
             noun,
-            Disposition::Additive,
+            |_| Disposition::Additive,
             recorder,
             breaking_if(family, |old, new| {
                 changed_members(old, new, members, |_| Value::Null)
@@ -300,7 +300,7 @@ fn changed_type(
             &next[collection],
             family,
             family,
-            added,
+            |_| added,
             recorder,
             |identity, old, new, recorder| {
                 record_members(identity, family, family, old, new, rule, recorder);
@@ -617,13 +617,12 @@ fn positions(
         );
     }
     for (index, (old, new)) in before.iter().zip(after).enumerate() {
-        let moved = old["typeRef"] != new["typeRef"]
-            && !equivalent_type_ref(
-                old_types,
-                old["typeRef"].as_str(),
-                new_types,
-                new["typeRef"].as_str(),
-            );
+        let moved = !equivalent_type_ref(
+            old_types,
+            old["typeRef"].as_str(),
+            new_types,
+            new["typeRef"].as_str(),
+        );
         record_members(
             show(new.get("identity")),
             "tuple",
@@ -839,7 +838,7 @@ fn keyed_nodes(
     after: &Value,
     family: &'static str,
     noun: &str,
-    added: Disposition,
+    added: impl Fn(&Value) -> Disposition,
     recorder: &mut Recorder,
     mut changed: impl FnMut(&str, &Value, &Value, &mut Recorder),
 ) {
@@ -858,7 +857,12 @@ fn keyed_nodes(
     }
     for (identity, value) in after {
         match before.get(identity) {
-            None => recorder.record(identity, family, added, format!("a {noun} was added")),
+            None => recorder.record(
+                identity,
+                family,
+                added(value),
+                format!("a {noun} was added"),
+            ),
             Some(original) => changed(identity, original, value, recorder),
         }
     }
@@ -1205,7 +1209,13 @@ fn document_members(before: &Value, after: &Value, recorder: &mut Recorder) {
         &semantic(&after["extensions"]),
         "extension",
         "extension",
-        Disposition::Additive,
+        |extension| {
+            if extension["required"] == true {
+                Disposition::Breaking
+            } else {
+                Disposition::Additive
+            }
+        },
         recorder,
         |extension, old, new, recorder| {
             if new["required"] == true && old["required"] != true {
