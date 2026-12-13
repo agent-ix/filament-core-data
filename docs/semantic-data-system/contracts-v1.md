@@ -604,7 +604,9 @@ empty exactly when the value satisfies the schema.
   selected, and L otherwise.
 - `format: date-time` is an assertion by the RFC 3339 section 5.6 `date-time`
   grammar: a valid calendar date and time, a numeric offset or `Z`, and a leap
-  second only at 23:59:60 UTC. An `integer` is a number with a zero fractional
+  second only at 23:59:60 UTC. The date and time are separated by `T` and the
+  offset is `Z` or `+hh:mm` or `-hh:mm` with its colon; the letters `T` and `Z`
+  may be lower case, as RFC 3339 section 5.6 allows. An `integer` is a number with a zero fractional
   part. A `pattern` is an ECMA-262 regular expression with the `u` flag, searched
   in the string, where `$` matches only at the end of the input.
 

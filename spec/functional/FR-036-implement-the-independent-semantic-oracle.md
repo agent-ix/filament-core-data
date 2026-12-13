@@ -102,7 +102,9 @@ from no implementation under test.
 | FR-036-AC-24 | A bundle that differs from a valid base only by a record type whose `kind` is replaced by `enum` yields one `SCHEMA_VIOLATION` at each of its `operations` and `relationships` and none at the type. | Test |
 | FR-036-AC-25 | A rational bound with a defect inside it is reported at the defect, and the same site is reported when the schema's nested `oneOf` is flattened into its parent `anyOf`. | Test |
 | FR-036-AC-26 | A bundle with a schema-violation site is refused with the sites alone: the construct-obligation, 2^53, rational value-type and package-graph `order` rules add no diagnostic to it. | Test |
-| FR-036-AC-27 | The oracle refuses a `format: date-time` value that is not an RFC 3339 `date-time`, and refuses a `mappings` member that is not an array at `/mappings`. | Test |
+| FR-036-AC-27 | The oracle refuses a `format: date-time` value that is not an RFC 3339 `date-time`, at that value. | Test |
+| FR-036-AC-28 | The oracle refuses a `mappings` member that is not an array at `/mappings`. | Test |
+| FR-036-AC-29 | The oracle admits a `date-time` with a leap second at 23:59:60 UTC (with `Z` or with an offset), with a fraction, in the year 0000, and with a lower-case `t` or `z`. | Test |
 
 ## Dependencies
 

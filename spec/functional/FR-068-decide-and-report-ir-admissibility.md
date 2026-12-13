@@ -281,7 +281,9 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-46 | For every row of `fixtures/semantic/v1/reader-contract/schema-sites.json` and every generated bundle, the Rust IR reader's `SCHEMA_VIOLATION` pointers equal the oracle's. | Test |
 | FR-068-AC-47 | A `sourceLocus` whose `sourceIdentity` ends in a line feed is invalid in the Rust IR reader, the Rust TypeScript admission and the oracle alike. | Test |
 | FR-068-AC-48 | A `sourceLocus` whose `startLine`, `startColumn`, `endLine` or `endColumn` is an integer of 2^53 or more is a valid locus candidate in the Rust IR reader, the Rust TypeScript admission and the oracle alike. | Test |
-| FR-068-AC-49 | The Rust IR reader refuses a manifest whose `sourceRoots`, or whose `profiles[]` `name`, `exports`, `mappings` or `options`, break `package-manifest.schema.json`, at the failing member, and refuses a `format: date-time` value that is not an RFC 3339 `date-time`. | Test |
+| FR-068-AC-49 | The Rust IR reader refuses a manifest whose `sourceRoots` breaks `package-manifest.schema.json`, at the failing member. | Test |
+| FR-068-AC-50 | The Rust IR reader refuses a manifest whose `profiles[]` `name`, `exports`, `mappings` or `options` breaks `package-manifest.schema.json`, at the failing member. | Test |
+| FR-068-AC-51 | The Rust IR reader refuses a `format: date-time` value that is not an RFC 3339 `date-time`, at that value. | Test |
 
 ## Dependencies
 
