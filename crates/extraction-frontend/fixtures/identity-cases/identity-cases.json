@@ -16,6 +16,14 @@
 			"identity": "ix://agent-ix/docs-service/FR-001/created_at"
 		},
 		{
+			"kind": "alias",
+			"package": "agent-ix/docs-service",
+			"record": "Note",
+			"field": "created_at",
+			"identity": "ix://agent-ix/docs-service/NoteCreated-at",
+			"displayName": "NoteCreated_at"
+		},
+		{
 			"kind": "identity",
 			"package": "agent-ix/docs-service",
 			"slot": "operation",

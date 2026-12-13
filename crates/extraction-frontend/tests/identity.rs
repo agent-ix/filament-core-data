@@ -256,12 +256,22 @@ fn tc_1352_and_tc_1353_and_tc_1354_shared_identity_minter_matches_the_published_
         serde_json::from_slice(&fs::read(&table).expect("identity cases"))
             .expect("identity cases JSON");
     let rows: Vec<serde_json::Value> = table_json["rows"].as_array().expect("rows").clone();
+    assert!(rows.iter().any(|row| row["kind"] == "alias"
+        && row["record"] == "Note"
+        && row["field"] == "created_at"));
 
     let rust: Vec<serde_json::Value> = rows.iter().map(rust_identity_case).collect();
     for (row, actual) in rows.iter().zip(&rust) {
         match row["kind"].as_str().expect("kind") {
             "identity" => {
                 assert_eq!(actual["identity"], row["identity"], "identity.rs: {row}")
+            }
+            "alias" => {
+                assert_eq!(actual["identity"], row["identity"], "identity.rs: {row}");
+                assert_eq!(
+                    actual["displayName"], row["displayName"],
+                    "identity.rs: {row}"
+                );
             }
             "diagnosticCode" => assert_eq!(actual["code"], row["code"], "identity.rs: {row}"),
             "refusal" => assert_eq!(actual["refuses"], row["refuses"], "identity.rs: {row}"),
@@ -297,6 +307,16 @@ fn rust_identity_case(row: &serde_json::Value) -> serde_json::Value {
             }
             .expect("identity");
             serde_json::json!({"kind": "identity", "identity": identity})
+        }
+        "alias" => {
+            let record = row["record"].as_str().expect("record");
+            let field = row["field"].as_str().expect("field");
+            let identity = package
+                .alias_identity(record, field)
+                .expect("alias identity");
+            let display_name =
+                agent_ix_extraction_frontend::identity::alias_display_name(record, field);
+            serde_json::json!({"kind": "alias", "identity": identity, "displayName": display_name})
         }
         "diagnosticCode" => {
             let parts: Vec<&str> = row["parts"]
