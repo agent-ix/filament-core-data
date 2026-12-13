@@ -40,7 +40,7 @@ direction, preservation, lossiness, provenance, determinism, and effects.
 | FR-022-AC-4 | A bidirectional mapping that violates its declared lens laws fails qualification. | Property |
 | FR-022-AC-5 | Effectful transforms expose external reads/writes and provenance; pure transforms cannot access them. | Test |
 | FR-022-AC-6 | Invalid, unsupported, unavailable, partial, and lossy outcomes remain distinct machine-readable results. | Test |
-| FR-022-AC-7 | A mapping transformation with `purity` `pure` and a non-empty `externalReads` or `externalWrites` is refused with `agent-ix.semantic-ir.SCHEMA_VIOLATION` at the transformation by the Rust IR reader and the independent oracle. | Test |
+| FR-022-AC-7 | A mapping transformation with `purity` `pure` and a non-empty `externalReads` or `externalWrites` is refused with `agent-ix.semantic-ir.SCHEMA_VIOLATION` at the non-empty `externalReads` or `externalWrites` by the Rust IR reader and the independent oracle. | Test |
 
 ## Dependencies
 

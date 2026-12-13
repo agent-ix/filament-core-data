@@ -742,6 +742,12 @@
 			"class": "negative"
 		},
 		{
+			"id": "PKG-009",
+			"path": "conformance/cases/package/PKG-009.json",
+			"family": "package",
+			"class": "negative"
+		},
+		{
 			"id": "PRES-001",
 			"path": "conformance/cases/field-presence/PRES-001.json",
 			"family": "field-presence",

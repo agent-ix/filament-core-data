@@ -1,0 +1,56 @@
+{
+	"id": "PKG-009",
+	"title": "A pure transformation that declares an external read is rejected",
+	"family": "package",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/mappings/0/transformation/purity",
+			"value": "pure"
+		},
+		{
+			"op": "test",
+			"path": "/mappings/0/transformation/externalReads",
+			"value": []
+		},
+		{
+			"op": "replace",
+			"path": "/mappings/0/transformation/externalReads",
+			"value": ["ix://agent-ix/conformance/Root"]
+		}
+	],
+	"covers": ["CR-package"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Mappings and profiles",
+			"quote": "Pure transforms have no external effects."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2292",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/mappings/0/transformation/externalReads",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "a pure transformation declares no external reads or writes",
+					"owner": "ix://agent-ix/conformance/mapping/root-json",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}
