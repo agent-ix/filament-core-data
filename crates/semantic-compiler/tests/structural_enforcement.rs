@@ -1946,7 +1946,8 @@ fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
     "FR-156-AC-32",
     "FR-156-AC-33",
     "FR-156-AC-34",
-    "FR-156-AC-35"
+    "FR-156-AC-35",
+    "FR-156-AC-38"
 )]
 #[test]
 fn the_generated_python_frame_check_tells_absent_null_and_empty_apart() {
@@ -1960,7 +1961,7 @@ fn the_generated_python_frame_check_tells_absent_null_and_empty_apart() {
 /// A copy of an instance, whether made by `model_copy` or `dataclasses.replace`,
 /// is the same value as the original, whether the original's member was absent
 /// or written `null`.
-#[trace("TC-2072", "FR-156-AC-36")]
+#[trace("TC-2072", "FR-156-AC-36", "FR-156-AC-38")]
 #[test]
 fn a_copy_of_a_python_instance_passes_the_frame_check_of_its_original() {
     for target in ["python-pydantic-v2", "python-dataclass"] {
