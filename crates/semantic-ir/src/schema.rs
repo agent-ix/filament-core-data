@@ -3535,7 +3535,7 @@ fn package_graph(graph: &Json, at: &str, f: &mut Findings) {
                         root_count += 1;
                     }
                     if previous_identity.is_some_and(|previous| previous >= identity) {
-                        f.push(
+                        f.rule(
                             &child(&package_at, "identity"),
                             "package identities must increase",
                         );
@@ -3571,7 +3571,7 @@ fn package_graph(graph: &Json, at: &str, f: &mut Findings) {
                             {
                                 if let Some(identity) = value.as_str() {
                                     if previous.is_some_and(|prior| prior >= identity) {
-                                        f.push(
+                                        f.rule(
                                             &index(&values_at, item),
                                             format!("{name} must increase by identity"),
                                         );
@@ -3591,7 +3591,7 @@ fn package_graph(graph: &Json, at: &str, f: &mut Findings) {
                 }
             }
             if graph.get("rootPackage").and_then(Json::as_str).is_some() && root_count != 1 {
-                f.push(
+                f.rule(
                     &child(at, "rootPackage"),
                     "root package must appear exactly once",
                 );
