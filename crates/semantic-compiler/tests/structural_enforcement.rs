@@ -910,16 +910,7 @@ fn advisories(manifest: &Value) -> Vec<String> {
         .collect()
 }
 
-#[trace("TC-2001", "FR-156-AC-7", "FR-142-AC-8")]
-#[test]
-fn subsets_over_different_types_generate_no_check_and_keep_the_advisory() {
-    let mut ir = document(CONSTRUCTS);
-    let order = node_mut(&mut ir, "ix://agent-ix/orders/FR-001");
-    for field in order["fields"].as_array_mut().unwrap() {
-        if field["name"] == "badges" {
-            field["typeRef"] = json!("ix://agent-ix/orders/FR-001Note");
-        }
-    }
+fn assert_subsets_without_a_check(ir: &Value) {
     let scratch = tempfile::tempdir().unwrap();
     for target in [
         "rust",
@@ -927,7 +918,7 @@ fn subsets_over_different_types_generate_no_check_and_keep_the_advisory() {
         "python-pydantic-v2",
         "python-dataclass",
     ] {
-        let (out, manifest) = generate(&ir, target, &scratch.path().join(target));
+        let (out, manifest) = generate(ir, target, &scratch.path().join(target));
         assert!(
             advisories(&manifest)
                 .iter()
@@ -940,6 +931,32 @@ fn subsets_over_different_types_generate_no_check_and_keep_the_advisory() {
         }
         assert!(!generated.contains("SUBSET_VIOLATION"), "{target}");
     }
+}
+
+#[trace("TC-2001", "FR-156-AC-7", "FR-142-AC-8")]
+#[test]
+fn subsets_over_different_types_generate_no_check_and_keep_the_advisory() {
+    let mut ir = document(CONSTRUCTS);
+    let order = node_mut(&mut ir, "ix://agent-ix/orders/FR-001");
+    for field in order["fields"].as_array_mut().unwrap() {
+        if field["name"] == "badges" {
+            field["typeRef"] = json!("ix://agent-ix/orders/FR-001Note");
+        }
+    }
+    assert_subsets_without_a_check(&ir);
+}
+
+#[trace("TC-2001", "FR-156-AC-7", "FR-142-AC-8")]
+#[test]
+fn subsets_over_different_element_nullability_generate_no_check_and_keep_the_advisory() {
+    let mut ir = document(CONSTRUCTS);
+    let order = node_mut(&mut ir, "ix://agent-ix/orders/FR-001");
+    for field in order["fields"].as_array_mut().unwrap() {
+        if field["name"] == "badges" {
+            field["nullable"] = json!(true);
+        }
+    }
+    assert_subsets_without_a_check(&ir);
 }
 
 fn walk(directory: &Path) -> Vec<PathBuf> {
@@ -1237,4 +1254,63 @@ fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
         String::from_utf8_lossy(&format.stdout),
         String::from_utf8_lossy(&format.stderr)
     );
+}
+
+/// The advisory of a member kind sits at the first occurrence no check
+/// covers, and names a callable check only when every occurrence has one.
+#[trace("TC-2007", "FR-142-AC-8", "FR-156-AC-26")]
+#[test]
+fn the_advisory_names_a_check_only_when_every_occurrence_has_one() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mixed = machines_document();
+    let abstract_index = mixed["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|node| node["identity"] == "ix://agent-ix/orders/SM-A")
+        .unwrap();
+    let whole = document(CONSTRUCTS);
+    for target in [
+        "rust",
+        "typescript",
+        "python-pydantic-v2",
+        "python-dataclass",
+    ] {
+        let (out, manifest) = generate(&mixed, target, &scratch.path().join(target));
+        let entries = manifest["diagnostics"].as_array().unwrap();
+        let transitions = entries
+            .iter()
+            .find(|entry| {
+                entry["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("carries transitions")
+            })
+            .unwrap();
+        let message = transitions["message"].as_str().unwrap();
+        assert!(
+            !message.contains("refuses a violation only when called"),
+            "{target}: an occurrence has no check: {message}"
+        );
+        assert!(
+            message.contains(&format!("/ir/types/{abstract_index}/transitions/0")),
+            "{target}: the advisory sits at the abstract machine: {message}"
+        );
+        assert_advisories_name_generated_symbols(target, &manifest, &out);
+
+        let (out, manifest) = generate(
+            &whole,
+            target,
+            &scratch.path().join(format!("{target}-whole")),
+        );
+        let called = advisories(&manifest)
+            .into_iter()
+            .filter(|message| message.contains("carries transitions"))
+            .collect::<Vec<_>>();
+        assert!(
+            called[0].contains("refuses a violation only when called"),
+            "{target}: every occurrence has a check: {called:?}"
+        );
+        assert_advisories_name_generated_symbols(target, &manifest, &out);
+    }
 }

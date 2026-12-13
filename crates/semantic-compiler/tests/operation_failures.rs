@@ -439,22 +439,29 @@ fn python_leaves_the_protocol_signature_unchanged() {
     assert!(constructs.contains("    def find_by_id(self, id: UUIDModel) -> Order | None: ...\n"));
 }
 
-/// The document without the machine and the subsets declaration, so that the
+/// The document without transitions, frames and subsets, so that the
 /// structural pass has nothing to add and every file can be compared.
 fn without_structure(mut ir: Value) -> Value {
-    let machine = "ix://agent-ix/orders/SM-001";
-    let types = ir["types"].as_array_mut().unwrap();
-    types.retain(|node| node["identity"] != machine);
-    for node in types.iter_mut() {
-        if let Some(relationships) = node.get_mut("relationships").and_then(Value::as_array_mut) {
-            relationships.retain(|one| {
-                one["sourceEnd"]["type"] != machine && one["targetEnd"]["type"] != machine
-            });
+    for node in ir["types"].as_array_mut().unwrap() {
+        let node = node.as_object_mut().unwrap();
+        if node.contains_key("transitions") {
+            node.insert("transitions".into(), json!([]));
         }
-        if let Some(fields) = node.get_mut("fields").and_then(Value::as_array_mut) {
-            for field in fields {
-                field.as_object_mut().unwrap().remove("subsets");
-            }
+        for operation in node
+            .get_mut("operations")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            operation.as_object_mut().unwrap().remove("frame");
+        }
+        for field in node
+            .get_mut("fields")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            field.as_object_mut().unwrap().remove("subsets");
         }
     }
     ir

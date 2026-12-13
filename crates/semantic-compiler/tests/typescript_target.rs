@@ -11,7 +11,14 @@ const INPUT: &str =
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
 
 #[test]
-#[trace("FR-065-AC-23", "FR-068-AC-32", "FR-071-AC-2", "FR-071-AC-21")]
+#[trace(
+    "FR-065-AC-23",
+    "FR-068-AC-32",
+    "FR-071-AC-2",
+    "FR-071-AC-21",
+    "TC-2006",
+    "FR-156-AC-24"
+)]
 fn standard_typescript_cli_produces_deterministic_formatted_artifacts() {
     let scratch = tempfile::tempdir().expect("target scratch directory");
     let input = scratch.path().join("input.json");

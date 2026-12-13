@@ -736,7 +736,7 @@ mod tests {
         assert!(generated.admitted.is_empty() && generated.callable.is_empty());
     }
 
-    #[trace("TC-2006", "FR-156-AC-1")]
+    #[trace("TC-2006", "FR-156-AC-29")]
     #[test]
     fn a_missing_model_class_is_a_contract_violation() {
         let declared = r#"{"identity":"ix://t/Tagged","kind":"record","fields":[{"identity":"ix://t/Tagged/a","name":"a","typeRef":"ix://t/Text","multiplicity":{"lower":0,"ordered":false,"unique":false}},{"identity":"ix://t/Tagged/b","name":"b","typeRef":"ix://t/Text","subsets":["ix://t/Tagged/a"],"multiplicity":{"lower":0,"ordered":false,"unique":false}}]}"#;
@@ -749,7 +749,7 @@ mod tests {
         assert!(error.contains("missing model module Tagged.py"), "{error}");
     }
 
-    #[trace("TC-2003", "FR-156-AC-15")]
+    #[trace("TC-2003")]
     #[test]
     fn names_are_snake_cased_from_classes_and_operations() {
         assert_eq!(snake("OrderLifecycle"), "order_lifecycle");

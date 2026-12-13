@@ -89,7 +89,7 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-2 | The Rust, TypeScript and Python targets each do not refuse under FR-156-AC-1 a value in which every non-null element of the subsetting field equals an element of the subsetted field. | Test (TC-2000) |
 | FR-156-AC-3 | A subsets declaration is checked against the instance's effective field that is the subsetted identity or redefines it, directly or transitively. | Test (TC-2000) |
 | FR-156-AC-4 | A subsets declaration applies to every subtype whose effective fields contain the subsetting field or a redefinition of it. | Test (TC-2000) |
-| FR-156-AC-5 | A null element of the subsetting field satisfies a subsets declaration. | Test (TC-2000) |
+| FR-156-AC-5 | A null element of the subsetting field satisfies a subsets declaration, for every target that admits a null element of the collection. | Test (TC-2000) |
 | FR-156-AC-6 | An absent subsetted field counts as empty in a subsets check. | Test (TC-2000) |
 | FR-156-AC-7 | A subsets declaration whose fields differ in `typeRef` or in element nullability generates no check, and its advisory stays at that occurrence. | Test (TC-2001) |
 | FR-156-AC-8 | Each target generates, for a type whose construct shape is `state_machine`, a transition check that accepts a from state, a trigger and a to state if and only if an effective transition has that from state, trigger and to state and either has no guard or the guard hook answers true for its guard key. | Test (TC-2002) |
