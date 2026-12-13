@@ -2126,6 +2126,59 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Wide",
+				"displayName": "Wide",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Wide/min",
+						"keyword": "min",
+						"operands": {
+							"value": "0"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Wide",
+						"diagnosticCode": "agent-ix.verdicts.WIDE",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Wide/max",
+						"keyword": "max",
+						"operands": {
+							"value": "18446744073709551615"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Wide",
+						"diagnosticCode": "agent-ix.verdicts.WIDE",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "integer"
 			}
 		],
 		"occurrences": [],

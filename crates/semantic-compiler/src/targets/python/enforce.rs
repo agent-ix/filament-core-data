@@ -30,6 +30,7 @@ const NULL_VALIDATOR: &str = "_semantic_nulls";
 const NULL_REFUSED: &str = "null_not_permitted";
 const UNIQUE_VALIDATOR: &str = "_semantic_unique";
 const UNIQUE_REFUSED: &str = "unique_items_violated";
+const DEFAULT_VALIDATOR: &str = "_semantic_defaults";
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
     static NULL: Json = Json::Null;
@@ -165,6 +166,7 @@ pub(super) fn apply(
             || enforcement::machine(&types, node).is_some()
             || !enforcement::frames(&types, node).is_empty()
             || !unique_members(&types, node).is_empty()
+            || !omitted_defaults(&types, node, request).is_empty()
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
     });
@@ -185,11 +187,13 @@ pub(super) fn apply(
         let frames = enforcement::frames(&types, node);
         let optional = not_nullable(&types, node);
         let unique = unique_members(&types, node);
+        let defaults = omitted_defaults(&types, node, request);
         if subsets.is_empty()
             && machine.is_none()
             && frames.is_empty()
             && optional.is_empty()
             && unique.is_empty()
+            && defaults.is_empty()
         {
             continue;
         }
@@ -199,6 +203,9 @@ pub(super) fn apply(
         }
         if !unique.is_empty() {
             unique_validator(&mut package, &model, &unique)?;
+        }
+        if !defaults.is_empty() {
+            default_validator(&mut package, &model, &defaults)?;
         }
         if !subsets.is_empty() {
             subset_validator(&mut package, &model, &subsets)?;
@@ -913,6 +920,113 @@ fn unique_validator(
     add_imports(
         &mut rewritten,
         &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
+
+/// A Python spelling of a declared default that is a string, boolean, number,
+/// null or a list of them.
+fn python_literal(value: &Json) -> Option<String> {
+    Some(match value {
+        Json::Null => "None".to_owned(),
+        Json::Bool(true) => "True".to_owned(),
+        Json::Bool(false) => "False".to_owned(),
+        Json::Number(_) => value
+            .as_f64()
+            .filter(|number| number.is_finite())
+            .map(|_| {
+                agent_ix_semantic_ir::number::ecma_number_to_string(value.as_f64().unwrap())
+            })?,
+        Json::Str(text) => string(text),
+        Json::Array(items) => {
+            let items: Option<Vec<_>> = items.iter().map(python_literal).collect();
+            format!("[{}]", items?.join(", "))
+        }
+        Json::Object(_) => return None,
+    })
+}
+
+/// The members of a record that declare a semantic default which the JSON
+/// Schema leaves out, because the producer would read the text of a member
+/// with a `format` as a string, with the default spelled as Python.
+#[implements("FR-156-AC-37")]
+fn omitted_defaults<'a>(
+    types: &Types<'a>,
+    node: &'a Json,
+    request: &Json,
+) -> Vec<(&'a str, String)> {
+    if enforcement::instance_shape(types, node).is_none() {
+        return Vec::new();
+    }
+    let identity = text(node, "identity");
+    let Some(document) = request
+        .get("documents")
+        .and_then(Json::as_object)
+        .unwrap_or_default()
+        .iter()
+        .map(|(_, document)| document)
+        .find(|document| text(document, "x-agent-ix-semantic-id") == identity)
+    else {
+        return Vec::new();
+    };
+    types
+        .fields(node)
+        .into_iter()
+        .filter(|field| text(field, "defaultKind") == "semantic")
+        .filter_map(|field| {
+            let property = get(get(document, "properties"), text(field, "name"));
+            (property.as_object().is_some() && !property.has("default")).then_some(())?;
+            let value = python_literal(field.get("defaultValue")?)?;
+            Some((text(field, "name"), value))
+        })
+        .collect()
+}
+
+/// Inserts the model validator that fills a member a document leaves out with
+/// its declared default, which the producer cannot carry for a member read as
+/// a richer type than its text.
+#[implements("FR-156-AC-37")]
+fn default_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    defaults: &[(&str, String)],
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with(&format!("    def {DEFAULT_VALIDATOR}(")))
+    {
+        return Err(format!(
+            "the model {} already declares {DEFAULT_VALIDATOR}",
+            model.class
+        ));
+    }
+    let listed: Vec<String> = defaults
+        .iter()
+        .map(|(name, value)| format!("{}: {value}", string(name)))
+        .collect();
+    let body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        format!("    def {DEFAULT_VALIDATOR}(cls, value):"),
+        "        if isinstance(value, dict):".to_owned(),
+        format!("            return {{{}, **value}}", listed.join(", ")),
+        "        return value".to_owned(),
+    ];
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned()]),
     )?;
     *source = rewritten;
     Ok(())

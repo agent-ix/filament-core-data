@@ -74,13 +74,120 @@ fn scalar(scalar: &str, value: &Json, representation: &str) -> Option<String> {
     }
 }
 
+/// The octets a canonical padded standard base64 text spells.
+fn octets(text: &str) -> Option<Vec<u8>> {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bytes = text.as_bytes();
+    if bytes.len() % 4 != 0 {
+        return None;
+    }
+    let mut out = Vec::new();
+    for group in bytes.chunks(4) {
+        let padding = group.iter().rev().take_while(|byte| **byte == b'=').count();
+        if padding > 2 {
+            return None;
+        }
+        let mut bits = 0u32;
+        for byte in &group[..4 - padding] {
+            let at = ALPHABET.iter().position(|symbol| symbol == byte)?;
+            bits = bits << 6 | u32::try_from(at).ok()?;
+        }
+        bits <<= 6 * padding;
+        out.extend(&bits.to_be_bytes()[1..4 - padding]);
+    }
+    Some(out)
+}
+
+/// The expression that builds a value of the scalar `name` the way the generated
+/// support types do, binding the constructor that can refuse it.
+fn native(
+    name: &str,
+    value: &Json,
+    primitive: &str,
+    bind: &dyn Fn(&str, &str) -> String,
+) -> Option<String> {
+    match name {
+        "datetime" | "date" | "duration" | "uuid" => {
+            let support = match name {
+                "datetime" => "DateTime",
+                "date" => "Date",
+                "duration" => "Duration",
+                _ => "Uuid",
+            };
+            let literal = scalar("string", value, primitive)?;
+            Some(bind(
+                &format!("crate::support::{support}::try_new"),
+                &literal,
+            ))
+        }
+        "bytes" => {
+            let octets = octets(value.as_str()?)?;
+            let listed: Vec<_> = octets.iter().map(u8::to_string).collect();
+            Some(format!(
+                "crate::support::Bytes::new(vec![{}])",
+                listed.join(", ")
+            ))
+        }
+        other => scalar(other, value, primitive),
+    }
+}
+
+/// The expression that builds a value of the type `identity` from a declared
+/// default, binding each constructor that can refuse it.
+fn construct(
+    context: &Context<'_>,
+    identity: &str,
+    value: &Json,
+    primitive: &str,
+    bound: &Cell<usize>,
+    bindings: &RefCell<Vec<String>>,
+) -> Option<String> {
+    let bind = |constructor: &str, argument: &str| {
+        let name = format!("item{}", bound.get());
+        bound.set(bound.get() + 1);
+        bindings
+            .borrow_mut()
+            .extend(binding(&name, constructor, argument));
+        name
+    };
+    let Some(target) = context.entry(identity) else {
+        return native(super::native_scalar(identity)?, value, primitive, &bind);
+    };
+    match target.kind {
+        "enum" | "enumeration" => {
+            let wire = value.as_str()?;
+            let variant = list(target.node, "variants")
+                .iter()
+                .find(|variant| text(variant, "name") == wire)?;
+            let identifier = derive(wire, text(variant, "identity"), NameCase::Pascal).ok()?;
+            Some(format!("crate::{}::{identifier}", target.name))
+        }
+        "scalar" => {
+            let inner = native(text(target.node, "scalar"), value, primitive, &bind)?;
+            Some(bind(&format!("crate::{}::try_new", target.name), &inner))
+        }
+        "alias" => {
+            let inner = construct(
+                context,
+                text(target.node, "target"),
+                value,
+                primitive,
+                bound,
+                bindings,
+            )?;
+            Some(bind(&format!("crate::{}::try_new", target.name), &inner))
+        }
+        _ => None,
+    }
+}
+
 pub(super) struct Axes {
     pub(super) collection: bool,
     pub(super) nullable: bool,
     pub(super) optional: bool,
 }
 
-#[implements("FR-054-AC-9")]
+#[implements("FR-054-AC-9", "FR-054-AC-28")]
 pub(super) fn render(
     context: &Context<'_>,
     field: &Json,
@@ -93,9 +200,9 @@ pub(super) fn render(
         optional,
     }: Axes,
 ) -> Option<String> {
-    let target = context.entry(text(field, "typeRef"));
     let bound = Cell::new(0usize);
     let bindings: RefCell<Vec<String>> = RefCell::new(Vec::new());
+    let reference = text(field, "typeRef");
     let build = |value: &Json| -> Option<String> {
         if element == "crate::support::SemanticValue" {
             return semantic_value(value);
@@ -108,30 +215,8 @@ pub(super) fn render(
         if element_scalar == Some("decimal") && element == "crate::support::Decimal" {
             return scalar("decimal", value, element);
         }
-        let target = target?;
-        match target.kind {
-            "enum" | "enumeration" => {
-                let wire = value.as_str()?;
-                let variant = list(target.node, "variants")
-                    .iter()
-                    .find(|variant| text(variant, "name") == wire)?;
-                let identifier = derive(wire, text(variant, "identity"), NameCase::Pascal).ok()?;
-                Some(format!("crate::{}::{identifier}", target.name))
-            }
-            "scalar" => {
-                let representation = primitive.unwrap_or("i64");
-                let literal = scalar(text(target.node, "scalar"), value, representation)?;
-                let name = format!("item{}", bound.get());
-                bound.set(bound.get() + 1);
-                bindings.borrow_mut().extend(binding(
-                    &name,
-                    &format!("crate::{}::try_new", target.name),
-                    &literal,
-                ));
-                Some(name)
-            }
-            _ => None,
-        }
+        let primitive = primitive.unwrap_or("i64");
+        construct(context, reference, value, primitive, &bound, &bindings)
     };
     let single = |value: &Json| {
         if nullable && matches!(value, Json::Null) {

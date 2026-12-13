@@ -1322,6 +1322,7 @@ fn width_machines_document() -> Value {
 #[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
 #[trace("TC-2073", "FR-060-AC-3")]
 #[trace("TC-2102", "FR-060-AC-3")]
+#[trace("TC-2132", "FR-060-AC-3")]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
     for (at, ir) in [
@@ -1329,6 +1330,7 @@ fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
         nullable_collections_document(false),
         decimal_grid_document(),
         layout_shapes_document(),
+        long_default_shapes_document(),
         frame_state_document(),
         frame_shapes_document(),
     ]
@@ -1819,6 +1821,136 @@ fn layout_shapes_document() -> Value {
                 types.push(record(&owner, fields));
             }
         }
+    }
+    ir["types"].as_array_mut().unwrap().extend(types);
+    ir
+}
+
+/// Records whose defaults and guards pass 100 columns: a default function over
+/// a type name of every length and each form of member, a guarded member named
+/// at every length that breaks rustfmt's `if let` header, a collection default
+/// of ten or more items in the identity metadata, and serde attributes that
+/// name long default functions.
+fn long_default_shapes_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let string = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["identity"] == "ix://agent-ix/orders/String")
+        .unwrap()
+        .clone();
+    let scalar = |name: &str, bound: bool| {
+        let mut node = string.clone();
+        node["identity"] = json!(format!("{prefix}{name}"));
+        node["displayName"] = json!(name);
+        node["extensions"] = json!([]);
+        node["constraints"] = if bound {
+            json!([{
+                "identity": format!("{prefix}constraint/{name}/maxLength"),
+                "keyword": "maxLength",
+                "operands": {"value": 9},
+                "appliesTo": format!("{prefix}{name}"),
+                "diagnosticCode": "agent-ix.orders.LONG_MAX",
+                "origin": origin
+            }])
+        } else {
+            json!([])
+        };
+        node
+    };
+    let record = |name: &str, fields: Vec<Value>| {
+        let mut record = template.clone();
+        let object = record.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(format!("{prefix}{name}")));
+        object.insert("displayName".into(), json!(name));
+        object.insert("fields".into(), json!(fields));
+        for key in ["states", "transitions"] {
+            object.remove(key);
+        }
+        for key in ["clauses", "operations", "relationships"] {
+            object.insert(key.into(), json!([]));
+        }
+        record
+    };
+    let member = |owner: &str,
+                  name: &str,
+                  type_ref: &str,
+                  (nullable, optional, collection): (bool, bool, bool)| {
+        let mut field = string_field(&format!("{prefix}{owner}"), name, &origin, collection);
+        field["typeRef"] = json!(format!("{prefix}{type_ref}"));
+        field["nullable"] = json!(nullable);
+        field["presence"] = json!(if optional { "optional" } else { "required" });
+        field
+    };
+    let forms = [
+        (false, false, false),
+        (false, true, false),
+        (true, false, false),
+        (true, true, false),
+        (false, false, true),
+        (true, false, true),
+        (false, true, true),
+        (true, true, true),
+    ];
+    let mut types = Vec::new();
+    for length in [20, 30, 36, 40, 46, 50, 56, 60, 66, 70, 76] {
+        let name = format!("D{}", "d".repeat(length));
+        types.push(scalar(&name, false));
+        let owner = format!("Signed{length}");
+        let fields = forms
+            .iter()
+            .enumerate()
+            .map(|(at, form)| {
+                let mut one = member(&owner, &format!("m{at}"), &name, *form);
+                one["defaultKind"] = json!("semantic");
+                one["defaultValue"] = if form.2 {
+                    json!(["a", "b"])
+                } else {
+                    json!("x")
+                };
+                one
+            })
+            .collect();
+        types.push(record(&owner, fields));
+    }
+    types.push(scalar("Guarded", true));
+    for length in [
+        30, 36, 38, 40, 42, 44, 50, 60, 70, 72, 74, 75, 76, 78, 80, 90,
+    ] {
+        let owner = format!("Guard{length}");
+        let fields = forms
+            .iter()
+            .enumerate()
+            .map(|(at, form)| {
+                member(
+                    &owner,
+                    &format!("{}{at}", "g".repeat(length)),
+                    "Guarded",
+                    *form,
+                )
+            })
+            .collect();
+        types.push(record(&owner, fields));
+    }
+    for length in [30, 40, 50, 60, 70, 80] {
+        let long = format!("D{}", "e".repeat(length));
+        types.push(scalar(&long, false));
+        let owner = format!("Attribute{length}");
+        let mut one = member(&owner, &format!("{}x", "a".repeat(length)), &long, forms[1]);
+        one["defaultKind"] = json!("semantic");
+        one["defaultValue"] = json!("x");
+        types.push(record(&owner, vec![one]));
+    }
+    for items in [9, 10, 11, 14] {
+        let owner = format!("Listed{items}");
+        let mut many = member(&owner, "items", "String", forms[6]);
+        many["defaultKind"] = json!("semantic");
+        many["defaultValue"] = json!((0..items).map(|at| format!("item{at}")).collect::<Vec<_>>());
+        types.push(record(&owner, vec![many]));
     }
     ir["types"].as_array_mut().unwrap().extend(types);
     ir
@@ -2356,6 +2488,26 @@ fn the_rust_and_typescript_targets_compare_decimals_by_value() {
 /// the empty document.
 const DEFAULTED: &str = r#"{"amount":"1.50","count":42,"debt":"-1.50","minus":"-3","names":["a","b"],"nil":"0","status":"closed","text":"x","whole":"1"}"#;
 
+/// Members declared on the defaulted record beside the fixture's own: a boolean,
+/// a string, a member typed by an alias, and the formatted natives.
+const EXTRA_DEFAULTS: [(&str, &str, &str); 7] = [
+    ("flag", "ix://filament/native/Boolean", "true"),
+    ("word", "ix://filament/native/String", "\"w\""),
+    ("code", "ix://agent-ix/verdicts/Code", "\"abc\""),
+    (
+        "moment",
+        "ix://filament/native/Timestamp",
+        "\"2020-01-01T00:00:00Z\"",
+    ),
+    (
+        "uid",
+        "ix://filament/native/UUID",
+        "\"123e4567-e89b-12d3-a456-426614174000\"",
+    ),
+    ("span", "ix://filament/native/Duration", "\"PT1S\""),
+    ("octets", "ix://filament/native/Bytes", "\"AAEC\""),
+];
+
 const RUST_DEFAULTS: &str = r##"//! Reads the empty document into the defaulted record and writes it back.
 
 use agent_ix_verdicts::Defaulted;
@@ -2395,27 +2547,20 @@ fn canonical(text: &str) -> Value {
 /// A defaulted member that is absent reads as its declared default in every
 /// target: a string, an integer, a decimal, an enumeration member and a
 /// collection.
-#[trace("TC-2101", "FR-156-AC-37", "FR-066-AC-30")]
+#[trace("TC-2101", "FR-156-AC-37", "FR-066-AC-30", "FR-054-AC-28")]
 #[test]
 fn an_absent_defaulted_member_reads_as_its_default_in_every_target() {
-    let expected = canonical(DEFAULTED);
+    let mut expected = canonical(DEFAULTED);
+    let mut ir = verdict_fixture();
+    for (name, type_ref, value) in EXTRA_DEFAULTS {
+        ir = with_default(ir, name, type_ref, canonical(value));
+        expected[name] = canonical(value);
+    }
     let scratch = tempfile::tempdir().unwrap();
-    let rust = run_rust(&verdict_fixture(), RUST_DEFAULTS, scratch.path());
+    let rust = run_rust(&ir, RUST_DEFAULTS, scratch.path());
     assert_eq!(canonical(answer(&rust, "read")), expected, "rust");
     let scratch = tempfile::tempdir().unwrap();
-    // The Rust target has no mapping for a boolean default, so the boolean
-    // member is added for the other targets only.
-    let mut expected = expected;
-    expected["flag"] = json!(true);
-    let flagged = || {
-        with_default(
-            verdict_fixture(),
-            "flag",
-            "ix://filament/native/Boolean",
-            json!(true),
-        )
-    };
-    let typescript = run_typescript(&flagged(), "defaults", scratch.path());
+    let typescript = run_typescript(&ir, "defaults", scratch.path());
     assert_eq!(
         canonical(answer(&typescript, "read")),
         expected,
@@ -2423,7 +2568,7 @@ fn an_absent_defaulted_member_reads_as_its_default_in_every_target() {
     );
     for target in ["python-pydantic-v2", "python-dataclass"] {
         let scratch = tempfile::tempdir().unwrap();
-        let python = run_python(&flagged(), target, "defaults", scratch.path());
+        let python = run_python(&ir, target, "defaults", scratch.path());
         assert_eq!(canonical(answer(&python, "read")), expected, "{target}");
     }
 }
@@ -2474,7 +2619,7 @@ fn the_json_schema_carries_the_declared_default_of_each_covered_kind() {
         ("flag", "ix://filament/native/Boolean", json!(true)),
         (
             "big",
-            "ix://filament/native/Integer",
+            "ix://agent-ix/verdicts/Wide",
             json!("9007199254740993"),
         ),
         (
@@ -2499,10 +2644,10 @@ fn the_json_schema_carries_the_declared_default_of_each_covered_kind() {
     assert_eq!(property("flag")["default"], json!(true));
     assert_eq!(property("status")["default"], json!("closed"));
     assert_eq!(property("names")["default"], json!(["a", "b"]));
-    let text = fs::read_to_string(out.join("Defaulted.json")).unwrap();
-    assert!(
-        text.contains("\"default\": 9007199254740993"),
-        "an integer default is written exactly"
+    assert_eq!(
+        property("big")["default"],
+        json!("9007199254740993"),
+        "a wide integer default is written exactly"
     );
     assert!(property("moment").get("default").is_none());
 }
@@ -2512,10 +2657,17 @@ fn the_json_schema_carries_the_declared_default_of_each_covered_kind() {
 #[trace("TC-2104", "FR-100-AC-22", "FR-054-AC-26", "FR-064-AC-31")]
 #[test]
 fn a_constraint_naming_no_type_of_the_document_is_refused_by_every_target() {
-    for (subject, keyword) in [
-        ("ix://filament/native/String", "maxLength"),
-        ("ix://other/pkg/Thing", "maxLength"),
-        ("ix://filament/unit/ms", "max"),
+    // A type of another package is refused where the document is admitted; a
+    // native type and a unit are admitted and refused where the target renders.
+    let applicable = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+    for (subject, keyword, code) in [
+        ("ix://filament/native/String", "maxLength", applicable),
+        (
+            "ix://other/pkg/Thing",
+            "maxLength",
+            "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+        ),
+        ("ix://filament/unit/ms", "max", applicable),
     ] {
         let mut ir = verdict_fixture();
         let entry = &mut type_mut(&mut ir, "Label")["constraints"][0];
@@ -2539,17 +2691,16 @@ fn a_constraint_naming_no_type_of_the_document_is_refused_by_every_target() {
         ] {
             let scratch = tempfile::tempdir().unwrap();
             let diagnostics = generate_diagnostics(&ir, target, scratch.path());
-            let found = refusals(
-                &diagnostics,
-                "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
-            );
+            let found = refusals(&diagnostics, code);
             assert_eq!(found.len(), 1, "{target} {subject}: {diagnostics:#?}");
-            let pointer = format!("/ir/types/{position}/constraints/0");
-            assert!(
-                found[0]["message"].as_str().unwrap().contains(&pointer),
-                "{target} {subject}: {}",
-                found[0]["message"]
-            );
+            if code == applicable {
+                let pointer = format!("/ir/types/{position}/constraints/0");
+                assert!(
+                    found[0]["message"].as_str().unwrap().contains(&pointer),
+                    "{target} {subject}: {}",
+                    found[0]["message"]
+                );
+            }
             assert!(
                 !scratch.path().join(target).join("Label.json").exists()
                     && !scratch.path().join(target).join("Cargo.toml").exists()
@@ -2656,4 +2807,39 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
         1,
         "a pattern on an alias and on its target: {diagnostics:#?}"
     );
+}
+
+/// A default of a member held as a safe integer number is refused by every
+/// target when it lies outside the safe range, and accepted at its edge.
+#[trace("TC-2131", "FR-066-AC-30", "FR-100-AC-27")]
+#[test]
+fn an_integer_default_outside_the_safe_range_is_refused_by_every_target() {
+    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+    for (value, refused) in [
+        ("9007199254740993", true),
+        ("-9007199254740993", true),
+        ("9007199254740991", false),
+    ] {
+        let ir = with_default(
+            verdict_fixture(),
+            "wide",
+            "ix://filament/native/Integer",
+            json!(value),
+        );
+        for target in [
+            "json-schema",
+            "rust",
+            "typescript",
+            "python-pydantic-v2",
+            "python-dataclass",
+        ] {
+            let scratch = tempfile::tempdir().unwrap();
+            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+            assert_eq!(
+                refusals(&diagnostics, code).len(),
+                usize::from(refused),
+                "{target} {value}: {diagnostics:#?}"
+            );
+        }
+    }
 }

@@ -39,18 +39,25 @@ fn collection_header(field: &RecordField<'_>) -> Option<Vec<String>> {
         (false, true) => "crate::support::Nullable::Value(items)",
         (true, true) => "Some(crate::support::Nullable::Value(items))",
     };
+    Some(if_let_header(binding, identifier))
+}
+
+/// The header of an `if let` over a borrowed member as rustfmt lays it out: on
+/// one line, with the brace on a line of its own, or with the member on a line
+/// of its own.
+fn if_let_header(binding: &str, identifier: &str) -> Vec<String> {
     let line = format!("        if let {binding} = &{identifier}");
     if width(&line) + 2 <= 100 {
-        return Some(vec![format!("{line} {{")]);
+        return vec![format!("{line} {{")];
     }
     if width(&line) <= 100 {
-        return Some(vec![line, "        {".to_owned()]);
+        return vec![line, "        {".to_owned()];
     }
-    Some(vec![
+    vec![
         format!("        if let {binding} ="),
         format!("            &{identifier}"),
         "        {".to_owned(),
-    ])
+    ]
 }
 
 fn collection_multiplicity(field: &RecordField<'_>, output: &mut Vec<String>) {
@@ -286,7 +293,7 @@ pub(super) fn render(constant: &str, field: &RecordField<'_>, output: &mut Vec<S
         } else {
             "crate::support::Nullable::Value(value)"
         };
-        output.push(format!("        if let {binding} = &{identifier} {{"));
+        output.extend(if_let_header(binding, identifier));
         output.extend(element);
         output.push("        }".to_owned());
         return false;

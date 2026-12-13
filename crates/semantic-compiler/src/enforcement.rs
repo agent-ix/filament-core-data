@@ -465,10 +465,85 @@ impl<'a> Subjects<'a> {
                 }
             }
         }
-        Self {
+        let mut subjects = Self {
             by_subject,
             refused,
+        };
+        let unsafe_defaults = subjects.unsafe_integer_defaults(ir);
+        subjects.refused.extend(unsafe_defaults);
+        subjects
+    }
+
+    /// The integer members whose declared default no target reads exactly: a
+    /// member held as a safe integer number, whose default is outside the safe
+    /// range. The TypeScript number would round it, so every target refuses.
+    #[implements("FR-066-AC-30", "FR-100-AC-27")]
+    fn unsafe_integer_defaults(&self, ir: &'a Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
+        use agent_ix_semantic_ir::diag::{Located, Severity};
+        const SAFE: i128 = 9_007_199_254_740_991;
+        let types: BTreeMap<&str, &Json> = list(ir, "types")
+            .iter()
+            .map(|node| (text(node, "identity"), node))
+            .collect();
+        let outside = |value: &Json| {
+            value
+                .as_str()
+                .and_then(|digits| digits.parse::<i128>().ok())
+                .is_some_and(|number| number.abs() > SAFE)
+        };
+        let mut found = Vec::new();
+        for (position, node) in list(ir, "types").iter().enumerate() {
+            for (at, field) in list(node, "fields").iter().enumerate() {
+                if text(field, "defaultKind") != "semantic" {
+                    continue;
+                }
+                let mut entries: Vec<&Json> = list(field, "constraints").iter().collect();
+                let mut integer = false;
+                let mut seen = BTreeSet::new();
+                let mut current = text(field, "typeRef");
+                while seen.insert(current) {
+                    entries.extend(self.of(current));
+                    if current == "ix://filament/native/Integer" {
+                        integer = true;
+                        break;
+                    }
+                    let Some(definition) = types.get(current) else {
+                        break;
+                    };
+                    match text(definition, "kind") {
+                        "alias" | "reference" => current = text(definition, "target"),
+                        _ => {
+                            integer = text(definition, "scalar") == "integer";
+                            break;
+                        }
+                    }
+                }
+                let wide = entries.iter().any(|entry| {
+                    matches!(
+                        text(entry, "keyword"),
+                        "min" | "max" | "exclusiveMin" | "exclusiveMax"
+                    ) && outside(get(get(entry, "operands"), "value"))
+                });
+                let value = get(field, "defaultValue");
+                let exceeds = match value.as_array() {
+                    Some(items) => items.iter().any(outside),
+                    None => outside(value),
+                };
+                if integer && !wide && exceeds {
+                    let pointer = format!("/ir/types/{position}/fields/{at}");
+                    found.push(Located {
+                        message: format!("{pointer}: the default of {} is outside the safe integer range, which a TypeScript number cannot hold exactly, so no target fills it", text(field, "identity")),
+                        pointer,
+                        code: "agent-ix.compiler.UNDECLARED_LOSS",
+                        severity: Severity::Error,
+                        owner: text(node, "identity").to_owned(),
+                        blocking: true,
+                        locus: None,
+                    });
+                }
+            }
         }
+        found
     }
 
     /// The constraints whose subject is the type `identity`.
