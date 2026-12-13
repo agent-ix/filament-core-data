@@ -90,6 +90,19 @@ pub(crate) fn generate(
     if blocked {
         return Ok(Projection::refusal(State::Invalid, diagnostics));
     }
+    let subjects = crate::enforcement::Subjects::new(bundle.get("ir").unwrap_or(&NULL));
+    if !subjects.refused().is_empty() {
+        let refused = subjects
+            .refused()
+            .iter()
+            .cloned()
+            .map(|mut refusal| {
+                refusal.locus = agent_ix_semantic_ir::diag::locus_for(bundle, &refusal.pointer);
+                refusal
+            })
+            .collect();
+        return Ok(Projection::refusal(State::Invalid, refused));
+    }
     let state = if diagnostics.is_empty() {
         State::Success
     } else {

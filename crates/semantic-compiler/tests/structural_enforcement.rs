@@ -505,8 +505,16 @@ if (process.argv[2] === "business") {
 	say("a1-targets", v.transitionsFromMachineB("a1", "go").length);
 } else if (process.argv[2] === "states") {
 	for (const one of JSON.parse(String.raw`__CASES__`)) {
-		say(one.name, show(v.checkOrderLifecycleAdvanceFrame(one.before, one.after)));
+		const read = (document) => {
+		const result = v.validateOrderLifecycle(document);
+		return result.ok ? result.value : document;
+	};
+		say(one.name, show(v.checkOrderLifecycleAdvanceFrame(read(one.before), read(one.after))));
 	}
+} else if (process.argv[2] === "defaults") {
+	const result = v.validateDefaulted({});
+	const sorted = (value) => Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value;
+	say("read", JSON.stringify(result.ok ? sorted(result.value) : { error: show(result) }));
 } else if (process.argv[2] === "decimals") {
 	for (const one of JSON.parse(String.raw`__DECIMAL_CASES__`)) {
 		say(one.name, show(v.validateMeasure(one.document)));
@@ -685,6 +693,12 @@ fn main() {
                     let read = |key: &str| validate(py, "OrderLifecycle", "OrderLifecycle", &case[key].to_string()).unwrap();
                     say(case["name"].as_str().unwrap(), show(frame.call1((read("before"), read("after"))), py));
                 }
+            }
+            "defaults" => {
+                let read = validate(py, "Defaulted", "Defaulted", "{}").unwrap();
+                let wire = py.import("pydantic_core").unwrap().call_method1("to_jsonable_python", (&read,)).unwrap();
+                let dumped = py.import("json").unwrap().call_method1("dumps", (wire,)).unwrap();
+                say("read", dumped.extract::<String>().unwrap());
             }
             "copies" => {
                 let frame = package.getattr("check_order_lifecycle_advance_frame").unwrap();
@@ -1307,12 +1321,14 @@ fn width_machines_document() -> Value {
 /// the other document, compiles.
 #[trace("TC-2002", "TC-2023", "FR-060-AC-3", "FR-156-AC-11")]
 #[trace("TC-2073", "FR-060-AC-3")]
+#[trace("TC-2102", "FR-060-AC-3")]
 #[test]
 fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
     for (at, ir) in [
         width_machines_document(),
         nullable_collections_document(false),
         decimal_grid_document(),
+        layout_shapes_document(),
         frame_state_document(),
         frame_shapes_document(),
     ]
@@ -1534,8 +1550,8 @@ fn decimal_grid_document() -> Value {
     let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
     let origin = template["origin"].clone();
     let prefix = "ix://agent-ix/orders/";
-    let lengths = [1, 5, 9, 13, 17, 21, 25, 29];
-    let field_lengths = [1, 12, 24, 36, 37, 42, 48, 60];
+    let lengths = [1, 5, 9, 13, 17, 21, 25, 29, 64, 80];
+    let field_lengths = [1, 12, 24, 36, 37, 42, 48, 60, 70];
     for (scalar_index, scalar_length) in lengths.into_iter().enumerate() {
         let name = format!("M{}", "m".repeat(scalar_length));
         let mut money = node_mut(&mut ir, "ix://agent-ix/orders/String").clone();
@@ -1610,6 +1626,201 @@ fn decimal_grid_document() -> Value {
             ir["types"].as_array_mut().unwrap().push(record);
         }
     }
+    ir
+}
+
+/// Records and scalars that take the layouts rustfmt gives the generated
+/// shapes the other grids do not reach: crate re-exports whose names share a
+/// prefix or differ by a number, defaults built through a constructor over
+/// type names of every length, a deserializing constructor over many field
+/// names of every width up to the packing limit, and a scalar of a wide
+/// integer.
+fn layout_shapes_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let scalar = |ir: &Value, name: &str, kind: &str| {
+        let mut node = ir["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["identity"] == "ix://agent-ix/orders/String")
+            .unwrap()
+            .clone();
+        node["identity"] = json!(format!("{prefix}{name}"));
+        node["displayName"] = json!(name);
+        node["scalar"] = json!(kind);
+        node["extensions"] = json!([]);
+        node
+    };
+    let record = |name: &str, fields: Vec<Value>| {
+        let mut record = template.clone();
+        let object = record.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(format!("{prefix}{name}")));
+        object.insert("displayName".into(), json!(name));
+        object.insert("fields".into(), json!(fields));
+        for key in ["states", "transitions"] {
+            object.remove(key);
+        }
+        for key in ["clauses", "operations", "relationships"] {
+            object.insert(key.into(), json!([]));
+        }
+        record
+    };
+    let field = |owner: &str, name: &str, type_ref: &str, collection: bool| {
+        let mut field = string_field(&format!("{prefix}{owner}"), name, &origin, collection);
+        field["typeRef"] = json!(format!("{prefix}{type_ref}"));
+        field
+    };
+    let defaulted = |mut field: Value, value: Value| {
+        field["defaultKind"] = json!("semantic");
+        field["defaultValue"] = value;
+        field
+    };
+    let mut wide = scalar(&ir, "Wide", "integer");
+    wide["constraints"] = json!([{
+        "identity": format!("{prefix}constraint/Wide/max"),
+        "keyword": "max",
+        "operands": {"value": "18446744073709551615"},
+        "appliesTo": format!("{prefix}Wide"),
+        "diagnosticCode": "agent-ix.orders.WIDE_MAX",
+        "origin": origin
+    }]);
+    let mut types = vec![wide];
+    for name in ["code", "code2", "g1", "g2", "g10", "g11", "g19", "g20"] {
+        let mut shown = name.to_owned();
+        shown[..1].make_ascii_uppercase();
+        types.push(record(&shown, Vec::new()));
+    }
+    for (at, length) in [8, 20, 40, 46, 47, 48, 50, 55, 56, 57, 60, 65, 69, 70]
+        .into_iter()
+        .enumerate()
+    {
+        let name = format!("T{}", "t".repeat(length));
+        types.push(scalar(&ir, &name, "string"));
+        let owner = format!("Default{at}");
+        let members = [
+            (false, false, false),
+            (false, true, false),
+            (true, false, false),
+            (true, true, false),
+            (false, false, true),
+            (true, false, true),
+            (false, true, true),
+            (true, true, true),
+        ];
+        // A function signature that passes 100 columns takes a layout of its own,
+        // so the longer names carry only the members whose signature fits.
+        let kept = match length {
+            0..=30 => 8,
+            31..=63 => 2,
+            _ => 1,
+        };
+        let fields = members
+            .into_iter()
+            .enumerate()
+            .take(kept)
+            .map(|(index, (nullable, optional, collection))| {
+                let value = if collection {
+                    json!(["a", "b"])
+                } else {
+                    json!("x")
+                };
+                let mut one = defaulted(
+                    field(&owner, &format!("m{index}"), &name, collection),
+                    value,
+                );
+                one["nullable"] = json!(nullable);
+                if !optional {
+                    one["presence"] = json!("required");
+                }
+                one
+            })
+            .collect();
+        types.push(record(&owner, fields));
+    }
+    let wide_fields = vec![
+        defaulted(field("DefaultWide", "one", "Wide", false), json!("7")),
+        defaulted(
+            field("DefaultWide", "many", "Wide", true),
+            json!(["7", "8"]),
+        ),
+    ];
+    types.push(record("DefaultWide", wide_fields));
+    for width in 1..=8usize {
+        let names: Vec<String> = (0..26usize)
+            .map(|at| {
+                let mut name = String::new();
+                let mut rest = at;
+                for _ in 0..width {
+                    name.push(char::from(b'a' + (rest % 26) as u8));
+                    rest /= 26;
+                }
+                name
+            })
+            .collect();
+        for count in [3, 7, 12, 26] {
+            let owner = format!("Short{width}x{count}");
+            let fields = names[..count]
+                .iter()
+                .map(|name| {
+                    let mut one = field(&owner, name, "String", false);
+                    one["presence"] = json!("required");
+                    one
+                })
+                .collect();
+            types.push(record(&owner, fields));
+        }
+    }
+    // A wide integer scalar and a collection of an alias, each named through
+    // the lengths at which rustfmt changes how it wraps the header, the loop and
+    // the serialization impl.
+    for length in [60, 70, 72, 73, 74, 80, 90] {
+        let name = format!("W{}", "w".repeat(length));
+        let mut node = types[0].clone();
+        node["identity"] = json!(format!("{prefix}{name}"));
+        node["displayName"] = json!(name);
+        node["constraints"][0]["appliesTo"] = json!(format!("{prefix}{name}"));
+        node["constraints"][0]["identity"] = json!(format!("{prefix}constraint/{name}/max"));
+        types.push(node);
+    }
+    for stem in [60, 64, 68, 70, 71, 72, 73, 74, 75, 76, 77, 78] {
+        let owner = format!("Loop{stem}");
+        let name = |suffix: &str| format!("{}_{suffix}", "l".repeat(stem));
+        let many = field(&owner, &name("codes"), "FR-001Note", true);
+        let mut required = many.clone();
+        required["presence"] = json!("required");
+        required["multiplicity"]["lower"] = json!(1);
+        let mut optional = field(&owner, &name("more"), "FR-001Note", true);
+        optional["presence"] = json!("optional");
+        types.push(record(&owner, vec![required, optional]));
+    }
+    // Argument lists that pack into lines around the 100-column limit.
+    for total in 8..=11usize {
+        for fours in 0..=total {
+            for order in [false, true] {
+                let owner = format!("Pack{total}x{fours}{}", if order { "r" } else { "f" });
+                let mut idents: Vec<String> = (0..fours)
+                    .map(|at| format!("f{at:03}"))
+                    .chain((0..total - fours).map(|at| format!("g{at:04}")))
+                    .collect();
+                if order {
+                    idents.reverse();
+                }
+                let fields = idents
+                    .iter()
+                    .map(|ident| {
+                        let mut one = field(&owner, ident, "String", false);
+                        one["presence"] = json!("required");
+                        one
+                    })
+                    .collect();
+                types.push(record(&owner, fields));
+            }
+        }
+    }
+    ir["types"].as_array_mut().unwrap().extend(types);
     ir
 }
 
@@ -1721,6 +1932,12 @@ fn the_generated_rust_admits_a_null_collection_and_refuses_a_null_element() {
 /// of strings, with the frame check refusing every pair that differs in a
 /// field the frame of `advance` does not grant.
 const FRAME_CASES: &str = r#"[
+{"name": "default-absent-vs-same-value", "refused": false,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "with_default": "x"}},
+{"name": "default-absent-vs-other-value", "refused": true,
+ "before": {"current": "draft", "req_prices": []},
+ "after": {"current": "draft", "req_prices": [], "with_default": "y"}},
 {"name": "null-vs-empty", "refused": true,
  "before": {"current": "draft", "req_prices": [], "opt_prices": null},
  "after": {"current": "draft", "req_prices": [], "opt_prices": []}},
@@ -1834,6 +2051,10 @@ fn frame_state_document() -> Value {
         }
         fields.push(field);
     }
+    let mut defaulted = string_field(owner, "with_default", &origin, false);
+    defaulted["defaultKind"] = json!("semantic");
+    defaulted["defaultValue"] = json!("x");
+    fields.push(defaulted);
     ir
 }
 
@@ -1905,6 +2126,7 @@ fn assert_frame_states(lines: &[String]) {
 /// written `null` and a value, an empty collection included, apart, and
 /// reads decimals that are equal by value as the same.
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace("TC-2101", "FR-156-AC-37")]
 #[trace(
     "TC-2072",
     "FR-156-AC-32",
@@ -1923,6 +2145,7 @@ fn the_generated_rust_frame_check_tells_absent_null_and_empty_apart() {
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace("TC-2101", "FR-156-AC-37")]
 #[trace(
     "TC-2072",
     "FR-156-AC-32",
@@ -1941,6 +2164,7 @@ fn the_generated_typescript_frame_check_tells_absent_null_and_empty_apart() {
 }
 
 #[trace("TC-2053", "FR-156-AC-18")]
+#[trace("TC-2101", "FR-156-AC-37")]
 #[trace(
     "TC-2072",
     "FR-156-AC-32",
@@ -2126,4 +2350,310 @@ fn the_rust_and_typescript_targets_compare_decimals_by_value() {
         "decimals",
         scratch.path(),
     ));
+}
+
+/// The members of the defaulted record of the cross-target fixture, read from
+/// the empty document.
+const DEFAULTED: &str = r#"{"amount":"1.50","count":42,"debt":"-1.50","minus":"-3","names":["a","b"],"nil":"0","status":"closed","text":"x","whole":"1"}"#;
+
+const RUST_DEFAULTS: &str = r##"//! Reads the empty document into the defaulted record and writes it back.
+
+use agent_ix_verdicts::Defaulted;
+
+fn main() {
+    let read: Defaulted = serde_json::from_str("{}").expect("an empty document");
+    let wire = serde_json::to_value(&read).unwrap();
+    println!("read {}", serde_json::to_string(&wire).unwrap());
+}
+"##;
+
+fn verdict_fixture() -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/semantic/v1/target-verdicts.json");
+    let fixture: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
+    fixture["ir"].clone()
+}
+
+/// The fixture with one more defaulted member on the `Defaulted` record.
+fn with_default(mut ir: Value, name: &str, type_ref: &str, value: Value) -> Value {
+    let mut field = type_mut(&mut ir, "Defaulted")["fields"][0].clone();
+    field["identity"] = json!(format!("ix://agent-ix/verdicts/Defaulted/{name}"));
+    field["name"] = json!(name);
+    field["typeRef"] = json!(type_ref);
+    field["defaultValue"] = value;
+    type_mut(&mut ir, "Defaulted")["fields"]
+        .as_array_mut()
+        .unwrap()
+        .push(field);
+    ir
+}
+
+fn canonical(text: &str) -> Value {
+    serde_json::from_str(text).unwrap_or_else(|error| panic!("{text}: {error}"))
+}
+
+/// A defaulted member that is absent reads as its declared default in every
+/// target: a string, an integer, a decimal, an enumeration member and a
+/// collection.
+#[trace("TC-2101", "FR-156-AC-37", "FR-066-AC-30")]
+#[test]
+fn an_absent_defaulted_member_reads_as_its_default_in_every_target() {
+    let expected = canonical(DEFAULTED);
+    let scratch = tempfile::tempdir().unwrap();
+    let rust = run_rust(&verdict_fixture(), RUST_DEFAULTS, scratch.path());
+    assert_eq!(canonical(answer(&rust, "read")), expected, "rust");
+    let scratch = tempfile::tempdir().unwrap();
+    // The Rust target has no mapping for a boolean default, so the boolean
+    // member is added for the other targets only.
+    let mut expected = expected;
+    expected["flag"] = json!(true);
+    let flagged = || {
+        with_default(
+            verdict_fixture(),
+            "flag",
+            "ix://filament/native/Boolean",
+            json!(true),
+        )
+    };
+    let typescript = run_typescript(&flagged(), "defaults", scratch.path());
+    assert_eq!(
+        canonical(answer(&typescript, "read")),
+        expected,
+        "typescript"
+    );
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let python = run_python(&flagged(), target, "defaults", scratch.path());
+        assert_eq!(canonical(answer(&python, "read")), expected, "{target}");
+    }
+}
+
+fn generate_diagnostics(ir: &Value, target: &str, scratch: &Path) -> Vec<Value> {
+    fs::create_dir_all(scratch).unwrap();
+    let input = scratch.join(format!("{target}.ir.json"));
+    fs::write(&input, serde_json::to_vec(ir).unwrap()).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+        .args(["generate", "--target", target, "--ir"])
+        .arg(&input)
+        .arg("--out-root")
+        .arg(scratch.join(target))
+        .output()
+        .expect("native compiler invocation");
+    let manifest: Value = serde_json::from_slice(&result.stdout).expect("generation manifest");
+    manifest["diagnostics"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn refusals<'a>(diagnostics: &'a [Value], code: &str) -> Vec<&'a Value> {
+    diagnostics
+        .iter()
+        .filter(|diagnostic| diagnostic["code"] == code && diagnostic["blocking"] == true)
+        .collect()
+}
+
+fn type_mut<'a>(ir: &'a mut Value, name: &str) -> &'a mut Value {
+    ir["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|node| node["displayName"] == name)
+        .unwrap_or_else(|| panic!("no type {name}"))
+}
+
+/// The generated JSON Schema carries each declared default in wire form for
+/// the kinds a Python model reads as the member's own type, writes an integer
+/// digit for digit, and carries none for a timestamp member.
+#[trace("TC-2103", "FR-100-AC-20", "FR-100-AC-21")]
+#[test]
+fn the_json_schema_carries_the_declared_default_of_each_covered_kind() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut ir = verdict_fixture();
+    for (name, type_ref, value) in [
+        ("flag", "ix://filament/native/Boolean", json!(true)),
+        (
+            "big",
+            "ix://filament/native/Integer",
+            json!("9007199254740993"),
+        ),
+        (
+            "moment",
+            "ix://filament/native/Timestamp",
+            json!("2020-01-01T00:00:00Z"),
+        ),
+    ] {
+        ir = with_default(ir, name, type_ref, value);
+    }
+    let (out, _) = generate(&ir, "json-schema", scratch.path());
+    let schema: Value =
+        serde_json::from_slice(&fs::read(out.join("Defaulted.json")).unwrap()).unwrap();
+    let property = |name: &str| schema["properties"][name].clone();
+    assert_eq!(property("text")["default"], json!("x"));
+    assert_eq!(property("count")["default"], json!(42));
+    assert_eq!(property("amount")["default"], json!("1.50"));
+    assert_eq!(property("debt")["default"], json!("-1.50"));
+    assert_eq!(property("whole")["default"], json!("1"));
+    assert_eq!(property("nil")["default"], json!("0"));
+    assert_eq!(property("minus")["default"], json!("-3"));
+    assert_eq!(property("flag")["default"], json!(true));
+    assert_eq!(property("status")["default"], json!("closed"));
+    assert_eq!(property("names")["default"], json!(["a", "b"]));
+    let text = fs::read_to_string(out.join("Defaulted.json")).unwrap();
+    assert!(
+        text.contains("\"default\": 9007199254740993"),
+        "an integer default is written exactly"
+    );
+    assert!(property("moment").get("default").is_none());
+}
+
+/// A type-list constraint that names a native type, a unit or a type of another
+/// package has no type of the document to render on, so every target refuses.
+#[trace("TC-2104", "FR-100-AC-22", "FR-054-AC-26", "FR-064-AC-31")]
+#[test]
+fn a_constraint_naming_no_type_of_the_document_is_refused_by_every_target() {
+    for (subject, keyword) in [
+        ("ix://filament/native/String", "maxLength"),
+        ("ix://other/pkg/Thing", "maxLength"),
+        ("ix://filament/unit/ms", "max"),
+    ] {
+        let mut ir = verdict_fixture();
+        let entry = &mut type_mut(&mut ir, "Label")["constraints"][0];
+        entry["appliesTo"] = json!(subject);
+        entry["keyword"] = json!(keyword);
+        if keyword == "max" {
+            entry["operands"] = json!({"value": "3"});
+        }
+        let position = ir["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|node| node["displayName"] == "Label")
+            .unwrap();
+        for target in [
+            "json-schema",
+            "rust",
+            "typescript",
+            "python-pydantic-v2",
+            "python-dataclass",
+        ] {
+            let scratch = tempfile::tempdir().unwrap();
+            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+            let found = refusals(
+                &diagnostics,
+                "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+            );
+            assert_eq!(found.len(), 1, "{target} {subject}: {diagnostics:#?}");
+            let pointer = format!("/ir/types/{position}/constraints/0");
+            assert!(
+                found[0]["message"].as_str().unwrap().contains(&pointer),
+                "{target} {subject}: {}",
+                found[0]["message"]
+            );
+            assert!(
+                !scratch.path().join(target).join("Label.json").exists()
+                    && !scratch.path().join(target).join("Cargo.toml").exists()
+                    && !scratch.path().join(target).join("validators.ts").exists(),
+                "{target} {subject} wrote files"
+            );
+        }
+    }
+}
+
+/// The JSON Schema backend refuses what a type list asks of a decimal type
+/// whichever list holds it, and refuses a repeated keyword it cannot combine.
+#[trace("TC-2105", "FR-100-AC-24", "FR-100-AC-25")]
+#[test]
+fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming_the_subject() {
+    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+    let decimal = |own: bool| {
+        let mut ir = verdict_fixture();
+        let mut money = node_mut(&mut ir, "ix://agent-ix/verdicts/Text").clone();
+        money["identity"] = json!("ix://agent-ix/verdicts/Money");
+        money["displayName"] = json!("Money");
+        money["scalar"] = json!("decimal");
+        money["decimal"] = json!({"precision": 10, "scale": 2});
+        money["constraints"] = json!([]);
+        let bound = json!({
+            "identity": "ix://agent-ix/verdicts/constraint/Money/min",
+            "keyword": "min",
+            "operands": {"value": "1"},
+            "appliesTo": "ix://agent-ix/verdicts/Money",
+            "diagnosticCode": "agent-ix.verdicts.MONEY_MIN",
+            "origin": money["origin"]
+        });
+        let holder = if own {
+            &mut money
+        } else {
+            type_mut(&mut ir, "Label")
+        };
+        holder["constraints"].as_array_mut().unwrap().push(bound);
+        ir["types"].as_array_mut().unwrap().push(money);
+        ir
+    };
+    let mut seen = Vec::new();
+    for own in [true, false] {
+        let scratch = tempfile::tempdir().unwrap();
+        let diagnostics = generate_diagnostics(&decimal(own), "json-schema", scratch.path());
+        seen.push(refusals(&diagnostics, code).len());
+    }
+    assert_eq!(
+        seen,
+        [1, 1],
+        "the own list and the naming list are refused alike"
+    );
+    for keyword in ["pattern", "format", "enumValues"] {
+        let mut ir = verdict_fixture();
+        let origin = type_mut(&mut ir, "Label")["origin"].clone();
+        let operands = match keyword {
+            "pattern" => json!({"regex": "^a", "dialect": "ecma-262"}),
+            "format" => json!({"name": "agent-ix:email"}),
+            _ => json!({"values": ["a"]}),
+        };
+        let entries: Vec<Value> = (0..2)
+            .map(|at| {
+                json!({
+                    "identity": format!("ix://agent-ix/verdicts/constraint/Label/{keyword}{at}"),
+                    "keyword": keyword,
+                    "operands": operands,
+                    "appliesTo": "ix://agent-ix/verdicts/Tag",
+                    "diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+                    "origin": origin
+                })
+            })
+            .collect();
+        type_mut(&mut ir, "Label")["constraints"]
+            .as_array_mut()
+            .unwrap()
+            .extend(entries);
+        let scratch = tempfile::tempdir().unwrap();
+        let diagnostics = generate_diagnostics(&ir, "json-schema", scratch.path());
+        assert_eq!(
+            refusals(&diagnostics, code).len(),
+            1,
+            "{keyword}: {diagnostics:#?}"
+        );
+    }
+    let mut ir = verdict_fixture();
+    let origin = type_mut(&mut ir, "Label")["origin"].clone();
+    for (owner, subject) in [("Text", "Text"), ("Label", "Tag")] {
+        type_mut(&mut ir, owner)["constraints"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "identity": format!("ix://agent-ix/verdicts/constraint/{owner}/chainedPattern"),
+                "keyword": "pattern",
+                "operands": {"regex": "^a", "dialect": "ecma-262"},
+                "appliesTo": format!("ix://agent-ix/verdicts/{subject}"),
+                "diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+                "origin": origin
+            }));
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let diagnostics = generate_diagnostics(&ir, "json-schema", scratch.path());
+    assert_eq!(
+        refusals(&diagnostics, code).len(),
+        1,
+        "a pattern on an alias and on its target: {diagnostics:#?}"
+    );
 }
