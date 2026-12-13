@@ -148,7 +148,7 @@ reports the metric it could not measure.
 | NFR-033-AC-5 | `make extraction-frontend-audit` reports zero advisories against the locked graph. | Static (TC-1324) |
 | NFR-033-AC-6 | The crate ships a `LICENSE` file carrying AGPL-3.0-or-later. | Analysis (TC-1325) |
 | NFR-033-AC-7 | `cargo clippy --no-deps --all-targets --locked -- -D warnings` and `cargo fmt --check` both pass. | Test (TC-1326) |
-| NFR-033-AC-8 | Every requirement test in the crate carries `#[trace("TC-NNNN", "<FR or NFR>-AC-N")]` and is named `tc_NNNN_…`, and every named TC id exists in `spec/tests.md`. | Analysis (TC-1327) |
+| NFR-033-AC-8 | Every requirement test in the crate has a `tc_NNNN_…` name and one or more `#[trace(...)]` attributes. Their string arguments include every local test case named in the function and at least one local acceptance criterion or constraint. Every local test-case argument appears in the function name and in `spec/tests.md`. A namespaced FSpec reference may supplement the local evidence. | Analysis (TC-1327) |
 | NFR-033-AC-10 | `cargo build --locked --offline` succeeds from a warm cache, proving every dependency is resolvable without a network. | Test (TC-1329) |
 | NFR-033-AC-11 | `cargo check -p agent-ix-extraction-frontend --locked --offline` on the `rust-toolchain.toml` channel exits zero, proving a `--workspace` build on the workspace channel still compiles the crate and `make rust-build` and `make rust-test` are not broken by it. | Test (TC-1350) |
 

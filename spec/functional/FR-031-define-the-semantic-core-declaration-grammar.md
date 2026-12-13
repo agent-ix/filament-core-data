@@ -104,8 +104,8 @@ rule SHALL have a negative fixture:
 | FR-031-AC-7 | Each reader-enforced grammar rule has one negative fixture the reader rejects at the declaration's locus, and the FR-006 declaration set reads clean. | Test |
 | FR-031-AC-8 | The emitted schema rejects a `DecimalPolicy` with `precision` 0 or 39 or a negative `scale`, and the semantic-core reader rejects `(2, 3)`; `(1, 0)` and `(38, 38)` are accepted. | Test |
 | FR-031-AC-9 | The emitted `EnumValue` schema accepts an exact kebab-case name and refuses a leading digit, leading hyphen, trailing hyphen, or repeated hyphens. | Test |
-| FR-031-AC-10 | The independently selectable `0.5.0` `RelationDecl` schema requires the authored name, both normalized bounds, and a source span with start and end coordinates. It refuses malformed bounds and incomplete spans. | Test |
-| FR-031-AC-11 | Quire's current default embedded bundle resolves existing semantic-core references and admits a legacy relation and aggregate member record. The independently selected `0.5.0` carrier refuses the legacy relation with missing required members. | Test |
+| FR-031-AC-10 | The independently selectable `0.5.0` `RelationDecl` schema requires the authored name, both normalized bounds, and a source span with start and end coordinates. It refuses malformed bounds and incomplete spans. | Test (TC-1933) |
+| FR-031-AC-11 | Quire's current default embedded bundle resolves existing semantic-core references and admits a legacy relation and aggregate member record. The independently selected `0.5.0` carrier refuses the legacy relation with missing required members. | Test (TC-1933) |
 | FR-031-AC-12 | The producer of the `0.5.0` carrier refuses an inverted range at either end and duplicate exact names, and accepts distinct names with the same verb and target. | Quire extraction test |
 
 ## Dependencies

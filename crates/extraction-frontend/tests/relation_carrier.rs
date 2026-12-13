@@ -69,8 +69,8 @@ fn legacy_relation() -> Value {
 }
 
 #[test]
-#[trace("FR-031-AC-10", "FR-031-AC-11")]
-fn selected_relation_carrier_requires_the_name_both_bounds_and_full_span() {
+#[trace("TC-1933", "FR-031-AC-10", "FR-031-AC-11")]
+fn tc_1933_selected_relation_carrier_requires_the_name_both_bounds_and_full_span() {
     let documents = carrier_documents();
     let validator = compile_documents(&documents[LOCATED_ID], &documents).expect("carrier closure");
     let mut located = legacy_relation();
@@ -123,8 +123,8 @@ fn selected_relation_carrier_requires_the_name_both_bounds_and_full_span() {
 }
 
 #[test]
-#[trace("FR-031-AC-11")]
-fn old_quire_resolves_legacy_relations_and_aggregate_members() {
+#[trace("TC-1933", "FR-031-AC-11")]
+fn tc_1933_quire_default_schemas_resolve_legacy_relations_and_aggregate_members() {
     let module = std::env::var_os("FCD_BUSINESS_MODULE_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(common::business_module);

@@ -142,9 +142,9 @@ const FR_006: &str = "spec/functional/FR-006-snapshot-entity.md";
 const FR_001: &str = "spec/functional/FR-001-order.md";
 const OPERATIONS: &str = "spec/functional/operations.md";
 
-#[trace("FR-094-AC-17", "FR-094-CON-3")]
+#[trace("TC-1931", "FR-094-AC-17", "FR-094-CON-3")]
 #[test]
-fn filament_fence_lowers_verbatim_and_old_quire_fences_block_the_public_lift() {
+fn tc_1931_filament_fence_lowers_verbatim_and_old_quire_fences_block_the_public_lift() {
     use agent_ix_extraction_frontend::{lift as lift_request, LiftOutcome, LiftRequest};
 
     let original =

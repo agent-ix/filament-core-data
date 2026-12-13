@@ -247,10 +247,10 @@ fn tc_1252_slug_preserves_case_collapses_runs_and_an_all_punctuation_title_is_un
 }
 
 #[trace("TC-1352", "FR-095-AC-16")]
-#[trace("TC-1353", "FR-095-AC-16")]
+#[trace("TC-1353", "FR-095-AC-18")]
 #[trace("TC-1354", "FR-095-AC-16")]
 #[test]
-fn shared_identity_minter_matches_the_published_cases() {
+fn tc_1352_and_tc_1353_and_tc_1354_shared_identity_minter_matches_the_published_cases() {
     let table = fixture("identity-cases/identity-cases.json");
     let table_json: serde_json::Value =
         serde_json::from_slice(&fs::read(&table).expect("identity cases"))

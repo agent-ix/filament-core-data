@@ -267,12 +267,11 @@ fn tc_1326_clippy_no_deps_all_targets_with_deny_warnings_and_fmt_check_both_pass
     );
 }
 
-/// One `#[test]` item of the crate: its name, its `#[trace]` ids, and
-/// whether it is a requirement test.
+/// One `#[test]` item of the crate and all ids from its trace attributes.
 struct TestItem {
     file: String,
     name: String,
-    traces: Vec<(String, String)>,
+    traces: Vec<String>,
 }
 
 /// Every `#[test]` function under `tests/` and `src/`, with the attribute
@@ -313,22 +312,35 @@ fn test_items() -> Vec<TestItem> {
             let mut attrs = Vec::new();
             while j > 0 {
                 let above = lines[j - 1].trim();
-                if above.starts_with("#[") || above.starts_with("///") || above.starts_with("//") {
-                    attrs.push(above);
+                if above.starts_with("#[") {
+                    attrs.push(above.to_owned());
                     j -= 1;
+                } else if above.starts_with("//") {
+                    j -= 1;
+                } else if above.ends_with(")]") {
+                    let Some(start) = lines[..j]
+                        .iter()
+                        .rposition(|line| line.trim_start().starts_with("#["))
+                    else {
+                        break;
+                    };
+                    attrs.push(lines[start..j].join("\n"));
+                    j = start;
                 } else {
                     break;
                 }
             }
-            if !attrs.contains(&"#[test]") {
+            if !attrs.iter().any(|attr| attr == "#[test]") {
                 continue;
             }
             let traces = attrs
                 .iter()
-                .filter_map(|a| {
-                    let inner = a.strip_prefix("#[trace(")?.strip_suffix(")]")?;
-                    let (tc, criterion) = inner.split_once(',')?;
-                    Some((quoted(tc.trim())?, quoted(criterion.trim())?))
+                .filter_map(|attr| attr.trim().strip_prefix("#[trace(")?.strip_suffix(")]"))
+                .flat_map(|args| {
+                    args.trim_end()
+                        .trim_end_matches(',')
+                        .split(',')
+                        .map(|arg| quoted(arg).unwrap_or_else(|| arg.trim().to_owned()))
                 })
                 .collect();
             items.push(TestItem {
@@ -343,6 +355,16 @@ fn test_items() -> Vec<TestItem> {
         }
     }
     items
+}
+
+fn decimal_id(value: &str) -> bool {
+    !value.is_empty() && value.bytes().all(|digit| digit.is_ascii_digit())
+}
+
+fn criterion_id(id: &str) -> bool {
+    let parts: Vec<_> = id.split('-').collect();
+    matches!(parts.as_slice(), ["FR" | "NFR" | "US", requirement, "AC" | "CON", criterion]
+        if decimal_id(requirement) && decimal_id(criterion))
 }
 
 /// The tests that are not requirement tests, by name. Any other untraced
@@ -375,54 +397,55 @@ fn tc_1327_every_requirement_test_carries_trace_and_tc_name_and_every_id_is_in_t
             );
             continue;
         }
-        let prefix: Option<String> = item
+        let named = item
             .name
             .strip_prefix("tc_")
-            .and_then(|r| r.get(..4))
-            .filter(|d| d.chars().all(|c| c.is_ascii_digit()))
-            .filter(|_| item.name.as_bytes().get(7) == Some(&b'_'))
-            .map(|d| format!("TC-{d}"));
-        let Some(named) = prefix else {
+            .and_then(|rest| rest.split_once('_'))
+            .is_some_and(|(number, _)| number.len() == 4 && decimal_id(number));
+        if !named {
             problems.push(format!(
                 "{}::{} is not named tc_NNNN_",
                 item.file, item.name
             ));
             continue;
-        };
-        if item.traces.is_empty() {
-            problems.push(format!("{}::{} carries no #[trace]", item.file, item.name));
-            continue;
         }
-        for (tc, criterion) in &item.traces {
-            // A test deciding several rows is named for its first and names
-            // every other as a `tc_NNNN` token (`tc_1243_and_tc_1251_…`).
-            let token = format!("tc_{}", &tc[3..]);
-            if tc != &named && !item.name.contains(&token) {
+        let name_parts: Vec<_> = item.name.split('_').collect();
+        let named_ids: Vec<_> = name_parts
+            .windows(2)
+            .filter_map(|parts| match parts {
+                ["tc", number] if number.len() == 4 && decimal_id(number) => {
+                    Some(format!("TC-{number}"))
+                }
+                _ => None,
+            })
+            .collect();
+        for id in &named_ids {
+            if !in_matrix(id) {
                 problems.push(format!(
-                    "{}::{} traces {tc} but its name carries neither {named} nor {token}",
+                    "{}::{} names {id}, absent from spec/tests.md",
                     item.file, item.name
                 ));
             }
-            let ok = criterion
-                .rsplit_once('-')
-                .and_then(|(head, n)| n.chars().all(|c| c.is_ascii_digit()).then_some(head))
-                .and_then(|head| head.rsplit_once('-'))
-                .is_some_and(|(req, kind)| {
-                    (kind == "AC" || kind == "CON")
-                        && req.split_once('-').is_some_and(|(p, n)| {
-                            p.chars().all(|c| c.is_ascii_uppercase())
-                                && n.chars().all(|c| c.is_ascii_digit())
-                        })
-                });
-            if !ok {
+            if !item.traces.contains(id) {
                 problems.push(format!(
-                    "{}::{} traces `{criterion}`, not an <FR|NFR|US>-NNN-AC-N form",
+                    "{}::{} names {id} without tracing it",
                     item.file, item.name
                 ));
             }
-            if !in_matrix(tc) {
+        }
+        if !item.traces.iter().any(|id| criterion_id(id)) {
+            problems.push(format!(
+                "{}::{} carries no local acceptance criterion or constraint trace",
+                item.file, item.name
+            ));
+        }
+        for id in &item.traces {
+            let supplemental = id.strip_prefix("FSpec-").is_some_and(|external| {
+                external.strip_prefix("TC-").is_some_and(decimal_id) || criterion_id(external)
+            });
+            if !(named_ids.contains(id) || criterion_id(id) || supplemental) {
                 problems.push(format!(
-                    "{}::{} names {tc}, absent from spec/tests.md",
+                    "{}::{} traces `{id}` without a matching test name or criterion form",
                     item.file, item.name
                 ));
             }
