@@ -2,6 +2,7 @@ use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::number::ecma_number_to_string;
 use agent_ix_semantic_ir::rules::is_canonical_integer;
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
+use ix_trace_rs::implements;
 
 use super::{get, list, object, string, Object};
 
@@ -449,6 +450,7 @@ pub(crate) const BYTES_PATTERN: &str =
 /// A string of `g` whole groups and a tail of `t` octets holds `3g + t`
 /// octets, so each tail length gets the whole-group range that keeps the count
 /// inside the bound.
+#[implements("FR-100-AC-16")]
 pub(super) fn octet_bounds(schema: &mut Object) {
     let is_bytes = schema.get("contentEncoding").and_then(Json::as_str) == Some("base64");
     let bound = |schema: &Object, key: &str| {

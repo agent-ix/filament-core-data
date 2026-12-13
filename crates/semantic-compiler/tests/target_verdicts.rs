@@ -32,6 +32,7 @@ const PYTHON_DRIVER: &str = r#"//! Decides the fixture rows against one generate
 
 use pyo3::exceptions::PyModuleNotFoundError;
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use serde_json::{json, Value};
 
 fn main() {
@@ -49,7 +50,11 @@ fn main() {
                     Err(error) if error.is_instance_of::<PyModuleNotFoundError>(py) => "not-decided",
                     Err(error) => panic!("{name}: {error}"),
                     Ok(module) => {
-                        let model = adapter.call1((module.getattr(name).unwrap(),)).unwrap();
+                        let depth = PyDict::new(py);
+                        depth.set_item("_parent_depth", 0).unwrap();
+                        let model = adapter
+                            .call((module.getattr(name).unwrap(),), Some(&depth))
+                            .unwrap();
                         match model.call_method1("validate_json", (row["value"].to_string(),)) {
                             Ok(_) => "accept",
                             Err(error) if error.get_type(py).name().unwrap() == "ValidationError" => "reject",
