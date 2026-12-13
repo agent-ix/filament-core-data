@@ -1468,6 +1468,123 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 		).toBe(true);
 	});
 
+	/** Traces: TC-2061; FR-050-AC-20, FR-050-AC-21. */
+	it("TC-2061: a constraint naming a field or parameter belongs in that member's own list", () => {
+		const org = {
+			generated: {
+				generatorIdentity: "ix://a/gen",
+				generatorVersion: "1.0.0",
+				inputIdentities: [],
+			},
+		};
+		const mult = { lower: 1, upper: 1, ordered: false, unique: false };
+		const string = "ix://filament/native/String";
+		const constraint = (appliesTo: string) => ({
+			identity: `ix://a/c/${appliesTo.replace(/[:/]/g, "-")}`,
+			keyword: "maxLength",
+			operands: { value: 5 },
+			appliesTo,
+			diagnosticCode: "ix://a/C",
+			origin: org,
+		});
+		const member = (identity: string, name: string, applies: string[]) => ({
+			identity,
+			name,
+			typeRef: string,
+			presence: "required",
+			nullable: false,
+			multiplicity: mult,
+			defaultKind: "none",
+			origin: org,
+			constraints: applies.map(constraint),
+		});
+		const F = "ix://a/T/f";
+		const G = "ix://a/T/g";
+		const P = "ix://a/T/op/p";
+		const U = "ix://a/U";
+		const documentOf = (
+			type: string[],
+			f: string[],
+			g: string[],
+			p: string[],
+		) => ({
+			contractVersion: "2.0.0",
+			types: [
+				{
+					identity: "ix://a/T",
+					kind: "record",
+					constraints: type.map(constraint),
+					fields: [member(F, "f", f), member(G, "g", g)],
+					operations: [
+						{
+							identity: "ix://a/T/op",
+							name: "op",
+							params: [member(P, "p", p)],
+							returns: { typeRef: string, multiplicity: mult, nullable: false },
+							pre: [],
+							post: [],
+							origin: org,
+						},
+					],
+				},
+				{
+					identity: U,
+					kind: "scalar",
+					scalar: "string",
+					origin: org,
+					constraints: [],
+				},
+			],
+		});
+		const refused = "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF";
+		const cases: [string, ReturnType<typeof documentOf>, [string, string][]][] =
+			[
+				["a field's own list naming it", documentOf([], [F], [], []), []],
+				[
+					"the type list naming its field",
+					documentOf([F], [], [], []),
+					[[refused, "types.0.constraints.0.appliesTo"]],
+				],
+				[
+					"a sibling field's list",
+					documentOf([], [G], [], []),
+					[[refused, "types.0.fields.0.constraints.0.appliesTo"]],
+				],
+				["a parameter's own list naming it", documentOf([], [], [], [P]), []],
+				[
+					"the type list naming a parameter",
+					documentOf([P], [], [], []),
+					[[refused, "types.0.constraints.0.appliesTo"]],
+				],
+				["the type list naming another type", documentOf([U], [], [], []), []],
+			];
+		const scratch = mkdtempSync(resolve(tmpdir(), "fcd-constraint-owner-"));
+		const path = resolve(scratch, "document.json");
+		try {
+			for (const [label, document, expected] of cases) {
+				const typescript = readSemanticIr(document as never);
+				expect(
+					typescript.map((d) => [d.code, d.path]),
+					`TypeScript: ${label}`,
+				).toEqual(expected);
+				writeFileSync(path, JSON.stringify(document));
+				const python = JSON.parse(
+					execFileSync(
+						resolve(root, ".venv/bin/python"),
+						["tests/semantic_ir_reader.py", "--read", path],
+						{ cwd: root, encoding: "utf8" },
+					),
+				) as { diagnostics: { code: string; path: string }[] };
+				expect(
+					python.diagnostics.map((d) => [d.code, d.path]),
+					`Python: ${label}`,
+				).toEqual(expected);
+			}
+		} finally {
+			rmSync(scratch, { recursive: true, force: true });
+		}
+	});
+
 	/**
 	 * fcd#179 deleted NFR-013 (TC-247's sole owner); kept as a regression
 	 * guard, not a traced criterion (see the note above TC-234's test).

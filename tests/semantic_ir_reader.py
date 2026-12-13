@@ -564,8 +564,14 @@ def _check_constraint(
             )
         )
         return
-    resolved = resolve_kind(types, fields, constraint.get("appliesTo"))
-    if resolved is None:
+    applies = constraint.get("appliesTo")
+    owner = fields.get(applies) if isinstance(applies, str) else None
+    resolved = resolve_kind(types, fields, applies)
+    # A subject naming a field or parameter belongs in that member's own list.
+    if resolved is None or (
+        owner is not None
+        and not any(item is constraint for item in _objects(owner.get("constraints")))
+    ):
         out.append(
             _diag(
                 "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",

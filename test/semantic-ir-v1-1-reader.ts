@@ -869,6 +869,16 @@ function checkConstraint(
 	fields: Map<string, JsonObject>,
 	diagnostics: Diagnostic[],
 ): void {
+	// A subject naming a field or parameter belongs in that member's own list.
+	const owner = fields.get(String(constraint.appliesTo));
+	if (owner && !asArray(owner.constraints).includes(constraint)) {
+		diagnostics.push({
+			code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+			path: `${path}.appliesTo`,
+			message: `appliesTo names a field or parameter outside its own list: ${String(constraint.appliesTo)}`,
+		});
+		return;
+	}
 	const special = specialKind(types, fields, constraint.appliesTo);
 	if (special === "malformed") {
 		// Through an alias the malformed reference is refused at the alias.
