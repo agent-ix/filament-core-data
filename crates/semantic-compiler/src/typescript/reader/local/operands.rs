@@ -2,9 +2,16 @@ use agent_ix_semantic_ir::{json::Json, regex262};
 
 use super::text;
 
+/// Where a defect is reported, under the constraint object.
+pub(super) enum Site {
+    Constraint,
+    Keyword,
+    Operand(&'static str),
+}
+
 pub(super) struct Defect {
     pub(super) code: &'static str,
-    pub(super) member: Option<&'static str>,
+    pub(super) site: Site,
     pub(super) message: &'static str,
 }
 
@@ -24,7 +31,7 @@ pub(super) fn check(constraint: &Json, kind: Option<&str>, scalar: Option<&str>)
     if !applied {
         return Some(Defect {
             code: "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
-            member: None,
+            site: Site::Constraint,
             message: "a constraint keyword applies to the kind its subject resolves to",
         });
     }
@@ -52,14 +59,14 @@ pub(super) fn check(constraint: &Json, kind: Option<&str>, scalar: Option<&str>)
     if let Some(member) = invalid {
         return Some(Defect {
             code: "agent-ix.semantic-ir.INVALID_OPERAND",
-            member: Some(member),
+            site: Site::Operand(member),
             message: "a bound operand is typed for the scalar its subject resolves to",
         });
     }
     if keyword == "pattern" && !regex262::compiles(text(operands, "regex").unwrap_or_default()) {
         return Some(Defect {
             code: "agent-ix.semantic-ir.INVALID_PATTERN",
-            member: Some("regex"),
+            site: Site::Operand("regex"),
             message: "a pattern operand compiles under the declared dialect",
         });
     }
@@ -123,4 +130,47 @@ fn decimal(value: &str) -> bool {
             .last()
             .is_some_and(|digit| digit.is_ascii_digit() && *digit != b'0')
         && fraction.bytes().all(|digit| digit.is_ascii_digit())
+}
+
+/// Decides a constraint whose subject is a quantity: only `min` and `max` state
+/// a bound, and the bound is a canonical rational string within `i128`.
+pub(super) fn quantity_bound(constraint: &Json) -> Option<Defect> {
+    let keyword = text(constraint, "keyword")?;
+    if !matches!(keyword, "min" | "max") {
+        return Some(Defect {
+            code: "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+            site: Site::Keyword,
+            message: "only min and max state a bound on a quantity",
+        });
+    }
+    let bound = constraint
+        .get("operands")
+        .and_then(|operands| operands.get("value"))
+        .and_then(Json::as_str);
+    if bound.is_some_and(rational) {
+        return None;
+    }
+    Some(Defect {
+        code: "agent-ix.semantic-ir.INVALID_OPERAND",
+        site: Site::Operand("value"),
+        message: "a quantity bound is a canonical rational string",
+    })
+}
+
+fn rational(value: &str) -> bool {
+    let Some((numerator, denominator)) = value.split_once('/') else {
+        return integer(value);
+    };
+    if !integer(numerator) || !integer(denominator) {
+        return false;
+    }
+    let (Ok(numerator), Ok(denominator)) = (numerator.parse::<i128>(), denominator.parse::<i128>())
+    else {
+        return false;
+    };
+    let (mut left, mut right) = (numerator.unsigned_abs(), denominator.unsigned_abs());
+    while right != 0 {
+        (left, right) = (right, left % right);
+    }
+    numerator != 0 && denominator >= 2 && left == 1
 }

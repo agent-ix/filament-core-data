@@ -479,6 +479,7 @@ mod tests {
     #[trace(
         "TC-2061",
         "TC-2090",
+        "TC-2092",
         "FR-050-AC-20",
         "FR-050-AC-21",
         "FR-050-AC-23"
@@ -498,7 +499,8 @@ mod tests {
         let size = constraint(SIZE, "min", r#""0""#);
         let millis = constraint(MILLIS, "min", r#""0""#);
         let missing = constraint("ix://agent-ix/conformance/Nope", "maxLength", "5");
-        let table: [(&str, &str, String, Option<&str>); 11] = [
+        let unit = constraint("ix://filament/unit/ms", "min", r#""1""#);
+        let table: [(&str, &str, String, Option<&str>); 12] = [
             (
                 "a field's own list naming it",
                 "/ir/types/8/fields/1/constraints",
@@ -565,6 +567,12 @@ mod tests {
                 format!("[{missing}]"),
                 Some("/ir/types/8/fields/0/constraints/0/appliesTo"),
             ),
+            (
+                "the type list naming a unit",
+                "/ir/types/8/constraints",
+                format!("[{unit}]"),
+                None,
+            ),
         ];
         let base = parse(CORE).expect("published base bundle");
         for (name, path, value, expected) in table {
@@ -584,6 +592,79 @@ mod tests {
                 .collect();
             let expected: Vec<(&str, &str)> = expected
                 .map(|pointer| ("agent-ix.semantic-ir.UNRESOLVED_TYPE_REF", pointer))
+                .into_iter()
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
+    }
+
+    /// A constraint naming a unit states a bound in that unit: `min` and `max`
+    /// take a canonical rational string and no other keyword applies.
+    #[test]
+    #[trace("TC-2092", "FR-050-AC-21")]
+    fn a_constraint_naming_a_unit_is_decided_as_a_quantity_bound() {
+        const NOT_APPLICABLE: &str = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+        const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
+        const AT: &str = "/ir/types/8/constraints/0";
+        let table: [(&str, &str, &str, Option<(&str, String)>); 8] = [
+            ("a whole bound", "min", r#""-3""#, None),
+            ("a fractional bound", "max", r#""5/2""#, None),
+            (
+                "a keyword that states no bound",
+                "maxLength",
+                "5",
+                Some((NOT_APPLICABLE, format!("{AT}/keyword"))),
+            ),
+            (
+                "an unreduced bound",
+                "max",
+                r#""2/4""#,
+                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+            ),
+            (
+                "a unit denominator",
+                "max",
+                r#""1/1""#,
+                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+            ),
+            (
+                "a decimal spelling",
+                "min",
+                r#""1.5""#,
+                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+            ),
+            (
+                "a zero numerator over a denominator",
+                "min",
+                r#""0/5""#,
+                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+            ),
+            (
+                "a JSON number",
+                "max",
+                "3",
+                Some((INVALID_OPERAND, format!("{AT}/operands/value"))),
+            ),
+        ];
+        let base = parse(CORE).expect("published base bundle");
+        for (name, keyword, operand, expected) in table {
+            let ops = parse(&format!(
+                r#"[{{"op":"add","path":"/ir/types/8/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"ix://filament/unit/ms","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{{"source":{{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}}}}}]}}]"#
+            ))
+            .expect("patch");
+            let bundle = apply(&base, ops.as_array().unwrap()).expect("case materializes");
+            let answer =
+                check_document_members(&bundle, &Limits::default()).expect("valid bundle schema");
+            let MemberAdmission::Checked { diagnostics, .. } = answer else {
+                panic!("{name}: {answer:?}");
+            };
+            let found: Vec<(&str, &str)> = diagnostics
+                .iter()
+                .map(|row| (row.code, row.pointer.as_str()))
+                .collect();
+            let expected: Vec<(&str, &str)> = expected
+                .as_ref()
+                .map(|(code, pointer)| (*code, pointer.as_str()))
                 .into_iter()
                 .collect();
             assert_eq!(found, expected, "{name}");
