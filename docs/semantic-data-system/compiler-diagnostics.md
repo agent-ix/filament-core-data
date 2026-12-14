@@ -79,6 +79,7 @@ blocking code carries severity `error`; nothing is a blocking `info`.
 | `agent-ix.compiler.UNSUPPORTED_DECLARATION` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.UNSUPPORTED_IR_VERSION` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.UNSUPPORTED_LOSS` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
+| `agent-ix.compiler.UNSUPPORTED_MAP_KEY` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.UNSUPPORTED_SCALAR_BASE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.UNSUPPORTED_SCHEMA_KEYWORD` | error | yes | `ix://agent-ix/filament-core-data/compiler` |
 | `agent-ix.compiler.UNSUPPORTED_SCHEMA_SHAPE` | error | yes | `ix://agent-ix/filament-core-data/compiler` |

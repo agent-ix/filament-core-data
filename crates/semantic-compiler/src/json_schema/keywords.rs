@@ -4,7 +4,7 @@ use agent_ix_semantic_ir::rules::is_canonical_integer;
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
 
-use super::{get, list, object, string, Object};
+use super::{get, list, object, string, text, Object};
 
 const SAFE: i128 = MAX_SAFE_INTEGER as i128;
 
@@ -590,4 +590,92 @@ pub(super) fn repeated<'a>(entries: &[&'a Json]) -> Vec<&'a str> {
         seen.push(keyword);
     }
     repeats
+}
+
+/// What a string entry restricts, for deciding whether one schema object holds
+/// it beside another.
+#[derive(Clone, Copy, PartialEq)]
+enum Restriction<'a> {
+    Enumeration,
+    Pattern,
+    Format(&'a str),
+    Length,
+    Bound,
+}
+
+fn restriction(entry: &Json) -> Option<Restriction<'_>> {
+    if writes_pattern(entry) {
+        return Some(Restriction::Pattern);
+    }
+    match get(entry, "keyword").as_str().unwrap_or_default() {
+        "format" => Some(Restriction::Format(
+            get(get(entry, "operands"), "name")
+                .as_str()
+                .unwrap_or_default(),
+        )),
+        "enumValues" => Some(Restriction::Enumeration),
+        "minLength" | "maxLength" | "nonEmpty" => Some(Restriction::Length),
+        "min" | "max" | "exclusiveMin" | "exclusiveMax" => Some(Restriction::Bound),
+        _ => None,
+    }
+}
+
+/// Whether one schema object cannot hold both restrictions with the Python
+/// producer keeping each: two patterns, two enumerations and two formats of
+/// different names replace one another, an enumeration is the only restriction
+/// the producer keeps beside a pattern, a format or a length, and a date or
+/// date-time format refuses a pattern or a length when the model is built.
+fn unholdable(own: Restriction<'_>, chain: Restriction<'_>) -> bool {
+    use Restriction::{Bound, Enumeration, Format, Length, Pattern};
+    let temporal = |name: &str| matches!(name, "agent-ix:date" | "agent-ix:date-time");
+    match (own, chain) {
+        (Enumeration, _) | (_, Enumeration) => true,
+        (Bound, _) | (_, Bound) => false,
+        (Pattern, Pattern) => true,
+        (Format(left), Format(right)) => left != right,
+        (Format(name), Pattern | Length) | (Pattern | Length, Format(name)) => temporal(name),
+        (Length, Length) | (Pattern, Length) | (Length, Pattern) => false,
+    }
+}
+
+/// The pairs of keywords a member's own entries and the entries of its type's
+/// chain state that one schema object cannot hold (`unholdable`), as the
+/// member's keyword and the type's.
+pub(super) fn unholdable_pairs(own: &[Json], chain: &[&Json]) -> Vec<(String, String)> {
+    let mut pairs = Vec::new();
+    for entry in own {
+        let Some(mine) = restriction(entry) else {
+            continue;
+        };
+        for other in chain {
+            let Some(theirs) = restriction(other) else {
+                continue;
+            };
+            if unholdable(mine, theirs) {
+                let pair = (
+                    text(entry, "keyword").to_owned(),
+                    text(other, "keyword").to_owned(),
+                );
+                if !pairs.contains(&pair) {
+                    pairs.push(pair);
+                }
+            }
+        }
+    }
+    pairs
+}
+
+/// Whether a constraint entry writes the `pattern` member of a schema: a
+/// `pattern`, or a `format` whose grammar is a pattern.
+pub(super) fn writes_pattern(entry: &Json) -> bool {
+    match get(entry, "keyword").as_str().unwrap_or_default() {
+        "pattern" => true,
+        "format" => crate::enforcement::grammar(
+            get(get(entry, "operands"), "name")
+                .as_str()
+                .unwrap_or_default(),
+        )
+        .is_some(),
+        _ => false,
+    }
 }

@@ -104,7 +104,7 @@ rather than the raw document.
 - A `reference` definition SHALL render as an opaque branded type over the target identity string, so that a reference is not silently interchangeable with a plain `string`.
 - [FR-068](./FR-068-decide-and-report-ir-admissibility.md) SHALL decide the resolution of a `reference`'s `target`, leaving this requirement to render the type it names and nothing more.
 - A `sequence` definition SHALL render as `readonly <Item>[]`.
-- A `map` definition SHALL render as an index-signature object type keyed by `string`, because the IR carries no key type and a map's keys are always strings.
+- A `map` definition SHALL render as an index-signature object type keyed by `string`, because no generation backend renders a map key other than a string (contracts-v1), and a `keys` type that carries a constraint is refused so that the constraint is not dropped (FR-100-AC-40).
 
 ### Fields: three independent axes
 

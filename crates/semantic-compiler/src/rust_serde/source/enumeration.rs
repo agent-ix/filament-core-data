@@ -1,7 +1,9 @@
 //! Source renderer for Rust enums and adjacently tagged unions.
 
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
-use crate::rust_serde::literals::{call, deserialize_header, rust_string, width};
+use crate::rust_serde::literals::{
+    call, deserialize_header, inherent_header, rust_string, struct_header, width,
+};
 use crate::rust_serde::names::serde_rename;
 use ix_trace_rs::implements;
 
@@ -276,7 +278,7 @@ fn union_visitor(model: &Enumeration<'_>, output: &mut Vec<String>) {
 }
 
 fn validate(model: &Enumeration<'_>, output: &mut Vec<String>) {
-    output.push(format!("impl {} {{", model.name));
+    output.extend(inherent_header(model.name));
     lines(
         output,
         &[
@@ -342,7 +344,7 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
         output
             .push("#[serde(tag = \"kind\", content = \"value\", deny_unknown_fields)]".to_owned());
     }
-    output.push(format!("pub enum {} {{", model.name));
+    output.extend(struct_header("pub enum", model.name, "{"));
     for variant in model.variants {
         docs(&mut output, variant.docs, "    ");
         if let Some(wire) = serde_rename(variant.identifier, variant.wire).filter(|_| !catch_all) {

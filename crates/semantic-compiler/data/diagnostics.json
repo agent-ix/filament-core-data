@@ -277,6 +277,12 @@
 			"owner": "ix://agent-ix/filament-core-data/compiler"
 		},
 		{
+			"code": "agent-ix.compiler.UNSUPPORTED_MAP_KEY",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/compiler"
+		},
+		{
 			"code": "agent-ix.compiler.UNSUPPORTED_SCALAR_BASE",
 			"severity": "error",
 			"blocking": true,

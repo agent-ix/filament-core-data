@@ -1366,6 +1366,7 @@ fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
         decimal_grid_document(),
         layout_shapes_document(),
         long_default_shapes_document(),
+        long_name_shapes_document(),
         frame_state_document(),
         frame_shapes_document(),
     ]
@@ -2139,6 +2140,178 @@ fn long_default_shapes_document() -> Value {
             }));
         }
         types.push(record(&owner, fields));
+    }
+    ir["types"].as_array_mut().unwrap().extend(types);
+    ir
+}
+
+/// Types and members named up to 120 characters: a record, a scalar, a
+/// constrained alias, a named sequence and a named map, each at every name
+/// length, whose `impl Name {` header and accessors rustfmt lays out by the
+/// width of the name, and a member of a date-time minimum and of a date
+/// minimum, in each form of member, whose parsing call line grows with the
+/// member name.
+fn long_name_shapes_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let string = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["identity"] == "ix://agent-ix/orders/String")
+        .unwrap()
+        .clone();
+    let enumeration = node_mut(&mut ir, "ix://agent-ix/orders/EN-001").clone();
+    let record = |name: &str, fields: Vec<Value>| {
+        let mut record = template.clone();
+        let object = record.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(format!("{prefix}{name}")));
+        object.insert("displayName".into(), json!(name));
+        object.insert("fields".into(), json!(fields));
+        for key in ["states", "transitions"] {
+            object.remove(key);
+        }
+        for key in ["clauses", "operations", "relationships"] {
+            object.insert(key.into(), json!([]));
+        }
+        record
+    };
+    let member = |owner: &str,
+                  name: &str,
+                  type_ref: &str,
+                  (nullable, optional, collection): (bool, bool, bool)| {
+        let mut field = string_field(&format!("{prefix}{owner}"), name, &origin, collection);
+        field["typeRef"] = json!(type_ref);
+        field["nullable"] = json!(nullable);
+        field["presence"] = json!(if optional { "optional" } else { "required" });
+        field
+    };
+    let constrained = |name: &str, kind: &str, target: Value, keyword: &str, operands: Value| {
+        let mut node = json!({
+            "identity": format!("{prefix}{name}"),
+            "displayName": name,
+            "kind": kind,
+            "roles": [],
+            "origin": origin,
+            "constraints": [{
+                "identity": format!("{prefix}constraint/{name}/{keyword}"),
+                "keyword": keyword,
+                "operands": operands,
+                "appliesTo": format!("{prefix}{name}"),
+                "diagnosticCode": "agent-ix.orders.LONG_NAME",
+                "origin": origin
+            }],
+            "extensions": [],
+            "unknownPolicy": "reject"
+        });
+        for (key, value) in target.as_object().unwrap() {
+            node[key] = value.clone();
+        }
+        node
+    };
+    let forms = [
+        (false, false, false),
+        (false, true, false),
+        (true, false, false),
+        (true, true, false),
+        (false, false, true),
+        (true, false, true),
+        (false, true, true),
+        (true, true, true),
+    ];
+    let mut types = Vec::new();
+    let mut scalar = string.clone();
+    scalar["extensions"] = json!([]);
+    scalar["constraints"] = json!([]);
+    for (name, kind) in [("Stamp", "datetime"), ("Calendar", "date")] {
+        let mut node = scalar.clone();
+        node["identity"] = json!(format!("{prefix}{name}"));
+        node["displayName"] = json!(name);
+        node["scalar"] = json!(kind);
+        types.push(node);
+    }
+    types.push(constrained(
+        "Moment",
+        "alias",
+        json!({"target": format!("{prefix}Stamp")}),
+        "min",
+        json!({"value": "2020-01-01T00:00:00Z"}),
+    ));
+    types.push(constrained(
+        "Anniversary",
+        "alias",
+        json!({"target": format!("{prefix}Calendar")}),
+        "min",
+        json!({"value": "2020-01-01"}),
+    ));
+    for length in 1..=120 {
+        let word = |letter: char| format!("{letter}{}", "x".repeat(length - 1));
+        let plain = word('R');
+        let mut listed = enumeration.clone();
+        let named = word('E');
+        listed["identity"] = json!(format!("{prefix}{named}"));
+        listed["displayName"] = json!(named);
+        for (at, variant) in listed["variants"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
+            variant["identity"] = json!(format!("{prefix}variant/{named}-{at}"));
+        }
+        types.push(listed);
+        types.push(record(
+            &plain,
+            vec![member(&plain, "m", &format!("{prefix}String"), forms[1])],
+        ));
+        let mut node = scalar.clone();
+        let named = word('S');
+        node["identity"] = json!(format!("{prefix}{named}"));
+        node["displayName"] = json!(named);
+        types.push(node);
+        types.push(constrained(
+            &word('A'),
+            "alias",
+            json!({"target": format!("{prefix}{named}")}),
+            "maxLength",
+            json!({"value": 9}),
+        ));
+        types.push(constrained(
+            &word('Q'),
+            "sequence",
+            json!({"items": format!("{prefix}String")}),
+            "nonEmpty",
+            json!({}),
+        ));
+        types.push(constrained(
+            &word('M'),
+            "map",
+            json!({
+                "keys": format!("{prefix}String"),
+                "values": format!("{prefix}String"),
+                "bound": {"lower": 0}
+            }),
+            "nonEmpty",
+            json!({}),
+        ));
+        for (letter, type_ref) in [('t', "Moment"), ('d', "Anniversary")] {
+            let owner = word(if letter == 't' { 'T' } else { 'D' });
+            let fields = forms
+                .iter()
+                .enumerate()
+                .map(|(at, form)| {
+                    member(
+                        &owner,
+                        &format!("{}{at}", letter.to_string().repeat(length)),
+                        &format!("{prefix}{type_ref}"),
+                        *form,
+                    )
+                })
+                .collect();
+            types.push(record(&owner, fields));
+        }
     }
     ir["types"].as_array_mut().unwrap().extend(types);
     ir
@@ -3009,6 +3182,11 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
                 "origin": origin
             }));
     }
+    // The pattern on `Text` would also constrain the key of the fixture's maps,
+    // which every target refuses by itself, so the maps are keyed by a native.
+    for map in ["Lookup", "Dictionary", "Grouped"] {
+        type_mut(&mut ir, map)["keys"] = json!("ix://filament/native/String");
+    }
     let scratch = tempfile::tempdir().unwrap();
     let diagnostics = generate_diagnostics(&ir, "json-schema", scratch.path());
     assert_eq!(
@@ -3592,5 +3770,445 @@ fn the_json_schema_refuses_a_pattern_beside_a_format_that_is_a_pattern() {
         let scratch = tempfile::tempdir().unwrap();
         let diagnostics = generate_diagnostics(&ir, "json-schema", scratch.path());
         assert_eq!(refusals(&diagnostics, code).len(), 1, "case {at}");
+    }
+}
+
+/// An alias of `target` named `name`, with the constraints `entries` in its own list.
+fn add_alias(ir: &mut Value, name: &str, target: &str, entries: &[(&str, Value)]) {
+    let mut alias = type_mut(ir, "Small").clone();
+    alias["identity"] = json!(format!("ix://agent-ix/verdicts/{name}"));
+    alias["displayName"] = json!(name);
+    alias["target"] = json!(target);
+    alias["constraints"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(alias);
+    for (keyword, operands) in entries {
+        constraint_entry(ir, name, name, keyword, operands.clone());
+    }
+}
+
+/// A required member `name` of `owner` typed `type_ref`, with the constraints
+/// `entries` in its own list.
+fn add_member(ir: &mut Value, owner: &str, name: &str, type_ref: &str, entries: &[(&str, Value)]) {
+    let mut field = type_mut(ir, "Raw")["fields"][0].clone();
+    let identity = format!("ix://agent-ix/verdicts/{owner}/{name}");
+    field["identity"] = json!(identity);
+    field["name"] = json!(name);
+    field["typeRef"] = json!(type_ref);
+    field["constraints"] = Value::Array(
+        entries
+            .iter()
+            .enumerate()
+            .map(|(at, (keyword, operands))| {
+                json!({
+                    "identity": format!("ix://agent-ix/verdicts/constraint/{owner}/{name}/{keyword}{at}"),
+                    "keyword": keyword,
+                    "operands": operands,
+                    "appliesTo": identity,
+                    "diagnosticCode": "agent-ix.verdicts.PROBE",
+                    "origin": field["origin"].clone()
+                })
+            })
+            .collect(),
+    );
+    type_mut(ir, owner)["fields"]
+        .as_array_mut()
+        .unwrap()
+        .push(field);
+}
+
+fn named(name: &str) -> String {
+    format!("ix://agent-ix/verdicts/{name}")
+}
+
+/// A member constraint beside a type constraint that one schema object cannot
+/// hold with the Python producer keeping both is a declared loss in JSON Schema
+/// and both Python targets, while Rust and TypeScript enforce both: a pattern
+/// (a grammar format counts) with a pattern, two formats of different names,
+/// an enumeration with an enumeration, a pattern, a format or a length, and a
+/// date or date-time format with a pattern or a length; an enumeration beside
+/// a numeric bound. A pattern or grammar
+/// format beside a length, and a member over a type with no constraint,
+/// generate everywhere. A member inherited from a supertype is reported once.
+#[trace(
+    "TC-2200",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[test]
+fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss() {
+    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+    let pattern = json!({"regex": "z$", "dialect": "ecma-262"});
+    let email = json!({"name": "agent-ix:email"});
+    let date_time = json!({"name": "agent-ix:date-time"});
+    let date = json!({"name": "agent-ix:date"});
+    let uri = json!({"name": "agent-ix:uri"});
+    let values = |texts: &[&str]| json!({"values": texts});
+    let values_of = |list: Value| json!({"values": list});
+    type Shape<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>, usize);
+    let shapes: Vec<Shape> = vec![
+        (
+            "alias pattern",
+            "Prefixed",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "alias format",
+            "Mailbox",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "format over pattern",
+            "Prefixed",
+            vec![("format", email.clone())],
+            1,
+        ),
+        (
+            "alias chain",
+            "Chained2",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "no type pattern",
+            "Tag",
+            vec![("pattern", pattern.clone())],
+            0,
+        ),
+        (
+            "format over format of the same grammar",
+            "Mailbox",
+            vec![("format", email.clone())],
+            1,
+        ),
+        (
+            "grammar format over another grammar format",
+            "Mailbox",
+            vec![("format", uri.clone())],
+            1,
+        ),
+        (
+            "date-time over date",
+            "Day",
+            vec![("format", date_time.clone())],
+            1,
+        ),
+        (
+            "date over date-time",
+            "Stamped2",
+            vec![("format", date.clone())],
+            1,
+        ),
+        (
+            "enumValues over enumValues",
+            "Choices",
+            vec![("enumValues", values(&["b", "c"]))],
+            1,
+        ),
+        (
+            "by-name pattern over a pattern",
+            "Named",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "pattern over enumValues",
+            "Choices",
+            vec![("pattern", json!({"regex": "^[bc]$", "dialect": "ecma-262"}))],
+            1,
+        ),
+        (
+            "enumValues over pattern",
+            "Prefixed",
+            vec![("enumValues", values(&["ab", "b"]))],
+            1,
+        ),
+        (
+            "email over enumValues",
+            "Emailed",
+            vec![("format", email.clone())],
+            1,
+        ),
+        (
+            "pattern over date",
+            "Day",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "length over date",
+            "Day",
+            vec![("maxLength", json!({"value": 20}))],
+            1,
+        ),
+        (
+            "enumValues over length",
+            "Code",
+            vec![("enumValues", values(&["a"]))],
+            1,
+        ),
+        (
+            "length over enumValues",
+            "Choices",
+            vec![("maxLength", json!({"value": 9}))],
+            1,
+        ),
+        (
+            "enumValues over float bound",
+            "FloatEnum",
+            vec![("max", json!({"value": 10}))],
+            1,
+        ),
+        (
+            "float enumValues over a bound",
+            "Gauge",
+            vec![("enumValues", values_of(json!([5, 15])))],
+            1,
+        ),
+        (
+            "integer enumValues over a bound",
+            "Small",
+            vec![("enumValues", values(&["5", "60"]))],
+            2,
+        ),
+        (
+            "integer bound over enumValues",
+            "IntEnum",
+            vec![("min", json!({"value": "3"}))],
+            1,
+        ),
+        (
+            "length over length",
+            "Code",
+            vec![("maxLength", json!({"value": 2}))],
+            0,
+        ),
+        (
+            "pattern over length",
+            "Code",
+            vec![("pattern", pattern.clone())],
+            0,
+        ),
+        (
+            "grammar format over length",
+            "Code",
+            vec![("format", email.clone())],
+            0,
+        ),
+        (
+            "length over pattern",
+            "Prefixed",
+            vec![("minLength", json!({"value": 2}))],
+            0,
+        ),
+        (
+            "length over grammar format",
+            "Mailbox",
+            vec![("minLength", json!({"value": 2}))],
+            0,
+        ),
+    ];
+    for (shape, type_name, entries, losses) in shapes {
+        for variant in ["plain", "nullable", "collection"] {
+            let mut ir = verdict_fixture();
+            add_alias(
+                &mut ir,
+                "Prefixed",
+                &named("Text"),
+                &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
+            );
+            add_alias(&mut ir, "Chained2", &named("Prefixed"), &[]);
+            add_alias(
+                &mut ir,
+                "Choices",
+                &named("Text"),
+                &[("enumValues", values(&["a", "b"]))],
+            );
+            add_alias(
+                &mut ir,
+                "Emailed",
+                &named("Text"),
+                &[("enumValues", values(&["a@b.co", "x"]))],
+            );
+            add_alias(
+                &mut ir,
+                "Stamped2",
+                &named("Text"),
+                &[("format", date_time.clone())],
+            );
+            add_alias(&mut ir, "Named", &named("Text"), &[]);
+            add_alias(
+                &mut ir,
+                "FloatEnum",
+                "ix://filament/native/Float64",
+                &[("enumValues", values_of(json!([1, 5, 20])))],
+            );
+            add_alias(
+                &mut ir,
+                "IntEnum",
+                "ix://filament/native/Integer",
+                &[("enumValues", values(&["1", "5", "20"]))],
+            );
+            constraint_entry(
+                &mut ir,
+                "Prefixed",
+                "Named",
+                "pattern",
+                json!({"regex": "^a", "dialect": "ecma-262"}),
+            );
+            add_member(&mut ir, "Raw", "restated", &named(type_name), &entries);
+            let field = type_mut(&mut ir, "Raw")["fields"]
+                .as_array_mut()
+                .unwrap()
+                .last_mut()
+                .unwrap();
+            match variant {
+                "nullable" => field["nullable"] = json!(true),
+                "collection" => {
+                    field["multiplicity"] =
+                        json!({"lower": 0, "upper": 3, "ordered": false, "unique": false})
+                }
+                _ => {}
+            }
+            for target in FIVE {
+                let found = blocking(&ir, target);
+                let lossy = if matches!(target, "rust" | "typescript") {
+                    0
+                } else {
+                    losses
+                };
+                assert_eq!(found.len(), lossy, "{target} {shape} {variant}: {found:#?}");
+                if lossy > 0 {
+                    assert_eq!(found[0].0, code, "{target} {shape} {variant}");
+                }
+            }
+        }
+    }
+}
+
+/// A member inherited from a supertype is reported once, at the type that
+/// declares it, not once per subtype.
+#[trace("TC-2200", "FR-100-AC-46")]
+#[test]
+fn an_inherited_member_that_restates_a_pattern_is_reported_once() {
+    let mut ir = verdict_fixture();
+    add_alias(
+        &mut ir,
+        "Prefixed",
+        &named("Text"),
+        &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
+    );
+    add_member(
+        &mut ir,
+        "Tagged",
+        "restated",
+        &named("Prefixed"),
+        &[("pattern", json!({"regex": "z$", "dialect": "ecma-262"}))],
+    );
+    for target in ["json-schema", "python-pydantic-v2", "python-dataclass"] {
+        let found = blocking(&ir, target);
+        assert_eq!(found.len(), 1, "{target}: {found:#?}");
+    }
+}
+
+/// A declared default is held to a date-time bound by every fraction digit: a
+/// default that equals an exclusive minimum after its trailing zeros, or sorts
+/// below it past the eighteenth digit, is refused by Rust and TypeScript, and
+/// one that sorts above it only past the eighteenth digit generates.
+#[trace("TC-2202", "FR-100-AC-39")]
+#[test]
+fn a_default_is_held_to_a_date_time_bound_by_every_fraction_digit() {
+    let at = |digits: &str| format!("2024-01-01T00:00:00.{digits}Z");
+    for (digits, refused) in [
+        ("12345678901234567891", false),
+        ("12345678901234567890", true),
+        ("1234567890123456780", true),
+    ] {
+        let mut ir = verdict_fixture();
+        add_alias(
+            &mut ir,
+            "Later",
+            &named("Moment"),
+            &[("exclusiveMin", json!({"value": at("1234567890123456789")}))],
+        );
+        let ir = with_default(ir, "later", &named("Later"), json!(at(digits)));
+        for target in ["rust", "typescript"] {
+            let found = blocking(&ir, target);
+            assert_eq!(
+                found.len(),
+                usize::from(refused),
+                "{target} {digits}: {found:#?}"
+            );
+            if refused {
+                assert_eq!(
+                    found[0].0, "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE",
+                    "{target} {digits}"
+                );
+            }
+        }
+    }
+}
+
+/// A map whose `keys` type carries a constraint, in its own list, in a list that
+/// names it, through an alias chain or on a scalar, is refused once by every
+/// target, with one code at the pointer of the map's `keys`; a map whose key
+/// type carries none generates in every target.
+#[trace("TC-2203", "FR-100-AC-40", "FR-066-AC-43", "FR-054-AC-29")]
+#[test]
+fn a_map_whose_key_type_carries_a_constraint_is_refused_alike_by_every_target() {
+    let code = "agent-ix.compiler.UNSUPPORTED_MAP_KEY";
+    for (shape, refused) in [
+        ("own list", true),
+        ("named list", true),
+        ("alias chain", true),
+        ("scalar", true),
+        ("plain alias", false),
+        ("native", false),
+    ] {
+        let mut ir = verdict_fixture();
+        let own = [("maxLength", json!({"value": 3}))];
+        let narrow: &[(&str, Value)] = if shape == "own list" || shape == "alias chain" {
+            &own
+        } else {
+            &[]
+        };
+        add_alias(&mut ir, "Narrow", &named("Text"), narrow);
+        add_alias(&mut ir, "Rewrapped", &named("Narrow"), &[]);
+        let keys = match shape {
+            "own list" | "named list" => named("Narrow"),
+            "alias chain" | "plain alias" => named("Rewrapped"),
+            "scalar" => named("Cap"),
+            _ => "ix://filament/native/String".to_owned(),
+        };
+        if shape == "named list" {
+            constraint_entry(&mut ir, "Loose", "Narrow", "maxLength", json!({"value": 3}));
+        }
+        type_mut(&mut ir, "Dictionary")["keys"] = json!(keys);
+        let mut sites = Vec::new();
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            assert_eq!(
+                found.len(),
+                usize::from(refused),
+                "{target} {shape}: {found:#?}"
+            );
+            if refused {
+                assert_eq!(found[0].0, code, "{target} {shape}");
+                sites.push(found[0].1.split(':').next().unwrap().to_owned());
+            }
+        }
+        if refused {
+            let at = ir["types"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .position(|node| node["displayName"] == "Dictionary")
+                .unwrap();
+            assert_eq!(sites, vec![format!("/ir/types/{at}/keys"); 5], "{shape}");
+        }
     }
 }

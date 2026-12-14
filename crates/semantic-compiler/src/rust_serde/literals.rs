@@ -1,5 +1,6 @@
 //! Deterministic Rust literals under the generated crate's formatting rules.
 
+use ix_trace_rs::implements;
 use std::fmt::Write;
 
 const MAX_WIDTH: usize = 100;
@@ -172,6 +173,29 @@ pub(super) fn impl_header(head: &str, name: &str) -> Vec<String> {
     vec![head.to_owned(), format!("    for {name}"), "{".to_owned()]
 }
 
+/// The opening of `impl {name} {`, which rustfmt breaks into `impl`, the name
+/// indented, and the brace once the line passes 100 columns while the indented
+/// name still fits, and leaves alone when it does not.
+#[implements("FR-060-AC-3")]
+pub(super) fn inherent_header(name: &str) -> Vec<String> {
+    let line = format!("impl {name} {{");
+    if width(&line) <= 100 || width(name) + 4 > 100 {
+        return vec![line];
+    }
+    vec!["impl".to_owned(), format!("    {name}"), "{".to_owned()]
+}
+
+/// The opening of `pub struct {name} {` or `struct {name} {`, whose brace
+/// rustfmt moves onto its own line once the line passes 100 columns.
+#[implements("FR-060-AC-3")]
+pub(super) fn struct_header(head: &str, name: &str, open: &str) -> Vec<String> {
+    let line = format!("{head} {name} {open}");
+    if open != "{" || width(&line) <= 100 {
+        return vec![line];
+    }
+    vec![format!("{head} {name}"), open.to_owned()]
+}
+
 /// The opening of `impl<'de> {path}<'de> for {name}`.
 pub(super) fn deserialize_header(path: &str, name: &str) -> Vec<String> {
     impl_header(&format!("impl<'de> {path}<'de>"), name)
@@ -212,6 +236,16 @@ pub(super) fn call(indent: &str, head: &str, arguments: &[String], suffix: &str)
             ];
         }
     }
+    broken_call(indent, head, arguments, suffix)
+}
+
+/// A call with each argument on its own line, whatever its width.
+pub(super) fn broken_call(
+    indent: &str,
+    head: &str,
+    arguments: &[String],
+    suffix: &str,
+) -> Vec<String> {
     let mut lines = vec![format!("{indent}{head}(")];
     let column = width(indent) + INDENT.len();
     for argument in arguments {

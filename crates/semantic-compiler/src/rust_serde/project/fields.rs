@@ -97,7 +97,8 @@ fn map<'a>(
         Some("number" | "float64") => Some("f64"),
         _ => None,
     };
-    let element = if !own.is_empty() && scalar == Some("integer") {
+    let inline_integer = !own.is_empty() && scalar == Some("integer");
+    let element = if inline_integer {
         primitive.unwrap_or("i64").to_owned()
     } else {
         context.reference(
@@ -107,7 +108,12 @@ fn map<'a>(
             owner,
         )?
     };
-    let mut wrapper_depth = inherited.as_ref().map_or(0, |subject| subject.aliases);
+    // An inline primitive holds no wrapper, so the type's checks read it as is.
+    let mut wrapper_depth = if inline_integer {
+        0
+    } else {
+        inherited.as_ref().map_or(0, |subject| subject.aliases)
+    };
     if terminal
         .is_some_and(|node| matches!(context.types.kind(node), "scalar" | "sequence" | "map"))
         && element.starts_with("crate::")

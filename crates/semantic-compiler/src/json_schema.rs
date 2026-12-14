@@ -73,6 +73,7 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
         } else {
             diagnostics = decimal_losses(&view, ir);
             diagnostics.extend(repeated_losses(&view, ir));
+            diagnostics.extend(restated_losses(&view, ir));
             if diagnostics.is_empty() {
                 diagnostics = file_collisions(ir);
             }
@@ -289,6 +290,39 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
                 })
         })
         .collect()
+}
+
+/// A member that states a restriction over a type whose chain states one that
+/// one schema object cannot hold beside it (`keywords::unholdable_pairs`): the
+/// member's and the type's are written into one schema, and the Python models
+/// keep only one of them, so the pair is a loss. Only the declared members of a
+/// type are walked, so an inherited member is reported once.
+#[implements(
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44",
+    "FR-100-AC-46"
+)]
+fn restated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
+    let mut diagnostics = Vec::new();
+    for definition in list(ir, "types") {
+        for field in list(definition, "fields") {
+            let chain = view.chain_constraints(text(field, "typeRef"));
+            for (own, inherited) in keywords::unholdable_pairs(list(field, "constraints"), &chain) {
+                diagnostics.push(loss(
+                    String::new(),
+                    format!(
+                        "JSON Schema cannot hold the {own} of {} and the {inherited} of its type {} at once",
+                        text(field, "identity"),
+                        text(field, "typeRef")
+                    ),
+                ));
+            }
+        }
+    }
+    diagnostics
 }
 
 fn decimal_bounds(scalar: &str, node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {

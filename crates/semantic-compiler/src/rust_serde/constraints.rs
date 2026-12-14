@@ -6,7 +6,8 @@ use agent_ix_semantic_ir::rules::is_canonical_integer;
 use ix_trace_rs::implements;
 
 static NULL: Json = Json::Null;
-/// Units of one second: an instant keeps up to 18 fraction digits.
+/// Units of one second in an instant's key, which holds the first 18 fraction
+/// digits; the digits after them are kept as text.
 const FRACTION: i128 = 1_000_000_000_000_000_000;
 /// Units of one UTC day, which holds 86401 seconds so that a leap second sorts
 /// between 23:59:59 and the next midnight instead of equalling it.
@@ -34,8 +35,8 @@ pub enum Check<'a> {
     Number(Bound, f64),
     /// A decimal bound retaining the exact operand.
     Decimal(Bound, &'a str),
-    /// A temporal bound normalized to nanoseconds from the epoch.
-    Instant(Bound, &'a str, i128),
+    /// A temporal bound as the order key of its instant.
+    Instant(Bound, &'a str, Instant),
     /// A nonnegative minimum (true) or maximum length.
     Length(bool, u64),
     /// The authored pattern and its target representation.
@@ -108,8 +109,24 @@ fn digits(bytes: &[u8]) -> Option<i64> {
     )
 }
 
-fn date(bytes: &[u8]) -> Option<i128> {
-    days(bytes).map(|days| i128::from(days) * DAY)
+/// The order key of an instant: the seconds and the first 18 fraction digits as
+/// a number, then the digits after them without trailing zeros. Two instants
+/// order by the key and then by the tail as text, which is exact for every
+/// number of fraction digits because a tail of digits orders as a fraction.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Instant {
+    /// Seconds counted as 86401 per UTC day, scaled by 10^18, plus the first 18
+    /// fraction digits.
+    pub key: i128,
+    /// The fraction digits after the eighteenth, trailing zeros removed.
+    pub tail: String,
+}
+
+fn date(bytes: &[u8]) -> Option<Instant> {
+    days(bytes).map(|days| Instant {
+        key: i128::from(days) * DAY,
+        tail: String::new(),
+    })
 }
 
 fn days(bytes: &[u8]) -> Option<i64> {
@@ -166,7 +183,8 @@ fn offset(bytes: &[u8]) -> Option<i128> {
     }
 }
 
-fn datetime(bytes: &[u8]) -> Option<i128> {
+#[implements("FR-100-AC-39")]
+fn datetime(bytes: &[u8]) -> Option<Instant> {
     let time = bytes.get(10..19)?;
     if !matches!(time, [b'T' | b't', _, _, b':', _, _, b':', _, _]) {
         return None;
@@ -180,6 +198,7 @@ fn datetime(bytes: &[u8]) -> Option<i128> {
     }
     let mut rest = &bytes[19..];
     let mut fraction = 0;
+    let mut tail = String::new();
     if let Some(digits_with_zone) = rest.strip_prefix(b".") {
         let count = digits_with_zone
             .iter()
@@ -188,6 +207,9 @@ fn datetime(bytes: &[u8]) -> Option<i128> {
         let significant = count.min(18);
         fraction = i128::from(digits(&digits_with_zone[..significant])?)
             * 10i128.pow((18 - significant) as u32);
+        tail = String::from_utf8_lossy(&digits_with_zone[significant..count])
+            .trim_end_matches('0')
+            .to_owned();
         rest = &digits_with_zone[count..];
     }
     let total =
@@ -197,15 +219,20 @@ fn datetime(bytes: &[u8]) -> Option<i128> {
         if total.rem_euclid(86_400) != 0 {
             return None;
         }
-        return Some(((total / 86_400 - 1) * 86_401 + 86_400) * FRACTION + fraction);
+        return Some(Instant {
+            key: ((total / 86_400 - 1) * 86_401 + 86_400) * FRACTION + fraction,
+            tail,
+        });
     }
     let day = total.div_euclid(86_400);
-    Some((day * 86_401 + total.rem_euclid(86_400)) * FRACTION + fraction)
+    Some(Instant {
+        key: (day * 86_401 + total.rem_euclid(86_400)) * FRACTION + fraction,
+        tail,
+    })
 }
 
-/// The instant, in nanoseconds from the epoch, an RFC 3339 date-time or full-date
-/// spells.
-pub fn instant(text: &str, with_time: bool) -> Option<i128> {
+/// The order key of the instant an RFC 3339 date-time or full-date spells.
+pub fn instant(text: &str, with_time: bool) -> Option<Instant> {
     if with_time {
         datetime(text.as_bytes())
     } else {
@@ -347,7 +374,7 @@ pub fn lower<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{lower, Bound, Check, Refusal};
+    use super::{lower, Bound, Check, Instant, Refusal};
     use agent_ix_semantic_ir::json::parse;
     use ix_trace_rs::trace;
 
@@ -363,7 +390,10 @@ mod tests {
             Ok(Check::Instant(
                 Bound::Max,
                 "2019-12-31T23:00:00-05:00",
-                1_577_869_462_000_000_000_000_000_000
+                Instant {
+                    key: 1_577_869_462_000_000_000_000_000_000,
+                    tail: String::new()
+                }
             ))
         );
         assert_eq!(
@@ -371,7 +401,10 @@ mod tests {
             Ok(Check::Instant(
                 Bound::Max,
                 "2020-01-01T00:00:00Z",
-                1_577_855_062_000_000_000_000_000_000
+                Instant {
+                    key: 1_577_855_062_000_000_000_000_000_000,
+                    tail: String::new()
+                }
             ))
         );
         assert_eq!(

@@ -202,7 +202,7 @@ construct's disposition is written down rather than decided at the keyboard.
   `src/support.rs`, so `serde` remains the only runtime dependency. A
   `minLength` or `maxLength` over a `bytes` subject bounds the octet count.
 - `BTreeMap` and the fixed key type `String` SHALL be used for every `map`,
-  because the IR declares no key type and `BTreeMap` serializes in one order.
+  because no generation backend renders a map key other than a string (contracts-v1), a `keys` type that carries a constraint is refused so that the constraint is not dropped (FR-100-AC-40), and `BTreeMap` serializes in one order.
 - A `union` SHALL be adjacently tagged with `#[serde(tag = "kind", content = "value")]`, so that a payload-carrying variant serializes as `{"kind":"<name>","value":<payload>}` and a unit variant as `{"kind":"<name>"}`. This is the union wire form of [FR-064](./FR-064-lower-ir-type-definitions-to-typescript.md), shared by every backend, and it is a tagged union in serde's own vocabulary, which is what the published `rust` target contract's `nativeApi` names.
 - A unit variant SHALL refuse on deserialization any object that carries a `value` member, including `"value":null`, so the generated enum refuses exactly the objects the TypeScript validator and the JSON Schema refuse; the generated deserializer states this check rather than relying on serde, which reads the content of an adjacently tagged unit variant as the unit value.
 
@@ -388,6 +388,9 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-26 | A constraint in a type's own list whose `appliesTo` names no type of the document (a native type or a unit) raises the blocking `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE` at the entry's pointer, and the Rust backend writes no file; one that names a type of another package is refused where the document is admitted, with `agent-ix.semantic-ir.UNRESOLVED_TYPE_REF`. | Test (TC-2104) |
 | FR-054-AC-27 | A named sequence that states `nonEmpty` or `unique`, or a named map that states `nonEmpty`, in its own list generates a crate that compiles and passes clippy, and a field of that type, single, optional, nullable, required or as an element of a collection, refuses a violating value and accepts a conforming one. | Test (TC-2130, TC-2133) |
 | FR-054-AC-28 | A default of a boolean, a string, a member typed by an alias, a timestamp, a duration, a UUID or bytes member generates a default function that builds the value of the member's type, a named scalar of a formatted kind through the constructor of its support type. | Test (TC-2101) |
+| FR-054-AC-29 | The Rust backend refuses a map whose `keys` type carries a constraint (FR-100-AC-40) with `agent-ix.compiler.UNSUPPORTED_MAP_KEY` at the pointer of the map's `keys`, and writes no file. | Test (TC-2203) |
+| FR-054-AC-30 | The generated Rust support orders two date-times that differ only after the eighteenth fraction digit by their fractions (FR-100-AC-39). | Test (TC-2202) |
+| FR-054-AC-31 | The generated Rust crate for an alias over an alias whose chain ends at a native type compiles, and the alias enforces the constraint of each alias along the chain on the value it holds. | Test (TC-2200) |
 
 ## Dependencies
 

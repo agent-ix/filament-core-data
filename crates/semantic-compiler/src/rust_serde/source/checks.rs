@@ -2,7 +2,9 @@
 
 use crate::rust_serde::constraints::{Bound, Check};
 use crate::rust_serde::identity::metadata_json;
-use crate::rust_serde::literals::{call, const_item, if_header, rust_string, width, Literal};
+use crate::rust_serde::literals::{
+    broken_call, call, const_item, if_header, rust_string, width, Literal,
+};
 use crate::rust_serde::patterns::Pattern;
 use crate::rust_serde::support::instruction_literal;
 use agent_ix_semantic_ir::json::Json;
@@ -92,6 +94,16 @@ pub fn integer_disposition(
         Bound::Max if value < low => Outside,
         Bound::ExclusiveMax if value <= low => Outside,
         _ => Check,
+    }
+}
+
+/// The `Ordering` predicate that holds when a value breaks the bound.
+fn ordering(bound: Bound) -> &'static str {
+    match bound {
+        Bound::Min => "is_lt",
+        Bound::Max => "is_gt",
+        Bound::ExclusiveMin => "is_le",
+        Bound::ExclusiveMax => "is_ge",
     }
 }
 
@@ -231,6 +243,7 @@ enum InstantLayout {
     ChainHugging,
     NextLineChain,
     NextLineChainHugging,
+    ArgsBroken,
 }
 
 /// The layout rustfmt chooses for the statement at `column` whose parsing call
@@ -238,7 +251,8 @@ enum InstantLayout {
 /// line is at most 93 columns, moves the call to its own line while that line
 /// is at most 90, breaks before `.ok_or_else` up to a call line of 99 columns,
 /// moves the call to its own line again, breaking the chain under it, while the
-/// call line is under 112, and breaks the chain beyond that.
+/// call line is under 112, and puts the argument of the call on a line of its
+/// own beyond that.
 #[implements("FR-060-AC-3")]
 fn instant_layout(column: usize, parsed: usize) -> InstantLayout {
     let call_line = column + 16 + parsed;
@@ -255,7 +269,7 @@ fn instant_layout(column: usize, parsed: usize) -> InstantLayout {
     } else if call_line <= 111 {
         InstantLayout::NextLineChain
     } else {
-        InstantLayout::Chain
+        InstantLayout::ArgsBroken
     }
 }
 
@@ -408,6 +422,22 @@ pub fn render(
                     "                        ",
                     "                    })?;",
                 ),
+                // A call line of 112 columns or more leaves no room for the call after
+                // the `let`, so the argument takes its own line and the chain
+                // continues from the closing bracket.
+                InstantLayout::ArgsBroken => {
+                    let lines = broken_call(
+                        &" ".repeat(indentation),
+                        &format!("let instant_{index} = crate::support::{parser}"),
+                        &[string()],
+                        "",
+                    )
+                    .into_iter()
+                    .map(|line| format!("            {}", &line[indentation..]))
+                    .chain(["            .ok_or_else(|| {".to_owned()])
+                    .collect();
+                    (lines, "                ", "            })?;")
+                }
                 InstantLayout::NextLineChainHugging => (
                     vec![
                         format!("            let instant_{index} ="),
@@ -437,12 +467,21 @@ pub fn render(
                 .map(|line| format!("{indent}{}", &line[layout.len()..])),
             );
             lines.push(end.to_owned());
-            lines.extend(condition(
-                check,
-                format!("instant_{index} {} {limit}i128", comparison(*operator)),
-                literal,
-                Some(string()),
-            ));
+            let test = if subject.scalar == Some("date") {
+                format!(
+                    "instant_{index} {} {}i128",
+                    comparison(*operator),
+                    limit.key
+                )
+            } else {
+                format!(
+                    "instant_{index}.cmp_to({}i128, {}).{}()",
+                    limit.key,
+                    rust_string(&limit.tail),
+                    ordering(*operator)
+                )
+            };
+            lines.extend(condition(check, test, literal, Some(string())));
             lines
         }
         Check::Pattern(regex, pattern) => {

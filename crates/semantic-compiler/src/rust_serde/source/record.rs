@@ -9,7 +9,8 @@ use super::checks::{self, Constraint, Subject};
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
 use crate::rust_serde::identity;
 use crate::rust_serde::literals::{
-    const_item, deserialize_header, impl_header, rust_string, width, Literal,
+    const_item, deserialize_header, impl_header, inherent_header, rust_string, struct_header,
+    width, Literal,
 };
 use crate::rust_serde::names::serde_rename;
 use crate::rust_serde::rows::FieldMapping;
@@ -358,7 +359,7 @@ fn rust_struct(
     }
     let open = if empty { "{}" } else { "{" };
     let visibility = if immutable { "" } else { "pub " };
-    output.push(format!("pub struct {} {open}", model.name));
+    output.extend(struct_header("pub struct", model.name, open));
     for field in model.fields {
         comments(output, field.docs, "    ");
         field_attributes(output, field, None);
@@ -400,7 +401,7 @@ fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
         output.push("#[serde(deny_unknown_fields)]".to_owned());
     }
     let open = if empty { "{}" } else { "{" };
-    output.push(format!("struct {name}Wire {open}"));
+    output.extend(struct_header("struct", &format!("{name}Wire"), open));
     for field in model.fields {
         field_attributes(output, field, Some(model.module_name));
         output.extend(declaration(
@@ -740,7 +741,7 @@ pub(crate) fn render_construct_record(
     identity_equality(model, &mut output);
     output.extend_from_slice(construct.implementations);
     wire_struct(model, &mut output, retained, empty);
-    output.push(format!("impl {} {{", model.name));
+    output.extend(inherent_header(model.name));
     constructor(model, &mut output, retained, construct.subsets);
     validate(model, &mut output);
     for check in construct.frames {
@@ -773,7 +774,7 @@ pub(crate) fn render_construct_record(
                     "The members the contract did not declare.".to_owned(),
                 )
             }));
-        output.push(format!("impl {} {{", model.name));
+        output.extend(inherent_header(model.name));
         for (index, (identifier, ty, doc)) in names.enumerate() {
             if index != 0 {
                 output.push(String::new());
