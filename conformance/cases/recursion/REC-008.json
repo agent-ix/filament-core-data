@@ -1,0 +1,131 @@
+{
+	"id": "REC-008",
+	"title": "An alias that only leads into a cycle raises nothing and the two aliases in the cycle are refused",
+	"family": "recursion",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "W",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/W",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/X"
+			}
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "X",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/X",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/Y"
+			}
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Y",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Y",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/X"
+			}
+		}
+	],
+	"covers": ["CR-recursion"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail",
+			"quote": "aliases that form a cycle raise `ALIAS_CYCLE` at the `target` of each alias in the cycle"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2328",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/11/target",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
+					"severity": "error",
+					"message": "alias chain closes on itself: ix://agent-ix/conformance/X -> ix://agent-ix/conformance/Y",
+					"owner": "ix://agent-ix/conformance/X",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			},
+			{
+				"pointer": "/ir/types/12/target",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
+					"severity": "error",
+					"message": "alias chain closes on itself: ix://agent-ix/conformance/Y -> ix://agent-ix/conformance/X",
+					"owner": "ix://agent-ix/conformance/Y",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

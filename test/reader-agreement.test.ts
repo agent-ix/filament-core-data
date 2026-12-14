@@ -71,8 +71,12 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 	it("TC-2180 a constraint naming an alias that ends at nothing raises nothing at its appliesTo", () => {
 		for (const id of ["ALIAS-007", "ALIAS-008", "ALIAS-009"]) {
 			const answer = readers(id);
-			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual([]);
-			expect(sorted(answer.python), `${id} Python`).toEqual([]);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
 		}
 	});
 
@@ -314,6 +318,42 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 	/** Traces: TC-2228; FR-148-AC-10. */
 	it("TC-2228 an option whose inner is the native Clock, directly or through an alias, raises INVALID_OPTION_INNER", () => {
 		for (const id of ["UNION-010", "UNION-011", "UNION-012"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2230, TC-2231, TC-2232; FR-144-AC-44, FR-144-AC-45, FR-144-AC-46. */
+	it("TC-2230 a returns carries its own decimal policy, which conflicts with the type's and is no walk start through an alias or option", () => {
+		for (const id of ["OP-018", "OP-019", "SCAL-015", "SCAL-016"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2233, TC-2234, TC-2235, TC-2236; FR-050-AC-29, FR-050-AC-30, FR-050-AC-31, FR-050-AC-32. */
+	it("TC-2233 an alias at fault reports at its own target alone, and a position or constraint that names it reports nothing", () => {
+		for (const id of [
+			"ALIAS-012",
+			"ALIAS-013",
+			"ALIAS-014",
+			"ALIAS-015",
+			"ALIAS-016",
+			"REC-007",
+			"REC-008",
+			"REC-009",
+			"REC-010",
+		]) {
 			const answer = readers(id);
 			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
 				sorted(authored(id)),

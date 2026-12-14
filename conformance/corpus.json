@@ -424,6 +424,36 @@
 			"class": "negative"
 		},
 		{
+			"id": "ALIAS-012",
+			"path": "conformance/cases/alias/ALIAS-012.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-013",
+			"path": "conformance/cases/alias/ALIAS-013.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-014",
+			"path": "conformance/cases/alias/ALIAS-014.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-015",
+			"path": "conformance/cases/alias/ALIAS-015.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-016",
+			"path": "conformance/cases/alias/ALIAS-016.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
 			"id": "CLAUSE-001",
 			"path": "conformance/cases/clause/CLAUSE-001.json",
 			"family": "clause",
@@ -1198,6 +1228,18 @@
 			"class": "positive"
 		},
 		{
+			"id": "OP-018",
+			"path": "conformance/cases/operation/OP-018.json",
+			"family": "operation",
+			"class": "positive"
+		},
+		{
+			"id": "OP-019",
+			"path": "conformance/cases/operation/OP-019.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
 			"id": "PKG-001",
 			"path": "conformance/cases/package/PKG-001.json",
 			"family": "package",
@@ -1636,6 +1678,30 @@
 			"class": "positive"
 		},
 		{
+			"id": "REC-007",
+			"path": "conformance/cases/recursion/REC-007.json",
+			"family": "recursion",
+			"class": "negative"
+		},
+		{
+			"id": "REC-008",
+			"path": "conformance/cases/recursion/REC-008.json",
+			"family": "recursion",
+			"class": "negative"
+		},
+		{
+			"id": "REC-009",
+			"path": "conformance/cases/recursion/REC-009.json",
+			"family": "recursion",
+			"class": "negative"
+		},
+		{
+			"id": "REC-010",
+			"path": "conformance/cases/recursion/REC-010.json",
+			"family": "recursion",
+			"class": "negative"
+		},
+		{
 			"id": "REF-001",
 			"path": "conformance/cases/reference/REF-001.json",
 			"family": "reference",
@@ -1844,6 +1910,18 @@
 			"path": "conformance/cases/scalar/SCAL-014.json",
 			"family": "scalar",
 			"class": "boundary"
+		},
+		{
+			"id": "SCAL-015",
+			"path": "conformance/cases/scalar/SCAL-015.json",
+			"family": "scalar",
+			"class": "positive"
+		},
+		{
+			"id": "SCAL-016",
+			"path": "conformance/cases/scalar/SCAL-016.json",
+			"family": "scalar",
+			"class": "positive"
 		},
 		{
 			"id": "SEQMAP-001",
