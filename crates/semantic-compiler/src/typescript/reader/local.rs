@@ -43,6 +43,7 @@ const KEY_NATIVES: &[&str] = &[
     "JsonObject",
 ];
 const INVALID_MAP_KEY: &str = "agent-ix.semantic-ir.INVALID_MAP_KEY";
+const INVALID_OPTION_INNER: &str = "agent-ix.semantic-ir.INVALID_OPTION_INNER";
 
 mod operands;
 
@@ -188,6 +189,12 @@ impl<'a> Symbols<'a> {
     /// a declared type or field, a native type, or the native clock.
     fn holds(&self, name: &str) -> bool {
         self.names(name) || name == CLOCK
+    }
+
+    /// Whether an alias or reference target names a type: a declared type, a
+    /// native type or the native clock. A field or parameter is no type.
+    fn declares(&self, name: &str) -> bool {
+        self.types.contains_key(name) || native(name).is_some() || name == CLOCK
     }
 
     fn names(&self, name: &str) -> bool {
@@ -444,7 +451,13 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31", "FR-068-AC-55")]
+    #[implements(
+        "FR-146-AC-29",
+        "FR-146-AC-30",
+        "FR-146-AC-31",
+        "FR-068-AC-55",
+        "FR-148-AC-10"
+    )]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
         if text(node, "kind") == Some("sequence") {
@@ -479,6 +492,17 @@ impl<'a> Check<'a> {
                         INVALID_MAP_KEY,
                         child(at, "keys"),
                         "a map key is a scalar key type with a total canonical key",
+                    );
+                }
+            }
+        }
+        if text(node, "kind") == Some("option") {
+            if let Some(inner) = text(node, "inner") {
+                if matches!(self.symbols.resolve(inner).0, Subject::Clock) {
+                    self.emit(
+                        INVALID_OPTION_INNER,
+                        child(at, "inner"),
+                        "an option inner is no clock",
                     );
                 }
             }
@@ -584,6 +608,7 @@ impl<'a> Check<'a> {
         }
     }
 
+    #[implements("FR-050-AC-28")]
     fn alias(&mut self, node: &'a Json, at: &str) {
         let (Some(owner), Some(target)) = (text(node, "identity"), text(node, "target")) else {
             return;
@@ -602,7 +627,7 @@ impl<'a> Check<'a> {
                 pointer,
                 "alias expansion is bounded at the declared finite depth",
             );
-        } else if !self.symbols.holds(target)
+        } else if !self.symbols.declares(target)
             && !(text(node, "kind") == Some("reference") && self.symbols.exported.contains(target))
         {
             self.emit(

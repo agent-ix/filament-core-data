@@ -796,6 +796,21 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		}
 	}
 
+	// An option's `inner` is never the native clock, directly or through an
+	// alias (FR-148, "Inner resolution"): the clock holds no value to wrap.
+	if (definition.kind === "option") {
+		const inner = resolve(types, definition.inner, DEPTH_LIMIT, true);
+		if (inner.status === "resolved" && inner.kind === "clock") {
+			out.push(
+				diagnostic(
+					"INVALID_OPTION_INNER",
+					`${at}/inner`,
+					"an option inner is no clock",
+				),
+			);
+		}
+	}
+
 	if (definition.kind === "union") {
 		for (const [i, variant] of (Array.isArray(definition.variants)
 			? definition.variants

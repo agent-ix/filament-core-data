@@ -311,6 +311,19 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 		}
 	});
 
+	/** Traces: TC-2228; FR-148-AC-10. */
+	it("TC-2228 an option whose inner is the native Clock, directly or through an alias, raises INVALID_OPTION_INNER", () => {
+		for (const id of ["UNION-010", "UNION-011", "UNION-012"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
 	/** Traces: TC-2191; FR-146-AC-2. */
 	it("TC-2191 the native clock is admitted as a tuple position", () => {
 		for (const id of ["UNION-009"]) {

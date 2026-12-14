@@ -1,0 +1,91 @@
+{
+	"id": "UNION-011",
+	"title": "An option whose inner is an alias of the native Clock raises INVALID_OPTION_INNER at inner",
+	"family": "union",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Ticker",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Ticker",
+				"kind": "alias",
+				"target": "ix://filament/native/Clock"
+			}
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Maybe",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Maybe",
+				"kind": "option",
+				"inner": "ix://agent-ix/conformance/Ticker"
+			}
+		}
+	],
+	"covers": ["CR-union"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "spec/functional/FR-148-carry-option-value-types-in-the-semantic-ir.md",
+			"locator": "Inner resolution",
+			"quote": "`ix://filament/native/Clock` or an alias of it,"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2328",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/11/inner",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_OPTION_INNER",
+					"severity": "error",
+					"message": "an option inner is no clock",
+					"owner": "ix://agent-ix/conformance/Maybe",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}
