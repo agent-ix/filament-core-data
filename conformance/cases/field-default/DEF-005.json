@@ -18,6 +18,11 @@
 			"value": "ix://filament/native/Decimal"
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "none"
+		},
+		{
 			"op": "add",
 			"path": "/ir/types/8/fields/1/decimal",
 			"value": {
@@ -36,6 +41,11 @@
 			"value": "semantic"
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
 			"op": "add",
 			"path": "/ir/types/8/fields/1/defaultValue",
 			"value": "1.5"
@@ -45,9 +55,9 @@
 	"decidedBy": "cross-field",
 	"derivedFrom": [
 		{
-			"artifact": "spec/functional/FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md",
-			"locator": "Value sites",
-			"quote": "If a `defaultValue` breaks the rule for its subject, then each reader SHALL"
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Decimal policy walk",
+			"quote": "the nearer policy judges the walk's operands and default values"
 		}
 	],
 	"provenance": {

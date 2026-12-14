@@ -34,9 +34,9 @@
 	"decidedBy": "cross-field",
 	"derivedFrom": [
 		{
-			"artifact": "spec/functional/FR-148-carry-option-value-types-in-the-semantic-ir.md",
-			"locator": "Inner resolution",
-			"quote": "`ix://filament/native/Clock` or an alias of it,"
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Option value types",
+			"quote": "An option inner that names an option, a clock or a"
 		}
 	],
 	"provenance": {
