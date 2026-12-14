@@ -233,6 +233,45 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 		}
 	});
 
+	/** Traces: TC-2220; FR-029-AC-10. */
+	it("TC-2220 enumValues on a JsonObject field raises only that the keyword does not apply", () => {
+		for (const id of ["CONS-053"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2221; FR-029-AC-11. */
+	it("TC-2221 enumValues on a field typed by an enumeration raises only that the keyword does not apply", () => {
+		for (const id of ["CONS-054"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2222; FR-029-AC-12. */
+	it("TC-2222 a bound holding a JSON number on a datetime or duration field raises INVALID_OPERAND", () => {
+		for (const id of ["CONS-055", "CONS-056", "CONS-057"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
 	/** Traces: TC-2191; FR-146-AC-2. */
 	it("TC-2191 the native clock is admitted as a tuple position", () => {
 		for (const id of ["UNION-009"]) {

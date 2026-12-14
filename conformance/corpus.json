@@ -790,6 +790,36 @@
 			"class": "negative"
 		},
 		{
+			"id": "CONS-053",
+			"path": "conformance/cases/constraint/CONS-053.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-054",
+			"path": "conformance/cases/constraint/CONS-054.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-055",
+			"path": "conformance/cases/constraint/CONS-055.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-056",
+			"path": "conformance/cases/constraint/CONS-056.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-057",
+			"path": "conformance/cases/constraint/CONS-057.json",
+			"family": "constraint",
+			"class": "positive"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",

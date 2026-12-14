@@ -2367,7 +2367,7 @@ fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
         }
         "minLength" | "maxLength" => kind == "scalar" && matches!(scalar, "string" | "bytes"),
         "pattern" | "format" => kind == "scalar" && scalar == "string",
-        "enumValues" => matches!(kind, "scalar" | "enum" | "enumeration"),
+        "enumValues" => kind == "scalar" && scalar != "any",
         "nonEmpty" => {
             (kind == "scalar" && matches!(scalar, "string" | "bytes"))
                 || matches!(kind, "sequence" | "map")
@@ -2524,7 +2524,14 @@ fn ir_owned_type_constraints(definition: &Json) -> Option<&[Json]> {
 
 /// Decides one constraint. `owner` is the identity of the field or parameter
 /// whose own list holds it, and `None` for a type definition's list.
-#[implements("FR-050-AC-20", "FR-050-AC-21", "FR-050-AC-23")]
+#[implements(
+    "FR-050-AC-20",
+    "FR-050-AC-21",
+    "FR-050-AC-23",
+    "FR-029-AC-10",
+    "FR-029-AC-11",
+    "FR-029-AC-12"
+)]
 fn constraint_rules(
     document: &Document<'_>,
     constraint: &Json,
@@ -2631,6 +2638,19 @@ fn constraint_rules(
                     "a numeric keyword takes an exact string for integer and decimal, or a JSON number for float32 and float64",
                 ),
             }
+        }
+        if matches!(keyword, "min" | "max" | "exclusiveMin" | "exclusiveMax")
+            && matches!(scalar, "date" | "datetime" | "duration")
+            && !matches!(
+                constraint.get("operands").and_then(|o| o.get("value")),
+                Some(Json::Str(_))
+            )
+        {
+            sink.emit(
+                child(&child(constraint_at, "operands"), "value"),
+                INVALID_OPERAND,
+                "a date, datetime or duration bound is an ISO 8601 string",
+            );
         }
         if keyword == "enumValues" {
             if let Some(values) = constraint
