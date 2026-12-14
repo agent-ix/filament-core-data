@@ -1,0 +1,62 @@
+{
+	"id": "ENV-020",
+	"title": "A frame entry that is not a string is refused at the entry",
+	"family": "envelope",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/name",
+			"value": "resize"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/frame",
+			"value": {
+				"modifies": [],
+				"creates": [],
+				"deletes": [],
+				"modifies_receiver": [1]
+			}
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`properties`, `items` and a schema-valued `additionalProperties` yield the"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-255",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/operations/0/frame/modifies_receiver/0",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "type: schema violation",
+					"owner": "ix://agent-ix/conformance/Root/resize",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

@@ -2684,7 +2684,9 @@ fn frame_schema(frame: &Json, at: &str, f: &mut Findings) {
     );
 }
 
-/// An array whose every element is a string; a defect is reported at the array.
+/// An array whose every element is a string; an element that is not one is
+/// reported at the element, as the schema's `items` reports it.
+#[implements("FR-068-AC-46")]
 fn string_list(value: Option<&Json>, at: &str, what: &str, f: &mut Findings) {
     let Some(value) = value else {
         return;
@@ -2692,13 +2694,10 @@ fn string_list(value: Option<&Json>, at: &str, what: &str, f: &mut Findings) {
     if !expect_array(value, at, what, f) {
         return;
     }
-    if value
-        .as_array()
-        .unwrap_or(&[])
-        .iter()
-        .any(|item| item.as_str().is_none())
-    {
-        f.push(at, format!("{what} entries are strings"));
+    for (position, item) in value.as_array().unwrap_or(&[]).iter().enumerate() {
+        if item.as_str().is_none() {
+            f.push(&index(at, position), format!("{what} entries are strings"));
+        }
     }
 }
 
