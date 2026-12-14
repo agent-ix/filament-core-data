@@ -215,6 +215,7 @@ valid instance data.
 | FR-050-AC-25 | A constraint in the own `constraints` list of a field, an operation parameter or a redefining field whose `appliesTo` names that member is admitted by the independent oracle and judged for applicability and operands over the member's `typeRef`. | Test |
 | FR-050-AC-26 | A constraint whose `appliesTo` names a declared alias whose `target` names no declared type raises no diagnostic at its `appliesTo` and no `CONSTRAINT_NOT_APPLICABLE`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle, whether it sits in a type definition's list or in a field's or parameter's own list. | Test (TC-2180) |
 | FR-050-AC-27 | An alias whose `target` names no declared type is refused with `agent-ix.semantic-ir.UNRESOLVED_TYPE_REF` at its `target`, and only there, when a constraint names it, by the Rust IR reader, the Rust TypeScript admission, the Python adapter and the independent oracle. | Test (TC-2180) |
+| FR-050-AC-28 | An alias whose `target` names a field or an operation parameter, which is no declared type, is refused with `UNRESOLVED_TYPE_REF` at its `target` by the Rust TypeScript admission, as it is by the Rust IR reader, the Python adapter and the independent oracle. | Test (TC-2229) |
 
 ## Dependencies
 

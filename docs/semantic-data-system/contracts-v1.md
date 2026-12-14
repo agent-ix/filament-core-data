@@ -125,6 +125,8 @@ A constraint whose `appliesTo` names no declared type, alias, field, parameter, 
 type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`.
 For a constraint whose `appliesTo` names a declared alias whose `target` names no declared type, nothing is raised at its `appliesTo` and its keyword is not judged: the alias `target` raises `UNRESOLVED_TYPE_REF`.
 A constraint whose keyword does not apply to its resolved subject raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else; its operands are not judged.
+`enumValues` applies to a scalar subject other than `any` (`JsonObject`), and to no enumeration, union, option or other kind; a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `date`, `datetime` or `duration` subject is a string, and another JSON type raises `INVALID_OPERAND` at `operands/value`.
+An alias whose `target` names a field or an operation parameter raises `UNRESOLVED_TYPE_REF` at that `target`, because a field or parameter is no declared type.
 A constraint whose `appliesTo` is `ix://filament/native/Clock` or an alias that reaches it is
 admitted with `min` or `max` and a canonical non-negative rational `operands.value`; any other keyword
 raises `CONSTRAINT_NOT_APPLICABLE` at the constraint's `keyword`, a value that is
