@@ -566,6 +566,58 @@ pub(super) fn constrain<'a>(
             schema.set(&key, kept);
         }
     }
+    if scalar == Some("float32") {
+        fold_float32_bounds(schema);
+    }
+}
+
+/// Moves the bounds that stand beside the intervals of a `float32` enumeration
+/// into each interval, so that the union is the whole of the schema: a bound
+/// beside a union is a restriction the Python producer cannot attach to it.
+#[implements("FR-100-AC-54")]
+fn fold_float32_bounds(schema: &mut Object) {
+    let Some(branches) = schema
+        .get("anyOf")
+        .and_then(Json::as_array)
+        .map(<[Json]>::to_vec)
+    else {
+        return;
+    };
+    let bounds: Vec<(&str, Json)> = ["minimum", "exclusiveMinimum", "maximum", "exclusiveMaximum"]
+        .into_iter()
+        .filter_map(|key| Some((key, schema.get(key)?.clone())))
+        .collect();
+    if bounds.is_empty() {
+        return;
+    }
+    let folded = branches
+        .into_iter()
+        .map(|branch| {
+            let Some(entries) = branch.as_object() else {
+                return branch;
+            };
+            let mut branch = Object(entries.to_vec());
+            for (key, bound) in &bounds {
+                let lower = key.starts_with("min") || key.starts_with("exclusiveMin");
+                let kept = match (branch.get(key).and_then(Json::as_f64), bound.as_f64()) {
+                    (Some(own), Some(other))
+                        if (lower && own >= other) || (!lower && own <= other) =>
+                    {
+                        None
+                    }
+                    _ => Some(bound.clone()),
+                };
+                if let Some(kept) = kept {
+                    branch.set(key, kept);
+                }
+            }
+            Json::Object(branch.0)
+        })
+        .collect();
+    schema.set("anyOf", Json::Array(folded));
+    for (key, _) in bounds {
+        schema.remove(key);
+    }
 }
 
 /// The keywords a subject's entries repeat that no single bound satisfies at
