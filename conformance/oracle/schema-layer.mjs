@@ -516,26 +516,44 @@ export function schemaSites(bundle, schemas = schemaRegistry()) {
 /** The construct meaning a Rational value type declares (FR-142). */
 const VALUE_TYPE_MEANING = "filament.meaning.model.value-type/v1";
 
+/** The construct meaning a population declares before any type uses it. */
+const POPULATION_MEANING = "filament.meaning.model.population/v1";
+
 /**
  * The construct rows (FR-142): a type or population whose `kind` names no
  * `constructs` entry is refused at its `kind`; a Rational scalar, and a
  * type-level `unit`, on a type whose entry has another meaning than the
  * value-type meaning is refused at the scalar and at the unit. A kind with no
- * entry has no meaning to check, so its kind row stands alone.
+ * entry has no meaning to check, so its kind row stands alone. A kind declared
+ * twice is refused at the later entry's `kind`, and so is an entry no type or
+ * population is of, unless it carries the population meaning.
  */
 function constructRows(bundle) {
 	const ir = isObject(bundle) ? bundle.ir : undefined;
 	if (!isObject(ir)) return [];
 	const meanings = new Map();
-	for (const entry of Array.isArray(ir.constructs) ? ir.constructs : []) {
-		if (isObject(entry) && isObject(entry.kind)) {
-			meanings.set(
-				canonical([entry.kind.module, entry.kind.name]),
-				isObject(entry.construct) ? entry.construct.meaning : undefined,
-			);
-		}
-	}
+	const firstEntry = new Map();
 	const rows = [];
+	for (const [position, entry] of (Array.isArray(ir.constructs)
+		? ir.constructs
+		: []
+	).entries()) {
+		if (!isObject(entry) || !isObject(entry.kind)) continue;
+		const key = canonical([entry.kind.module, entry.kind.name]);
+		if (meanings.has(key)) {
+			rows.push({
+				pointer: `/ir/constructs/${position}/kind`,
+				message: "construct: a kind is declared once",
+			});
+			continue;
+		}
+		meanings.set(
+			key,
+			isObject(entry.construct) ? entry.construct.meaning : undefined,
+		);
+		firstEntry.set(key, position);
+	}
+	const used = new Set();
 	for (const list of ["types", "populations"]) {
 		for (const [position, node] of (Array.isArray(ir[list])
 			? ir[list]
@@ -544,6 +562,7 @@ function constructRows(bundle) {
 			if (!isObject(node) || !isObject(node.kind)) continue;
 			const at = `/ir/${list}/${position}`;
 			const key = canonical([node.kind.module, node.kind.name]);
+			used.add(key);
 			if (!meanings.has(key)) {
 				rows.push({
 					pointer: `${at}/kind`,
@@ -567,6 +586,14 @@ function constructRows(bundle) {
 					});
 				}
 			}
+		}
+	}
+	for (const [key, position] of firstEntry) {
+		if (!used.has(key) && meanings.get(key) !== POPULATION_MEANING) {
+			rows.push({
+				pointer: `/ir/constructs/${position}/kind`,
+				message: "construct: no type or population is of that kind",
+			});
 		}
 	}
 	return rows;
