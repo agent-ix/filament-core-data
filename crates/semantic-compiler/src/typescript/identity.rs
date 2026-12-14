@@ -389,7 +389,7 @@ pub(super) fn value(node: &Json, indent: &str) -> String {
             indent,
         );
     }
-    to_document_string(node)
+    super::types::escape_hidden(to_document_string(node))
 }
 
 fn extension(node: &Json, indent: &str) -> String {

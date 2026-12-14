@@ -97,20 +97,26 @@ fn words(source: &str) -> Result<Vec<&str>, char> {
     Ok(words)
 }
 
-/// A character as a diagnostic quotes it: a control, line-separator, bidirectional
-/// or zero-width character is written as its escape so a name cannot move a
-/// terminal cursor or hide inside a message.
+/// Whether `character` is invisible or reorders the text around it: a line or
+/// paragraph separator, a zero-width character, a direction mark or
+/// bidirectional control, or a byte order mark.
+pub(super) fn is_hidden(character: char) -> bool {
+    matches!(
+        character,
+        '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{061c}'
+            | '\u{feff}'
+    )
+}
+
+/// A character as a diagnostic quotes it: a control or hidden character is
+/// written as its escape so a name cannot move a terminal cursor or hide inside
+/// a message.
 #[implements("FR-055-AC-19")]
 fn shown(character: char) -> String {
-    let hidden = character.is_control()
-        || matches!(
-            character,
-            '\u{200b}'..='\u{200f}'
-                | '\u{2028}'..='\u{202e}'
-                | '\u{2066}'..='\u{2069}'
-                | '\u{feff}'
-        );
-    if hidden {
+    if character.is_control() || is_hidden(character) {
         character.escape_default().to_string()
     } else {
         character.to_string()
