@@ -1,0 +1,109 @@
+{
+	"id": "CONS-061",
+	"title": "A min bound holding a JSON number on a declared date scalar raises INVALID_OPERAND",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Day",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Day",
+				"kind": "scalar",
+				"scalar": "date"
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Day"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/label-date-min",
+					"keyword": "min",
+					"appliesTo": "ix://agent-ix/conformance/Node/label",
+					"operands": {
+						"value": 1
+					},
+					"diagnosticCode": "agent-ix.conformance.LABEL_DATE_MIN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": [
+		"CR-constraint"
+	],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail",
+			"quote": "a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `date`, `datetime` or `duration` subject is a string"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2328",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/constraints/0/operands/value",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_OPERAND",
+					"severity": "error",
+					"message": "min on date takes a string operand",
+					"owner": "ix://agent-ix/conformance/constraint/label-date-min",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

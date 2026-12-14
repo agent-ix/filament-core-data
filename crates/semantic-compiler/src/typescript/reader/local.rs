@@ -28,6 +28,23 @@ const COMPOSITE_CYCLE: &str = "agent-ix.semantic-ir.COMPOSITE_CYCLE";
 const INVALID_CLOCK_MEMBER: &str = "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER";
 /// The native clock type reference: a clock place, never a document node.
 const CLOCK: &str = "ix://filament/native/Clock";
+/// The native value types a map key may be: each has a total canonical key.
+const KEY_NATIVES: &[&str] = &[
+    "Boolean",
+    "Integer",
+    "Float32",
+    "Float64",
+    "Text",
+    "String",
+    "UUID",
+    "Timestamp",
+    "Bytes",
+    "Duration",
+    "JsonObject",
+];
+const INVALID_MAP_KEY: &str = "agent-ix.semantic-ir.INVALID_MAP_KEY";
+const UNRESOLVED_MAP_KEY: &str = "agent-ix.semantic-ir.UNRESOLVED_MAP_KEY";
+const INVALID_OPTION_INNER: &str = "agent-ix.semantic-ir.INVALID_OPTION_INNER";
 
 mod operands;
 
@@ -102,7 +119,7 @@ impl<'a> Symbols<'a> {
         let mut seen = HashSet::new();
         let mut current = start;
         while seen.insert(current) {
-            let next = if let Some(field) = self.fields.get(current) {
+            let next = if let Some(field) = self.fields.get(current).filter(|_| current == start) {
                 if let Some(policy) = field.get("decimal").and_then(policy_of) {
                     return Some(policy);
                 }
@@ -143,7 +160,7 @@ impl<'a> Symbols<'a> {
             if let Some(scalar) = native(current) {
                 return (scalar == "decimal").then_some(policies);
             }
-            if let Some(field) = self.fields.get(current) {
+            if let Some(field) = self.fields.get(current).filter(|_| current == start) {
                 if field.get("decimal").is_some() {
                     policies.push(None);
                 }
@@ -175,8 +192,84 @@ impl<'a> Symbols<'a> {
         self.names(name) || name == CLOCK
     }
 
+    /// Whether the alias chain from `start` returns to `start`.
+    fn closes_cycle(&self, start: &str) -> bool {
+        let mut seen = HashSet::new();
+        let mut current = start;
+        loop {
+            let Some(definition) = self.types.get(current) else {
+                return false;
+            };
+            if text(definition, "kind") != Some("alias") {
+                return false;
+            }
+            let Some(next) = text(definition, "target") else {
+                return false;
+            };
+            if next == start {
+                return true;
+            }
+            if !seen.insert(next) {
+                return false;
+            }
+            current = next;
+        }
+    }
+
+    /// Whether an alias or reference target names a type: a declared type, a
+    /// native type or the native clock. A field or parameter is no type.
+    fn declares(&self, name: &str) -> bool {
+        self.types.contains_key(name) || native(name).is_some() || name == CLOCK
+    }
+
     fn names(&self, name: &str) -> bool {
         self.types.contains_key(name) || self.fields.contains_key(name) || native(name).is_some()
+    }
+
+    /// Whether a map `keys` reference names a type: a unit, a native type or a
+    /// declared type.
+    fn names_key_type(&self, keys: &str) -> bool {
+        quantity(keys) || keys.starts_with("ix://filament/native/") || self.types.contains_key(keys)
+    }
+
+    /// Whether a map `keys` reference reaches a scalar key type: a native value
+    /// type with a total canonical key, a unit, a declared scalar of `integer` or
+    /// `string`, an enumeration, or a union none of whose cases carries a
+    /// payload. A chain that ends at no declared type, and a closed alias chain,
+    /// pass here: the first is reported by `names_key_type` when it is the
+    /// `keys` itself and by the alias rule otherwise.
+    fn scalar_key(&self, start: &str) -> bool {
+        let mut seen = HashSet::new();
+        let mut current = start;
+        loop {
+            if quantity(current) {
+                return true;
+            }
+            if let Some(name) = current.strip_prefix("ix://filament/native/") {
+                return KEY_NATIVES.contains(&name);
+            }
+            let Some(definition) = self.types.get(current) else {
+                return true;
+            };
+            if !seen.insert(current) {
+                return true;
+            }
+            return match text(definition, "kind") {
+                Some("alias") => match text(definition, "target") {
+                    Some(next) => {
+                        current = next;
+                        continue;
+                    }
+                    None => true,
+                },
+                Some("scalar") => matches!(text(definition, "scalar"), Some("integer" | "string")),
+                Some("enum") => true,
+                Some("union") => array(definition, "variants")
+                    .iter()
+                    .all(|case| case.get("payloadType").is_none()),
+                _ => false,
+            };
+        }
     }
 
     fn resolve(&mut self, start: &'a str) -> (Subject<'a>, usize) {
@@ -184,6 +277,14 @@ impl<'a> Symbols<'a> {
         let mut current = start;
         let mut seen = HashSet::new();
         let (subject, mut distance) = loop {
+            // Only the walk start may be a field or parameter: an alias or a
+            // reference target naming one is no declared type.
+            if current != start
+                && self.fields.contains_key(current)
+                && !self.types.contains_key(current)
+            {
+                break (Subject::Missing, 0);
+            }
             if let Some(answer) = self.resolution.get(current) {
                 break *answer;
             }
@@ -199,7 +300,7 @@ impl<'a> Symbols<'a> {
             if current == CLOCK {
                 break (Subject::Clock, 0);
             }
-            let edge = if let Some(field) = self.fields.get(current) {
+            let edge = if let Some(field) = self.fields.get(current).filter(|_| current == start) {
                 text(field, "typeRef")
             } else if let Some(definition) = self.types.get(current) {
                 if matches!(text(definition, "kind"), Some("alias" | "reference")) {
@@ -390,7 +491,13 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31")]
+    #[implements(
+        "FR-146-AC-29",
+        "FR-146-AC-30",
+        "FR-146-AC-31",
+        "FR-068-AC-55",
+        "FR-148-AC-10"
+    )]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
         if text(node, "kind") == Some("sequence") {
@@ -417,6 +524,40 @@ impl<'a> Check<'a> {
                 true,
             ),
             _ => {}
+        }
+        if text(node, "kind") == Some("map") {
+            if let Some(keys) = text(node, "keys") {
+                if !self.symbols.names_key_type(keys) {
+                    self.emit(
+                        UNRESOLVED_MAP_KEY,
+                        child(at, "keys"),
+                        "the map key resolves to no declared type",
+                    );
+                } else if !self.symbols.scalar_key(keys) {
+                    self.emit(
+                        INVALID_MAP_KEY,
+                        child(at, "keys"),
+                        "a map key is a scalar key type with a total canonical key",
+                    );
+                }
+            }
+        }
+        if text(node, "kind") == Some("option") {
+            if let Some(inner) = text(node, "inner") {
+                if matches!(self.symbols.resolve(inner).0, Subject::Clock) {
+                    self.emit(
+                        INVALID_OPTION_INNER,
+                        child(at, "inner"),
+                        "an option inner is no clock",
+                    );
+                }
+            }
+        }
+        for (position, entry) in array(node, "positions").iter().enumerate() {
+            if let Some(start) = text(entry, "typeRef") {
+                let at = index(&child(at, "positions"), position);
+                self.decimal_policy_site(start, None, &child(&at, "typeRef"));
+            }
         }
         for (kind, member) in [("map", "values"), ("reference", "target")] {
             if text(node, "kind") == Some(kind) {
@@ -519,25 +660,29 @@ impl<'a> Check<'a> {
         }
     }
 
+    #[implements("FR-050-AC-28", "FR-050-AC-29", "FR-050-AC-30")]
     fn alias(&mut self, node: &'a Json, at: &str) {
         let (Some(owner), Some(target)) = (text(node, "identity"), text(node, "target")) else {
             return;
         };
         let (subject, distance) = self.symbols.resolve(owner);
         let pointer = child(at, "target");
-        if matches!(subject, Subject::Cycle) {
+        // Only an alias that closes the cycle is at fault: one that leads into
+        // it, or whose target names a field that names it, raises nothing here.
+        let cycle = matches!(subject, Subject::Cycle);
+        if cycle && text(node, "kind") == Some("alias") && self.symbols.closes_cycle(owner) {
             self.emit(
                 ALIAS_CYCLE,
                 pointer,
                 "an alias chain closes on itself and resolves to nothing",
             );
-        } else if distance > self.limits.max_alias_depth {
+        } else if !cycle && distance > self.limits.max_alias_depth {
             self.emit(
                 DEPTH_LIMIT,
                 pointer,
                 "alias expansion is bounded at the declared finite depth",
             );
-        } else if !self.symbols.holds(target)
+        } else if !self.symbols.declares(target)
             && !(text(node, "kind") == Some("reference") && self.symbols.exported.contains(target))
         {
             self.emit(
@@ -576,6 +721,8 @@ impl<'a> Check<'a> {
         "FR-050-AC-21",
         "FR-050-AC-23",
         "FR-050-AC-26",
+        "FR-050-AC-30",
+        "FR-050-AC-31",
         "FR-146-AC-27"
     )]
     fn constraints(&mut self, node: &'a Json, at: &str) {
@@ -622,16 +769,19 @@ impl<'a> Check<'a> {
             };
             let (subject, hops) = self.symbols.resolve(subject_ref);
             let own = text(node, "identity") == Some(identity);
-            if matches!(subject, Subject::Missing)
-                && !own
-                && self
-                    .symbols
-                    .types
-                    .get(identity)
-                    .is_some_and(|definition| text(definition, "kind") == Some("alias"))
+            if matches!(subject, Subject::Cycle)
+                || (matches!(subject, Subject::Missing)
+                    && (own
+                        || self
+                            .symbols
+                            .types
+                            .get(identity)
+                            .is_some_and(|definition| text(definition, "kind") == Some("alias"))))
             {
-                // The alias `target` that ends the chain at nothing carries the
-                // finding; the keyword is judged over nothing.
+                // The alias `target` that ends the chain at nothing, or the
+                // alias that closes the cycle, carries the finding; the keyword
+                // is judged over nothing, and a member typed by such a chain
+                // reports nothing at its own constraint.
                 continue;
             }
             if matches!(subject, Subject::Missing) && !own {
@@ -740,8 +890,38 @@ impl<'a> Check<'a> {
         );
         if let Some(target) = text(node, "typeRef") {
             self.decimal_policy_site(target, Some((node, at)), at);
+            self.default_value(node, target, at);
         }
         self.constraints(node, at);
+    }
+
+    /// A numeric `defaultValue` is spelled for the scalar the member resolves to
+    /// and, for a decimal, lies inside the policy the walk carries.
+    #[implements("FR-144-AC-42", "FR-144-AC-43")]
+    fn default_value(&mut self, node: &'a Json, target: &'a str, at: &str) {
+        let Some(default) = node.get("defaultValue") else {
+            return;
+        };
+        let (subject, distance) = self.symbols.resolve(target);
+        if distance > self.limits.max_alias_depth {
+            return;
+        }
+        let scalar = match subject {
+            Subject::Native(scalar) => Some(scalar),
+            Subject::Defined(definition) => text(definition, "scalar"),
+            _ => None,
+        };
+        let policy = node
+            .get("decimal")
+            .and_then(policy_of)
+            .or_else(|| self.symbols.decimal_policy(target));
+        if let Some(code) = operands::default_value(default, scalar, policy) {
+            self.emit(
+                code,
+                child(at, "defaultValue"),
+                "a default value is spelled for the scalar its member resolves to",
+            );
+        }
     }
 
     /// A clock member is not nullable and carries no default, unit, decimal policy
@@ -801,7 +981,7 @@ impl<'a> Check<'a> {
         if let Some(returns) = node.get("returns") {
             let at = child(at, "returns");
             if let Some(start) = text(returns, "typeRef") {
-                self.decimal_policy_site(start, None, &at);
+                self.decimal_policy_site(start, Some((returns, &at)), &at);
             }
             self.named(
                 returns,

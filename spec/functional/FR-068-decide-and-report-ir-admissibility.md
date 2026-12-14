@@ -113,6 +113,7 @@ not.
 
 - `admitIr` SHALL decide the uniqueness of an extension `identity` against a set local to the node that carries the `extensions[]` list, so that two entries of one node's `extensions[]`, or two entries of the document-level `extensions[]`, sharing an `identity` raise `DUPLICATE_IDENTITY` at the second entry's `identity` pointer.
 - `admitIr` SHALL NOT enter an extension `identity` into the declaration-identity set it decides `DUPLICATE_IDENTITY` over for `types`, `fields`, `variants`, `operations`, `relationships`, `clauses`, and `occurrences`, because an extension identity names a capability the node carries and not a declaration the document makes; a document whose several definitions each carry `ix://agent-ix/semantic-core/ext/kernel-scalar` is admissible (agent-ix/filament-core-data#88, owner ruling of 2026-09-09).
+- A `map` whose `keys` names a type that is no scalar key type SHALL raise `INVALID_MAP_KEY` at the map's `keys` in the Rust IR reader and the Rust TypeScript admission, and no generation target SHALL accept such a map; the scalar key types are those of the contracts-v1 map-type rule.
 - Every code in the table SHALL be written with the `agent-ix.semantic-ir.` prefix the register publishes.
 - If an alias chain is both cyclic and deeper than the bound, then `admitIr` SHALL report `ALIAS_CYCLE`, because a cycle is the more specific fact and a depth report would hide it.
 - `admit.mjs` SHALL declare its own closed code register as an exported frozen object, in the manner of `DIAGNOSTIC_CODES`, and SHALL spell a code nowhere else.
@@ -287,6 +288,9 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-52 | The Rust TypeScript admission refuses a `packageGraph` whose `rootPackage` names no entry of `packages`, or more than one, with `SCHEMA_VIOLATION` at `/packageGraph/rootPackage`, when the bundle has no schema-violation site. | Test (TC-2142) |
 | FR-068-AC-53 | The Rust TypeScript admission refuses a `packageGraph` entry whose `identity` does not follow its predecessor's in code-unit order, with `SCHEMA_VIOLATION` at `/packageGraph/packages/<i>/identity`, when the bundle has no schema-violation site. | Test (TC-2142) |
 | FR-068-AC-54 | The Rust TypeScript admission refuses an `imports` or `exports` item that does not follow its predecessor in code-unit order, with `SCHEMA_VIOLATION` at `/packageGraph/packages/<i>/<imports or exports>/<j>`, when the bundle has no schema-violation site. | Test (TC-2142) |
+| FR-068-AC-55 | The Rust TypeScript admission refuses a `map` whose `keys` names a type that is no scalar key type (contracts-v1, "Structural model detail"), a declared `uuid` or `duration` scalar included, with `INVALID_MAP_KEY` at the map's `keys`, as the Rust IR reader does. | Test (TC-2223) |
+| FR-068-AC-56 | A map keyed by a declared `uuid` scalar, a declared `duration` scalar or a declared `bytes` scalar that carries a constraint is refused once with `INVALID_MAP_KEY` at the map's `keys` by every generation target, and none writes a file. | Test (TC-2224) |
+| FR-068-AC-57 | The Rust TypeScript admission refuses a `map` whose `keys` names no declared type, native type or unit with `UNRESOLVED_MAP_KEY` at the map's `keys`, as the Rust IR reader does. | Test (TC-2239) |
 
 ## Dependencies
 

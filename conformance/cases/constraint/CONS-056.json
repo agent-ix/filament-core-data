@@ -1,0 +1,85 @@
+{
+	"id": "CONS-056",
+	"title": "A max bound holding a JSON number on a duration field raises INVALID_OPERAND",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/Duration"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/label-duration-max",
+					"keyword": "max",
+					"appliesTo": "ix://agent-ix/conformance/Node/label",
+					"operands": {
+						"value": 1
+					},
+					"diagnosticCode": "agent-ix.conformance.LABEL_DURATION_MAX",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `date`, `datetime` or `duration` subject is a string, and another JSON type raises `INVALID_OPERAND` at `operands/value`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2329",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/constraints/0/operands/value",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_OPERAND",
+					"severity": "error",
+					"message": "max on duration takes a string operand",
+					"owner": "ix://agent-ix/conformance/constraint/label-duration-max",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

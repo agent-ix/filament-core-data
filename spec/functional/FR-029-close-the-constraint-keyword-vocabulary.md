@@ -39,6 +39,8 @@ checks are delegated to Filament.
 - The `pattern` keyword SHALL take `operands { regex: string, dialect: "ecma-262" }` and apply only to `string` scalars.
 - If a `pattern` regex does not compile under the named dialect, then IR validation SHALL fail at the constraint with its locus.
 - The `enumValues` keyword SHALL take `operands { values: array (minItems 1, uniqueItems) }` whose items are typed by the applied scalar kind, and apply only to `scalar` kinds.
+- The `enumValues` keyword SHALL NOT apply to the `any` scalar (`JsonObject`), which no item types (FR-032, FR-139), or to an enumeration, a union, an option or any other kind that is not a scalar.
+- If a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `date`, `datetime` or `duration` subject is not a JSON string, then every reader SHALL raise `INVALID_OPERAND` at `operands/value`.
 - The `nonEmpty` keyword SHALL take `operands {}` and apply only to `string`, `bytes`, `sequence`, and `map` kinds.
 - The `unique` keyword SHALL take `operands {}` and apply only to `sequence` kinds; it constrains element uniqueness of the sequence type itself, while FR-027 `multiplicity.unique` constrains a field's collection.
 - The `format` keyword SHALL take `operands { name: string }` where `name` is a namespaced format identifier, and apply only to `string` scalars.
@@ -67,8 +69,13 @@ checks are delegated to Filament.
 | FR-029-AC-7 | A `minLength` constraint applied to an `integer` scalar fails validation with the constraint's locus. | Test |
 | FR-029-AC-8 | A `pattern` constraint whose `regex` does not compile under `ecma-262` fails validation. | Test |
 | FR-029-AC-9 | A `min` bound on a `string` field and a `min` bound on a `uuid` field raise `CONSTRAINT_NOT_APPLICABLE` at the constraint and no `INVALID_OPERAND`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2190) |
+| FR-029-AC-10 | An `enumValues` constraint on a field typed `ix://filament/native/JsonObject` raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2220) |
+| FR-029-AC-11 | An `enumValues` constraint on a field typed by an enumeration raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2221) |
+| FR-029-AC-12 | A `min` bound whose operand is a JSON number on a `datetime`, `date` or `duration` field raises `INVALID_OPERAND` at `operands/value`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2222) |
+| FR-029-AC-13 | `enumValues` applies only to scalar kinds; `any` (`JsonObject`) is not a scalar kind for it. | Test (TC-2220) |
 
 ## Dependencies
 
 - **Upstream**: [FR-020](./FR-020-define-semantic-type-system-and-identity.md), [FR-025](./FR-025-classify-semantic-and-target-compatibility.md) (classifier corpus for CON-2), [US-006](../usecase/US-006-declare-typed-domain-structure.md)
 - **Downstream**: semantic-core `ConstraintDecl` (issue #35)
+- **Open questions**: PLAT-2333: the Rust IR reader admits `unique` on a map, which the independent oracle refuses with `CONSTRAINT_NOT_APPLICABLE`; refusing it at the reader displaces the generation-time refusal TC-2161 pins.

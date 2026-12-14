@@ -300,7 +300,7 @@ export function resolveKind(
 	const definition = types.get(typeRef);
 	if (!definition) return undefined;
 	if (definition.kind === "alias")
-		return resolveKind(types, definition.target, fields, seen);
+		return resolveKind(types, definition.target, new Map(), seen);
 	return {
 		kind: String(definition.kind),
 		scalar:
@@ -858,7 +858,7 @@ function checkField(
 			message: "optional presence on a single option would nest options",
 		});
 	const resolved = resolveKind(types, field.typeRef);
-	if (!resolved) {
+	if (!resolved && types.get(String(field.typeRef))?.kind !== "alias") {
 		diagnostics.push({
 			code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
 			path: `${path}.typeRef`,
@@ -911,7 +911,15 @@ function checkField(
 	if (
 		Object.hasOwn(field, "defaultValue") &&
 		resolved?.kind === "scalar" &&
-		!valueAdmitted(resolved.scalar, field.defaultValue)
+		(!valueAdmitted(resolved.scalar, field.defaultValue) ||
+			(resolved.scalar === "decimal" &&
+				!decimalWithinPolicy(
+					field.defaultValue,
+					(isObject(field.decimal)
+						? field
+						: decimalPolicies(types, field.typeRef, fields)[0]
+					)?.decimal,
+				)))
 	) {
 		diagnostics.push({
 			code: "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
@@ -979,7 +987,10 @@ function checkConstraint(
 	if (!resolved) {
 		// A subject naming a declared alias is not itself unresolved: the alias
 		// `target` that ends the chain at nothing carries the finding.
-		if (types.get(String(constraint.appliesTo))?.kind !== "alias")
+		if (
+			types.get(String(constraint.appliesTo))?.kind !== "alias" &&
+			owner === undefined
+		)
 			diagnostics.push({
 				code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
 				path: `${path}.appliesTo`,
@@ -1087,6 +1098,37 @@ function checkConstraint(
 	}
 }
 
+/**
+ * Whether an alias is the one at fault in its chain, at its own `target`: its
+ * `target` names no declared type, or the chain from it returns to it. An alias
+ * that merely leads into either, and a position that names such an alias, is
+ * not (contracts-v1, "Structural model detail").
+ */
+function aliasFault(
+	types: Map<string, JsonObject>,
+	definition: JsonObject,
+): "cycle" | "unresolved" | undefined {
+	const target = definition.target;
+	if (typeof target !== "string") return undefined;
+	if (
+		target === CLOCK_REFERENCE ||
+		target.startsWith(QUANTITY_REFERENCE) ||
+		nativeScalar(target) !== undefined
+	)
+		return undefined;
+	if (!types.has(target)) return "unresolved";
+	const seen = new Set<string>();
+	for (let current = target; !seen.has(current); ) {
+		if (current === definition.identity) return "cycle";
+		seen.add(current);
+		const next = types.get(current);
+		if (next?.kind !== "alias" || typeof next.target !== "string")
+			return undefined;
+		current = next.target;
+	}
+	return undefined;
+}
+
 function checkTypeDefinition(
 	definition: JsonObject,
 	path: string,
@@ -1095,6 +1137,21 @@ function checkTypeDefinition(
 	lockExports: Set<string>,
 	diagnostics: Diagnostic[],
 ): void {
+	if (definition.kind === "alias") {
+		const fault = aliasFault(types, definition);
+		if (fault !== undefined)
+			diagnostics.push({
+				code:
+					fault === "cycle"
+						? "agent-ix.semantic-ir.ALIAS_CYCLE"
+						: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+				path: `${path}.target`,
+				message:
+					fault === "cycle"
+						? "an alias chain closes on itself"
+						: "the alias target resolves to no declared type",
+			});
+	}
 	if (definition.kind === "option" && typeof definition.inner === "string") {
 		const inner = definition.inner;
 		const terminal = optionLeaf(types, inner);
@@ -1194,6 +1251,15 @@ function checkTypeDefinition(
 			variant.payloadType,
 			undefined,
 			`${path}.variants.${index}.payloadType`,
+			diagnostics,
+		);
+	for (const [index, position] of asArray(definition.positions).entries())
+		checkDecimalWalk(
+			types,
+			fields,
+			position.typeRef,
+			undefined,
+			`${path}.positions.${index}.typeRef`,
 			diagnostics,
 		);
 	for (const [index, field] of asArray(definition.fields).entries())
@@ -1326,7 +1392,7 @@ function checkTypeDefinition(
 				types,
 				fields,
 				operation.returns.typeRef,
-				undefined,
+				operation.returns,
 				`${path}.operations.${index}.returns`,
 				diagnostics,
 			);
@@ -1337,7 +1403,11 @@ function checkTypeDefinition(
 				fields,
 				diagnostics,
 			);
-			if (!special && !resolveKind(types, operation.returns.typeRef)) {
+			if (
+				!special &&
+				!resolveKind(types, operation.returns.typeRef) &&
+				types.get(String(operation.returns.typeRef))?.kind !== "alias"
+			) {
 				diagnostics.push({
 					code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
 					path: `${path}.operations.${index}.returns.typeRef`,
@@ -1520,9 +1590,15 @@ export function readSemanticIr(
 		nodePaths.set(definition, `types.${position}`);
 		for (const [member, field] of asArray(definition.fields).entries())
 			nodePaths.set(field, `types.${position}.fields.${member}`);
-		for (const [o, operation] of asArray(definition.operations).entries())
+		for (const [o, operation] of asArray(definition.operations).entries()) {
 			for (const [q, param] of asArray(operation.params).entries())
 				nodePaths.set(param, `types.${position}.operations.${o}.params.${q}`);
+			if (isObject(operation.returns))
+				nodePaths.set(
+					operation.returns,
+					`types.${position}.operations.${o}.returns`,
+				);
+		}
 	}
 	constructShapes.set(types, shapes);
 	const exports = new Set(lockExports);
