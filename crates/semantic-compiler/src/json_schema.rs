@@ -178,20 +178,59 @@ fn unordered<'a>(view: &View<'a>, identity: &str) -> Option<&'a str> {
         .find_map(|name| view.scalar(identity, Some(name)))
 }
 
+/// Whether a value of the type `identity` holds a decimal or a float32 member at
+/// any depth: through aliases, sequences, map values, union variants and the
+/// fields of a record.
+#[implements("FR-100-AC-35")]
+fn holds_by_value(view: &View<'_>, ir: &Json, identity: &str, seen: &mut BTreeSet<String>) -> bool {
+    if !seen.insert(identity.to_owned()) {
+        return false;
+    }
+    if matches!(
+        view.scalar(identity, Some("float32")),
+        Some("decimal" | "float32")
+    ) {
+        return true;
+    }
+    let Some(node) = list(ir, "types")
+        .iter()
+        .find(|node| text(node, "identity") == identity)
+    else {
+        return false;
+    };
+    match text(node, "kind") {
+        "alias" | "reference" => holds_by_value(view, ir, text(node, "target"), seen),
+        "sequence" => holds_by_value(view, ir, text(node, "items"), seen),
+        "map" => holds_by_value(view, ir, text(node, "values"), seen),
+        "union" => list(node, "variants")
+            .iter()
+            .any(|variant| holds_by_value(view, ir, text(variant, "payloadType"), seen)),
+        _ => view
+            .effective_fields(node)
+            .iter()
+            .any(|field| holds_by_value(view, ir, text(field, "typeRef"), seen)),
+    }
+}
+
 fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
-    // The legacy backend refuses decimal uniqueness. FR-100 separately calls
-    // for the same refusal for Float32; that change would alter existing output.
+    // JSON Schema compares the wire text of two items, and Rust and TypeScript
+    // compare their values (FR-144), so uniqueness over an item that holds a
+    // decimal or a float32 is a loss.
     let mut diagnostics = Vec::new();
     for definition in list(ir, "types") {
         if text(definition, "kind") == "sequence"
-            && view.scalar(text(definition, "items"), None) == Some("decimal")
             && (get(get(definition, "multiplicity"), "unique").as_bool() == Some(true)
                 || view
                     .constraints_of(definition)
                     .iter()
                     .any(|entry| text(entry, "keyword") == "unique"))
+            && holds_by_value(view, ir, text(definition, "items"), &mut BTreeSet::new())
         {
-            diagnostics.push(decimal_refusal("decimal", definition, "uniqueness"));
+            diagnostics.push(decimal_refusal(
+                "decimal or float32",
+                definition,
+                "uniqueness",
+            ));
         }
         if let Some(scalar) = view
             .scalar(text(definition, "identity"), None)
@@ -206,6 +245,13 @@ fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
             );
         }
         for field in view.effective_fields(definition) {
+            let unique = get(get(field, "multiplicity"), "unique").as_bool() == Some(true)
+                || list(field, "constraints")
+                    .iter()
+                    .any(|entry| text(entry, "keyword") == "unique");
+            if unique && holds_by_value(view, ir, text(field, "typeRef"), &mut BTreeSet::new()) {
+                diagnostics.push(decimal_refusal("decimal or float32", field, "uniqueness"));
+            }
             let Some(scalar) = view
                 .scalar(text(field, "typeRef"), None)
                 .or_else(|| unordered(view, text(field, "typeRef")))
@@ -213,11 +259,6 @@ fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
             else {
                 continue;
             };
-            if scalar == "decimal"
-                && get(get(field, "multiplicity"), "unique").as_bool() == Some(true)
-            {
-                diagnostics.push(decimal_refusal("decimal", field, "uniqueness"));
-            }
             decimal_bounds(
                 scalar,
                 field,

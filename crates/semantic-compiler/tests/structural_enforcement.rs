@@ -3442,3 +3442,118 @@ fn a_unique_named_sequence_generates_in_every_python_profile_at_every_name_lengt
         }
     }
 }
+
+/// Uniqueness over members that hold a decimal or a float32, at any depth, is a
+/// declared loss in JSON Schema and both Python targets, which compare wire
+/// text, while Rust and TypeScript compare by value; a collection of members
+/// that hold neither generates everywhere.
+#[trace("TC-2167", "FR-100-AC-35")]
+#[test]
+fn unique_over_members_that_hold_a_decimal_or_float32_is_a_loss_outside_rust_and_typescript() {
+    let node = |ir: &mut Value, template: &str, name: &str, extra: Value| {
+        let mut node = type_mut(ir, template).clone();
+        node["identity"] = json!(format!("ix://agent-ix/verdicts/{name}"));
+        node["displayName"] = json!(name);
+        node["constraints"] = json!([]);
+        for (key, value) in extra.as_object().unwrap() {
+            node[key] = value.clone();
+        }
+        ir["types"].as_array_mut().unwrap().push(node);
+    };
+    let reference = |name: &str| json!(format!("ix://agent-ix/verdicts/{name}"));
+    for (held, scalar, expected_loss) in [
+        ("Amount", "decimal", true),
+        ("Ratio", "float32", true),
+        ("Plain", "string", false),
+    ] {
+        for shape in ["list", "alias", "map", "member"] {
+            let mut ir = verdict_fixture();
+            node(&mut ir, "Cap", held, json!({"scalar": scalar}));
+            if scalar == "decimal" {
+                type_mut(&mut ir, held)["decimal"] = json!({"precision": 10, "scale": 2});
+            }
+            let mut price = type_mut(&mut ir, "Raw").clone();
+            price["identity"] = json!("ix://agent-ix/verdicts/Price");
+            price["displayName"] = json!("Price");
+            price["fields"][0]["identity"] = json!("ix://agent-ix/verdicts/Price/held");
+            price["fields"][0]["name"] = json!("held");
+            price["fields"][0]["typeRef"] = reference(held);
+            price["fields"] = json!([price["fields"][0].clone()]);
+            ir["types"].as_array_mut().unwrap().push(price);
+            match shape {
+                "list" => {
+                    node(
+                        &mut ir,
+                        "Distinct",
+                        "Priced",
+                        json!({"items": reference("Price")}),
+                    );
+                    constraint_entry(&mut ir, "Priced", "Priced", "unique", json!({}));
+                }
+                "alias" => {
+                    node(
+                        &mut ir,
+                        "Distinct",
+                        "Priced",
+                        json!({"items": reference("Price")}),
+                    );
+                    node(
+                        &mut ir,
+                        "Small",
+                        "Rewrapped",
+                        json!({"target": reference("Priced")}),
+                    );
+                    constraint_entry(&mut ir, "Priced", "Priced", "unique", json!({}));
+                }
+                "map" => {
+                    node(
+                        &mut ir,
+                        "Dictionary",
+                        "Table",
+                        json!({"values": reference("Price")}),
+                    );
+                    node(
+                        &mut ir,
+                        "Distinct",
+                        "Priced",
+                        json!({"items": reference("Table")}),
+                    );
+                    constraint_entry(&mut ir, "Priced", "Priced", "unique", json!({}));
+                }
+                _ => {
+                    node(
+                        &mut ir,
+                        "Distinct",
+                        "Priced",
+                        json!({"items": reference("Price")}),
+                    );
+                    let mut field = type_mut(&mut ir, "Raw")["fields"][0].clone();
+                    field["identity"] = json!("ix://agent-ix/verdicts/Raw/many");
+                    field["name"] = json!("many");
+                    field["typeRef"] = reference("Price");
+                    field["multiplicity"] =
+                        json!({"lower": 0, "upper": 4, "ordered": false, "unique": true});
+                    type_mut(&mut ir, "Raw")["fields"]
+                        .as_array_mut()
+                        .unwrap()
+                        .push(field);
+                }
+            }
+            for target in FIVE {
+                let found = blocking(&ir, target);
+                let lossy = expected_loss && !matches!(target, "rust" | "typescript");
+                assert_eq!(
+                    found.len(),
+                    usize::from(lossy),
+                    "{target} {held} {shape}: {found:#?}"
+                );
+                if lossy {
+                    assert_eq!(
+                        found[0].0, "agent-ix.compiler.UNDECLARED_LOSS",
+                        "{target} {held} {shape}"
+                    );
+                }
+            }
+        }
+    }
+}

@@ -4,8 +4,11 @@ use std::sync::LazyLock;
 
 // The source emitted as errors.ts, with the one Bytes pattern the JSON Schema
 // target renders. It imports no consumer or host code.
-static SOURCE: LazyLock<String> =
-    LazyLock::new(|| RUNTIME.replace("@BYTES_PATTERN@", BYTES_PATTERN));
+static SOURCE: LazyLock<String> = LazyLock::new(|| {
+    RUNTIME
+        .replace("@BYTES_PATTERN@", BYTES_PATTERN)
+        .replace("@DURATION_PATTERN@", crate::enforcement::DURATION)
+});
 
 #[cfg(test)]
 pub(super) fn source() -> &'static str {
@@ -116,6 +119,39 @@ export function isRfc3339DateTime(value: string): boolean {
 	const sign = match[7] === "-" ? -1 : 1;
 	const utcMinutes = hour * 60 + minute - sign * (offsetHour * 60 + offsetMinute);
 	return (((utcMinutes % 1440) + 1440) % 1440) === 23 * 60 + 59;
+}
+
+/** The order key of a valid full-date or date-time: whole seconds counted as 86401 per UTC day so that a leap second sorts between 23:59:59 and the next midnight, and the first 18 fraction digits without trailing zeros. */
+function instantKey(value: string): [number, string] {
+	const match =
+		/^(\d{4})-(\d{2})-(\d{2})(?:[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:[Zz]|([+-])(\d{2}):(\d{2})))?$/.exec(value);
+	if (match === null) return [Number.NaN, ""];
+	const [year, month, day, hour = 0, minute = 0, second = 0] = match.slice(1, 7).map((part) => (part === undefined ? 0 : Number(part)));
+	const shifted = month <= 2 ? year - 1 : year;
+	const era = Math.floor(shifted / 400);
+	const yearOfEra = shifted - era * 400;
+	const dayOfYear = Math.floor((153 * ((month + 9) % 12) + 2) / 5) + day - 1;
+	const days = era * 146097 + yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear - 719468;
+	const sign = match[8] === "-" ? -1 : 1;
+	const offset = match[8] === undefined ? 0 : sign * (Number(match[9]) * 3600 + Number(match[10]) * 60);
+	const total = days * 86400 + hour * 3600 + minute * 60 + second - offset;
+	const fraction = (match[7] ?? "").slice(0, 18).replace(/0+$/, "");
+	if (second === 60) return [(total / 86400 - 1) * 86401 + 86400, fraction];
+	const utcDay = Math.floor(total / 86400);
+	return [utcDay * 86401 + (total - utcDay * 86400), fraction];
+}
+
+/** Orders two valid full-dates or two valid date-times by the instants they name: negative, zero or positive. */
+export function compareInstant(left: string, right: string): number {
+	const [leftSeconds, leftFraction] = instantKey(left);
+	const [rightSeconds, rightFraction] = instantKey(right);
+	if (leftSeconds !== rightSeconds) return leftSeconds < rightSeconds ? -1 : 1;
+	return leftFraction === rightFraction ? 0 : leftFraction < rightFraction ? -1 : 1;
+}
+
+/** Whether a string is an ISO 8601 duration in the one grammar every target enforces. */
+export function isIsoDuration(value: string): boolean {
+	return /@DURATION_PATTERN@/.test(value);
 }
 
 /** Whether a string is an RFC 3339 section 5.6 full-date naming a day that exists. */
@@ -294,6 +330,44 @@ export function isUniqueCollection(value: unknown): boolean {
 		seen.add(form);
 	}
 	return true;
+}
+
+/** A member rewritten so that two members equal by value share one canonical form: decimals by their numeric text, float32 numbers rounded to binary32. */
+type ByValue = "d" | "f" | { u?: ByValue[]; s?: ByValue; m?: ByValue; r?: Record<string, ByValue> };
+
+function byValue(value: unknown, spec: ByValue): unknown {
+	if (spec === "d") {
+		if (typeof value !== "string") return value;
+		const negative = value.startsWith("-");
+		const [whole, fraction = ""] = (negative ? value.slice(1) : value).split(".");
+		return `${negative ? "-" : ""}${whole}.${fraction.replace(/0+$/, "") || "0"}`;
+	}
+	if (spec === "f") return typeof value === "number" ? Math.fround(value) : value;
+	if (typeof spec === "string") return value;
+	const each = spec.u;
+	if (each !== undefined) return each.reduce((current: unknown, one: ByValue) => byValue(current, one), value);
+	const items = spec.s;
+	if (items !== undefined) return Array.isArray(value) ? value.map((member) => byValue(member, items)) : value;
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+	const copy: Record<string, unknown> = {};
+	for (const key of Object.keys(value)) {
+		const member = ownMember(value, key);
+		if (member.state !== "value") continue;
+		const next = spec.m !== undefined ? spec.m : spec.r?.[key];
+		Object.defineProperty(copy, key, {
+			value: next === undefined ? member.value : byValue(member.value, next),
+			enumerable: true,
+			configurable: true,
+			writable: true,
+		});
+	}
+	return copy;
+}
+
+/** A uniqueness check that compares members by value, as the decimals and float32 numbers inside them name. */
+export function uniqueBy(spec: unknown): (value: unknown) => boolean {
+	const shape = spec as ByValue;
+	return (value) => Array.isArray(value) ? isUniqueCollection(value.map((member) => byValue(member, shape))) : true;
 }
 
 /** Float32 uniqueness compares the rounded binary32 values. */

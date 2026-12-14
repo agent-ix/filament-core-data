@@ -438,10 +438,13 @@ pub(crate) const FORMATS: [&str; 8] = [
 /// The grammar of a format whose text a regular expression decides, written
 /// with ASCII classes so that every target reads it alike: the WHATWG HTML
 /// email address and an RFC 3986 absolute URI in ASCII.
+#[implements("FR-100-AC-30")]
 pub(crate) fn grammar(name: &str) -> Option<&'static str> {
     match name {
         "agent-ix:email" | "iana:email" => Some(EMAIL),
         "agent-ix:uri" | "iana:uri" => Some(URI),
+        "agent-ix:duration" => Some(DURATION),
+        "agent-ix:uuid" => Some(UUID),
         _ => None,
     }
 }
@@ -449,6 +452,16 @@ pub(crate) fn grammar(name: &str) -> Option<&'static str> {
 pub(crate) const EMAIL: &str = r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:[.][a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$";
 pub(crate) const URI: &str =
     r"^[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*$";
+
+/// An ISO 8601 duration with no sign: years, months, weeks and days in that
+/// order, then a `T` and hours, minutes and seconds in that order, each a
+/// decimal number, with at least one component.
+/// A UUID as eight, four, four, four and twelve hexadecimal digits of either
+/// case, separated by hyphens.
+pub(crate) const UUID: &str =
+    r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$";
+
+pub(crate) const DURATION: &str = r"^P(?:(?:[0-9]+(?:[.][0-9]+)?Y(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?W(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?D)(?:T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))?|T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))$";
 
 /// The kind and scalar a type reference resolves to through aliases and
 /// native references.
@@ -477,7 +490,7 @@ fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<Str
 /// `unique` over a map, a bound over a duration, and a `format` outside the
 /// registry, each in a type's list or in a member's own list, at the
 /// constraint'"'"'s pointer.
-#[implements("FR-156-CON-2")]
+#[implements("FR-100-AC-29", "FR-100-AC-31", "FR-100-AC-32")]
 fn unsupported(ir: &Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
     use agent_ix_semantic_ir::diag::{Located, Severity};
     let mut found = Vec::new();

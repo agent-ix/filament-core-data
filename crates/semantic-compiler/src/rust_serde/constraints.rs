@@ -6,8 +6,11 @@ use agent_ix_semantic_ir::rules::is_canonical_integer;
 use ix_trace_rs::implements;
 
 static NULL: Json = Json::Null;
-const SECOND: i128 = 1_000_000_000;
-const DAY: i128 = 86_400 * SECOND;
+/// Units of one second: an instant keeps up to 18 fraction digits.
+const FRACTION: i128 = 1_000_000_000_000_000_000;
+/// Units of one UTC day, which holds 86401 seconds so that a leap second sorts
+/// between 23:59:59 and the next midnight instead of equalling it.
+const DAY: i128 = 86_401 * FRACTION;
 
 /// An ordered bound's comparison with the subject.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -106,6 +109,10 @@ fn digits(bytes: &[u8]) -> Option<i64> {
 }
 
 fn date(bytes: &[u8]) -> Option<i128> {
+    days(bytes).map(|days| i128::from(days) * DAY)
+}
+
+fn days(bytes: &[u8]) -> Option<i64> {
     if !matches!(bytes, [_, _, _, _, b'-', _, _, b'-', _, _]) {
         return None;
     }
@@ -140,7 +147,7 @@ fn date(bytes: &[u8]) -> Option<i128> {
     let month = month + if month > 2 { -3 } else { 9 };
     let year_day = (153 * month + 2) / 5 + day - 1;
     let era_day = within_era * 365 + within_era / 4 - within_era / 100 + year_day;
-    Some(i128::from(era * 146_097 + era_day - 719_468) * DAY)
+    Some(era * 146_097 + era_day - 719_468)
 }
 
 fn offset(bytes: &[u8]) -> Option<i128> {
@@ -164,11 +171,11 @@ fn datetime(bytes: &[u8]) -> Option<i128> {
     if !matches!(time, [b'T' | b't', _, _, b':', _, _, b':', _, _]) {
         return None;
     }
-    let date = date(&bytes[..10])?;
+    let days = days(&bytes[..10])?;
     let hour = digits(&time[1..3])?;
     let minute = digits(&time[4..6])?;
     let second = digits(&time[7..9])?;
-    if hour > 23 || minute > 59 || second > 59 {
+    if hour > 23 || minute > 59 || second > 60 {
         return None;
     }
     let mut rest = &bytes[19..];
@@ -178,13 +185,22 @@ fn datetime(bytes: &[u8]) -> Option<i128> {
             .iter()
             .take_while(|byte| byte.is_ascii_digit())
             .count();
-        let significant = count.min(9);
+        let significant = count.min(18);
         fraction = i128::from(digits(&digits_with_zone[..significant])?)
-            * 10i128.pow((9 - significant) as u32);
+            * 10i128.pow((18 - significant) as u32);
         rest = &digits_with_zone[count..];
     }
-    let seconds = i128::from(hour * 3600 + minute * 60 + second) - offset(rest)?;
-    Some(date + seconds * SECOND + fraction)
+    let total =
+        i128::from(days) * 86_400 + i128::from(hour * 3600 + minute * 60 + second) - offset(rest)?;
+    // A leap second names the end of a UTC day.
+    if second == 60 {
+        if total.rem_euclid(86_400) != 0 {
+            return None;
+        }
+        return Some(((total / 86_400 - 1) * 86_401 + 86_400) * FRACTION + fraction);
+    }
+    let day = total.div_euclid(86_400);
+    Some((day * 86_401 + total.rem_euclid(86_400)) * FRACTION + fraction)
 }
 
 /// The instant, in nanoseconds from the epoch, an RFC 3339 date-time or full-date
@@ -347,7 +363,7 @@ mod tests {
             Ok(Check::Instant(
                 Bound::Max,
                 "2019-12-31T23:00:00-05:00",
-                1_577_851_200_000_000_000
+                1_577_869_462_000_000_000_000_000_000
             ))
         );
         assert_eq!(
@@ -355,7 +371,7 @@ mod tests {
             Ok(Check::Instant(
                 Bound::Max,
                 "2020-01-01T00:00:00Z",
-                1_577_836_800_000_000_000
+                1_577_855_062_000_000_000_000_000_000
             ))
         );
         assert_eq!(

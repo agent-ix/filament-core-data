@@ -35,6 +35,9 @@ pub(super) const HELPER: &str = r#"function checkNative(
 		case "date":
 			accepted = typeof candidate === "string" && isRfc3339Date(candidate);
 			break;
+		case "duration":
+			accepted = typeof candidate === "string" && isIsoDuration(candidate);
+			break;
 		case "uuid":
 			accepted = typeof candidate === "string" && isCanonicalUuid(candidate);
 			break;

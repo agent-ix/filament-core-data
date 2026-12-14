@@ -13,7 +13,6 @@ pub(super) fn format(name: &str) -> Option<&'static str> {
         "agent-ix:uuid" => Some("uuid"),
         "agent-ix:date" => Some("date"),
         "agent-ix:date-time" => Some("date-time"),
-        "agent-ix:duration" => Some("duration"),
         "agent-ix:email" | "iana:email" => Some("email"),
         "agent-ix:uri" | "iana:uri" => Some("uri"),
         _ => None,
@@ -62,7 +61,11 @@ pub(super) fn scalar(name: &str) -> Option<Object> {
             ("contentEncoding", string("base64")),
             ("pattern", string(BYTES_PATTERN)),
         ]),
-        "date" | "duration" | "uuid" | "datetime" => Object::new([
+        "duration" => Object::new([
+            ("type", string("string")),
+            ("pattern", string(crate::enforcement::DURATION)),
+        ]),
+        "date" | "uuid" | "datetime" => Object::new([
             ("type", string("string")),
             (
                 "format",
@@ -404,7 +407,8 @@ pub(super) fn constraint(
             let name = get(operands, "name").as_str().unwrap_or_default();
             if let Some(grammar) = crate::enforcement::grammar(name) {
                 schema.set("pattern", string(grammar));
-            } else if let Some(format) = format(name) {
+            }
+            if let Some(format) = format(name) {
                 schema.set("format", string(format));
             }
         }

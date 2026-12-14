@@ -3028,6 +3028,149 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Elapsed",
+				"displayName": "Elapsed",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/spans.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "duration"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Calendar",
+				"displayName": "Calendar",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/spans.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Spans",
+				"displayName": "Spans",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/spans.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/declared",
+						"name": "declared",
+						"typeRef": "ix://agent-ix/verdicts/Elapsed",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/native",
+						"name": "native",
+						"typeRef": "ix://filament/native/Duration",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/text",
+						"name": "text",
+						"typeRef": "ix://agent-ix/verdicts/Lasting",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 6,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/day",
+						"name": "day",
+						"typeRef": "ix://agent-ix/verdicts/Calendar",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 7,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -5782,6 +5925,265 @@
 			},
 			"rule": "FR-100 format grammars",
 			"rationale": "A newline is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-valid",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Every spelling of a duration is one grammar.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			}
+		},
+		{
+			"id": "span-weeks-and-days",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Weeks and days combine.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			}
+		},
+		{
+			"id": "span-empty-period",
+			"type": "Spans",
+			"value": {
+				"declared": "P",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A period with no component is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-empty-time",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A time designator with no component is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-trailing-designator",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1DT",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A time designator with nothing after it is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-negative",
+			"type": "Spans",
+			"value": {
+				"declared": "-P1D",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A sign is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-words",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "1 day",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Words are refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-misordered",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1M1Y",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Designators keep their order.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-hours-in-date-part",
+			"type": "Spans",
+			"value": {
+				"declared": "P1H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Hours belong after the time designator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-day-in-time-part",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1D",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Days belong before the time designator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-trailing-newline",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1D\n",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A trailing newline is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-date-impossible",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-30"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A declared date names a day that exists.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-date-with-time",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-01-01T00:00:00Z"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A declared date is a full-date.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",
