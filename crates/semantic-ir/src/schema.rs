@@ -1497,6 +1497,7 @@ const TYPE_REQUIRED: &[&str] = &[
 ];
 
 /// Implements: FR-142-AC-18.
+#[implements("FR-068-AC-46")]
 fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, f: &mut Findings) {
     if !expect_object(definition, at, "a type definition", f) {
         return;
@@ -1622,6 +1623,20 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
     for name in ["identityFields", "featureOrder"] {
         identity_list(definition.get(name), &child(at, name), name, f);
     }
+    // The published schema gives each of these arrays `minItems: 1`, whatever
+    // the kind of the type that carries it.
+    for name in ["identityFields", "featureOrder", "positions"] {
+        if definition
+            .get(name)
+            .and_then(Json::as_array)
+            .is_some_and(<[Json]>::is_empty)
+        {
+            f.push(
+                &child(at, name),
+                format!("{name} carries at least one entry"),
+            );
+        }
+    }
     expect_enum(
         definition.get("direction"),
         &child(at, "direction"),
@@ -1732,6 +1747,7 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
 ///
 /// The requirements a type's construct declaration places on it: each
 /// member's presence, and the cardinality each `nonEmpty` rule states.
+#[implements("FR-068-AC-46")]
 fn construct_schema(
     definition: &Json,
     at: &str,
@@ -1781,19 +1797,6 @@ fn construct_schema(
                 &child(at, name),
                 format!("a {kind} construct declares at least one of {name}"),
             );
-        }
-    }
-    for (name, message) in [
-        ("identityFields", "identityFields names at least one field"),
-        ("featureOrder", "featureOrder names at least one feature"),
-        ("positions", "a tuple declares at least one position"),
-    ] {
-        if definition
-            .get(name)
-            .and_then(Json::as_array)
-            .is_some_and(<[Json]>::is_empty)
-        {
-            f.rule(&child(at, name), message);
         }
     }
 }
