@@ -417,6 +417,7 @@ function checkField(field, at, types, out) {
 	}
 
 	checkDecimalWalk(types, field.typeRef, field, at, at, out);
+	if (resolved.kind !== "clock") checkStrayDecimal(resolved, field, at, out);
 
 	// fcd#179: contract 2.0.0 is the only contract, and FR-106 makes `presence`
 	// and `multiplicity` independent members for 2.0.0 — "SHALL NOT be derived
@@ -693,6 +694,81 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	}
 }
 
+/**
+ * The native value types a map key may be, as the contracts-v1 map-type rule
+ * lists them; `Decimal`, `Rational` and the clock are not among them.
+ */
+const MAP_KEY_NATIVES = new Set([
+	"Boolean",
+	"Integer",
+	"Float32",
+	"Float64",
+	"Text",
+	"String",
+	"UUID",
+	"Timestamp",
+	"Bytes",
+	"Duration",
+	"JsonObject",
+]);
+
+/**
+ * A map's `keys` (contracts-v1, "Structural model detail"): a `keys` naming
+ * no declared type raises `UNRESOLVED_MAP_KEY`, one that is no scalar key type
+ * raises `INVALID_MAP_KEY`, and one that names a declared alias whose chain
+ * ends at nothing or closes a cycle raises neither (the alias reports). The
+ * scalar key types are the natives above, a unit, a declared scalar of
+ * `integer` or `string`, an enumeration, a union none of whose variants carries
+ * a payload, and an alias whose chain reaches one of those. A construct kind
+ * is judged by its own construct, which this core-kind check does not read.
+ */
+function checkMapKey(types, keys, at, out) {
+	const seen = new Set();
+	let verdict;
+	for (let current = keys; ; ) {
+		if (seen.has(current)) return;
+		seen.add(current);
+		if (current.startsWith("ix://filament/unit/")) return;
+		if (current.startsWith("ix://filament/native/")) {
+			verdict = MAP_KEY_NATIVES.has(current.slice("ix://filament/native/".length))
+				? undefined
+				: "INVALID_MAP_KEY";
+			break;
+		}
+		const definition = types.get(current);
+		if (!definition) {
+			verdict = seen.size === 1 ? "UNRESOLVED_MAP_KEY" : undefined;
+			break;
+		}
+		if (definition.kind === "alias") {
+			if (typeof definition.target !== "string") return;
+			current = definition.target;
+			continue;
+		}
+		if (typeof definition.kind !== "string") return;
+		const payloadFree =
+			Array.isArray(definition.variants) &&
+			definition.variants.every((variant) => !isObject(variant) || variant.payloadType === undefined);
+		const scalarKey =
+			definition.kind === "enum" ||
+			(definition.kind === "scalar" &&
+				(definition.scalar === "integer" || definition.scalar === "string")) ||
+			(definition.kind === "union" && payloadFree);
+		verdict = scalarKey ? undefined : "INVALID_MAP_KEY";
+		break;
+	}
+	if (verdict === undefined) return;
+	out.push(
+		diagnostic(
+			verdict,
+			`${at}/keys`,
+			verdict === "INVALID_MAP_KEY"
+				? `a map key is a scalar key type: ${keys}`
+				: `a map key resolves to no declared type: ${keys}`,
+		),
+	);
+}
+
 function checkTypeDefinition(definition, at, types, foreignExports, out) {
 	const fields = Array.isArray(definition.fields) ? definition.fields : [];
 	const seenFieldNames = new Set();
@@ -744,6 +820,21 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			}
 		}
 	}
+
+	if (isObject(definition.decimal)) {
+		if (definition.kind === "alias")
+			checkStrayDecimal(
+				resolve(types, definition.target, DEPTH_LIMIT, true),
+				definition,
+				at,
+				out,
+			);
+		else if (!(definition.kind === "scalar" && definition.scalar === "decimal"))
+			checkStrayDecimal({ status: "resolved", kind: "other" }, definition, at, out);
+	}
+
+	if (definition.kind === "map" && typeof definition.keys === "string")
+		checkMapKey(types, definition.keys, at, out);
 
 	if (definition.kind === "reference")
 		checkDecimalWalk(
@@ -815,6 +906,22 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 					"INVALID_OPTION_INNER",
 					`${at}/inner`,
 					"an option inner is no clock",
+				),
+			);
+		} else if (inner.status === "resolved" && inner.kind === "option") {
+			out.push(
+				diagnostic(
+					"INVALID_OPTION_INNER",
+					`${at}/inner`,
+					"an option inner is no option",
+				),
+			);
+		} else if (inner.status === "unresolved" && inner.chain.length === 1) {
+			out.push(
+				diagnostic(
+					"UNRESOLVED_OPTION_INNER",
+					`${at}/inner`,
+					`an option inner resolves to no declared type: ${String(definition.inner)}`,
 				),
 			);
 		}
@@ -976,6 +1083,12 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 				operation.returns.typeRef,
 				DEPTH_LIMIT,
 				true,
+			);
+			checkStrayDecimal(
+				result,
+				operation.returns,
+				`${at}/operations/${o}/returns`,
+				out,
 			);
 			if (
 				result.status === "resolved" &&
@@ -2260,6 +2373,26 @@ function checkDecimalWalk(types, start, owner, ownerAt, site, out) {
 		out.push(diagnostic(code, path, message));
 }
 
+/**
+ * A node that carries a decimal policy applies it only to a decimal subject
+ * (contracts-v1, "Structural model detail"): when the node's own walk resolves
+ * to anything but a decimal scalar, the policy raises `DECIMAL_POLICY_CONFLICT`
+ * at its `decimal`. A walk that ends at nothing, in a cycle or past the depth
+ * limit raises nothing here; the alias at fault reports. `resolved` is the
+ * walk from the node's `typeRef` (a member) or from its `target` (an alias).
+ */
+function checkStrayDecimal(resolved, node, at, out) {
+	if (!isObject(node.decimal) || resolved.status !== "resolved") return;
+	if (resolved.kind === "scalar" && resolved.scalar === "decimal") return;
+	out.push(
+		diagnostic(
+			"DECIMAL_POLICY_CONFLICT",
+			`${at}/decimal`,
+			"a decimal policy applies only to a decimal subject",
+		),
+	);
+}
+
 function decimalPolicyFor(types, field, resolved) {
 	if (isObject(field?.decimal)) return field.decimal;
 	for (const identity of resolved?.chain ?? []) {
@@ -2292,14 +2425,7 @@ function defaultAdmitted(scalar, value, policy) {
 		if (scalar === "integer") return operandAdmitted(true, scalar, item);
 		if (scalar === "float32" || scalar === "float64")
 			return operandAdmitted(true, scalar, item);
-		if (scalar === "boolean") return typeof item === "boolean";
 		if (scalar === "decimal") return decimalAdmitted(item, policy);
-		if (
-			["string", "bytes", "date", "datetime", "duration", "uuid"].includes(
-				scalar,
-			)
-		)
-			return typeof item === "string";
 		return true;
 	});
 }
