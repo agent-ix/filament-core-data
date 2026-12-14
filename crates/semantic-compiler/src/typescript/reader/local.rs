@@ -740,8 +740,38 @@ impl<'a> Check<'a> {
         );
         if let Some(target) = text(node, "typeRef") {
             self.decimal_policy_site(target, Some((node, at)), at);
+            self.default_value(node, target, at);
         }
         self.constraints(node, at);
+    }
+
+    /// A numeric `defaultValue` is spelled for the scalar the member resolves to
+    /// and, for a decimal, lies inside the policy the walk carries.
+    #[implements("FR-144-AC-42", "FR-144-AC-43")]
+    fn default_value(&mut self, node: &'a Json, target: &'a str, at: &str) {
+        let Some(default) = node.get("defaultValue") else {
+            return;
+        };
+        let (subject, distance) = self.symbols.resolve(target);
+        if distance > self.limits.max_alias_depth {
+            return;
+        }
+        let scalar = match subject {
+            Subject::Native(scalar) => Some(scalar),
+            Subject::Defined(definition) => text(definition, "scalar"),
+            _ => None,
+        };
+        let policy = node
+            .get("decimal")
+            .and_then(policy_of)
+            .or_else(|| self.symbols.decimal_policy(target));
+        if let Some(code) = operands::default_value(default, scalar, policy) {
+            self.emit(
+                code,
+                child(at, "defaultValue"),
+                "a default value is spelled for the scalar its member resolves to",
+            );
+        }
     }
 
     /// A clock member is not nullable and carries no default, unit, decimal policy

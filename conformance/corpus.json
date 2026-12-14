@@ -862,6 +862,42 @@
 			"class": "evolution"
 		},
 		{
+			"id": "DEF-005",
+			"path": "conformance/cases/field-default/DEF-005.json",
+			"family": "field-default",
+			"class": "negative"
+		},
+		{
+			"id": "DEF-006",
+			"path": "conformance/cases/field-default/DEF-006.json",
+			"family": "field-default",
+			"class": "negative"
+		},
+		{
+			"id": "DEF-007",
+			"path": "conformance/cases/field-default/DEF-007.json",
+			"family": "field-default",
+			"class": "negative"
+		},
+		{
+			"id": "DEF-008",
+			"path": "conformance/cases/field-default/DEF-008.json",
+			"family": "field-default",
+			"class": "positive"
+		},
+		{
+			"id": "DEF-009",
+			"path": "conformance/cases/field-default/DEF-009.json",
+			"family": "field-default",
+			"class": "negative"
+		},
+		{
+			"id": "DEF-010",
+			"path": "conformance/cases/field-default/DEF-010.json",
+			"family": "field-default",
+			"class": "positive"
+		},
+		{
 			"id": "ENUM-001",
 			"path": "conformance/cases/enum/ENUM-001.json",
 			"family": "enum",

@@ -300,3 +300,62 @@ fn whole(value: &str) -> Result<(), &'static str> {
 
 const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
 const OUTSIDE_I128: &str = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
+
+const INVALID_DEFAULT_VALUE: &str = "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE";
+
+/// Decides a field's `defaultValue` against the numeric scalar its subject
+/// resolves to: `None` when it is spelled for the scalar and, for a decimal,
+/// inside the policy; a collection default is judged item by item. A `null`
+/// default and a default over a scalar that is not numeric are not judged.
+#[implements("FR-144-AC-42", "FR-144-AC-43")]
+pub(super) fn default_value(
+    value: &Json,
+    scalar: Option<&str>,
+    policy: Option<Policy>,
+) -> Option<&'static str> {
+    if matches!(value, Json::Null) {
+        return None;
+    }
+    let items = value
+        .as_array()
+        .map_or_else(|| std::slice::from_ref(value), |items| items);
+    let mut found = None;
+    for item in items {
+        let code = match scalar? {
+            "integer" => match item.as_str() {
+                Some(text) if integer(text) => continue,
+                Some(text) if integer_shape(text) => OUTSIDE_I128,
+                _ => INVALID_DEFAULT_VALUE,
+            },
+            "decimal" => {
+                if item.as_str().is_some_and(|text| {
+                    decimal(text) && policy.is_some_and(|p| within_policy(text, p))
+                }) {
+                    continue;
+                }
+                INVALID_DEFAULT_VALUE
+            }
+            "float32" => {
+                if item
+                    .as_f64()
+                    .is_some_and(|number| number.is_finite() && f64::from(number as f32) == number)
+                {
+                    continue;
+                }
+                INVALID_DEFAULT_VALUE
+            }
+            "float64" => {
+                if item.as_f64().is_some_and(f64::is_finite) {
+                    continue;
+                }
+                INVALID_DEFAULT_VALUE
+            }
+            _ => return None,
+        };
+        if code == OUTSIDE_I128 {
+            return Some(code);
+        }
+        found = Some(code);
+    }
+    found
+}

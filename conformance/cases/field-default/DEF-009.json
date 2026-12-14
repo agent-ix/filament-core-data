@@ -1,0 +1,72 @@
+{
+	"id": "DEF-009",
+	"title": "An integer field's default that is a JSON number raises INVALID_DEFAULT_VALUE",
+	"family": "field-default",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/Integer"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "none"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/defaultValue",
+			"value": 42
+		}
+	],
+	"covers": ["CR-field-default"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "spec/functional/FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md",
+			"locator": "Value sites",
+			"quote": "If a `defaultValue` breaks the rule for its subject, then each reader SHALL"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2320",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/defaultValue",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
+					"severity": "error",
+					"message": "the default value is outside the exact scalar wire domain",
+					"owner": "ix://agent-ix/conformance/Node/label",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

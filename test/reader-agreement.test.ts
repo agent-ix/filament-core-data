@@ -285,6 +285,32 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 		}
 	});
 
+	/** Traces: TC-2226; FR-144-AC-42. */
+	it("TC-2226 a decimal default outside the policy raises INVALID_DEFAULT_VALUE at the default", () => {
+		for (const id of ["DEF-005", "DEF-006", "DEF-007", "DEF-008"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2227; FR-144-AC-43. */
+	it("TC-2227 an integer default that is a JSON number raises INVALID_DEFAULT_VALUE at the default", () => {
+		for (const id of ["DEF-009", "DEF-010"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
 	/** Traces: TC-2191; FR-146-AC-2. */
 	it("TC-2191 the native clock is admitted as a tuple position", () => {
 		for (const id of ["UNION-009"]) {

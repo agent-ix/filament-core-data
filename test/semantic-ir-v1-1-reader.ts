@@ -911,7 +911,15 @@ function checkField(
 	if (
 		Object.hasOwn(field, "defaultValue") &&
 		resolved?.kind === "scalar" &&
-		!valueAdmitted(resolved.scalar, field.defaultValue)
+		(!valueAdmitted(resolved.scalar, field.defaultValue) ||
+			(resolved.scalar === "decimal" &&
+				!decimalWithinPolicy(
+					field.defaultValue,
+					(isObject(field.decimal)
+						? field
+						: decimalPolicies(types, field.typeRef, fields)[0]
+					)?.decimal,
+				)))
 	) {
 		diagnostics.push({
 			code: "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
