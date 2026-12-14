@@ -159,7 +159,13 @@ pub(crate) enum CodePointReading {
 /// character in either reading and is spelled as written. Any other run, a
 /// surrogate in a class and a quantifier after a character outside the plane
 /// have no spelling that decides alike.
-#[implements("FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61", "FR-100-AC-62", "FR-100-AC-63")]
+#[implements(
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-62",
+    "FR-100-AC-63"
+)]
 pub(crate) fn code_point_reading(source: &str) -> CodePointReading {
     let Ok((root, nodes, split)) = Parser::new(source).parse() else {
         return CodePointReading::Alike;
@@ -270,9 +276,7 @@ fn run_kinds(branch: usize, nodes: &[Node], wide: &[bool]) -> Option<(bool, bool
             syntax => {
                 let (body, minimum, maximum) = match syntax {
                     Syntax::Leaf(_) => (id, 1, Some(1)),
-                    Syntax::Repeat {
-                        body, min, max, ..
-                    } => (*body, *min, *max),
+                    Syntax::Repeat { body, min, max, .. } => (*body, *min, *max),
                     _ => return None,
                 };
                 let mut body = body;
@@ -978,12 +982,27 @@ mod tests {
                 "{input}: {refusal}"
             );
         }
-        for input in ["a+?", "a*?", "a{2}?", "a{,3}", "a{", "a{x}", "{x}", "a{1,2}?b{3}"] {
+        for input in [
+            "a+?",
+            "a*?",
+            "a{2}?",
+            "a{,3}",
+            "a{",
+            "a{x}",
+            "{x}",
+            "a{1,2}?b{3}",
+        ] {
             lower(input).expect(input);
         }
     }
 
-    #[trace("FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61", "FR-100-AC-62", "FR-100-AC-63")]
+    #[trace(
+        "FR-100-AC-59",
+        "FR-100-AC-60",
+        "FR-100-AC-61",
+        "FR-100-AC-62",
+        "FR-100-AC-63"
+    )]
     #[test]
     fn a_pattern_agrees_across_code_units_and_code_points_only_in_the_admitted_shapes() {
         use super::{code_point_reading, CodePointReading::*, SPLIT, WIDE};
@@ -1038,7 +1057,6 @@ mod tests {
             ("^(?:.*a)+$", WIDE),
             ("^.{1,}.{1,}$", WIDE),
             ("^.?.?$", WIDE),
-            
             ("^a.", WIDE),
             (".$", WIDE),
             ("^.*a.$", WIDE),

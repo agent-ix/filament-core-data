@@ -895,12 +895,7 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
 }
 
 /// A character class, with the escapes of its members spelled out.
-fn portable_class(
-    negated: bool,
-    members: &[Member],
-    written: String,
-    outside: &str,
-) -> String {
+fn portable_class(negated: bool, members: &[Member], written: String, outside: &str) -> String {
     let body: String = members
         .iter()
         .map(|member| match member {

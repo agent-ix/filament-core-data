@@ -934,7 +934,10 @@ fn assert_refused_by_every_target_once(regexes: &[&str], named: &str) {
                     "{target} {regex} {type_name}"
                 );
                 let message = manifest["diagnostics"][0]["message"].as_str().unwrap();
-                assert!(message.contains(named), "{target} {regex} {type_name}: {message}");
+                assert!(
+                    message.contains(named),
+                    "{target} {regex} {type_name}: {message}"
+                );
             }
         }
     }

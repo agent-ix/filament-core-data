@@ -6,8 +6,8 @@
 //! owns the effective views the checks read (fields, states, transitions) and
 //! the occurrence pointers the advisories of [`crate::json_schema`] consult.
 
-use std::collections::{BTreeMap, BTreeSet};
 use crate::rust_serde::patterns::CodePointReading;
+use std::collections::{BTreeMap, BTreeSet};
 
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::Shape;
