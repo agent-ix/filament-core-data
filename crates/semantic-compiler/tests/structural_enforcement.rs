@@ -3183,99 +3183,147 @@ fn the_python_constructors_refuse_a_repeated_item_in_a_unique_sequence() {
     }
 }
 
-/// A bound on a duration, date or timestamp member is enforced by Rust and
-/// TypeScript, so JSON Schema, which has no keyword that orders them, and the
-/// Python targets projected from it refuse generation with the declared loss.
-#[trace("TC-2160", "FR-100-AC-28")]
+const FIVE: [&str; 5] = [
+    "json-schema",
+    "python-pydantic-v2",
+    "python-dataclass",
+    "rust",
+    "typescript",
+];
+
+/// The blocking diagnostics of one target over `ir`, as (code, message).
+fn blocking(ir: &Value, target: &str) -> Vec<(String, String)> {
+    let scratch = tempfile::tempdir().unwrap();
+    generate_diagnostics(ir, target, scratch.path())
+        .iter()
+        .filter(|entry| entry["blocking"] == json!(true))
+        .map(|entry| {
+            (
+                entry["code"].as_str().unwrap().to_owned(),
+                entry["message"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// A constraint entry on `owner`'s list, over `subject`.
+fn constraint_entry(ir: &mut Value, owner: &str, subject: &str, keyword: &str, operands: Value) {
+    let origin = type_mut(ir, owner)["origin"].clone();
+    let at = type_mut(ir, owner)["constraints"].as_array().unwrap().len();
+    type_mut(ir, owner)["constraints"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "identity": format!("ix://agent-ix/verdicts/constraint/{owner}/{keyword}{at}"),
+            "keyword": keyword,
+            "operands": operands,
+            "appliesTo": format!("ix://agent-ix/verdicts/{subject}"),
+            "diagnosticCode": "agent-ix.verdicts.PROBE",
+            "origin": origin
+        }));
+}
+
+/// A bound on a duration is refused by every target with one diagnostic; a
+/// bound on a date or a timestamp, which Rust and TypeScript enforce, is a
+/// declared loss in JSON Schema and so in both Python targets.
+#[trace("TC-2160", "FR-100-AC-28", "FR-100-AC-31")]
 #[test]
-fn a_bound_on_a_temporal_member_is_a_declared_loss_in_json_schema_and_python() {
-    let code = "agent-ix.compiler.UNDECLARED_LOSS";
-    for (target_type, bound) in [
-        ("ix://filament/native/Duration", "PT1H"),
-        ("ix://filament/native/Timestamp", "2020-01-01T00:00:00Z"),
+fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
+    for (scalar, bound, refused_everywhere) in [
+        ("duration", "PT1H", true),
+        ("datetime", "2020-01-01T00:00:00Z", false),
+        ("date", "2020-01-01", false),
     ] {
         let mut ir = verdict_fixture();
+        let mut base = type_mut(&mut ir, "Ident").clone();
+        base["identity"] = json!("ix://agent-ix/verdicts/Instant");
+        base["displayName"] = json!("Instant");
+        base["scalar"] = json!(scalar);
+        ir["types"].as_array_mut().unwrap().push(base);
         let mut lapse = type_mut(&mut ir, "Small").clone();
         lapse["identity"] = json!("ix://agent-ix/verdicts/Lapse");
         lapse["displayName"] = json!("Lapse");
-        lapse["target"] = json!(target_type);
-        lapse["constraints"] = json!([lapse["constraints"][0].clone()]);
-        lapse["constraints"][0]["identity"] = json!("ix://agent-ix/verdicts/constraint/Lapse/min");
-        lapse["constraints"][0]["appliesTo"] = json!("ix://agent-ix/verdicts/Lapse");
-        lapse["constraints"][0]["operands"]["value"] = json!(bound);
+        lapse["target"] = json!("ix://agent-ix/verdicts/Instant");
+        lapse["constraints"] = json!([]);
         ir["types"].as_array_mut().unwrap().push(lapse);
-        for target in [
-            "json-schema",
-            "python-pydantic-v2",
-            "python-dataclass",
-            "rust",
-            "typescript",
-        ] {
-            let scratch = tempfile::tempdir().unwrap();
-            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
-            let refused = refusals(&diagnostics, code).len();
-            let expected = usize::from(!matches!(target, "rust" | "typescript"));
-            assert_eq!(
-                refused, expected,
-                "{target} {target_type}: {diagnostics:#?}"
-            );
+        constraint_entry(&mut ir, "Lapse", "Lapse", "min", json!({"value": bound}));
+        let mut sites = Vec::new();
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            let expected = if refused_everywhere {
+                Some("agent-ix.rust-backend.UNORDERED_SUBJECT")
+            } else if matches!(target, "rust" | "typescript") {
+                None
+            } else {
+                Some("agent-ix.compiler.UNDECLARED_LOSS")
+            };
+            match expected {
+                Some(code) => {
+                    assert_eq!(found.len(), 1, "{target} {scalar}: {found:#?}");
+                    assert_eq!(found[0].0, code, "{target} {scalar}");
+                    sites.push(found[0].1.split(':').next().unwrap().to_owned());
+                }
+                None => assert!(found.is_empty(), "{target} {scalar}: {found:#?}"),
+            }
+        }
+        if refused_everywhere {
+            assert!(sites.windows(2).all(|pair| pair[0] == pair[1]), "{sites:?}");
         }
     }
 }
 
-/// `unique` on a map applies to no subject: every target refuses it with the
-/// same code at the same pointer, and none writes an inert keyword or an
-/// unchecked model.
+/// `unique` over a map applies to no subject, in a type's list, in a list that
+/// names the map, in an alias's list or in a member's own list: every target
+/// refuses it once, with one code, at the entry's pointer.
 #[trace("TC-2161", "FR-100-AC-29")]
 #[test]
 fn unique_on_a_map_is_refused_alike_by_every_target() {
     let code = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
-    let mut ir = verdict_fixture();
-    let origin = type_mut(&mut ir, "Dictionary")["origin"].clone();
-    type_mut(&mut ir, "Dictionary")["constraints"]
-        .as_array_mut()
-        .unwrap()
-        .push(json!({
-            "identity": "ix://agent-ix/verdicts/constraint/Dictionary/unique",
-            "keyword": "unique",
-            "operands": {},
-            "appliesTo": "ix://agent-ix/verdicts/Dictionary",
-            "diagnosticCode": "agent-ix.verdicts.COLLECTION",
-            "origin": origin
-        }));
-    let mut found = Vec::new();
-    for target in [
-        "json-schema",
-        "rust",
-        "typescript",
-        "python-pydantic-v2",
-        "python-dataclass",
-    ] {
-        let scratch = tempfile::tempdir().unwrap();
-        let diagnostics = generate_diagnostics(&ir, target, scratch.path());
-        let pointers: Vec<String> = refusals(&diagnostics, code)
-            .iter()
-            .map(|entry| {
-                entry["message"]
-                    .as_str()
-                    .unwrap_or_default()
-                    .chars()
-                    .take(400)
-                    .collect::<String>()
-            })
-            .collect();
-        found.push((target, pointers));
-    }
-    for (target, messages) in &found {
-        assert!(!messages.is_empty(), "{target}: {found:#?}");
-        if *target != "rust" {
-            let site = |message: &String| message.split(':').next().unwrap_or_default().to_owned();
-            assert_eq!(
-                site(&messages[0]),
-                site(&found[2].1[0]),
-                "{target}: {found:#?}"
-            );
+    for site in ["own", "named", "alias", "member"] {
+        let mut ir = verdict_fixture();
+        match site {
+            "own" => constraint_entry(&mut ir, "Dictionary", "Dictionary", "unique", json!({})),
+            "named" => constraint_entry(&mut ir, "Loose", "Dictionary", "unique", json!({})),
+            "alias" => {
+                let mut alias = type_mut(&mut ir, "Small").clone();
+                alias["identity"] = json!("ix://agent-ix/verdicts/Table");
+                alias["displayName"] = json!("Table");
+                alias["target"] = json!("ix://agent-ix/verdicts/Dictionary");
+                alias["constraints"] = json!([]);
+                ir["types"].as_array_mut().unwrap().push(alias);
+                constraint_entry(&mut ir, "Table", "Table", "unique", json!({}));
+            }
+            _ => {
+                let mut field = type_mut(&mut ir, "Raw")["fields"][0].clone();
+                field["identity"] = json!("ix://agent-ix/verdicts/Raw/table");
+                field["name"] = json!("table");
+                field["typeRef"] = json!("ix://agent-ix/verdicts/Dictionary");
+                field["constraints"] = json!([{
+                    "identity": "ix://agent-ix/verdicts/constraint/Raw/table/unique",
+                    "keyword": "unique",
+                    "operands": {},
+                    "appliesTo": "ix://agent-ix/verdicts/Raw/table",
+                    "diagnosticCode": "agent-ix.verdicts.PROBE",
+                    "origin": field["origin"].clone()
+                }]);
+                type_mut(&mut ir, "Raw")["fields"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(field);
+            }
         }
+        let mut sites = Vec::new();
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            assert_eq!(found.len(), 1, "{target} {site}: {found:#?}");
+            assert_eq!(found[0].0, code, "{target} {site}: {found:#?}");
+            sites.push(found[0].1.split(':').next().unwrap().to_owned());
+        }
+        assert!(
+            sites.windows(2).all(|pair| pair[0] == pair[1]),
+            "{site}: {sites:?}"
+        );
+        assert!(sites[0].starts_with("/ir/types/"), "{site}: {sites:?}");
     }
 }
 
@@ -3309,9 +3357,9 @@ fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python
     }
 }
 
-/// Every target accepts the same format names: one that all can enforce is
-/// enforced by all, and any other is refused by all.
-#[trace("TC-2163", "FR-100-AC-30")]
+/// Every target accepts the same format names, and every other name is
+/// refused once by every target with one code at one pointer.
+#[trace("TC-2163", "FR-100-AC-30", "FR-100-AC-32")]
 #[test]
 fn every_target_accepts_the_same_format_names() {
     let accepted = [
@@ -3324,40 +3372,39 @@ fn every_target_accepts_the_same_format_names() {
         "iana:email",
         "iana:uri",
     ];
-    for name in accepted
-        .iter()
-        .chain(&["agent-ix:plain-text", "email", "uuid"])
-    {
+    for name in accepted.iter().chain(&["agent-ix:plain-text", "iana:date"]) {
         let mut ir = verdict_fixture();
         let mut text = type_mut(&mut ir, "Small").clone();
         text["identity"] = json!("ix://agent-ix/verdicts/Formatted");
         text["displayName"] = json!("Formatted");
         text["target"] = json!("ix://filament/native/String");
-        text["constraints"] = json!([text["constraints"][0].clone()]);
-        text["constraints"][0]["identity"] =
-            json!("ix://agent-ix/verdicts/constraint/Formatted/format");
-        text["constraints"][0]["keyword"] = json!("format");
-        text["constraints"][0]["appliesTo"] = json!("ix://agent-ix/verdicts/Formatted");
-        text["constraints"][0]["operands"] = json!({"name": name});
+        text["constraints"] = json!([]);
         ir["types"].as_array_mut().unwrap().push(text);
-        for target in [
-            "json-schema",
-            "python-pydantic-v2",
-            "python-dataclass",
-            "rust",
-            "typescript",
-        ] {
-            let scratch = tempfile::tempdir().unwrap();
-            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
-            let refused = diagnostics
-                .iter()
-                .any(|entry| entry["blocking"] == json!(true));
-            assert_eq!(
-                refused,
-                !accepted.contains(name),
-                "{target} {name}: {diagnostics:#?}"
-            );
+        constraint_entry(
+            &mut ir,
+            "Formatted",
+            "Formatted",
+            "format",
+            json!({"name": name}),
+        );
+        let mut sites = Vec::new();
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            if accepted.contains(name) {
+                assert!(found.is_empty(), "{target} {name}: {found:#?}");
+            } else {
+                assert_eq!(found.len(), 1, "{target} {name}: {found:#?}");
+                assert_eq!(
+                    found[0].0, "agent-ix.rust-backend.UNKNOWN_FORMAT",
+                    "{target}"
+                );
+                sites.push(found[0].1.split(':').next().unwrap().to_owned());
+            }
         }
+        assert!(
+            sites.windows(2).all(|pair| pair[0] == pair[1]),
+            "{name}: {sites:?}"
+        );
     }
 }
 

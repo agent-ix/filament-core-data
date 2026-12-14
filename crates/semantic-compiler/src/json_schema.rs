@@ -61,7 +61,6 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
     let mut diagnostics = view.inherited_collisions();
     diagnostics.extend(view.refused().iter().cloned());
     diagnostics.extend(view.default_refusals(ir));
-    diagnostics.extend(inapplicable_uniqueness(ir));
     if diagnostics.is_empty() {
         if let Some(extension) = required_extension(ir) {
             diagnostics.push(loss(
@@ -69,14 +68,6 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
                 format!(
                     "JSON Schema backend has no mapping for required extension {}",
                     text(extension, "identity")
-                ),
-            ));
-        } else if let Some(constraint) = unsupported_format(&view, ir) {
-            diagnostics.push(loss(
-                String::new(),
-                format!(
-                    "JSON Schema backend has no enforcing mapping for format {}",
-                    text(get(constraint, "operands"), "name")
                 ),
             ));
         } else {
@@ -177,70 +168,12 @@ fn required_extension(ir: &Json) -> Option<&Json> {
         .find(|extension| get(extension, "required").as_bool() == Some(true))
 }
 
-fn unsupported_format<'a>(view: &View<'a>, ir: &'a Json) -> Option<&'a Json> {
-    list(ir, "types")
-        .iter()
-        .flat_map(|definition| std::iter::once(definition).chain(view.effective_fields(definition)))
-        .flat_map(|node| list(node, "constraints"))
-        .find(|constraint| {
-            text(constraint, "keyword") == "format"
-                && keywords::format(text(get(constraint, "operands"), "name")).is_none()
-        })
-}
-
-/// A `unique` entry whose subject resolves to a map: it orders no items, so no
-/// target can enforce it, and Rust and TypeScript refuse it the same way.
-#[implements("FR-100-AC-29")]
-fn inapplicable_uniqueness(ir: &Json) -> Vec<Located> {
-    let kind_of = |identity: &str| {
-        let mut current = identity;
-        let mut seen = BTreeSet::new();
-        while seen.insert(current) {
-            let node = list(ir, "types")
-                .iter()
-                .find(|node| text(node, "identity") == current)?;
-            if text(node, "kind") != "alias" {
-                return Some(text(node, "kind"));
-            }
-            current = text(node, "target");
-        }
-        None
-    };
-    let mut found = Vec::new();
-    for (position, node) in list(ir, "types").iter().enumerate() {
-        let own = text(node, "identity");
-        for (at, entry) in list(node, "constraints").iter().enumerate() {
-            let subject = node_subject(entry, own);
-            if text(entry, "keyword") == "unique" && kind_of(subject) == Some("map") {
-                let pointer = format!("/ir/types/{position}/constraints/{at}");
-                found.push(Located {
-                    message: format!("{pointer}: the constraint unique names {subject}, a map, which has no items to compare"),
-                    pointer,
-                    code: "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
-                    severity: Severity::Error,
-                    owner: own.to_owned(),
-                    blocking: true,
-                    locus: None,
-                });
-            }
-        }
-    }
-    found
-}
-
-fn node_subject<'a>(entry: &'a Json, own: &'a str) -> &'a str {
-    match text(entry, "appliesTo") {
-        "" => own,
-        named => named,
-    }
-}
-
 /// The scalars whose bounds JSON Schema has no keyword for: it orders numbers only.
-const UNORDERED: [&str; 4] = ["decimal", "duration", "date", "datetime"];
+const UNORDERED: [&str; 3] = ["decimal", "date", "datetime"];
 
 /// The temporal scalar a reference names, which `scalar` reports only when asked for it.
 fn unordered<'a>(view: &View<'a>, identity: &str) -> Option<&'a str> {
-    ["duration", "date", "datetime"]
+    ["date", "datetime"]
         .into_iter()
         .find_map(|name| view.scalar(identity, Some(name)))
 }
