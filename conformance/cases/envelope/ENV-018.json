@@ -1,0 +1,78 @@
+{
+	"id": "ENV-018",
+	"title": "An enumValues operand that repeats a value is refused at the values",
+	"family": "envelope",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/0/identity",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/0/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/text-values",
+				"keyword": "enumValues",
+				"operands": {
+					"values": ["a", "a"]
+				},
+				"appliesTo": "ix://agent-ix/conformance/Text",
+				"diagnosticCode": "agent-ix.conformance.TEXT_VALUES",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 3,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "schema/semantic/v1/semantic-ir.schema.json",
+			"locator": "constraint enumValues operands",
+			"quote": "\"uniqueItems\": true"
+		},
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`format`, `minItems`, `maxItems`, `uniqueItems`,"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-255",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/0/constraints/1/operands/values",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "uniqueItems: schema violation",
+					"owner": "ix://agent-ix/conformance/constraint/text-values",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 3,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

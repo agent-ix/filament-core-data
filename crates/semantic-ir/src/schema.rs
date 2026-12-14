@@ -2163,6 +2163,15 @@ fn has_duplicate_strings(items: &[Json]) -> bool {
     false
 }
 
+/// Whether two entries are the same JSON value, as `uniqueItems` compares
+/// them: by canonical form, so `1` and `1.0` repeat each other.
+fn has_duplicate_values(items: &[Json]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    items
+        .iter()
+        .any(|item| !seen.insert(crate::json::to_canonical_string(item)))
+}
+
 const FIELD_MEMBERS: &[&str] = &[
     "identity",
     "name",
@@ -3102,6 +3111,7 @@ const CONSTRAINT_MEMBERS: &[&str] = &[
 ];
 
 /// Implements: FR-142-AC-18.
+#[implements("FR-068-AC-46")]
 fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: &mut Findings) {
     if !expect_object(constraint, at, "a constraint", f) {
         return;
@@ -3215,6 +3225,9 @@ fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: 
                     let items = values.as_array().unwrap_or(&[]);
                     if items.is_empty() {
                         f.push(&values_at, "enumValues carries at least one value");
+                    }
+                    if has_duplicate_values(items) {
+                        f.push(&values_at, "enumValues entries are unique");
                     }
                     for (position, value) in items.iter().enumerate() {
                         if !matches!(value, Json::Str(_) | Json::Number(_) | Json::Bool(_)) {
