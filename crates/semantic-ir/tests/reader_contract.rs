@@ -377,3 +377,63 @@ fn alias_target_provided_by_graph_export_is_unresolved() {
         "{found:?}"
     );
 }
+
+/// The package base whose declared import names `Absent` as well as `Text`;
+/// the imported package exports only `Text`.
+fn base_with_import_naming_absent_export() -> String {
+    let named = PACKAGE_BASE.replacen(
+        r#""exports": ["Text"]"#,
+        r#""exports": ["Text", "Absent"]"#,
+        1,
+    );
+    assert_ne!(named, PACKAGE_BASE, "expected the import to name Absent");
+    named
+}
+
+fn import_diagnostics(input: &str) -> Vec<(&'static str, String)> {
+    decide(&parse(input).expect("package base"))
+        .diagnostics
+        .iter()
+        .map(|row| (row.code, row.pointer.clone()))
+        .collect()
+}
+
+#[trace("TC-2296", "FR-050-AC-19")]
+#[test]
+fn import_naming_an_export_its_package_lacks_provides_no_reference_target() {
+    let base = base_with_import_naming_absent_export();
+    let old = r#""target": "ix://agent-ix/conformance/Node""#;
+    let refused = base.replacen(old, r#""target": "ix://agent-ix/kernel/Absent""#, 1);
+    assert_ne!(refused, base, "expected to replace the target");
+    assert_eq!(
+        import_diagnostics(&refused),
+        [(
+            "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+            "/ir/types/7/target".to_owned()
+        )]
+    );
+    let named = base.replacen(old, r#""target": "ix://agent-ix/kernel/Text""#, 1);
+    assert!(import_diagnostics(&named).is_empty());
+}
+
+#[trace("TC-2296", "FR-050-AC-19")]
+#[test]
+fn import_naming_an_export_its_package_lacks_provides_no_relationship_target() {
+    let base = base_with_import_naming_absent_export();
+    let at = base.find("\"targetEnd\": {").expect("relationship target");
+    let (prefix, suffix) = base.split_at(at);
+    let retarget = |to: &str| {
+        let old = r#""type": "ix://agent-ix/conformance/Node""#;
+        let changed = suffix.replacen(old, &format!(r#""type": "{to}""#), 1);
+        assert_ne!(changed, suffix, "expected to replace the target");
+        format!("{prefix}{changed}")
+    };
+    assert_eq!(
+        import_diagnostics(&retarget("ix://agent-ix/kernel/Absent")),
+        [(
+            "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+            "/ir/types/8/relationships/0/targetEnd/type".to_owned()
+        )]
+    );
+    assert!(import_diagnostics(&retarget("ix://agent-ix/kernel/Text")).is_empty());
+}
