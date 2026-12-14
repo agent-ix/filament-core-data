@@ -2354,6 +2354,7 @@ fn is_canonical_decimal(text: &str) -> bool {
     fraction.chars().all(|ch| ch.is_ascii_digit()) && !fraction.ends_with('0')
 }
 
+#[implements("FR-144-AC-30")]
 fn validate_value_site(
     value: &Json,
     scalar: &str,
@@ -2364,6 +2365,10 @@ fn validate_value_site(
 ) {
     let code = if default {
         INVALID_DEFAULT_VALUE
+    } else if scalar == "integer"
+        && matches!(value, Json::Str(text) if is_canonical_integer(text) && parse_i128(text).is_none())
+    {
+        INTEGER_OUTSIDE_I128
     } else {
         INVALID_OPERAND
     };
@@ -3740,6 +3745,35 @@ mod tests {
                 .map(|(code, pointer)| (*code, (*pointer).to_string()))
                 .collect();
             assert_eq!(found, expected, "{name}");
+        }
+    }
+
+    /// An enumerated integer outside i128 raises INTEGER_OUTSIDE_I128 at the
+    /// value; a non-canonical one is an invalid operand.
+    #[test]
+    #[trace("TC-2145", "FR-144-AC-30")]
+    fn an_enumerated_integer_outside_i128_raises_integer_outside_i128() {
+        const VALUE: &str = "/ir/types/0/fields/0/constraints/0/operands/values/0";
+        let table = [
+            (
+                r#"["170141183460469231731687303715884105728"]"#,
+                "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128",
+            ),
+            (r#"["01"]"#, "agent-ix.semantic-ir.INVALID_OPERAND"),
+        ];
+        for (values, code) in table {
+            let bundle = parse(&format!(
+                r#"{{"ir":{{"contractVersion":"2.0.0","canonicalization":{{"algorithm":"rfc8785-v1"}},"types":[
+                    {{"identity":"ix://acme/pkg/T","kind":"record","fields":[
+                      {{"identity":"ix://acme/pkg/T/f","name":"f","typeRef":"ix://filament/native/Integer","constraints":[
+                        {{"identity":"ix://acme/pkg/c","keyword":"enumValues","appliesTo":"ix://acme/pkg/T/f","operands":{{"values":{values}}},"diagnosticCode":"agent-ix.acme.C"}}]}}]}}]}}}}"#
+            ))
+            .expect("a document");
+            let found: Vec<(&str, String)> = decide(&bundle)
+                .iter()
+                .map(|located| (located.code, located.pointer.clone()))
+                .collect();
+            assert_eq!(found, [(code, VALUE.to_owned())], "{values}");
         }
     }
 }

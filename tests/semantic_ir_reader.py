@@ -1170,6 +1170,19 @@ def construct_diagnostics(document: Any) -> list[dict[str, str]]:
             continue
         used.add(found)
         declaration = entries[found][1]
+        if (
+            definition.get("scalar") == "rational"
+            and declaration.get("meaning") != "filament.meaning.model.value-type/v1"
+        ):
+            emit(
+                f"{at}.scalar",
+                "the Rational scalar is carried by a value-type construct only",
+            )
+            if "unit" in definition:
+                emit(
+                    f"{at}.unit",
+                    "a type-level unit is carried by a Rational value type only",
+                )
         presences = declaration.get("members") or {}
         for name, default in MEMBER_DEFAULTS.items():
             presence = presences.get(name, default)

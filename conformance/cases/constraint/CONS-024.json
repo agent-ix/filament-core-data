@@ -1,0 +1,54 @@
+{
+	"id": "CONS-024",
+	"title": "A max bound on the native clock is a canonical non-negative rational",
+	"family": "constraint",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/identity",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/clock-max",
+				"keyword": "max",
+				"appliesTo": "ix://filament/native/Clock",
+				"operands": {
+					"value": "3/2"
+				},
+				"diagnosticCode": "agent-ix.conformance.CLOCK_MAX",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A constraint whose `appliesTo` is `ix://filament/native/Clock` is admitted with `min` or"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2308",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

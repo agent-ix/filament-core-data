@@ -354,6 +354,44 @@ def schema_diagnostics(bundle: Any) -> list[dict[str, str]]:
         graph = bundle.get("packageGraph")
         if isinstance(graph, dict):
             rows.extend(_graph_order_rows(graph))
+        if "counters" not in _validators:
+            # The published schemas with an upper limit of 2**53 - 1 added at
+            # every counter: a counter above it then fails at that counter
+            # alone, because the unpatched schemas already hold.
+            import copy
+
+            from jsonschema import Draft202012Validator
+            from referencing import Registry, Resource
+
+            registry = _schema_registry()
+            resources = []
+            for uri in registry:
+                document = copy.deepcopy(registry.get_or_retrieve(uri).value.contents)
+                definitions = document.get("$defs", {})
+                for name, members in (
+                    ("multiplicity", ("lower", "upper")),
+                    ("mapBound", ("lower", "upper")),
+                    ("sourceLocus", ("startLine", "startColumn", "endLine", "endColumn")),
+                ):
+                    for member in members if name in definitions else ():
+                        definitions[name]["properties"][member]["maximum"] = 2**53 - 1
+                for branch in definitions.get("constraint", {}).get("oneOf", []):
+                    if "minLength" in branch["properties"]["keyword"].get("enum", []):
+                        branch["properties"]["operands"]["properties"]["value"][
+                            "maximum"
+                        ] = 2**53 - 1
+                resources.append((uri, Resource.from_contents(document)))
+            patched = Registry().with_resources(resources)
+            _validators["counters"] = Draft202012Validator(
+                patched.get_or_retrieve(
+                    CONFORMANCE_BASE + "input-bundle.schema.json"
+                ).value.contents,
+                registry=patched,
+                format_checker=Draft202012Validator.FORMAT_CHECKER,
+            )
+        rows.extend(
+            _collapse(_flatten(list(_validators["counters"].iter_errors(bundle))), "")
+        )
         ir = bundle.get("ir")
         if isinstance(ir, dict):
             rows.extend(

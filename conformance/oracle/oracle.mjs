@@ -89,6 +89,8 @@ const KEYWORD_APPLICABILITY = {
 	format: ["string"],
 };
 
+const CLOCK = "ix://filament/native/Clock";
+
 const ORACLE_OWNER = "ix://agent-ix/filament-core-data/conformance/oracle";
 
 function diagnostic(code, pointerText, message, severity = "error") {
@@ -458,6 +460,35 @@ function checkField(field, at, types, out) {
 
 /* ------------------------------------------------------------ document ---- */
 
+/** The canonical integer strings, and those inside `i128`. */
+const canonicalInteger = (text) => /^(0|-?[1-9][0-9]*)$/.test(text);
+const insideI128 = (value) =>
+	value >= -(2n ** 127n) && value <= 2n ** 127n - 1n;
+
+const gcd = (left, right) => (right === 0n ? left : gcd(right, left % right));
+
+/**
+ * The verdict on a clock bound (FR-146, "Units" and "Clock members"): a
+ * canonical non-negative rational string, `n` or `n/d` within `i128`, where
+ * `n` is not `0` and `d` is at least `2` with no common factor.
+ */
+function clockBoundCode(value) {
+	if (typeof value !== "string") return "INVALID_OPERAND";
+	const parts = value.split("/");
+	if (parts.length > 2 || !parts.every(canonicalInteger))
+		return "INVALID_OPERAND";
+	const [numerator, denominator] = parts.map(BigInt);
+	if (!parts.every((part) => insideI128(BigInt(part)))) {
+		return "INTEGER_OUTSIDE_I128";
+	}
+	if (parts.length === 2) {
+		if (numerator === 0n || denominator < 2n) return "INVALID_OPERAND";
+		if (gcd(numerator < 0n ? -numerator : numerator, denominator) !== 1n)
+			return "INVALID_OPERAND";
+	}
+	return numerator < 0n ? "INVALID_OPERAND" : undefined;
+}
+
 function checkConstraint(constraint, at, types, out, field = undefined) {
 	const keyword = String(constraint.keyword);
 	// The schema closes the keyword vocabulary, so an unlisted keyword never
@@ -472,6 +503,31 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 		field !== undefined &&
 		typeof field.identity === "string" &&
 		constraint.appliesTo === field.identity;
+	if (!own && constraint.appliesTo === CLOCK) {
+		// A clock bounds only by `min` and `max`, with a canonical rational.
+		if (keyword !== "min" && keyword !== "max") {
+			out.push(
+				diagnostic(
+					"CONSTRAINT_NOT_APPLICABLE",
+					`${at}/keyword`,
+					`${keyword} does not apply to a clock`,
+				),
+			);
+			return;
+		}
+		const operands = isObject(constraint.operands) ? constraint.operands : {};
+		const code = clockBoundCode(operands.value);
+		if (code !== undefined) {
+			out.push(
+				diagnostic(
+					code,
+					`${at}/operands/value`,
+					"a clock bound is a canonical non-negative rational string",
+				),
+			);
+		}
+		return;
+	}
 	const resolved = resolve(types, own ? field.typeRef : constraint.appliesTo);
 	if (own && resolved.status !== "resolved") return;
 	if (resolved.status === "cycle") {

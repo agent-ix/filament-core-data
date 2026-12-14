@@ -513,6 +513,106 @@ export function schemaSites(bundle, schemas = schemaRegistry()) {
 		}));
 }
 
+/** The construct meaning a Rational value type declares (FR-142). */
+const VALUE_TYPE_MEANING = "filament.meaning.model.value-type/v1";
+
+/**
+ * The construct rows (FR-142): a type or population whose `kind` names no
+ * `constructs` entry is refused at its `kind`; a Rational scalar, and a
+ * type-level `unit`, on a type whose entry has another meaning than the
+ * value-type meaning is refused at the scalar and at the unit. A kind with no
+ * entry has no meaning to check, so its kind row stands alone.
+ */
+function constructRows(bundle) {
+	const ir = isObject(bundle) ? bundle.ir : undefined;
+	if (!isObject(ir)) return [];
+	const meanings = new Map();
+	for (const entry of Array.isArray(ir.constructs) ? ir.constructs : []) {
+		if (isObject(entry) && isObject(entry.kind)) {
+			meanings.set(
+				canonical([entry.kind.module, entry.kind.name]),
+				isObject(entry.construct) ? entry.construct.meaning : undefined,
+			);
+		}
+	}
+	const rows = [];
+	for (const list of ["types", "populations"]) {
+		for (const [position, node] of (Array.isArray(ir[list])
+			? ir[list]
+			: []
+		).entries()) {
+			if (!isObject(node) || !isObject(node.kind)) continue;
+			const at = `/ir/${list}/${position}`;
+			const key = canonical([node.kind.module, node.kind.name]);
+			if (!meanings.has(key)) {
+				rows.push({
+					pointer: `${at}/kind`,
+					message: "construct: a kind names a constructs entry",
+				});
+			} else if (
+				list === "types" &&
+				node.scalar === "rational" &&
+				meanings.get(key) !== VALUE_TYPE_MEANING
+			) {
+				rows.push({
+					pointer: `${at}/scalar`,
+					message:
+						"construct: a Rational scalar requires a value-type construct",
+				});
+				if ("unit" in node) {
+					rows.push({
+						pointer: `${at}/unit`,
+						message:
+							"construct: a type-level unit requires a Rational value type",
+					});
+				}
+			}
+		}
+	}
+	return rows;
+}
+
+/** The largest counter a reader holds exactly as a binary double: 2^53 - 1. */
+const COUNTER_LIMIT = 2 ** 53 - 1;
+
+/**
+ * Where the contract places a counter (FR-144): a multiplicity's `lower` and
+ * `upper`, a map bound's `lower` and `upper`, a source span's four positions,
+ * and the operand of `minLength` and `maxLength`.
+ */
+const COUNTER_MEMBERS = [
+	["semantic-ir.schema.json", "multiplicity", ["lower", "upper"]],
+	["semantic-ir.schema.json", "mapBound", ["lower", "upper"]],
+	[
+		"common.schema.json",
+		"sourceLocus",
+		["startLine", "startColumn", "endLine", "endColumn"],
+	],
+];
+
+/**
+ * The schemas with an upper limit added at every counter. A counter above the
+ * limit then fails the schema at that counter and nowhere else, because the
+ * unpatched schemas hold; those locations are the counter rows.
+ */
+function counterSchemas() {
+	const patched = new Map();
+	for (const [id, document] of schemaRegistry()) {
+		patched.set(id, structuredClone(document));
+	}
+	for (const [file, name, members] of COUNTER_MEMBERS) {
+		const properties = patched.get(`${BASE}${file}`).$defs[name].properties;
+		for (const member of members) properties[member].maximum = COUNTER_LIMIT;
+	}
+	const lengths = patched
+		.get(`${BASE}semantic-ir.schema.json`)
+		.$defs.constraint.oneOf.find((branch) =>
+			branch.properties.keyword.enum?.includes("minLength"),
+		);
+	lengths.properties.operands.properties.value.maximum = COUNTER_LIMIT;
+	return patched;
+}
+
 /** Cross-entry constraints that JSON Schema cannot express by itself. */
 function packageGraphOrderErrors(graph) {
 	const rows = [];
@@ -552,8 +652,8 @@ function packageGraphOrderErrors(graph) {
  * Runs the schema layer over an input bundle.
  *
  * The pinned validator decides validity once, over the whole bundle. A refused
- * bundle yields its sites alone; the package graph `order` rows, which JSON
- * Schema cannot express, apply only to a bundle with no site. Returns
+ * bundle yields its sites alone; the counter, construct and package graph `order` rows,
+ * which JSON Schema cannot express, apply only to a bundle with no site. Returns
  * `[{ pointer, message }]` ordered by pointer.
  */
 export function schemaDiagnostics(bundle) {
@@ -567,9 +667,15 @@ export function schemaDiagnostics(bundle) {
 		);
 	}
 	if (refused) return sites;
-	return isObject(bundle) && isObject(bundle.packageGraph)
-		? packageGraphOrderErrors(bundle.packageGraph).sort((left, right) =>
-				compareCodeUnits(left.pointer, right.pointer),
-			)
-		: [];
+	const counters = schemaSites(bundle, counterSchemas()).map((row) => ({
+		pointer: row.pointer,
+		message: "counter: a counter is at most 9007199254740991",
+	}));
+	const order =
+		isObject(bundle) && isObject(bundle.packageGraph)
+			? packageGraphOrderErrors(bundle.packageGraph)
+			: [];
+	return [...counters, ...order, ...constructRows(bundle)].sort((left, right) =>
+		compareCodeUnits(left.pointer, right.pointer),
+	);
 }

@@ -43,6 +43,10 @@ const table = readJson(join(FIXTURES, "schema-sites.json")) as unknown as {
 	rows: Row[];
 };
 
+const rules = readJson(join(FIXTURES, "rule-sites.json")) as unknown as {
+	rows: Row[];
+};
+
 const bundleOf = (row: Row): Json => {
 	const base =
 		row.base === "rational-value-type"
@@ -204,4 +208,58 @@ describe("the oracle's schema-violation sites", () => {
 			expect(row.agree, id).toBe(report.bundles);
 		}
 	}, 900_000);
+});
+
+describe("the oracle's decisions beyond the schema", () => {
+	/** Traces: TC-2140, TC-2141, TC-2142, TC-2146, TC-2147; FR-144-AC-27, FR-144-AC-28, FR-068-AC-52, FR-068-AC-53, FR-068-AC-54, FR-142-AC-21, FR-142-AC-22, FR-142-AC-23. */
+	it("TC-2140 reports each row of the rule table at its stated sites and admits a schema-valid bundle with none", () => {
+		expect(rules.rows.length).toBeGreaterThanOrEqual(19);
+		for (const row of rules.rows) {
+			const bundle = bundleOf(row);
+			expect(refuses(bundle), `${row.id} is schema valid`).toBe(false);
+			expect(pointers(bundle), row.id).toEqual(row.sites);
+		}
+	});
+
+	const decide = (id: string): string[] => {
+		const verdict = corpus.oracleVerdict(corpus.loadCase(id)) as {
+			diagnostics: { pointer: string; diagnostic: { code: string } }[];
+		};
+		return verdict.diagnostics.map(
+			(row) => `${row.diagnostic.code.split(".").pop()}@${row.pointer}`,
+		);
+	};
+	const CONSTRAINT = "/ir/types/8/constraints/0";
+	const OWN = "/ir/types/8/fields/1/constraints/0";
+
+	/** Traces: TC-2143; FR-146-AC-26. */
+	it("TC-2143 admits a min or max bound on the native clock and refuses any other keyword or operand where it lies", () => {
+		expect(decide("CONS-024")).toEqual([]);
+		expect(decide("CONS-025")).toEqual([
+			`CONSTRAINT_NOT_APPLICABLE@${CONSTRAINT}/keyword`,
+		]);
+		expect(decide("CONS-026")).toEqual([
+			`INVALID_OPERAND@${CONSTRAINT}/operands/value`,
+		]);
+		expect(decide("CONS-027")).toEqual([
+			`INVALID_OPERAND@${CONSTRAINT}/operands/value`,
+		]);
+	});
+
+	/** Traces: TC-2144, TC-2145; FR-144-AC-29, FR-144-AC-30. */
+	it("TC-2144 decides a decimal bound and each enumerated value against the subject's policy and scalar", () => {
+		expect(decide("CONS-028")).toEqual([
+			`INVALID_OPERAND@${OWN}/operands/value`,
+		]);
+		expect(decide("CONS-029")).toEqual([
+			`INVALID_OPERAND@${OWN}/operands/value`,
+		]);
+		expect(decide("CONS-030")).toEqual([]);
+		for (const id of ["CONS-031", "CONS-032", "CONS-033"]) {
+			expect(decide(id), id).toEqual([
+				`INVALID_OPERAND@${OWN}/operands/values/1`,
+			]);
+		}
+		expect(decide("CONS-034")).toEqual([]);
+	});
 });

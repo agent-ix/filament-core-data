@@ -1,0 +1,68 @@
+{
+	"id": "PROV-022",
+	"title": "A source position of 2^53 - 1 is admitted at each of the four positions",
+	"family": "provenance",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/origin/source/endLine",
+			"value": 9007199254740991
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/origin/source/endColumn",
+			"value": 9007199254740991
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/origin/source/startLine",
+			"value": 9007199254740991
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/origin/source/startColumn",
+			"value": 9007199254740991
+		}
+	],
+	"covers": ["CR-provenance"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "is a JSON integer no greater than 2^53 - 1; an integer value (a bound, default"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

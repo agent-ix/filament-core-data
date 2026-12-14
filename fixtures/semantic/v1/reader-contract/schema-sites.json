@@ -905,6 +905,26 @@
 			],
 			"sites": ["/packageGraph/packages/0/imports"],
 			"derivation": "uniqueItems fails at the array."
+		},
+		{
+			"id": "counter-beside-a-site",
+			"applicator": "type",
+			"criteria": ["FR-144-AC-28", "FR-036-AC-26"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 9007199254740992
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/displayName",
+					"value": 5
+				}
+			],
+			"sites": ["/ir/types/8/displayName"],
+			"derivation": "type fails at displayName; the counter of 2^53 is a rule outside the schema and applies only when the schema site set is empty, so the sites stand alone."
 		}
 	]
 }

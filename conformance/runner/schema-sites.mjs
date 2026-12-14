@@ -64,11 +64,6 @@ export const COMBINED = 300;
  */
 export const EXCLUSIONS = [
 	{
-		ticket: "PLAT-2293",
-		shape:
-			"an integer of 2^53 or more, which the Rust IR reader refuses and the published schema admits",
-	},
-	{
 		ticket: "PLAT-2294",
 		shape:
 			"a string that ends in a line feed, where the Python `$` also matches before the final line feed",
@@ -136,7 +131,7 @@ const sites = (bundle) => schemaSites(bundle).map((site) => site.pointer);
  * `observedAt` the adapter's library refuses although it is valid.
  */
 function sitesFor(adapterId, row) {
-	const found = sites(row.bundle);
+	const found = row.sites ?? sites(row.bundle);
 	const refuses = LIBRARY_REFUSES[adapterId];
 	const occurrences = row.bundle?.ir?.occurrences;
 	if (refuses === undefined || !Array.isArray(occurrences)) return found;
@@ -168,12 +163,16 @@ export function dateBundles() {
 	});
 }
 
-/** The rows of the shared table as bundles with the sites the table states. */
+/**
+ * The rows of the shared tables as bundles with the sites the tables state:
+ * `schema-sites.json` (refused by the schema) and `rule-sites.json` (schema
+ * valid, decided by the rules outside the schema).
+ */
 export function tableBundles() {
-	const table = JSON.parse(
-		readFileSync(join(FIXTURES, "schema-sites.json"), "utf8"),
+	const rows = ["schema-sites.json", "rule-sites.json"].flatMap(
+		(name) => JSON.parse(readFileSync(join(FIXTURES, name), "utf8")).rows,
 	);
-	return table.rows.map((row) => {
+	return rows.map((row) => {
 		const base =
 			row.base === "rational-value-type"
 				? {
@@ -362,8 +361,6 @@ const BAD_DATES = [
 	"2026-01-01T00:00:00+0100",
 	"2026-01-01T00:00:00+01",
 ];
-const LIMIT = 2 ** 53;
-
 const typeOf = (value) =>
 	value === null
 		? "null"
@@ -418,9 +415,7 @@ function derived(schema, value) {
 		}
 	}
 	return out.filter(
-		(entry) =>
-			!(typeof entry === "number" && Math.abs(entry) >= LIMIT) &&
-			!(typeof entry === "string" && entry.endsWith("\n")),
+		(entry) => !(typeof entry === "string" && entry.endsWith("\n")),
 	);
 }
 

@@ -1,0 +1,515 @@
+{
+	"$comment": "Rules outside the schema that raise SCHEMA_VIOLATION (FR-144-AC-27, FR-068-AC-52, FR-142-AC-21). Each row patches a schema-valid base bundle with `ops` and states the SCHEMA_VIOLATION pointers every implementation reports; a row with no `sites` is admitted. `derivation` shows how the sites follow from the rule, not from an implementation's output. Read by the oracle, the Rust IR reader, the Rust TypeScript admission and the Python adapter.",
+	"rows": [
+		{
+			"id": "counter-start-line",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 9007199254740992
+				}
+			],
+			"sites": ["/ir/types/9/origin/source/startLine"],
+			"derivation": "a source position is a counter and 2^53 is above the largest counter, 2^53 - 1; the schema admits it, so the rule outside the schema refuses it at the position."
+		},
+		{
+			"id": "counter-start-line-largest",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startLine",
+					"value": 9007199254740991
+				}
+			],
+			"sites": [],
+			"derivation": "2^53 - 1 is the largest counter and is admitted."
+		},
+		{
+			"id": "counter-end-column",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/9/origin/source/endColumn",
+					"value": 9007199254740992
+				}
+			],
+			"sites": ["/ir/types/9/origin/source/endColumn"],
+			"derivation": "an end column is a counter and 2^53 is above the largest counter."
+		},
+		{
+			"id": "counter-multiplicity-upper",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/0/multiplicity/upper",
+					"value": 9007199254740992
+				}
+			],
+			"sites": ["/ir/types/8/fields/0/multiplicity/upper"],
+			"derivation": "a multiplicity bound is a counter and 2^53 is above the largest counter."
+		},
+		{
+			"id": "counter-map-bound-upper",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/5/keys",
+					"value": "ix://agent-ix/conformance/Text"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/5/bound",
+					"value": {
+						"lower": 0,
+						"upper": 9007199254740992
+					}
+				}
+			],
+			"sites": ["/ir/types/5/bound/upper"],
+			"derivation": "a map bound is a counter and 2^53 is above the largest counter."
+		},
+		{
+			"id": "counter-length-operand",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/constraints",
+					"value": [
+						{
+							"identity": "ix://agent-ix/conformance/constraint/node-label-max-length",
+							"keyword": "maxLength",
+							"operands": {
+								"value": 9007199254740992
+							},
+							"appliesTo": "ix://agent-ix/conformance/Node/label",
+							"diagnosticCode": "agent-ix.conformance.NODE_LABEL_MAX_LENGTH",
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+									"path": "model/r.tsp",
+									"startLine": 3,
+									"startColumn": 1
+								}
+							}
+						}
+					]
+				}
+			],
+			"sites": ["/ir/types/8/fields/1/constraints/0/operands/value"],
+			"derivation": "a length operand is a counter and 2^53 is above the largest counter."
+		},
+		{
+			"id": "counter-several",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/origin/source/startColumn",
+					"value": 9007199254740992
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/0/multiplicity/upper",
+					"value": 9007199254740992
+				}
+			],
+			"sites": [
+				"/ir/types/8/fields/0/multiplicity/upper",
+				"/ir/types/9/origin/source/startColumn"
+			],
+			"derivation": "each counter of 2^53 or more is one site, in code-unit order."
+		},
+		{
+			"id": "order-root-unnamed",
+			"rule": "order",
+			"criteria": ["FR-068-AC-52"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/packageGraph/rootPackage",
+					"value": "agent-ix/other"
+				}
+			],
+			"sites": ["/packageGraph/rootPackage"],
+			"derivation": "the root names no entry of `packages`, so the root is not named by exactly one entry."
+		},
+		{
+			"id": "order-root-twice",
+			"rule": "order",
+			"criteria": ["FR-068-AC-52"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/packageGraph/packages/-",
+					"value": {
+						"identity": "agent-ix/conformance",
+						"version": "1.0.0",
+						"imports": [],
+						"exports": []
+					}
+				}
+			],
+			"sites": [
+				"/packageGraph/packages/2/identity",
+				"/packageGraph/rootPackage"
+			],
+			"derivation": "two entries carry the root identity, so the root is not named by exactly one entry, and the repeated identity does not increase, so the third identity is refused too."
+		},
+		{
+			"id": "order-identities",
+			"rule": "order",
+			"criteria": ["FR-068-AC-53"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/packageGraph/packages/0/identity",
+					"value": "agent-ix/zeta"
+				},
+				{
+					"op": "replace",
+					"path": "/packageGraph/rootPackage",
+					"value": "agent-ix/zeta"
+				}
+			],
+			"sites": ["/packageGraph/packages/1/identity"],
+			"derivation": "`agent-ix/kernel` follows `agent-ix/zeta` and is not greater, so the second identity does not increase."
+		},
+		{
+			"id": "order-imports",
+			"rule": "order",
+			"criteria": ["FR-068-AC-54"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/packageGraph/packages/0/imports",
+					"value": ["agent-ix/kernel", "agent-ix/a"]
+				}
+			],
+			"sites": ["/packageGraph/packages/0/imports/1"],
+			"derivation": "`agent-ix/a` follows `agent-ix/kernel` and is not greater, so the second import does not increase."
+		},
+		{
+			"id": "order-exports",
+			"rule": "order",
+			"criteria": ["FR-068-AC-54"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/packageGraph/packages/0/exports",
+					"value": [
+						"ix://agent-ix/conformance/Root",
+						"ix://agent-ix/conformance/Node"
+					]
+				}
+			],
+			"sites": ["/packageGraph/packages/0/exports/1"],
+			"derivation": "`Node` follows `Root` and is not greater, so the second export does not increase."
+		},
+		{
+			"id": "kind-names-no-entry-type",
+			"rule": "kind",
+			"criteria": ["FR-142-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/9/kind",
+					"value": {
+						"module": "agent-ix/conformance",
+						"name": "rec"
+					}
+				}
+			],
+			"sites": ["/ir/types/9/kind"],
+			"derivation": "the kind `agent-ix/conformance/rec` has no `constructs` entry, so the type's kind is refused."
+		},
+		{
+			"id": "kind-names-no-entry-population",
+			"rule": "kind",
+			"criteria": ["FR-142-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/populations",
+					"value": [
+						{
+							"identity": "ix://agent-ix/conformance/pop",
+							"displayName": "Pop",
+							"kind": {
+								"module": "agent-ix/conformance",
+								"name": "popk"
+							},
+							"members": ["ix://agent-ix/conformance/Root"],
+							"extent": "closed",
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+									"path": "model/r.tsp",
+									"startLine": 3,
+									"startColumn": 1
+								}
+							}
+						}
+					]
+				}
+			],
+			"sites": ["/ir/populations/0/kind"],
+			"derivation": "the population's kind has no `constructs` entry, so the kind is refused."
+		},
+		{
+			"id": "rational-undeclared-kind",
+			"rule": "rational",
+			"criteria": ["FR-142-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/-",
+					"value": {
+						"identity": "ix://agent-ix/conformance/Ratio",
+						"displayName": "Ratio",
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/r.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "rational"
+					}
+				}
+			],
+			"sites": ["/ir/types/10/kind"],
+			"derivation": "the Rational type's kind names no entry, so it has no meaning to check: the kind finding stands alone and the scalar is not refused."
+		},
+		{
+			"id": "rational-undeclared-kind-unit",
+			"rule": "rational",
+			"criteria": ["FR-142-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/-",
+					"value": {
+						"identity": "ix://agent-ix/conformance/Ratio",
+						"displayName": "Ratio",
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/r.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "rational",
+						"unit": "ix://filament/unit/metre"
+					}
+				}
+			],
+			"sites": ["/ir/types/10/kind"],
+			"derivation": "an unresolved kind has no meaning, so neither the scalar nor the unit is refused."
+		},
+		{
+			"id": "rational-other-meaning",
+			"rule": "rational",
+			"criteria": ["FR-142-AC-22"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/-",
+					"value": {
+						"identity": "ix://agent-ix/conformance/Ratio",
+						"displayName": "Ratio",
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/r.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "rational"
+					}
+				}
+			],
+			"sites": ["/ir/types/10/scalar"],
+			"derivation": "the kind resolves to an entity construct, whose meaning is not value-type, so the Rational scalar is refused."
+		},
+		{
+			"id": "rational-other-meaning-unit",
+			"rule": "rational",
+			"criteria": ["FR-142-AC-22"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/-",
+					"value": {
+						"identity": "ix://agent-ix/conformance/Ratio",
+						"displayName": "Ratio",
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/r.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "rational",
+						"unit": "ix://filament/unit/metre"
+					}
+				}
+			],
+			"sites": ["/ir/types/10/scalar", "/ir/types/10/unit"],
+			"derivation": "the kind resolves to an entity construct, so the Rational scalar and the type-level unit are both refused."
+		},
+		{
+			"id": "rational-value-type-admitted",
+			"rule": "rational",
+			"criteria": ["FR-142-AC-22"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.value-type/v1",
+							"members": {}
+						}
+					}
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/-",
+					"value": {
+						"identity": "ix://agent-ix/conformance/Ratio",
+						"displayName": "Ratio",
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/r.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "rational"
+					}
+				}
+			],
+			"sites": [],
+			"derivation": "the kind resolves to a value-type construct, so the Rational scalar is admitted."
+		}
+	]
+}

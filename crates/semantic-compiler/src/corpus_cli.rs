@@ -194,7 +194,24 @@ mod tests {
         "FR-140-AC-9",
         "FR-050-AC-23",
         "FR-050-AC-24",
-        "FR-022-AC-7"
+        "FR-022-AC-7",
+        "TC-2140",
+        "TC-2141",
+        "TC-2142",
+        "TC-2143",
+        "TC-2144",
+        "TC-2145",
+        "TC-2146",
+        "TC-2147",
+        "FR-144-AC-27",
+        "FR-144-AC-29",
+        "FR-144-AC-30",
+        "FR-068-AC-52",
+        "FR-068-AC-53",
+        "FR-068-AC-54",
+        "FR-142-AC-21",
+        "FR-142-AC-22",
+        "FR-142-AC-23"
     )]
     #[test]
     fn every_case_matches_through_the_compiler_frontend() {

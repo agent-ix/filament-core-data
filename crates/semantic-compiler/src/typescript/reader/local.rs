@@ -2,12 +2,10 @@ use std::collections::{HashMap, HashSet};
 
 use agent_ix_semantic_ir::diag::{child, index, is_source_locus, Located};
 use agent_ix_semantic_ir::json::Json;
-use agent_ix_semantic_ir::vocabulary::VALUE_TYPE_MEANING;
 use ix_trace_rs::implements;
 
-use super::{finding, finding_from, Limits, INVALID_MULTIPLICITY, SCHEMA_VIOLATION};
+use super::{finding, finding_from, Limits, INVALID_MULTIPLICITY};
 use crate::array;
-use crate::targets::kind_key;
 
 const DUPLICATE_IDENTITY: &str = "agent-ix.semantic-ir.DUPLICATE_IDENTITY";
 const DUPLICATE_FIELD_NAME: &str = "agent-ix.semantic-ir.DUPLICATE_FIELD_NAME";
@@ -25,6 +23,8 @@ const UNIT_ON_NON_SCALAR: &str = "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR";
 const UNRESOLVED_RELATIONSHIP_TARGET: &str = "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET";
 const INVALID_RELATIONSHIP_SOURCE: &str = "agent-ix.semantic-ir.INVALID_RELATIONSHIP_SOURCE";
 const COMPOSITE_CYCLE: &str = "agent-ix.semantic-ir.COMPOSITE_CYCLE";
+/// The native clock type reference: a clock place, never a document node.
+const CLOCK: &str = "ix://filament/native/Clock";
 
 mod operands;
 
@@ -35,12 +35,13 @@ enum Subject<'a> {
     /// A well-formed `ix://filament/unit/<name>` reference: a quantity, which
     /// the document does not declare and the consumer resolves.
     Quantity,
+    /// The native clock: a place that holds no value, which a constraint may bound.
+    Clock,
     Missing,
     Cycle,
 }
 
 struct Symbols<'a> {
-    value_kinds: HashSet<(&'a str, &'a str)>,
     types: HashMap<&'a str, &'a Json>,
     fields: HashMap<&'a str, &'a Json>,
     /// The identities of every field and operation parameter.
@@ -50,18 +51,7 @@ struct Symbols<'a> {
 }
 
 impl<'a> Symbols<'a> {
-    #[implements("FR-142-AC-19")]
     fn new(bundle: &'a Json, ir: &'a Json) -> Self {
-        let value_kinds = array(ir, "constructs")
-            .iter()
-            .filter(|entry| {
-                entry
-                    .get("construct")
-                    .and_then(|node| text(node, "meaning"))
-                    == Some(VALUE_TYPE_MEANING)
-            })
-            .filter_map(|entry| kind_key(entry.get("kind")?))
-            .collect();
         let mut types = HashMap::new();
         let mut fields = HashMap::new();
         let mut members = HashSet::new();
@@ -89,13 +79,39 @@ impl<'a> Symbols<'a> {
             }
         }
         Self {
-            value_kinds,
             types,
             fields,
             members,
             exported,
             resolution: HashMap::new(),
         }
+    }
+
+    /// The decimal policy of the first node on the resolution walk from `start`
+    /// that carries one: a field through its `typeRef`, an alias through its
+    /// `target`.
+    fn decimal_policy(&self, start: &str) -> Option<operands::Policy> {
+        let mut seen = HashSet::new();
+        let mut current = start;
+        while seen.insert(current) {
+            let next = if let Some(field) = self.fields.get(current) {
+                if let Some(policy) = field.get("decimal").and_then(policy_of) {
+                    return Some(policy);
+                }
+                text(field, "typeRef")?
+            } else {
+                let definition = self.types.get(current)?;
+                if let Some(policy) = definition.get("decimal").and_then(policy_of) {
+                    return Some(policy);
+                }
+                if text(definition, "kind") != Some("alias") {
+                    return None;
+                }
+                text(definition, "target")?
+            };
+            current = next;
+        }
+        None
     }
 
     fn names(&self, name: &str) -> bool {
@@ -118,6 +134,9 @@ impl<'a> Symbols<'a> {
             }
             if quantity(current) {
                 break (Subject::Quantity, 0);
+            }
+            if current == CLOCK {
+                break (Subject::Clock, 0);
             }
             let edge = if let Some(field) = self.fields.get(current) {
                 text(field, "typeRef")
@@ -143,6 +162,13 @@ impl<'a> Symbols<'a> {
         self.resolution.insert(start, (subject, distance));
         (subject, distance)
     }
+}
+
+fn policy_of(node: &Json) -> Option<operands::Policy> {
+    Some((
+        node.get("precision")?.as_i64()?,
+        node.get("scale")?.as_i64()?,
+    ))
 }
 
 /// Whether `identity` is a well-formed unit reference: segments joined by `/`, the
@@ -261,28 +287,8 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-142-AC-19")]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
-        if text(node, "scalar") == Some("rational")
-            && !node
-                .get("kind")
-                .and_then(kind_key)
-                .is_some_and(|kind| self.symbols.value_kinds.contains(&kind))
-        {
-            self.emit(
-                SCHEMA_VIOLATION,
-                child(at, "scalar"),
-                "a Rational scalar requires a value-type construct",
-            );
-            if node.get("unit").is_some() {
-                self.emit(
-                    SCHEMA_VIOLATION,
-                    child(at, "unit"),
-                    "a type-level unit requires a Rational value type",
-                );
-            }
-        }
         match text(node, "kind") {
             Some("alias" | "reference") => self.alias(node, at),
             Some("sequence") => self.named(
@@ -426,7 +432,13 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-142-AC-19", "FR-050-AC-20", "FR-050-AC-21", "FR-050-AC-23")]
+    #[implements(
+        "FR-142-AC-19",
+        "FR-050-AC-20",
+        "FR-050-AC-21",
+        "FR-050-AC-23",
+        "FR-146-AC-27"
+    )]
     fn constraints(&mut self, node: &'a Json, at: &str) {
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
             let site = index(&child(at, "constraints"), position);
@@ -464,8 +476,9 @@ impl<'a> Check<'a> {
                 );
                 continue;
             }
-            if matches!(subject, Subject::Quantity) {
-                if let Some(defect) = operands::quantity_bound(constraint) {
+            if matches!(subject, Subject::Quantity | Subject::Clock) {
+                let clock = matches!(subject, Subject::Clock);
+                if let Some(defect) = operands::rational_bound(constraint, clock) {
                     let pointer = self.defect_site(&site, &defect);
                     self.emit(defect.code, pointer, defect.message);
                 }
@@ -482,7 +495,20 @@ impl<'a> Check<'a> {
                     _ => (None, None),
                 }
             };
-            if let Some(defect) = operands::check(constraint, kind, scalar) {
+            let policy = if own {
+                node.get("decimal")
+                    .and_then(policy_of)
+                    .or_else(|| text(node, "typeRef").and_then(|r| self.symbols.decimal_policy(r)))
+            } else {
+                self.symbols.decimal_policy(identity)
+            };
+            let mut defects: Vec<_> = operands::check(constraint, kind, scalar, policy)
+                .into_iter()
+                .collect();
+            if defects.is_empty() && text(constraint, "keyword") == Some("enumValues") {
+                defects = operands::enum_items(constraint, scalar, policy);
+            }
+            for defect in defects {
                 let pointer = self.defect_site(&site, &defect);
                 self.emit(defect.code, pointer, defect.message);
             }
@@ -494,6 +520,10 @@ impl<'a> Check<'a> {
             operands::Site::Constraint => constraint_at.to_string(),
             operands::Site::Keyword => child(constraint_at, "keyword"),
             operands::Site::Operand(member) => child(&child(constraint_at, "operands"), member),
+            operands::Site::Item(position) => index(
+                &child(&child(constraint_at, "operands"), "values"),
+                position,
+            ),
         }
     }
 

@@ -1,0 +1,73 @@
+{
+	"id": "CONS-025",
+	"title": "A length keyword on the native clock is refused at the keyword",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/identity",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/clock-min-length",
+				"keyword": "minLength",
+				"appliesTo": "ix://filament/native/Clock",
+				"operands": {
+					"value": 1
+				},
+				"diagnosticCode": "agent-ix.conformance.CLOCK_MIN_LENGTH",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raises `CONSTRAINT_NOT_APPLICABLE` at the constraint's `keyword`, a value that is"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2308",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/constraints/0/keyword",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+					"severity": "error",
+					"message": "minLength does not apply to a clock",
+					"owner": "ix://agent-ix/conformance/constraint/clock-min-length",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

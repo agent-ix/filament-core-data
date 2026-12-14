@@ -1,0 +1,70 @@
+{
+	"id": "SEQMAP-006",
+	"title": "A map bound of 2^53 is refused at the bound",
+	"family": "sequence-map",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/5/identity",
+			"value": "ix://agent-ix/conformance/TextMap"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/5/keys",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/5/identity",
+			"value": "ix://agent-ix/conformance/TextMap"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/5/bound",
+			"value": {
+				"lower": 0,
+				"upper": 9007199254740992
+			}
+		}
+	],
+	"covers": ["CR-sequence-map"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "is a JSON integer no greater than 2^53 - 1; an integer value (a bound, default"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/5/bound/upper",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "counter: a counter is at most 9007199254740991",
+					"owner": "ix://agent-ix/conformance/TextMap",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collections.tsp",
+						"startLine": 4,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}
