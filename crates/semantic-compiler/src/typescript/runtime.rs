@@ -121,7 +121,7 @@ export function isRfc3339DateTime(value: string): boolean {
 	return (((utcMinutes % 1440) + 1440) % 1440) === 23 * 60 + 59;
 }
 
-/** The order key of a valid full-date or date-time: whole seconds counted as 86401 per UTC day so that a leap second sorts between 23:59:59 and the next midnight, and the first 18 fraction digits without trailing zeros. */
+/** The order key of a valid full-date or date-time: whole seconds counted as 86401 per UTC day so that a leap second sorts between 23:59:59 and the next midnight, and the fraction digits as text without trailing zeros. */
 function instantKey(value: string): [number, string] {
 	const match =
 		/^(\d{4})-(\d{2})-(\d{2})(?:[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:[Zz]|([+-])(\d{2}):(\d{2})))?$/.exec(value);
@@ -135,7 +135,7 @@ function instantKey(value: string): [number, string] {
 	const sign = match[8] === "-" ? -1 : 1;
 	const offset = match[8] === undefined ? 0 : sign * (Number(match[9]) * 3600 + Number(match[10]) * 60);
 	const total = days * 86400 + hour * 3600 + minute * 60 + second - offset;
-	const fraction = (match[7] ?? "").slice(0, 18).replace(/0+$/, "");
+	const fraction = (match[7] ?? "").replace(/0+$/, "");
 	if (second === 60) return [(total / 86400 - 1) * 86401 + 86400, fraction];
 	const utcDay = Math.floor(total / 86400);
 	return [utcDay * 86401 + (total - utcDay * 86400), fraction];

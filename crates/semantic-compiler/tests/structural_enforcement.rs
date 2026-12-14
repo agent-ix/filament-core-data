@@ -3689,3 +3689,41 @@ fn a_member_pattern_over_a_type_pattern_is_a_loss_outside_rust_and_typescript() 
         }
     }
 }
+
+/// A declared default is held to a date-time bound by every fraction digit: a
+/// default that equals an exclusive minimum after its trailing zeros, or sorts
+/// below it past the eighteenth digit, is refused by Rust and TypeScript, and
+/// one that sorts above it only past the eighteenth digit generates.
+#[trace("TC-2202", "FR-100-AC-39")]
+#[test]
+fn a_default_is_held_to_a_date_time_bound_by_every_fraction_digit() {
+    let at = |digits: &str| format!("2024-01-01T00:00:00.{digits}Z");
+    for (digits, refused) in [
+        ("12345678901234567891", false),
+        ("12345678901234567890", true),
+        ("1234567890123456780", true),
+    ] {
+        let mut ir = verdict_fixture();
+        add_alias(
+            &mut ir,
+            "Later",
+            &named("Moment"),
+            &[("exclusiveMin", json!({"value": at("1234567890123456789")}))],
+        );
+        let ir = with_default(ir, "later", &named("Later"), json!(at(digits)));
+        for target in ["rust", "typescript"] {
+            let found = blocking(&ir, target);
+            assert_eq!(
+                found.len(),
+                usize::from(refused),
+                "{target} {digits}: {found:#?}"
+            );
+            if refused {
+                assert_eq!(
+                    found[0].0, "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE",
+                    "{target} {digits}"
+                );
+            }
+        }
+    }
+}

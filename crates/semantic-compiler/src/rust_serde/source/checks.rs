@@ -95,6 +95,16 @@ pub fn integer_disposition(
     }
 }
 
+/// The `Ordering` predicate that holds when a value breaks the bound.
+fn ordering(bound: Bound) -> &'static str {
+    match bound {
+        Bound::Min => "is_lt",
+        Bound::Max => "is_gt",
+        Bound::ExclusiveMin => "is_le",
+        Bound::ExclusiveMax => "is_ge",
+    }
+}
+
 fn comparison(bound: Bound) -> &'static str {
     match bound {
         Bound::Min => "<",
@@ -437,12 +447,21 @@ pub fn render(
                 .map(|line| format!("{indent}{}", &line[layout.len()..])),
             );
             lines.push(end.to_owned());
-            lines.extend(condition(
-                check,
-                format!("instant_{index} {} {limit}i128", comparison(*operator)),
-                literal,
-                Some(string()),
-            ));
+            let test = if subject.scalar == Some("date") {
+                format!(
+                    "instant_{index} {} {}i128",
+                    comparison(*operator),
+                    limit.key
+                )
+            } else {
+                format!(
+                    "instant_{index}.cmp_to({}i128, {}).{}()",
+                    limit.key,
+                    rust_string(&limit.tail),
+                    ordering(*operator)
+                )
+            };
+            lines.extend(condition(check, test, literal, Some(string())));
             lines
         }
         Check::Pattern(regex, pattern) => {

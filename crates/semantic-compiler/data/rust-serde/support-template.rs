@@ -1591,7 +1591,8 @@ fn digits(text: &str) -> Option<i64> {
     text.parse::<i64>().ok()
 }
 
-/// Units of one second: an instant keeps up to 18 fraction digits.
+/// Units of one second in an instant's key, which holds the first 18 fraction
+/// digits; the digits after them are kept as text.
 const FRACTION: i128 = 1_000_000_000_000_000_000;
 
 /// Units of one UTC day. A day holds 86401 seconds so that a leap second sorts
@@ -1617,11 +1618,30 @@ fn is_rfc3339_date(text: &str) -> bool {
     date_instant(text).is_some()
 }
 
+/// The order key of an RFC 3339 date-time: the seconds and the first 18
+/// fraction digits as a number, then the fraction digits after them without
+/// trailing zeros. A tail of digits orders as a fraction does, so comparing the
+/// key and then the tail as text is exact for any number of fraction digits.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct Instant {
+    key: i128,
+    tail: String,
+}
+
+impl Instant {
+    /// How this instant orders against the bound the key and tail spell.
+    pub fn cmp_to(&self, key: i128, tail: &str) -> std::cmp::Ordering {
+        self.key
+            .cmp(&key)
+            .then_with(|| self.tail.as_str().cmp(tail))
+    }
+}
+
 /// An RFC 3339 date-time as an order key.
 ///
 /// The offset is applied, so two values written with different offsets compare
 /// by the instant they name and not by their text.
-pub fn date_time_instant(text: &str) -> Option<i128> {
+pub fn date_time_instant(text: &str) -> Option<Instant> {
     let bytes = text.as_bytes();
     if bytes.len() < 20 {
         return None;
@@ -1641,6 +1661,7 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
     }
     let mut rest = &text[19..];
     let mut nanos: i128 = 0;
+    let mut tail = String::new();
     if let Some(stripped) = rest.strip_prefix('.') {
         let end = stripped
             .bytes()
@@ -1655,6 +1676,7 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
             scaled *= 10;
         }
         nanos = i128::from(scaled);
+        tail = stripped[end.min(18)..end].trim_end_matches('0').to_owned();
         rest = &stripped[end..];
     }
     let offset_seconds: i128 = if rest == "Z" || rest == "z" {
@@ -1685,11 +1707,17 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
         if total.rem_euclid(86_400) != 0 {
             return None;
         }
-        return Some(((total / 86_400 - 1) * 86_401 + 86_400) * FRACTION + nanos);
+        return Some(Instant {
+            key: ((total / 86_400 - 1) * 86_401 + 86_400) * FRACTION + nanos,
+            tail,
+        });
     }
     let day = total.div_euclid(86_400);
     let second_of_day = total.rem_euclid(86_400);
-    Some((day * 86_401 + second_of_day) * FRACTION + nanos)
+    Some(Instant {
+        key: (day * 86_401 + second_of_day) * FRACTION + nanos,
+        tail,
+    })
 }
 
 fn is_rfc3339_date_time(text: &str) -> bool {

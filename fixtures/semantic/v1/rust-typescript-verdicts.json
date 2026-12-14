@@ -686,6 +686,141 @@
 						]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/DeepAfter",
+				"displayName": "DeepAfter",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/deep.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/DeepAfter/exclusiveMin",
+						"keyword": "exclusiveMin",
+						"operands": {
+							"value": "2024-01-01T00:00:00.1234567890123456789Z"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/DeepAfter",
+						"diagnosticCode": "agent-ix.verdicts.DEEP",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/deep.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/DeepBy",
+				"displayName": "DeepBy",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/deep.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/DeepBy/max",
+						"keyword": "max",
+						"operands": {
+							"value": "2024-01-01T00:00:00.1234567890123456789Z"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/DeepBy",
+						"diagnosticCode": "agent-ix.verdicts.DEEP",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/deep.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Deep",
+				"displayName": "Deep",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/deep.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Deep/after",
+						"name": "after",
+						"typeRef": "ix://agent-ix/verdicts/DeepAfter",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/deep.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Deep/by",
+						"name": "by",
+						"typeRef": "ix://agent-ix/verdicts/DeepBy",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/deep.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -1116,6 +1251,106 @@
 			"verdicts": {
 				"rust": "reject",
 				"typescript": "reject"
+			}
+		},
+		{
+			"id": "deep-exclusive-min-past-digit-18",
+			"type": "Deep",
+			"value": {
+				"after": "2024-01-01T00:00:00.12345678901234567891Z"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A fraction that exceeds the bound only at the twentieth digit is after it.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"after": "2024-01-01T00:00:00.12345678901234567891Z"
+			}
+		},
+		{
+			"id": "deep-exclusive-min-below-at-digit-19",
+			"type": "Deep",
+			"value": {
+				"after": "2024-01-01T00:00:00.1234567890123456780Z"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A fraction that is below the bound at the nineteenth digit is not after it.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "deep-exclusive-min-equal-with-zero",
+			"type": "Deep",
+			"value": {
+				"after": "2024-01-01T00:00:00.12345678901234567890Z"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A trailing zero adds nothing, so the value equals the exclusive minimum.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "deep-exclusive-min-equal",
+			"type": "Deep",
+			"value": {
+				"after": "2024-01-01T00:00:00.1234567890123456789Z"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "The exclusive minimum is not after itself.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "deep-max-equal-with-zero",
+			"type": "Deep",
+			"value": {
+				"by": "2024-01-01T00:00:00.12345678901234567890Z"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A trailing zero adds nothing, so the value equals the maximum.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"by": "2024-01-01T00:00:00.12345678901234567890Z"
+			}
+		},
+		{
+			"id": "deep-max-past-digit-18",
+			"type": "Deep",
+			"value": {
+				"by": "2024-01-01T00:00:00.12345678901234567891Z"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A fraction that exceeds the maximum only at the twentieth digit is after it.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "deep-max-below-at-digit-19",
+			"type": "Deep",
+			"value": {
+				"by": "2024-01-01T00:00:00.1234567890123456780Z"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A fraction below the maximum at the nineteenth digit is before it.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"by": "2024-01-01T00:00:00.1234567890123456780Z"
 			}
 		}
 	]
