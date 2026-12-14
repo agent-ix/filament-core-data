@@ -284,19 +284,19 @@ enum PolicyOrigin {
 #[derive(Clone, Debug, Default)]
 struct DecimalPolicySummary {
     count: usize,
-    first: Option<PolicyOrigin>,
+    nearest: Option<PolicyOrigin>,
 }
 
 impl DecimalPolicySummary {
     fn prepend(&mut self, origin: Option<PolicyOrigin>) {
         if let Some(origin) = origin {
             self.count += 1;
-            self.first = Some(origin);
+            self.nearest = Some(origin);
         }
     }
 
-    fn first<'a>(&self, document: &Document<'a>) -> Option<&'a Json> {
-        match self.first.as_ref()? {
+    fn nearest<'a>(&self, document: &Document<'a>) -> Option<&'a Json> {
+        match self.nearest.as_ref()? {
             PolicyOrigin::Feature(identity) => document.field_of(identity),
             PolicyOrigin::Type(position) => document.types.get(*position),
         }
@@ -308,7 +308,7 @@ impl DecimalPolicySummary {
 #[derive(Clone, Copy, Debug, Default)]
 struct DecimalPolicies<'a> {
     count: usize,
-    first: Option<&'a Json>,
+    nearest: Option<&'a Json>,
 }
 
 /// The reading of the document the cross-field rules and the classifier share.
@@ -483,18 +483,18 @@ impl<'a> Document<'a> {
         initial: Option<&'a Json>,
     ) -> DecimalPolicies<'a> {
         let suffix = self.decimal_policy_suffix(identity);
-        let suffix_first = suffix.first(self);
+        let suffix_nearest = suffix.nearest(self);
         let initial = initial.filter(|subject| subject.get("decimal").is_some());
         let duplicate = initial
-            .zip(suffix_first)
-            .is_some_and(|(initial, first)| std::ptr::eq(initial, first));
+            .zip(suffix_nearest)
+            .is_some_and(|(initial, nearest)| std::ptr::eq(initial, nearest));
         let include_initial = initial.is_some() && !duplicate;
         DecimalPolicies {
             count: suffix.count + usize::from(include_initial),
-            first: if include_initial {
+            nearest: if include_initial {
                 initial
             } else {
-                suffix_first
+                suffix_nearest
             },
         }
     }
@@ -583,7 +583,7 @@ impl<'a> Document<'a> {
     fn decimal_policy(&self, identity: &str) -> Option<(u32, u32)> {
         let policy = self
             .decimal_policies_from(identity, None)
-            .first?
+            .nearest?
             .get("decimal")?;
         let precision = policy.get("precision").and_then(Json::as_i64)?;
         let scale = policy.get("scale").and_then(Json::as_i64)?;
@@ -681,7 +681,7 @@ impl<'a> Document<'a> {
             sink.emit(pointer, DECIMAL_POLICY_MISSING, kind.missing_message());
         } else if resolved.scalar() == "decimal" && policies.count > 1 {
             let site = self
-                .nearer_policy_site(kind, &pointer, owner, policies.first)
+                .nearer_policy_site(kind, &pointer, owner, policies.nearest)
                 .unwrap_or(pointer);
             sink.emit(
                 site,

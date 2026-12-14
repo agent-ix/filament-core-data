@@ -645,7 +645,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	if (
 		["min", "max", "exclusiveMin", "exclusiveMax"].includes(keyword) &&
 		resolved.kind === "scalar" &&
-		resolved.scalar !== "boolean"
+		allowed.includes(subject)
 	) {
 		const operands = isObject(constraint.operands) ? constraint.operands : {};
 		const numeric = ["integer", "decimal", "float32", "float64"].includes(
@@ -729,15 +729,14 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 	]) {
 		if (definition.kind === property && definition[key] !== undefined) {
 			const resolved = resolve(types, definition[key], DEPTH_LIMIT, true);
-			if (property === "sequence")
-				checkDecimalWalk(
-					types,
-					definition[key],
-					undefined,
-					"",
-					`${at}/${key}`,
-					out,
-				);
+			checkDecimalWalk(
+				types,
+				definition[key],
+				undefined,
+				"",
+				`${at}/${key}`,
+				out,
+			);
 			if (resolved.status !== "resolved") {
 				out.push(
 					diagnostic(
@@ -750,6 +749,15 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		}
 	}
 
+	if (definition.kind === "reference")
+		checkDecimalWalk(
+			types,
+			definition.target,
+			undefined,
+			"",
+			`${at}/target`,
+			out,
+		);
 	if (definition.kind === "alias" || definition.kind === "reference") {
 		const resolved =
 			definition.kind === "alias"
@@ -793,6 +801,14 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			: []
 		).entries()) {
 			if (isObject(variant) && variant.payloadType !== undefined) {
+				checkDecimalWalk(
+					types,
+					variant.payloadType,
+					undefined,
+					"",
+					`${at}/variants/${i}/payloadType`,
+					out,
+				);
 				if (
 					resolve(types, variant.payloadType, DEPTH_LIMIT, true).status !==
 					"resolved"
@@ -907,6 +923,14 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			checkField(param, `${at}/operations/${o}/params/${p}`, types, out);
 		}
 		if (isObject(operation.returns)) {
+			checkDecimalWalk(
+				types,
+				operation.returns.typeRef,
+				undefined,
+				"",
+				`${at}/operations/${o}/returns`,
+				out,
+			);
 			const result = resolve(
 				types,
 				operation.returns.typeRef,

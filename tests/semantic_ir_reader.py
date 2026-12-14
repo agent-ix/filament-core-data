@@ -493,7 +493,10 @@ def _check_field(
                     "a decimal subject carries a decimal policy",
                 )
             )
-        elif len(sites) > 1:
+        elif len(sites) > 1 and not any(
+            d["code"].endswith(".DECIMAL_POLICY_CONFLICT") and d["path"] == sites[0]
+            for d in out
+        ):
             out.append(
                 _diag(
                     "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
@@ -683,7 +686,10 @@ def _check_constraint(
                     "a decimal constraint carries a decimal policy",
                 )
             )
-        elif len(sites) > 1:
+        elif len(sites) > 1 and not any(
+            d["code"].endswith(".DECIMAL_POLICY_CONFLICT") and d["path"] == sites[0]
+            for d in out
+        ):
             out.append(
                 _diag(
                     "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
@@ -765,7 +771,7 @@ def _check_constraint(
                     str(error),
                 )
             )
-    if keyword in BOUNDS and kind == "scalar" and scalar != "boolean":
+    if keyword in BOUNDS and kind == "scalar" and subject in allowed:
         value = operands.get("value")
         ok = _exact_numeric_admitted(
             scalar,
@@ -853,12 +859,33 @@ def _check_type(
                     "a reference cannot name an option value type",
                 )
             )
-    if definition.get("kind") == "sequence" and isinstance(
-        definition.get("items"), str
-    ):
-        # FR-144: a resolution walk from the items that ends at a decimal scalar
+    walks = [
+        (definition.get(member), f"{path}.{member}")
+        for kind, member in (
+            ("sequence", "items"),
+            ("map", "values"),
+            ("reference", "target"),
+        )
+        if definition.get("kind") == kind
+    ]
+    walks += [
+        (variant.get("payloadType"), f"{path}.variants.{index}.payloadType")
+        for index, variant in enumerate(_objects(definition.get("variants")))
+    ]
+    walks += [
+        (
+            operation["returns"].get("typeRef"),
+            f"{path}.operations.{index}.returns",
+        )
+        for index, operation in enumerate(_objects(definition.get("operations")))
+        if isinstance(operation.get("returns"), dict)
+    ]
+    for start, site in walks:
+        if not isinstance(start, str):
+            continue
+        # FR-144: a resolution walk from the start that ends at a decimal scalar
         # passes exactly one node carrying `decimal`.
-        current, seen, sites, ends = definition["items"], set(), [], False
+        current, seen, sites, ends = start, set(), [], False
         while isinstance(current, str) and current not in seen:
             seen.add(current)
             if _native_scalar(current) is not None:
@@ -879,11 +906,18 @@ def _check_type(
             out.append(
                 _diag(
                     "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
-                    f"{path}.items",
+                    site,
                     "a decimal subject carries a decimal policy",
                 )
             )
-        elif ends and len(sites) > 1:
+        elif (
+            ends
+            and len(sites) > 1
+            and not any(
+                d["code"].endswith(".DECIMAL_POLICY_CONFLICT") and d["path"] == sites[0]
+                for d in out
+            )
+        ):
             out.append(
                 _diag(
                     "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",

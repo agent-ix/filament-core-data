@@ -348,16 +348,19 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31")]
     /// A resolution walk that ends at a decimal scalar passes exactly one node
     /// carrying `decimal`: none raises the missing policy at `site`, two raise
-    /// the conflict at the `decimal` of the nearer.
+    /// the conflict at the `decimal` of the nearer, once however many walks
+    /// share that node.
     #[implements(
         "FR-144-AC-31",
         "FR-144-AC-32",
         "FR-144-AC-33",
         "FR-144-AC-34",
-        "FR-144-AC-35"
+        "FR-144-AC-35",
+        "FR-144-AC-37",
+        "FR-144-AC-38",
+        "FR-144-AC-39"
     )]
     fn decimal_policy_site(&mut self, start: &str, owner: Option<(&Json, &str)>, site: &str) {
         let Some(policies) = self.symbols.decimal_walk(start, owner) else {
@@ -369,15 +372,25 @@ impl<'a> Check<'a> {
                 site.to_string(),
                 "a decimal subject carries a decimal policy",
             ),
-            [first, _, ..] => self.emit(
-                DECIMAL_POLICY_CONFLICT,
-                first.clone().unwrap_or_else(|| site.to_string()),
-                "a decimal resolution walk carries more than one policy",
-            ),
+            [first, _, ..] => {
+                let pointer = first.clone().unwrap_or_else(|| site.to_string());
+                let said = self
+                    .findings
+                    .iter()
+                    .any(|found| found.code == DECIMAL_POLICY_CONFLICT && found.pointer == pointer);
+                if !said {
+                    self.emit(
+                        DECIMAL_POLICY_CONFLICT,
+                        pointer,
+                        "a decimal resolution walk carries more than one policy",
+                    );
+                }
+            }
             _ => {}
         }
     }
 
+    #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31")]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
         if text(node, "kind") == Some("sequence") {
@@ -405,9 +418,19 @@ impl<'a> Check<'a> {
             ),
             _ => {}
         }
+        for (kind, member) in [("map", "values"), ("reference", "target")] {
+            if text(node, "kind") == Some(kind) {
+                if let Some(start) = text(node, member) {
+                    self.decimal_policy_site(start, None, &child(at, member));
+                }
+            }
+        }
         for (position, variant) in array(node, "variants").iter().enumerate() {
             let at = index(&child(at, "variants"), position);
             self.claim(variant, &at);
+            if let Some(start) = text(variant, "payloadType") {
+                self.decimal_policy_site(start, None, &child(&at, "payloadType"));
+            }
             self.named(
                 variant,
                 &at,
@@ -777,6 +800,9 @@ impl<'a> Check<'a> {
         }
         if let Some(returns) = node.get("returns") {
             let at = child(at, "returns");
+            if let Some(start) = text(returns, "typeRef") {
+                self.decimal_policy_site(start, None, &at);
+            }
             self.named(
                 returns,
                 &at,

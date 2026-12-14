@@ -138,11 +138,18 @@ function checkDecimalWalk(
 	}
 	if (policies.length < 2) return;
 	const nearer = nodePaths.get(policies[0] as JsonObject);
-	diagnostics.push({
+	const conflict = {
 		code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
 		path: nearer === undefined ? site : `${nearer}.decimal`,
 		message: "a decimal resolution walk carries more than one policy",
-	});
+	};
+	// Two walks that share the nearer node name it once.
+	if (
+		!diagnostics.some(
+			(found) => found.code === conflict.code && found.path === conflict.path,
+		)
+	)
+		diagnostics.push(conflict);
 }
 
 // FR-144: a decimal value is a canonical decimal string (an integer part with
@@ -1013,7 +1020,7 @@ function checkConstraint(
 	if (
 		["min", "max", "exclusiveMin", "exclusiveMax"].includes(keyword) &&
 		resolved.kind === "scalar" &&
-		resolved.scalar !== "boolean"
+		allowed.has(subject)
 	) {
 		const numeric = [
 			"integer",
@@ -1165,13 +1172,27 @@ function checkTypeDefinition(
 				"the legacy number scalar is not admitted; use float32 or float64",
 		});
 	}
-	if (definition.kind === "sequence")
+	for (const [kind, member] of [
+		["sequence", "items"],
+		["map", "values"],
+		["reference", "target"],
+	] as const)
+		if (definition.kind === kind)
+			checkDecimalWalk(
+				types,
+				fields,
+				definition[member],
+				undefined,
+				`${path}.${member}`,
+				diagnostics,
+			);
+	for (const [index, variant] of asArray(definition.variants).entries())
 		checkDecimalWalk(
 			types,
 			fields,
-			definition.items,
+			variant.payloadType,
 			undefined,
-			`${path}.items`,
+			`${path}.variants.${index}.payloadType`,
 			diagnostics,
 		);
 	for (const [index, field] of asArray(definition.fields).entries())
@@ -1300,6 +1321,14 @@ function checkTypeDefinition(
 			);
 		}
 		if (isObject(operation.returns)) {
+			checkDecimalWalk(
+				types,
+				fields,
+				operation.returns.typeRef,
+				undefined,
+				`${path}.operations.${index}.returns`,
+				diagnostics,
+			);
 			const special = checkSpecialMember(
 				operation.returns,
 				`${path}.operations.${index}.returns`,
