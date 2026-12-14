@@ -3248,6 +3248,377 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Lined",
+				"displayName": "Lined",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Lined/minLength",
+						"keyword": "minLength",
+						"operands": {
+							"value": 5
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Lined",
+						"diagnosticCode": "agent-ix.verdicts.RESTATED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Gauge",
+				"displayName": "Gauge",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Gauge/max",
+						"keyword": "max",
+						"operands": {
+							"value": 10
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Gauge",
+						"diagnosticCode": "agent-ix.verdicts.RESTATED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Float64"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Single",
+				"displayName": "Single",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Single/max",
+						"keyword": "max",
+						"operands": {
+							"value": 10
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Single",
+						"diagnosticCode": "agent-ix.verdicts.RESTATED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Float32"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Restated",
+				"displayName": "Restated",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Restated/loose",
+						"name": "loose",
+						"typeRef": "ix://agent-ix/verdicts/Sign",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Restated/loose/maxLength",
+								"keyword": "maxLength",
+								"operands": {
+									"value": 8
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Restated/loose",
+								"diagnosticCode": "agent-ix.verdicts.RESTATED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Restated/tight",
+						"name": "tight",
+						"typeRef": "ix://agent-ix/verdicts/Sign",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Restated/tight/maxLength",
+								"keyword": "maxLength",
+								"operands": {
+									"value": 2
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Restated/tight",
+								"diagnosticCode": "agent-ix.verdicts.RESTATED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Restated/floor",
+						"name": "floor",
+						"typeRef": "ix://agent-ix/verdicts/Lined",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Restated/floor/minLength",
+								"keyword": "minLength",
+								"operands": {
+									"value": 2
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Restated/floor",
+								"diagnosticCode": "agent-ix.verdicts.RESTATED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Restated/must",
+						"name": "must",
+						"typeRef": "ix://agent-ix/verdicts/Lined",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Restated/must/nonEmpty",
+								"keyword": "nonEmpty",
+								"operands": {},
+								"appliesTo": "ix://agent-ix/verdicts/Restated/must",
+								"diagnosticCode": "agent-ix.verdicts.RESTATED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Restated/gauge",
+						"name": "gauge",
+						"typeRef": "ix://agent-ix/verdicts/Gauge",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Restated/gauge/max",
+								"keyword": "max",
+								"operands": {
+									"value": 20
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Restated/gauge",
+								"diagnosticCode": "agent-ix.verdicts.RESTATED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Restated/single",
+						"name": "single",
+						"typeRef": "ix://agent-ix/verdicts/Single",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Restated/single/max",
+								"keyword": "max",
+								"operands": {
+									"value": 20
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Restated/single",
+								"diagnosticCode": "agent-ix.verdicts.RESTATED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -5137,7 +5508,7 @@
 			"id": "collection-unique-numbers-integral-float",
 			"type": "Collected",
 			"value": {
-				"floats": [1, 1.0]
+				"floats": [1, 1]
 			},
 			"rule": "FR-054 named collection constraints",
 			"rationale": "An integral float and the integer of the same value are one number, so a unique sequence refuses both.",
@@ -5177,7 +5548,7 @@
 						"n": 1
 					},
 					{
-						"n": 1.0
+						"n": 1
 					}
 				]
 			},
@@ -6602,6 +6973,213 @@
 			"canonicalSemanticValue": {
 				"mail": "a@b.co",
 				"link": "http://x/[]"
+			}
+		},
+		{
+			"id": "restated-length-loose-within",
+			"type": "Restated",
+			"value": {
+				"loose": "abc"
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "Three characters satisfy the type's maximum of 3 and the member's maximum of 8.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"loose": "abc"
+			}
+		},
+		{
+			"id": "restated-length-loose-over-type",
+			"type": "Restated",
+			"value": {
+				"loose": "abcd"
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "Four characters break the type's maximum of 3 though the member's maximum of 8 admits them.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "restated-length-tight-within",
+			"type": "Restated",
+			"value": {
+				"tight": "ab"
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "Two characters satisfy the member's maximum of 2 and the type's maximum of 3.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tight": "ab"
+			}
+		},
+		{
+			"id": "restated-length-tight-over-member",
+			"type": "Restated",
+			"value": {
+				"tight": "abc"
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "Three characters satisfy the type's maximum of 3 and break the member's maximum of 2.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "restated-length-floor-within",
+			"type": "Restated",
+			"value": {
+				"floor": "abcde"
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "Five characters satisfy the type's minimum of 5 and the member's minimum of 2.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"floor": "abcde"
+			}
+		},
+		{
+			"id": "restated-length-floor-under-type",
+			"type": "Restated",
+			"value": {
+				"floor": "abcd"
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "Four characters break the type's minimum of 5 though the member's minimum of 2 admits them.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "restated-length-nonempty-under-type",
+			"type": "Restated",
+			"value": {
+				"must": "abc"
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "Three characters are non-empty and break the type's minimum of 5.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "restated-length-nonempty-empty",
+			"type": "Restated",
+			"value": {
+				"must": ""
+			},
+			"rule": "FR-100 restated length bound",
+			"rationale": "The empty text breaks both bounds.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "restated-float64-within",
+			"type": "Restated",
+			"value": {
+				"gauge": 9.5
+			},
+			"rule": "FR-100 restated numeric bound",
+			"rationale": "Nine and a half satisfies the type's maximum of 10 and the member's maximum of 20.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"gauge": 9.5
+			}
+		},
+		{
+			"id": "restated-float64-over-type",
+			"type": "Restated",
+			"value": {
+				"gauge": 15.5
+			},
+			"rule": "FR-100 restated numeric bound",
+			"rationale": "Fifteen and a half breaks the type's maximum of 10 though the member's maximum of 20 admits it.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "restated-float32-within",
+			"type": "Restated",
+			"value": {
+				"single": 9.5
+			},
+			"rule": "FR-100 restated numeric bound",
+			"rationale": "Nine and a half satisfies the type's maximum of 10 and the member's maximum of 20.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"single": 9.5
+			}
+		},
+		{
+			"id": "restated-float32-over-type",
+			"type": "Restated",
+			"value": {
+				"single": 15.5
+			},
+			"rule": "FR-100 restated numeric bound",
+			"rationale": "Fifteen and a half breaks the type's maximum of 10 though the member's maximum of 20 admits it.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
 			}
 		}
 	],

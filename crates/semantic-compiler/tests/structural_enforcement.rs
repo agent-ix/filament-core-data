@@ -3594,3 +3594,98 @@ fn the_json_schema_refuses_a_pattern_beside_a_format_that_is_a_pattern() {
         assert_eq!(refusals(&diagnostics, code).len(), 1, "case {at}");
     }
 }
+
+/// An alias of `target` named `name`, with the constraints `entries` in its own list.
+fn add_alias(ir: &mut Value, name: &str, target: &str, entries: &[(&str, Value)]) {
+    let mut alias = type_mut(ir, "Small").clone();
+    alias["identity"] = json!(format!("ix://agent-ix/verdicts/{name}"));
+    alias["displayName"] = json!(name);
+    alias["target"] = json!(target);
+    alias["constraints"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(alias);
+    for (keyword, operands) in entries {
+        constraint_entry(ir, name, name, keyword, operands.clone());
+    }
+}
+
+/// A required member `name` of `owner` typed `type_ref`, with the constraints
+/// `entries` in its own list.
+fn add_member(ir: &mut Value, owner: &str, name: &str, type_ref: &str, entries: &[(&str, Value)]) {
+    let mut field = type_mut(ir, "Raw")["fields"][0].clone();
+    let identity = format!("ix://agent-ix/verdicts/{owner}/{name}");
+    field["identity"] = json!(identity);
+    field["name"] = json!(name);
+    field["typeRef"] = json!(type_ref);
+    field["constraints"] = Value::Array(
+        entries
+            .iter()
+            .enumerate()
+            .map(|(at, (keyword, operands))| {
+                json!({
+                    "identity": format!("ix://agent-ix/verdicts/constraint/{owner}/{name}/{keyword}{at}"),
+                    "keyword": keyword,
+                    "operands": operands,
+                    "appliesTo": identity,
+                    "diagnosticCode": "agent-ix.verdicts.PROBE",
+                    "origin": field["origin"].clone()
+                })
+            })
+            .collect(),
+    );
+    type_mut(ir, owner)["fields"]
+        .as_array_mut()
+        .unwrap()
+        .push(field);
+}
+
+fn named(name: &str) -> String {
+    format!("ix://agent-ix/verdicts/{name}")
+}
+
+/// A member that states a pattern, or a format that is a pattern, over a type
+/// whose schema carries a pattern is a declared loss in JSON Schema and both
+/// Python targets, which keep one pattern beside a `$ref`; Rust and TypeScript
+/// enforce both. A member whose type carries no pattern generates everywhere.
+#[trace("TC-2200", "FR-100-AC-36")]
+#[test]
+fn a_member_pattern_over_a_type_pattern_is_a_loss_outside_rust_and_typescript() {
+    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+    let pattern = json!({"regex": "z$", "dialect": "ecma-262"});
+    let email = json!({"name": "agent-ix:email"});
+    for (shape, expected_loss) in [
+        ("alias pattern", true),
+        ("alias format", true),
+        ("format over pattern", true),
+        ("alias chain", true),
+        ("no type pattern", false),
+    ] {
+        let mut ir = verdict_fixture();
+        add_alias(
+            &mut ir,
+            "Prefixed",
+            &named("Text"),
+            &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
+        );
+        add_alias(&mut ir, "Chained2", &named("Prefixed"), &[]);
+        let (type_ref, entries): (String, Vec<(&str, Value)>) = match shape {
+            "alias pattern" => (named("Prefixed"), vec![("pattern", pattern.clone())]),
+            "alias format" => (named("Mailbox"), vec![("pattern", pattern.clone())]),
+            "format over pattern" => (named("Prefixed"), vec![("format", email.clone())]),
+            "alias chain" => (named("Chained2"), vec![("pattern", pattern.clone())]),
+            _ => (named("Tag"), vec![("pattern", pattern.clone())]),
+        };
+        add_member(&mut ir, "Raw", "restated", &type_ref, &entries);
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            let lossy = expected_loss && !matches!(target, "rust" | "typescript");
+            assert_eq!(
+                found.len(),
+                usize::from(lossy),
+                "{target} {shape}: {found:#?}"
+            );
+            if lossy {
+                assert_eq!(found[0].0, code, "{target} {shape}");
+            }
+        }
+    }
+}

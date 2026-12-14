@@ -591,3 +591,18 @@ pub(super) fn repeated<'a>(entries: &[&'a Json]) -> Vec<&'a str> {
     }
     repeats
 }
+
+/// Whether a constraint entry writes the `pattern` member of a schema: a
+/// `pattern`, or a `format` whose grammar is a pattern.
+pub(super) fn writes_pattern(entry: &Json) -> bool {
+    match get(entry, "keyword").as_str().unwrap_or_default() {
+        "pattern" => true,
+        "format" => crate::enforcement::grammar(
+            get(get(entry, "operands"), "name")
+                .as_str()
+                .unwrap_or_default(),
+        )
+        .is_some(),
+        _ => false,
+    }
+}

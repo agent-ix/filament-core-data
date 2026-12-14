@@ -510,6 +510,182 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Prefixed",
+				"displayName": "Prefixed",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pinned.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Prefixed/pattern",
+						"keyword": "pattern",
+						"operands": {
+							"regex": "^a",
+							"dialect": "ecma-262"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Prefixed",
+						"diagnosticCode": "agent-ix.verdicts.PINNED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pinned.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Mailbox",
+				"displayName": "Mailbox",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pinned.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Mailbox/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:email"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Mailbox",
+						"diagnosticCode": "agent-ix.verdicts.PINNED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pinned.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Pinned",
+				"displayName": "Pinned",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pinned.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Pinned/code",
+						"name": "code",
+						"typeRef": "ix://agent-ix/verdicts/Prefixed",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pinned.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Pinned/code/pattern",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "z$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Pinned/code",
+								"diagnosticCode": "agent-ix.verdicts.PINNED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pinned.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Pinned/mail",
+						"name": "mail",
+						"typeRef": "ix://agent-ix/verdicts/Mailbox",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pinned.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Pinned/mail/pattern",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^x",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Pinned/mail",
+								"diagnosticCode": "agent-ix.verdicts.PINNED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pinned.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -867,6 +1043,76 @@
 			},
 			"rule": "FR-144 uniqueness by value",
 			"rationale": "An identical price repeats.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "pinned-both-patterns-hold",
+			"type": "Pinned",
+			"value": {
+				"code": "az",
+				"mail": "x@b.co"
+			},
+			"rule": "FR-100 member pattern over a type pattern",
+			"rationale": "The value satisfies the pattern of the type and the pattern of the member.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"code": "az",
+				"mail": "x@b.co"
+			}
+		},
+		{
+			"id": "pinned-type-pattern-breaks",
+			"type": "Pinned",
+			"value": {
+				"code": "xz"
+			},
+			"rule": "FR-100 member pattern over a type pattern",
+			"rationale": "The member's pattern admits the text and the type's pattern does not.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "pinned-member-pattern-breaks",
+			"type": "Pinned",
+			"value": {
+				"code": "ab"
+			},
+			"rule": "FR-100 member pattern over a type pattern",
+			"rationale": "The type's pattern admits the text and the member's pattern does not.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "pinned-email-grammar-breaks",
+			"type": "Pinned",
+			"value": {
+				"mail": "xyz"
+			},
+			"rule": "FR-100 member pattern over a type pattern",
+			"rationale": "The member's pattern admits the text and the email grammar of the type does not.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "pinned-member-pattern-breaks-an-email",
+			"type": "Pinned",
+			"value": {
+				"mail": "y@b.co"
+			},
+			"rule": "FR-100 member pattern over a type pattern",
+			"rationale": "The email grammar admits the text and the member's pattern does not.",
 			"verdicts": {
 				"rust": "reject",
 				"typescript": "reject"

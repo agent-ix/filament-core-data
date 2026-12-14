@@ -73,6 +73,7 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
         } else {
             diagnostics = decimal_losses(&view, ir);
             diagnostics.extend(repeated_losses(&view, ir));
+            diagnostics.extend(restated_pattern_losses(&view, ir));
             if diagnostics.is_empty() {
                 diagnostics = file_collisions(ir);
             }
@@ -289,6 +290,33 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
                 })
         })
         .collect()
+}
+
+/// A member that states a pattern over a type whose schema carries one: the
+/// schema writes the member's `pattern` beside the `$ref`, and the Python
+/// models keep that one alone, so the pair is a loss.
+#[implements("FR-100-AC-36")]
+fn restated_pattern_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
+    let mut diagnostics = Vec::new();
+    for definition in list(ir, "types") {
+        for field in view.effective_fields(definition) {
+            if list(field, "constraints")
+                .iter()
+                .any(keywords::writes_pattern)
+                && view.carries_pattern(text(field, "typeRef"))
+            {
+                diagnostics.push(loss(
+                    String::new(),
+                    format!(
+                        "JSON Schema cannot hold the pattern of {} and the pattern of its type {} at once",
+                        text(field, "identity"),
+                        text(field, "typeRef")
+                    ),
+                ));
+            }
+        }
+    }
+    diagnostics
 }
 
 fn decimal_bounds(scalar: &str, node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {
