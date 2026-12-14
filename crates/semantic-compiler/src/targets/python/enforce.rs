@@ -33,6 +33,8 @@ const UNIQUE_VALIDATOR: &str = "_semantic_unique";
 const UNIQUE_REFUSED: &str = "unique_items_violated";
 const WIRE_VALIDATOR: &str = "_semantic_wire";
 const WIRE_REFUSED: &str = "wire_malformed";
+const RESTATED_VALIDATOR: &str = "_semantic_restated";
+const RESTATED_REFUSED: &str = "restated_constraint_violated";
 const DEFAULT_VALIDATOR: &str = "_semantic_defaults";
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
@@ -173,6 +175,7 @@ pub(super) fn apply(
                     || unique_root(&types, node, *mode).is_some()
             })
             || !omitted_defaults(&types, node, request).is_empty()
+            || !restated_members(&types, node, request).is_empty()
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
     });
@@ -195,6 +198,7 @@ pub(super) fn apply(
         let unique = unique_members(&types, node, Mode::Unique);
         let wire = unique_members(&types, node, Mode::Wire);
         let defaults = omitted_defaults(&types, node, request);
+        let restated = restated_members(&types, node, request);
         for mode in [Mode::Unique, Mode::Wire] {
             if let Some(path) = unique_root(&types, node, mode) {
                 let model = package.model(identity)?;
@@ -207,6 +211,7 @@ pub(super) fn apply(
             && optional.is_empty()
             && unique.is_empty()
             && wire.is_empty()
+            && restated.is_empty()
             && defaults.is_empty()
         {
             continue;
@@ -220,6 +225,9 @@ pub(super) fn apply(
         }
         if !wire.is_empty() {
             unique_validator(&mut package, &model, &wire, Mode::Wire)?;
+        }
+        if !restated.is_empty() {
+            unique_validator(&mut package, &model, &restated, Mode::Restated)?;
         }
         if !defaults.is_empty() {
             default_validator(&mut package, &model, &defaults)?;
@@ -863,6 +871,11 @@ enum Mode {
     /// A UUID, date or date-time is spelled as the contract states, on the
     /// text a document wrote and before the library reads it.
     Wire,
+    /// A member that states a restriction over a type whose chain states one
+    /// the producer's model cannot hold beside it keeps what the member states:
+    /// the schema the document writes for the member beside its type is held
+    /// on the text a document wrote.
+    Restated,
 }
 
 impl Mode {
@@ -870,6 +883,7 @@ impl Mode {
         match self {
             Mode::Unique => UNIQUE_VALIDATOR,
             Mode::Wire => WIRE_VALIDATOR,
+            Mode::Restated => RESTATED_VALIDATOR,
         }
     }
 
@@ -877,6 +891,7 @@ impl Mode {
         match self {
             Mode::Unique => "unique",
             Mode::Wire => "wire",
+            Mode::Restated => "restated",
         }
     }
 }
@@ -989,6 +1004,11 @@ fn walker(indent: &str, mode: Mode) -> Vec<String> {
             lines.push((line).to_owned());
         }
     } else {
+        if mode == Mode::Restated {
+            for line in HOLDS {
+                lines.push((*line).to_owned());
+            }
+        }
         for line in [
             "def spelled(kind, text):",
             "    if kind == 'uuid':",
@@ -1021,6 +1041,22 @@ fn walker(indent: &str, mode: Mode) -> Vec<String> {
         "    kind, inner = path",
     ] {
         lines.push((line).to_owned());
+    }
+    if mode == Mode::Restated {
+        for line in [
+            "    if kind == 'schema':",
+            "        if not holds(inner, item):",
+            "            raise _SemanticCustomError(",
+        ] {
+            lines.push((line).to_owned());
+        }
+        lines.push(format!("                {},", string(RESTATED_REFUSED)));
+        lines.push(
+            ("                name + ' breaks a restriction it states beside its type',")
+                .to_owned(),
+        );
+        lines.push(("            )").to_owned());
+        lines.push(("        return").to_owned());
     }
     if mode == Mode::Wire {
         for line in [
@@ -1072,6 +1108,144 @@ fn walker(indent: &str, mode: Mode) -> Vec<String> {
         .collect()
 }
 
+/// The nested function that decides whether a text or number holds every
+/// restriction a member's schema writes beside its type's.
+const HOLDS: &[&str] = &[
+    "def holds(schema, item):",
+    "    if 'enum' in schema and not any(item == one and isinstance(item, bool) == isinstance(one, bool) for one in schema['enum']):",
+    "        return False",
+    "    if isinstance(item, str):",
+    "        if 'pattern' in schema and _semantic_re.search(schema['pattern'], item) is None:",
+    "            return False",
+    "        if len(item) < schema.get('minLength', 0) or len(item) > schema.get('maxLength', len(item)):",
+    "            return False",
+    "        if 'format' in schema and not spelled('date' if schema['format'] == 'date' else 'datetime', item):",
+    "            return False",
+    "    if isinstance(item, (int, float)) and not isinstance(item, bool):",
+    "        if 'minimum' in schema and item < schema['minimum']:",
+    "            return False",
+    "        if 'maximum' in schema and item > schema['maximum']:",
+    "            return False",
+    "        if 'exclusiveMinimum' in schema and item <= schema['exclusiveMinimum']:",
+    "            return False",
+    "        if 'exclusiveMaximum' in schema and item >= schema['exclusiveMaximum']:",
+    "            return False",
+    "    if 'anyOf' in schema and not any(holds(one, item) for one in schema['anyOf']):",
+    "        return False",
+    "    if 'not' in schema and holds(schema['not'], item):",
+    "        return False",
+    "    return True",
+    "",
+];
+
+/// A pattern as Python's `re` reads it with the end of the text its `$` names:
+/// the producer's models match with an engine whose `$` ends only the text,
+/// and `re` also lets it precede a final line feed.
+fn end_anchored(pattern: &str) -> String {
+    let mut output = String::new();
+    let mut characters = pattern.chars();
+    let mut class = false;
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => {
+                output.push(character);
+                output.extend(characters.next());
+            }
+            '[' if !class => {
+                class = true;
+                output.push(character);
+            }
+            ']' if class => {
+                class = false;
+                output.push(character);
+            }
+            '$' if !class => output.push_str("\\Z"),
+            _ => output.push(character),
+        }
+    }
+    output
+}
+
+/// A Python spelling of a schema the document writes for a member's own
+/// restrictions: an object, array, string, number, boolean or null, with a
+/// pattern ended at the end of the text.
+fn schema_literal(schema: &Json, key: &str) -> String {
+    match schema {
+        Json::Null => "None".to_owned(),
+        Json::Bool(true) => "True".to_owned(),
+        Json::Bool(false) => "False".to_owned(),
+        Json::Number(lexeme) => lexeme.clone(),
+        Json::Str(value) if key == "pattern" => string(&end_anchored(value)),
+        Json::Str(value) => string(value),
+        Json::Array(items) => {
+            let items: Vec<String> = items.iter().map(|item| schema_literal(item, key)).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Json::Object(entries) => {
+            let entries: Vec<String> = entries
+                .iter()
+                .map(|(name, value)| format!("{}: {}", string(name), schema_literal(value, name)))
+                .collect();
+            format!("{{{}}}", entries.join(", "))
+        }
+    }
+}
+
+/// The effective fields of a record whose document writes the member's own
+/// restrictions beside a `$ref` to its type in an `allOf`, which the
+/// producer's model does not carry: the member, its elements or its nullable
+/// value, with the path to the schema to hold.
+#[implements("FR-156-AC-40")]
+fn restated_members<'a>(
+    types: &Types<'a>,
+    node: &'a Json,
+    request: &Json,
+) -> Vec<(&'a Json, String)> {
+    if enforcement::instance_shape(types, node).is_none() {
+        return Vec::new();
+    }
+    let identity = text(node, "identity");
+    let Some(document) = request
+        .get("documents")
+        .and_then(Json::as_object)
+        .unwrap_or_default()
+        .iter()
+        .map(|(_, document)| document)
+        .find(|document| text(document, "x-agent-ix-semantic-id") == identity)
+    else {
+        return Vec::new();
+    };
+    types
+        .fields(node)
+        .into_iter()
+        .filter_map(|field| {
+            let mut property = get(get(document, "properties"), text(field, "name"));
+            if let Some([value, null]) = property.get("anyOf").and_then(Json::as_array) {
+                if text(null, "type") == "null" {
+                    property = value;
+                }
+            }
+            let collection = text(property, "type") == "array";
+            if collection {
+                property = get(property, "items");
+            }
+            let [reference, member] = property.get("allOf")?.as_array()? else {
+                return None;
+            };
+            reference.has("$ref").then_some(())?;
+            let literal = schema_literal(member, "");
+            Some((
+                field,
+                if collection {
+                    format!("('items', ('schema', {literal}))")
+                } else {
+                    format!("('schema', {literal})")
+                },
+            ))
+        })
+        .collect()
+}
+
 /// The path a document holds as its root, when it is a named sequence, or an
 /// alias of one, that the walk of `mode` decides.
 #[implements("FR-156-AC-39")]
@@ -1085,7 +1259,7 @@ fn unique_root<'a>(types: &Types<'a>, node: &'a Json, mode: Mode) -> Option<Stri
 /// Inserts the model validator of `mode` over the members that hold what it
 /// decides. It reads the mapping a document wrote, or the keywords and
 /// positional arguments of a constructor.
-#[implements("FR-156-AC-39")]
+#[implements("FR-156-AC-39", "FR-156-AC-40")]
 fn unique_validator(
     package: &mut Package<'_>,
     model: &Model,
@@ -1153,7 +1327,7 @@ fn walk_imports(mode: Mode) -> BTreeSet<String> {
     let mut imports = BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]);
     match mode {
         Mode::Unique => imports.insert("import json as _semantic_json".to_owned()),
-        Mode::Wire => {
+        Mode::Wire | Mode::Restated => {
             imports.insert("import datetime as _semantic_datetime".to_owned());
             imports.insert("import re as _semantic_re".to_owned())
         }
@@ -1502,5 +1676,13 @@ mod tests {
         assert_eq!(snake("OrderLifecycle"), "order_lifecycle");
         assert_eq!(snake("addLine"), "add_line");
         assert_eq!(snake("SM001"), "sm001");
+    }
+
+    #[trace("TC-2210", "FR-156-AC-40")]
+    #[test]
+    fn a_pattern_ends_at_the_end_of_the_text_outside_a_class() {
+        assert_eq!(end_anchored("^a$"), "^a\\Z");
+        assert_eq!(end_anchored(r"[$]\$$"), r"[$]\$\Z");
+        assert_eq!(end_anchored(r"\\$"), r"\\\Z");
     }
 }
