@@ -445,6 +445,10 @@ fn python_leaves_the_protocol_signature_unchanged() {
 fn without_structure(mut ir: Value) -> Value {
     for node in ir["types"].as_array_mut().unwrap() {
         let node = node.as_object_mut().unwrap();
+        // A UUID member carries a structural check of its own spelling.
+        if node.get("scalar") == Some(&json!("uuid")) {
+            node.insert("scalar".into(), json!("string"));
+        }
         if node.contains_key("transitions") {
             node.insert("transitions".into(), json!([]));
         }
