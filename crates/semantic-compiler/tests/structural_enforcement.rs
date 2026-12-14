@@ -3820,15 +3820,13 @@ fn named(name: &str) -> String {
     format!("ix://agent-ix/verdicts/{name}")
 }
 
-/// A member constraint beside a type constraint that one schema object cannot
-/// hold with the Python producer keeping both is a declared loss in JSON Schema
-/// and both Python targets, while Rust and TypeScript enforce both: a pattern
-/// (a grammar format counts) with a pattern, two formats of different names,
-/// an enumeration with an enumeration, a pattern, a format or a length, and a
-/// date or date-time format with a pattern or a length; an enumeration beside
-/// a numeric bound. A pattern or grammar
-/// format beside a length, and a member over a type with no constraint,
-/// generate everywhere. A member inherited from a supertype is reported once.
+/// A member constraint beside a type constraint is enforced by every target:
+/// a pattern (a grammar format counts) with a pattern, two formats of different
+/// names, an enumeration with an enumeration, a pattern, a format, a length or
+/// a numeric bound, and a date or date-time format with a pattern or a length,
+/// in a plain, a nullable and a collection member, generate everywhere with no
+/// loss diagnostic. A pattern or grammar format beside a length, and a member
+/// over a type with no constraint, generate everywhere too.
 #[trace(
     "TC-2200",
     "FR-100-AC-36",
@@ -3838,8 +3836,7 @@ fn named(name: &str) -> String {
     "FR-100-AC-44"
 )]
 #[test]
-fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss() {
-    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+fn a_member_constraint_over_a_type_constraint_is_enforced_by_every_target() {
     let pattern = json!({"regex": "z$", "dialect": "ecma-262"});
     let email = json!({"name": "agent-ix:email"});
     let date_time = json!({"name": "agent-ix:date-time"});
@@ -3847,172 +3844,141 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
     let uri = json!({"name": "agent-ix:uri"});
     let values = |texts: &[&str]| json!({"values": texts});
     let values_of = |list: Value| json!({"values": list});
-    type Shape<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>, usize);
+    type Shape<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>);
     let shapes: Vec<Shape> = vec![
         (
             "alias pattern",
             "Prefixed",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "alias format",
             "Mailbox",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "format over pattern",
             "Prefixed",
             vec![("format", email.clone())],
-            1,
         ),
         (
             "alias chain",
             "Chained2",
             vec![("pattern", pattern.clone())],
-            1,
         ),
-        (
-            "no type pattern",
-            "Tag",
-            vec![("pattern", pattern.clone())],
-            0,
-        ),
+        ("no type pattern", "Tag", vec![("pattern", pattern.clone())]),
         (
             "format over format of the same grammar",
             "Mailbox",
             vec![("format", email.clone())],
-            1,
         ),
         (
             "grammar format over another grammar format",
             "Mailbox",
             vec![("format", uri.clone())],
-            1,
         ),
         (
             "date-time over date",
             "Day",
             vec![("format", date_time.clone())],
-            1,
         ),
         (
             "date over date-time",
             "Stamped2",
             vec![("format", date.clone())],
-            1,
         ),
         (
             "enumValues over enumValues",
             "Choices",
             vec![("enumValues", values(&["b", "c"]))],
-            1,
         ),
         (
             "by-name pattern over a pattern",
             "Named",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "pattern over enumValues",
             "Choices",
             vec![("pattern", json!({"regex": "^[bc]$", "dialect": "ecma-262"}))],
-            1,
         ),
         (
             "enumValues over pattern",
             "Prefixed",
             vec![("enumValues", values(&["ab", "b"]))],
-            1,
         ),
         (
             "email over enumValues",
             "Emailed",
             vec![("format", email.clone())],
-            1,
         ),
         (
             "pattern over date",
             "Day",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "length over date",
             "Day",
             vec![("maxLength", json!({"value": 20}))],
-            1,
         ),
         (
             "enumValues over length",
             "Code",
             vec![("enumValues", values(&["a"]))],
-            1,
         ),
         (
             "length over enumValues",
             "Choices",
             vec![("maxLength", json!({"value": 9}))],
-            1,
         ),
         (
             "enumValues over float bound",
             "FloatEnum",
             vec![("max", json!({"value": 10}))],
-            1,
         ),
         (
             "float enumValues over a bound",
             "Gauge",
             vec![("enumValues", values_of(json!([5, 15])))],
-            1,
         ),
         (
             "integer enumValues over a bound",
             "Small",
             vec![("enumValues", values(&["5", "60"]))],
-            2,
         ),
         (
             "integer bound over enumValues",
             "IntEnum",
             vec![("min", json!({"value": "3"}))],
-            1,
         ),
         (
             "length over length",
             "Code",
             vec![("maxLength", json!({"value": 2}))],
-            0,
         ),
         (
             "pattern over length",
             "Code",
             vec![("pattern", pattern.clone())],
-            0,
         ),
         (
             "grammar format over length",
             "Code",
             vec![("format", email.clone())],
-            0,
         ),
         (
             "length over pattern",
             "Prefixed",
             vec![("minLength", json!({"value": 2}))],
-            0,
         ),
         (
             "length over grammar format",
             "Mailbox",
             vec![("minLength", json!({"value": 2}))],
-            0,
         ),
     ];
-    for (shape, type_name, entries, losses) in shapes {
+    for (shape, type_name, entries) in shapes {
         for variant in ["plain", "nullable", "collection"] {
             let mut ir = verdict_fixture();
             add_alias(
@@ -4076,25 +4042,67 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
             }
             for target in FIVE {
                 let found = blocking(&ir, target);
-                let lossy = if matches!(target, "rust" | "typescript") {
-                    0
-                } else {
-                    losses
-                };
-                assert_eq!(found.len(), lossy, "{target} {shape} {variant}: {found:#?}");
-                if lossy > 0 {
-                    assert_eq!(found[0].0, code, "{target} {shape} {variant}");
-                }
+                assert!(found.is_empty(), "{target} {shape} {variant}: {found:#?}");
             }
         }
     }
 }
 
-/// A member inherited from a supertype is reported once, at the type that
-/// declares it, not once per subtype.
-#[trace("TC-2200", "FR-100-AC-46")]
+/// A document with a decimal scalar that states an enumeration.
+fn decimal_enum_document() -> Value {
+    let mut ir = verdict_fixture();
+    let mut cash = type_mut(&mut ir, "Text").clone();
+    cash["identity"] = json!(named("Cash"));
+    cash["displayName"] = json!("Cash");
+    cash["scalar"] = json!("decimal");
+    cash["decimal"] = json!({"precision": 10, "scale": 2});
+    cash["constraints"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(cash);
+    constraint_entry(
+        &mut ir,
+        "Cash",
+        "Cash",
+        "enumValues",
+        json!({"values": ["1.50", "2.50"]}),
+    );
+    ir
+}
+
+/// A decimal member that states a restriction its type's chain states beside
+/// is the one pair that stays a declared loss, reported once for the member in
+/// the JSON Schema backend and both Python targets, while Rust and TypeScript
+/// generate and enforce both.
+#[trace("TC-2200", "FR-100-AC-48")]
 #[test]
-fn an_inherited_member_that_restates_a_pattern_is_reported_once() {
+fn a_decimal_member_restating_its_type_is_one_loss_for_the_member() {
+    let mut ir = decimal_enum_document();
+    add_member(
+        &mut ir,
+        "Raw",
+        "cash",
+        &named("Cash"),
+        &[("enumValues", json!({"values": ["2.50", "3.50"]}))],
+    );
+    for target in FIVE {
+        let found = blocking(&ir, target);
+        if matches!(target, "rust" | "typescript") {
+            assert!(found.is_empty(), "{target}: {found:#?}");
+        } else {
+            assert_eq!(found.len(), 1, "{target}: {found:#?}");
+            assert_eq!(found[0].0, "agent-ix.compiler.UNDECLARED_LOSS");
+            assert!(found[0]
+                .1
+                .contains("the member's enumValues with the type's enumValues"));
+        }
+    }
+}
+
+/// The generated Python models of a member that restates its type carry its own
+/// restrictions in an emitted validator, and a member whose restriction one
+/// schema object holds beside its type's carries none.
+#[trace("TC-2210", "FR-156-AC-40")]
+#[test]
+fn the_python_models_carry_a_restating_member_in_an_emitted_validator() {
     let mut ir = verdict_fixture();
     add_alias(
         &mut ir,
@@ -4104,10 +4112,45 @@ fn an_inherited_member_that_restates_a_pattern_is_reported_once() {
     );
     add_member(
         &mut ir,
-        "Tagged",
+        "Raw",
         "restated",
         &named("Prefixed"),
         &[("pattern", json!({"regex": "z$", "dialect": "ecma-262"}))],
+    );
+    add_member(
+        &mut ir,
+        "Raw",
+        "longer",
+        &named("Prefixed"),
+        &[("maxLength", json!({"value": 9}))],
+    );
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let (out, _) = generate(&ir, target, scratch.path());
+        let source = fs::read_to_string(out.join("Raw.py")).unwrap();
+        assert!(source.contains("def _semantic_restated("), "{target}");
+        assert!(
+            source.contains(
+                "seen.get('restated', seen.get('restated')), ('schema', {'pattern': 'z\\Z'})"
+            ),
+            "{target}: the member's pattern ends at the end of the text"
+        );
+        assert!(!source.contains("seen.get('longer'"), "{target}");
+    }
+}
+
+/// A member inherited from a supertype is reported once, at the type that
+/// declares it, not once per subtype.
+#[trace("TC-2200", "FR-100-AC-46")]
+#[test]
+fn an_inherited_member_that_restates_a_decimal_is_reported_once() {
+    let mut ir = decimal_enum_document();
+    add_member(
+        &mut ir,
+        "Tagged",
+        "cash",
+        &named("Cash"),
+        &[("enumValues", json!({"values": ["2.50", "3.50"]}))],
     );
     for target in ["json-schema", "python-pydantic-v2", "python-dataclass"] {
         let found = blocking(&ir, target);

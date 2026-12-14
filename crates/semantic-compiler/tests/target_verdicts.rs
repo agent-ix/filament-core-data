@@ -374,6 +374,24 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
     "FR-156-AC-31",
     "FR-054-AC-24"
 )]
+#[trace(
+    "TC-2200",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace(
+    "TC-2211",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
+#[trace("TC-2200", "FR-054-AC-31")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     decide_with_rust(fixture());
@@ -385,15 +403,6 @@ fn the_generated_rust_crate_decides_every_row() {
 #[trace("TC-2166", "FR-100-AC-28")]
 #[trace("TC-2167", "FR-100-AC-35")]
 #[trace("TC-2202", "FR-100-AC-39", "FR-054-AC-30")]
-#[trace(
-    "TC-2200",
-    "FR-100-AC-36",
-    "FR-100-AC-41",
-    "FR-100-AC-42",
-    "FR-100-AC-43",
-    "FR-100-AC-44",
-    "FR-054-AC-31"
-)]
 #[test]
 fn the_generated_rust_crate_decides_the_rows_only_rust_and_typescript_decide() {
     decide_with_rust(
@@ -503,6 +512,23 @@ fn decide_with_rust(fixture: Value) {
 )]
 #[trace("TC-2134", "FR-156-AC-39", "FR-100-AC-26")]
 #[trace("TC-2070", "FR-066-AC-38")]
+#[trace(
+    "TC-2200",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace(
+    "TC-2211",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     decide_with_typescript(fixture());
@@ -511,15 +537,6 @@ fn the_generated_typescript_validators_decide_every_row() {
 #[trace("TC-2166", "FR-100-AC-28", "FR-066-AC-42")]
 #[trace("TC-2167", "FR-100-AC-35")]
 #[trace("TC-2202", "FR-100-AC-39", "FR-066-AC-44")]
-#[trace(
-    "TC-2200",
-    "FR-100-AC-36",
-    "FR-100-AC-41",
-    "FR-100-AC-42",
-    "FR-100-AC-43",
-    "FR-100-AC-44",
-    "FR-054-AC-31"
-)]
 #[test]
 fn the_generated_typescript_validators_decide_the_rows_only_rust_and_typescript_decide() {
     decide_with_typescript(
@@ -595,6 +612,23 @@ fn decide_with_typescript(fixture: Value) {
     "FR-100-AC-34"
 )]
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
+#[trace(
+    "TC-2200",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace(
+    "TC-2211",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
@@ -737,6 +771,24 @@ fn decide_with_python(target: &str) {
 )]
 #[trace("TC-2134", "FR-156-AC-39", "FR-100-AC-26")]
 #[trace("TC-2070", "FR-066-AC-38")]
+#[trace(
+    "TC-2200",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace(
+    "TC-2211",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
+#[trace("TC-2210", "FR-156-AC-40")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
     decide_with_python("python-pydantic-v2");
@@ -765,6 +817,24 @@ fn the_generated_pydantic_models_decide_every_row() {
 )]
 #[trace("TC-2134", "FR-156-AC-39", "FR-100-AC-26")]
 #[trace("TC-2070", "FR-066-AC-38")]
+#[trace(
+    "TC-2200",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace(
+    "TC-2211",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
+#[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
+#[trace("TC-2210", "FR-156-AC-40")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");
