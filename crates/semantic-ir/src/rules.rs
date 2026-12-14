@@ -2354,7 +2354,7 @@ fn is_canonical_decimal(text: &str) -> bool {
     fraction.chars().all(|ch| ch.is_ascii_digit()) && !fraction.ends_with('0')
 }
 
-#[implements("FR-144-AC-30")]
+#[implements("FR-144-AC-30", "FR-144-AC-36")]
 fn validate_value_site(
     value: &Json,
     scalar: &str,
@@ -2383,6 +2383,7 @@ fn validate_value_site(
         "float64" => {
             matches!(value, Json::Number(number) if number.parse::<f64>().ok().is_some_and(f64::is_finite))
         }
+        "boolean" => default || matches!(value, Json::Bool(_)),
         _ => true,
     };
     if !valid {

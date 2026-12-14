@@ -130,7 +130,7 @@ fn within_policy(value: &str, (precision, scale): Policy) -> bool {
 /// Decides each item of an `enumValues` operand against the subject scalar: a
 /// canonical integer string, a canonical decimal string within the policy, or
 /// a finite JSON number (exactly a binary32 value on `float32`).
-#[implements("FR-144-AC-30")]
+#[implements("FR-144-AC-30", "FR-144-AC-36")]
 pub(super) fn enum_items(
     constraint: &Json,
     scalar: Option<&str>,
@@ -168,6 +168,12 @@ pub(super) fn enum_items(
             }
             Some("float64") => {
                 if item.as_f64().is_some_and(f64::is_finite) {
+                    continue;
+                }
+                INVALID_OPERAND
+            }
+            Some("boolean") => {
+                if item.as_bool().is_some() {
                     continue;
                 }
                 INVALID_OPERAND

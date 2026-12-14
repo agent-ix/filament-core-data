@@ -1,0 +1,85 @@
+{
+	"id": "CONS-045",
+	"title": "enumValues on a boolean field refuses an item that is a string",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/Boolean"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/label-flag-mixed",
+					"keyword": "enumValues",
+					"appliesTo": "ix://agent-ix/conformance/Node/label",
+					"operands": {
+						"values": [true, "x"]
+					},
+					"diagnosticCode": "agent-ix.conformance.LABEL_FLAG_MIXED",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "On a `boolean` subject only `enumValues` applies, and its items are JSON booleans"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2323",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/constraints/0/operands/values/1",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_OPERAND",
+					"severity": "error",
+					"message": "an enum value is outside the exact scalar wire domain",
+					"owner": "ix://agent-ix/conformance/constraint/label-flag-mixed",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

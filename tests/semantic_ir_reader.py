@@ -678,7 +678,7 @@ def _check_constraint(
                     str(error),
                 )
             )
-    if keyword in BOUNDS and kind == "scalar":
+    if keyword in BOUNDS and kind == "scalar" and scalar != "boolean":
         value = operands.get("value")
         ok = _exact_numeric_admitted(
             scalar,
@@ -709,7 +709,9 @@ def _check_constraint(
         if not isinstance(enum_values, list):
             enum_values = []
         for index, value in enumerate(enum_values):
-            if scalar in _EXACT_NUMERIC_SCALARS and not _exact_numeric_admitted(
+            if (
+                scalar in _EXACT_NUMERIC_SCALARS | {"boolean"}
+            ) and not _exact_numeric_admitted(
                 scalar,
                 value,
                 _decimal_policy(types, fields, constraint.get("appliesTo")),

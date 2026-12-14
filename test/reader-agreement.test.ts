@@ -52,6 +52,18 @@ function readers(id: string): { typescript: Sites; python: Sites } {
 		rmSync(scratch, { recursive: true, force: true });
 	}
 }
+/** The sites a case's authored expectation states. */
+function authored(id: string): Sites {
+	const entry = corpus.loadCase(id) as {
+		expected: {
+			diagnostics: { pointer: string; diagnostic: { code: string } }[];
+		};
+	};
+	return entry.expected.diagnostics.map((d): [string, string] => [
+		short(d.diagnostic.code),
+		d.pointer,
+	]);
+}
 const sorted = (sites: Sites) => [...sites].sort().map((s) => s.join("@"));
 
 /** Case id to the sites both readers report. */
@@ -62,6 +74,19 @@ describe("PLAT-2307 PLAT-2311 PLAT-2325 PLAT-2323 reader agreement", () => {
 			const answer = readers(id);
 			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual([]);
 			expect(sorted(answer.python), `${id} Python`).toEqual([]);
+		}
+	});
+
+	/** Traces: TC-2183; FR-144-AC-36. */
+	it("TC-2183 enumValues on a boolean field admits booleans and refuses another item, and a bound judges only its keyword", () => {
+		for (const id of ["CONS-044", "CONS-045", "CONS-046", "CONS-047"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
 		}
 	});
 });

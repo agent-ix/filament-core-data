@@ -978,7 +978,8 @@ function checkConstraint(
 	}
 	if (
 		["min", "max", "exclusiveMin", "exclusiveMax"].includes(keyword) &&
-		resolved.kind === "scalar"
+		resolved.kind === "scalar" &&
+		resolved.scalar !== "boolean"
 	) {
 		const numeric = [
 			"integer",
@@ -1025,7 +1026,9 @@ function checkConstraint(
 								Math.fround(value) === value
 							: resolved.scalar === "float64"
 								? typeof value === "number" && Number.isFinite(value)
-								: true;
+								: resolved.scalar === "boolean"
+									? typeof value === "boolean"
+									: true;
 			if (!valid) {
 				diagnostics.push({
 					code:

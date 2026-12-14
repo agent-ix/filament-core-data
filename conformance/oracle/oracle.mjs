@@ -607,7 +607,8 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	}
 	if (
 		["min", "max", "exclusiveMin", "exclusiveMax"].includes(keyword) &&
-		resolved.kind === "scalar"
+		resolved.kind === "scalar" &&
+		resolved.scalar !== "boolean"
 	) {
 		const operands = isObject(constraint.operands) ? constraint.operands : {};
 		const numeric = ["integer", "decimal", "float32", "float64"].includes(
