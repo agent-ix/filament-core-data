@@ -71,9 +71,15 @@ pub(super) fn render(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResu
     }
 
     let mut subject = "value".to_owned();
-    if entry.rendering == "alias" && storage.is_none() && terminal.as_object().is_some() {
-        let steps = resolved.aliases
-            - usize::from(scalar == Some("decimal") && text(terminal, "displayName") == "Decimal");
+    if entry.rendering == "alias" && storage.is_none() {
+        let steps = if terminal.as_object().is_some() {
+            resolved.aliases
+                - usize::from(
+                    scalar == Some("decimal") && text(terminal, "displayName") == "Decimal",
+                )
+        } else {
+            resolved.aliases.saturating_sub(1)
+        };
         for _ in 0..steps {
             subject.push_str(".get()");
         }

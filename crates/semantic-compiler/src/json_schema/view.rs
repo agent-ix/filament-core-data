@@ -150,41 +150,22 @@ impl<'a> View<'a> {
     }
 
     /// The schema of a string, `float32` or `float64` member that states a
-    /// bound its type also states: the type's bounds written first and the
-    /// member's over them, so that the tighter of each pair is the one kept and
-    /// no `$ref` hides the type's from the Python models.
-    #[implements("FR-100-AC-37", "FR-100-AC-38")]
-    fn restated_bound(&self, reference: &str, own: &[Json]) -> Option<Object> {
-        let restates = own.iter().any(|entry| {
-            matches!(
-                text(entry, "keyword"),
-                "minLength"
-                    | "maxLength"
-                    | "nonEmpty"
-                    | "min"
-                    | "max"
-                    | "exclusiveMin"
-                    | "exclusiveMax"
-            )
-        });
+    /// constraint of its own over a type whose chain states any: the chain
+    /// written first and the member's over it, so that one schema object holds
+    /// both sets, the tighter of each pair of bounds is the one kept, and no
+    /// `$ref` hides the type's constraints from the Python models.
+    #[implements("FR-100-AC-37", "FR-100-AC-38", "FR-100-AC-45")]
+    fn restated_chain(&self, reference: &str, own: &[Json]) -> Option<Object> {
         let scalar = ["string", "float32", "float64"]
             .into_iter()
             .find(|name| self.scalar(reference, Some(name)) == Some(*name))?;
         let inherited = self.chain_constraints(reference);
-        if !restates || inherited.is_empty() {
+        if own.is_empty() || inherited.is_empty() {
             return None;
         }
         let mut schema = keywords::scalar(scalar)?;
         keywords::constrain(&mut schema, inherited, "alias", Some(scalar), &Json::Null);
         Some(schema)
-    }
-
-    /// Whether an entry of the type `identity`, or of an alias chain it names,
-    /// writes a `pattern`.
-    pub(super) fn carries_pattern(&self, identity: &str) -> bool {
-        self.chain_constraints(identity)
-            .into_iter()
-            .any(keywords::writes_pattern)
     }
 
     fn alias_scalar_schema(&self, node: &'a Json) -> Object {
@@ -500,7 +481,7 @@ impl<'a> View<'a> {
                 .or_else(|| keywords::native(reference))
                 .or_else(|| target.and_then(|target| get(target, "scalar").as_str()))
         };
-        if let Some(inline) = self.restated_bound(reference, own) {
+        if let Some(inline) = self.restated_chain(reference, own) {
             schema = inline;
         }
         let kind = target.map_or("undefined", |node| text(node, "kind"));

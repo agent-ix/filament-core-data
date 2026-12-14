@@ -3820,51 +3820,260 @@ fn named(name: &str) -> String {
     format!("ix://agent-ix/verdicts/{name}")
 }
 
-/// A member that states a pattern, or a format that is a pattern, over a type
-/// whose schema carries a pattern is a declared loss in JSON Schema and both
-/// Python targets, which keep one pattern beside a `$ref`; Rust and TypeScript
-/// enforce both. A member whose type carries no pattern generates everywhere.
-#[trace("TC-2200", "FR-100-AC-36")]
+/// A member constraint beside a type constraint that one schema object cannot
+/// hold with the Python producer keeping both is a declared loss in JSON Schema
+/// and both Python targets, while Rust and TypeScript enforce both: a pattern
+/// (a grammar format counts) with a pattern, two formats of different names,
+/// an enumeration with an enumeration, a pattern, a format or a length, and a
+/// date or date-time format with a pattern or a length. A pattern or grammar
+/// format beside a length, and a member over a type with no constraint,
+/// generate everywhere. A member inherited from a supertype is reported once.
+#[trace(
+    "TC-2200",
+    "FR-100-AC-36",
+    "FR-100-AC-41",
+    "FR-100-AC-42",
+    "FR-100-AC-43",
+    "FR-100-AC-44"
+)]
 #[test]
-fn a_member_pattern_over_a_type_pattern_is_a_loss_outside_rust_and_typescript() {
+fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss() {
     let code = "agent-ix.compiler.UNDECLARED_LOSS";
     let pattern = json!({"regex": "z$", "dialect": "ecma-262"});
     let email = json!({"name": "agent-ix:email"});
-    for (shape, expected_loss) in [
-        ("alias pattern", true),
-        ("alias format", true),
-        ("format over pattern", true),
-        ("alias chain", true),
-        ("no type pattern", false),
-    ] {
-        let mut ir = verdict_fixture();
-        add_alias(
-            &mut ir,
+    let date_time = json!({"name": "agent-ix:date-time"});
+    let date = json!({"name": "agent-ix:date"});
+    let uri = json!({"name": "agent-ix:uri"});
+    let values = |texts: &[&str]| json!({"values": texts});
+    type Shape<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>, usize);
+    let shapes: Vec<Shape> = vec![
+        (
+            "alias pattern",
             "Prefixed",
-            &named("Text"),
-            &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
-        );
-        add_alias(&mut ir, "Chained2", &named("Prefixed"), &[]);
-        let (type_ref, entries): (String, Vec<(&str, Value)>) = match shape {
-            "alias pattern" => (named("Prefixed"), vec![("pattern", pattern.clone())]),
-            "alias format" => (named("Mailbox"), vec![("pattern", pattern.clone())]),
-            "format over pattern" => (named("Prefixed"), vec![("format", email.clone())]),
-            "alias chain" => (named("Chained2"), vec![("pattern", pattern.clone())]),
-            _ => (named("Tag"), vec![("pattern", pattern.clone())]),
-        };
-        add_member(&mut ir, "Raw", "restated", &type_ref, &entries);
-        for target in FIVE {
-            let found = blocking(&ir, target);
-            let lossy = expected_loss && !matches!(target, "rust" | "typescript");
-            assert_eq!(
-                found.len(),
-                usize::from(lossy),
-                "{target} {shape}: {found:#?}"
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "alias format",
+            "Mailbox",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "format over pattern",
+            "Prefixed",
+            vec![("format", email.clone())],
+            1,
+        ),
+        (
+            "alias chain",
+            "Chained2",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "no type pattern",
+            "Tag",
+            vec![("pattern", pattern.clone())],
+            0,
+        ),
+        (
+            "format over format of the same grammar",
+            "Mailbox",
+            vec![("format", email.clone())],
+            1,
+        ),
+        (
+            "grammar format over another grammar format",
+            "Mailbox",
+            vec![("format", uri.clone())],
+            1,
+        ),
+        (
+            "date-time over date",
+            "Day",
+            vec![("format", date_time.clone())],
+            1,
+        ),
+        (
+            "date over date-time",
+            "Stamped2",
+            vec![("format", date.clone())],
+            1,
+        ),
+        (
+            "enumValues over enumValues",
+            "Choices",
+            vec![("enumValues", values(&["b", "c"]))],
+            1,
+        ),
+        (
+            "by-name pattern over a pattern",
+            "Named",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "pattern over enumValues",
+            "Choices",
+            vec![("pattern", json!({"regex": "^[bc]$", "dialect": "ecma-262"}))],
+            1,
+        ),
+        (
+            "enumValues over pattern",
+            "Prefixed",
+            vec![("enumValues", values(&["ab", "b"]))],
+            1,
+        ),
+        (
+            "email over enumValues",
+            "Emailed",
+            vec![("format", email.clone())],
+            1,
+        ),
+        (
+            "pattern over date",
+            "Day",
+            vec![("pattern", pattern.clone())],
+            1,
+        ),
+        (
+            "length over date",
+            "Day",
+            vec![("maxLength", json!({"value": 20}))],
+            1,
+        ),
+        (
+            "enumValues over length",
+            "Code",
+            vec![("enumValues", values(&["a"]))],
+            1,
+        ),
+        (
+            "length over enumValues",
+            "Choices",
+            vec![("maxLength", json!({"value": 9}))],
+            1,
+        ),
+        (
+            "length over length",
+            "Code",
+            vec![("maxLength", json!({"value": 2}))],
+            0,
+        ),
+        (
+            "pattern over length",
+            "Code",
+            vec![("pattern", pattern.clone())],
+            0,
+        ),
+        (
+            "grammar format over length",
+            "Code",
+            vec![("format", email.clone())],
+            0,
+        ),
+        (
+            "length over pattern",
+            "Prefixed",
+            vec![("minLength", json!({"value": 2}))],
+            0,
+        ),
+        (
+            "length over grammar format",
+            "Mailbox",
+            vec![("minLength", json!({"value": 2}))],
+            0,
+        ),
+    ];
+    for (shape, type_name, entries, losses) in shapes {
+        for variant in ["plain", "nullable", "collection"] {
+            let mut ir = verdict_fixture();
+            add_alias(
+                &mut ir,
+                "Prefixed",
+                &named("Text"),
+                &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
             );
-            if lossy {
-                assert_eq!(found[0].0, code, "{target} {shape}");
+            add_alias(&mut ir, "Chained2", &named("Prefixed"), &[]);
+            add_alias(
+                &mut ir,
+                "Choices",
+                &named("Text"),
+                &[("enumValues", values(&["a", "b"]))],
+            );
+            add_alias(
+                &mut ir,
+                "Emailed",
+                &named("Text"),
+                &[("enumValues", values(&["a@b.co", "x"]))],
+            );
+            add_alias(
+                &mut ir,
+                "Stamped2",
+                &named("Text"),
+                &[("format", date_time.clone())],
+            );
+            add_alias(&mut ir, "Named", &named("Text"), &[]);
+            constraint_entry(
+                &mut ir,
+                "Prefixed",
+                "Named",
+                "pattern",
+                json!({"regex": "^a", "dialect": "ecma-262"}),
+            );
+            add_member(&mut ir, "Raw", "restated", &named(type_name), &entries);
+            let field = type_mut(&mut ir, "Raw")["fields"]
+                .as_array_mut()
+                .unwrap()
+                .last_mut()
+                .unwrap();
+            match variant {
+                "nullable" => field["nullable"] = json!(true),
+                "collection" => {
+                    field["multiplicity"] =
+                        json!({"lower": 0, "upper": 3, "ordered": false, "unique": false})
+                }
+                _ => {}
+            }
+            for target in FIVE {
+                let found = blocking(&ir, target);
+                let lossy = if matches!(target, "rust" | "typescript") {
+                    0
+                } else {
+                    losses
+                };
+                assert_eq!(found.len(), lossy, "{target} {shape} {variant}: {found:#?}");
+                if lossy > 0 {
+                    assert_eq!(found[0].0, code, "{target} {shape} {variant}");
+                }
             }
         }
+    }
+}
+
+/// A member inherited from a supertype is reported once, at the type that
+/// declares it, not once per subtype.
+#[trace("TC-2200", "FR-100-AC-46")]
+#[test]
+fn an_inherited_member_that_restates_a_pattern_is_reported_once() {
+    let mut ir = verdict_fixture();
+    add_alias(
+        &mut ir,
+        "Prefixed",
+        &named("Text"),
+        &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
+    );
+    add_member(
+        &mut ir,
+        "Tagged",
+        "restated",
+        &named("Prefixed"),
+        &[("pattern", json!({"regex": "z$", "dialect": "ecma-262"}))],
+    );
+    for target in ["json-schema", "python-pydantic-v2", "python-dataclass"] {
+        let found = blocking(&ir, target);
+        assert_eq!(found.len(), 1, "{target}: {found:#?}");
     }
 }
 

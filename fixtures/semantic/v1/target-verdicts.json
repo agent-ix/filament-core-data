@@ -3619,6 +3619,582 @@
 						]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/PrefA",
+				"displayName": "PrefA",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/merged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/PrefA/pattern0",
+						"keyword": "pattern",
+						"operands": {
+							"regex": "^a",
+							"dialect": "ecma-262"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/PrefA",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/PrefA/byname",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 3
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ByNamed",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Brief",
+				"displayName": "Brief",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/merged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Brief/maxLength0",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 3
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Brief",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Wider",
+				"displayName": "Wider",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/merged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Wider/maxLength0",
+						"keyword": "maxLength",
+						"operands": {
+							"value": 10
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Wider",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ByNamed",
+				"displayName": "ByNamed",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/merged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Merged",
+				"displayName": "Merged",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/merged.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/patLen",
+						"name": "patLen",
+						"typeRef": "ix://agent-ix/verdicts/Brief",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/patLen/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/patLen",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/lenPat",
+						"name": "lenPat",
+						"typeRef": "ix://agent-ix/verdicts/PrefA",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/lenPat/maxLength0",
+								"keyword": "maxLength",
+								"operands": {
+									"value": 3
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/lenPat",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/mailLen",
+						"name": "mailLen",
+						"typeRef": "ix://agent-ix/verdicts/Wider",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/mailLen/format0",
+								"keyword": "format",
+								"operands": {
+									"name": "agent-ix:email"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/mailLen",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/lenMail",
+						"name": "lenMail",
+						"typeRef": "ix://agent-ix/verdicts/Mailbox",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/lenMail/maxLength0",
+								"keyword": "maxLength",
+								"operands": {
+									"value": 8
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/lenMail",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/nullPat",
+						"name": "nullPat",
+						"typeRef": "ix://agent-ix/verdicts/Brief",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/nullPat/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/nullPat",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/manyPat",
+						"name": "manyPat",
+						"typeRef": "ix://agent-ix/verdicts/Brief",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/manyPat/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/manyPat",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/namedPat",
+						"name": "namedPat",
+						"typeRef": "ix://agent-ix/verdicts/ByNamed",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/namedPat/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/namedPat",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/imax",
+						"name": "imax",
+						"typeRef": "ix://agent-ix/verdicts/Small",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/imax/max0",
+								"keyword": "max",
+								"operands": {
+									"value": "100"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/imax",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/imin",
+						"name": "imin",
+						"typeRef": "ix://agent-ix/verdicts/Small",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/imin/min0",
+								"keyword": "min",
+								"operands": {
+									"value": "-5"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/imin",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Merged/ixmax",
+						"name": "ixmax",
+						"typeRef": "ix://agent-ix/verdicts/Small",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/merged.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Merged/ixmax/exclusiveMax0",
+								"keyword": "exclusiveMax",
+								"operands": {
+									"value": "50"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Merged/ixmax",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/merged.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -7180,6 +7756,503 @@
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-pattern-over-length-both",
+			"type": "Merged",
+			"value": {
+				"patLen": "ab"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ab is within the type's maximum length and matches the member's pattern.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"patLen": "ab"
+			}
+		},
+		{
+			"id": "merged-pattern-over-length-type-only",
+			"type": "Merged",
+			"value": {
+				"patLen": "abcd"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "abcd matches the member's pattern and breaks the type's maximum length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-pattern-over-length-member-only",
+			"type": "Merged",
+			"value": {
+				"patLen": "ba"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ba is within the type's maximum length and breaks the member's pattern.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-length-over-pattern-both",
+			"type": "Merged",
+			"value": {
+				"lenPat": "ab"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ab matches the type's pattern and is within the member's maximum length.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"lenPat": "ab"
+			}
+		},
+		{
+			"id": "merged-length-over-pattern-type-only",
+			"type": "Merged",
+			"value": {
+				"lenPat": "ba"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ba is within the member's maximum length and breaks the type's pattern.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-length-over-pattern-member-only",
+			"type": "Merged",
+			"value": {
+				"lenPat": "abcd"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "abcd matches the type's pattern and breaks the member's maximum length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-email-over-length-both",
+			"type": "Merged",
+			"value": {
+				"mailLen": "a@b.co"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "a@b.co is an email within the type's maximum length.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mailLen": "a@b.co"
+			}
+		},
+		{
+			"id": "merged-email-over-length-member-only",
+			"type": "Merged",
+			"value": {
+				"mailLen": "x"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "x is within the type's maximum length and is not an email.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-email-over-length-type-only",
+			"type": "Merged",
+			"value": {
+				"mailLen": "abc@example.com"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "abc@example.com is an email and breaks the type's maximum length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-length-over-email-both",
+			"type": "Merged",
+			"value": {
+				"lenMail": "a@b.co"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "a@b.co is an email within the member's maximum length.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"lenMail": "a@b.co"
+			}
+		},
+		{
+			"id": "merged-length-over-email-type-only",
+			"type": "Merged",
+			"value": {
+				"lenMail": "xx"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "xx is within the member's maximum length and is not an email.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-length-over-email-member-only",
+			"type": "Merged",
+			"value": {
+				"lenMail": "abc@example.com"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "abc@example.com is an email and breaks the member's maximum length.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-nullable-both",
+			"type": "Merged",
+			"value": {
+				"nullPat": "ab"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ab satisfies both on a nullable member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"nullPat": "ab"
+			}
+		},
+		{
+			"id": "merged-nullable-type-only",
+			"type": "Merged",
+			"value": {
+				"nullPat": "abcd"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "abcd breaks the type's maximum length on a nullable member.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-nullable-member-only",
+			"type": "Merged",
+			"value": {
+				"nullPat": "ba"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ba breaks the member's pattern on a nullable member.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-collection-both",
+			"type": "Merged",
+			"value": {
+				"manyPat": ["ab"]
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ab satisfies both as a collection element.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"manyPat": ["ab"]
+			}
+		},
+		{
+			"id": "merged-collection-type-only",
+			"type": "Merged",
+			"value": {
+				"manyPat": ["ab", "abcd"]
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "abcd breaks the type's maximum length as a collection element.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-collection-member-only",
+			"type": "Merged",
+			"value": {
+				"manyPat": ["ab", "ba"]
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ba breaks the member's pattern as a collection element.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-byname-both",
+			"type": "Merged",
+			"value": {
+				"namedPat": "ab"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ab is within the maximum length a list names for the type and matches the member's pattern.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"namedPat": "ab"
+			}
+		},
+		{
+			"id": "merged-byname-type-only",
+			"type": "Merged",
+			"value": {
+				"namedPat": "abcd"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "abcd breaks the maximum length a list names for the type.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-byname-member-only",
+			"type": "Merged",
+			"value": {
+				"namedPat": "ba"
+			},
+			"rule": "FR-100 member constraint beside the type's chain",
+			"rationale": "ba breaks the member's pattern.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-int-max-over-type",
+			"type": "Merged",
+			"value": {
+				"imax": 60
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "60 is above the type's maximum of 50 though the member's maximum of 100 admits it.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-int-max-within",
+			"type": "Merged",
+			"value": {
+				"imax": 30
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "30 satisfies both maxima.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"imax": 30
+			}
+		},
+		{
+			"id": "merged-int-max-exact",
+			"type": "Merged",
+			"value": {
+				"imax": 50
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "50 is the type's maximum and within the member's.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"imax": 50
+			}
+		},
+		{
+			"id": "merged-int-min-below-type",
+			"type": "Merged",
+			"value": {
+				"imin": -1
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "-1 is below the type's minimum of 0 though the member's minimum of -5 admits it.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-int-min-far-below",
+			"type": "Merged",
+			"value": {
+				"imin": -6
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "-6 is below both minima.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-int-min-within",
+			"type": "Merged",
+			"value": {
+				"imin": 5
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "5 satisfies both minima.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"imin": 5
+			}
+		},
+		{
+			"id": "merged-int-exclusive-max-at",
+			"type": "Merged",
+			"value": {
+				"ixmax": 50
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "50 equals the member's exclusive maximum.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "merged-int-exclusive-max-below",
+			"type": "Merged",
+			"value": {
+				"ixmax": 49
+			},
+			"rule": "FR-100 restated integer bound",
+			"rationale": "49 is below the exclusive maximum and within the type's maximum.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"ixmax": 49
 			}
 		}
 	],
