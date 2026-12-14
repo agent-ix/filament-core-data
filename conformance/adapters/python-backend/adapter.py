@@ -177,13 +177,17 @@ def _schema_registry() -> Any:
                     node = pending.pop()
                     if isinstance(node, dict):
                         # ECMA-262 `$` matches only at the end of the input;
-                        # Python's also matches before a final line feed, so an
-                        # unescaped `$` outside a class is written as `\Z`.
+                        # Python's also matches before a final line feed. The
+                        # pattern is split into escapes, classes and single
+                        # characters, and a lone `$` token is written as `\Z`.
                         if isinstance(node.get("pattern"), str):
-                            node["pattern"] = re.sub(
-                                r"((?:\\.|\[(?:\\.|[^\]\\])*\]|[^\\\[$])*)\$",
-                                r"\g<1>\\Z",
-                                node["pattern"],
+                            node["pattern"] = "".join(
+                                r"\Z" if token == "$" else token
+                                for token in re.findall(
+                                    r"\\.|\[(?:\\.|[^\]\\])*\]|[^\\\[]|.",
+                                    node["pattern"],
+                                    re.S,
+                                )
                             )
                         members = node.get("properties")
                         if isinstance(members, dict):

@@ -852,6 +852,7 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 });
 
 describe("TC-302..313 the differential harness (FR-037)", () => {
+	/** Traces: TC-2290; FR-068-AC-47. */
 	it("TC-302 the harness exits zero on the committed corpus, registry, and register", () => {
 		const report = run() as { exitCode: number; problems: unknown[] };
 		expect(report.problems).toEqual([]);
