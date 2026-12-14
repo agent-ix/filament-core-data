@@ -134,6 +134,7 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-42 | In the pydantic and dataclass targets, a pattern the validator of FR-156-AC-40 reads as an ECMA-262 pattern has its `\cX` control escapes written as `\xHH` for Python's `re`, so `^\cJ$` matches a line feed; a pattern that `re` still cannot compile refuses every value of its member with `restated_constraint_violated` and never raises out of the validator. | Test (TC-2210) |
 | FR-156-AC-43 | In the pydantic and dataclass targets, a member, single, nullable or an element of a collection, whose type lists its values and states a length, a pattern or a bound in the same document refuses a value that breaks it with `restated_constraint_violated`, as the producer's enumeration does not carry it. | Test (TC-2244) |
 | FR-156-AC-44 | In the pydantic and dataclass targets, a member of a safe integer or float subject refuses a JSON string or a JSON boolean, and a member of a boolean subject refuses any other value, with the pydantic error `wire_malformed`, as the other targets do. | Test (TC-2245) |
+| FR-156-AC-45 | In the pydantic and dataclass targets, a document root that is an enumeration, or an alias of one, stating a length, a pattern or a bound in its chain refuses a value that breaks it with `restated_constraint_violated`, as the producer's enumeration does not carry it. | Test (TC-2254) |
 
 
 ## Constraints
@@ -153,5 +154,5 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
 
-Open questions: the Python targets cannot yet enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library the models read rejects them (PLAT-2316); a semantic default is not applied by the readers of every target (PLAT-2320); the places where the targets still differ on a declared construct (an enumeration alias that states another restriction held as a Python document root, and a pattern's `.` and character classes outside the Basic Multilingual Plane, which Rust and TypeScript read per UTF-16 unit and the schema validator and the Python models per code point) are ticketed as PLAT-2334.
+Open questions: the Python targets cannot yet enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library the models read rejects them (PLAT-2316); a semantic default is not applied by the readers of every target (PLAT-2320).
 
