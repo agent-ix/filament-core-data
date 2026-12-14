@@ -239,8 +239,9 @@ fn walk(base: &Path, at: &Path, into: &mut BTreeMap<String, Vec<u8>>) {
 /// an unrelated file.
 fn run(target: &str, ir: &Value, limits: Option<&Value>) -> Outcome {
     let scratch = tempfile::tempdir().unwrap();
-    let root = scratch.path().join("root");
-    let outside = scratch.path().join("outside");
+    let jail = scratch.path().join("jail");
+    let root = jail.join("root");
+    let outside = jail.join("outside");
     fs::create_dir_all(&root).unwrap();
     fs::create_dir_all(&outside).unwrap();
     fs::write(outside.join("victim.txt"), "victim").unwrap();
@@ -263,9 +264,20 @@ fn run(target: &str, ir: &Value, limits: Option<&Value>) -> Outcome {
         command.arg("--limits").arg(path);
     }
     let output = command.output().unwrap();
-    let mut entries = BTreeMap::new();
-    walk(scratch.path(), &root, &mut entries);
-    walk(scratch.path(), &outside, &mut entries);
+    let mut walked = BTreeMap::new();
+    walk(scratch.path(), scratch.path(), &mut walked);
+    walked.remove("ir.json");
+    walked.remove("limits.json");
+    // The jail is one level below the scratch directory, so a write through
+    // `..` or `../..` lands in the walked tree too. Keys under the jail lose
+    // its name; anything else keeps a marker.
+    let entries = walked
+        .into_iter()
+        .map(|(key, bytes)| match key.strip_prefix("jail/") {
+            Some(inside) => (inside.to_owned(), bytes),
+            None => (format!("scratch/{key}"), bytes),
+        })
+        .collect();
     Outcome {
         status: output.status.code().unwrap_or(-1),
         stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
@@ -542,10 +554,17 @@ const REFUSED: &[(usize, &str, &str, &str)] = &[
 /// and tab, and bidirectional controls.
 fn hidden(character: char) -> bool {
     (character.is_control() && !matches!(character, '\n' | '\t' | '\r' | '\u{c}'))
-        || matches!(character, '\u{200e}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' )
+        || matches!(character, '\u{200b}'..='\u{200f}' | '\u{061c}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' )
 }
 
-#[trace("NFR-010-AC-1", "NFR-020-AC-10", "FR-071-AC-5")]
+#[trace(
+    "NFR-010-AC-1",
+    "NFR-010-AC-2",
+    "NFR-020-AC-10",
+    "FR-071-AC-5",
+    "FR-055-AC-19",
+    "FR-066-AC-46"
+)]
 #[test]
 fn hostile_names_stay_inside_the_root_or_are_refused_through_every_target() {
     let started = Instant::now();
@@ -572,13 +591,14 @@ fn hostile_names_stay_inside_the_root_or_are_refused_through_every_target() {
                 outcome.entries["outside/victim.txt"], b"victim",
                 "{context}: the file behind the symlink changed"
             );
-            assert!(
-                outcome
-                    .entries
-                    .keys()
-                    .filter(|path| path.starts_with("outside/"))
-                    .count()
-                    == 1,
+            let beyond: Vec<&String> = outcome
+                .entries
+                .keys()
+                .filter(|path| !path.starts_with("root/"))
+                .collect();
+            assert_eq!(
+                beyond,
+                [&"outside/victim.txt".to_owned()],
                 "{context}: something was written outside the root"
             );
             assert_eq!(
@@ -778,5 +798,53 @@ fn over_limit_inputs_are_refused_with_the_limit_codes_and_no_file() {
             "{what}: no {code} in {diagnosed:?}"
         );
         assert_eq!(outcome.entries, planted("rust"), "{what}: wrote files");
+    }
+}
+
+/// A default value that carries a bidirectional override, a zero-width space, an
+/// Arabic letter mark and `*/`.
+const HIDDEN_TEXT: &str = "a*/b\u{202e}c\u{200b}d\u{61c}e";
+
+#[trace("FR-066-AC-46", "FR-055-AC-19", "NFR-010-AC-1")]
+#[test]
+fn hidden_characters_in_defaults_and_comments_are_written_as_escapes() {
+    let base: Value = serde_json::from_str(CORE).unwrap();
+    let mut ir = base["ir"].clone();
+    let types = ir["types"].as_array_mut().unwrap();
+    let at = types
+        .iter()
+        .position(|node| node["displayName"] == "Node")
+        .unwrap();
+    types[at]["fields"][1]["defaultKind"] = json!("semantic");
+    types[at]["fields"][1]["defaultValue"] = json!(HIDDEN_TEXT);
+    let raw = |text: &str| text.chars().filter(|c| hidden(*c)).count();
+    for (target, file, literal) in [
+        (
+            "typescript",
+            "identity.ts",
+            "value: \"a*/b\\u202ec\\u200bd\\u061ce\"",
+        ),
+        (
+            "typescript",
+            "types.ts",
+            "Default (semantic): \"a*\\/b\\u202ec\\u200bd\\u061ce\".",
+        ),
+        (
+            "rust",
+            "src/types/node.rs",
+            r"a*/b\u{202e}c\u{200b}d\u{61c}e",
+        ),
+    ] {
+        let outcome = run(target, &ir, None);
+        assert_eq!(outcome.status, 0, "{target}: {}", outcome.stderr);
+        let text = outcome.text(file);
+        assert!(text.contains(literal), "{target} {file} lacks {literal}");
+        for (path, bytes) in &outcome.entries {
+            let text = String::from_utf8_lossy(bytes);
+            assert!(
+                raw(&text) == 0 || path.ends_with(".json"),
+                "{target}: {path} carries a raw hidden character"
+            );
+        }
     }
 }
