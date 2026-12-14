@@ -257,6 +257,9 @@ fn a_pattern_spells_its_classes_as_the_characters_ecmascript_gives_them() {
         (r"^[\w-]$", r"^[A-Za-z0-9_-]$"),
         (r"^[^\D]$", r"^[0-9]$"),
         (r"^[^\D x]$", r"^[^\D x]$"),
+        (r"^[\S^x]$", r"^(?:[\^x]|[^\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff])$"),
+        (r"^[\b]$", r"^[\x08]$"),
+        (r"^[[\d]$", r"^[\[0-9]$"),
         (r"^\\d$", r"^\\d$"),
     ] {
         assert_eq!(portable_pattern(written), spelled, "{written}");
@@ -267,6 +270,9 @@ fn a_pattern_spells_its_classes_as_the_characters_ecmascript_gives_them() {
     );
     assert!(portable_pattern(r"^\S$").starts_with("^[^"));
     assert!(unspellable_class(r"^[^\D x]$").is_some());
+    assert!(unspellable_class(r"^[]$").is_some());
+    assert!(unspellable_class(r"^[]a]$").is_some());
+    assert!(unspellable_class(r"^[^]$").is_none());
     assert!(unspellable_class(r"^[^\D]$").is_none());
     assert!(unspellable_class(r"^[\D x]$").is_none());
 }

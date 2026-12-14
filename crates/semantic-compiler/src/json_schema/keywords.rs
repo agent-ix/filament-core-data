@@ -779,6 +779,7 @@ fn read_class(characters: &[char], start: usize) -> Option<(bool, Vec<Member>, u
                 members.push(match escape {
                     'd' | 'w' | 's' => Member::Positive(class_members(escape)),
                     'D' | 'W' | 'S' => Member::Negative(class_members(escape)),
+                    'b' => Member::Raw("\\x08".to_owned()),
                     _ => Member::Raw(format!("\\{escape}")),
                 });
                 // A dash after a class escape is a member, not a range operator.
@@ -792,6 +793,7 @@ fn read_class(characters: &[char], start: usize) -> Option<(bool, Vec<Member>, u
                     members.push(Member::Raw("\\-".to_owned()));
                 }
             }
+            '[' => members.push(Member::Raw("\\[".to_owned())),
             other => members.push(Member::Raw(other.to_string())),
         }
     }
@@ -800,7 +802,9 @@ fn read_class(characters: &[char], start: usize) -> Option<(bool, Vec<Member>, u
 
 /// A class whose members hold a negated class escape and that no pattern
 /// spelling of the same characters can express alike in every engine: a
-/// negated class with such an escape beside another member.
+/// negated class with such an escape beside another member, and an empty
+/// class, which ECMA-262 reads as matching nothing and the Python and Rust
+/// engines as holding a closing bracket.
 #[implements("FR-100-AC-57")]
 pub(crate) fn unspellable_class(pattern: &str) -> Option<String> {
     let characters: Vec<char> = pattern.chars().collect();
@@ -814,6 +818,9 @@ pub(crate) fn unspellable_class(pattern: &str) -> Option<String> {
                     .iter()
                     .filter(|member| matches!(member, Member::Negative(_)))
                     .count();
+                if !negated && members.is_empty() {
+                    return Some("an empty character class".to_owned());
+                }
                 if negated && negative > 0 && members.len() > 1 {
                     return Some(
                         "a negated character class that holds a negated class escape beside another member".to_owned(),
@@ -895,6 +902,14 @@ fn portable_class(negated: bool, members: &[Member], written: String) -> String 
         })
         .collect();
     let caret = if negated { "^" } else { "" };
+    if negated && members.is_empty() {
+        return format!("(?:[{ECMA_SPACE}]|[^{ECMA_SPACE}])");
+    }
+    // A leading caret of the remaining members would negate the new class.
+    let body = match body.strip_prefix('^') {
+        Some(rest) => format!("\\^{rest}"),
+        None => body,
+    };
     match (negated, complements.as_slice()) {
         (_, []) => format!("[{caret}{body}]"),
         (false, _) => {

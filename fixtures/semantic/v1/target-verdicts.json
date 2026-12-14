@@ -14136,6 +14136,500 @@
 						]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/NxText",
+				"displayName": "NxText",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pattern-class2.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/NxText/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": [" ", "x", "^", "5", "\b", "b", "[", "a", "\n"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/NxText",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/NxPlainRec",
+				"displayName": "NxPlainRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pattern-class2.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/NxPlainRec/caret-after-escape",
+						"name": "caret-after-escape",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxPlainRec/caret-after-escape/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\S^x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxPlainRec/caret-after-escape",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxPlainRec/caret-after-not-digit",
+						"name": "caret-after-not-digit",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxPlainRec/caret-after-not-digit/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\D^]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxPlainRec/caret-after-not-digit",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxPlainRec/backspace",
+						"name": "backspace",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxPlainRec/backspace/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\b]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxPlainRec/backspace",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxPlainRec/bracket-in-class",
+						"name": "bracket-in-class",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxPlainRec/bracket-in-class/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[[\\d]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxPlainRec/bracket-in-class",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxPlainRec/any-character",
+						"name": "any-character",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxPlainRec/any-character/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxPlainRec/any-character",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/NxHeldRec",
+				"displayName": "NxHeldRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pattern-class2.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/NxHeldRec/caret-after-escape",
+						"name": "caret-after-escape",
+						"typeRef": "ix://agent-ix/verdicts/NxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxHeldRec/caret-after-escape/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\S^x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxHeldRec/caret-after-escape",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxHeldRec/caret-after-not-digit",
+						"name": "caret-after-not-digit",
+						"typeRef": "ix://agent-ix/verdicts/NxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxHeldRec/caret-after-not-digit/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\D^]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxHeldRec/caret-after-not-digit",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxHeldRec/backspace",
+						"name": "backspace",
+						"typeRef": "ix://agent-ix/verdicts/NxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxHeldRec/backspace/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\b]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxHeldRec/backspace",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxHeldRec/bracket-in-class",
+						"name": "bracket-in-class",
+						"typeRef": "ix://agent-ix/verdicts/NxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxHeldRec/bracket-in-class/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[[\\d]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxHeldRec/bracket-in-class",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/NxHeldRec/any-character",
+						"name": "any-character",
+						"typeRef": "ix://agent-ix/verdicts/NxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/NxHeldRec/any-character/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/NxHeldRec/any-character",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -26471,6 +26965,438 @@
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-caret-after-escape-space",
+			"type": "NxPlainRec",
+			"value": {
+				"caret-after-escape": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space is neither a non-space nor ^ nor x.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-caret-after-escape-space",
+			"type": "NxHeldRec",
+			"value": {
+				"caret-after-escape": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space is neither a non-space nor ^ nor x.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-caret-after-escape-letter",
+			"type": "NxPlainRec",
+			"value": {
+				"caret-after-escape": "x"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The letter x.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"caret-after-escape": "x"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-caret-after-escape-letter",
+			"type": "NxHeldRec",
+			"value": {
+				"caret-after-escape": "x"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The letter x.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"caret-after-escape": "x"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-caret-after-escape-caret",
+			"type": "NxPlainRec",
+			"value": {
+				"caret-after-escape": "^"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The caret is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"caret-after-escape": "^"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-caret-after-escape-caret",
+			"type": "NxHeldRec",
+			"value": {
+				"caret-after-escape": "^"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The caret is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"caret-after-escape": "^"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-caret-after-not-digit-caret",
+			"type": "NxPlainRec",
+			"value": {
+				"caret-after-not-digit": "^"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The caret is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"caret-after-not-digit": "^"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-caret-after-not-digit-caret",
+			"type": "NxHeldRec",
+			"value": {
+				"caret-after-not-digit": "^"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The caret is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"caret-after-not-digit": "^"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-caret-after-not-digit-ascii",
+			"type": "NxPlainRec",
+			"value": {
+				"caret-after-not-digit": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-caret-after-not-digit-ascii",
+			"type": "NxHeldRec",
+			"value": {
+				"caret-after-not-digit": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-backspace-backspace",
+			"type": "NxPlainRec",
+			"value": {
+				"backspace": "\b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "In a class, \\b is the backspace.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"backspace": "\b"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-backspace-backspace",
+			"type": "NxHeldRec",
+			"value": {
+				"backspace": "\b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "In a class, \\b is the backspace.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"backspace": "\b"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-backspace-letter",
+			"type": "NxPlainRec",
+			"value": {
+				"backspace": "b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-backspace-letter",
+			"type": "NxHeldRec",
+			"value": {
+				"backspace": "b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-bracket-in-class-bracket",
+			"type": "NxPlainRec",
+			"value": {
+				"bracket-in-class": "["
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A bracket in a class is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bracket-in-class": "["
+			}
+		},
+		{
+			"id": "pattern-class2-restated-bracket-in-class-bracket",
+			"type": "NxHeldRec",
+			"value": {
+				"bracket-in-class": "["
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A bracket in a class is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bracket-in-class": "["
+			}
+		},
+		{
+			"id": "pattern-class2-plain-bracket-in-class-ascii",
+			"type": "NxPlainRec",
+			"value": {
+				"bracket-in-class": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bracket-in-class": "5"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-bracket-in-class-ascii",
+			"type": "NxHeldRec",
+			"value": {
+				"bracket-in-class": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bracket-in-class": "5"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-bracket-in-class-letter",
+			"type": "NxPlainRec",
+			"value": {
+				"bracket-in-class": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-bracket-in-class-letter",
+			"type": "NxHeldRec",
+			"value": {
+				"bracket-in-class": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-any-character-line-feed",
+			"type": "NxPlainRec",
+			"value": {
+				"any-character": "\n"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A negated empty class matches every character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-character": "\n"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-any-character-line-feed",
+			"type": "NxHeldRec",
+			"value": {
+				"any-character": "\n"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A negated empty class matches every character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-character": "\n"
+			}
+		},
+		{
+			"id": "pattern-class2-plain-any-character-letter",
+			"type": "NxPlainRec",
+			"value": {
+				"any-character": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A negated empty class matches every character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-character": "a"
+			}
+		},
+		{
+			"id": "pattern-class2-restated-any-character-letter",
+			"type": "NxHeldRec",
+			"value": {
+				"any-character": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A negated empty class matches every character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-character": "a"
 			}
 		}
 	],

@@ -883,6 +883,8 @@ fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
         r"^\u{41}$",
         r"^(?<n>a)$",
         r"^[^\S x]$",
+        r"^[]$",
+        r"^[]a]$",
     ] {
         for (type_name, field) in [("PrefA", None), ("Pinned", Some("code"))] {
             let mut ir = fixture["ir"].clone();
