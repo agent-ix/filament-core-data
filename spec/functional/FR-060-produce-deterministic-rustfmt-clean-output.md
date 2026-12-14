@@ -39,7 +39,9 @@ never about the machine that ran the generator.
   catch a divergence there
 - A `make rust-check` target that regenerates into a scratch directory and
   compares against the committed goldens
-- A `make rust-deep` target carrying the long property, fuzz, and mutation runs
+- A `make rust-deep` target running the `rust_backend_deep` test binary of
+  `crates/semantic-compiler/tests/`, which carries the long property, fuzz, and
+  mutation runs
 
 ## Behavior
 
@@ -94,8 +96,10 @@ never about the machine that ran the generator.
 ### The runtime split
 
 - `make test` SHALL run the Node-side gates and the consolidated Rust gates.
-- `make rust-deep` SHALL run the long property, fuzz, and mutation runs, which
-  are too long for the edit loop and are scheduled separately.
+- `make rust-deep` SHALL run every test of the `rust_backend_deep` binary,
+  `--include-ignored`: the seeded property, schema-fuzz, mutation and
+  compiled-crate probe tests, which are too long for the edit loop and are
+  scheduled separately.
 - No gate SHALL skip when a toolchain is absent. A gate that cannot run SHALL
   fail naming what it could not run, so an absent toolchain reads as a red
   suite and never as a green one.
@@ -122,7 +126,7 @@ never about the machine that ran the generator.
 | FR-060-AC-7 | The generated `Cargo.toml` carries the `rust-version` the backend declares. | Test (TC-717) |
 | FR-060-AC-9 | Reordering a document's identity-keyed arrays and permuting every object's key order produces byte-identical output. | Test (TC-718) |
 | FR-060-AC-10 | The output manifest's file list is sorted by path by code point, checked over every base. | Test (TC-718) |
-| FR-060-AC-15 | `make test` runs the Node-side gates and the consolidated Rust gates, `make rust-deep` runs the long property, fuzz, and mutation runs, and each target fails naming what it could not run when its toolchain is absent rather than skipping. | Test (TC-715) |
+| FR-060-AC-15 | `make test` runs the Node-side gates and the consolidated Rust gates, `make rust-deep` runs the `rust_backend_deep` binary, and each target fails naming what it could not run when its toolchain is absent rather than skipping. | Test (TC-715) |
 | FR-060-AC-16 | A generated eight-member record with an optional nullable byte field and a zero maximum length passes offline Clippy with warnings denied. The arity allowance appears only on the wide constructor. Byte bounds omit a redundant minimum of zero, use emptiness tests for a minimum of one or a maximum of zero, and compare lengths otherwise. | Test (TC-1941) |
 
 ## Dependencies

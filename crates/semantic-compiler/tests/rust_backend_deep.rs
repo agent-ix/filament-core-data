@@ -8,7 +8,15 @@ use agent_ix_semantic_compiler::{
 use agent_ix_semantic_ir::json::{parse, Json};
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, fs, path::Path, process::Command};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+    process::Command,
+};
+
+#[path = "mapping_outcomes/table.rs"]
+mod table;
 
 const CORE: &str = include_str!("../../../conformance/bases/core-2-0.json");
 const REQUEST: &str = include_str!("../../../fixtures/semantic/v1/positive/compiler-request.json");
@@ -447,11 +455,15 @@ fn seeded_schema_fuzz_refuses_without_emitting_artifacts() {
     }
 }
 
+/// The most sites one operator mutates.
+const SITES_PER_OPERATOR: usize = 8;
+
 #[derive(Clone, Copy)]
 struct Operator {
     name: &'static str,
     before: &'static str,
     after: &'static str,
+    /// The part of a finding that names the declaration it concerns.
     declaration: &'static str,
 }
 
@@ -485,6 +497,24 @@ const OPERATORS: &[Operator] = &[
         before: "#[serde(default, deserialize_with = \"crate::support::present_or_absent\")]\n    label:",
         after: "#[serde(default)]\n    label:",
         declaration: "NodeWire.label",
+    },
+    Operator {
+        name: "drop-skip-serializing-if",
+        before: "#[serde(skip_serializing_if = \"Option::is_none\")]\n    ",
+        after: "",
+        declaration: "lost skip_serializing_if",
+    },
+    Operator {
+        name: "invert-bound-comparison",
+        before: ".chars().count() < ",
+        after: ".chars().count() > ",
+        declaration: "comparison inverted",
+    },
+    Operator {
+        name: "drop-serde-rename",
+        before: "#[serde(rename = \"",
+        after: "#[serde(alias = \"",
+        declaration: "lost serde(rename)",
     },
 ];
 
@@ -529,6 +559,123 @@ fn inspect_representation(
     findings
 }
 
+/// The findings of the structure checks over one emitted type file: a
+/// serialized optional member skips its absent value, an enum variant carries
+/// its wire spelling, and a length bound compares in the direction its name
+/// states.
+fn inspect_structure(path: &str, text: &str, suppressed: Option<&str>) -> BTreeSet<String> {
+    let mut findings = BTreeSet::new();
+    let mut note = |finding: String| {
+        if suppressed != Some(finding.as_str()) {
+            findings.insert(finding);
+        }
+    };
+    if !path.starts_with("src/types/") {
+        return findings;
+    }
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    let (mut owner, mut serialized, mut variants, mut function) = ("", false, false, "");
+    let mut derives_serialize = false;
+    for (at, line) in lines.iter().enumerate() {
+        if line.starts_with("#[derive(") {
+            derives_serialize = line.contains("Serialize");
+        } else if let Some(rest) = line.strip_prefix("pub struct ") {
+            owner = rest.split(['(', ' ', ';']).next().unwrap_or("");
+            (serialized, variants) = (derives_serialize, false);
+        } else if let Some(rest) = line.strip_prefix("pub enum ") {
+            owner = rest.split(' ').next().unwrap_or("");
+            (serialized, variants) = (false, derives_serialize);
+        } else if let Some(rest) = line.strip_prefix("struct ") {
+            owner = rest.split(' ').next().unwrap_or("");
+            (serialized, variants) = (false, false);
+        } else if let Some(rest) = line.strip_prefix("pub fn ") {
+            function = rest.split(['(', '<']).next().unwrap_or("");
+        }
+        if serialized && line.starts_with("pub ") && line.contains(": Option<") {
+            let member = line[4..].split(':').next().unwrap_or("");
+            if at == 0 || lines[at - 1] != "#[serde(skip_serializing_if = \"Option::is_none\")]" {
+                note(format!("{owner}.{member} lost skip_serializing_if"));
+            }
+        }
+        if variants
+            && line.ends_with(',')
+            && line.starts_with(|first: char| first.is_ascii_uppercase())
+            && !line.contains(": ")
+        {
+            let variant = line.split(['(', ',']).next().unwrap_or("");
+            if at == 0 || !lines[at - 1].starts_with("#[serde(rename = \"") {
+                note(format!("{owner}::{variant} lost serde(rename)"));
+            }
+        }
+        if let Some((_, rest)) = line.split_once(".chars().count() ") {
+            let comparison = rest.chars().next().unwrap_or(' ');
+            let named = lines[at..lines.len().min(at + 8)]
+                .iter()
+                .find_map(|following| {
+                    ["minLength", "maxLength"]
+                        .into_iter()
+                        .find(|name| following.contains(&format!("\"{name}\"")))
+                });
+            let direction = match named {
+                Some("minLength") => '<',
+                Some("maxLength") => '>',
+                _ => continue,
+            };
+            if comparison != direction {
+                note(format!(
+                    "{owner}::{function} {} comparison inverted",
+                    named.unwrap_or("length")
+                ));
+            }
+        }
+    }
+    findings
+}
+
+fn inspect_emitted(path: &str, text: &str, suppressed: Option<&str>) -> BTreeSet<String> {
+    let mut findings: BTreeSet<String> = inspect_representation(path, text, suppressed)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    findings.extend(inspect_structure(path, text, suppressed));
+    findings
+}
+
+/// The measured detection of one family of mutants.
+#[derive(Default)]
+struct Tally {
+    sites: BTreeMap<&'static str, usize>,
+    caught: usize,
+}
+
+impl Tally {
+    fn caught(&mut self, operator: &'static str) {
+        *self.sites.entry(operator).or_default() += 1;
+        self.caught += 1;
+    }
+
+    fn total(&self) -> usize {
+        self.sites.values().sum()
+    }
+
+    fn report(&self, family: &str) {
+        for (operator, sites) in &self.sites {
+            eprintln!("mutation operator {operator}: {sites} sites");
+        }
+        eprintln!(
+            "{family}: detected {} of {} mutants, score {:.4}",
+            self.caught,
+            self.total(),
+            self.caught as f64 / self.total() as f64
+        );
+        assert_eq!(
+            self.caught,
+            self.total(),
+            "{family}: a mutant went undetected"
+        );
+    }
+}
+
 #[trace(
     "FR-062-AC-3",
     "FR-062-AC-4",
@@ -543,46 +690,183 @@ fn native_scratch_catalogue_detects_representation_mutations() {
     let scratch = tempfile::tempdir().unwrap();
     let generation = generate_value(&document(SEED));
     assert_eq!(generation.state, State::Success);
-    let mut applied = 0;
+    for file in &generation.files {
+        assert!(
+            inspect_emitted(&file.path, &file.text, None).is_empty(),
+            "{}: {:?}",
+            file.path,
+            inspect_emitted(&file.path, &file.text, None)
+        );
+    }
+    let mut tally = Tally::default();
     for operator in OPERATORS {
         let mut applicable = 0;
-        for file in &generation.files {
-            assert!(
-                inspect_representation(&file.path, &file.text, None).is_empty(),
-                "{}",
-                file.path
-            );
+        'files: for file in &generation.files {
             for (at, _) in file.text.match_indices(operator.before) {
+                if applicable == SITES_PER_OPERATOR {
+                    break 'files;
+                }
                 let mut mutant = file.text.clone();
                 mutant.replace_range(at..at + operator.before.len(), operator.after);
-                let candidate = scratch.path().join(format!("mutation-{applied}.rs"));
+                let candidate = scratch
+                    .path()
+                    .join(format!("mutation-{}.rs", tally.total()));
                 fs::write(&candidate, mutant).unwrap();
                 let emitted = fs::read_to_string(&candidate).unwrap();
-                let detected = inspect_representation(&file.path, &emitted, None);
+                let detected = inspect_emitted(&file.path, &emitted, None);
                 let detector = detected
                     .iter()
-                    .copied()
                     .find(|entry| entry.contains(operator.declaration))
                     .unwrap_or_else(|| {
                         panic!(
                             "undetected {} at {}:{at}: {detected:?}",
                             operator.name, file.path
                         )
-                    });
+                    })
+                    .clone();
                 eprintln!("detected {}@{}:{at}: {detector}", operator.name, file.path);
                 assert_eq!(detected.len(), 1, "mutant must isolate one detector");
                 assert!(
-                    inspect_representation(&file.path, &emitted, Some(detector)).is_empty(),
+                    inspect_emitted(&file.path, &emitted, Some(&detector)).is_empty(),
                     "suppressing {detector} must leave {} undetected",
                     operator.name
                 );
-                applied += 1;
+                tally.caught(operator.name);
                 applicable += 1;
             }
         }
         assert!(applicable > 0, "no emitted site for {}", operator.name);
     }
-    eprintln!("Native scratch catalogue selected {applied} mutation sites; all detected");
+    eprintln!("mutation seed {SEED:#018x}, {DOCUMENTS} documents");
+    tally.report("emitted-source mutants");
+}
+
+fn distinct_detectors(findings: &[table::Finding]) -> BTreeSet<&str> {
+    findings
+        .iter()
+        .map(|(detector, _)| detector.as_str())
+        .collect()
+}
+
+/// A single edit of the mapping table or the diagnostics register.
+struct DataMutant {
+    operator: &'static str,
+    subject: String,
+    mapping: Value,
+    register: Value,
+}
+
+fn data_mutants(
+    cases: &[table::Case],
+    observed: &[table::Observed],
+    mapping: &Value,
+    register: &Value,
+) -> Vec<DataMutant> {
+    let claimed: BTreeSet<&str> = cases
+        .iter()
+        .flat_map(|case| case.rows.iter().copied())
+        .collect();
+    let seen: BTreeSet<&str> = observed
+        .iter()
+        .flat_map(|run| run.diagnostics.iter().map(|entry| entry.code.as_str()))
+        .collect();
+    let mut mutants = Vec::new();
+    let row_edit = |operator: &'static str,
+                    keep: &dyn Fn(&Value) -> bool,
+                    edit: &dyn Fn(&mut Value),
+                    mutants: &mut Vec<DataMutant>| {
+        let mut sites = 0;
+        for at in 0..mapping["rows"].as_array().unwrap().len() {
+            let row = &mapping["rows"][at];
+            let key = row["rowKey"].as_str().unwrap();
+            if sites == SITES_PER_OPERATOR || !claimed.contains(key) || !keep(row) {
+                continue;
+            }
+            let mut mutated = mapping.clone();
+            edit(&mut mutated["rows"][at]);
+            mutants.push(DataMutant {
+                operator,
+                subject: key.to_owned(),
+                mapping: mutated,
+                register: register.clone(),
+            });
+            sites += 1;
+        }
+    };
+    row_edit(
+        "redirect-mapping-diagnostic-code",
+        &|row| row["diagnosticCode"].is_string(),
+        &|row| row["diagnosticCode"] = json!("agent-ix.rust-backend.NOT_A_CODE"),
+        &mut mutants,
+    );
+    for (operator, flag) in [
+        ("flip-register-severity", "severity"),
+        ("flip-register-blocking", "blocking"),
+    ] {
+        let mut sites = 0;
+        for (at, entry) in register["entries"].as_array().unwrap().iter().enumerate() {
+            let code = entry["code"].as_str().unwrap();
+            if sites == SITES_PER_OPERATOR || !seen.contains(code) {
+                continue;
+            }
+            let mut mutated = register.clone();
+            let slot = &mut mutated["entries"][at][flag];
+            *slot = match flag {
+                "severity" => json!(if *slot == "error" { "warning" } else { "error" }),
+                _ => json!(!slot.as_bool().unwrap()),
+            };
+            mutants.push(DataMutant {
+                operator,
+                subject: code.to_owned(),
+                mapping: mapping.clone(),
+                register: mutated,
+            });
+            sites += 1;
+        }
+    }
+    mutants
+}
+
+#[trace("FR-062-AC-3", "FR-062-AC-4", "FR-062-AC-16", "FR-062-AC-17")]
+#[test]
+#[ignore = "run with make rust-deep"]
+fn outcome_and_data_mutants_are_each_caught_by_one_table_detector() {
+    let cases = table::cases();
+    let observed: Vec<table::Observed> = cases
+        .iter()
+        .map(|case| table::run(&(case.build)()))
+        .collect();
+    let mapping: Value = serde_json::from_str(table::MAPPING).unwrap();
+    let register: Value = serde_json::from_str(table::REGISTER).unwrap();
+    let pristine = table::battery(&cases, &observed, &mapping, &register);
+    assert!(pristine.is_empty(), "{pristine:?}");
+
+    let mut tally = Tally::default();
+    for mutant in data_mutants(&cases, &observed, &mapping, &register) {
+        let found = table::battery(&cases, &observed, &mutant.mapping, &mutant.register);
+        let detectors = distinct_detectors(&found);
+        assert_eq!(
+            detectors.len(),
+            1,
+            "{} at {}: {found:?}",
+            mutant.operator,
+            mutant.subject
+        );
+        let detector = *detectors.iter().next().unwrap();
+        eprintln!(
+            "detected {}@{}: {detector}",
+            mutant.operator, mutant.subject
+        );
+        let rest: Vec<_> = found.iter().filter(|(name, _)| name != detector).collect();
+        assert!(
+            rest.is_empty(),
+            "suppressing {detector} must leave {} undetected: {rest:?}",
+            mutant.operator
+        );
+        tally.caught(mutant.operator);
+    }
+    eprintln!("mutation sites are fixed by the table, no seed");
+    tally.report("outcome and data mutants");
 }
 
 fn write_crate(root: &Path, generation: &Generation, probes: &str) {

@@ -9,7 +9,7 @@
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "The frontend is the thing the corpus exists to judge; it meets every register row before it is called production-ready. `mutationDetectionScore` stays proposed while the fuzz and mutation work is deferred."
+			"rationale": "The frontend is the thing the corpus exists to judge; it meets every register row before it is called production-ready. `mutationDetectionScore` stays proposed until the gate that accepts thresholds accepts it."
 		},
 		{
 			"adapter": "rust-backend",
@@ -19,7 +19,7 @@
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none."
+			"rationale": "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none. `mutationDetectionScore` is the score `make rust-deep` measures: 46 mutants (23 in emitted source, 23 in published data), each caught by exactly one named detector."
 		},
 		{
 			"adapter": "typescript-backend",

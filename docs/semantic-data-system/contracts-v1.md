@@ -761,7 +761,7 @@ The normal `generate` CLI supplies 128 as its default request `maxDepth`.
 The native generation targets decide admission with the Rust IR reader, which
 applies no alias-depth limit to a generation request; `maxDepth` bounds the
 nesting of the input document. The Rust/Serde generator instead counts structural nesting and
-reports its own `LIMIT_EXCEEDED` diagnostic for a request limit. The Python
+does not report a limit of its own: the seam refuses a request limit with `agent-ix.compiler.LIMIT_MAX_*`. The Python
 generation route receives its input through the compiler boundary.
 
 ## Promotion boundary

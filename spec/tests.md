@@ -792,12 +792,12 @@ active test cases for those criteria.
 | TC-722 | Each of the eight invalid classes is rejected with the expected error | Integration | P0 | FR-061-AC-5 |
 | TC-723 | A preserved unknown member survives a round trip and a rejecting type refuses it | Integration | P0 | FR-061-AC-6 |
 | TC-724 | No step reaches a registry or the network and no consumer path escapes the scratch directory | Analysis | P0 | FR-061-AC-7..FR-061-AC-9, FR-061-CON-1, FR-061-CON-2 |
-| TC-725 | Every branch row names a case that exists and asserts against an independent expectation | Analysis | P0 | FR-062-AC-1, FR-062-CON-1 |
-| TC-726 | A branch added without a case fails the register check naming the branch | Unit | P0 | FR-062-AC-2, FR-062-CON-4 |
-| TC-727 | Every catalogued mutation is detected, and suppressing its case drops the score | Unit | P0 | FR-062-AC-3, FR-062-AC-4 |
+| TC-725 | Every mapping row and register code has an outcome table input asserting an independently stated expectation | Unit | P0 | FR-062-AC-16, FR-062-CON-1 |
+| TC-726 | Every register flag and row diagnosticCode mutant is caught by one table detector | Unit | P0 | FR-062-AC-17 |
+| TC-727 | Every mutant is caught by exactly one named detector, and suppressing it leaves the mutant uncaught | Unit | P0 | FR-062-AC-3, FR-062-AC-4 |
 | TC-728 | Each declared property holds over the generated document set with a printed seed | Property | P0 | FR-062-AC-5, FR-062-CON-3 |
 | TC-729 | A deliberately degrading emitter is caught by a property and by a mutation row | Unit | P0 | FR-062-AC-6 |
-| TC-730 | The mutation run leaves the tree clean and the register covers every vocabulary | Analysis | P0 | FR-062-AC-7, FR-062-AC-8, FR-062-CON-2 |
+| TC-730 | The mutation run leaves the tree clean | Analysis | P0 | FR-062-AC-7, FR-062-CON-2 |
 | TC-731 | Byte differences across two runs, four environment perturbations and every evidenced matrix row are zero | Snapshot | P0 | NFR-022 |
 | TC-732 | The generator's live module graph reaches no ambient input | Static | P0 | NFR-022 |
 | TC-733 | A generated crate's runtime dependency set is serde alone | Analysis | P0 | NFR-022 |
@@ -1146,7 +1146,7 @@ active test cases for those criteria.
 | TC-1356 | generate --target typescript over the lifted snapshot-table IR exits zero with zero diagnostics and a non-empty file set, so the TypeScript half of TC-1292 unblocks (CR-088-1) | Integration | P0 | FR-068-AC-26 |
 | TC-1357 | A scalar: uuid definition deriving UUID, and date, datetime, and duration definitions deriving Date, DateTime, and Duration, each generate with zero diagnostics, no newtype, and every typeRef rendered as crate::support::<Support> (CR-090-1) | Unit | P0 | FR-055-AC-15 |
 | TC-1358 | A scalar: string definition deriving Uuid, and a record deriving Date, each raise one NAME_COLLISION naming the reserved identity and the definition's identity and write no file (CR-090-1) | Unit | P1 | FR-055-AC-16 |
-| TC-1359 | The regenerated branch register carries one support-type row per support scalar contributed by mapping-table.json, each bound to an existing case, register --check passes, and removing any one case fails it naming the row (CR-090-1) | Analysis | P1 | FR-062-AC-15 |
+| TC-1359 | Withdrawn (the branch register was deleted with FR-062-AC-15) | Analysis | P1 | FR-062-AC-15 |
 | TC-1388 | A rust target request over an accepted IR document returns state success with a non-empty file set, src/lib.rs among the paths, and zero blocking diagnostics | Unit | P0 | FR-130-AC-1 |
 | TC-1389 | The manifest a rust target request returns names the Rust backend's own identity and no TypeScript identity | Unit | P0 | FR-130-AC-2 |
 | TC-1390 | Generating one document through the seam and through generateRust yields the same path set and a byte-identical digest at every path | Integration | P0 | FR-130-AC-3, FR-130-CON-1 |
@@ -1927,8 +1927,8 @@ active test cases for those criteria.
 | ERR-121 | A `typeRef`, `appliesTo`, `items`, `values`, `payloadType` or `target` resolves to nothing | `UNRESOLVED_TYPE_REF`, zero files | TC-690, TC-706 |
 | ERR-122 | A construct would be dropped that the profile does not list as an allowed omission; or a `defaultValue` is not a value the mapped Rust type admits | `UNDECLARED_LOSS` or `INVALID_DEFAULT_VALUE`, zero files | TC-653, TC-695 |
 | ERR-123 | A constraint keyword is not applicable to its resolved subject; a bound names a subject the contract does not order; an operand's JSON type the subject does not admit | `CONSTRAINT_NOT_APPLICABLE`, `UNORDERED_SUBJECT` or `INVALID_OPERAND`, zero files | TC-677, TC-678 |
-| ERR-124 | A document exceeds `maxInputBytes`, `maxNodes`, `maxDepth` or `maxCollectionItems` | `LIMIT_EXCEEDED` naming the limit, zero files | TC-673, TC-692 |
-| ERR-125 | A compiler request's `outputRoot` escapes the repository root or is not traversal-free | `UNSAFE_OUTPUT_ROOT`, refused before any write | TC-675, TC-683 |
+| ERR-124 | A document exceeds `maxInputBytes`, `maxNodes`, `maxDepth` or `maxCollectionItems` | `agent-ix.compiler.LIMIT_MAX_*` naming the limit, zero files | TC-673, TC-692 |
+| ERR-125 | A compiler request's `outputRoot` escapes the repository root or is not traversal-free | `agent-ix.compiler.INVALID_REQUEST` at `/outputRoot`, refused before any write | TC-675, TC-683 |
 | ERR-126 | A generated matcher exceeds its step bound on a pathological subject | Bound-exceeded error, never a hang | TC-684 |
 | ERR-127 | The adapter omits an answer for a manifest case, answers one twice, or truncates its output | `missing-answer` or `duplicate-answer`; the run fails | TC-699, TC-708 |
 | ERR-129 | A crate manifest omits `publish = false`, emitted or hand-written | The publication gate fails | TC-741 |
