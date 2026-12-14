@@ -453,7 +453,8 @@ mod tests {
 
     use super::{classify, Classification, VariantPolicy};
     use crate::array;
-    use crate::typescript::reader::{check_document_members, Limits, MemberAdmission};
+    use agent_ix_semantic_ir::decide_with;
+    use agent_ix_semantic_ir::rules::RuleLimits;
 
     #[test]
     #[trace("FR-069-AC-17", "FR-069-AC-25", "FR-069-AC-28")]
@@ -486,10 +487,8 @@ mod tests {
                 apply(base("beforeBase"), array(&case, "beforeOps")).expect("previous case bundle");
             let after = apply(base("base"), array(&case, "ops")).expect("current case bundle");
             let refused = [&before, &after].iter().any(|bundle| {
-                match check_document_members(bundle, &Limits::default()).unwrap() {
-                    MemberAdmission::Checked { blocked, .. } => blocked,
-                    MemberAdmission::Unavailable(stop) => panic!("{stop:?}"),
-                }
+                decide_with(bundle, RuleLimits::default()).result_state
+                    == agent_ix_semantic_ir::ResultState::Invalid
             });
             let policy = after.get("consumerPolicy");
             let decision = classify(

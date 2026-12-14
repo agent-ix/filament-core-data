@@ -2,11 +2,11 @@
 
 use crate::{
     array, embedded_schema, json_schema, read_ir_with_limits, rust_serde, sysml, typescript,
-    ImportedExports, IrLimits, DEFAULT_MAX_DIAGNOSTICS,
+    ImportedExports, IrLimits,
 };
 use agent_ix_semantic_ir::{
     diag::{child, index, Located, Severity},
-    json::{parse_with, to_document_string, Json, JsonError, JsonErrorKind, ReadLimits},
+    json::{to_document_string, Json, JsonError, JsonErrorKind},
 };
 use agent_ix_semantic_schema::{COMMON, COMPILER_REQUEST, MAPPING, PROFILE};
 use ix_trace_rs::implements;
@@ -343,7 +343,6 @@ pub fn generate_with_producer(
             .and_then(|value| usize::try_from(value).ok())
             .unwrap_or(default)
     };
-    let max_diagnostics = limit("maxDiagnostics", DEFAULT_MAX_DIAGNOSTICS);
     let limits = IrLimits {
         max_input_bytes: limit("maxInputBytes", defaults.max_input_bytes),
         max_depth: limit("maxDepth", defaults.max_depth),
@@ -353,9 +352,6 @@ pub fn generate_with_producer(
     // The compiler owns refusals for shapes that no target renders. Admit
     // those documents through the shared reader before any target can project.
     let unsupported = unrendered_shape(ir, target);
-    if target == Target::TypeScript && unsupported.is_none() {
-        return generate_typescript(ir, limits, max_diagnostics, format);
-    }
     let admitted = match read_ir_with_limits(
         to_document_string(ir).as_bytes(),
         ImportedExports::Unknown,
@@ -382,6 +378,18 @@ pub fn generate_with_producer(
     }
 
     let mut findings = admitted.diagnostics().to_vec();
+    if target == Target::TypeScript {
+        let mut projected = typescript::generate(&admitted);
+        for file in &mut projected.files {
+            file.text = format(&file.text, &file.path);
+        }
+        return Ok(result(
+            target,
+            projected.state,
+            projected.files,
+            projected.diagnostics,
+        ));
+    }
     if let Some(profile) = target.python_profile() {
         return python::render(
             target,
@@ -447,36 +455,6 @@ pub fn generate_with_producer(
     };
     findings.extend(rendered.diagnostics);
     Ok(result(target, State::Success, vec![file], findings))
-}
-
-#[implements("FR-068-AC-32")]
-fn generate_typescript(
-    ir: &Json,
-    limits: IrLimits,
-    max_diagnostics: usize,
-    mut format: impl FnMut(&str, &str) -> String,
-) -> Result<Generation, String> {
-    let document = match parse_with(
-        &to_document_string(ir),
-        ReadLimits {
-            max_bytes: limits.max_input_bytes,
-            max_depth: Some(limits.max_depth),
-        },
-    ) {
-        Ok(document) => document,
-        Err(error) => return Ok(read_refusal(Target::TypeScript, error)),
-    };
-    let bundle = Json::Object(vec![("ir".to_owned(), document)]);
-    let mut projected = typescript::generate(&bundle, limits, max_diagnostics)?;
-    for file in &mut projected.files {
-        file.text = format(&file.text, &file.path);
-    }
-    Ok(result(
-        Target::TypeScript,
-        projected.state,
-        projected.files,
-        projected.diagnostics,
-    ))
 }
 
 fn read_refusal(target: Target, error: JsonError) -> Generation {

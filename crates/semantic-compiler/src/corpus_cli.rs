@@ -48,11 +48,13 @@ pub(crate) fn run_typescript(
     directory: &Path,
     output: &mut impl Write,
 ) -> Result<u8, (u8, String)> {
-    run_with(
-        directory,
-        output,
-        agent_ix_semantic_compiler::typescript::conformance_answer,
-    )
+    let files =
+        PackageFiles::new(directory, MAX_IR_BYTES).map_err(|error| (1, format!("{error:?}")))?;
+    let index = input_file(&files, "index.json").map_err(|error| (1, error))?;
+    let limits = corpus_limits(&index).map_err(|error| (1, error))?;
+    run_with(directory, output, |id, case, out| {
+        agent_ix_semantic_compiler::typescript::conformance_answer(id, case, limits, out)
+    })
 }
 
 fn run_with(
