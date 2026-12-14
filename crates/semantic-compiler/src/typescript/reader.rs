@@ -1032,7 +1032,14 @@ mod tests {
         "FR-050-AC-26",
         "FR-050-AC-27",
         "TC-2183",
-        "FR-144-AC-36"
+        "FR-144-AC-36",
+        "TC-2184",
+        "TC-2185",
+        "FR-146-AC-29",
+        "FR-146-AC-30",
+        "FR-146-AC-31",
+        "FR-146-AC-32",
+        "FR-146-AC-33"
     )]
     fn independent_type_script_admission_matches_the_published_corpus() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

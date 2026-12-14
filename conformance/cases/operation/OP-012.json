@@ -1,0 +1,47 @@
+{
+	"id": "OP-012",
+	"title": "A clock result that is not nullable is admitted",
+	"family": "operation",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/returns",
+			"value": {
+				"typeRef": "ix://filament/native/Clock",
+				"multiplicity": {
+					"lower": 1,
+					"upper": 1,
+					"ordered": false,
+					"unique": false
+				},
+				"nullable": false
+			}
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a clock result whose `nullable` is `true` raises it at `returns/nullable`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2325",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

@@ -1,0 +1,38 @@
+{
+	"id": "SEQMAP-009",
+	"title": "A map whose values are the native clock is admitted",
+	"family": "sequence-map",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/5/values",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/5/values",
+			"value": "ix://filament/native/Clock"
+		}
+	],
+	"covers": ["CR-sequence-map"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a sequence `items`, a map `values` and a variant `payloadType`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2325",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

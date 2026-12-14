@@ -294,6 +294,7 @@ impl<'a> Check<'a> {
         }
     }
 
+    #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31")]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
         match text(node, "kind") {
@@ -304,7 +305,7 @@ impl<'a> Check<'a> {
                 "items",
                 UNRESOLVED_ELEMENT_TYPE,
                 "a sequence item type resolves to a declared type",
-                false,
+                true,
             ),
             Some("map") => self.named(
                 node,
@@ -312,7 +313,7 @@ impl<'a> Check<'a> {
                 "values",
                 UNRESOLVED_ELEMENT_TYPE,
                 "a map value type resolves to a declared type",
-                false,
+                true,
             ),
             _ => {}
         }
@@ -325,7 +326,7 @@ impl<'a> Check<'a> {
                 "payloadType",
                 UNRESOLVED_VARIANT_PAYLOAD,
                 "a variant payload type resolves to a declared type",
-                false,
+                true,
             );
         }
         self.constraints(node, at);
@@ -581,6 +582,7 @@ impl<'a> Check<'a> {
         }
     }
 
+    #[implements("FR-146-AC-32", "FR-146-AC-33")]
     fn field(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
         if node.get("multiplicity").is_some_and(inverted) {
@@ -590,7 +592,12 @@ impl<'a> Check<'a> {
                 "a multiplicity upper bound is not below its lower bound",
             );
         }
-        if node.get("unit").is_some() {
+        let clock = text(node, "typeRef")
+            .is_some_and(|target| matches!(self.symbols.resolve(target).0, Subject::Clock));
+        if clock {
+            self.clock_shape(node, at);
+        }
+        if node.get("unit").is_some() && !clock {
             if let Some(target) = text(node, "typeRef") {
                 let (subject, distance) = self.symbols.resolve(target);
                 let scalar = match subject {
@@ -618,7 +625,32 @@ impl<'a> Check<'a> {
         self.constraints(node, at);
     }
 
-    #[implements("FR-157-AC-3", "FR-157-AC-26")]
+    /// A clock member is not nullable and carries no default, unit, decimal policy
+    /// or text profile; each breaking member is refused at its own site.
+    #[implements("FR-146-AC-32", "FR-146-AC-33")]
+    fn clock_shape(&mut self, node: &Json, at: &str) {
+        let mut broken = Vec::new();
+        if node.get("nullable").and_then(Json::as_bool) == Some(true) {
+            broken.push("nullable");
+        }
+        if text(node, "defaultKind").is_some_and(|kind| kind != "none") {
+            broken.push("defaultKind");
+        }
+        for member in ["defaultValue", "unit", "decimal", "textProfile"] {
+            if node.get(member).is_some() {
+                broken.push(member);
+            }
+        }
+        for member in broken {
+            self.emit(
+                INVALID_CLOCK_MEMBER,
+                child(at, member),
+                "a clock member does not carry this member",
+            );
+        }
+    }
+
+    #[implements("FR-157-AC-3", "FR-157-AC-26", "FR-146-AC-32")]
     fn operation(&mut self, node: &'a Json, at: &str, clauses: &HashSet<&str>) {
         self.claim(node, at);
         let mut names = HashSet::new();
@@ -657,6 +689,16 @@ impl<'a> Check<'a> {
                 "an operation return type resolves to a declared type",
                 true,
             );
+            if returns.get("nullable").and_then(Json::as_bool) == Some(true)
+                && text(returns, "typeRef")
+                    .is_some_and(|target| matches!(self.symbols.resolve(target).0, Subject::Clock))
+            {
+                self.emit(
+                    INVALID_CLOCK_MEMBER,
+                    child(&at, "nullable"),
+                    "a clock result is not nullable",
+                );
+            }
         }
         if let Some(fails) = node.get("fails") {
             let at = child(at, "fails");

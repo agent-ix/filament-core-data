@@ -89,4 +89,36 @@ describe("PLAT-2307 PLAT-2311 PLAT-2325 PLAT-2323 reader agreement", () => {
 			);
 		}
 	});
+
+	/** Traces: TC-2184; FR-146-AC-29, FR-146-AC-30, FR-146-AC-31. */
+	it("TC-2184 the native clock is admitted as sequence items, map values and a variant payload", () => {
+		for (const id of ["SEQMAP-008", "SEQMAP-009", "SEQMAP-010", "UNION-005"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual([]);
+			expect(sorted(answer.python), `${id} Python`).toEqual([]);
+		}
+	});
+
+	/** Traces: TC-2185; FR-146-AC-32, FR-146-AC-33. */
+	it("TC-2185 a clock member that is nullable or carries a default, unit, decimal policy or text profile is refused at that member", () => {
+		for (const id of [
+			"PRES-025",
+			"PRES-026",
+			"PRES-027",
+			"PRES-028",
+			"PRES-029",
+			"UNIT-005",
+			"OP-011",
+			"OP-012",
+			"OP-013",
+		]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
 });

@@ -499,12 +499,35 @@ def _check_field(
                     "unit must be a non-empty symbol",
                 )
             )
-        elif resolved is not None and resolved[0] != "scalar":
+        elif resolved is not None and resolved[0] not in {"scalar", "clock"}:
             out.append(
                 _diag(
                     "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR",
                     f"{path}.unit",
                     "unit needs a scalar",
+                )
+            )
+    # A clock member is not nullable and carries no default, unit, decimal
+    # policy or text profile (FR-146, "Clock members").
+    if resolved is not None and resolved[0] == "clock":
+        broken = [
+            member
+            for member, present in (
+                ("nullable", field.get("nullable") is True),
+                ("defaultKind", field.get("defaultKind", "none") != "none"),
+                ("defaultValue", "defaultValue" in field),
+                ("unit", "unit" in field),
+                ("decimal", "decimal" in field),
+                ("textProfile", "textProfile" in field),
+            )
+            if present
+        ]
+        for member in broken:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+                    f"{path}.{member}",
+                    f"a clock member does not carry {member}",
                 )
             )
     # A constrained field keeps its constraints inline, with no alias node
@@ -886,6 +909,21 @@ def _check_type(
                         "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
                         f"{path}.operations.{index}.returns.typeRef",
                         "returns does not resolve",
+                    )
+                )
+            result = resolve_kind(
+                types, fields, returns.get("typeRef"), allow_field=False
+            )
+            if (
+                result is not None
+                and result[0] == "clock"
+                and (returns.get("nullable") is True)
+            ):
+                out.append(
+                    _diag(
+                        "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+                        f"{path}.operations.{index}.returns.nullable",
+                        "a clock result is not nullable",
                     )
                 )
             _check_multiplicity(

@@ -1030,6 +1030,24 @@
 			"class": "positive"
 		},
 		{
+			"id": "OP-011",
+			"path": "conformance/cases/operation/OP-011.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
+			"id": "OP-012",
+			"path": "conformance/cases/operation/OP-012.json",
+			"family": "operation",
+			"class": "positive"
+		},
+		{
+			"id": "OP-013",
+			"path": "conformance/cases/operation/OP-013.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
 			"id": "PKG-001",
 			"path": "conformance/cases/package/PKG-001.json",
 			"family": "package",
@@ -1248,6 +1266,36 @@
 		{
 			"id": "PRES-024",
 			"path": "conformance/cases/field-presence/PRES-024.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-025",
+			"path": "conformance/cases/field-presence/PRES-025.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-026",
+			"path": "conformance/cases/field-presence/PRES-026.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-027",
+			"path": "conformance/cases/field-presence/PRES-027.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-028",
+			"path": "conformance/cases/field-presence/PRES-028.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-029",
+			"path": "conformance/cases/field-presence/PRES-029.json",
 			"family": "field-presence",
 			"class": "negative"
 		},
@@ -1618,6 +1666,24 @@
 			"class": "negative"
 		},
 		{
+			"id": "SEQMAP-008",
+			"path": "conformance/cases/sequence-map/SEQMAP-008.json",
+			"family": "sequence-map",
+			"class": "positive"
+		},
+		{
+			"id": "SEQMAP-009",
+			"path": "conformance/cases/sequence-map/SEQMAP-009.json",
+			"family": "sequence-map",
+			"class": "positive"
+		},
+		{
+			"id": "SEQMAP-010",
+			"path": "conformance/cases/sequence-map/SEQMAP-010.json",
+			"family": "sequence-map",
+			"class": "positive"
+		},
+		{
 			"id": "UNION-001",
 			"path": "conformance/cases/union/UNION-001.json",
 			"family": "union",
@@ -1642,6 +1708,12 @@
 			"class": "evolution"
 		},
 		{
+			"id": "UNION-005",
+			"path": "conformance/cases/union/UNION-005.json",
+			"family": "union",
+			"class": "positive"
+		},
+		{
 			"id": "UNIT-001",
 			"path": "conformance/cases/unit/UNIT-001.json",
 			"family": "unit",
@@ -1664,6 +1736,12 @@
 			"path": "conformance/cases/unit/UNIT-004.json",
 			"family": "unit",
 			"class": "evolution"
+		},
+		{
+			"id": "UNIT-005",
+			"path": "conformance/cases/unit/UNIT-005.json",
+			"family": "unit",
+			"class": "negative"
 		},
 		{
 			"id": "UNK-001",

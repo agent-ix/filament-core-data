@@ -1,0 +1,38 @@
+{
+	"id": "UNION-005",
+	"title": "A variant whose payload type is the native clock is admitted",
+	"family": "union",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/6/variants/1/payloadType",
+			"value": "ix://agent-ix/conformance/Count"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/6/variants/1/payloadType",
+			"value": "ix://filament/native/Clock"
+		}
+	],
+	"covers": ["CR-union"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a sequence `items`, a map `values` and a variant `payloadType`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2325",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

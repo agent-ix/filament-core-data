@@ -442,7 +442,8 @@ function checkField(field, at, types, out) {
 	if (
 		field.unit !== undefined &&
 		resolved.status === "resolved" &&
-		resolved.kind !== "scalar"
+		resolved.kind !== "scalar" &&
+		resolved.kind !== "clock"
 	) {
 		out.push(
 			diagnostic(
@@ -460,8 +461,26 @@ function checkField(field, at, types, out) {
 	// which `checkConstraint` judges over the field's own type.
 	const own = Array.isArray(field.constraints) ? field.constraints : [];
 	if (resolved.status === "resolved" && resolved.kind === "clock") {
-		// A clock member holds no constraint of its own (FR-146, "Clock members"):
-		// its one code is the member's, and no constraint rule applies.
+		// A clock member is nullable `false`, has no default, unit, decimal
+		// policy or text profile, and holds no constraint of its own (FR-146,
+		// "Clock members"): its one code is the member's, and no constraint rule
+		// applies.
+		const broken = [];
+		if (field.nullable === true) broken.push("nullable");
+		if (field.defaultKind !== undefined && field.defaultKind !== "none")
+			broken.push("defaultKind");
+		for (const member of ["defaultValue", "unit", "decimal", "textProfile"]) {
+			if (Object.hasOwn(field, member)) broken.push(member);
+		}
+		for (const member of broken) {
+			out.push(
+				diagnostic(
+					"INVALID_CLOCK_MEMBER",
+					`${at}/${member}`,
+					`a clock member does not carry ${member}`,
+				),
+			);
+		}
 		if (own.length > 0)
 			out.push(
 				diagnostic(
@@ -691,7 +710,7 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		["values", "map"],
 	]) {
 		if (definition.kind === property && definition[key] !== undefined) {
-			const resolved = resolve(types, definition[key]);
+			const resolved = resolve(types, definition[key], DEPTH_LIMIT, true);
 			if (resolved.status !== "resolved") {
 				out.push(
 					diagnostic(
@@ -747,7 +766,10 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			: []
 		).entries()) {
 			if (isObject(variant) && variant.payloadType !== undefined) {
-				if (resolve(types, variant.payloadType).status !== "resolved") {
+				if (
+					resolve(types, variant.payloadType, DEPTH_LIMIT, true).status !==
+					"resolved"
+				) {
 					out.push(
 						diagnostic(
 							"UNRESOLVED_VARIANT_PAYLOAD",
@@ -858,10 +880,26 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			checkField(param, `${at}/operations/${o}/params/${p}`, types, out);
 		}
 		if (isObject(operation.returns)) {
+			const result = resolve(
+				types,
+				operation.returns.typeRef,
+				DEPTH_LIMIT,
+				true,
+			);
 			if (
-				resolve(types, operation.returns.typeRef, DEPTH_LIMIT, true).status !==
-				"resolved"
+				result.status === "resolved" &&
+				result.kind === "clock" &&
+				operation.returns.nullable === true
 			) {
+				out.push(
+					diagnostic(
+						"INVALID_CLOCK_MEMBER",
+						`${at}/operations/${o}/returns/nullable`,
+						"a clock member does not carry nullable",
+					),
+				);
+			}
+			if (result.status !== "resolved") {
 				out.push(
 					diagnostic(
 						"UNRESOLVED_TYPE_REF",
