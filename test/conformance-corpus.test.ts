@@ -702,7 +702,7 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		}
 	});
 
-	it("TC-1971 reference and relationship targets resolve through document types and graph exports, and alias targets stay document-local", () => {
+	it("TC-1971 TC-2296 reference and relationship targets resolve through document types and graph exports, and alias targets stay document-local", () => {
 		const verdictOf = (id: string) =>
 			corpus.oracleVerdict(corpus.loadCase(id)) as {
 				resultState: string;
