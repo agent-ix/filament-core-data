@@ -299,7 +299,7 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
 /// pair stays a declared loss, reported once per member with its pairs joined.
 /// Only the declared members of a type are walked, so an inherited member is
 /// reported once.
-#[implements("FR-100-AC-46", "FR-100-AC-48")]
+#[implements("FR-100-AC-46", "FR-100-AC-48", "FR-100-AC-51")]
 fn restated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
     let mut diagnostics = Vec::new();
     for definition in list(ir, "types") {

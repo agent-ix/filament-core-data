@@ -51,7 +51,7 @@ impl<'a> Mapped<'a> {
     }
 }
 
-#[implements("FR-054-AC-27")]
+#[implements("FR-054-AC-27", "FR-144-AC-13", "FR-100-AC-51")]
 fn map<'a>(
     context: &Context<'a>,
     owner: &Entry<'_>,

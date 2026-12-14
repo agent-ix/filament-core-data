@@ -152,7 +152,7 @@ impl<'a> View<'a> {
     /// Whether an integer member's own restrictions and its type's chain
     /// would be written in different wire forms (a safe number beside a wide
     /// interval string): no value satisfies both branches of the `allOf`.
-    #[implements("FR-100-AC-48")]
+    #[implements("FR-100-AC-51")]
     pub(super) fn integer_forms_differ(&self, reference: &str, own: &[Json]) -> bool {
         let chain = self.chain_constraints(reference);
         let form = |entries: Vec<&Json>| {
