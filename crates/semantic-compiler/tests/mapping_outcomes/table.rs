@@ -62,6 +62,7 @@ pub struct Case {
 }
 
 /// What one generation returned, reduced to what the table compares.
+#[derive(Clone)]
 pub struct Observed {
     pub state: State,
     pub files: Vec<(String, String)>,
