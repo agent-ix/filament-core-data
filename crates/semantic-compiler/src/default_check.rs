@@ -53,6 +53,8 @@ fn native(identity: &str) -> Option<&'static str> {
 enum Shape<'a> {
     Scalar(&'a str),
     Enumeration(Vec<&'a str>),
+    /// A named sequence, map or record, whose default the targets read differently.
+    Composite,
     Unchecked,
 }
 
@@ -197,6 +199,69 @@ fn matches(program: &[Instruction], subject: &str) -> bool {
     false
 }
 
+/// Whether two of the items are the same value, a decimal by its numeric value.
+fn repeats(shape: &Shape<'_>, items: &[&Json]) -> bool {
+    let decimal = matches!(shape, Shape::Scalar("decimal"));
+    let same = |left: &Json, right: &Json| {
+        if decimal {
+            if let (Some(left), Some(right)) = (
+                left.as_str().and_then(decimal_parts),
+                right.as_str().and_then(decimal_parts),
+            ) {
+                return left == right;
+            }
+        }
+        left == right
+    };
+    items
+        .iter()
+        .enumerate()
+        .any(|(at, left)| items[at + 1..].iter().any(|right| same(left, right)))
+}
+
+/// A decimal's sign, integer digits without leading zeros and fraction digits
+/// without trailing zeros, when its text is a plain decimal.
+fn decimal_parts(text: &str) -> Option<(bool, String, String)> {
+    let (negative, rest) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    };
+    let (whole, fraction) = rest.split_once('.').unwrap_or((rest, ""));
+    let plain = |digits: &str| digits.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.is_empty()
+        || !plain(whole)
+        || !plain(fraction)
+        || (rest.contains('.') && fraction.is_empty())
+    {
+        return None;
+    }
+    let whole = whole.trim_start_matches('0').to_owned();
+    let fraction = fraction.trim_end_matches('0').to_owned();
+    let zero = whole.is_empty() && fraction.is_empty();
+    Some((negative && !zero, whole, fraction))
+}
+
+/// Orders two decimals exactly, by sign, integer length, then digits.
+fn compare_decimals(
+    left: &(bool, String, String),
+    right: &(bool, String, String),
+) -> std::cmp::Ordering {
+    use std::cmp::Ordering;
+    let magnitude = |one: &(bool, String, String), other: &(bool, String, String)| {
+        one.1
+            .len()
+            .cmp(&other.1.len())
+            .then_with(|| one.1.cmp(&other.1))
+            .then_with(|| one.2.cmp(&other.2))
+    };
+    match (left.0, right.0) {
+        (false, true) => Ordering::Greater,
+        (true, false) => Ordering::Less,
+        (false, false) => magnitude(left, right),
+        (true, true) => magnitude(right, left),
+    }
+}
+
 fn ordered(operator: Bound, order: std::cmp::Ordering) -> bool {
     use std::cmp::Ordering::{Greater, Less};
     match operator {
@@ -244,12 +309,7 @@ fn scalar_defect(scalar: &str, value: &Json, checks: &[Check<'_>], wide: bool) -
             let Some(digits) = value.as_str() else {
                 return not("a decimal string");
             };
-            if digits
-                .parse::<f64>()
-                .map_or(true, |number| !number.is_finite())
-                || digits.starts_with('+')
-                || digits.contains(['e', 'E'])
-            {
+            if decimal_parts(digits).is_none() {
                 return not("a decimal string");
             }
         }
@@ -311,13 +371,10 @@ fn scalar_defect(scalar: &str, value: &Json, checks: &[Check<'_>], wide: bool) -
                         .is_some_and(|order| !ordered(*operator, order))
                 }),
             (Check::Decimal(operator, limit), _) => {
-                match (
-                    value.as_str().and_then(|text| text.parse::<f64>().ok()),
-                    limit.parse::<f64>().ok(),
-                ) {
-                    (Some(number), Some(limit)) => number
-                        .partial_cmp(&limit)
-                        .is_some_and(|order| !ordered(*operator, order)),
+                match (value.as_str().and_then(decimal_parts), decimal_parts(limit)) {
+                    (Some(number), Some(limit)) => {
+                        !ordered(*operator, compare_decimals(&number, &limit))
+                    }
                     _ => false,
                 }
             }
@@ -412,6 +469,10 @@ pub(crate) fn refused(ir: &Json, subjects: &Subjects<'_>) -> Vec<Located> {
                         kind = "enum";
                         break;
                     }
+                    "sequence" | "map" | "record" => {
+                        shape = Shape::Composite;
+                        break;
+                    }
                     _ => break,
                 }
             }
@@ -475,6 +536,13 @@ pub(crate) fn refused(ir: &Json, subjects: &Subjects<'_>) -> Vec<Located> {
             } else {
                 vec![value]
             };
+            let unique = multiplicity
+                .and_then(|bounds| bounds.get("unique"))
+                .and_then(Json::as_bool)
+                == Some(true);
+            if defect.is_none() && collection && unique && repeats(&shape, &elements) {
+                defect = Some("repeats an item of a collection that states unique".to_owned());
+            }
             if defect.is_none() {
                 for element in elements {
                     defect = match &shape {
@@ -483,6 +551,12 @@ pub(crate) fn refused(ir: &Json, subjects: &Subjects<'_>) -> Vec<Located> {
                             Some(name) if names.contains(&name) => None,
                             _ => Some("names no member of its enumeration".to_owned()),
                         },
+                        Shape::Composite => {
+                            (!matches!(element, Json::Null)).then(|| {
+                                "is typed by a named sequence, map or record, which no target reads alike"
+                                    .to_owned()
+                            })
+                        }
                         Shape::Unchecked => None,
                     };
                     if defect.is_some() {

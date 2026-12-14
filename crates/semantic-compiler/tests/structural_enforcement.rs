@@ -694,6 +694,24 @@ fn main() {
                     say(case["name"].as_str().unwrap(), show(frame.call1((read("before"), read("after"))), py));
                 }
             }
+            "unique-constructor" => {
+                let class = py.import("generated_models.Collected").unwrap().getattr("Collected").unwrap();
+                let built = |keywords: &[(&str, Vec<&str>)]| {
+                    let dict = PyDict::new(py);
+                    for (key, items) in keywords {
+                        dict.set_item(key, items).unwrap();
+                    }
+                    if class.call((), Some(&dict)).is_ok() { "accepted" } else { "refused" }.to_owned()
+                };
+                say("repeat", built(&[("distinct", vec!["a", "a"])]));
+                say("distinct", built(&[("distinct", vec!["a", "b"])]));
+                say("alias", built(&[("aliased", vec!["a", "a"])]));
+                say("validated", show(validate(py, "Collected", "Collected", r#"{"distinct": ["a", "a"]}"#), py));
+                if !class.hasattr("model_fields").unwrap() {
+                    let positional = class.call1((vec!["a", "a"],));
+                    say("positional", if positional.is_ok() { "accepted" } else { "refused" }.to_owned());
+                }
+            }
             "defaults" => {
                 let read = validate(py, "Defaulted", "Defaulted", "{}").unwrap();
                 let wire = py.import("pydantic_core").unwrap().call_method1("to_jsonable_python", (&read,)).unwrap();
@@ -2914,61 +2932,94 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
 fn a_default_that_breaks_its_member_is_refused_by_every_target() {
     let code = "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE";
     let table = [
-        ("ix://agent-ix/verdicts/Code", json!("abcd"), true, false),
-        ("ix://agent-ix/verdicts/Code", json!("abc"), false, false),
-        ("ix://agent-ix/verdicts/Small", json!("99"), true, false),
-        ("ix://agent-ix/verdicts/Small", json!("50"), false, false),
-        (
-            "ix://filament/native/Timestamp",
-            json!("garbage"),
-            true,
-            false,
-        ),
-        ("ix://filament/native/UUID", json!("zzz"), true, false),
-        (
-            "ix://filament/native/Duration",
-            json!("1 hour"),
-            true,
-            false,
-        ),
-        ("ix://filament/native/Boolean", json!("yes"), true, false),
-        ("ix://filament/native/String", json!(1), true, false),
-        ("ix://filament/native/Bytes", json!("A"), true, false),
+        ("ix://agent-ix/verdicts/Code", json!("abcd"), true, ""),
+        ("ix://agent-ix/verdicts/Code", json!("abc"), false, ""),
+        ("ix://agent-ix/verdicts/Small", json!("99"), true, ""),
+        ("ix://agent-ix/verdicts/Small", json!("50"), false, ""),
+        ("ix://filament/native/Timestamp", json!("garbage"), true, ""),
+        ("ix://filament/native/UUID", json!("zzz"), true, ""),
+        ("ix://filament/native/Duration", json!("1 hour"), true, ""),
+        ("ix://filament/native/Boolean", json!("yes"), true, ""),
+        ("ix://filament/native/String", json!(1), true, ""),
+        ("ix://filament/native/Bytes", json!("A"), true, ""),
         (
             "ix://filament/native/Integer",
             json!("9007199254740993"),
             true,
-            false,
+            "",
         ),
         (
             "ix://filament/native/Integer",
             json!("-9007199254740993"),
             true,
-            false,
+            "",
         ),
         (
             "ix://filament/native/Integer",
             json!("9007199254740991"),
             false,
-            false,
+            "",
         ),
+        ("ix://agent-ix/verdicts/Status", json!("pending"), true, ""),
+        ("ix://agent-ix/verdicts/Status", json!("closed"), false, ""),
+        ("ix://agent-ix/verdicts/Code", json!("abc"), true, "proved"),
         (
-            "ix://agent-ix/verdicts/Status",
-            json!("pending"),
+            "ix://agent-ix/verdicts/Tight",
+            json!("1.000000000000000000000000001"),
             true,
-            false,
+            "decimal",
         ),
         (
-            "ix://agent-ix/verdicts/Status",
-            json!("closed"),
+            "ix://agent-ix/verdicts/Tight",
+            json!("1.000000000000000000000000000"),
             false,
-            false,
+            "decimal",
         ),
-        ("ix://agent-ix/verdicts/Code", json!("abc"), true, true),
+        (
+            "ix://agent-ix/verdicts/Distinct",
+            json!(["a", "a"]),
+            true,
+            "",
+        ),
+        ("ix://agent-ix/verdicts/Distinct", json!(["abcd"]), true, ""),
+        ("ix://agent-ix/verdicts/Filled", json!([]), true, ""),
+        (
+            "ix://agent-ix/verdicts/Code",
+            json!(["a", "a"]),
+            true,
+            "unique",
+        ),
+        (
+            "ix://agent-ix/verdicts/Code",
+            json!(["a", "b"]),
+            false,
+            "unique",
+        ),
     ];
-    for (type_ref, value, refused, proved) in table {
+    for (type_ref, value, refused, setup) in table {
         let mut ir = with_default(verdict_fixture(), "probe", type_ref, value.clone());
-        if proved {
+        if setup == "decimal" {
+            let mut tight = type_mut(&mut ir, "Wide").clone();
+            tight["identity"] = json!("ix://agent-ix/verdicts/Tight");
+            tight["displayName"] = json!("Tight");
+            tight["scalar"] = json!("decimal");
+            tight["decimal"] = json!({"precision": 30, "scale": 27});
+            tight["constraints"] = json!([tight["constraints"][1].clone()]);
+            tight["constraints"][0]["identity"] =
+                json!("ix://agent-ix/verdicts/constraint/Tight/max");
+            tight["constraints"][0]["appliesTo"] = json!("ix://agent-ix/verdicts/Tight");
+            tight["constraints"][0]["operands"]["value"] = json!("1");
+            ir["types"].as_array_mut().unwrap().push(tight);
+        }
+        if setup == "unique" {
+            let probe = type_mut(&mut ir, "Defaulted")["fields"]
+                .as_array_mut()
+                .unwrap()
+                .last_mut()
+                .unwrap();
+            probe["multiplicity"] = json!({"lower": 0, "ordered": false, "unique": true});
+        }
+        if setup == "proved" {
             // A pattern the generator holds only as a hand-written validator.
             let origin = type_mut(&mut ir, "Code")["origin"].clone();
             type_mut(&mut ir, "Code")["constraints"]
@@ -3015,6 +3066,25 @@ fn a_default_that_breaks_its_member_is_refused_by_every_target() {
                     found[0]["message"]
                 );
             }
+        }
+    }
+}
+
+/// The constructor of each Python profile refuses a repeated item in a unique
+/// named sequence, as validating a document does, including a positional
+/// argument of the dataclass.
+#[trace("TC-2137", "FR-156-AC-39")]
+#[test]
+fn the_python_constructors_refuse_a_repeated_item_in_a_unique_sequence() {
+    let ir = verdict_fixture();
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&ir, target, "unique-constructor", scratch.path());
+        assert_eq!(answer(&got, "repeat"), "refused", "{target}");
+        assert_eq!(answer(&got, "distinct"), "accepted", "{target}");
+        assert_eq!(answer(&got, "alias"), "refused", "{target}");
+        if target == "python-dataclass" {
+            assert_eq!(answer(&got, "positional"), "refused", "{target}");
         }
     }
 }

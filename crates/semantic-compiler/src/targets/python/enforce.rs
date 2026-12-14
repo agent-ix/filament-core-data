@@ -922,6 +922,15 @@ fn unique_validator(
         "    @_semantic_model_validator(mode='before')".to_owned(),
         "    @classmethod".to_owned(),
         format!("    def {UNIQUE_VALIDATOR}(cls, value):"),
+        "        def plain(item):".to_owned(),
+        "            if isinstance(item, float) and item.is_integer():".to_owned(),
+        "                return int(item)".to_owned(),
+        "            if isinstance(item, dict):".to_owned(),
+        "                return {key: plain(one) for key, one in item.items()}".to_owned(),
+        "            if isinstance(item, (list, tuple)):".to_owned(),
+        "                return [plain(one) for one in item]".to_owned(),
+        "            return item".to_owned(),
+        String::new(),
         "        def walk(item, path, name):".to_owned(),
         "            if path is None or item is None:".to_owned(),
         "                return".to_owned(),
@@ -933,7 +942,7 @@ fn unique_validator(
         "            if not isinstance(item, (list, tuple)):".to_owned(),
         "                return".to_owned(),
         "            if kind == 'unique':".to_owned(),
-        "                keys = [_semantic_json.dumps(one, sort_keys=True, default=repr) for one in item]".to_owned(),
+        "                keys = [_semantic_json.dumps(plain(one), sort_keys=True, default=repr) for one in item]".to_owned(),
         "                if len(set(keys)) != len(keys):".to_owned(),
         "                    raise _SemanticCustomError(".to_owned(),
         format!("                        {},", string(UNIQUE_REFUSED)),
@@ -942,13 +951,22 @@ fn unique_validator(
         "            for one in item:".to_owned(),
         "                walk(one, inner, name)".to_owned(),
         String::new(),
-        "        if isinstance(value, dict):".to_owned(),
+        "        seen = value".to_owned(),
+        "        if not isinstance(seen, dict) and hasattr(seen, 'kwargs'):".to_owned(),
+        "            known = getattr(cls, '__pydantic_fields__', None) or {}".to_owned(),
+        "            seen = {}".to_owned(),
+        "            for (name, field), one in zip(known.items(), value.args or ()):".to_owned(),
+        "                seen[getattr(field, 'alias', None) or name] = one".to_owned(),
+        "            seen.update(value.kwargs or {})".to_owned(),
+        "        if isinstance(seen, dict):".to_owned(),
     ];
     for (field, path) in fields {
         let wire = text(field, "name");
+        let member = attribute(&lines, header, end, wire).unwrap_or_else(|| wire.to_owned());
         body.push(format!(
-            "            walk(value.get({}), {path}, {})",
+            "            walk(seen.get({}, seen.get({})), {path}, {})",
             string(wire),
+            string(&member),
             string(wire)
         ));
     }

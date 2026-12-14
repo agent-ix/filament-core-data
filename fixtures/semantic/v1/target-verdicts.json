@@ -2212,6 +2212,50 @@
 							"ordered": false,
 							"unique": false
 						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/floats",
+						"name": "floats",
+						"typeRef": "ix://agent-ix/verdicts/Floats",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/measures",
+						"name": "measures",
+						"typeRef": "ix://agent-ix/verdicts/Measures",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
 					}
 				]
 			},
@@ -2422,6 +2466,115 @@
 				"extensions": [],
 				"unknownPolicy": "reject",
 				"items": "ix://agent-ix/verdicts/Tally"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Floats",
+				"displayName": "Floats",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Floats/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Floats",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://filament/native/Float64"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Measure",
+				"displayName": "Measure",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Measure/n",
+						"name": "n",
+						"typeRef": "ix://filament/native/Float64",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Measures",
+				"displayName": "Measures",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Measures/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Measures",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Measure"
 			}
 		],
 		"occurrences": [],
@@ -4305,6 +4458,64 @@
 						"note": null
 					}
 				]
+			}
+		},
+		{
+			"id": "collection-unique-numbers-integral-float",
+			"type": "Collected",
+			"value": {
+				"floats": [1, 1.0]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "An integral float and the integer of the same value are one number, so a unique sequence refuses both.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-numbers-distinct",
+			"type": "Collected",
+			"value": {
+				"floats": [1.5, 2.5]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Two different numbers satisfy a unique sequence.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"floats": [1.5, 2.5]
+			}
+		},
+		{
+			"id": "collection-unique-records-integral-float",
+			"type": "Collected",
+			"value": {
+				"measures": [
+					{
+						"n": 1
+					},
+					{
+						"n": 1.0
+					}
+				]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Two records whose number members are the same value repeat an item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
 			}
 		}
 	],
