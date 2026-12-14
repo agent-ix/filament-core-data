@@ -104,8 +104,18 @@ per type; opaque `text`; `sourceSpan` when source-originated). The IR never
 parses clause text. Relationship targets resolve to a document type or a selected package graph
 export; composite relationship graphs are acyclic. The same rule governs a
 `reference`-kind definition's `target`, and for both kinds a third source
-resolves: an export named by a declared manifest import. A target resolving to
-none of the three is refused (ADR-0009).
+resolves: an export named by a declared manifest import. A manifest import
+names an export by its plain `name`; the name resolves through the `exports[]`
+entry of that name in the imported package's manifest to that entry's
+`typeIdentity`, and a target equal to that identity is provided. In a bundle
+the selected package graph carries those identities as the package's `exports`,
+so the import source is the exports of the graph packages the manifest imports,
+and an import's list of names does not narrow what the selected graph exports.
+An import naming an export the imported package does not export, or a package
+the selected graph does not contain, provides no identity, so a target no
+other source provides is refused with `UNRESOLVED_RELATIONSHIP_TARGET` or
+`UNRESOLVED_TYPE_REF` at the target. A target resolving to none of the three
+sources is refused (ADR-0009).
 
 An operation's optional `fails` names the one type it fails with, resolved as `returns.typeRef` is
 and raising `UNRESOLVED_TYPE_REF` at `fails/typeRef` when it resolves to no type, including the native clock and a unit, which have no instances. A failure type that

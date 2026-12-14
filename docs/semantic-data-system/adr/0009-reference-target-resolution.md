@@ -193,5 +193,6 @@ implementations come to disagree.
 **Accepted.** The rule is normative for `contracts-v1.md` and for the issue #20
 oracle. The conformance register no longer carries the gap: the oracle and the Rust reader
 each apply the rule, and the corpus's REF-005 case
-is matched by every adapter. What remains open is the mapping of a manifest import to
-the exports it provides, which `conformance/contract-gaps.json` GAP-013 records.
+is matched by every adapter. The mapping of a manifest import to the exports it
+provides is stated in `contracts-v1.md` and pinned by REF-005, REF-007,
+REL-010 and REL-011.
