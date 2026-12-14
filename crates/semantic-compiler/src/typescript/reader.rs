@@ -1282,7 +1282,8 @@ mod tests {
             )
         };
         // (name, patch operations, expected (code, pointer))
-        let table: Vec<(&str, String, Vec<(&str, &str)>)> = vec![
+        type Row<'a> = (&'a str, String, Vec<(&'a str, &'a str)>);
+        let table: Vec<Row> = vec![
             ("an alias target", alias("alias", "ix://filament/native/Clock"), vec![]),
             ("a reference target", alias("reference", "ix://filament/native/Clock"), vec![]),
             (
