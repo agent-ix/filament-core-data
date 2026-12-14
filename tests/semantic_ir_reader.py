@@ -581,6 +581,15 @@ def _check_constraint(
     applies = constraint.get("appliesTo")
     owner = fields.get(applies) if isinstance(applies, str) else None
     resolved = resolve_kind(types, fields, applies)
+    # A subject naming a declared alias is not itself unresolved: the alias
+    # `target` that ends the chain at nothing carries the finding.
+    if (
+        resolved is None
+        and isinstance(applies, str)
+        and applies in types
+        and (types[applies].get("kind") == "alias")
+    ):
+        return
     # A subject naming a field or parameter belongs in that member's own list.
     if resolved is None or (
         owner is not None

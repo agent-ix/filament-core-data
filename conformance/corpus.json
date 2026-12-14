@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.6.0",
+	"corpusVersion": "4.7.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -392,6 +392,24 @@
 			"path": "conformance/cases/alias/ALIAS-006.json",
 			"family": "alias",
 			"class": "positive"
+		},
+		{
+			"id": "ALIAS-007",
+			"path": "conformance/cases/alias/ALIAS-007.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-008",
+			"path": "conformance/cases/alias/ALIAS-008.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-009",
+			"path": "conformance/cases/alias/ALIAS-009.json",
+			"family": "alias",
+			"class": "negative"
 		},
 		{
 			"id": "CLAUSE-001",

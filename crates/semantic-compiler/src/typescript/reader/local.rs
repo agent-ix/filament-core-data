@@ -463,6 +463,7 @@ impl<'a> Check<'a> {
         "FR-050-AC-20",
         "FR-050-AC-21",
         "FR-050-AC-23",
+        "FR-050-AC-26",
         "FR-146-AC-27"
     )]
     fn constraints(&mut self, node: &'a Json, at: &str) {
@@ -509,6 +510,18 @@ impl<'a> Check<'a> {
             };
             let (subject, hops) = self.symbols.resolve(subject_ref);
             let own = text(node, "identity") == Some(identity);
+            if matches!(subject, Subject::Missing)
+                && !own
+                && self
+                    .symbols
+                    .types
+                    .get(identity)
+                    .is_some_and(|definition| text(definition, "kind") == Some("alias"))
+            {
+                // The alias `target` that ends the chain at nothing carries the
+                // finding; the keyword is judged over nothing.
+                continue;
+            }
             if matches!(subject, Subject::Missing) && !own {
                 self.emit(
                     UNRESOLVED_TYPE_REF,

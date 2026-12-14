@@ -540,6 +540,11 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 		);
 		return;
 	}
+	// A subject that names a declared alias is not itself unresolved: the
+	// alias `target` that ends the chain at nothing carries the finding, and
+	// the keyword is judged over nothing (contracts-v1, "Structural model
+	// detail").
+	if (resolved.status === "unresolved" && resolved.chain.length > 1) return;
 	if (resolved.status !== "resolved") {
 		out.push(
 			diagnostic(

@@ -1,0 +1,67 @@
+/**
+ * PLAT-2307, PLAT-2311, PLAT-2325 and PLAT-2323: the TypeScript v1-1 reader and
+ * the standalone Python reader answer the corpus cases that the Rust readers, the
+ * Python adapter and the oracle answer through the differential. Neither reader
+ * decides the alias `target` rule, so an alias that ends at nothing is silent
+ * here; every other site is the one the case states.
+ */
+
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { readSemanticIr } from "./semantic-ir-v1-1-reader";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+type Loose = { [name: string]: (...args: unknown[]) => unknown };
+const corpus = (await import(
+	/* @vite-ignore */ join(root, "conformance", "corpus.mjs")
+)) as unknown as Loose;
+
+type Sites = [string, string][];
+const short = (code: string) => code.replace("agent-ix.semantic-ir.", "");
+const pointerOf = (path: string) =>
+	`/ir/${path.replace(/\./g, "/").replace(/\[(\d+)\]/g, "/$1")}`;
+
+/** The sites the TypeScript v1-1 reader and the Python reader report for a case. */
+function readers(id: string): { typescript: Sites; python: Sites } {
+	const ir = (corpus.buildInput(corpus.loadCase(id)) as { ir: unknown }).ir;
+	const typescript = readSemanticIr(ir as never).map((d): [string, string] => [
+		short(d.code),
+		pointerOf(d.path),
+	]);
+	const scratch = mkdtempSync(join(tmpdir(), "fcd-reader-agreement-"));
+	try {
+		const path = join(scratch, "ir.json");
+		writeFileSync(path, JSON.stringify(ir));
+		const out = JSON.parse(
+			execFileSync(
+				join(root, ".venv/bin/python"),
+				["tests/semantic_ir_reader.py", "--read", path],
+				{ cwd: root, encoding: "utf8" },
+			),
+		) as { diagnostics: { code: string; path: string }[] };
+		const python = out.diagnostics.map((d): [string, string] => [
+			short(d.code),
+			pointerOf(d.path),
+		]);
+		return { typescript, python };
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+const sorted = (sites: Sites) => [...sites].sort().map((s) => s.join("@"));
+
+/** Case id to the sites both readers report. */
+describe("PLAT-2307 PLAT-2311 PLAT-2325 PLAT-2323 reader agreement", () => {
+	/** Traces: TC-2180; FR-050-AC-26. */
+	it("TC-2180 a constraint naming an alias that ends at nothing raises nothing at its appliesTo", () => {
+		for (const id of ["ALIAS-007", "ALIAS-008", "ALIAS-009"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual([]);
+			expect(sorted(answer.python), `${id} Python`).toEqual([]);
+		}
+	});
+});

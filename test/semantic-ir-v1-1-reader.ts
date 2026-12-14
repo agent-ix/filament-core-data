@@ -931,11 +931,14 @@ function checkConstraint(
 	}
 	const resolved = resolveKind(types, constraint.appliesTo, fields);
 	if (!resolved) {
-		diagnostics.push({
-			code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-			path: `${path}.appliesTo`,
-			message: `appliesTo does not resolve: ${String(constraint.appliesTo)}`,
-		});
+		// A subject naming a declared alias is not itself unresolved: the alias
+		// `target` that ends the chain at nothing carries the finding.
+		if (types.get(String(constraint.appliesTo))?.kind !== "alias")
+			diagnostics.push({
+				code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+				path: `${path}.appliesTo`,
+				message: `appliesTo does not resolve: ${String(constraint.appliesTo)}`,
+			});
 		return;
 	}
 	const policies = decimalPolicies(types, constraint.appliesTo, fields);
