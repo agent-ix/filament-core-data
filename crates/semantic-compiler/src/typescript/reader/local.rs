@@ -191,6 +191,30 @@ impl<'a> Symbols<'a> {
         self.names(name) || name == CLOCK
     }
 
+    /// Whether the alias chain from `start` returns to `start`.
+    fn closes_cycle(&self, start: &str) -> bool {
+        let mut seen = HashSet::new();
+        let mut current = start;
+        loop {
+            let Some(definition) = self.types.get(current) else {
+                return false;
+            };
+            if text(definition, "kind") != Some("alias") {
+                return false;
+            }
+            let Some(next) = text(definition, "target") else {
+                return false;
+            };
+            if next == start {
+                return true;
+            }
+            if !seen.insert(next) {
+                return false;
+            }
+            current = next;
+        }
+    }
+
     /// Whether an alias or reference target names a type: a declared type, a
     /// native type or the native clock. A field or parameter is no type.
     fn declares(&self, name: &str) -> bool {
@@ -615,13 +639,16 @@ impl<'a> Check<'a> {
         };
         let (subject, distance) = self.symbols.resolve(owner);
         let pointer = child(at, "target");
-        if matches!(subject, Subject::Cycle) {
+        // Only an alias that closes the cycle is at fault: one that leads into
+        // it, or whose target names a field that names it, raises nothing here.
+        let cycle = matches!(subject, Subject::Cycle);
+        if cycle && text(node, "kind") == Some("alias") && self.symbols.closes_cycle(owner) {
             self.emit(
                 ALIAS_CYCLE,
                 pointer,
                 "an alias chain closes on itself and resolves to nothing",
             );
-        } else if distance > self.limits.max_alias_depth {
+        } else if !cycle && distance > self.limits.max_alias_depth {
             self.emit(
                 DEPTH_LIMIT,
                 pointer,
@@ -712,16 +739,19 @@ impl<'a> Check<'a> {
             };
             let (subject, hops) = self.symbols.resolve(subject_ref);
             let own = text(node, "identity") == Some(identity);
-            if matches!(subject, Subject::Missing)
-                && !own
-                && self
-                    .symbols
-                    .types
-                    .get(identity)
-                    .is_some_and(|definition| text(definition, "kind") == Some("alias"))
+            if matches!(subject, Subject::Cycle)
+                || (matches!(subject, Subject::Missing)
+                    && (own
+                        || self
+                            .symbols
+                            .types
+                            .get(identity)
+                            .is_some_and(|definition| text(definition, "kind") == Some("alias"))))
             {
-                // The alias `target` that ends the chain at nothing carries the
-                // finding; the keyword is judged over nothing.
+                // The alias `target` that ends the chain at nothing, or the
+                // alias that closes the cycle, carries the finding; the keyword
+                // is judged over nothing, and a member typed by such a chain
+                // reports nothing at its own constraint.
                 continue;
             }
             if matches!(subject, Subject::Missing) && !own {
@@ -921,7 +951,7 @@ impl<'a> Check<'a> {
         if let Some(returns) = node.get("returns") {
             let at = child(at, "returns");
             if let Some(start) = text(returns, "typeRef") {
-                self.decimal_policy_site(start, None, &at);
+                self.decimal_policy_site(start, Some((returns, &at)), &at);
             }
             self.named(
                 returns,

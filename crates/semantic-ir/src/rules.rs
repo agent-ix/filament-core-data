@@ -1555,15 +1555,24 @@ fn per_type<'a>(
             }
             return;
         }
-        document.check_decimal_position(
+        // An alias `target` and an option `inner` start no decimal walk
+        // (FR-144): the walk starts are the field, parameter, constraint,
+        // items, values, payload, returns and reference target positions.
+        if !matches!(
             position.kind,
-            Some(position.identity),
-            position.subject,
-            position.pointer,
-            sink,
-        );
+            TypePositionKind::AliasTarget | TypePositionKind::OptionInner
+        ) {
+            document.check_decimal_position(
+                position.kind,
+                Some(position.identity),
+                position.subject,
+                position.pointer,
+                sink,
+            );
+        }
     });
     let mut alias_memo = AliasMemo::new();
+    let cycle_members = alias_cycle_members(document);
     for (position, definition) in document.types.iter().enumerate() {
         let type_at = index("/ir/types", position);
         let kind = definition.get("kind").and_then(Json::as_str).unwrap_or("");
@@ -1605,11 +1614,21 @@ fn per_type<'a>(
                     );
                 } else if is_alias {
                     match walk_alias(document, definition, &mut alias_memo) {
-                        Walk::Cycle => sink.emit(
-                            child(&type_at, "target"),
-                            ALIAS_CYCLE,
-                            "the alias chain closes on itself and resolves to no type",
-                        ),
+                        // Only an alias that closes the cycle is at fault: one
+                        // that merely leads into it raises nothing.
+                        Walk::Cycle => {
+                            let identity = definition
+                                .get("identity")
+                                .and_then(Json::as_str)
+                                .unwrap_or("");
+                            if cycle_members.contains(identity) {
+                                sink.emit(
+                                    child(&type_at, "target"),
+                                    ALIAS_CYCLE,
+                                    "the alias chain closes on itself and resolves to no type",
+                                );
+                            }
+                        }
                         Walk::TooDeep => sink.emit(
                             child(&type_at, "target"),
                             DEPTH_LIMIT_EXCEEDED,
@@ -2088,6 +2107,43 @@ enum Chain {
 
 /// Per-alias results of [`walk_alias`], by identity, shared across a decision.
 type AliasMemo<'a> = HashMap<&'a str, Chain>;
+
+/// The identities of the aliases that close a cycle, found in one linear pass
+/// over the alias graph, where each alias names at most one next alias.
+fn alias_cycle_members<'a>(document: &Document<'a>) -> HashSet<&'a str> {
+    let mut members = HashSet::new();
+    let mut done: HashSet<&'a str> = HashSet::new();
+    for start in document.types.iter() {
+        if !document.is_alias_definition(start) {
+            continue;
+        }
+        let mut path: Vec<&'a str> = Vec::new();
+        let mut at_of: HashMap<&'a str, usize> = HashMap::new();
+        let mut current = Some(start);
+        while let Some(definition) = current {
+            let identity = definition
+                .get("identity")
+                .and_then(Json::as_str)
+                .unwrap_or("");
+            if done.contains(identity) {
+                break;
+            }
+            if let Some(&at) = at_of.get(identity) {
+                members.extend(path[at..].iter().copied());
+                break;
+            }
+            at_of.insert(identity, path.len());
+            path.push(identity);
+            current = definition
+                .get("target")
+                .and_then(Json::as_str)
+                .and_then(|target| document.type_of(target))
+                .filter(|next| document.is_alias_definition(next));
+        }
+        done.extend(path);
+    }
+    members
+}
 
 /// Walks an alias chain, detecting a cycle before any configured depth limit
 /// applies. The walk is iterative and records every alias it passes, so

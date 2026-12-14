@@ -560,20 +560,11 @@ def supplementary(bundle: Any, ir: Any) -> list[dict[str, str]]:
         kind = definition.get("kind")
         target = definition.get("target")
         if kind == "alias" and isinstance(target, str):
+            # The shared reader decides the alias at fault for a cycle or a
+            # target that names no declared type; the depth bound is this
+            # adapter's.
             outcome, hops, _ = _alias_chain(types, definition.get("identity", ""))
-            if outcome == "cycle":
-                out.append(
-                    _row("ALIAS_CYCLE", f"{at}/target", "alias chain closes on itself")
-                )
-            elif outcome == "unresolved":
-                out.append(
-                    _row(
-                        "UNRESOLVED_TYPE_REF",
-                        f"{at}/target",
-                        f"alias target does not resolve: {target}",
-                    )
-                )
-            elif outcome == "deep":
+            if outcome == "deep":
                 out.append(
                     _row(
                         "DEPTH_LIMIT_EXCEEDED",
