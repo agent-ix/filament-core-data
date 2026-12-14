@@ -694,6 +694,21 @@ fn main() {
                     say(case["name"].as_str().unwrap(), show(frame.call1((read("before"), read("after"))), py));
                 }
             }
+            "unique-root" => {
+                let root = |name: &str, document: &str| {
+                    if validate(py, name, name, document).is_ok() { "accepted" } else { "refused" }.to_owned()
+                };
+                say("repeat", root("Distinct", r#"["a", "a"]"#));
+                say("distinct", root("Distinct", r#"["a", "b"]"#));
+                say("named", root("Loose", r#"["a", "a"]"#));
+                let class = py.import("generated_models.Distinct").unwrap().getattr("Distinct").unwrap();
+                let built = if class.hasattr("model_fields").unwrap() {
+                    class.call1((vec!["a", "a"],)).map(|_| "accepted").unwrap_or("refused").to_owned()
+                } else {
+                    root("Distinct", r#"["a", "a"]"#)
+                };
+                say("built", built);
+            }
             "unique-constructor" => {
                 let class = py.import("generated_models.Collected").unwrap().getattr("Collected").unwrap();
                 let built = |keywords: &[(&str, Vec<&str>)]| {
@@ -3086,5 +3101,118 @@ fn the_python_constructors_refuse_a_repeated_item_in_a_unique_sequence() {
         if target == "python-dataclass" {
             assert_eq!(answer(&got, "positional"), "refused", "{target}");
         }
+    }
+}
+
+/// A bound on a duration, date or timestamp member is enforced by Rust and
+/// TypeScript, so JSON Schema, which has no keyword that orders them, and the
+/// Python targets projected from it refuse generation with the declared loss.
+#[trace("TC-2160", "FR-100-AC-28")]
+#[test]
+fn a_bound_on_a_temporal_member_is_a_declared_loss_in_json_schema_and_python() {
+    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+    for (target_type, bound) in [
+        ("ix://filament/native/Duration", "PT1H"),
+        ("ix://filament/native/Timestamp", "2020-01-01T00:00:00Z"),
+    ] {
+        let mut ir = verdict_fixture();
+        let mut lapse = type_mut(&mut ir, "Small").clone();
+        lapse["identity"] = json!("ix://agent-ix/verdicts/Lapse");
+        lapse["displayName"] = json!("Lapse");
+        lapse["target"] = json!(target_type);
+        lapse["constraints"] = json!([lapse["constraints"][0].clone()]);
+        lapse["constraints"][0]["identity"] = json!("ix://agent-ix/verdicts/constraint/Lapse/min");
+        lapse["constraints"][0]["appliesTo"] = json!("ix://agent-ix/verdicts/Lapse");
+        lapse["constraints"][0]["operands"]["value"] = json!(bound);
+        ir["types"].as_array_mut().unwrap().push(lapse);
+        for target in [
+            "json-schema",
+            "python-pydantic-v2",
+            "python-dataclass",
+            "rust",
+            "typescript",
+        ] {
+            let scratch = tempfile::tempdir().unwrap();
+            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+            let refused = refusals(&diagnostics, code).len();
+            let expected = usize::from(!matches!(target, "rust" | "typescript"));
+            assert_eq!(
+                refused, expected,
+                "{target} {target_type}: {diagnostics:#?}"
+            );
+        }
+    }
+}
+
+/// `unique` on a map applies to no subject: every target refuses it with the
+/// same code at the same pointer, and none writes an inert keyword or an
+/// unchecked model.
+#[trace("TC-2161", "FR-100-AC-29")]
+#[test]
+fn unique_on_a_map_is_refused_alike_by_every_target() {
+    let code = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+    let mut ir = verdict_fixture();
+    let origin = type_mut(&mut ir, "Dictionary")["origin"].clone();
+    type_mut(&mut ir, "Dictionary")["constraints"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "identity": "ix://agent-ix/verdicts/constraint/Dictionary/unique",
+            "keyword": "unique",
+            "operands": {},
+            "appliesTo": "ix://agent-ix/verdicts/Dictionary",
+            "diagnosticCode": "agent-ix.verdicts.COLLECTION",
+            "origin": origin
+        }));
+    let mut found = Vec::new();
+    for target in [
+        "json-schema",
+        "rust",
+        "typescript",
+        "python-pydantic-v2",
+        "python-dataclass",
+    ] {
+        let scratch = tempfile::tempdir().unwrap();
+        let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+        let pointers: Vec<String> = refusals(&diagnostics, code)
+            .iter()
+            .map(|entry| {
+                entry["message"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .chars()
+                    .take(400)
+                    .collect::<String>()
+            })
+            .collect();
+        found.push((target, pointers));
+    }
+    for (target, messages) in &found {
+        assert!(!messages.is_empty(), "{target}: {found:#?}");
+        if *target != "rust" {
+            let site = |message: &String| message.split(':').next().unwrap_or_default().to_owned();
+            assert_eq!(
+                site(&messages[0]),
+                site(&found[2].1[0]),
+                "{target}: {found:#?}"
+            );
+        }
+    }
+}
+
+/// A named sequence that states `unique` and is validated as a document root
+/// refuses a repeated item in both Python profiles, and a model that wraps a
+/// built instance of one still walks it.
+#[trace("TC-2162", "FR-156-AC-39")]
+#[test]
+fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python() {
+    let ir = verdict_fixture();
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&ir, target, "unique-root", scratch.path());
+        assert_eq!(answer(&got, "repeat"), "refused", "{target}");
+        assert_eq!(answer(&got, "distinct"), "accepted", "{target}");
+        assert_eq!(answer(&got, "named"), "refused", "{target}");
+        assert_eq!(answer(&got, "built"), "refused", "{target}");
     }
 }

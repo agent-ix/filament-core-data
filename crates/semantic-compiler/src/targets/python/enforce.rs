@@ -166,6 +166,7 @@ pub(super) fn apply(
             || enforcement::machine(&types, node).is_some()
             || !enforcement::frames(&types, node).is_empty()
             || !unique_members(&types, node).is_empty()
+            || unique_root(&types, node).is_some()
             || !omitted_defaults(&types, node, request).is_empty()
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
@@ -188,6 +189,10 @@ pub(super) fn apply(
         let optional = not_nullable(&types, node);
         let unique = unique_members(&types, node);
         let defaults = omitted_defaults(&types, node, request);
+        if let Some(path) = unique_root(&types, node) {
+            let model = package.model(identity)?;
+            unique_root_validator(&mut package, &model, &path)?;
+        }
         if subsets.is_empty()
             && machine.is_none()
             && frames.is_empty()
@@ -880,21 +885,87 @@ fn unique_members<'a>(types: &Types<'a>, node: &'a Json) -> Vec<(&'a Json, Strin
         .fields(node)
         .into_iter()
         .filter_map(|field| {
-            let path = unique_path(types, text(field, "typeRef"), 0)?;
-            let path = if is_collection(field) {
-                format!("('items', {path})")
-            } else {
-                path
+            let inner = unique_path(types, text(field, "typeRef"), 0);
+            let repeats = get(get(field, "multiplicity"), "unique").as_bool() == Some(true);
+            let path = match (is_collection(field) && repeats, is_collection(field), inner) {
+                (true, _, inner) => {
+                    format!("('unique', {})", inner.unwrap_or_else(|| "None".to_owned()))
+                }
+                (false, true, Some(path)) => format!("('items', {path})"),
+                (false, false, Some(path)) => path,
+                (false, _, None) => return None,
             };
             Some((field, path))
         })
         .collect()
 }
 
+/// The Python that decides whether a value repeats an item along `path`:
+/// the nested `plain` and `walk` functions, written at `indent`.
+///
+/// Items are compared as the JSON a document wrote, so `1` and `1.0` are one
+/// number and an absent member differs from a null one. A built model
+/// instance is compared by the members it was given.
+fn walker(indent: &str) -> Vec<String> {
+    [
+        "def plain(item):",
+        "    if isinstance(item, float) and item.is_integer():",
+        "        return int(item)",
+        "    if hasattr(item, 'model_dump'):",
+        "        item = item.model_dump(mode='json', exclude_unset=True)",
+        "    if isinstance(item, dict):",
+        "        return {key: plain(one) for key, one in item.items()}",
+        "    if isinstance(item, (list, tuple)):",
+        "        return [plain(one) for one in item]",
+        "    return item",
+        "",
+        "def walk(item, path, name):",
+        "    item = getattr(item, 'root', item)",
+        "    if path is None or item is None:",
+        "        return",
+        "    kind, inner = path",
+        "    if kind == 'values':",
+        "        for one in item.values() if isinstance(item, dict) else ():",
+        "            walk(one, inner, name)",
+        "        return",
+        "    if not isinstance(item, (list, tuple)):",
+        "        return",
+        "    if kind == 'unique':",
+        "        keys = [_semantic_json.dumps(plain(one), sort_keys=True, default=repr) for one in item]",
+        "        if len(set(keys)) != len(keys):",
+        "            raise _SemanticCustomError(",
+        &format!("                {},", string(UNIQUE_REFUSED)),
+        "                name + ' repeats an item',",
+        "            )",
+        "    for one in item:",
+        "        walk(one, inner, name)",
+    ]
+    .iter()
+    .map(|line| {
+        if line.is_empty() {
+            String::new()
+        } else {
+            format!("{indent}{line}")
+        }
+    })
+    .collect()
+}
+
+/// The `unique` sequence a document holds as its root, as the path the walk
+/// takes through it: a named sequence that states `unique` in its own list or
+/// in a list that names it.
+#[implements("FR-156-AC-39")]
+fn unique_root<'a>(types: &Types<'a>, node: &'a Json) -> Option<String> {
+    (types.kind(node) == "sequence")
+        .then(|| unique_path(types, text(node, "identity"), 0))
+        .flatten()
+}
+
 /// Inserts the model validator that refuses a repeated item in a member that
 /// holds a sequence stating uniqueness. It reads the mapping a document wrote,
-/// so two items are the same when their wire values are the same and an absent
-/// member differs from a null one.
+/// or the keywords and positional arguments of a constructor, so two items are
+/// the same when their wire values are the same and an absent member differs
+/// from a null one.
 #[implements("FR-156-AC-39")]
 fn unique_validator(
     package: &mut Package<'_>,
@@ -922,44 +993,22 @@ fn unique_validator(
         "    @_semantic_model_validator(mode='before')".to_owned(),
         "    @classmethod".to_owned(),
         format!("    def {UNIQUE_VALIDATOR}(cls, value):"),
-        "        def plain(item):".to_owned(),
-        "            if isinstance(item, float) and item.is_integer():".to_owned(),
-        "                return int(item)".to_owned(),
-        "            if isinstance(item, dict):".to_owned(),
-        "                return {key: plain(one) for key, one in item.items()}".to_owned(),
-        "            if isinstance(item, (list, tuple)):".to_owned(),
-        "                return [plain(one) for one in item]".to_owned(),
-        "            return item".to_owned(),
-        String::new(),
-        "        def walk(item, path, name):".to_owned(),
-        "            if path is None or item is None:".to_owned(),
-        "                return".to_owned(),
-        "            kind, inner = path".to_owned(),
-        "            if kind == 'values':".to_owned(),
-        "                for one in item.values() if isinstance(item, dict) else ():".to_owned(),
-        "                    walk(one, inner, name)".to_owned(),
-        "                return".to_owned(),
-        "            if not isinstance(item, (list, tuple)):".to_owned(),
-        "                return".to_owned(),
-        "            if kind == 'unique':".to_owned(),
-        "                keys = [_semantic_json.dumps(plain(one), sort_keys=True, default=repr) for one in item]".to_owned(),
-        "                if len(set(keys)) != len(keys):".to_owned(),
-        "                    raise _SemanticCustomError(".to_owned(),
-        format!("                        {},", string(UNIQUE_REFUSED)),
-        "                        name + ' repeats an item',".to_owned(),
-        "                    )".to_owned(),
-        "            for one in item:".to_owned(),
-        "                walk(one, inner, name)".to_owned(),
-        String::new(),
-        "        seen = value".to_owned(),
-        "        if not isinstance(seen, dict) and hasattr(seen, 'kwargs'):".to_owned(),
-        "            known = getattr(cls, '__pydantic_fields__', None) or {}".to_owned(),
-        "            seen = {}".to_owned(),
-        "            for (name, field), one in zip(known.items(), value.args or ()):".to_owned(),
-        "                seen[getattr(field, 'alias', None) or name] = one".to_owned(),
-        "            seen.update(value.kwargs or {})".to_owned(),
-        "        if isinstance(seen, dict):".to_owned(),
     ];
+    body.extend(walker("        "));
+    body.extend(
+        [
+            "",
+            "        seen = value",
+            "        if not isinstance(seen, dict) and hasattr(seen, 'kwargs'):",
+            "            known = getattr(cls, '__pydantic_fields__', None) or {}",
+            "            seen = {}",
+            "            for (name, field), one in zip(known.items(), value.args or ()):",
+            "                seen[getattr(field, 'alias', None) or name] = one",
+            "            seen.update(value.kwargs or {})",
+            "        if isinstance(seen, dict):",
+        ]
+        .map(str::to_owned),
+    );
     for (field, path) in fields {
         let wire = text(field, "name");
         let member = attribute(&lines, header, end, wire).unwrap_or_else(|| wire.to_owned());
@@ -974,14 +1023,67 @@ fn unique_validator(
     lines.splice(end..end, body);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
-    add_imports(
-        &mut rewritten,
-        &BTreeSet::from([
-            VALIDATOR_IMPORT.to_owned(),
-            ERROR_IMPORT.to_owned(),
-            "import json as _semantic_json".to_owned(),
-        ]),
-    )?;
+    add_imports(&mut rewritten, &unique_imports())?;
+    *source = rewritten;
+    Ok(())
+}
+
+fn unique_imports() -> BTreeSet<String> {
+    BTreeSet::from([
+        VALIDATOR_IMPORT.to_owned(),
+        ERROR_IMPORT.to_owned(),
+        "import json as _semantic_json".to_owned(),
+    ])
+}
+
+/// Attaches the uniqueness walk to a named sequence a document holds as its
+/// root: a validator on the class of a model that wraps the list, and a
+/// validator in the annotation of the type alias the dataclass profile writes.
+#[implements("FR-156-AC-39")]
+fn unique_root_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    path: &str,
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let name = string(&model.base);
+    let alias = format!("type {} = Annotated[", model.class);
+    if let Some(at) = lines.iter().position(|line| line.starts_with(&alias)) {
+        let function = format!("_semantic_unique_{}", snake(&model.class));
+        let before = lines[at].trim_end().strip_suffix(']').map(str::to_owned);
+        let Some(before) = before else {
+            return Err(format!("the alias {} spans lines", model.class));
+        };
+        lines[at] = format!("{before}, _SemanticBefore({function})]");
+        let mut text = vec![format!("def {function}(value):")];
+        text.extend(walker("    "));
+        text.push(format!("    walk(value, {path}, {name})"));
+        text.push("    return value".to_owned());
+        text.extend([String::new(), String::new()]);
+        lines.splice(at..at, text);
+    } else {
+        let header = class_header(&lines, &model.class)?;
+        let end = body_end(&lines, header);
+        let mut body = vec![
+            String::new(),
+            "    @_semantic_model_validator(mode='before')".to_owned(),
+            "    @classmethod".to_owned(),
+            format!("    def {UNIQUE_VALIDATOR}(cls, value):"),
+        ];
+        body.extend(walker("        "));
+        body.push(format!("        walk(value, {path}, {name})"));
+        body.push("        return value".to_owned());
+        lines.splice(end..end, body);
+    }
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    let mut needed = unique_imports();
+    needed.insert("from pydantic import BeforeValidator as _SemanticBefore".to_owned());
+    add_imports(&mut rewritten, &needed)?;
     *source = rewritten;
     Ok(())
 }

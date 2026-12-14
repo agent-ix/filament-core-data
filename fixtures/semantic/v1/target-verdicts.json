@@ -2256,6 +2256,27 @@
 							"ordered": false,
 							"unique": false
 						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/tags",
+						"name": "tags",
+						"typeRef": "ix://agent-ix/verdicts/Code",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": true
+						}
 					}
 				]
 			},
@@ -4516,6 +4537,41 @@
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-multiplicity-unique-duplicate",
+			"type": "Collected",
+			"value": {
+				"tags": ["a", "a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A field whose multiplicity states unique refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-multiplicity-unique-distinct",
+			"type": "Collected",
+			"value": {
+				"tags": ["a", "b"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Distinct items satisfy a field whose multiplicity states unique.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tags": ["a", "b"]
 			}
 		}
 	],

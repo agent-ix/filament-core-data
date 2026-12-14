@@ -61,6 +61,7 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
     let mut diagnostics = view.inherited_collisions();
     diagnostics.extend(view.refused().iter().cloned());
     diagnostics.extend(view.default_refusals(ir));
+    diagnostics.extend(inapplicable_uniqueness(ir));
     if diagnostics.is_empty() {
         if let Some(extension) = required_extension(ir) {
             diagnostics.push(loss(
@@ -187,6 +188,63 @@ fn unsupported_format<'a>(view: &View<'a>, ir: &'a Json) -> Option<&'a Json> {
         })
 }
 
+/// A `unique` entry whose subject resolves to a map: it orders no items, so no
+/// target can enforce it, and Rust and TypeScript refuse it the same way.
+#[implements("FR-100-AC-29")]
+fn inapplicable_uniqueness(ir: &Json) -> Vec<Located> {
+    let kind_of = |identity: &str| {
+        let mut current = identity;
+        let mut seen = BTreeSet::new();
+        while seen.insert(current) {
+            let node = list(ir, "types")
+                .iter()
+                .find(|node| text(node, "identity") == current)?;
+            if text(node, "kind") != "alias" {
+                return Some(text(node, "kind"));
+            }
+            current = text(node, "target");
+        }
+        None
+    };
+    let mut found = Vec::new();
+    for (position, node) in list(ir, "types").iter().enumerate() {
+        let own = text(node, "identity");
+        for (at, entry) in list(node, "constraints").iter().enumerate() {
+            let subject = node_subject(entry, own);
+            if text(entry, "keyword") == "unique" && kind_of(subject) == Some("map") {
+                let pointer = format!("/ir/types/{position}/constraints/{at}");
+                found.push(Located {
+                    message: format!("{pointer}: the constraint unique names {subject}, a map, which has no items to compare"),
+                    pointer,
+                    code: "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+                    severity: Severity::Error,
+                    owner: own.to_owned(),
+                    blocking: true,
+                    locus: None,
+                });
+            }
+        }
+    }
+    found
+}
+
+fn node_subject<'a>(entry: &'a Json, own: &'a str) -> &'a str {
+    match text(entry, "appliesTo") {
+        "" => own,
+        named => named,
+    }
+}
+
+/// The scalars whose bounds JSON Schema has no keyword for: it orders numbers only.
+const UNORDERED: [&str; 4] = ["decimal", "duration", "date", "datetime"];
+
+/// The temporal scalar a reference names, which `scalar` reports only when asked for it.
+fn unordered<'a>(view: &View<'a>, identity: &str) -> Option<&'a str> {
+    ["duration", "date", "datetime"]
+        .into_iter()
+        .find_map(|name| view.scalar(identity, Some(name)))
+}
+
 fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
     // The legacy backend refuses decimal uniqueness. FR-100 separately calls
     // for the same refusal for Float32; that change would alter existing output.
@@ -200,23 +258,35 @@ fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
                     .iter()
                     .any(|entry| text(entry, "keyword") == "unique"))
         {
-            diagnostics.push(decimal_refusal(definition, "uniqueness"));
+            diagnostics.push(decimal_refusal("decimal", definition, "uniqueness"));
         }
-        if view.scalar(text(definition, "identity"), None) == Some("decimal") {
+        if let Some(scalar) = view
+            .scalar(text(definition, "identity"), None)
+            .or_else(|| unordered(view, text(definition, "identity")))
+            .filter(|scalar| UNORDERED.contains(scalar))
+        {
             decimal_bounds(
+                scalar,
                 definition,
                 &view.constraints_of(definition),
                 &mut diagnostics,
             );
         }
         for field in view.effective_fields(definition) {
-            if view.scalar(text(field, "typeRef"), None) != Some("decimal") {
+            let Some(scalar) = view
+                .scalar(text(field, "typeRef"), None)
+                .or_else(|| unordered(view, text(field, "typeRef")))
+                .filter(|scalar| UNORDERED.contains(scalar))
+            else {
                 continue;
-            }
-            if get(get(field, "multiplicity"), "unique").as_bool() == Some(true) {
-                diagnostics.push(decimal_refusal(field, "uniqueness"));
+            };
+            if scalar == "decimal"
+                && get(get(field, "multiplicity"), "unique").as_bool() == Some(true)
+            {
+                diagnostics.push(decimal_refusal("decimal", field, "uniqueness"));
             }
             decimal_bounds(
+                scalar,
                 field,
                 &list(field, "constraints").iter().collect::<Vec<_>>(),
                 &mut diagnostics,
@@ -247,20 +317,20 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
         .collect()
 }
 
-fn decimal_bounds(node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {
+fn decimal_bounds(scalar: &str, node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {
     for entry in entries {
         let keyword = text(entry, "keyword");
         if keywords::is_bound(keyword) {
-            diagnostics.push(decimal_refusal(node, keyword));
+            diagnostics.push(decimal_refusal(scalar, node, keyword));
         }
     }
 }
 
-fn decimal_refusal(node: &Json, keyword: &str) -> Located {
+fn decimal_refusal(scalar: &str, node: &Json, keyword: &str) -> Located {
     loss(
         String::new(),
         format!(
-            "JSON Schema cannot enforce decimal {keyword} on {}",
+            "JSON Schema cannot enforce {scalar} {keyword} on {}",
             text(node, "identity")
         ),
     )
