@@ -1366,6 +1366,7 @@ fn the_generated_transition_lookup_is_formatted_for_every_name_length() {
         decimal_grid_document(),
         layout_shapes_document(),
         long_default_shapes_document(),
+        long_name_shapes_document(),
         frame_state_document(),
         frame_shapes_document(),
     ]
@@ -2139,6 +2140,178 @@ fn long_default_shapes_document() -> Value {
             }));
         }
         types.push(record(&owner, fields));
+    }
+    ir["types"].as_array_mut().unwrap().extend(types);
+    ir
+}
+
+/// Types and members named up to 120 characters: a record, a scalar, a
+/// constrained alias, a named sequence and a named map, each at every name
+/// length, whose `impl Name {` header and accessors rustfmt lays out by the
+/// width of the name, and a member of a date-time minimum and of a date
+/// minimum, in each form of member, whose parsing call line grows with the
+/// member name.
+fn long_name_shapes_document() -> Value {
+    let mut ir = document(CONSTRUCTS);
+    let template = node_mut(&mut ir, "ix://agent-ix/orders/VO-001").clone();
+    let origin = template["origin"].clone();
+    let prefix = "ix://agent-ix/orders/";
+    let string = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["identity"] == "ix://agent-ix/orders/String")
+        .unwrap()
+        .clone();
+    let enumeration = node_mut(&mut ir, "ix://agent-ix/orders/EN-001").clone();
+    let record = |name: &str, fields: Vec<Value>| {
+        let mut record = template.clone();
+        let object = record.as_object_mut().unwrap();
+        object.insert("identity".into(), json!(format!("{prefix}{name}")));
+        object.insert("displayName".into(), json!(name));
+        object.insert("fields".into(), json!(fields));
+        for key in ["states", "transitions"] {
+            object.remove(key);
+        }
+        for key in ["clauses", "operations", "relationships"] {
+            object.insert(key.into(), json!([]));
+        }
+        record
+    };
+    let member = |owner: &str,
+                  name: &str,
+                  type_ref: &str,
+                  (nullable, optional, collection): (bool, bool, bool)| {
+        let mut field = string_field(&format!("{prefix}{owner}"), name, &origin, collection);
+        field["typeRef"] = json!(type_ref);
+        field["nullable"] = json!(nullable);
+        field["presence"] = json!(if optional { "optional" } else { "required" });
+        field
+    };
+    let constrained = |name: &str, kind: &str, target: Value, keyword: &str, operands: Value| {
+        let mut node = json!({
+            "identity": format!("{prefix}{name}"),
+            "displayName": name,
+            "kind": kind,
+            "roles": [],
+            "origin": origin,
+            "constraints": [{
+                "identity": format!("{prefix}constraint/{name}/{keyword}"),
+                "keyword": keyword,
+                "operands": operands,
+                "appliesTo": format!("{prefix}{name}"),
+                "diagnosticCode": "agent-ix.orders.LONG_NAME",
+                "origin": origin
+            }],
+            "extensions": [],
+            "unknownPolicy": "reject"
+        });
+        for (key, value) in target.as_object().unwrap() {
+            node[key] = value.clone();
+        }
+        node
+    };
+    let forms = [
+        (false, false, false),
+        (false, true, false),
+        (true, false, false),
+        (true, true, false),
+        (false, false, true),
+        (true, false, true),
+        (false, true, true),
+        (true, true, true),
+    ];
+    let mut types = Vec::new();
+    let mut scalar = string.clone();
+    scalar["extensions"] = json!([]);
+    scalar["constraints"] = json!([]);
+    for (name, kind) in [("Stamp", "datetime"), ("Calendar", "date")] {
+        let mut node = scalar.clone();
+        node["identity"] = json!(format!("{prefix}{name}"));
+        node["displayName"] = json!(name);
+        node["scalar"] = json!(kind);
+        types.push(node);
+    }
+    types.push(constrained(
+        "Moment",
+        "alias",
+        json!({"target": format!("{prefix}Stamp")}),
+        "min",
+        json!({"value": "2020-01-01T00:00:00Z"}),
+    ));
+    types.push(constrained(
+        "Anniversary",
+        "alias",
+        json!({"target": format!("{prefix}Calendar")}),
+        "min",
+        json!({"value": "2020-01-01"}),
+    ));
+    for length in 1..=120 {
+        let word = |letter: char| format!("{letter}{}", "x".repeat(length - 1));
+        let plain = word('R');
+        let mut listed = enumeration.clone();
+        let named = word('E');
+        listed["identity"] = json!(format!("{prefix}{named}"));
+        listed["displayName"] = json!(named);
+        for (at, variant) in listed["variants"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
+            variant["identity"] = json!(format!("{prefix}variant/{named}-{at}"));
+        }
+        types.push(listed);
+        types.push(record(
+            &plain,
+            vec![member(&plain, "m", &format!("{prefix}String"), forms[1])],
+        ));
+        let mut node = scalar.clone();
+        let named = word('S');
+        node["identity"] = json!(format!("{prefix}{named}"));
+        node["displayName"] = json!(named);
+        types.push(node);
+        types.push(constrained(
+            &word('A'),
+            "alias",
+            json!({"target": format!("{prefix}{named}")}),
+            "maxLength",
+            json!({"value": 9}),
+        ));
+        types.push(constrained(
+            &word('Q'),
+            "sequence",
+            json!({"items": format!("{prefix}String")}),
+            "nonEmpty",
+            json!({}),
+        ));
+        types.push(constrained(
+            &word('M'),
+            "map",
+            json!({
+                "keys": format!("{prefix}String"),
+                "values": format!("{prefix}String"),
+                "bound": {"lower": 0}
+            }),
+            "nonEmpty",
+            json!({}),
+        ));
+        for (letter, type_ref) in [('t', "Moment"), ('d', "Anniversary")] {
+            let owner = word(if letter == 't' { 'T' } else { 'D' });
+            let fields = forms
+                .iter()
+                .enumerate()
+                .map(|(at, form)| {
+                    member(
+                        &owner,
+                        &format!("{}{at}", letter.to_string().repeat(length)),
+                        &format!("{prefix}{type_ref}"),
+                        *form,
+                    )
+                })
+                .collect();
+            types.push(record(&owner, fields));
+        }
     }
     ir["types"].as_array_mut().unwrap().extend(types);
     ir

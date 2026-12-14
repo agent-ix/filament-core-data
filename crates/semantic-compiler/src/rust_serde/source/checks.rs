@@ -2,7 +2,9 @@
 
 use crate::rust_serde::constraints::{Bound, Check};
 use crate::rust_serde::identity::metadata_json;
-use crate::rust_serde::literals::{call, const_item, if_header, rust_string, width, Literal};
+use crate::rust_serde::literals::{
+    broken_call, call, const_item, if_header, rust_string, width, Literal,
+};
 use crate::rust_serde::patterns::Pattern;
 use crate::rust_serde::support::instruction_literal;
 use agent_ix_semantic_ir::json::Json;
@@ -241,6 +243,7 @@ enum InstantLayout {
     ChainHugging,
     NextLineChain,
     NextLineChainHugging,
+    ArgsBroken,
 }
 
 /// The layout rustfmt chooses for the statement at `column` whose parsing call
@@ -248,7 +251,8 @@ enum InstantLayout {
 /// line is at most 93 columns, moves the call to its own line while that line
 /// is at most 90, breaks before `.ok_or_else` up to a call line of 99 columns,
 /// moves the call to its own line again, breaking the chain under it, while the
-/// call line is under 112, and breaks the chain beyond that.
+/// call line is under 112, and puts the argument of the call on a line of its
+/// own beyond that.
 #[implements("FR-060-AC-3")]
 fn instant_layout(column: usize, parsed: usize) -> InstantLayout {
     let call_line = column + 16 + parsed;
@@ -265,7 +269,7 @@ fn instant_layout(column: usize, parsed: usize) -> InstantLayout {
     } else if call_line <= 111 {
         InstantLayout::NextLineChain
     } else {
-        InstantLayout::Chain
+        InstantLayout::ArgsBroken
     }
 }
 
@@ -418,6 +422,22 @@ pub fn render(
                     "                        ",
                     "                    })?;",
                 ),
+                // A call line of 112 columns or more leaves no room for the call after
+                // the `let`, so the argument takes its own line and the chain
+                // continues from the closing bracket.
+                InstantLayout::ArgsBroken => {
+                    let lines = broken_call(
+                        &" ".repeat(indentation),
+                        &format!("let instant_{index} = crate::support::{parser}"),
+                        &[string()],
+                        "",
+                    )
+                    .into_iter()
+                    .map(|line| format!("            {}", &line[indentation..]))
+                    .chain(["            .ok_or_else(|| {".to_owned()])
+                    .collect();
+                    (lines, "                ", "            })?;")
+                }
                 InstantLayout::NextLineChainHugging => (
                     vec![
                         format!("            let instant_{index} ="),

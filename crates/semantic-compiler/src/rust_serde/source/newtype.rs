@@ -4,7 +4,7 @@ use super::checks::{self, BoundDisposition, Constraint, Subject};
 use crate::rust_serde::constraints::{Bound, Check};
 use crate::rust_serde::envelope::doc_comments;
 use crate::rust_serde::literals::{
-    call, deserialize_header, impl_header, rust_string, tuple_struct, width,
+    call, deserialize_header, impl_header, inherent_header, rust_string, tuple_struct, width,
 };
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
@@ -379,7 +379,7 @@ pub fn render_newtype<'a>(model: &Newtype<'a>, constraints: &[Constraint<'a>]) -
     let inner = model.inner;
     lines.extend(tuple_struct(name, inner));
     lines.push(String::new());
-    lines.push(format!("impl {name} {{"));
+    lines.extend(inherent_header(name));
     parts(
         &mut lines,
         &[
