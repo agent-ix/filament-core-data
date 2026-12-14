@@ -126,7 +126,14 @@ fn counters(bundle: &Json) -> Vec<Located> {
 }
 
 /// The members whose value no schema types, so no counter sits inside them.
-const FREE_FORM: [&str; 3] = ["payload", "defaultValue", "operands"];
+const FREE_FORM: [&str; 6] = [
+    "payload",
+    "defaultValue",
+    "operands",
+    "value",
+    "unit",
+    "options",
+];
 
 fn read_counters(bundle: &Json, node: &Json, at: &str, found: &mut Vec<Located>) {
     match node {

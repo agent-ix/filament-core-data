@@ -1134,7 +1134,7 @@ mod tests {
     fn admission_reports_the_sites_of_every_rule_row() {
         let table = parse(RULE_TABLE).expect("rule table");
         let rows = crate::array(&table, "rows");
-        assert!(rows.len() >= 26, "the table covers every rule");
+        assert!(rows.len() >= 31, "the table covers every rule");
         let mut wrong = Vec::new();
         for row in rows {
             let id = row.get("id").and_then(Json::as_str).expect("row id");
