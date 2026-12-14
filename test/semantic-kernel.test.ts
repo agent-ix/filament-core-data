@@ -326,7 +326,6 @@ describe("TC-1588..1592 cross-language agreement through the corpus (FR-090)", (
 	it("agrees with the independent oracle on every case, for every live adapter", () => {
 		for (const name of [
 			"compiler-frontend",
-			"python-backend",
 			"rust-backend",
 			"typescript-backend",
 		]) {
@@ -1278,7 +1277,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		checkRun();
 		expect(digest()).toBe(before);
 
-		// AC-11. The four declared slots and their owners are untouched, and
+		// AC-11. The three declared slots and their owners are untouched, and
 		// this requirement supplies a command for none of them: a parity
 		// harness is not an adapter.
 		const registry = JSON.parse(
@@ -1286,7 +1285,6 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		) as { adapters: { id: string; owningIssue: string }[] };
 		expect(registry.adapters.map((entry) => entry.id).sort()).toEqual([
 			"compiler-frontend",
-			"python-backend",
 			"rust-backend",
 			"typescript-backend",
 		]);

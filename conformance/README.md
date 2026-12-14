@@ -17,7 +17,7 @@ implementer of the thing it checks is not an oracle.
 | `cases/<family>/` | One file per case: a base, a patch, a citation, and an expected result |
 | `schema/` | The input-bundle, case, manifest, and adapter-result schemas, composing the published v1 schemas |
 | `oracle/` | The verdict engine, the pinned schema layer, the canonical-JSON and patch dialect, and the import API |
-| `adapters/registry.json` | The four declared adapter slots and who owns each |
+| `adapters/registry.json` | The three declared adapter slots and who owns each |
 | `runner/differential.mjs` | The harness |
 | `diagnostic-codes.json` | The authoritative severity of each registered code, its deciding layer, and its contract clause |
 | `instance-codes.json` | The closed register of the `agent-ix.instance.` codes generated targets report when they refuse an instance value |

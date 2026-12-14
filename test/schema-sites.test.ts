@@ -200,7 +200,6 @@ describe("the oracle's schema-violation sites", () => {
 		expect(report.coverage.missingBranches).toEqual([]);
 		expect(Object.keys(report.adapters).sort()).toEqual([
 			"compiler-frontend",
-			"python-backend",
 			"typescript-backend",
 		]);
 		for (const [id, row] of Object.entries(report.adapters)) {
