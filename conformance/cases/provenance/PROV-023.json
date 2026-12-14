@@ -13,6 +13,11 @@
 			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/9/origin/source/startLine",
+			"value": 1
+		},
+		{
 			"op": "replace",
 			"path": "/ir/types/9/origin/source/startLine",
 			"value": 9007199254740992

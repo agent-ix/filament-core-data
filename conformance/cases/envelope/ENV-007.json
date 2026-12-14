@@ -31,8 +31,8 @@
 		},
 		{
 			"op": "test",
-			"path": "/ir/types/9/identity",
-			"value": "ix://agent-ix/conformance/Root"
+			"path": "/ir/types/9/kind",
+			"value": "record"
 		},
 		{
 			"op": "replace",

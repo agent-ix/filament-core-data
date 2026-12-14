@@ -13,6 +13,11 @@
 			"value": "ix://agent-ix/conformance/Root"
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/9/kind",
+			"value": "record"
+		},
+		{
 			"op": "replace",
 			"path": "/ir/types/9/kind",
 			"value": {

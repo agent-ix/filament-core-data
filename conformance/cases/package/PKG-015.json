@@ -13,6 +13,14 @@
 			"value": "agent-ix/conformance"
 		},
 		{
+			"op": "test",
+			"path": "/packageGraph/packages/0/exports",
+			"value": [
+				"ix://agent-ix/conformance/Node",
+				"ix://agent-ix/conformance/Root"
+			]
+		},
+		{
 			"op": "replace",
 			"path": "/packageGraph/packages/0/exports",
 			"value": [

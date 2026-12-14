@@ -13,6 +13,11 @@
 			"value": "ix://agent-ix/conformance/Node/id"
 		},
 		{
+			"op": "test",
+			"path": "/ir/types/8/fields/0/multiplicity/upper",
+			"value": 1
+		},
+		{
 			"op": "replace",
 			"path": "/ir/types/8/fields/0/multiplicity/upper",
 			"value": 9007199254740991
