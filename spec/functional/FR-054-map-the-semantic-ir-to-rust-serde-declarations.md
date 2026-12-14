@@ -390,6 +390,7 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-28 | A default of a boolean, a string, a member typed by an alias, a timestamp, a duration, a UUID or bytes member generates a default function that builds the value of the member's type, a named scalar of a formatted kind through the constructor of its support type. | Test (TC-2101) |
 | FR-054-AC-29 | The Rust backend refuses a map whose `keys` type carries a constraint (FR-100-AC-40) with `agent-ix.compiler.UNSUPPORTED_MAP_KEY` at the pointer of the map's `keys`, and writes no file. | Test (TC-2203) |
 | FR-054-AC-30 | The generated Rust support orders two date-times that differ only after the eighteenth fraction digit by their fractions (FR-100-AC-39). | Test (TC-2202) |
+| FR-054-AC-31 | The generated Rust crate for an alias over an alias whose chain ends at a native type compiles, and the alias enforces the constraint of each alias along the chain on the value it holds. | Test (TC-2200) |
 
 ## Dependencies
 
