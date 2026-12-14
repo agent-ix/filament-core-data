@@ -95,7 +95,7 @@ pub(super) fn check_document_members(
     if !structural.is_empty() {
         return Ok(finish(structural, limits, Vec::new()));
     }
-    let beyond_schema = rules::checks(bundle, ir)?;
+    let beyond_schema = rules::checks(bundle, ir);
     if !beyond_schema.is_empty() {
         return Ok(finish(beyond_schema, limits, Vec::new()));
     }
@@ -1134,7 +1134,7 @@ mod tests {
     fn admission_reports_the_sites_of_every_rule_row() {
         let table = parse(RULE_TABLE).expect("rule table");
         let rows = crate::array(&table, "rows");
-        assert!(rows.len() >= 19, "the table covers every rule");
+        assert!(rows.len() >= 26, "the table covers every rule");
         let mut wrong = Vec::new();
         for row in rows {
             let id = row.get("id").and_then(Json::as_str).expect("row id");
@@ -1254,6 +1254,82 @@ mod tests {
         }
     }
 
+    /// The native clock is admitted as a field type, an alias target, a
+    /// reference target and an operation result type; a constraint on an alias
+    /// that reaches it is decided as a clock bound; and a clock member's own
+    /// constraints are refused at the list, whatever they hold.
+    #[test]
+    #[trace("TC-2143", "FR-146-AC-26", "FR-146-AC-27", "FR-146-AC-28")]
+    fn the_native_clock_is_admitted_where_the_contract_places_it() {
+        const NOT_APPLICABLE: &str = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+        const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
+        const MEMBER: &str = "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER";
+        const ORIGIN: &str = r#"{"source":{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}"#;
+        let alias = |kind: &str, target: &str| {
+            format!(
+                r#"{{"op":"add","path":"/ir/types/-","value":{{"identity":"ix://agent-ix/conformance/Probe","displayName":"Probe","kind":"{kind}","roles":[],"origin":{ORIGIN},"constraints":[],"extensions":[],"unknownPolicy":"reject","target":"{target}"}}}}"#
+            )
+        };
+        let on_alias = |keyword: &str, operand: &str| {
+            format!(
+                r#"{},{{"op":"add","path":"/ir/types/8/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"ix://agent-ix/conformance/Probe","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{ORIGIN}}}]}}"#,
+                alias("alias", "ix://filament/native/Clock")
+            )
+        };
+        let own = |operand: &str| {
+            format!(
+                r#"{{"op":"replace","path":"/ir/types/8/fields/1/typeRef","value":"ix://filament/native/Clock"}},{{"op":"replace","path":"/ir/types/8/fields/1/nullable","value":false}},{{"op":"add","path":"/ir/types/8/fields/1/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/own","keyword":"max","appliesTo":"ix://agent-ix/conformance/Node/label","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.OWN","origin":{ORIGIN}}}]}}"#
+            )
+        };
+        // (name, patch operations, expected (code, pointer))
+        let table: Vec<(&str, String, Vec<(&str, &str)>)> = vec![
+            ("an alias target", alias("alias", "ix://filament/native/Clock"), vec![]),
+            ("a reference target", alias("reference", "ix://filament/native/Clock"), vec![]),
+            (
+                "a field type",
+                r#"{"op":"replace","path":"/ir/types/8/fields/1/typeRef","value":"ix://filament/native/Clock"},{"op":"replace","path":"/ir/types/8/fields/1/nullable","value":false}"#.to_owned(),
+                vec![],
+            ),
+            (
+                "a result type",
+                r#"{"op":"replace","path":"/ir/types/9/operations/0/returns/typeRef","value":"ix://filament/native/Clock"}"#.to_owned(),
+                vec![],
+            ),
+            ("a bound on an alias", on_alias("max", r#""3/2""#), vec![]),
+            (
+                "a length keyword on an alias",
+                on_alias("minLength", "1"),
+                vec![(NOT_APPLICABLE, "/ir/types/8/constraints/0/keyword")],
+            ),
+            (
+                "an unreduced bound on an alias",
+                on_alias("max", r#""2/4""#),
+                vec![(INVALID_OPERAND, "/ir/types/8/constraints/0/operands/value")],
+            ),
+            (
+                "a valid constraint in a clock member's own list",
+                own(r#""3/2""#),
+                vec![(MEMBER, "/ir/types/8/fields/1/constraints")],
+            ),
+            (
+                "an invalid constraint in a clock member's own list",
+                own(r#""2/4""#),
+                vec![(MEMBER, "/ir/types/8/fields/1/constraints")],
+            ),
+        ];
+        let base = parse(CORE).expect("published base bundle");
+        for (name, ops, expected) in table {
+            let ops = parse(&format!("[{ops}]")).expect("patch");
+            let bundle = apply(&base, ops.as_array().unwrap()).expect("case materializes");
+            let found = admitted(&bundle);
+            let expected: Vec<(&str, String)> = expected
+                .into_iter()
+                .map(|(code, pointer)| (code, pointer.to_owned()))
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
+    }
+
     /// A decimal bound and each `enumValues` item is spelled for the subject's
     /// scalar and, for a decimal, its policy.
     #[test]
@@ -1270,7 +1346,7 @@ mod tests {
             &'a str,
             Option<(&'a str, &'a str)>,
         );
-        let table: [Row; 15] = [
+        let table: [Row; 17] = [
             (
                 "a bound within the policy",
                 "Decimal",
@@ -1290,6 +1366,20 @@ mod tests {
                 "Decimal",
                 "max",
                 r#"{"value":"123456789"}"#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "an integer bound past i128",
+                "Integer",
+                "min",
+                r#"{"value":"170141183460469231731687303715884105728"}"#,
+                Some((OUTSIDE_I128, "/operands/value")),
+            ),
+            (
+                "a non-canonical integer bound",
+                "Integer",
+                "max",
+                r#"{"value":"01"}"#,
                 Some((INVALID_OPERAND, "/operands/value")),
             ),
             (

@@ -70,8 +70,18 @@ pub(super) fn check(
         _ => None,
     };
     if let Some(member) = invalid {
+        // An integer bound spelled canonically but past i128 has its own code.
+        let outside = scalar == Some("integer")
+            && member == "value"
+            && value
+                .and_then(Json::as_str)
+                .is_some_and(|text| integer_shape(text) && !integer(text));
         return Some(Defect {
-            code: "agent-ix.semantic-ir.INVALID_OPERAND",
+            code: if outside {
+                OUTSIDE_I128
+            } else {
+                INVALID_OPERAND
+            },
             site: Site::Operand(member),
             message: "a bound operand is typed for the scalar its subject resolves to",
         });
