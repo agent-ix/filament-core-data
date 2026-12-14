@@ -3469,12 +3469,32 @@ fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
 }
 
 /// `unique` over a map applies to no subject, in a type's list, in a list that
-/// names the map, in an alias's list or in a member's own list: every target
-/// refuses it once, with one code, at the entry's pointer.
+/// names the map, in an alias's list or in a member's own list: the readers
+/// refuse it at admission, so every target gives that one diagnostic, once,
+/// with one code, owned by the constraint.
 #[trace("TC-2161", "FR-100-AC-29")]
 #[test]
 fn unique_on_a_map_is_refused_alike_by_every_target() {
     let code = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+    let uniques = |ir: &Value| -> Vec<String> {
+        ir["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|node| {
+                let own = node["constraints"].as_array().into_iter().flatten();
+                let members = node["fields"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .flat_map(|field| field["constraints"].as_array().into_iter().flatten());
+                own.chain(members).collect::<Vec<_>>()
+            })
+            .filter(|entry| entry["keyword"] == json!("unique"))
+            .map(|entry| entry["identity"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let baseline = uniques(&verdict_fixture());
     for site in ["own", "named", "alias", "member"] {
         let mut ir = verdict_fixture();
         match site {
@@ -3508,18 +3528,26 @@ fn unique_on_a_map_is_refused_alike_by_every_target() {
                     .push(field);
             }
         }
-        let mut sites = Vec::new();
+        // The `unique` constraint this site adds owns the refusal.
+        let constraint: Vec<String> = uniques(&ir)
+            .into_iter()
+            .filter(|identity| !baseline.contains(identity))
+            .collect();
+        assert_eq!(constraint.len(), 1, "{site}: {constraint:?}");
         for target in FIVE {
-            let found = blocking(&ir, target);
+            let scratch = tempfile::tempdir().unwrap();
+            let found: Vec<Value> = generate_diagnostics(&ir, target, scratch.path())
+                .into_iter()
+                .filter(|entry| entry["blocking"] == json!(true))
+                .collect();
             assert_eq!(found.len(), 1, "{target} {site}: {found:#?}");
-            assert_eq!(found[0].0, code, "{target} {site}: {found:#?}");
-            sites.push(found[0].1.split(':').next().unwrap().to_owned());
+            assert_eq!(found[0]["code"], json!(code), "{target} {site}: {found:#?}");
+            assert_eq!(
+                found[0]["owner"],
+                json!(constraint[0]),
+                "{target} {site}: the refusal is owned by the constraint: {found:#?}"
+            );
         }
-        assert!(
-            sites.windows(2).all(|pair| pair[0] == pair[1]),
-            "{site}: {sites:?}"
-        );
-        assert!(sites[0].starts_with("/ir/types/"), "{site}: {sites:?}");
     }
 }
 

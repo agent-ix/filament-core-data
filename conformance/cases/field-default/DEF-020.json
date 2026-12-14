@@ -1,0 +1,77 @@
+{
+	"id": "DEF-020",
+	"title": "A scalar default on a multi-valued text member raises INVALID_DEFAULT_VALUE",
+	"family": "field-default",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "none"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/multiplicity/upper",
+			"value": 1
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/multiplicity/upper",
+			"value": 3
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/defaultValue",
+			"value": "a"
+		}
+	],
+	"covers": ["CR-field-default"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Numeric scalars",
+			"quote": "The `defaultValue` of a member whose `multiplicity.upper` is absent or greater than 1 is a JSON array whose elements are each judged as a single value and none is `null`; the `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2333",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/defaultValue",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
+					"severity": "error",
+					"message": "A scalar default on a multi-valued text member raises INVALID_DEFAULT_VALUE",
+					"owner": "ix://agent-ix/conformance/Node/label",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

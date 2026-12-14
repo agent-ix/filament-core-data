@@ -221,6 +221,7 @@ valid instance data.
 | FR-050-AC-31 | A field, parameter, sequence `items`, map `values`, variant `payloadType`, operation `returns` or reference `target` that names a declared alias whose chain ends at nothing or closes a cycle raises nothing at that position, and the member's own constraints are not judged, in the Rust IR reader, the TypeScript v1-1 reader, the Python reader, the Python adapter and the independent oracle. | Test (TC-2235) |
 | FR-050-AC-32 | A field typed by an alias whose `target` names a field raises `UNRESOLVED_TYPE_REF` at that `target` and no `ALIAS_CYCLE`, in the Rust IR reader as in the other readers. | Test (TC-2236) |
 | FR-050-AC-33 | An alias whose `target` names a field or an operation parameter ends its chain there: a constraint whose `appliesTo` names that alias is not judged, and a decimal walk that reaches the alias ends at it, in the Rust IR reader, the TypeScript v1-1 reader, the Python reader, the Python adapter and the independent oracle. | Test (TC-2237) |
+| FR-050-AC-34 | A field carrying `unit` whose `typeRef` names an alias that ends at nothing or closes a cycle, or names no declared type, raises nothing at its `unit`, in the Rust IR reader, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2272) |
 
 ## Dependencies
 

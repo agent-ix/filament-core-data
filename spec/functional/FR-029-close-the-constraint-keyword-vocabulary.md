@@ -73,9 +73,9 @@ checks are delegated to Filament.
 | FR-029-AC-11 | An `enumValues` constraint on a field typed by an enumeration raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else, in the Rust IR reader, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2221) |
 | FR-029-AC-12 | A `min` bound whose operand is a JSON number on a `datetime`, `date` or `duration` field raises `INVALID_OPERAND` at `operands/value`, in the Rust IR reader, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2222) |
 | FR-029-AC-13 | `enumValues` applies only to scalar kinds; `any` (`JsonObject`) is not a scalar kind for it. | Test (TC-2220) |
+| FR-029-AC-14 | A `unique` constraint whose subject resolves to a map, in a type definition's list, in a list that names the map, over an alias of the map or in a member's own list, raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else, in the Rust IR reader, the TypeScript v1-1 reader, the Python reader and the independent oracle, and no generation target reaches its own refusal. | Test (TC-2260, TC-2161) |
 
 ## Dependencies
 
 - **Upstream**: [FR-020](./FR-020-define-semantic-type-system-and-identity.md), [FR-025](./FR-025-classify-semantic-and-target-compatibility.md) (classifier corpus for CON-2), [US-006](../usecase/US-006-declare-typed-domain-structure.md)
 - **Downstream**: semantic-core `ConstraintDecl` (issue #35)
-- **Open questions**: PLAT-2333: the Rust IR reader admits `unique` on a map, which the independent oracle refuses with `CONSTRAINT_NOT_APPLICABLE`; refusing it at the reader displaces the generation-time refusal TC-2161 pins.
