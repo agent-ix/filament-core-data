@@ -282,7 +282,10 @@ fn default_signature(identifier: &str, ret: &str) -> Vec<String> {
     };
     let mut lines = vec![format!("fn default_{identifier}() -> {head}<")];
     broken_type(inner, 4, ",", &mut lines);
-    lines.push("> {".to_owned());
+    // rustfmt cannot fit a type argument wider than the line and closes the
+    // return type with the brace against the bracket.
+    let overlong = lines.iter().any(|line| width(line) > 100);
+    lines.push(if overlong { ">{" } else { "> {" }.to_owned());
     lines
 }
 

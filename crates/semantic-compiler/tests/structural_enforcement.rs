@@ -2061,6 +2061,83 @@ fn long_default_shapes_document() -> Value {
         fields.push(defaulted);
         types.push(record(&owner, fields));
     }
+    // An alias over a constrained scalar, whose target names are long, holding
+    // defaults; members of a constrained alias whose names are long; and a
+    // member of a bounded timestamp alias.
+    let alias = |name: &str, target: &str, keyword: &str, operands: Value| {
+        json!({
+            "identity": format!("{prefix}{name}"),
+            "displayName": name,
+            "kind": "alias",
+            "roles": [],
+            "origin": origin,
+            "constraints": [{
+                "identity": format!("{prefix}constraint/{name}/{keyword}"),
+                "keyword": keyword,
+                "operands": operands,
+                "appliesTo": format!("{prefix}{name}"),
+                "diagnosticCode": "agent-ix.orders.LONG_ALIAS",
+                "origin": origin
+            }],
+            "extensions": [],
+            "unknownPolicy": "reject",
+            "target": target
+        })
+    };
+    types.push(alias(
+        "Capped",
+        &format!("{prefix}String"),
+        "maxLength",
+        json!({"value": 3}),
+    ));
+    types.push(alias(
+        "Moment",
+        "ix://filament/native/Timestamp",
+        "min",
+        json!({"value": "2020-01-01T00:00:00Z"}),
+    ));
+    for length in 1..=90 {
+        let target = format!("S{}", "s".repeat(length));
+        types.push(scalar(&target, false));
+        let bounded = format!("A{}", "a".repeat(length));
+        types.push(alias(
+            &bounded,
+            &format!("{prefix}{target}"),
+            "maxLength",
+            json!({"value": 9}),
+        ));
+        let owner = format!("W{}", "w".repeat(length));
+        let mut fields: Vec<Value> = forms
+            .iter()
+            .enumerate()
+            .map(|(at, form)| {
+                let mut one = member(&owner, &format!("d{at}"), &bounded, *form);
+                one["defaultKind"] = json!("semantic");
+                one["defaultValue"] = if form.2 {
+                    json!(["a", "b"])
+                } else {
+                    json!("x")
+                };
+                one
+            })
+            .collect();
+        let kinds: &[(&str, &str)] = if length <= 25 {
+            &[("h", "Capped"), ("t", "Moment")]
+        } else {
+            &[("h", "Capped")]
+        };
+        for (letter, type_ref) in kinds {
+            fields.extend(forms.iter().enumerate().map(|(at, form)| {
+                member(
+                    &owner,
+                    &format!("{}{at}", letter.repeat(length)),
+                    type_ref,
+                    *form,
+                )
+            }));
+        }
+        types.push(record(&owner, fields));
+    }
     ir["types"].as_array_mut().unwrap().extend(types);
     ir
 }

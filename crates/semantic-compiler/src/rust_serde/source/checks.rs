@@ -193,13 +193,14 @@ fn condition_at(
     input: Option<String>,
 ) -> Vec<String> {
     let mut lines = if_header("            ", indentation, &test);
-    lines.extend(failure(
-        "                ",
-        check.identity,
-        check.keyword,
-        operand,
-        input,
-    ));
+    // The call is laid out at the column it ends up in, and written at the
+    // column the caller shifts from.
+    let layout = " ".repeat(indentation + 4);
+    lines.extend(
+        failure(&layout, check.identity, check.keyword, operand, input)
+            .into_iter()
+            .map(|line| format!("                {}", &line[layout.len()..])),
+    );
     lines.push("            }".to_owned());
     lines
 }
@@ -219,6 +220,42 @@ fn matcher_condition(program: &str, expression: &str, indentation: usize) -> Vec
             format!("                {expression},"),
             "            ) != crate::support::MatchOutcome::Matched".to_owned(),
         ]
+    }
+}
+
+/// How rustfmt lays out `let x = parse(input).ok_or_else(|| { ... })?;`.
+enum InstantLayout {
+    Inline,
+    NextLine,
+    Chain,
+    ChainHugging,
+    NextLineChain,
+    NextLineChainHugging,
+}
+
+/// The layout rustfmt chooses for the statement at `column` whose parsing call
+/// is `parsed` columns wide. It keeps the chain on one line while the first
+/// line is at most 93 columns, moves the call to its own line while that line
+/// is at most 90, breaks before `.ok_or_else` up to a call line of 99 columns,
+/// moves the call to its own line again, breaking the chain under it, while the
+/// call line is under 112, and breaks the chain beyond that.
+#[implements("FR-060-AC-3")]
+fn instant_layout(column: usize, parsed: usize) -> InstantLayout {
+    let call_line = column + 16 + parsed;
+    if call_line + 16 <= 93 {
+        InstantLayout::Inline
+    } else if call_line <= 86 {
+        InstantLayout::NextLine
+    } else if call_line == 97 {
+        InstantLayout::ChainHugging
+    } else if call_line <= 99 {
+        InstantLayout::Chain
+    } else if call_line == 109 {
+        InstantLayout::NextLineChainHugging
+    } else if call_line <= 111 {
+        InstantLayout::NextLineChain
+    } else {
+        InstantLayout::Chain
     }
 }
 
@@ -326,19 +363,60 @@ pub fn render(
             } else {
                 "date_time_instant"
             };
-            let head = format!(
-                "            let instant_{index} = crate::support::{parser}({})",
-                string()
-            );
-            let inline = format!("{head}.ok_or_else(|| {{");
-            let (mut lines, indent, end) = if width(&inline) <= 100 {
-                (vec![inline], "                ", "            })?;")
-            } else {
-                (
-                    vec![head, "                .ok_or_else(|| {".to_owned()],
+            let parsed = format!("crate::support::{parser}({})", string());
+            let layout = instant_layout(indentation, width(&parsed));
+            let (mut lines, indent, end) = match layout {
+                InstantLayout::Inline => (
+                    vec![format!(
+                        "            let instant_{index} = {parsed}.ok_or_else(|| {{"
+                    )],
+                    "                ",
+                    "            })?;",
+                ),
+                InstantLayout::NextLine => (
+                    vec![
+                        format!("            let instant_{index} ="),
+                        format!("                {parsed}.ok_or_else(|| {{"),
+                    ],
                     "                    ",
                     "                })?;",
-                )
+                ),
+                InstantLayout::Chain => (
+                    vec![
+                        format!("            let instant_{index} = {parsed}"),
+                        "                .ok_or_else(|| {".to_owned(),
+                    ],
+                    "                    ",
+                    "                })?;",
+                ),
+                // A call line of exactly 97 columns leaves the closure body at the
+                // column of the `.ok_or_else` that opens it.
+                InstantLayout::ChainHugging => (
+                    vec![
+                        format!("            let instant_{index} = {parsed}"),
+                        "                .ok_or_else(|| {".to_owned(),
+                    ],
+                    "                ",
+                    "            })?;",
+                ),
+                InstantLayout::NextLineChain => (
+                    vec![
+                        format!("            let instant_{index} ="),
+                        format!("                {parsed}"),
+                        "                    .ok_or_else(|| {".to_owned(),
+                    ],
+                    "                        ",
+                    "                    })?;",
+                ),
+                InstantLayout::NextLineChainHugging => (
+                    vec![
+                        format!("            let instant_{index} ="),
+                        format!("                {parsed}"),
+                        "                    .ok_or_else(|| {".to_owned(),
+                    ],
+                    "                    ",
+                    "                })?;",
+                ),
             };
             let args = [
                 rust_string(check.identity),
@@ -347,12 +425,17 @@ pub fn render(
                 rust_string(literal),
                 string(),
             ];
-            lines.extend(call(
-                indent,
-                "crate::support::ValidationError::with_input",
-                &args,
-                "",
-            ));
+            let layout = " ".repeat(indent.len() + indentation - 12);
+            lines.extend(
+                call(
+                    &layout,
+                    "crate::support::ValidationError::with_input",
+                    &args,
+                    "",
+                )
+                .into_iter()
+                .map(|line| format!("{indent}{}", &line[layout.len()..])),
+            );
             lines.push(end.to_owned());
             lines.extend(condition(
                 check,
