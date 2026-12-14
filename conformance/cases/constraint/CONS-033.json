@@ -57,7 +57,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "or enumerated value of an `integer` subject) is a canonical integer string"
+			"quote": "never a binary float; and a value of a `float32` or `float64` subject is a"
 		}
 	],
 	"provenance": {

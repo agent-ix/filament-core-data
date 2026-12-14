@@ -70,7 +70,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "or enumerated value of an `integer` subject) is a canonical integer string"
+			"quote": "a `decimal` subject is a canonical decimal string (no exponent, no trailing"
 		}
 	],
 	"provenance": {

@@ -55,8 +55,8 @@
 	"derivedFrom": [
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
-			"locator": "Schema-violation sites",
-			"quote": "value-type rules and the package graph `order` rows) apply only to a bundle that"
+			"locator": "Structural model detail (issue #34)",
+			"quote": "`filament.meaning.model.value-type/v1`; on any other meaning the scalar, and a type-level `unit`, are"
 		}
 	],
 	"provenance": {

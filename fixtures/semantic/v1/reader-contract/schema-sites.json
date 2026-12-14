@@ -925,6 +925,132 @@
 			],
 			"sites": ["/ir/types/8/displayName"],
 			"derivation": "type fails at displayName; the counter of 2^53 is a rule outside the schema and applies only when the schema site set is empty, so the sites stand alone."
+		},
+		{
+			"id": "construct-defect-beside-a-site",
+			"applicator": "type",
+			"criteria": ["FR-142-AC-21", "FR-036-AC-26"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/9/identity",
+					"value": "ix://agent-ix/conformance/Root"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/9/kind",
+					"value": {
+						"module": "agent-ix/conformance",
+						"name": "rec"
+					}
+				},
+				{
+					"op": "test",
+					"path": "/ir/types/8/displayName",
+					"value": "Node"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/displayName",
+					"value": 5
+				}
+			],
+			"sites": ["/ir/types/8/displayName"],
+			"derivation": "type fails at displayName; the kind of the Root type names no entry, a rule outside the schema that applies only when the schema site set is empty, so the sites stand alone."
+		},
+		{
+			"id": "unused-kind-beside-a-site",
+			"applicator": "type",
+			"criteria": ["FR-142-AC-21", "FR-036-AC-26"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				},
+				{
+					"op": "test",
+					"path": "/ir/types/8/displayName",
+					"value": "Node"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/displayName",
+					"value": 5
+				}
+			],
+			"sites": ["/ir/types/8/displayName"],
+			"derivation": "type fails at displayName; the unused kind is a rule outside the schema that applies only when the schema site set is empty, so the sites stand alone."
+		},
+		{
+			"id": "decimal-precision-counter",
+			"applicator": "field",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/8/fields/1/identity",
+					"value": "ix://agent-ix/conformance/Node/label"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/1/typeRef",
+					"value": "ix://filament/native/Decimal"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/decimal",
+					"value": {
+						"precision": 9007199254740992,
+						"scale": 2
+					}
+				}
+			],
+			"sites": ["/ir/types/8/fields/1/decimal/precision"],
+			"derivation": "a decimal precision above 2^53 - 1 exceeds the schema maximum of 38, so the schema refuses it at the precision."
+		},
+		{
+			"id": "decimal-scale-counter",
+			"applicator": "field",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/8/fields/1/identity",
+					"value": "ix://agent-ix/conformance/Node/label"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/1/typeRef",
+					"value": "ix://filament/native/Decimal"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/decimal",
+					"value": {
+						"precision": 10,
+						"scale": 9007199254740992
+					}
+				}
+			],
+			"sites": ["/ir/types/8/fields/1/decimal/scale"],
+			"derivation": "a decimal scale above 2^53 - 1 exceeds the schema maximum of 38, so the schema refuses it at the scale."
 		}
 	]
 }

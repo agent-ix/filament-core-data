@@ -510,6 +510,214 @@
 			],
 			"sites": [],
 			"derivation": "the kind resolves to a value-type construct, so the Rational scalar is admitted."
+		},
+		{
+			"id": "counter-multiplicity-lower",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/0/multiplicity/lower",
+					"value": 9007199254740992
+				}
+			],
+			"sites": ["/ir/types/8/fields/0/multiplicity/lower"],
+			"derivation": "a multiplicity lower bound is a counter and 2^53 is above the largest counter."
+		},
+		{
+			"id": "counter-map-bound-lower",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/5/keys",
+					"value": "ix://agent-ix/conformance/Text"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/5/bound",
+					"value": {
+						"lower": 9007199254740992,
+						"upper": 9007199254740991
+					}
+				}
+			],
+			"sites": ["/ir/types/5/bound/lower"],
+			"derivation": "a map lower bound is a counter and 2^53 is above the largest counter, while the upper bound 2^53 - 1 is the largest counter."
+		},
+		{
+			"id": "counter-end-line",
+			"rule": "counter",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/9/origin/source/endLine",
+					"value": 9007199254740992
+				}
+			],
+			"sites": ["/ir/types/9/origin/source/endLine"],
+			"derivation": "an end line is a counter and 2^53 is above the largest counter."
+		},
+		{
+			"id": "kind-declared-twice",
+			"rule": "kind",
+			"criteria": ["FR-142-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				},
+				{
+					"op": "test",
+					"path": "/ir/types/9/identity",
+					"value": "ix://agent-ix/conformance/Root"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/9/kind",
+					"value": {
+						"module": "agent-ix/conformance",
+						"name": "rec"
+					}
+				},
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				}
+			],
+			"sites": ["/ir/constructs/1/kind"],
+			"derivation": "the second entry declares a kind an earlier entry declares, so the later entry's kind is refused."
+		},
+		{
+			"id": "kind-unused",
+			"rule": "kind",
+			"criteria": ["FR-142-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				}
+			],
+			"sites": ["/ir/constructs/0/kind"],
+			"derivation": "no type or population is of the declared kind and its meaning is not the population meaning, so the entry's kind is refused."
+		},
+		{
+			"id": "kind-unused-population",
+			"rule": "kind",
+			"criteria": ["FR-142-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.population/v1",
+							"members": {}
+						}
+					}
+				}
+			],
+			"sites": [],
+			"derivation": "an unused entry with the population meaning is admitted."
+		},
+		{
+			"id": "kind-unused-and-declared-twice",
+			"rule": "kind",
+			"criteria": ["FR-142-AC-21"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				},
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.entity/v1",
+							"members": {}
+						}
+					}
+				}
+			],
+			"sites": ["/ir/constructs/0/kind", "/ir/constructs/1/kind"],
+			"derivation": "the first entry is unused and the second repeats its kind, so each entry's kind is refused once."
 		}
 	]
 }

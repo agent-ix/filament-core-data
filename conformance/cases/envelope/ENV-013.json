@@ -1,0 +1,58 @@
+{
+	"id": "ENV-013",
+	"title": "An unused kind that is not the population meaning is refused at its kind",
+	"family": "envelope",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/constructs/-",
+			"value": {
+				"kind": {
+					"module": "agent-ix/conformance",
+					"name": "rec"
+				},
+				"moduleVersion": "1.0.0",
+				"construct": {
+					"identity": "value",
+					"shape": "record",
+					"meaning": "filament.meaning.model.entity/v1",
+					"members": {}
+				}
+			}
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "`SCHEMA_VIOLATION` at its `kind`; a kind declared twice and an unused kind are refused at the later"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2315",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/constructs/0/kind",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "construct: no type or population is of that kind",
+					"owner": "ix://agent-ix/filament-core-data/conformance/oracle",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

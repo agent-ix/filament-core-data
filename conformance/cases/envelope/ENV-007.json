@@ -49,7 +49,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "A kind with no entry, a kind declared twice and a declaration outside the vocabulary or its"
+			"quote": "A type or population whose `kind` names no `constructs` entry is refused with"
 		}
 	],
 	"provenance": {

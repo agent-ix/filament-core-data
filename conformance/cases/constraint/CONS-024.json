@@ -40,7 +40,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "A constraint whose `appliesTo` is `ix://filament/native/Clock` is admitted with `min` or"
+			"quote": "A constraint whose `appliesTo` is `ix://filament/native/Clock` or an alias that reaches it is"
 		}
 	],
 	"provenance": {

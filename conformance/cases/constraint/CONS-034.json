@@ -1,6 +1,6 @@
 {
 	"id": "CONS-034",
-	"title": "Enumerated values inside the domain of an integer, a decimal and a float32 subject are admitted",
+	"title": "Enumerated values inside a decimal subject's policy are admitted",
 	"family": "constraint",
 	"class": "positive",
 	"kind": "document",
@@ -70,7 +70,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "or enumerated value of an `integer` subject) is a canonical integer string"
+			"quote": "a `decimal` subject is a canonical decimal string (no exponent, no trailing"
 		}
 	],
 	"provenance": {

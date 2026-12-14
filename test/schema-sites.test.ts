@@ -213,7 +213,7 @@ describe("the oracle's schema-violation sites", () => {
 describe("the oracle's decisions beyond the schema", () => {
 	/** Traces: TC-2140, TC-2141, TC-2142, TC-2146, TC-2147; FR-144-AC-27, FR-144-AC-28, FR-068-AC-52, FR-068-AC-53, FR-068-AC-54, FR-142-AC-21, FR-142-AC-22, FR-142-AC-23. */
 	it("TC-2140 reports each row of the rule table at its stated sites and admits a schema-valid bundle with none", () => {
-		expect(rules.rows.length).toBeGreaterThanOrEqual(19);
+		expect(rules.rows.length).toBeGreaterThanOrEqual(26);
 		for (const row of rules.rows) {
 			const bundle = bundleOf(row);
 			expect(refuses(bundle), `${row.id} is schema valid`).toBe(false);
@@ -232,7 +232,7 @@ describe("the oracle's decisions beyond the schema", () => {
 	const CONSTRAINT = "/ir/types/8/constraints/0";
 	const OWN = "/ir/types/8/fields/1/constraints/0";
 
-	/** Traces: TC-2143; FR-146-AC-26. */
+	/** Traces: TC-2143; FR-146-AC-26, FR-146-AC-28. */
 	it("TC-2143 admits a min or max bound on the native clock and refuses any other keyword or operand where it lies", () => {
 		expect(decide("CONS-024")).toEqual([]);
 		expect(decide("CONS-025")).toEqual([
@@ -244,6 +244,32 @@ describe("the oracle's decisions beyond the schema", () => {
 		expect(decide("CONS-027")).toEqual([
 			`INVALID_OPERAND@${CONSTRAINT}/operands/value`,
 		]);
+		// a constraint on an alias that reaches the clock is decided the same way
+		expect(decide("CONS-035")).toEqual([]);
+		expect(decide("CONS-036")).toEqual([
+			`CONSTRAINT_NOT_APPLICABLE@${CONSTRAINT}/keyword`,
+		]);
+		for (const id of ["CONS-037", "CONS-038", "CONS-040"]) {
+			expect(decide(id), id).toEqual([
+				`INVALID_OPERAND@${CONSTRAINT}/operands/value`,
+			]);
+		}
+		expect(decide("CONS-039")).toEqual([
+			`INTEGER_OUTSIDE_I128@${CONSTRAINT}/operands/value`,
+		]);
+		expect(decide("CONS-041")).toEqual([
+			`CONSTRAINT_NOT_APPLICABLE@${CONSTRAINT}/keyword`,
+		]);
+		// the clock is admitted as an alias target, a reference target and a field type
+		for (const id of ["ALIAS-006", "REF-008", "PRES-019"]) {
+			expect(decide(id), id).toEqual([]);
+		}
+		// a clock member's own list is refused at the list, whatever it holds
+		for (const id of ["PRES-020", "PRES-021"]) {
+			expect(decide(id), id).toEqual([
+				"INVALID_CLOCK_MEMBER@/ir/types/8/fields/1/constraints",
+			]);
+		}
 	});
 
 	/** Traces: TC-2144, TC-2145; FR-144-AC-29, FR-144-AC-30. */
@@ -261,5 +287,11 @@ describe("the oracle's decisions beyond the schema", () => {
 			]);
 		}
 		expect(decide("CONS-034")).toEqual([]);
+		expect(decide("CONS-042")).toEqual([
+			`INTEGER_OUTSIDE_I128@${OWN}/operands/value`,
+		]);
+		expect(decide("CONS-043")).toEqual([
+			`INTEGER_OUTSIDE_I128@${OWN}/operands/values/0`,
+		]);
 	});
 });
