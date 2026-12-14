@@ -1,0 +1,63 @@
+{
+	"id": "ENV-007",
+	"title": "A type whose kind names a declared constructs entry is admitted",
+	"family": "envelope",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/constructs/-",
+			"value": {
+				"kind": {
+					"module": "agent-ix/conformance",
+					"name": "rec"
+				},
+				"moduleVersion": "1.0.0",
+				"construct": {
+					"identity": "value",
+					"shape": "record",
+					"meaning": "filament.meaning.model.entity/v1",
+					"members": {}
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/kind",
+			"value": "record"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/kind",
+			"value": {
+				"module": "agent-ix/conformance",
+				"name": "rec"
+			}
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A type or population whose `kind` names no `constructs` entry is refused with"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2315",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

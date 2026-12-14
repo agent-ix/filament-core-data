@@ -1,0 +1,62 @@
+{
+	"id": "PKG-015",
+	"title": "A package export out of identity order is refused at the export",
+	"family": "package",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/packageGraph/packages/0/identity",
+			"value": "agent-ix/conformance"
+		},
+		{
+			"op": "test",
+			"path": "/packageGraph/packages/0/exports",
+			"value": [
+				"ix://agent-ix/conformance/Node",
+				"ix://agent-ix/conformance/Root"
+			]
+		},
+		{
+			"op": "replace",
+			"path": "/packageGraph/packages/0/exports",
+			"value": [
+				"ix://agent-ix/conformance/Root",
+				"ix://agent-ix/conformance/Node"
+			]
+		}
+	],
+	"covers": ["CR-package"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "each `imports` and `exports` list increasing, in code-unit order (refused at the"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2321",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/packageGraph/packages/0/exports/1",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "order: exports must increase by identity",
+					"owner": "ix://agent-ix/filament-core-data/conformance/oracle",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

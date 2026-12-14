@@ -1,0 +1,51 @@
+{
+	"id": "SEQMAP-005",
+	"title": "A map bound of 2^53 - 1 is admitted",
+	"family": "sequence-map",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/5/identity",
+			"value": "ix://agent-ix/conformance/TextMap"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/5/keys",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/5/identity",
+			"value": "ix://agent-ix/conformance/TextMap"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/5/bound",
+			"value": {
+				"lower": 0,
+				"upper": 9007199254740991
+			}
+		}
+	],
+	"covers": ["CR-sequence-map"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "is a JSON integer no greater than 2^53 - 1; an integer value (a bound, default"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

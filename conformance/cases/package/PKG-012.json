@@ -1,0 +1,51 @@
+{
+	"id": "PKG-012",
+	"title": "A package graph whose root names no entry is refused at the root",
+	"family": "package",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/packageGraph/rootPackage",
+			"value": "agent-ix/conformance"
+		},
+		{
+			"op": "replace",
+			"path": "/packageGraph/rootPackage",
+			"value": "agent-ix/other"
+		}
+	],
+	"covers": ["CR-package"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "The package graph `order` rows are the root package named by exactly one entry of"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2321",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/packageGraph/rootPackage",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "order: root package must appear exactly once",
+					"owner": "ix://agent-ix/filament-core-data/conformance/oracle",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

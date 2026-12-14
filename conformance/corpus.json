@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.5.0",
+	"corpusVersion": "4.6.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -388,6 +388,12 @@
 			"class": "negative"
 		},
 		{
+			"id": "ALIAS-006",
+			"path": "conformance/cases/alias/ALIAS-006.json",
+			"family": "alias",
+			"class": "positive"
+		},
+		{
 			"id": "CLAUSE-001",
 			"path": "conformance/cases/clause/CLAUSE-001.json",
 			"family": "clause",
@@ -580,6 +586,138 @@
 			"class": "negative"
 		},
 		{
+			"id": "CONS-022",
+			"path": "conformance/cases/constraint/CONS-022.json",
+			"family": "constraint",
+			"class": "boundary"
+		},
+		{
+			"id": "CONS-023",
+			"path": "conformance/cases/constraint/CONS-023.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-024",
+			"path": "conformance/cases/constraint/CONS-024.json",
+			"family": "constraint",
+			"class": "positive"
+		},
+		{
+			"id": "CONS-025",
+			"path": "conformance/cases/constraint/CONS-025.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-026",
+			"path": "conformance/cases/constraint/CONS-026.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-027",
+			"path": "conformance/cases/constraint/CONS-027.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-028",
+			"path": "conformance/cases/constraint/CONS-028.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-029",
+			"path": "conformance/cases/constraint/CONS-029.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-030",
+			"path": "conformance/cases/constraint/CONS-030.json",
+			"family": "constraint",
+			"class": "boundary"
+		},
+		{
+			"id": "CONS-031",
+			"path": "conformance/cases/constraint/CONS-031.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-032",
+			"path": "conformance/cases/constraint/CONS-032.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-033",
+			"path": "conformance/cases/constraint/CONS-033.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-034",
+			"path": "conformance/cases/constraint/CONS-034.json",
+			"family": "constraint",
+			"class": "positive"
+		},
+		{
+			"id": "CONS-035",
+			"path": "conformance/cases/constraint/CONS-035.json",
+			"family": "constraint",
+			"class": "positive"
+		},
+		{
+			"id": "CONS-036",
+			"path": "conformance/cases/constraint/CONS-036.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-037",
+			"path": "conformance/cases/constraint/CONS-037.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-038",
+			"path": "conformance/cases/constraint/CONS-038.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-039",
+			"path": "conformance/cases/constraint/CONS-039.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-040",
+			"path": "conformance/cases/constraint/CONS-040.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-041",
+			"path": "conformance/cases/constraint/CONS-041.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-042",
+			"path": "conformance/cases/constraint/CONS-042.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-043",
+			"path": "conformance/cases/constraint/CONS-043.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",
@@ -666,6 +804,66 @@
 		{
 			"id": "ENV-006",
 			"path": "conformance/cases/envelope/ENV-006.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
+			"id": "ENV-007",
+			"path": "conformance/cases/envelope/ENV-007.json",
+			"family": "envelope",
+			"class": "positive"
+		},
+		{
+			"id": "ENV-008",
+			"path": "conformance/cases/envelope/ENV-008.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
+			"id": "ENV-009",
+			"path": "conformance/cases/envelope/ENV-009.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
+			"id": "ENV-010",
+			"path": "conformance/cases/envelope/ENV-010.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
+			"id": "ENV-011",
+			"path": "conformance/cases/envelope/ENV-011.json",
+			"family": "envelope",
+			"class": "positive"
+		},
+		{
+			"id": "ENV-012",
+			"path": "conformance/cases/envelope/ENV-012.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
+			"id": "ENV-013",
+			"path": "conformance/cases/envelope/ENV-013.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
+			"id": "ENV-014",
+			"path": "conformance/cases/envelope/ENV-014.json",
+			"family": "envelope",
+			"class": "positive"
+		},
+		{
+			"id": "ENV-015",
+			"path": "conformance/cases/envelope/ENV-015.json",
+			"family": "envelope",
+			"class": "positive"
+		},
+		{
+			"id": "ENV-016",
+			"path": "conformance/cases/envelope/ENV-016.json",
 			"family": "envelope",
 			"class": "negative"
 		},
@@ -778,6 +976,18 @@
 			"class": "negative"
 		},
 		{
+			"id": "OP-009",
+			"path": "conformance/cases/operation/OP-009.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
+			"id": "OP-010",
+			"path": "conformance/cases/operation/OP-010.json",
+			"family": "operation",
+			"class": "positive"
+		},
+		{
 			"id": "PKG-001",
 			"path": "conformance/cases/package/PKG-001.json",
 			"family": "package",
@@ -834,6 +1044,30 @@
 		{
 			"id": "PKG-011",
 			"path": "conformance/cases/package/PKG-011.json",
+			"family": "package",
+			"class": "negative"
+		},
+		{
+			"id": "PKG-012",
+			"path": "conformance/cases/package/PKG-012.json",
+			"family": "package",
+			"class": "negative"
+		},
+		{
+			"id": "PKG-013",
+			"path": "conformance/cases/package/PKG-013.json",
+			"family": "package",
+			"class": "negative"
+		},
+		{
+			"id": "PKG-014",
+			"path": "conformance/cases/package/PKG-014.json",
+			"family": "package",
+			"class": "negative"
+		},
+		{
+			"id": "PKG-015",
+			"path": "conformance/cases/package/PKG-015.json",
 			"family": "package",
 			"class": "negative"
 		},
@@ -926,6 +1160,54 @@
 			"path": "conformance/cases/field-presence/PRES-016.json",
 			"family": "field-presence",
 			"class": "boundary"
+		},
+		{
+			"id": "PRES-017",
+			"path": "conformance/cases/field-presence/PRES-017.json",
+			"family": "field-presence",
+			"class": "boundary"
+		},
+		{
+			"id": "PRES-018",
+			"path": "conformance/cases/field-presence/PRES-018.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-019",
+			"path": "conformance/cases/field-presence/PRES-019.json",
+			"family": "field-presence",
+			"class": "positive"
+		},
+		{
+			"id": "PRES-020",
+			"path": "conformance/cases/field-presence/PRES-020.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-021",
+			"path": "conformance/cases/field-presence/PRES-021.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-022",
+			"path": "conformance/cases/field-presence/PRES-022.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-023",
+			"path": "conformance/cases/field-presence/PRES-023.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-024",
+			"path": "conformance/cases/field-presence/PRES-024.json",
+			"family": "field-presence",
+			"class": "negative"
 		},
 		{
 			"id": "PROV-001",
@@ -1054,6 +1336,30 @@
 			"class": "positive"
 		},
 		{
+			"id": "PROV-022",
+			"path": "conformance/cases/provenance/PROV-022.json",
+			"family": "provenance",
+			"class": "boundary"
+		},
+		{
+			"id": "PROV-023",
+			"path": "conformance/cases/provenance/PROV-023.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-024",
+			"path": "conformance/cases/provenance/PROV-024.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-025",
+			"path": "conformance/cases/provenance/PROV-025.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
 			"id": "REC-001",
 			"path": "conformance/cases/recursion/REC-001.json",
 			"family": "recursion",
@@ -1124,6 +1430,12 @@
 			"path": "conformance/cases/reference/REF-007.json",
 			"family": "reference",
 			"class": "negative"
+		},
+		{
+			"id": "REF-008",
+			"path": "conformance/cases/reference/REF-008.json",
+			"family": "reference",
+			"class": "positive"
 		},
 		{
 			"id": "REL-001",
@@ -1244,6 +1556,24 @@
 			"path": "conformance/cases/sequence-map/SEQMAP-004.json",
 			"family": "sequence-map",
 			"class": "evolution"
+		},
+		{
+			"id": "SEQMAP-005",
+			"path": "conformance/cases/sequence-map/SEQMAP-005.json",
+			"family": "sequence-map",
+			"class": "boundary"
+		},
+		{
+			"id": "SEQMAP-006",
+			"path": "conformance/cases/sequence-map/SEQMAP-006.json",
+			"family": "sequence-map",
+			"class": "negative"
+		},
+		{
+			"id": "SEQMAP-007",
+			"path": "conformance/cases/sequence-map/SEQMAP-007.json",
+			"family": "sequence-map",
+			"class": "negative"
 		},
 		{
 			"id": "UNION-001",

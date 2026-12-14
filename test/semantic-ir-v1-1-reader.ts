@@ -1007,6 +1007,36 @@ function checkConstraint(
 			});
 		}
 	}
+	if (keyword === "enumValues" && resolved.kind === "scalar") {
+		const values = Array.isArray(operands.values) ? operands.values : [];
+		values.forEach((value, position) => {
+			const integerValue = canonicalInteger(value) ? value : undefined;
+			const valid =
+				resolved.scalar === "integer"
+					? integerValue !== undefined && withinI128(integerValue)
+					: resolved.scalar === "decimal"
+						? decimalWithinPolicy(value, policies[0]?.decimal)
+						: resolved.scalar === "float32"
+							? typeof value === "number" &&
+								Number.isFinite(value) &&
+								Math.fround(value) === value
+							: resolved.scalar === "float64"
+								? typeof value === "number" && Number.isFinite(value)
+								: true;
+			if (!valid) {
+				diagnostics.push({
+					code:
+						resolved.scalar === "integer" &&
+						integerValue !== undefined &&
+						!withinI128(integerValue)
+							? "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128"
+							: "agent-ix.semantic-ir.INVALID_OPERAND",
+					path: `${path}.operands.values.${position}`,
+					message: "an enumerated value is spelled for its subject scalar",
+				});
+			}
+		});
+	}
 }
 
 function checkTypeDefinition(

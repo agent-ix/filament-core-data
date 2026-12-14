@@ -1524,13 +1524,16 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
         && declaration_position
             .and_then(|position| table.entries[position].declaration.as_ref())
             .is_some_and(|declaration| declaration.meaning == VALUE_TYPE_MEANING);
-    if rational && !rational_value_type {
+    // A kind that names no constructs entry has no meaning to check: its own
+    // finding stands alone.
+    let other_meaning = rational && declaration_position.is_some() && !rational_value_type;
+    if other_meaning {
         f.rule(
             &child(at, "scalar"),
             "the Rational scalar is carried by a Rational value type only",
         );
     }
-    if definition.has("unit") && rational && !rational_value_type {
+    if definition.has("unit") && other_meaning {
         f.rule(
             &child(at, "unit"),
             "a type-level unit is carried by a Rational value type only",

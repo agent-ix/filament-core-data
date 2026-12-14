@@ -1,0 +1,73 @@
+{
+	"id": "CONS-038",
+	"title": "A rational bound with a denominator of one is refused at the operand",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/identity",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/clock-max-whole",
+				"keyword": "max",
+				"appliesTo": "ix://filament/native/Clock",
+				"operands": {
+					"value": "1/1"
+				},
+				"diagnosticCode": "agent-ix.conformance.CLOCK_MAX_WHOLE",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "admitted with `min` or `max` and a canonical non-negative rational `operands.value`; any other keyword"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2308",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/constraints/0/operands/value",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_OPERAND",
+					"severity": "error",
+					"message": "a clock bound is a canonical non-negative rational string",
+					"owner": "ix://agent-ix/conformance/constraint/clock-max-whole",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

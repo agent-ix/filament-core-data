@@ -1,5 +1,7 @@
 use agent_ix_semantic_ir::{json::Json, regex262};
 
+use ix_trace_rs::implements;
+
 use super::text;
 
 /// Where a defect is reported, under the constraint object.
@@ -7,6 +9,8 @@ pub(super) enum Site {
     Constraint,
     Keyword,
     Operand(&'static str),
+    /// One item of the `values` operand.
+    Item(usize),
 }
 
 pub(super) struct Defect {
@@ -15,7 +19,16 @@ pub(super) struct Defect {
     pub(super) message: &'static str,
 }
 
-pub(super) fn check(constraint: &Json, kind: Option<&str>, scalar: Option<&str>) -> Option<Defect> {
+/// A decimal policy: `precision` and `scale`.
+pub(super) type Policy = (i64, i64);
+
+#[implements("FR-144-AC-29")]
+pub(super) fn check(
+    constraint: &Json,
+    kind: Option<&str>,
+    scalar: Option<&str>,
+    policy: Option<Policy>,
+) -> Option<Defect> {
     let keyword = text(constraint, "keyword")?;
     let applied = match keyword {
         "min" | "max" | "exclusiveMin" | "exclusiveMax" => scalar.is_some_and(ordered),
@@ -38,7 +51,7 @@ pub(super) fn check(constraint: &Json, kind: Option<&str>, scalar: Option<&str>)
     let operands = constraint.get("operands")?;
     let value = operands.get("value");
     let invalid = match keyword {
-        "min" | "max" | "exclusiveMin" | "exclusiveMax" if !valid_bound(scalar?, value) => {
+        "min" | "max" | "exclusiveMin" | "exclusiveMax" if !valid_bound(scalar?, value, policy) => {
             Some("value")
         }
         "minLength" | "maxLength"
@@ -57,8 +70,18 @@ pub(super) fn check(constraint: &Json, kind: Option<&str>, scalar: Option<&str>)
         _ => None,
     };
     if let Some(member) = invalid {
+        // An integer bound spelled canonically but past i128 has its own code.
+        let outside = scalar == Some("integer")
+            && member == "value"
+            && value
+                .and_then(Json::as_str)
+                .is_some_and(|text| integer_shape(text) && !integer(text));
         return Some(Defect {
-            code: "agent-ix.semantic-ir.INVALID_OPERAND",
+            code: if outside {
+                OUTSIDE_I128
+            } else {
+                INVALID_OPERAND
+            },
             site: Site::Operand(member),
             message: "a bound operand is typed for the scalar its subject resolves to",
         });
@@ -80,17 +103,84 @@ fn ordered(scalar: &str) -> bool {
     )
 }
 
-fn valid_bound(kind: &str, value: Option<&Json>) -> bool {
+fn valid_bound(kind: &str, value: Option<&Json>, policy: Option<Policy>) -> bool {
     let Some(value) = value else {
         return false;
     };
     match kind {
         "integer" => value.as_str().is_some_and(integer),
-        "decimal" => value.as_str().is_some_and(decimal),
+        "decimal" => value
+            .as_str()
+            .is_some_and(|text| decimal(text) && policy.is_some_and(|p| within_policy(text, p))),
         "float32" | "float64" | "number" => value.as_f64().is_some_and(f64::is_finite),
         "date" | "datetime" | "duration" => value.as_str().is_some(),
         _ => false,
     }
+}
+
+/// Whether a canonical decimal string has at most `precision - scale` integer
+/// digits and at most `scale` fraction digits, a leading `0` not counted.
+fn within_policy(value: &str, (precision, scale): Policy) -> bool {
+    let unsigned = value.strip_prefix('-').unwrap_or(value);
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let integer_digits = if whole == "0" { 0 } else { whole.len() as i64 };
+    integer_digits <= precision - scale && fraction.len() as i64 <= scale
+}
+
+/// Decides each item of an `enumValues` operand against the subject scalar: a
+/// canonical integer string, a canonical decimal string within the policy, or
+/// a finite JSON number (exactly a binary32 value on `float32`).
+#[implements("FR-144-AC-30")]
+pub(super) fn enum_items(
+    constraint: &Json,
+    scalar: Option<&str>,
+    policy: Option<Policy>,
+) -> Vec<Defect> {
+    let items = constraint
+        .get("operands")
+        .and_then(|operands| operands.get("values"))
+        .and_then(Json::as_array)
+        .unwrap_or_default();
+    let mut found = Vec::new();
+    for (position, item) in items.iter().enumerate() {
+        let code = match scalar {
+            Some("integer") => match item.as_str() {
+                Some(text) if integer_shape(text) && integer(text) => continue,
+                Some(text) if integer_shape(text) => OUTSIDE_I128,
+                _ => INVALID_OPERAND,
+            },
+            Some("decimal") => {
+                if item.as_str().is_some_and(|text| {
+                    decimal(text) && policy.is_some_and(|p| within_policy(text, p))
+                }) {
+                    continue;
+                }
+                INVALID_OPERAND
+            }
+            Some("float32") => {
+                if item
+                    .as_f64()
+                    .is_some_and(|number| number.is_finite() && f64::from(number as f32) == number)
+                {
+                    continue;
+                }
+                INVALID_OPERAND
+            }
+            Some("float64") => {
+                if item.as_f64().is_some_and(f64::is_finite) {
+                    continue;
+                }
+                INVALID_OPERAND
+            }
+            _ => continue,
+        };
+        found.push(Defect {
+            code,
+            site: Site::Item(position),
+            message: "an enumerated value is spelled for the scalar its subject resolves to",
+        });
+    }
+    found
 }
 
 fn integer(value: &str) -> bool {
@@ -136,15 +226,16 @@ fn decimal(value: &str) -> bool {
         && fraction.bytes().all(|digit| digit.is_ascii_digit())
 }
 
-/// Decides a constraint whose subject is a quantity: only `min` and `max` state
-/// a bound, and the bound is a canonical rational string within `i128`.
-pub(super) fn quantity_bound(constraint: &Json) -> Option<Defect> {
+/// Decides a constraint whose subject is a quantity or a clock: only `min` and
+/// `max` state a bound, and the bound is a canonical rational string within
+/// `i128`, non-negative for a clock.
+pub(super) fn rational_bound(constraint: &Json, clock: bool) -> Option<Defect> {
     let keyword = text(constraint, "keyword")?;
     if !matches!(keyword, "min" | "max") {
         return Some(Defect {
             code: "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
             site: Site::Keyword,
-            message: "only min and max state a bound on a quantity",
+            message: "only min and max state a bound on a quantity or a clock",
         });
     }
     let bound = constraint
@@ -152,13 +243,14 @@ pub(super) fn quantity_bound(constraint: &Json) -> Option<Defect> {
         .and_then(|operands| operands.get("value"))
         .and_then(Json::as_str);
     let code = match bound.map_or(Err(INVALID_OPERAND), rational) {
+        Ok(()) if clock && bound.is_some_and(|text| text.starts_with('-')) => INVALID_OPERAND,
         Ok(()) => return None,
         Err(code) => code,
     };
     Some(Defect {
         code,
         site: Site::Operand("value"),
-        message: "a quantity bound is a canonical rational string",
+        message: "a quantity or clock bound is a canonical rational string",
     })
 }
 

@@ -1,0 +1,50 @@
+{
+	"id": "ENV-015",
+	"title": "An occurrence whose free-form value holds a bound-shaped member of 2^53 is admitted",
+	"family": "envelope",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/occurrences/0/identity",
+			"value": "ix://agent-ix/conformance/occurrence/root-1"
+		},
+		{
+			"op": "test",
+			"path": "/ir/occurrences/0/value",
+			"value": {
+				"name": "root",
+				"node": "ix://agent-ix/conformance/Node"
+			}
+		},
+		{
+			"op": "replace",
+			"path": "/ir/occurrences/0/value",
+			"value": {
+				"bound": {
+					"upper": 9007199254740992
+				}
+			}
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "Only the members named here are counters: no member inside a free-form"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}
