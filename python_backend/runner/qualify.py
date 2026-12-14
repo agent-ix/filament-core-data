@@ -266,7 +266,7 @@ def build() -> tuple[dict[str, Any], dict[str, Any]]:
     gaps["gaps"].append(
         {
             "construct": (
-                "GAP-011: a `reference` whose target no type, import, or lock"
+                "ADR-0009: a `reference` whose target no type, import, or lock"
                 " export supplies"
             ),
             "probe": None,
@@ -274,14 +274,13 @@ def build() -> tuple[dict[str, Any], dict[str, Any]]:
             "severity": "medium",
             "closableByPreparation": False,
             "disposition": (
-                "Deferred to the program owner, not decided here. "
-                "`conformance/contract-gaps.json` GAP-011 records that "
-                "`contracts-v1.md` states a resolution rule for relationship "
-                "targets and none for a `reference` target, and its own "
-                "consequence text says a generated-package backend must decide "
-                "whether to emit a type for a reference it cannot resolve. The "
-                "profile's `--strict-refs` governs an unresolved JSON Schema "
-                "`$ref`, which is a different construct and does not answer it."
+                "Decided by `docs/semantic-data-system/adr/0009-reference-target-"
+                "resolution.md`, not by this backend: a target resolves to a type "
+                "declared in the document, a lock export, or an export named by a "
+                "declared manifest import, and a target that resolves to none of "
+                "those is refused. The profile's `--strict-refs` governs an "
+                "unresolved JSON Schema `$ref`, which is a different construct and "
+                "does not answer it."
             ),
             "note": "Corpus cases REF-001..004 pin the oracle's reading.",
         }

@@ -1,8 +1,6 @@
 {
-	"corpusVersion": "4.9.0",
-	"contractVersions": [
-		"2.0.0"
-	],
+	"corpusVersion": "4.11.0",
+	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
 	"minimizationBudget": 64,
@@ -1784,6 +1782,12 @@
 		{
 			"id": "PROV-025",
 			"path": "conformance/cases/provenance/PROV-025.json",
+			"family": "provenance",
+			"class": "negative"
+		},
+		{
+			"id": "PROV-026",
+			"path": "conformance/cases/provenance/PROV-026.json",
 			"family": "provenance",
 			"class": "negative"
 		},
