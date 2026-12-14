@@ -183,9 +183,14 @@ function valueAdmitted(scalar: string | undefined, value: unknown): boolean {
 		return (
 			typeof value === "string" && /^(0|-?[1-9][0-9]*)(\.[0-9]+)?$/.test(value)
 		);
-	if (scalar === "float32" || scalar === "float64")
+	if (scalar === "float64")
 		return typeof value === "number" && Number.isFinite(value);
-	if (scalar === "boolean") return typeof value === "boolean";
+	if (scalar === "float32")
+		return (
+			typeof value === "number" &&
+			Number.isFinite(value) &&
+			Math.fround(value) === value
+		);
 	return true;
 }
 
@@ -487,6 +492,7 @@ function checkSpecialMember(
 	types: Map<string, JsonObject>,
 	fields: Map<string, JsonObject>,
 	diagnostics: Diagnostic[],
+	result = false,
 ): boolean {
 	const special = specialKind(types, fields, member.typeRef);
 	if (special === undefined) return false;
@@ -508,8 +514,17 @@ function checkSpecialMember(
 			path: `${path}.${name}`,
 			message: `forbidden or invalid ${clock ? "Clock" : "quantity"} member ${name}`,
 		});
+	// An operation result over the clock raises the stray decimal policy rule
+	// alone (FR-144), not the clock member code.
+	if (clock && result && isObject(member.decimal))
+		diagnostics.push({
+			code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+			path: `${path}.decimal`,
+			message: "a decimal policy applies only to a decimal subject",
+		});
 	for (const name of ["unit", "decimal", "textProfile", "defaultValue"])
-		if (Object.hasOwn(member, name)) emit(name);
+		if (Object.hasOwn(member, name) && !(clock && result && name === "decimal"))
+			emit(name);
 	if (Object.hasOwn(member, "defaultKind") && member.defaultKind !== "none")
 		emit("defaultKind");
 	if (Array.isArray(member.constraints) && member.constraints.length > 0)
@@ -865,18 +880,17 @@ function checkField(
 			message: `typeRef does not resolve: ${String(field.typeRef)}`,
 		});
 	}
-	// FR-144: a decimal policy applies only to a decimal subject. Rust and
-	// Node raise DECIMAL_POLICY_CONFLICT at the field for every non-decimal
-	// scalar; this reader raised nothing (QSL-1807 FND-005 residual).
+	// FR-144: a node that carries `decimal` applies it only to a decimal
+	// subject: a walk that reaches anything else raises the conflict at that
+	// `decimal`. A walk that resolves to nothing raises nothing here.
 	if (
-		resolved?.kind === "scalar" &&
-		resolved.scalar !== "decimal" &&
-		(isObject(field.decimal) ||
-			decimalPolicies(types, field.typeRef, fields).length > 0)
+		isObject(field.decimal) &&
+		resolved !== undefined &&
+		!(resolved.kind === "scalar" && resolved.scalar === "decimal")
 	)
 		diagnostics.push({
 			code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
-			path,
+			path: `${path}.decimal`,
 			message: "a decimal policy applies only to a decimal subject",
 		});
 	checkDecimalWalk(types, fields, field.typeRef, field, path, diagnostics);
@@ -908,24 +922,41 @@ function checkField(
 			});
 		}
 	}
-	if (
-		Object.hasOwn(field, "defaultValue") &&
-		resolved?.kind === "scalar" &&
-		(!valueAdmitted(resolved.scalar, field.defaultValue) ||
-			(resolved.scalar === "decimal" &&
-				!decimalWithinPolicy(
-					field.defaultValue,
-					(isObject(field.decimal)
-						? field
-						: decimalPolicies(types, field.typeRef, fields)[0]
-					)?.decimal,
-				)))
-	) {
-		diagnostics.push({
-			code: "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
-			path: `${path}.defaultValue`,
-			message: "the default value is outside the exact scalar wire domain",
-		});
+	if (Object.hasOwn(field, "defaultValue") && resolved?.kind === "scalar") {
+		const policy = (
+			isObject(field.decimal)
+				? field
+				: decimalPolicies(types, field.typeRef, fields)[0]
+		)?.decimal;
+		const multiple =
+			isObject(field.multiplicity) && field.multiplicity.upper !== 1;
+		const elements =
+			multiple && Array.isArray(field.defaultValue)
+				? field.defaultValue
+				: [field.defaultValue];
+		const broken = elements.filter(
+			(element) =>
+				!valueAdmitted(resolved.scalar, element) ||
+				(resolved.scalar === "decimal" &&
+					!decimalWithinPolicy(element, policy)),
+		);
+		if (broken.length > 0) {
+			// FR-144: an integer outside the i128 range is that code alone; any
+			// other failing default is one INVALID_DEFAULT_VALUE at the default.
+			const outside = broken.some(
+				(element) =>
+					resolved.scalar === "integer" &&
+					canonicalInteger(element) &&
+					!withinI128(element),
+			);
+			diagnostics.push({
+				code: outside
+					? "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128"
+					: "agent-ix.semantic-ir.INVALID_DEFAULT_VALUE",
+				path: `${path}.defaultValue`,
+				message: "the default value is outside the exact scalar wire domain",
+			});
+		}
 	}
 	// A constrained field keeps its constraints inline, with no alias node
 	// between them (gap 1 of FCD #199/#200); each one's `appliesTo` already
@@ -1183,6 +1214,114 @@ function checkTypeDefinition(
 				message: "an option inner must name a non-option value type",
 			});
 	}
+	if (isObject(definition.decimal)) {
+		// FR-144: a type definition applies its policy only to a decimal
+		// subject; an alias is judged by the walk from its `target`.
+		const reached =
+			definition.kind === "alias"
+				? resolveKind(types, definition.target)
+				: {
+						kind: String(definition.kind),
+						scalar:
+							typeof definition.scalar === "string"
+								? definition.scalar
+								: undefined,
+					};
+		if (
+			reached !== undefined &&
+			!(reached.kind === "scalar" && reached.scalar === "decimal")
+		)
+			diagnostics.push({
+				code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+				path: `${path}.decimal`,
+				message: "a decimal policy applies only to a decimal subject",
+			});
+	}
+	const unresolved = (reference: unknown) =>
+		typeof reference === "string" &&
+		!types.has(reference) &&
+		reference !== CLOCK_REFERENCE &&
+		nativeScalar(reference) === undefined &&
+		!reference.startsWith(QUANTITY_REFERENCE);
+	const elementMember =
+		definition.kind === "sequence"
+			? "items"
+			: definition.kind === "map"
+				? "values"
+				: undefined;
+	if (elementMember !== undefined && unresolved(definition[elementMember]))
+		diagnostics.push({
+			code: "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE",
+			path: `${path}.${elementMember}`,
+			message: "an element type resolves to a declared type",
+		});
+	for (const [index, variant] of asArray(definition.variants).entries())
+		if (unresolved(variant.payloadType))
+			diagnostics.push({
+				code: "agent-ix.semantic-ir.UNRESOLVED_VARIANT_PAYLOAD",
+				path: `${path}.variants.${index}.payloadType`,
+				message: "a variant payload type resolves to a declared type",
+			});
+	if (definition.kind === "map" && typeof definition.keys === "string") {
+		// A map's `keys` names a declared scalar key type; a chain that ends
+		// at nothing or closes a cycle is the alias rule's to report.
+		const keyNatives = new Set([
+			"Boolean",
+			"Integer",
+			"Float32",
+			"Float64",
+			"Text",
+			"String",
+			"UUID",
+			"Timestamp",
+			"Bytes",
+			"Duration",
+			"JsonObject",
+		]);
+		const walked = new Set<string>();
+		let current: string = definition.keys;
+		let verdict: string | undefined;
+		while (!walked.has(current)) {
+			walked.add(current);
+			if (current.startsWith(QUANTITY_REFERENCE)) break;
+			if (current.startsWith(NATIVE_PREFIX)) {
+				if (!keyNatives.has(current.slice(NATIVE_PREFIX.length)))
+					verdict = "INVALID_MAP_KEY";
+				break;
+			}
+			const named = types.get(current);
+			if (named === undefined) {
+				if (walked.size === 1) verdict = "UNRESOLVED_MAP_KEY";
+				break;
+			}
+			if (isAliasDefinition(named)) {
+				if (typeof named.target !== "string") break;
+				current = named.target;
+				continue;
+			}
+			const kind = named.kind;
+			if (
+				typeof kind === "string" &&
+				!(
+					kind === "enum" ||
+					(kind === "scalar" &&
+						(named.scalar === "integer" || named.scalar === "string")) ||
+					(kind === "union" &&
+						asArray(named.variants).every(
+							(variant) => variant.payloadType === undefined,
+						))
+				)
+			)
+				verdict = "INVALID_MAP_KEY";
+			break;
+		}
+		if (verdict !== undefined)
+			diagnostics.push({
+				code: `agent-ix.semantic-ir.${verdict}`,
+				path: `${path}.keys`,
+				message: "a map key is a declared scalar key type",
+			});
+	}
 	if (
 		definition.kind === "reference" &&
 		optionLeaf(types, definition.target)?.node?.kind === "option"
@@ -1402,7 +1541,20 @@ function checkTypeDefinition(
 				types,
 				fields,
 				diagnostics,
+				true,
 			);
+			const returned = resolveKind(types, operation.returns.typeRef);
+			if (
+				!special &&
+				isObject(operation.returns.decimal) &&
+				returned !== undefined &&
+				!(returned.kind === "scalar" && returned.scalar === "decimal")
+			)
+				diagnostics.push({
+					code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+					path: `${path}.operations.${index}.returns.decimal`,
+					message: "a decimal policy applies only to a decimal subject",
+				});
 			if (
 				!special &&
 				!resolveKind(types, operation.returns.typeRef) &&
