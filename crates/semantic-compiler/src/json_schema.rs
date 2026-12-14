@@ -5,6 +5,8 @@ mod keywords;
 mod tests;
 mod view;
 
+pub(crate) use keywords::unspellable_class;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 

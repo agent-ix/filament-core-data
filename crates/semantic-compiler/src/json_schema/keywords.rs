@@ -742,57 +742,170 @@ pub(super) fn writes_pattern(entry: &Json) -> bool {
 const ECMA_SPACE: &str =
     "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
 
+/// A member of a character class, as the pattern writes it.
+enum Member {
+    /// Text that stands as written: a character, a range, an escape.
+    Raw(String),
+    /// The characters a `\d`, `\w` or `\s` stands for.
+    Positive(&'static str),
+    /// The characters a `\D`, `\W` or `\S` leaves out.
+    Negative(&'static str),
+}
+
+fn class_members(escape: char) -> &'static str {
+    match escape {
+        'd' | 'D' => "0-9",
+        'w' | 'W' => "A-Za-z0-9_",
+        _ => ECMA_SPACE,
+    }
+}
+
+/// The character class that starts at `start` (the index after the `[`):
+/// whether it is negated, its members and the index after its `]`.
+fn read_class(characters: &[char], start: usize) -> Option<(bool, Vec<Member>, usize)> {
+    let mut at = start;
+    let negated = characters.get(at) == Some(&'^');
+    if negated {
+        at += 1;
+    }
+    let mut members = Vec::new();
+    while let Some(&character) = characters.get(at) {
+        at += 1;
+        match character {
+            ']' => return Some((negated, members, at)),
+            '\\' => {
+                let escape = *characters.get(at)?;
+                at += 1;
+                members.push(match escape {
+                    'd' | 'w' | 's' => Member::Positive(class_members(escape)),
+                    'D' | 'W' | 'S' => Member::Negative(class_members(escape)),
+                    _ => Member::Raw(format!("\\{escape}")),
+                });
+                // A dash after a class escape is a member, not a range operator.
+                if matches!(
+                    members.last(),
+                    Some(Member::Positive(_) | Member::Negative(_))
+                ) && characters.get(at) == Some(&'-')
+                    && characters.get(at + 1).is_some_and(|next| *next != ']')
+                {
+                    at += 1;
+                    members.push(Member::Raw("\\-".to_owned()));
+                }
+            }
+            other => members.push(Member::Raw(other.to_string())),
+        }
+    }
+    None
+}
+
+/// A class whose members hold a negated class escape and that no pattern
+/// spelling of the same characters can express alike in every engine: a
+/// negated class with such an escape beside another member.
+#[implements("FR-100-AC-57")]
+pub(crate) fn unspellable_class(pattern: &str) -> Option<String> {
+    let characters: Vec<char> = pattern.chars().collect();
+    let mut at = 0;
+    while at < characters.len() {
+        match characters[at] {
+            '\\' => at += 2,
+            '[' => {
+                let (negated, members, end) = read_class(&characters, at + 1)?;
+                let negative = members
+                    .iter()
+                    .filter(|member| matches!(member, Member::Negative(_)))
+                    .count();
+                if negated && negative > 0 && members.len() > 1 {
+                    return Some(
+                        "a negated character class that holds a negated class escape beside another member".to_owned(),
+                    );
+                }
+                at = end;
+            }
+            _ => at += 1,
+        }
+    }
+    None
+}
+
 /// An ECMA-262 pattern with the classes whose meaning depends on the engine
-/// written out: `\d`, `\w`, `\s` and `.` (and `\D`, `\W`, `\S` outside a
-/// class) become the characters ECMA-262 gives them, which are the same in
-/// every engine, where the Python `re` module and the Rust `regex` crate read
-/// `\d` and `\w` as Unicode, `\s` with a different set, and `.` as matching a
-/// carriage return, U+2028 and U+2029. A negated class escape inside a class
-/// has no spelling that every engine reads alike and is left as written.
+/// written out: `\d`, `\w`, `\s` and `.` (and `\D`, `\W`, `\S`) become the
+/// characters ECMA-262 gives them, which are the same in every engine, where
+/// the Python `re` module and the Rust `regex` crate read `\d` and `\w` as
+/// Unicode, `\s` with a different set, and `.` as matching a carriage return,
+/// U+2028 and U+2029. A class that holds a negated escape beside other members
+/// is written as an alternation of the class and the complement of the escape;
+/// a negated class that holds only one negated escape is the escape's own set.
+/// A negated class holding a negated escape beside another member stays as
+/// written, and the shared refusal path refuses it (`unspellable_class`).
 #[implements("FR-100-AC-52")]
 pub(super) fn portable_pattern(pattern: &str) -> String {
+    let characters: Vec<char> = pattern.chars().collect();
     let mut output = String::new();
-    let mut characters = pattern.chars();
-    let mut class = false;
-    while let Some(character) = characters.next() {
+    let mut at = 0;
+    while at < characters.len() {
+        let character = characters[at];
+        at += 1;
         match character {
-            '\\' => match characters.next() {
+            '\\' => match characters.get(at).copied() {
                 Some(escape @ ('d' | 'w' | 's')) => {
-                    let members = match escape {
-                        'd' => "0-9",
-                        'w' => "A-Za-z0-9_",
-                        _ => ECMA_SPACE,
-                    };
-                    if class {
-                        output.push_str(members);
-                    } else {
-                        output.push_str(&format!("[{members}]"));
-                    }
+                    at += 1;
+                    output.push_str(&format!("[{}]", class_members(escape)));
                 }
-                Some(escape @ ('D' | 'W' | 'S')) if !class => {
-                    let members = match escape {
-                        'D' => "0-9",
-                        'W' => "A-Za-z0-9_",
-                        _ => ECMA_SPACE,
-                    };
-                    output.push_str(&format!("[^{members}]"));
+                Some(escape @ ('D' | 'W' | 'S')) => {
+                    at += 1;
+                    output.push_str(&format!("[^{}]", class_members(escape)));
                 }
-                other => {
+                Some(other) => {
+                    at += 1;
                     output.push(character);
-                    output.extend(other);
+                    output.push(other);
                 }
+                None => output.push(character),
             },
-            '[' if !class => {
-                class = true;
-                output.push(character);
-            }
-            ']' if class => {
-                class = false;
-                output.push(character);
-            }
-            '.' if !class => output.push_str("[^\\n\\r\\u2028\\u2029]"),
+            '[' => match read_class(&characters, at) {
+                Some((negated, members, end)) => {
+                    let span: String = characters[at - 1..end].iter().collect();
+                    output.push_str(&portable_class(negated, &members, span));
+                    at = end;
+                }
+                None => output.push(character),
+            },
+            '.' => output.push_str("[^\\n\\r\\u2028\\u2029]"),
             _ => output.push(character),
         }
     }
     output
+}
+
+/// A character class, with the escapes of its members spelled out.
+fn portable_class(negated: bool, members: &[Member], written: String) -> String {
+    let body: String = members
+        .iter()
+        .map(|member| match member {
+            Member::Raw(text) => text.as_str(),
+            Member::Positive(set) => set,
+            Member::Negative(_) => "",
+        })
+        .collect();
+    let complements: Vec<&str> = members
+        .iter()
+        .filter_map(|member| match member {
+            Member::Negative(set) => Some(*set),
+            _ => None,
+        })
+        .collect();
+    let caret = if negated { "^" } else { "" };
+    match (negated, complements.as_slice()) {
+        (_, []) => format!("[{caret}{body}]"),
+        (false, _) => {
+            let mut alternatives = Vec::new();
+            if !body.is_empty() {
+                alternatives.push(format!("[{body}]"));
+            }
+            alternatives.extend(complements.iter().map(|set| format!("[^{set}]")));
+            format!("(?:{})", alternatives.join("|"))
+        }
+        (true, [set]) if body.is_empty() => format!("[{set}]"),
+        (true, _) => written,
+    }
 }

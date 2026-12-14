@@ -2,7 +2,10 @@ use agent_ix_semantic_ir::json::parse;
 use ix_trace_rs::trace;
 use serde_json::Value;
 
-use super::{keywords::portable_pattern, project};
+use super::{
+    keywords::{portable_pattern, unspellable_class},
+    project,
+};
 
 #[trace("TC-1864", "FR-100-AC-17")]
 #[test]
@@ -247,7 +250,13 @@ fn a_pattern_spells_its_classes_as_the_characters_ecmascript_gives_them() {
         (r"^a.b$", r"^a[^\n\r\u2028\u2029]b$"),
         (r"^a\.b$", r"^a\.b$"),
         (r"^[.]$", r"^[.]$"),
-        (r"^[\D]$", r"^[\D]$"),
+        (r"^[\D]$", r"^(?:[^0-9])$"),
+        (r"^[\s\S]$", "^(?:[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]|[^\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff])$"),
+        (r"^[a\W]$", r"^(?:[a]|[^A-Za-z0-9_])$"),
+        (r"^[\w-x]$", r"^[A-Za-z0-9_\-x]$"),
+        (r"^[\w-]$", r"^[A-Za-z0-9_-]$"),
+        (r"^[^\D]$", r"^[0-9]$"),
+        (r"^[^\D x]$", r"^[^\D x]$"),
         (r"^\\d$", r"^\\d$"),
     ] {
         assert_eq!(portable_pattern(written), spelled, "{written}");
@@ -257,4 +266,7 @@ fn a_pattern_spells_its_classes_as_the_characters_ecmascript_gives_them() {
         "^[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]$"
     );
     assert!(portable_pattern(r"^\S$").starts_with("^[^"));
+    assert!(unspellable_class(r"^[^\D x]$").is_some());
+    assert!(unspellable_class(r"^[^\D]$").is_none());
+    assert!(unspellable_class(r"^[\D x]$").is_none());
 }

@@ -13054,6 +13054,1088 @@
 						"constraints": []
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/MxText",
+				"displayName": "MxText",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pattern-mixed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/MxText/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": ["", "a", "é", "٥", "5", " ", "﻿", "-", "`", "y"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/MxText",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/MxPlainRec",
+				"displayName": "MxPlainRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pattern-mixed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/space-or-not",
+						"name": "space-or-not",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/space-or-not/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\s\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/space-or-not",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/word-or-not",
+						"name": "word-or-not",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/word-or-not/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\w\\W]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/word-or-not",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/digit-or-not",
+						"name": "digit-or-not",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/digit-or-not/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\d\\D]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/digit-or-not",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/letter-or-not-digit",
+						"name": "letter-or-not-digit",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/letter-or-not-digit/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[a\\D]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/letter-or-not-digit",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/x-or-not-space",
+						"name": "x-or-not-space",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/x-or-not-space/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[x\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/x-or-not-space",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/not-space-only",
+						"name": "not-space-only",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/not-space-only/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/not-space-only",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/not-not-space",
+						"name": "not-not-space",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/not-not-space/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/not-not-space",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/not-not-digit",
+						"name": "not-not-digit",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/not-not-digit/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^\\D]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/not-not-digit",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/word-dash",
+						"name": "word-dash",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/word-dash/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\w-x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/word-dash",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/space-dash",
+						"name": "space-dash",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/space-dash/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\s-x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/space-dash",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/not-word-dash",
+						"name": "not-word-dash",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/not-word-dash/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\W-x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/not-word-dash",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxPlainRec/bom-pattern",
+						"name": "bom-pattern",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxPlainRec/bom-pattern/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^﻿$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxPlainRec/bom-pattern",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/MxHeldRec",
+				"displayName": "MxHeldRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pattern-mixed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/space-or-not",
+						"name": "space-or-not",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/space-or-not/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\s\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/space-or-not",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/word-or-not",
+						"name": "word-or-not",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/word-or-not/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\w\\W]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/word-or-not",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/digit-or-not",
+						"name": "digit-or-not",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/digit-or-not/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\d\\D]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/digit-or-not",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/letter-or-not-digit",
+						"name": "letter-or-not-digit",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/letter-or-not-digit/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[a\\D]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/letter-or-not-digit",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/x-or-not-space",
+						"name": "x-or-not-space",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/x-or-not-space/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[x\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/x-or-not-space",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/not-space-only",
+						"name": "not-space-only",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/not-space-only/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/not-space-only",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/not-not-space",
+						"name": "not-not-space",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/not-not-space/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/not-not-space",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/not-not-digit",
+						"name": "not-not-digit",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/not-not-digit/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^\\D]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/not-not-digit",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/word-dash",
+						"name": "word-dash",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/word-dash/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\w-x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/word-dash",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/space-dash",
+						"name": "space-dash",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/space-dash/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\s-x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/space-dash",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/not-word-dash",
+						"name": "not-word-dash",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/not-word-dash/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\W-x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/not-word-dash",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/MxHeldRec/bom-pattern",
+						"name": "bom-pattern",
+						"typeRef": "ix://agent-ix/verdicts/MxText",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-mixed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/MxHeldRec/bom-pattern/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^﻿$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/MxHeldRec/bom-pattern",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-mixed.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -24303,6 +25385,1086 @@
 			},
 			"rule": "FR-144 scalar wire form",
 			"rationale": "A boolean is no string.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-space-or-not-next-line",
+			"type": "MxPlainRec",
+			"value": {
+				"space-or-not": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a space or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-or-not": ""
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-space-or-not-next-line",
+			"type": "MxHeldRec",
+			"value": {
+				"space-or-not": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a space or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-or-not": ""
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-space-or-not-letter",
+			"type": "MxPlainRec",
+			"value": {
+				"space-or-not": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a space or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-or-not": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-space-or-not-letter",
+			"type": "MxHeldRec",
+			"value": {
+				"space-or-not": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a space or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-or-not": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-word-or-not-accented",
+			"type": "MxPlainRec",
+			"value": {
+				"word-or-not": "é"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a word character or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-or-not": "é"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-word-or-not-accented",
+			"type": "MxHeldRec",
+			"value": {
+				"word-or-not": "é"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a word character or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-or-not": "é"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-word-or-not-ascii",
+			"type": "MxPlainRec",
+			"value": {
+				"word-or-not": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a word character or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-or-not": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-word-or-not-ascii",
+			"type": "MxHeldRec",
+			"value": {
+				"word-or-not": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a word character or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-or-not": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-digit-or-not-arabic-indic",
+			"type": "MxPlainRec",
+			"value": {
+				"digit-or-not": "٥"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a digit or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"digit-or-not": "٥"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-digit-or-not-arabic-indic",
+			"type": "MxHeldRec",
+			"value": {
+				"digit-or-not": "٥"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a digit or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"digit-or-not": "٥"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-digit-or-not-ascii",
+			"type": "MxPlainRec",
+			"value": {
+				"digit-or-not": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a digit or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"digit-or-not": "5"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-digit-or-not-ascii",
+			"type": "MxHeldRec",
+			"value": {
+				"digit-or-not": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Every character is a digit or not one.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"digit-or-not": "5"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-letter-or-not-digit-letter",
+			"type": "MxPlainRec",
+			"value": {
+				"letter-or-not-digit": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The letter a.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"letter-or-not-digit": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-letter-or-not-digit-letter",
+			"type": "MxHeldRec",
+			"value": {
+				"letter-or-not-digit": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The letter a.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"letter-or-not-digit": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-letter-or-not-digit-arabic-indic",
+			"type": "MxPlainRec",
+			"value": {
+				"letter-or-not-digit": "٥"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not an ASCII digit.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"letter-or-not-digit": "٥"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-letter-or-not-digit-arabic-indic",
+			"type": "MxHeldRec",
+			"value": {
+				"letter-or-not-digit": "٥"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not an ASCII digit.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"letter-or-not-digit": "٥"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-letter-or-not-digit-ascii",
+			"type": "MxPlainRec",
+			"value": {
+				"letter-or-not-digit": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit that is not a.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-letter-or-not-digit-ascii",
+			"type": "MxHeldRec",
+			"value": {
+				"letter-or-not-digit": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit that is not a.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-x-or-not-space-next-line",
+			"type": "MxPlainRec",
+			"value": {
+				"x-or-not-space": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "U+0085 is no ECMA-262 white space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"x-or-not-space": ""
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-x-or-not-space-next-line",
+			"type": "MxHeldRec",
+			"value": {
+				"x-or-not-space": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "U+0085 is no ECMA-262 white space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"x-or-not-space": ""
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-x-or-not-space-space",
+			"type": "MxPlainRec",
+			"value": {
+				"x-or-not-space": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space that is not x.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-x-or-not-space-space",
+			"type": "MxHeldRec",
+			"value": {
+				"x-or-not-space": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space that is not x.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-space-only-next-line",
+			"type": "MxPlainRec",
+			"value": {
+				"not-space-only": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "U+0085 is no ECMA-262 white space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-space-only": ""
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-space-only-next-line",
+			"type": "MxHeldRec",
+			"value": {
+				"not-space-only": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "U+0085 is no ECMA-262 white space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-space-only": ""
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-space-only-space",
+			"type": "MxPlainRec",
+			"value": {
+				"not-space-only": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-space-only-space",
+			"type": "MxHeldRec",
+			"value": {
+				"not-space-only": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-not-space-space",
+			"type": "MxPlainRec",
+			"value": {
+				"not-not-space": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space is not a non-space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-not-space": " "
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-not-space-space",
+			"type": "MxHeldRec",
+			"value": {
+				"not-not-space": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space is not a non-space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-not-space": " "
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-not-space-byte-order-mark",
+			"type": "MxPlainRec",
+			"value": {
+				"not-not-space": "﻿"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "ECMA-262 white space holds U+FEFF.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-not-space": "﻿"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-not-space-byte-order-mark",
+			"type": "MxHeldRec",
+			"value": {
+				"not-not-space": "﻿"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "ECMA-262 white space holds U+FEFF.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-not-space": "﻿"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-not-space-next-line",
+			"type": "MxPlainRec",
+			"value": {
+				"not-not-space": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "U+0085 is no ECMA-262 white space.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-not-space-next-line",
+			"type": "MxHeldRec",
+			"value": {
+				"not-not-space": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "U+0085 is no ECMA-262 white space.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-not-space-letter",
+			"type": "MxPlainRec",
+			"value": {
+				"not-not-space": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-not-space-letter",
+			"type": "MxHeldRec",
+			"value": {
+				"not-not-space": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-not-digit-ascii",
+			"type": "MxPlainRec",
+			"value": {
+				"not-not-digit": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-not-digit": "5"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-not-digit-ascii",
+			"type": "MxHeldRec",
+			"value": {
+				"not-not-digit": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ASCII digit.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-not-digit": "5"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-not-digit-arabic-indic",
+			"type": "MxPlainRec",
+			"value": {
+				"not-not-digit": "٥"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not an ASCII digit.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-not-digit-arabic-indic",
+			"type": "MxHeldRec",
+			"value": {
+				"not-not-digit": "٥"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not an ASCII digit.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-word-dash-dash",
+			"type": "MxPlainRec",
+			"value": {
+				"word-dash": "-"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A class escape before a dash leaves the dash a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-dash": "-"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-word-dash-dash",
+			"type": "MxHeldRec",
+			"value": {
+				"word-dash": "-"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A class escape before a dash leaves the dash a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-dash": "-"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-word-dash-letter",
+			"type": "MxPlainRec",
+			"value": {
+				"word-dash": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A word character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-dash": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-word-dash-letter",
+			"type": "MxHeldRec",
+			"value": {
+				"word-dash": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A word character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"word-dash": "a"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-word-dash-backtick",
+			"type": "MxPlainRec",
+			"value": {
+				"word-dash": "`"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The dash is no range.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-word-dash-backtick",
+			"type": "MxHeldRec",
+			"value": {
+				"word-dash": "`"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The dash is no range.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-space-dash-dash",
+			"type": "MxPlainRec",
+			"value": {
+				"space-dash": "-"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A class escape before a dash leaves the dash a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-dash": "-"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-space-dash-dash",
+			"type": "MxHeldRec",
+			"value": {
+				"space-dash": "-"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A class escape before a dash leaves the dash a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-dash": "-"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-space-dash-space",
+			"type": "MxPlainRec",
+			"value": {
+				"space-dash": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-dash": " "
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-space-dash-space",
+			"type": "MxHeldRec",
+			"value": {
+				"space-dash": " "
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A space.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"space-dash": " "
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-space-dash-letter",
+			"type": "MxPlainRec",
+			"value": {
+				"space-dash": "y"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter outside the class.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-space-dash-letter",
+			"type": "MxHeldRec",
+			"value": {
+				"space-dash": "y"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter outside the class.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-word-dash-dash",
+			"type": "MxPlainRec",
+			"value": {
+				"not-word-dash": "-"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A class escape before a dash leaves the dash a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-word-dash": "-"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-word-dash-dash",
+			"type": "MxHeldRec",
+			"value": {
+				"not-word-dash": "-"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A class escape before a dash leaves the dash a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-word-dash": "-"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-word-dash-accented",
+			"type": "MxPlainRec",
+			"value": {
+				"not-word-dash": "é"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A non-word character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-word-dash": "é"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-word-dash-accented",
+			"type": "MxHeldRec",
+			"value": {
+				"not-word-dash": "é"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A non-word character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-word-dash": "é"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-not-word-dash-letter",
+			"type": "MxPlainRec",
+			"value": {
+				"not-word-dash": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A word character.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-not-word-dash-letter",
+			"type": "MxHeldRec",
+			"value": {
+				"not-word-dash": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A word character.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-bom-pattern-byte-order-mark",
+			"type": "MxPlainRec",
+			"value": {
+				"bom-pattern": "﻿"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The byte order mark the pattern holds.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bom-pattern": "﻿"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-bom-pattern-byte-order-mark",
+			"type": "MxHeldRec",
+			"value": {
+				"bom-pattern": "﻿"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The byte order mark the pattern holds.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bom-pattern": "﻿"
+			}
+		},
+		{
+			"id": "pattern-mixed-plain-bom-pattern-letter",
+			"type": "MxPlainRec",
+			"value": {
+				"bom-pattern": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-mixed-restated-bom-pattern-letter",
+			"type": "MxHeldRec",
+			"value": {
+				"bom-pattern": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",
