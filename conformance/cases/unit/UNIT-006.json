@@ -1,0 +1,68 @@
+{
+	"id": "UNIT-006",
+	"title": "A field, a sequence items, a map values and a variant payloadType typed by a unit are admitted",
+	"family": "unit",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/unit/ms"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/4/items",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/4/items",
+			"value": "ix://filament/unit/ms"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/5/values",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/5/values",
+			"value": "ix://filament/unit/ms"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/6/variants/0/payloadType",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/6/variants/0/payloadType",
+			"value": "ix://filament/unit/ms"
+		}
+	],
+	"covers": ["CR-unit"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A well-formed unit reference `ix://filament/unit/<name>` is admitted as a field or parameter `typeRef`, an operation result `typeRef`, an alias `target`, a sequence `items`, a map `values`, a variant `payloadType` and a constraint `appliesTo`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2338",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

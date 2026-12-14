@@ -13,7 +13,7 @@ use ix_trace_rs::trace;
 
 const BASE: &str = include_str!("../../../conformance/bases/core-2-0.json");
 
-const CASES: [&str; 41] = [
+const CASES: [&str; 45] = [
     include_str!("../../../conformance/cases/constraint/CONS-062.json"),
     include_str!("../../../conformance/cases/constraint/CONS-063.json"),
     include_str!("../../../conformance/cases/constraint/CONS-064.json"),
@@ -55,6 +55,10 @@ const CASES: [&str; 41] = [
     include_str!("../../../conformance/cases/field-default/DEF-019.json"),
     include_str!("../../../conformance/cases/field-default/DEF-020.json"),
     include_str!("../../../conformance/cases/field-default/DEF-021.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-022.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-023.json"),
+    include_str!("../../../conformance/cases/unit/UNIT-006.json"),
+    include_str!("../../../conformance/cases/constraint/CONS-065.json"),
 ];
 
 fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
@@ -110,7 +114,15 @@ fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
     "FR-144-AC-60",
     "FR-144-AC-61",
     "FR-144-AC-62",
-    "FR-148-AC-13"
+    "FR-148-AC-13",
+    "TC-2291",
+    "TC-2292",
+    "TC-2293",
+    "TC-2294",
+    "FR-144-AC-63",
+    "FR-144-AC-64",
+    "FR-146-AC-34",
+    "FR-146-AC-35"
 )]
 fn each_settled_case_gives_the_reader_its_authored_diagnostics() {
     let base = parse(BASE).expect("core base");

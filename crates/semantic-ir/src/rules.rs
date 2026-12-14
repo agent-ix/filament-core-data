@@ -2634,6 +2634,10 @@ fn validate_value_site(
     }
 }
 
+/// A `defaultValue` of `null` is not judged; an element `null` of a collection
+/// default is refused; the subject `any` carries any JSON value, so an array on
+/// a single-valued member and a `null` element are admitted there.
+#[implements("FR-144-AC-62", "FR-144-AC-63", "FR-144-AC-64")]
 fn validate_default_value(
     value: &Json,
     scalar: &str,
@@ -2642,9 +2646,10 @@ fn validate_default_value(
     field: &Json,
     sink: &mut Sink<'_>,
 ) {
-    if field.get("nullable").and_then(Json::as_bool) == Some(true) && matches!(value, Json::Null) {
+    if matches!(value, Json::Null) {
         return;
     }
+    let any = scalar == "any";
     let collection = field
         .get("multiplicity")
         .and_then(|multiplicity| multiplicity.get("upper"))
@@ -2657,7 +2662,8 @@ fn validate_default_value(
             let codes: Vec<&str> = items
                 .iter()
                 .filter_map(|item| match item {
-                    Json::Null => Some(INVALID_DEFAULT_VALUE),
+                    Json::Null if !any => Some(INVALID_DEFAULT_VALUE),
+                    Json::Null => None,
                     _ => value_site_code(item, scalar, policy, true),
                 })
                 .collect();
@@ -2683,7 +2689,7 @@ fn validate_default_value(
         return;
     }
     // A member typed by a sequence or tuple holds an array as its one value.
-    if matches!(value, Json::Array(_)) && !scalar.is_empty() {
+    if matches!(value, Json::Array(_)) && !scalar.is_empty() && !any {
         sink.emit(
             pointer,
             INVALID_DEFAULT_VALUE,

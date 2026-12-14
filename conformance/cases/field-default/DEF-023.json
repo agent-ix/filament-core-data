@@ -1,0 +1,99 @@
+{
+	"id": "DEF-023",
+	"title": "The subject any carries any JSON value: an array on a single-valued member and a null element of a collection default are admitted",
+	"family": "field-default",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/JsonObject"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "none"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/defaultValue",
+			"value": [
+				1,
+				{
+					"a": null
+				}
+			]
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/4/typeRef",
+			"value": "ix://agent-ix/conformance/NodeRef"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/4/typeRef",
+			"value": "ix://filament/native/JsonObject"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/4/defaultKind",
+			"value": "none"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/4/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/4/identity",
+			"value": "ix://agent-ix/conformance/Node/children"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/4/defaultValue",
+			"value": [
+				null,
+				[1],
+				{
+					"a": 1
+				}
+			]
+		}
+	],
+	"covers": ["CR-field-default"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Numeric scalars",
+			"quote": "The subject `any` (`JsonObject`) carries any JSON value, so an array on a single-valued member and a `null` element of a collection default are admitted there."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2338",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

@@ -307,12 +307,17 @@ export function resolve(
  * Whether a position whose reference names a declared alias has already had
  * its defect reported at the alias: the chain ends at nothing or closes on
  * itself, and the finding sits at the alias `target` that is at fault
- * (contracts-v1, "Structural model detail").
+ * (contracts-v1, "Structural model detail"). A chain that ends at a
+ * well-formed unit reference has no defect to report: a unit is admitted at a
+ * field, parameter, result, alias `target`, sequence `items`, map `values`,
+ * variant `payloadType` and constraint `appliesTo` (FR-146-AC-6).
  */
 function reportedAtAlias(resolved) {
 	return (
 		resolved.status === "cycle" ||
-		(resolved.status === "unresolved" && resolved.chain.length > 1)
+		(resolved.status === "unresolved" &&
+			(resolved.chain.length > 1 ||
+				UNIT_REFERENCE.test(String(resolved.chain.at(-1)))))
 	);
 }
 
@@ -2484,28 +2489,33 @@ function decimalAdmitted(value, policy) {
 /**
  * The code a field's `defaultValue` draws, once at the default, or undefined
  * (contracts-v1, "Numeric scalars"): a member whose `multiplicity.upper` is absent or above 1 holds an array whose
- * elements are each judged as one value and none is `null`; a member whose
- * upper is 1 holds no array; and the spelling rule judges only a numeric
+ * elements are each judged as one value and none is `null` unless the subject
+ * is `any`; a member whose upper is 1 holds no array unless the subject is `any`; and the spelling rule judges only a numeric
  * subject. An integer outside `i128` is INTEGER_OUTSIDE_I128 whichever element
  * holds it.
  */
 function defaultCode(field, resolved, policy) {
 	const value = field.defaultValue;
 	const invalid = "INVALID_DEFAULT_VALUE";
-	// A null default is not judged here: whether it is admitted is left open.
+	// A default that is itself `null` is not judged.
 	if (value === null) return undefined;
 	const upper = field.multiplicity?.upper;
 	const many = !Number.isInteger(upper) || upper > 1;
+	const scalar = resolved.kind === "scalar" ? resolved.scalar : undefined;
+	// The subject `any` carries any JSON value: an array on a single-valued
+	// member and a `null` element are admitted there.
+	const any = scalar === "any";
 	if (!many) {
 		// A member typed by a sequence or tuple holds an array as its one value.
-		if (Array.isArray(value) && resolved.kind === "scalar") return invalid;
+		if (Array.isArray(value) && resolved.kind === "scalar" && !any)
+			return invalid;
 	} else if (!Array.isArray(value)) return invalid;
 	const items = many ? value : [value];
-	const scalar = resolved.kind === "scalar" ? resolved.scalar : undefined;
 	if (items.some((item) => integerOutsideI128(scalar, item)))
 		return "INTEGER_OUTSIDE_I128";
 	const broken = items.some(
-		(item) => item === null || !spellingAdmitted(scalar, item, policy),
+		(item) =>
+			(item === null && !any) || !spellingAdmitted(scalar, item, policy),
 	);
 	return broken ? invalid : undefined;
 }

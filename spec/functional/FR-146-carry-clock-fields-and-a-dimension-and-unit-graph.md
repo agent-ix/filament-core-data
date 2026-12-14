@@ -770,6 +770,8 @@ unit-reference constructs of a spec bundle to the IR constructs above.
 | FR-146-AC-31 | `ix://filament/native/Clock` as a union variant `payloadType` is accepted with no diagnostic by the Rust IR reader and the independent oracle. | Test (TC-2184) |
 | FR-146-AC-32 | A clock field or operation parameter whose `nullable` is `true`, directly or through an alias of the clock, raises exactly one `INVALID_CLOCK_MEMBER` at its `nullable`, and a clock result whose `nullable` is `true` raises it at `returns/nullable`, in the Rust IR reader and the independent oracle. | Test (TC-2185) |
 | FR-146-AC-33 | A clock field with a `defaultKind` other than `none`, a `defaultValue`, a `unit`, a `decimal` or a `textProfile` raises exactly one `INVALID_CLOCK_MEMBER` at that member and no `UNIT_ON_NON_SCALAR`, in the Rust IR reader and the independent oracle. | Test (TC-2185) |
+| FR-146-AC-34 | A field typed `ix://filament/unit/ms`, a sequence `items`, a map `values` and a variant `payloadType` typed `ix://filament/unit/ms` are accepted with no diagnostic, in the Rust IR reader and the independent oracle (corpus case UNIT-006). | Test (TC-2293) |
+| FR-146-AC-35 | A constraint with keyword `max`, operand `"500"` and `appliesTo` `ix://filament/unit/ms` is accepted with no diagnostic, in the Rust IR reader and the independent oracle (corpus case CONS-065). | Test (TC-2294) |
 
 ## Dependencies
 
