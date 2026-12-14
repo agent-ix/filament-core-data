@@ -1,6 +1,6 @@
 {
 	"id": "REC-010",
-	"title": "A field typed by an alias of a cycle with a constraint of its own reports at the alias targets only",
+	"title": "A field typed by a self-referential alias with a constraint of its own reports at the alias target only",
 	"family": "recursion",
 	"class": "negative",
 	"kind": "document",
@@ -25,28 +25,6 @@
 				"extensions": [],
 				"unknownPolicy": "reject",
 				"identity": "ix://agent-ix/conformance/X",
-				"kind": "alias",
-				"target": "ix://agent-ix/conformance/Y"
-			}
-		},
-		{
-			"op": "add",
-			"path": "/ir/types/-",
-			"value": {
-				"displayName": "Y",
-				"roles": [],
-				"origin": {
-					"source": {
-						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
-						"path": "model/extra.tsp",
-						"startLine": 100,
-						"startColumn": 1
-					}
-				},
-				"constraints": [],
-				"extensions": [],
-				"unknownPolicy": "reject",
-				"identity": "ix://agent-ix/conformance/Y",
 				"kind": "alias",
 				"target": "ix://agent-ix/conformance/X"
 			}
@@ -111,26 +89,8 @@
 				"diagnostic": {
 					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
 					"severity": "error",
-					"message": "alias chain closes on itself: ix://agent-ix/conformance/X -> ix://agent-ix/conformance/Y",
+					"message": "alias chain closes on itself: ix://agent-ix/conformance/X",
 					"owner": "ix://agent-ix/conformance/X",
-					"blocking": true,
-					"causes": [],
-					"related": [],
-					"locus": {
-						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
-						"path": "model/extra.tsp",
-						"startLine": 100,
-						"startColumn": 1
-					}
-				}
-			},
-			{
-				"pointer": "/ir/types/11/target",
-				"diagnostic": {
-					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
-					"severity": "error",
-					"message": "alias chain closes on itself: ix://agent-ix/conformance/Y -> ix://agent-ix/conformance/X",
-					"owner": "ix://agent-ix/conformance/Y",
 					"blocking": true,
 					"causes": [],
 					"related": [],

@@ -430,12 +430,6 @@
 			"class": "negative"
 		},
 		{
-			"id": "ALIAS-013",
-			"path": "conformance/cases/alias/ALIAS-013.json",
-			"family": "alias",
-			"class": "negative"
-		},
-		{
 			"id": "ALIAS-014",
 			"path": "conformance/cases/alias/ALIAS-014.json",
 			"family": "alias",
@@ -450,6 +444,12 @@
 		{
 			"id": "ALIAS-016",
 			"path": "conformance/cases/alias/ALIAS-016.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-013",
+			"path": "conformance/cases/alias/ALIAS-013.json",
 			"family": "alias",
 			"class": "negative"
 		},
@@ -1681,19 +1681,19 @@
 			"id": "REC-007",
 			"path": "conformance/cases/recursion/REC-007.json",
 			"family": "recursion",
-			"class": "negative"
+			"class": "boundary"
 		},
 		{
 			"id": "REC-008",
 			"path": "conformance/cases/recursion/REC-008.json",
 			"family": "recursion",
-			"class": "negative"
+			"class": "boundary"
 		},
 		{
 			"id": "REC-009",
 			"path": "conformance/cases/recursion/REC-009.json",
 			"family": "recursion",
-			"class": "negative"
+			"class": "boundary"
 		},
 		{
 			"id": "REC-010",

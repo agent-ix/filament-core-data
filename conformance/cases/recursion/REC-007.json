@@ -2,7 +2,7 @@
 	"id": "REC-007",
 	"title": "A cycle of three aliases is refused at the target of each alias in it",
 	"family": "recursion",
-	"class": "negative",
+	"class": "boundary",
 	"kind": "document",
 	"contractVersion": "2.0.0",
 	"base": "core-2-0",

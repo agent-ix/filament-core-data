@@ -2,7 +2,7 @@
 	"id": "REC-009",
 	"title": "A constraint aimed at an alias of a cycle raises nothing at its subject and its keyword is not judged",
 	"family": "recursion",
-	"class": "negative",
+	"class": "boundary",
 	"kind": "document",
 	"contractVersion": "2.0.0",
 	"base": "core-2-0",

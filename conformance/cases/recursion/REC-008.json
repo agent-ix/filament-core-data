@@ -2,7 +2,7 @@
 	"id": "REC-008",
 	"title": "An alias that only leads into a cycle raises nothing and the two aliases in the cycle are refused",
 	"family": "recursion",
-	"class": "negative",
+	"class": "boundary",
 	"kind": "document",
 	"contractVersion": "2.0.0",
 	"base": "core-2-0",
