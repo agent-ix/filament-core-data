@@ -60,6 +60,7 @@ divergence register does not record.
 - If any adapter is reported as failed, then the harness SHALL exit non-zero.
 - The harness SHALL NOT write to any path outside `conformance/`.
 - The harness SHALL NOT modify a case file, a base bundle, or the corpus manifest.
+- The bundle readers (the oracle and the Rust IR reader) decide the provided set of a reference or relationship target from the bundle's package graph and do not check that a manifest import names an export its package has; the compiler's package resolver checks it (`IMPORT_EXPORT_MISSING`, FR-047-AC-8) before a bundle exists, and the exports a bundle carries are those of the packages that resolution selected.
 
 ## Constraints
 
@@ -83,7 +84,7 @@ divergence register does not record.
 | FR-037-AC-8 | An `unsupported` result is accepted only where the case declares that adapter in `unsupportedBy`; an undeclared one fails and names the case and the adapter. | Test |
 | FR-037-AC-9 | A source analysis of `conformance/runner/` reports no comparison between two adapter results and no import of an adapter's internals. | Analysis |
 | FR-037-AC-11 | A `pointerCompatible: false` adapter that matches on code, severity, locus, classification, and normalized bytes passes despite a different pointer scheme; the same adapter fails on a wrong locus. | Test |
-| FR-037-AC-12 | The schema-site test generates seeded schema-invalid bundles from the corpus bases, every schema-valid corpus input and the reader-contract fixtures, identical across two runs with one seed, with values derived from the published schemas. It fails when a `$def` or a combinator branch is never reached, and fails, naming the bundle, the adapter and both site sets, when a pointer-compatible adapter's `SCHEMA_VIOLATION` pointers differ from the oracle's. | Test |
+| FR-037-AC-12 | The schema-site test generates schema-invalid bundles by enumeration over the corpus bases, the reader-contract fixtures and the authored schema seeds, never over the corpus cases: one bundle for each schema node of each seed and each value kind the published schemas derive for it, then the pairs of those sites in a fixed order up to a declared count. The list is byte-identical across runs, and adding or removing a corpus case does not change it. It fails when a `$def` or a combinator branch is never reached, and fails, naming the bundle, the adapter and both site sets, when a pointer-compatible adapter's `SCHEMA_VIOLATION` pointers differ from the oracle's. | Test |
 
 ## Dependencies
 
