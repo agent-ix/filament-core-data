@@ -144,66 +144,6 @@
 			"verdict": "implementation-defect",
 			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus.",
 			"reviewBy": "2027-01-31"
-		},
-		{
-			"id": "DIV-077",
-			"case": "CONS-024",
-			"adapter": "python-backend",
-			"owner": "python-backend owner under PLAT-2308",
-			"owningIssue": "PLAT-2308",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"reviewBy": "2027-01-31",
-			"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-			"rationale": "The Python IR reader resolves no native Clock as a constraint subject, so it raises UNRESOLVED_TYPE_REF at `appliesTo` for every constraint naming `ix://filament/native/Clock`, where the contract, the oracle and both Rust readers admit it for `min` and `max`. Minimal reproduction: any constraint with `appliesTo` `ix://filament/native/Clock`. Admitting it needs a new function in `tests/semantic_ir_reader.py`, which the Rust project's no-Python rule forbids."
-		},
-		{
-			"id": "DIV-078",
-			"case": "CONS-024",
-			"adapter": "python-backend",
-			"owner": "python-backend owner under PLAT-2308",
-			"owningIssue": "PLAT-2308",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"reviewBy": "2027-01-31",
-			"code": "result-state",
-			"rationale": "The case is a consequence of the diagnostic divergence registered for the same case: the result state differs from the corpus."
-		},
-		{
-			"id": "DIV-079",
-			"case": "CONS-025",
-			"adapter": "python-backend",
-			"owner": "python-backend owner under PLAT-2308",
-			"owningIssue": "PLAT-2308",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"reviewBy": "2027-01-31",
-			"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
-			"rationale": "The Python IR reader resolves no native Clock as a constraint subject, so it raises UNRESOLVED_TYPE_REF at `appliesTo` for every constraint naming `ix://filament/native/Clock`, where the contract, the oracle and both Rust readers admit it for `min` and `max`. Minimal reproduction: any constraint with `appliesTo` `ix://filament/native/Clock`. Admitting it needs a new function in `tests/semantic_ir_reader.py`, which the Rust project's no-Python rule forbids. The keyword finding it should raise at `keyword` is not reached."
-		},
-		{
-			"id": "DIV-080",
-			"case": "CONS-026",
-			"adapter": "python-backend",
-			"owner": "python-backend owner under PLAT-2308",
-			"owningIssue": "PLAT-2308",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"reviewBy": "2027-01-31",
-			"code": "agent-ix.semantic-ir.INVALID_OPERAND",
-			"rationale": "The Python IR reader resolves no native Clock as a constraint subject, so it raises UNRESOLVED_TYPE_REF at `appliesTo` for every constraint naming `ix://filament/native/Clock`, where the contract, the oracle and both Rust readers admit it for `min` and `max`. Minimal reproduction: any constraint with `appliesTo` `ix://filament/native/Clock`. Admitting it needs a new function in `tests/semantic_ir_reader.py`, which the Rust project's no-Python rule forbids. The operand finding it should raise at `operands/value` is not reached."
-		},
-		{
-			"id": "DIV-081",
-			"case": "CONS-027",
-			"adapter": "python-backend",
-			"owner": "python-backend owner under PLAT-2308",
-			"owningIssue": "PLAT-2308",
-			"severity": "low",
-			"verdict": "implementation-defect",
-			"reviewBy": "2027-01-31",
-			"code": "agent-ix.semantic-ir.INVALID_OPERAND",
-			"rationale": "The Python IR reader resolves no native Clock as a constraint subject, so it raises UNRESOLVED_TYPE_REF at `appliesTo` for every constraint naming `ix://filament/native/Clock`, where the contract, the oracle and both Rust readers admit it for `min` and `max`. Minimal reproduction: any constraint with `appliesTo` `ix://filament/native/Clock`. Admitting it needs a new function in `tests/semantic_ir_reader.py`, which the Rust project's no-Python rule forbids. The operand finding it should raise at `operands/value` is not reached."
 		}
 	]
 }

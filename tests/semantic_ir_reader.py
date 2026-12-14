@@ -1276,6 +1276,7 @@ def construct_diagnostics(document: Any) -> list[dict[str, str]]:
         if (
             isinstance(declared, dict)
             and position not in used
+            and declared not in [earlier for earlier, _ in entries[:position]]
             and isinstance(declaration, dict)
             and declaration.get("meaning") != "filament.meaning.model.population/v1"
         ):
