@@ -60,6 +60,7 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
     let view = View::new(ir);
     let mut diagnostics = view.inherited_collisions();
     diagnostics.extend(view.refused().iter().cloned());
+    diagnostics.extend(view.default_refusals(ir));
     if diagnostics.is_empty() {
         if let Some(extension) = required_extension(ir) {
             diagnostics.push(loss(

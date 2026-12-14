@@ -427,9 +427,10 @@ pub(crate) fn at_scale(default: &Json, scale: Option<usize>) -> Json {
 ///
 /// An entry with no `appliesTo`, or one naming its own list's type, constrains
 /// that type. An entry naming another type of the document constrains the
-/// named type. An entry naming anything else (a native type, a unit, a type of
-/// another package) has no type of this document to render on: no target may
-/// apply it to the declaring type or drop it, so each refuses generation.
+/// named type. An entry naming a native type or a unit has no type of this document to
+/// render on: no target may apply it to the declaring type or drop it, so each
+/// refuses generation. A type of another package never reaches here, because
+/// admission refuses it.
 pub(crate) struct Subjects<'a> {
     by_subject: BTreeMap<&'a str, Vec<&'a Json>>,
     refused: Vec<agent_ix_semantic_ir::diag::Located>,

@@ -293,7 +293,8 @@ const CALL_WIDTH: usize = 60;
 /// statement starts `column` columns in. Each line begins with `indent`, which
 /// is where the caller's text is written. A condition that spans lines puts
 /// the opening brace on a line of its own, unless the condition is a single
-/// call or macro, whose closing bracket carries it.
+/// call or macro, whose closing bracket carries it. A method chain that spans
+/// lines puts the brace on its own line.
 pub(super) fn if_header(indent: &str, column: usize, test: &str) -> Vec<String> {
     let laid = lay(test, column, column + 3, 2, false);
     let mut lines: Vec<String> = laid
@@ -307,7 +308,12 @@ pub(super) fn if_header(indent: &str, column: usize, test: &str) -> Vec<String> 
             }
         })
         .collect();
-    let compound = split_top_level(test, " || ").len() > 1 || split_operator(test).is_some();
+    let chained = laid
+        .iter()
+        .skip(1)
+        .any(|line| line[column..].starts_with("    ."));
+    let compound =
+        split_top_level(test, " || ").len() > 1 || split_operator(test).is_some() || chained;
     if laid.len() == 1 {
         lines[0].push_str(" {");
     } else if compound {

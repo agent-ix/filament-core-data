@@ -216,7 +216,8 @@ fn field_attributes(output: &mut Vec<String>, field: &RecordField<'_>, wire_modu
     if !attributes.is_empty() {
         let arguments = attributes.join(", ");
         let line = format!("    #[serde({arguments})]");
-        if attributes.len() == 1 || (width(&arguments) <= 70 && width(&line) <= 100) {
+        let single = attributes.len() == 1 && width(&line) < 100;
+        if single || (attributes.len() > 1 && width(&arguments) <= 70 && width(&line) <= 100) {
             output.push(line);
         } else {
             output.push("    #[serde(".to_owned());
@@ -230,6 +231,61 @@ fn field_attributes(output: &mut Vec<String>, field: &RecordField<'_>, wire_modu
     }
 }
 
+/// The head and the single argument of a generic type, as rustfmt breaks them.
+fn generic(ty: &str) -> Option<(&str, &str)> {
+    let open = ty.find('<')?;
+    let inner = ty[open + 1..].strip_suffix('>')?;
+    Some((&ty[..open], inner))
+}
+
+/// The lines of a return type that does not fit on one line, each generic
+/// argument on a line of its own one level deeper, as rustfmt lays it out.
+#[implements("FR-060-AC-3")]
+fn broken_type(ty: &str, indent: usize, tail: &str, lines: &mut Vec<String>) {
+    let spaces = " ".repeat(indent);
+    let line = format!("{spaces}{ty}{tail}");
+    let Some((head, inner)) = generic(ty) else {
+        lines.push(line);
+        return;
+    };
+    if width(&line) <= 100 {
+        lines.push(line);
+        return;
+    }
+    lines.push(format!("{spaces}{head}<"));
+    broken_type(inner, indent + 4, ",", lines);
+    lines.push(format!("{spaces}>{tail}"));
+}
+
+/// A default function's signature as rustfmt lays it out: on one line, with
+/// the brace on a line of its own, with the closing parenthesis on a line of its
+/// own, or with the return type broken into its generic arguments.
+#[implements("FR-060-AC-3")]
+fn default_signature(identifier: &str, ret: &str) -> Vec<String> {
+    let one = format!("fn default_{identifier}() -> {ret} {{");
+    if width(&one) <= 100 {
+        return vec![one];
+    }
+    let bare = format!("fn default_{identifier}() -> {ret}");
+    if width(&bare) <= 101 {
+        return vec![bare, "{".to_owned()];
+    }
+    let close = format!(") -> {ret}");
+    if width(&close) <= 98 {
+        return vec![format!("fn default_{identifier}("), format!("{close} {{")];
+    }
+    if width(&close) <= 102 {
+        return vec![format!("fn default_{identifier}("), close, "{".to_owned()];
+    }
+    let Some((head, inner)) = generic(ret) else {
+        return vec![format!("fn default_{identifier}("), close, "{".to_owned()];
+    };
+    let mut lines = vec![format!("fn default_{identifier}() -> {head}<")];
+    broken_type(inner, 4, ",", &mut lines);
+    lines.push("> {".to_owned());
+    lines
+}
+
 fn default_functions(model: &Record<'_>, output: &mut Vec<String>) {
     for field in model.fields {
         if let Some(expression) = field.default {
@@ -237,10 +293,7 @@ fn default_functions(model: &Record<'_>, output: &mut Vec<String>) {
                 .identifier
                 .strip_prefix("r#")
                 .unwrap_or(field.identifier);
-            output.push(format!(
-                "fn default_{identifier}() -> {} {{",
-                field.mapping.rust_type
-            ));
+            output.extend(default_signature(identifier, &field.mapping.rust_type));
             output.push(expression.to_owned());
             lines(output, &["}", ""]);
         }
@@ -461,9 +514,27 @@ fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool,
         ],
     );
     let wire = if empty { "_wire" } else { "wire" };
-    output.push(format!(
-        "        let {wire} = {name}Wire::deserialize(deserializer)?;"
-    ));
+    let inline = format!("        let {wire} = {name}Wire::deserialize(deserializer)?;");
+    if width(&inline) <= 100 {
+        output.push(inline);
+    } else if width(&format!(
+        "            {name}Wire::deserialize(deserializer)?;"
+    )) <= 100
+    {
+        output.push(format!("        let {wire} ="));
+        output.push(format!(
+            "            {name}Wire::deserialize(deserializer)?;"
+        ));
+    } else if width(&format!("        let {wire} = {name}Wire::deserialize(")) < 100 {
+        output.push(format!("        let {wire} = {name}Wire::deserialize("));
+        output.push("            deserializer,".to_owned());
+        output.push("        )?;".to_owned());
+    } else {
+        output.push(format!("        let {wire} ="));
+        output.push(format!("            {name}Wire::deserialize("));
+        output.push("                deserializer,".to_owned());
+        output.push("            )?;".to_owned());
+    }
     let mut arguments: Vec<_> = model
         .fields
         .iter()
@@ -477,7 +548,9 @@ fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool,
     let inline = format!("        Self::try_new({joined}){tail}");
     if width(&inline) <= 100 {
         output.push(inline);
-    } else if width(&joined) <= 60 {
+    } else if width(&joined) <= 60
+        || (arguments.len() == 1 && width(&format!("        Self::try_new({joined})")) <= 100)
+    {
         output.push(format!("        Self::try_new({joined})"));
         output.push(format!("            {tail}"));
     } else {

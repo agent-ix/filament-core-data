@@ -1815,6 +1815,766 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Distinct",
+				"displayName": "Distinct",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Distinct/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Distinct",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Distinct/uniqueLoose",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Loose",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Code"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Loose",
+				"displayName": "Loose",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Code"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Filled",
+				"displayName": "Filled",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Filled/nonEmpty",
+						"keyword": "nonEmpty",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Filled",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Code"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Dictionary",
+				"displayName": "Dictionary",
+				"kind": "map",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Dictionary/nonEmpty",
+						"keyword": "nonEmpty",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Dictionary",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"keys": "ix://agent-ix/verdicts/Text",
+				"values": "ix://agent-ix/verdicts/Code",
+				"bound": {
+					"lower": 0
+				}
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Collected",
+				"displayName": "Collected",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/distinct",
+						"name": "distinct",
+						"typeRef": "ix://agent-ix/verdicts/Distinct",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/loose",
+						"name": "loose",
+						"typeRef": "ix://agent-ix/verdicts/Loose",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/filled",
+						"name": "filled",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/dictionary",
+						"name": "dictionary",
+						"typeRef": "ix://agent-ix/verdicts/Dictionary",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/nullableFilled",
+						"name": "nullableFilled",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/many",
+						"name": "many",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/bounded",
+						"name": "bounded",
+						"typeRef": "ix://agent-ix/verdicts/Filled",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 2,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/aliased",
+						"name": "aliased",
+						"typeRef": "ix://agent-ix/verdicts/Aliased",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/grouped",
+						"name": "grouped",
+						"typeRef": "ix://agent-ix/verdicts/Grouped",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/nested",
+						"name": "nested",
+						"typeRef": "ix://agent-ix/verdicts/Nested",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/tallies",
+						"name": "tallies",
+						"typeRef": "ix://agent-ix/verdicts/Tallies",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/floats",
+						"name": "floats",
+						"typeRef": "ix://agent-ix/verdicts/Floats",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/measures",
+						"name": "measures",
+						"typeRef": "ix://agent-ix/verdicts/Measures",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Wide",
+				"displayName": "Wide",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Wide/min",
+						"keyword": "min",
+						"operands": {
+							"value": "0"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Wide",
+						"diagnosticCode": "agent-ix.verdicts.WIDE",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Wide/max",
+						"keyword": "max",
+						"operands": {
+							"value": "18446744073709551615"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Wide",
+						"diagnosticCode": "agent-ix.verdicts.WIDE",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Aliased",
+				"displayName": "Aliased",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/Distinct"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Grouped",
+				"displayName": "Grouped",
+				"kind": "map",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"keys": "ix://agent-ix/verdicts/Text",
+				"values": "ix://agent-ix/verdicts/Distinct",
+				"bound": {
+					"lower": 0
+				}
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Nested",
+				"displayName": "Nested",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Distinct"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Tally",
+				"displayName": "Tally",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Tally/id",
+						"name": "id",
+						"typeRef": "ix://agent-ix/verdicts/Code",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Tally/note",
+						"name": "note",
+						"typeRef": "ix://agent-ix/verdicts/Code",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Tallies",
+				"displayName": "Tallies",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Tallies/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Tallies",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Tally"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Floats",
+				"displayName": "Floats",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Floats/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Floats",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://filament/native/Float64"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Measure",
+				"displayName": "Measure",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Measure/n",
+						"name": "n",
+						"typeRef": "ix://filament/native/Float64",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Measures",
+				"displayName": "Measures",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collected.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Measures/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Measures",
+						"diagnosticCode": "agent-ix.verdicts.COLLECTION",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Measure"
 			}
 		],
 		"occurrences": [],
@@ -3262,6 +4022,500 @@
 			},
 			"canonicalSemanticValue": {
 				"hollow": "a"
+			}
+		},
+		{
+			"id": "collection-unique-duplicate",
+			"type": "Collected",
+			"value": {
+				"distinct": ["a", "a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A named sequence that states uniqueness refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-distinct",
+			"type": "Collected",
+			"value": {
+				"distinct": ["a", "b"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Distinct items satisfy the named sequence's uniqueness.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"distinct": ["a", "b"]
+			}
+		},
+		{
+			"id": "collection-unique-named-duplicate",
+			"type": "Collected",
+			"value": {
+				"loose": ["a", "a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A sequence named by another type's uniqueness entry refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-named-distinct",
+			"type": "Collected",
+			"value": {
+				"loose": ["a", "b"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Distinct items satisfy a uniqueness entry that names the sequence.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"loose": ["a", "b"]
+			}
+		},
+		{
+			"id": "collection-nonempty-empty",
+			"type": "Collected",
+			"value": {
+				"filled": []
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A named sequence that states nonEmpty refuses an empty value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-nonempty-filled",
+			"type": "Collected",
+			"value": {
+				"filled": ["a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "One item satisfies the named sequence's nonEmpty.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"filled": ["a"]
+			}
+		},
+		{
+			"id": "collection-nonempty-null-member",
+			"type": "Collected",
+			"value": {
+				"nullableFilled": []
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A nullable use of a nonEmpty named sequence still refuses an empty value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-nonempty-null-accepted",
+			"type": "Collected",
+			"value": {
+				"nullableFilled": null
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A null in a nullable use of the named sequence is accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"nullableFilled": null
+			}
+		},
+		{
+			"id": "collection-nonempty-element-empty",
+			"type": "Collected",
+			"value": {
+				"many": [["a"], []]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Each named sequence in a collection of them is non-empty.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-nonempty-elements-filled",
+			"type": "Collected",
+			"value": {
+				"many": [["a"], ["b"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Every named sequence in the collection is non-empty.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"many": [["a"], ["b"]]
+			}
+		},
+		{
+			"id": "collection-map-nonempty-empty",
+			"type": "Collected",
+			"value": {
+				"dictionary": {}
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A named map that states nonEmpty refuses an empty value.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-map-nonempty-filled",
+			"type": "Collected",
+			"value": {
+				"dictionary": {
+					"k": "a"
+				}
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "One entry satisfies the named map's nonEmpty.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"dictionary": {
+					"k": "a"
+				}
+			}
+		},
+		{
+			"id": "collection-bounded-below",
+			"type": "Collected",
+			"value": {
+				"bounded": []
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A field of named sequences with a lower multiplicity of one refuses none.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-bounded-above",
+			"type": "Collected",
+			"value": {
+				"bounded": [["a"], ["b"], ["c"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A field of named sequences with an upper multiplicity of two refuses three.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-bounded-within",
+			"type": "Collected",
+			"value": {
+				"bounded": [["a"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "One named sequence lies within the field multiplicity.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"bounded": [["a"]]
+			}
+		},
+		{
+			"id": "collection-unique-alias-duplicate",
+			"type": "Collected",
+			"value": {
+				"aliased": ["a", "a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A member typed by an alias of a unique named sequence refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-alias-distinct",
+			"type": "Collected",
+			"value": {
+				"aliased": ["a", "b"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Distinct items satisfy the alias of a unique named sequence.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"aliased": ["a", "b"]
+			}
+		},
+		{
+			"id": "collection-unique-map-value-duplicate",
+			"type": "Collected",
+			"value": {
+				"grouped": {
+					"k": ["a", "a"]
+				}
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A unique named sequence held as a map value refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-map-value-distinct",
+			"type": "Collected",
+			"value": {
+				"grouped": {
+					"k": ["a", "b"],
+					"m": ["a"]
+				}
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Map values are each distinct; two values may share an item.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"grouped": {
+					"k": ["a", "b"],
+					"m": ["a"]
+				}
+			}
+		},
+		{
+			"id": "collection-unique-nested-duplicate",
+			"type": "Collected",
+			"value": {
+				"nested": [["a", "a"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A unique named sequence held as the item of another named sequence refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-nested-distinct",
+			"type": "Collected",
+			"value": {
+				"nested": [["a"], ["a"]]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "The outer sequence states no uniqueness, so two inner sequences may repeat.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"nested": [["a"], ["a"]]
+			}
+		},
+		{
+			"id": "collection-unique-records-duplicate",
+			"type": "Collected",
+			"value": {
+				"tallies": [
+					{
+						"id": "a"
+					},
+					{
+						"id": "a"
+					}
+				]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Two records written the same repeat an item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-records-null-differs",
+			"type": "Collected",
+			"value": {
+				"tallies": [
+					{
+						"id": "a"
+					},
+					{
+						"id": "a",
+						"note": null
+					}
+				]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A record that omits an optional nullable member differs from one that writes it null.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tallies": [
+					{
+						"id": "a"
+					},
+					{
+						"id": "a",
+						"note": null
+					}
+				]
+			}
+		},
+		{
+			"id": "collection-unique-numbers-integral-float",
+			"type": "Collected",
+			"value": {
+				"floats": [1, 1.0]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "An integral float and the integer of the same value are one number, so a unique sequence refuses both.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-unique-numbers-distinct",
+			"type": "Collected",
+			"value": {
+				"floats": [1.5, 2.5]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Two different numbers satisfy a unique sequence.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"floats": [1.5, 2.5]
+			}
+		},
+		{
+			"id": "collection-unique-records-integral-float",
+			"type": "Collected",
+			"value": {
+				"measures": [
+					{
+						"n": 1
+					},
+					{
+						"n": 1.0
+					}
+				]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Two records whose number members are the same value repeat an item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
 			}
 		}
 	],

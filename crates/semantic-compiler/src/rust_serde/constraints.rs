@@ -187,6 +187,16 @@ fn datetime(bytes: &[u8]) -> Option<i128> {
     Some(date + seconds * SECOND + fraction)
 }
 
+/// The instant, in nanoseconds from the epoch, an RFC 3339 date-time or full-date
+/// spells.
+pub fn instant(text: &str, with_time: bool) -> Option<i128> {
+    if with_time {
+        datetime(text.as_bytes())
+    } else {
+        date(text.as_bytes())
+    }
+}
+
 fn bound<'a>(
     operator: Bound,
     scalar: Option<&str>,

@@ -3,6 +3,7 @@
 #![deny(missing_docs)]
 
 pub mod compatibility;
+mod default_check;
 mod embedded_schema;
 mod enforcement;
 pub mod frontend;
