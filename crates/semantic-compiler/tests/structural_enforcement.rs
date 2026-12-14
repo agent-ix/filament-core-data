@@ -3557,3 +3557,40 @@ fn unique_over_members_that_hold_a_decimal_or_float32_is_a_loss_outside_rust_and
         }
     }
 }
+
+/// A `pattern` and a format whose grammar is a pattern both write the one
+/// `pattern` member of a schema, so the JSON Schema backend refuses the pair in
+/// either order, and two such formats alike.
+#[trace("TC-2105", "FR-100-AC-24")]
+#[test]
+fn the_json_schema_refuses_a_pattern_beside_a_format_that_is_a_pattern() {
+    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+    let pattern = json!({"regex": "^x", "dialect": "ecma-262"});
+    let email = json!({"name": "agent-ix:email"});
+    let uri = json!({"name": "agent-ix:uri"});
+    let cases = [
+        [("pattern", &pattern), ("format", &email)],
+        [("format", &email), ("pattern", &pattern)],
+        [("format", &email), ("format", &uri)],
+    ];
+    for (at, pair) in cases.iter().enumerate() {
+        let mut ir = verdict_fixture();
+        let origin = type_mut(&mut ir, "Label")["origin"].clone();
+        for (index, (keyword, operands)) in pair.iter().enumerate() {
+            type_mut(&mut ir, "Label")["constraints"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({
+                    "identity": format!("ix://agent-ix/verdicts/constraint/Label/mixed{at}{index}"),
+                    "keyword": keyword,
+                    "operands": operands,
+                    "appliesTo": "ix://agent-ix/verdicts/Tag",
+                    "diagnosticCode": "agent-ix.verdicts.TAG_LENGTH",
+                    "origin": origin
+                }));
+        }
+        let scratch = tempfile::tempdir().unwrap();
+        let diagnostics = generate_diagnostics(&ir, "json-schema", scratch.path());
+        assert_eq!(refusals(&diagnostics, code).len(), 1, "case {at}");
+    }
+}

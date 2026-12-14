@@ -3171,6 +3171,83 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Serial",
+				"displayName": "Serial",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/serials.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Serial/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:uuid"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Serial",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/serials.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Serialed",
+				"displayName": "Serialed",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/serials.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Serialed/v",
+						"name": "v",
+						"typeRef": "ix://agent-ix/verdicts/Serial",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/serials.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -6190,6 +6267,341 @@
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-lower",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "serial-upper",
+			"type": "Serialed",
+			"value": {
+				"v": "123E4567-E89B-42D3-A456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "123E4567-E89B-42D3-A456-426614174000"
+			}
+		},
+		{
+			"id": "serial-mixed",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-E89B-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "123e4567-E89B-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "serial-nil",
+			"type": "Serialed",
+			"value": {
+				"v": "00000000-0000-0000-0000-000000000000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "00000000-0000-0000-0000-000000000000"
+			}
+		},
+		{
+			"id": "serial-braces",
+			"type": "Serialed",
+			"value": {
+				"v": "{123e4567-e89b-42d3-a456-426614174000}"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-urn",
+			"type": "Serialed",
+			"value": {
+				"v": "urn:uuid:123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-bare",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567e89b42d3a456426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-non-hex",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-42661417400g"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-long",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-4266141740001"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-backslash-n",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-426614174000\\n"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-leading-space",
+			"type": "Serialed",
+			"value": {
+				"v": " 123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-dot-before-at",
+			"type": "Mailed",
+			"value": {
+				"mail": "a.@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern admits a dot before the at sign.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a.@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "mail-leading-dot",
+			"type": "Mailed",
+			"value": {
+				"mail": ".a@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern admits a leading dot.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": ".a@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "mail-double-dot-local",
+			"type": "Mailed",
+			"value": {
+				"mail": "a..b@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern admits two dots in the local part.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a..b@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "mail-long-local",
+			"type": "Mailed",
+			"value": {
+				"mail": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern sets no local part length.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "link-bracket-host",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://[x]/"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "Brackets are reserved characters of an absolute URI here.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://[x]/"
+			}
+		},
+		{
+			"id": "link-open-bracket",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://x/["
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A lone bracket is admitted by the stated grammar.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://x/["
+			}
+		},
+		{
+			"id": "link-bracket-pair",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://x/[]"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A bracket pair is admitted by the stated grammar.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://x/[]"
 			}
 		}
 	],

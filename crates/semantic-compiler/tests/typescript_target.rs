@@ -179,7 +179,7 @@ fn standard_typescript_cli_refuses_before_touching_existing_output() {
         String::from_utf8_lossy(&result.stderr)
     );
     let manifest: Value = serde_json::from_slice(&result.stdout).expect("refusal manifest");
-    assert_eq!(manifest["state"], "invalid");
+    assert_eq!(manifest["state"], "unsupported");
     assert_eq!(manifest["files"], serde_json::json!([]));
     assert_eq!(
         manifest["diagnostics"][0]["code"],

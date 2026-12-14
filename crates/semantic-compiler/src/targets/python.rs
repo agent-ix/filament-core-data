@@ -122,30 +122,11 @@ fn failure(message: String) -> Located {
     diagnostic(String::new(), PRODUCER_FAILURE, message)
 }
 
-/// The producer projects `format: email` and `format: uri` to types that need a
-/// library the package does not depend on. Those names are enforced by their
-/// `pattern` on a plain `str`, so the hint is dropped before projection.
-fn drop_string_format_hints(schema: &mut Json) {
-    match schema {
-        Json::Object(members) => {
-            members.retain(|(key, value)| {
-                !(key == "format" && matches!(value.as_str(), Some("email" | "uri")))
-            });
-            for (_, value) in members {
-                drop_string_format_hints(value);
-            }
-        }
-        Json::Array(items) => items.iter_mut().for_each(drop_string_format_hints),
-        _ => {}
-    }
-}
-
 fn producer_input(files: Vec<json_schema::JsonSchemaFile>, profile: &str) -> Result<Json, String> {
     let mut members = vec![("profileId".to_owned(), Json::Str(profile.to_owned()))];
     let mut documents = Vec::new();
     for file in files {
-        let mut schema = parse(&file.text).map_err(|error| error.to_string())?;
-        drop_string_format_hints(&mut schema);
+        let schema = parse(&file.text).map_err(|error| error.to_string())?;
         if file.path == "index.json" {
             members.push(("index".to_owned(), schema));
         } else {
