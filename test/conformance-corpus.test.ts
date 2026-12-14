@@ -353,11 +353,13 @@ describe("TC-280..289 the corpus format and provenance (FR-035)", () => {
 			for (const bundle of [
 				corpus.buildInput(entry),
 				...(entry.kind === "compatibility" ? [corpus.buildBefore(entry)] : []),
-			] as { ir?: { constructs?: { shape?: string }[] } }[]) {
+			] as {
+				ir?: { constructs?: { construct?: { shape?: string } }[] };
+			}[]) {
 				const declared = bundle.ir?.constructs;
 				if (
 					Array.isArray(declared) &&
-					declared.some((construct) => construct.shape === "alias")
+					declared.some((entry) => entry.construct?.shape === "alias")
 				) {
 					aliasShaped.push(row.id);
 				}

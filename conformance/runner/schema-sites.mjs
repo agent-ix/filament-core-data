@@ -12,7 +12,8 @@
  *
  * Seeds are the corpus bases, the reader-contract documents and the authored
  * schema seeds, never a corpus case, so adding or removing a case cannot change
- * the list. The list is one bundle for each (schema node of a seed, value kind),
+ * the list. The list is one bundle for each (location pattern, value kind), from the first
+ * seed and position that reach it,
  * then the pairs of sites inside one object, then pairs of sites under one
  * parent's other children, in a fixed order up to a declared count. A coverage
  * gate fails when a `$def` reachable from the bundle schema or a
@@ -466,7 +467,8 @@ export function generate(seedList = seeds()) {
 			options: mutationsOf(seedList[node.seedIndex], node),
 		}))
 		.filter((node) => node.options.length > 0);
-	// One instance of each (schema node, value kind); the first seed to reach it.
+	// One instance of each (location pattern with array positions generalized,
+	// value kind); the first seed and position to reach it.
 	const kinds = new Set();
 	for (const node of nodes) {
 		for (const op of node.options) {
