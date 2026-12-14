@@ -772,9 +772,11 @@ impl<'a> Check<'a> {
                 pointer,
                 "alias expansion is bounded at the declared finite depth",
             );
-        } else if !self.symbols.declares(target)
-            && !quantity(target)
-            && !(text(node, "kind") == Some("reference") && self.symbols.exported.contains(target))
+        } else if (text(node, "kind") == Some("reference") && matches!(subject, Subject::Quantity))
+            || (!self.symbols.declares(target)
+                && !(text(node, "kind") == Some("alias") && quantity(target))
+                && !(text(node, "kind") == Some("reference")
+                    && self.symbols.exported.contains(target)))
         {
             self.emit(
                 UNRESOLVED_TYPE_REF,

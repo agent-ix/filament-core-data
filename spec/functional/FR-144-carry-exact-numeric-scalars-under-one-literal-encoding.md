@@ -227,7 +227,7 @@ field whose subject is `any` is not a value site (FR-139).
   The `defaultValue` of a member whose
   `multiplicity.upper` is absent or greater than 1 is a JSON array whose
   elements are each judged as a single value and none is `null`; the
-  `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array. A member typed by a sequence or tuple holds an array as its one value, so that last half judges only a member that resolves to a scalar. A
+  `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array. A member typed by a sequence or tuple holds an array as its one value, so that last half judges only a member that resolves to a scalar. A `defaultValue` that is itself `null` is not judged by this rule. A
   `defaultValue` that breaks that rule raises `INVALID_DEFAULT_VALUE` at the
   `defaultValue`, once, whatever its subject. A default array that holds an
   integer outside `i128::MIN..=i128::MAX` raises `INTEGER_OUTSIDE_I128` whatever

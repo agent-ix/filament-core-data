@@ -936,9 +936,11 @@ function checkField(
 			: undefined;
 		const many = !(typeof upper === "number" && upper <= 1);
 		const value = field.defaultValue;
-		const shapeBroken = many
-			? !Array.isArray(value) || value.some((element) => element === null)
-			: Array.isArray(value) && resolved.kind === "scalar";
+		const shapeBroken =
+			value !== null &&
+			(many
+				? !Array.isArray(value) || value.some((element) => element === null)
+				: Array.isArray(value) && resolved.kind === "scalar");
 		const elements = many && Array.isArray(value) ? value : [value];
 		const scalar = resolved.kind === "scalar" ? resolved.scalar : undefined;
 		const broken =

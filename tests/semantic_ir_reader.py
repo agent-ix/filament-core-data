@@ -590,7 +590,7 @@ def _check_field(
         # elements is null, and a single-valued member holds no array.
         upper = (field.get("multiplicity") or {}).get("upper")
         many = not (isinstance(upper, int) and upper <= 1)
-        shape_broken = (
+        shape_broken = value is not None and (
             (not isinstance(value, list) or any(item is None for item in value))
             if many
             else isinstance(value, list) and scalar is not None

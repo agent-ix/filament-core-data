@@ -906,7 +906,10 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		} else if (
 			resolved.status === "unresolved" &&
 			hopIsLast &&
-			!UNIT_REFERENCE.test(String(definition.target)) &&
+			!(
+				definition.kind === "alias" &&
+				UNIT_REFERENCE.test(String(definition.target))
+			) &&
 			!(
 				definition.kind === "reference" && foreignExports.has(definition.target)
 			)
@@ -916,6 +919,20 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 					"UNRESOLVED_TYPE_REF",
 					`${at}/target`,
 					`target does not resolve: ${String(definition.target)}`,
+				),
+			);
+		} else if (
+			definition.kind === "reference" &&
+			resolved.status === "unresolved" &&
+			UNIT_REFERENCE.test(String(last))
+		) {
+			// FR-146-AC-23: a quantity has no identity, so a reference to a unit,
+			// directly or through an alias, names nothing.
+			out.push(
+				diagnostic(
+					"UNRESOLVED_TYPE_REF",
+					`${at}/target`,
+					`a reference target names a quantity, which has no identity: ${String(definition.target)}`,
 				),
 			);
 		}
