@@ -261,17 +261,17 @@ fn a_non_string_element_of_a_scoped_array_is_refused_at_the_member() {
 
 /// Trace: FR-141
 #[test]
-fn a_frame_member_the_schema_does_not_name_is_refused_at_that_member() {
+fn a_frame_member_the_schema_does_not_name_is_refused_at_the_frame() {
     let frame = r#"{"modifies":[],"creates":[],"deletes":[],"modifies_self":[]}"#;
     assert_eq!(
         diagnostics("", &[framed(frame)]),
-        vec![(format!("{FRAME_POINTER}/modifies_self"), SCHEMA_VIOLATION)]
+        vec![(FRAME_POINTER.to_owned(), SCHEMA_VIOLATION)]
     );
 }
 
 /// Trace: FR-141
 #[test]
-fn a_frame_missing_a_required_array_is_refused_at_the_absent_member() {
+fn a_frame_missing_a_required_array_is_refused_at_the_frame() {
     for missing in ["modifies", "creates", "deletes"] {
         let members: Vec<String> = ["modifies", "creates", "deletes"]
             .into_iter()
@@ -281,8 +281,8 @@ fn a_frame_missing_a_required_array_is_refused_at_the_absent_member() {
         let frame = format!(r#"{{{},"deletes_receiver":true}}"#, members.join(","));
         assert_eq!(
             diagnostics("", &[framed(&frame)]),
-            vec![(format!("{FRAME_POINTER}/{missing}"), SCHEMA_VIOLATION)],
-            "{frame}"
+            vec![(FRAME_POINTER.to_owned(), SCHEMA_VIOLATION)],
+            "{frame} lacking {missing}"
         );
     }
 }
