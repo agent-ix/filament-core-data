@@ -848,6 +848,23 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		}
 	}
 
+	// A tuple position is a decimal walk start like a sequence `items`.
+	for (const [i, position] of (Array.isArray(definition.positions)
+		? definition.positions
+		: []
+	).entries()) {
+		if (isObject(position) && typeof position.typeRef === "string") {
+			checkDecimalWalk(
+				types,
+				position.typeRef,
+				undefined,
+				"",
+				`${at}/positions/${i}/typeRef`,
+				out,
+			);
+		}
+	}
+
 	const clauses = Array.isArray(definition.clauses) ? definition.clauses : [];
 	const clauseIds = new Set();
 	for (const [i, clause] of clauses.entries()) {

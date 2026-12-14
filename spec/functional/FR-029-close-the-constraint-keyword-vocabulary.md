@@ -78,3 +78,4 @@ checks are delegated to Filament.
 
 - **Upstream**: [FR-020](./FR-020-define-semantic-type-system-and-identity.md), [FR-025](./FR-025-classify-semantic-and-target-compatibility.md) (classifier corpus for CON-2), [US-006](../usecase/US-006-declare-typed-domain-structure.md)
 - **Downstream**: semantic-core `ConstraintDecl` (issue #35)
+- **Open questions**: PLAT-2333: the Rust IR reader admits `unique` on a map, which the independent oracle refuses with `CONSTRAINT_NOT_APPLICABLE`; refusing it at the reader displaces the generation-time refusal TC-2161 pins.

@@ -2247,3 +2247,6 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2234 | Aliases forming a cycle raise ALIAS_CYCLE at the target of each alias in the cycle only, and a constraint naming one raises nothing at appliesTo | Integration | P0 | FR-050-AC-30 |
 | TC-2235 | A position naming a declared alias that ends at nothing or in a cycle raises nothing at the position and its own constraints are not judged | Integration | P0 | FR-050-AC-31 |
 | TC-2236 | A field typed by an alias whose target names a field raises UNRESOLVED_TYPE_REF at that target and no ALIAS_CYCLE in the Rust TypeScript admission | Integration | P0 | FR-050-AC-32 |
+| TC-2237 | An alias whose target names a field or an operation parameter ends its chain there in every reader and the oracle: a constraint naming the alias is not judged and a decimal walk through it ends | Integration | P0 | FR-050-AC-33 |
+| TC-2238 | A tuple position typeRef naming the native decimal with no policy raises DECIMAL_POLICY_MISSING, and one over an alias carrying a policy over a decimal that carries one raises DECIMAL_POLICY_CONFLICT, in every reader and the oracle | Integration | P0 | FR-144-AC-47 |
+| TC-2239 | The Rust TypeScript admission refuses a map whose keys names no declared type with UNRESOLVED_MAP_KEY at keys | Integration | P0 | FR-068-AC-57 |

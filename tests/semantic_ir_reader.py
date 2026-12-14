@@ -276,7 +276,7 @@ def resolve_kind(
         return None
     definition = types[type_ref]
     if _is_alias(types, definition):
-        return resolve_kind(types, fields, definition.get("target"), seen, allow_field)
+        return resolve_kind(types, fields, definition.get("target"), seen, False)
     scalar = definition.get("scalar")
     return (
         _kind_name(definition.get("kind")),
@@ -915,6 +915,10 @@ def _check_type(
     walks += [
         (variant.get("payloadType"), f"{path}.variants.{index}.payloadType")
         for index, variant in enumerate(_objects(definition.get("variants")))
+    ]
+    walks += [
+        (position.get("typeRef"), f"{path}.positions.{index}.typeRef")
+        for index, position in enumerate(_objects(definition.get("positions")))
     ]
     walks += [
         (

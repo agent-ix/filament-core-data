@@ -300,7 +300,7 @@ export function resolveKind(
 	const definition = types.get(typeRef);
 	if (!definition) return undefined;
 	if (definition.kind === "alias")
-		return resolveKind(types, definition.target, fields, seen);
+		return resolveKind(types, definition.target, new Map(), seen);
 	return {
 		kind: String(definition.kind),
 		scalar:
@@ -1251,6 +1251,15 @@ function checkTypeDefinition(
 			variant.payloadType,
 			undefined,
 			`${path}.variants.${index}.payloadType`,
+			diagnostics,
+		);
+	for (const [index, position] of asArray(definition.positions).entries())
+		checkDecimalWalk(
+			types,
+			fields,
+			position.typeRef,
+			undefined,
+			`${path}.positions.${index}.typeRef`,
 			diagnostics,
 		);
 	for (const [index, field] of asArray(definition.fields).entries())

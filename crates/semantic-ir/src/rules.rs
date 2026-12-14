@@ -1469,6 +1469,7 @@ impl ReferenceContext<'_, '_> {
 
 #[implements("FR-028-AC-14")]
 #[implements("FR-050-AC-19")]
+#[implements("FR-144-AC-46")]
 #[implements("FR-157-AC-3", "FR-157-AC-26")]
 fn per_type<'a>(
     document: &Document<'a>,
@@ -1557,7 +1558,8 @@ fn per_type<'a>(
         }
         // An alias `target` and an option `inner` start no decimal walk
         // (FR-144): the walk starts are the field, parameter, constraint,
-        // items, values, payload, returns and reference target positions.
+        // items, values, payload, tuple position, returns and reference target
+        // positions.
         if !matches!(
             position.kind,
             TypePositionKind::AliasTarget | TypePositionKind::OptionInner
@@ -2110,6 +2112,7 @@ type AliasMemo<'a> = HashMap<&'a str, Chain>;
 
 /// The identities of the aliases that close a cycle, found in one linear pass
 /// over the alias graph, where each alias names at most one next alias.
+#[implements("FR-050-AC-30")]
 fn alias_cycle_members<'a>(document: &Document<'a>) -> HashSet<&'a str> {
     let mut members = HashSet::new();
     let mut done: HashSet<&'a str> = HashSet::new();

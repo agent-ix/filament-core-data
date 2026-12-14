@@ -290,6 +290,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-54 | The Rust TypeScript admission refuses an `imports` or `exports` item that does not follow its predecessor in code-unit order, with `SCHEMA_VIOLATION` at `/packageGraph/packages/<i>/<imports or exports>/<j>`, when the bundle has no schema-violation site. | Test (TC-2142) |
 | FR-068-AC-55 | The Rust TypeScript admission refuses a `map` whose `keys` names a type that is no scalar key type (contracts-v1, "Structural model detail"), a declared `uuid` or `duration` scalar included, with `INVALID_MAP_KEY` at the map's `keys`, as the Rust IR reader does. | Test (TC-2223) |
 | FR-068-AC-56 | A map keyed by a declared `uuid` scalar, a declared `duration` scalar or a declared `bytes` scalar that carries a constraint is refused once with `INVALID_MAP_KEY` at the map's `keys` by every generation target, and none writes a file. | Test (TC-2224) |
+| FR-068-AC-57 | The Rust TypeScript admission refuses a `map` whose `keys` names no declared type, native type or unit with `UNRESOLVED_MAP_KEY` at the map's `keys`, as the Rust IR reader does. | Test (TC-2239) |
 
 ## Dependencies
 

@@ -43,6 +43,7 @@ const KEY_NATIVES: &[&str] = &[
     "JsonObject",
 ];
 const INVALID_MAP_KEY: &str = "agent-ix.semantic-ir.INVALID_MAP_KEY";
+const UNRESOLVED_MAP_KEY: &str = "agent-ix.semantic-ir.UNRESOLVED_MAP_KEY";
 const INVALID_OPTION_INNER: &str = "agent-ix.semantic-ir.INVALID_OPTION_INNER";
 
 mod operands;
@@ -118,7 +119,7 @@ impl<'a> Symbols<'a> {
         let mut seen = HashSet::new();
         let mut current = start;
         while seen.insert(current) {
-            let next = if let Some(field) = self.fields.get(current) {
+            let next = if let Some(field) = self.fields.get(current).filter(|_| current == start) {
                 if let Some(policy) = field.get("decimal").and_then(policy_of) {
                     return Some(policy);
                 }
@@ -159,7 +160,7 @@ impl<'a> Symbols<'a> {
             if let Some(scalar) = native(current) {
                 return (scalar == "decimal").then_some(policies);
             }
-            if let Some(field) = self.fields.get(current) {
+            if let Some(field) = self.fields.get(current).filter(|_| current == start) {
                 if field.get("decimal").is_some() {
                     policies.push(None);
                 }
@@ -225,11 +226,18 @@ impl<'a> Symbols<'a> {
         self.types.contains_key(name) || self.fields.contains_key(name) || native(name).is_some()
     }
 
+    /// Whether a map `keys` reference names a type: a unit, a native type or a
+    /// declared type.
+    fn names_key_type(&self, keys: &str) -> bool {
+        quantity(keys) || keys.starts_with("ix://filament/native/") || self.types.contains_key(keys)
+    }
+
     /// Whether a map `keys` reference reaches a scalar key type: a native value
     /// type with a total canonical key, a unit, a declared scalar of `integer` or
     /// `string`, an enumeration, or a union none of whose cases carries a
-    /// payload. A reference that names no declared type is the element rule's to
-    /// report, and a closed alias chain the alias rule's, so both pass here.
+    /// payload. A chain that ends at no declared type, and a closed alias chain,
+    /// pass here: the first is reported by `names_key_type` when it is the
+    /// `keys` itself and by the alias rule otherwise.
     fn scalar_key(&self, start: &str) -> bool {
         let mut seen = HashSet::new();
         let mut current = start;
@@ -269,6 +277,14 @@ impl<'a> Symbols<'a> {
         let mut current = start;
         let mut seen = HashSet::new();
         let (subject, mut distance) = loop {
+            // Only the walk start may be a field or parameter: an alias or a
+            // reference target naming one is no declared type.
+            if current != start
+                && self.fields.contains_key(current)
+                && !self.types.contains_key(current)
+            {
+                break (Subject::Missing, 0);
+            }
             if let Some(answer) = self.resolution.get(current) {
                 break *answer;
             }
@@ -284,7 +300,7 @@ impl<'a> Symbols<'a> {
             if current == CLOCK {
                 break (Subject::Clock, 0);
             }
-            let edge = if let Some(field) = self.fields.get(current) {
+            let edge = if let Some(field) = self.fields.get(current).filter(|_| current == start) {
                 text(field, "typeRef")
             } else if let Some(definition) = self.types.get(current) {
                 if matches!(text(definition, "kind"), Some("alias" | "reference")) {
@@ -511,7 +527,13 @@ impl<'a> Check<'a> {
         }
         if text(node, "kind") == Some("map") {
             if let Some(keys) = text(node, "keys") {
-                if !self.symbols.scalar_key(keys) {
+                if !self.symbols.names_key_type(keys) {
+                    self.emit(
+                        UNRESOLVED_MAP_KEY,
+                        child(at, "keys"),
+                        "the map key resolves to no declared type",
+                    );
+                } else if !self.symbols.scalar_key(keys) {
                     self.emit(
                         INVALID_MAP_KEY,
                         child(at, "keys"),
@@ -529,6 +551,12 @@ impl<'a> Check<'a> {
                         "an option inner is no clock",
                     );
                 }
+            }
+        }
+        for (position, entry) in array(node, "positions").iter().enumerate() {
+            if let Some(start) = text(entry, "typeRef") {
+                let at = index(&child(at, "positions"), position);
+                self.decimal_policy_site(start, None, &child(&at, "typeRef"));
             }
         }
         for (kind, member) in [("map", "values"), ("reference", "target")] {
@@ -632,7 +660,7 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-050-AC-28")]
+    #[implements("FR-050-AC-28", "FR-050-AC-29", "FR-050-AC-30")]
     fn alias(&mut self, node: &'a Json, at: &str) {
         let (Some(owner), Some(target)) = (text(node, "identity"), text(node, "target")) else {
             return;
@@ -693,6 +721,8 @@ impl<'a> Check<'a> {
         "FR-050-AC-21",
         "FR-050-AC-23",
         "FR-050-AC-26",
+        "FR-050-AC-30",
+        "FR-050-AC-31",
         "FR-146-AC-27"
     )]
     fn constraints(&mut self, node: &'a Json, at: &str) {

@@ -1069,6 +1069,8 @@ mod tests {
         "TC-2234",
         "TC-2235",
         "TC-2236",
+        "TC-2237",
+        "TC-2238",
         "FR-144-AC-44",
         "FR-144-AC-45",
         "FR-144-AC-46",
@@ -1076,6 +1078,8 @@ mod tests {
         "FR-050-AC-30",
         "FR-050-AC-31",
         "FR-050-AC-32",
+        "FR-050-AC-33",
+        "FR-144-AC-47",
         "FR-146-AC-2",
         "FR-146-AC-29",
         "FR-146-AC-30",
@@ -1550,13 +1554,16 @@ mod tests {
         }
     }
 
-    /// Each map-type vector of the shared fixture draws `INVALID_MAP_KEY` at the
-    /// map's `keys` from the admission exactly where the Rust IR reader does, and
-    /// from no other vector.
+    /// Each map-type vector of the shared fixture draws `INVALID_MAP_KEY` and
+    /// `UNRESOLVED_MAP_KEY` at the map's `keys` from the admission exactly where
+    /// the Rust IR reader does, and from no other vector.
     #[test]
-    #[trace("TC-2223", "FR-068-AC-55")]
+    #[trace("TC-2223", "TC-2239", "FR-068-AC-55", "FR-068-AC-57")]
     fn the_admission_refuses_a_map_key_that_is_no_scalar_key_type() {
-        const INVALID_MAP_KEY: &str = "agent-ix.semantic-ir.INVALID_MAP_KEY";
+        const MAP_KEY_CODES: [&str; 2] = [
+            "agent-ix.semantic-ir.INVALID_MAP_KEY",
+            "agent-ix.semantic-ir.UNRESOLVED_MAP_KEY",
+        ];
         let base = parse(include_str!(
             "../../../../fixtures/semantic/v1/map-keys-bound/map-keys-bound.json"
         ))
@@ -1594,17 +1601,60 @@ mod tests {
             };
             let found: Vec<_> = diagnostics
                 .iter()
-                .filter(|finding| finding.code == INVALID_MAP_KEY)
+                .filter(|finding| MAP_KEY_CODES.contains(&finding.code))
                 .map(|finding| finding.pointer.as_str())
                 .collect();
             let expected: Vec<_> = crate::array(case, "rust")
                 .iter()
-                .filter(|row| row.get("code").and_then(Json::as_str) == Some(INVALID_MAP_KEY))
+                .filter(|row| {
+                    row.get("code")
+                        .and_then(Json::as_str)
+                        .is_some_and(|code| MAP_KEY_CODES.contains(&code))
+                })
                 .map(|row| row.get("pointer").and_then(Json::as_str).expect("pointer"))
                 .collect();
             assert_eq!(found, expected, "{id}");
             refused += expected.len();
         }
         assert!(refused > 0);
+    }
+
+    /// A tuple position `typeRef` starts a decimal walk: one naming the native
+    /// decimal with no policy is missing a policy, and one naming an alias that
+    /// carries a policy over a decimal scalar that carries one is a conflict at the
+    /// nearer node.
+    #[test]
+    #[trace("TC-2238", "FR-144-AC-47")]
+    fn a_tuple_position_starts_a_decimal_walk() {
+        let case = parse(include_str!(
+            "../../../../conformance/cases/union/UNION-013.json"
+        ))
+        .expect("tuple case");
+        let mut ops = crate::array(&case, "ops").to_vec();
+        let base = parse(CORE).expect("core base");
+        let missing = apply(&base, &ops).expect("case ops");
+        assert_eq!(
+            admitted(&missing),
+            [(
+                "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+                "/ir/types/10/positions/0/typeRef".to_owned()
+            )]
+        );
+        let more = parse(
+            r#"[{"op":"add","path":"/ir/types/10/positions/0/typeRef","value":"ix://agent-ix/conformance/Millis"},
+                {"op":"add","path":"/ir/types/1/scalar","value":"decimal"},
+                {"op":"add","path":"/ir/types/1/decimal","value":{"precision":5,"scale":0}},
+                {"op":"add","path":"/ir/types/2/decimal","value":{"precision":10,"scale":2}}]"#,
+        )
+        .expect("conflict ops");
+        ops.extend(more.as_array().expect("array").iter().cloned());
+        let conflict = apply(&base, &ops).expect("conflict ops apply");
+        assert_eq!(
+            admitted(&conflict),
+            [(
+                "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                "/ir/types/2/decimal".to_owned()
+            )]
+        );
     }
 }

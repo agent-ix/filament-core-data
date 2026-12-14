@@ -1,0 +1,97 @@
+{
+	"id": "ALIAS-017",
+	"title": "A constraint naming an alias whose target names a field is not judged and the alias target is refused",
+	"family": "alias",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "X",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/X",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/Node/label"
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/identity",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/field-alias-min",
+				"keyword": "min",
+				"appliesTo": "ix://agent-ix/conformance/X",
+				"operands": {
+					"value": "1"
+				},
+				"diagnosticCode": "agent-ix.conformance.FIELD_ALIAS_MIN",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"covers": [
+		"CR-alias"
+	],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail",
+			"quote": "An alias whose `target` names a field or an operation parameter raises `UNRESOLVED_TYPE_REF` at that `target`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2328",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/10/target",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+					"severity": "error",
+					"message": "target does not resolve: ix://agent-ix/conformance/Node/label",
+					"owner": "ix://agent-ix/conformance/X",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

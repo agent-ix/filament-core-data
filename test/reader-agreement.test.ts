@@ -27,7 +27,12 @@ const pointerOf = (path: string) =>
 
 /** The sites the TypeScript v1-1 reader and the Python reader report for a case. */
 function readers(id: string): { typescript: Sites; python: Sites } {
-	const ir = (corpus.buildInput(corpus.loadCase(id)) as { ir: unknown }).ir;
+	return readersOf(corpus.loadCase(id));
+}
+
+/** The sites the two readers report for a case entry, committed or built here. */
+function readersOf(entry: unknown): { typescript: Sites; python: Sites } {
+	const ir = (corpus.buildInput(entry) as { ir: unknown }).ir;
 	const typescript = readSemanticIr(ir as never).map((d): [string, string] => [
 		short(d.code),
 		pointerOf(d.path),
@@ -265,7 +270,7 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 
 	/** Traces: TC-2222; FR-029-AC-12. */
 	it("TC-2222 a bound holding a JSON number on a datetime or duration field raises INVALID_OPERAND", () => {
-		for (const id of ["CONS-055", "CONS-056", "CONS-057"]) {
+		for (const id of ["CONS-055", "CONS-056", "CONS-057", "CONS-061"]) {
 			const answer = readers(id);
 			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
 				sorted(authored(id)),
@@ -349,6 +354,7 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 			"ALIAS-014",
 			"ALIAS-015",
 			"ALIAS-016",
+			"ALIAS-019",
 			"REC-007",
 			"REC-008",
 			"REC-009",
@@ -362,6 +368,72 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 				sorted(authored(id)),
 			);
 		}
+	});
+
+	/** Traces: TC-2237; FR-050-AC-33. */
+	it("TC-2237 an alias whose target names a field ends its chain: a constraint naming it is not judged and a decimal walk through it ends", () => {
+		for (const id of ["ALIAS-017", "ALIAS-018"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2238; FR-144-AC-47. */
+	it("TC-2238 a tuple position starts a decimal walk", () => {
+		const answer = readers("UNION-013");
+		expect(sorted(answer.typescript), "UNION-013 TypeScript").toEqual(
+			sorted(authored("UNION-013")),
+		);
+		expect(sorted(answer.python), "UNION-013 Python").toEqual(
+			sorted(authored("UNION-013")),
+		);
+		// The case at the tuple position, made a conflict: the position names an alias
+		// that carries a policy over a decimal scalar that carries one. The case
+		// itself is too small a document to hold both, so the extra nodes are added here.
+		const base = corpus.loadCase("UNION-013") as { ops: unknown[] };
+		const conflict = {
+			...base,
+			ops: [
+				...base.ops,
+				{
+					op: "add",
+					path: "/ir/types/10/positions/0/typeRef",
+					value: "ix://agent-ix/conformance/Millis",
+				},
+				{ op: "add", path: "/ir/types/1/scalar", value: "decimal" },
+				{
+					op: "add",
+					path: "/ir/types/1/decimal",
+					value: { precision: 5, scale: 0 },
+				},
+				{
+					op: "add",
+					path: "/ir/types/2/decimal",
+					value: { precision: 10, scale: 2 },
+				},
+			],
+		};
+		const want = ["DECIMAL_POLICY_CONFLICT@/ir/types/2/decimal"];
+		const verdict = corpus.oracleVerdict(conflict) as {
+			diagnostics: { pointer: string; diagnostic: { code: string } }[];
+		};
+		expect(
+			sorted(
+				verdict.diagnostics.map((d): [string, string] => [
+					short(d.diagnostic.code),
+					d.pointer,
+				]),
+			),
+			"oracle",
+		).toEqual(want);
+		const both = readersOf(conflict);
+		expect(sorted(both.typescript), "TypeScript").toEqual(want);
+		expect(sorted(both.python), "Python").toEqual(want);
 	});
 
 	/** Traces: TC-2191; FR-146-AC-2. */

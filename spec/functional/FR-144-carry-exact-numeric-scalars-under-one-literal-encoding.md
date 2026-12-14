@@ -149,13 +149,13 @@ two kinds of place"), so FSL intake and the FCD readers agree by construction:
 - Each resolution walk that reaches decimal SHALL pass exactly one node carrying
   `decimal`, and that node's policy governs the walk's subject.
 - If a field's walk, a constraint's walk from its `appliesTo`, or the walk from a
-  sequence `items`, map `values`, variant `payloadType`, operation `returns` or
-  reference `target` reaches decimal and passes no node carrying `decimal`, then
+  sequence `items`, map `values`, variant `payloadType`, tuple position `typeRef`,
+  operation `returns` or reference `target` reaches decimal and passes no node carrying `decimal`, then
   each reader SHALL raise `agent-ix.semantic-ir.DECIMAL_POLICY_MISSING` at that
   field, constraint or reference.
 - The walk starts are closed: a field, a parameter, a constraint's `appliesTo`,
-  a sequence `items`, a map `values`, a variant `payloadType`, an operation
-  `returns` and a reference `target`. An alias `target` and an option `inner`
+  a sequence `items`, a map `values`, a variant `payloadType`, a tuple
+  position `typeRef`, an operation `returns` and a reference `target`. An alias `target` and an option `inner`
   start no walk and raise neither `DECIMAL_POLICY_MISSING` nor
   `DECIMAL_POLICY_CONFLICT` by themselves.
 - If a walk passes two nodes carrying `decimal`, then each reader SHALL raise
@@ -251,6 +251,9 @@ field whose subject is `any` is not a value site (FR-139).
   refusal applies only to a bundle with no schema-violation site.
 - Open questions: PLAT-2324: the TypeScript v1-1 reader and the standalone Python
   reader have no schema layer and admit a counter of `9007199254740992`.
+- Open questions: PLAT-2333: what a `decimal` policy means on a node whose walk
+  reaches no decimal scalar is undecided: the independent oracle admits it and
+  the other routes raise `DECIMAL_POLICY_CONFLICT`.
 - A reader entry point that receives an already-parsed value SHALL apply every
   rule above except the two exact-number cases, which need the source text.
 
@@ -515,7 +518,7 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-2 | On an `integer` subject, a `max` of `"18446744073709551615"`, of `"170141183460469231731687303715884105727"` and of `"-170141183460469231731687303715884105728"` is accepted; `"170141183460469231731687303715884105728"` and `"-170141183460469231731687303715884105729"` raise `INTEGER_OUTSIDE_I128` at the operand naming the value and the limit; `"01"`, `"+1"`, `" 1"`, `"-0"`, `"1.0"` and the JSON number `1` raise `INVALID_OPERAND` at the operand. | Test |
 | FR-144-AC-3 | On an `integer` field, a `defaultValue` of `"42"` is accepted and one of `42` or `"042"` raises `INVALID_DEFAULT_VALUE`; an `enumValues` list `["1", "2"]` is accepted and `["1", 2]` raises `INVALID_OPERAND` at that constraint's `operands/values/1`, the pointer being the constraint's own pointer followed by `/operands/values/1`. | Test |
 | FR-144-AC-4 | A field typed `ix://filament/native/Decimal` carrying `decimal: {precision: 5, scale: 2}` is accepted with a `max` of `"999.99"` and a `defaultValue` of `"1.5"`; `"1000"` and `"0.001"` raise `INVALID_OPERAND`, `"1.50"`, `"-0"`, `".5"`, `"1e2"` and the JSON number `1.5` raise `INVALID_OPERAND`, and a `defaultValue` of `"1.50"` raises `INVALID_DEFAULT_VALUE`. | Test |
-| FR-144-AC-5 | A policy with `precision` 0 or 39 raises `SCHEMA_VIOLATION` at `precision`, and a negative `scale` or a `scale` above `precision` raises it at `scale`; `decimal` on a record raises `SCHEMA_VIOLATION`, and on a field resolving to `integer` raises `SCHEMA_VIOLATION` at the field's `decimal`. | Test |
+| FR-144-AC-5 | A policy with `precision` 0 or 39 raises `SCHEMA_VIOLATION` at `precision`, and a negative `scale` or a `scale` above `precision` raises it at `scale`. | Test |
 | FR-144-AC-6 | A field typed `ix://filament/native/Decimal` with no `decimal`, and a sequence whose `items` is `ix://filament/native/Decimal`, each raise `DECIMAL_POLICY_MISSING` at the field or the `items`; a field carrying `decimal` whose `typeRef` names a scalar `decimal` definition carrying one raises `DECIMAL_POLICY_CONFLICT` at the field's `decimal`, and the same field without its own policy is accepted. | Test |
 | FR-144-AC-7 | On a `float32` subject a bound of `0.5` and of `0.10000000149011612` is accepted and one of `0.1` raises `INVALID_OPERAND`; on a `float64` subject `0.1` is accepted. Read from bytes, a `float64` bound of `9007199254740992` is accepted and one of `1e20` raises `INEXACT_INTEGER`. | Test |
 | FR-144-AC-8 | Read from bytes, a document holding `9007199254740993`, `-9007199254740993`, `9.007199254740993e15`, `1e20`, `18446744073709551615`, `1e400` or `-1e400` at any depth, the inside of an `any` default included, raises `INEXACT_INTEGER` at that number's pointer and no parse failure; one holding `0.1000000000000000000001`, `1e-400` or `4.9e-324` raises `INEXACT_NUMBER`; one holding `9007199254740992`, `0.1`, `1.0`, `-0` or `5e-324` raises neither. The Rust, Node and Python readers and the oracle agree on each. | Test |
@@ -557,6 +560,7 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-44 | An operation `returns` typed `ix://filament/native/Decimal` and carrying `decimal: {precision: 10, scale: 2}` is admitted, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2230) |
 | FR-144-AC-45 | An operation `returns` carrying `decimal` whose `typeRef` names an alias carrying `decimal` over the native decimal raises `DECIMAL_POLICY_CONFLICT` at the `returns` `decimal`, the nearer node, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2231) |
 | FR-144-AC-46 | An alias over the native decimal carrying no policy that no walk start reaches, and an option whose `inner` names such an alias, are admitted: an alias `target` and an option `inner` start no walk, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2232) |
+| FR-144-AC-47 | A tuple position `typeRef` naming the native decimal with no policy raises `DECIMAL_POLICY_MISSING` at the position `typeRef`, and one naming an alias that carries `decimal` over a decimal scalar that carries `decimal` raises `DECIMAL_POLICY_CONFLICT` at the nearer node's `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2238) |
 
 ## Dependencies
 

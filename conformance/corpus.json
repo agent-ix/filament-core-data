@@ -454,6 +454,24 @@
 			"class": "negative"
 		},
 		{
+			"id": "ALIAS-017",
+			"path": "conformance/cases/alias/ALIAS-017.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
+			"id": "ALIAS-018",
+			"path": "conformance/cases/alias/ALIAS-018.json",
+			"family": "alias",
+			"class": "boundary"
+		},
+		{
+			"id": "ALIAS-019",
+			"path": "conformance/cases/alias/ALIAS-019.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
 			"id": "CLAUSE-001",
 			"path": "conformance/cases/clause/CLAUSE-001.json",
 			"family": "clause",
@@ -876,6 +894,12 @@
 		{
 			"id": "CONS-060",
 			"path": "conformance/cases/constraint/CONS-060.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
+			"id": "CONS-061",
+			"path": "conformance/cases/constraint/CONS-061.json",
 			"family": "constraint",
 			"class": "negative"
 		},
@@ -2082,6 +2106,12 @@
 		{
 			"id": "UNION-011",
 			"path": "conformance/cases/union/UNION-011.json",
+			"family": "union",
+			"class": "negative"
+		},
+		{
+			"id": "UNION-013",
+			"path": "conformance/cases/union/UNION-013.json",
 			"family": "union",
 			"class": "negative"
 		},

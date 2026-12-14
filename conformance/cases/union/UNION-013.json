@@ -1,0 +1,110 @@
+{
+	"id": "UNION-013",
+	"title": "A tuple position naming the native decimal with no policy raises DECIMAL_POLICY_MISSING at the position",
+	"family": "union",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/constructs/-",
+			"value": {
+				"kind": {
+					"module": "agent-ix/filament-model",
+					"name": "tuple_value_type"
+				},
+				"moduleVersion": "1.0.0",
+				"construct": {
+					"identity": "none",
+					"shape": "tuple",
+					"members": {
+						"positions": "required",
+						"fields": "forbidden",
+						"operations": "forbidden"
+					},
+					"references": {},
+					"rules": [],
+					"meaning": "filament.meaning.model.tuple-value-type/v1"
+				}
+			}
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Pair",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Pair",
+				"kind": {
+					"module": "agent-ix/filament-model",
+					"name": "tuple_value_type"
+				},
+				"positions": [
+					{
+						"identity": "ix://agent-ix/conformance/Pair/p0",
+						"typeRef": "ix://filament/native/Decimal",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/extra.tsp",
+								"startLine": 101,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			}
+		}
+	],
+	"covers": [
+		"CR-union"
+	],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Decimal policy",
+			"quote": "a variant `payloadType`, a tuple position `typeRef`, an operation `returns`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2328",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/10/positions/0/typeRef",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+					"severity": "error",
+					"message": "a decimal subject carries a decimal policy",
+					"owner": "ix://agent-ix/conformance/Pair/p0",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 101,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}
