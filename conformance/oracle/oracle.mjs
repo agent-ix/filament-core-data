@@ -530,7 +530,7 @@ const gcd = (left, right) => (right === 0n ? left : gcd(right, left % right));
  * canonical non-negative rational string, `n` or `n/d` within `i128`, where
  * `n` is not `0` and `d` is at least `2` with no common factor.
  */
-function clockBoundCode(value) {
+function clockBoundCode(value, signed = false) {
 	if (typeof value !== "string") return "INVALID_OPERAND";
 	const parts = value.split("/");
 	if (parts.length > 2 || !parts.every(canonicalInteger))
@@ -544,7 +544,7 @@ function clockBoundCode(value) {
 		if (gcd(numerator < 0n ? -numerator : numerator, denominator) !== 1n)
 			return "INVALID_OPERAND";
 	}
-	return numerator < 0n ? "INVALID_OPERAND" : undefined;
+	return numerator < 0n && !signed ? "INVALID_OPERAND" : undefined;
 }
 
 function checkConstraint(constraint, at, types, out, field = undefined) {
@@ -616,11 +616,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 			return;
 		}
 		const operands = isObject(constraint.operands) ? constraint.operands : {};
-		const bound =
-			quantity && typeof operands.value === "string"
-				? operands.value.replace(/^-(?=[1-9])/, "")
-				: operands.value;
-		const code = clockBoundCode(bound);
+		const code = clockBoundCode(operands.value, quantity);
 		if (code !== undefined) {
 			out.push(
 				diagnostic(
