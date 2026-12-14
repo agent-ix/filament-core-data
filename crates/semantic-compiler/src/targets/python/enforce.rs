@@ -19,6 +19,7 @@ use crate::enforcement::{
     self, Generated, FRAME_VIOLATION, SUBSET_VIOLATION, TRANSITION_NOT_DECLARED,
 };
 use crate::rust_serde::model::{Subject, Types};
+use crate::rust_serde::rows::integer_storage;
 use agent_ix_semantic_ir::rules::NATIVE_PREFIX;
 
 const REFUSAL: &str = "InstanceRefusal";
@@ -898,7 +899,8 @@ impl Mode {
 
 /// The wire spelling a subject has to keep, by the scalar it resolves to or
 /// the format its constraints name.
-fn wire_leaf(subject: &Subject<'_>) -> Option<&'static str> {
+#[implements("FR-156-AC-44")]
+fn wire_leaf(subject: &Subject<'_>, own: &[Json]) -> Option<&'static str> {
     for entry in &subject.constraints {
         if text(entry, "keyword") == "format" {
             match text(get(entry, "operands"), "name") {
@@ -916,7 +918,30 @@ fn wire_leaf(subject: &Subject<'_>) -> Option<&'static str> {
         "datetime" => Some("datetime"),
         _ if native("UUID") => Some("uuid"),
         _ if native("Timestamp") => Some("datetime"),
-        _ => None,
+        scalar => {
+            let scalar = if scalar.is_empty() {
+                [
+                    ("Integer", "integer"),
+                    ("Float32", "float32"),
+                    ("Float64", "float64"),
+                    ("Boolean", "boolean"),
+                ]
+                .into_iter()
+                .find_map(|(name, scalar)| native(name).then_some(scalar))?
+            } else {
+                scalar
+            };
+            match scalar {
+                "integer"
+                    if !integer_storage(subject.constraints.iter().copied().chain(own)).wide =>
+                {
+                    Some("integer")
+                }
+                "float32" | "float64" | "number" => Some("float"),
+                "boolean" => Some("boolean"),
+                _ => None,
+            }
+        }
     }
 }
 
@@ -924,13 +949,21 @@ fn wire_leaf(subject: &Subject<'_>) -> Option<&'static str> {
 /// expression the generated check walks: `('unique', inner)` for a sequence
 /// that states `unique`, `('items', inner)` for a sequence that only holds one
 /// deeper, `('values', inner)` for a map's values, `('uuid' | 'date' |
-/// 'datetime', None)` for a spelled scalar, and `None` where nothing is decided.
-fn unique_path(types: &Types<'_>, identity: &str, depth: usize, mode: Mode) -> Option<String> {
+/// 'datetime' | 'integer' | 'float' | 'boolean', None)` for a scalar whose wire
+/// form is decided, and `None` where nothing is decided. `own` is the member's
+/// own restrictions, which can give an integer its wide form.
+fn unique_path(
+    types: &Types<'_>,
+    identity: &str,
+    own: &[Json],
+    depth: usize,
+    mode: Mode,
+) -> Option<String> {
     if depth > 8 {
         return None;
     }
     let subject = types.subject(identity)?;
-    let identity = |reference: &str| unique_path(types, reference, depth + 1, mode);
+    let identity = |reference: &str| unique_path(types, reference, &[], depth + 1, mode);
     match types.kind(subject.terminal) {
         "sequence" => {
             let inner = identity(text(subject.terminal, "items"));
@@ -946,7 +979,7 @@ fn unique_path(types: &Types<'_>, identity: &str, depth: usize, mode: Mode) -> O
         "map" => {
             identity(text(subject.terminal, "values")).map(|inner| format!("('values', {inner})"))
         }
-        _ if mode == Mode::Wire => wire_leaf(&subject).map(|kind| format!("('{kind}', None)")),
+        _ if mode == Mode::Wire => wire_leaf(&subject, own).map(|kind| format!("('{kind}', None)")),
         _ => None,
     }
 }
@@ -954,7 +987,7 @@ fn unique_path(types: &Types<'_>, identity: &str, depth: usize, mode: Mode) -> O
 /// The effective fields of a record whose value the walk of `mode` decides,
 /// as the member, its elements, a map's values or a named sequence's items,
 /// with the path to it.
-#[implements("FR-156-AC-39")]
+#[implements("FR-156-AC-39", "FR-156-AC-44")]
 fn unique_members<'a>(types: &Types<'a>, node: &'a Json, mode: Mode) -> Vec<(&'a Json, String)> {
     if enforcement::instance_shape(types, node).is_none() {
         return Vec::new();
@@ -963,7 +996,13 @@ fn unique_members<'a>(types: &Types<'a>, node: &'a Json, mode: Mode) -> Vec<(&'a
         .fields(node)
         .into_iter()
         .filter_map(|field| {
-            let inner = unique_path(types, text(field, "typeRef"), 0, mode);
+            let inner = unique_path(
+                types,
+                text(field, "typeRef"),
+                list(field, "constraints"),
+                0,
+                mode,
+            );
             let repeats = mode == Mode::Unique
                 && get(get(field, "multiplicity"), "unique").as_bool() == Some(true);
             let path = match (is_collection(field) && repeats, is_collection(field), inner) {
@@ -1070,6 +1109,28 @@ fn walker(indent: &str, mode: Mode) -> Vec<String> {
         lines.push(("                name + ' is not a well-formed ' + kind,").to_owned());
         lines.push(("            )").to_owned());
         lines.push(("        return").to_owned());
+        for line in [
+            "    if kind in ('integer', 'float'):",
+            "        if isinstance(item, (str, bool)):",
+            "            raise _SemanticCustomError(",
+        ] {
+            lines.push((line).to_owned());
+        }
+        lines.push(format!("                {},", string(WIRE_REFUSED)));
+        lines.push(("                name + ' is not a JSON number',").to_owned());
+        lines.push(("            )").to_owned());
+        lines.push(("        return").to_owned());
+        for line in [
+            "    if kind == 'boolean':",
+            "        if not isinstance(item, bool):",
+            "            raise _SemanticCustomError(",
+        ] {
+            lines.push((line).to_owned());
+        }
+        lines.push(format!("                {},", string(WIRE_REFUSED)));
+        lines.push(("                name + ' is not a JSON boolean',").to_owned());
+        lines.push(("            )").to_owned());
+        lines.push(("        return").to_owned());
     }
     for line in [
         "    if kind == 'values':",
@@ -1135,6 +1196,8 @@ const HOLDS: &[&str] = &[
     "            return False",
     "        if 'exclusiveMaximum' in schema and item >= schema['exclusiveMaximum']:",
     "            return False",
+    "    if 'allOf' in schema and not all(holds(one, item) for one in schema['allOf']):",
+    "        return False",
     "    if 'anyOf' in schema and not any(holds(one, item) for one in schema['anyOf']):",
     "        return False",
     "    if 'not' in schema and holds(schema['not'], item):",
@@ -1208,11 +1271,39 @@ fn schema_literal(schema: &Json, key: &str) -> String {
     }
 }
 
+/// The restrictions of a type's document that the producer's enumeration does
+/// not carry: a type that lists its values and states another restriction in
+/// the same document (a length, a pattern, a bound) is an enumeration of the
+/// producer that drops the restriction.
+#[implements("FR-156-AC-43")]
+fn enumerated_restrictions(document: Option<&Json>) -> Option<Json> {
+    const RESTRICTIONS: [&str; 10] = [
+        "pattern",
+        "minLength",
+        "maxLength",
+        "minimum",
+        "maximum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+        "format",
+        "anyOf",
+        "not",
+    ];
+    let entries = document?.as_object()?;
+    let held: Vec<_> = entries
+        .iter()
+        .filter(|(key, _)| key == "enum" || RESTRICTIONS.contains(&key.as_str()))
+        .cloned()
+        .collect();
+    (held.iter().any(|(key, _)| key == "enum") && held.len() > 1).then(|| Json::Object(held))
+}
+
 /// The effective fields of a record whose document writes the member's own
-/// restrictions beside a `$ref` to its type in an `allOf`, which the
-/// producer's model does not carry: the member, its elements or its nullable
-/// value, with the path to the schema to hold.
-#[implements("FR-156-AC-40")]
+/// restrictions beside a `$ref` to its type in an `allOf`, or whose type is
+/// an enumeration that states another restriction, which the producer's model
+/// does not carry: the member, its elements or its nullable value, with the
+/// path to the schema to hold.
+#[implements("FR-156-AC-40", "FR-156-AC-43")]
 fn restated_members<'a>(
     types: &Types<'a>,
     node: &'a Json,
@@ -1246,11 +1337,38 @@ fn restated_members<'a>(
             if collection {
                 property = get(property, "items");
             }
-            let [reference, member] = property.get("allOf")?.as_array()? else {
-                return None;
+            let (reference, member) = match property.get("allOf").and_then(Json::as_array) {
+                Some([reference, member]) => (Some(reference), Some(member)),
+                Some(_) => return None,
+                None if property.has("$ref") => (Some(property), None),
+                None => (None, None),
             };
-            reference.has("$ref").then_some(())?;
-            let literal = schema_literal(member, "");
+            let held = match reference {
+                Some(reference) => {
+                    reference.has("$ref").then_some(())?;
+                    let named = text(reference, "$ref").trim_start_matches("./");
+                    enumerated_restrictions(
+                        request
+                            .get("documents")
+                            .and_then(Json::as_object)
+                            .unwrap_or_default()
+                            .iter()
+                            .find(|(path, _)| path == named)
+                            .map(|(_, document)| document),
+                    )
+                }
+                None => enumerated_restrictions(Some(property)),
+            };
+            let literal = match (held, member) {
+                (Some(held), Some(member)) => format!(
+                    "{{'allOf': [{}, {}]}}",
+                    schema_literal(&held, ""),
+                    schema_literal(member, "")
+                ),
+                (Some(held), None) => schema_literal(&held, ""),
+                (None, Some(member)) => schema_literal(member, ""),
+                (None, None) => return None,
+            };
             Some((
                 field,
                 if collection {
@@ -1269,7 +1387,7 @@ fn restated_members<'a>(
 fn unique_root<'a>(types: &Types<'a>, node: &'a Json, mode: Mode) -> Option<String> {
     let subject = types.subject(text(node, "identity"))?;
     (types.kind(subject.terminal) == "sequence")
-        .then(|| unique_path(types, text(node, "identity"), 0, mode))
+        .then(|| unique_path(types, text(node, "identity"), &[], 0, mode))
         .flatten()
 }
 

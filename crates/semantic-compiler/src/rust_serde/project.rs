@@ -549,6 +549,12 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             Err(diagnostic) => diagnostics.push(*diagnostic),
         }
     }
+    // The shared refusal of a pattern already stands at the constraint's pointer.
+    let mut refused_patterns = BTreeSet::new();
+    diagnostics.retain(|diagnostic| {
+        diagnostic.code != "agent-ix.rust-backend.UNSUPPORTED_PATTERN"
+            || refused_patterns.insert(diagnostic.pointer.clone())
+    });
     check_namespace(&entries, |entry| &entry.name, &mut diagnostics);
     check_namespace(&entries, |entry| &entry.module, &mut diagnostics);
     check_state_names(&types, &entries, &mut diagnostics);

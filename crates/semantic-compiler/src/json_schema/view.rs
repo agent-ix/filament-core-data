@@ -364,7 +364,7 @@ impl<'a> View<'a> {
         diagnostics
     }
 
-    #[implements("FR-100-AC-50")]
+    #[implements("FR-100-AC-50", "FR-100-AC-54")]
     pub(super) fn render_type(&self, node: &'a Json, id: &str) -> Json {
         let kind = self.render_kind(node);
         let identity = text(node, "identity");
@@ -465,7 +465,11 @@ impl<'a> View<'a> {
 
         let scalar = self.scalar(identity, None).or_else(|| {
             (text(node, "kind") == "alias")
-                .then(|| self.scalar(identity, Some("integer")))
+                .then(|| {
+                    self.scalar(identity, Some("integer"))
+                        .or_else(|| self.scalar(identity, Some("float32")))
+                        .filter(|name| matches!(*name, "integer" | "float32"))
+                })
                 .flatten()
         });
         let policy = self.decimal_policy(identity);
@@ -529,7 +533,7 @@ impl<'a> View<'a> {
         schema.into_json()
     }
 
-    #[implements("FR-100-AC-18", "FR-100-AC-20", "FR-100-AC-21")]
+    #[implements("FR-100-AC-18", "FR-100-AC-20", "FR-100-AC-21", "FR-100-AC-54")]
     fn field(&self, field: &'a Json) -> Json {
         let reference = text(field, "typeRef");
         let mut schema = field
@@ -571,6 +575,10 @@ impl<'a> View<'a> {
             scalar
                 .filter(|value| *value == "decimal")
                 .or_else(|| keywords::native(reference))
+                .or_else(|| {
+                    self.scalar(reference, Some("float32"))
+                        .filter(|name| *name == "float32")
+                })
                 .or_else(|| target.and_then(|target| get(target, "scalar").as_str()))
         };
         let kind = target.map_or("undefined", |node| text(node, "kind"));

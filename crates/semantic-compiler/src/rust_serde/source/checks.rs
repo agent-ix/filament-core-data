@@ -55,7 +55,7 @@ impl Subject<'_> {
     }
 
     fn float(&self) -> &'static str {
-        if self.inner.ends_with("f32") {
+        if self.scalar == Some("float32") || self.inner.ends_with("f32") {
             "f32"
         } else {
             "f64"

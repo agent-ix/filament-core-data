@@ -385,10 +385,13 @@ fn python_targets_receive_the_native_schema_bundle_through_one_effect() {
                 .is_some());
             assert!(input.get("documents").unwrap().get("index.json").is_none());
             assert!(input.get("index").is_some());
-            Ok(std::collections::BTreeMap::from([(
-                "model/__init__.py".to_owned(),
-                String::new(),
-            )]))
+            Ok(std::collections::BTreeMap::from([
+                ("model/__init__.py".to_owned(), String::new()),
+                (
+                    "ConfigRevision.py".to_owned(),
+                    "from __future__ import annotations\n\nclass ConfigRevision:\n    key: object\n    revision: object\n".to_owned(),
+                ),
+            ]))
         };
         let generation = generate_with_producer(
             target,
@@ -397,7 +400,12 @@ fn python_targets_receive_the_native_schema_bundle_through_one_effect() {
             Some(&mut produce),
         )
         .unwrap();
-        assert_eq!(generation.state, State::Success);
+        assert_eq!(
+            generation.state,
+            State::Success,
+            "{:?}",
+            generation.diagnostics
+        );
         assert_eq!(generation.files[0].media_type, "text/x-python");
         assert_eq!(
             generation.files[0].semantic_identities,

@@ -51,7 +51,7 @@ impl<'a> Mapped<'a> {
     }
 }
 
-#[implements("FR-054-AC-27", "FR-144-AC-13", "FR-100-AC-51")]
+#[implements("FR-054-AC-27", "FR-054-AC-32", "FR-144-AC-13", "FR-100-AC-51")]
 fn map<'a>(
     context: &Context<'a>,
     owner: &Entry<'_>,
@@ -109,21 +109,21 @@ fn map<'a>(
         )?
     };
     // An inline primitive holds no wrapper, so the type's checks read it as is.
+    let generated = element.starts_with("crate::") && !element.starts_with("crate::support::");
+    // An integer alias of any chain length is one newtype over the primitive.
     let mut wrapper_depth = if inline_integer {
         0
+    } else if scalar == Some("integer") && generated {
+        1
     } else {
         inherited.as_ref().map_or(0, |subject| subject.aliases)
     };
-    if terminal
-        .is_some_and(|node| matches!(context.types.kind(node), "scalar" | "sequence" | "map"))
-        && element.starts_with("crate::")
-        && !element.starts_with("crate::support::")
+    if scalar != Some("integer")
+        && generated
+        && terminal
+            .is_some_and(|node| matches!(context.types.kind(node), "scalar" | "sequence" | "map"))
     {
-        wrapper_depth = if scalar == Some("integer") {
-            1
-        } else {
-            wrapper_depth + 1
-        };
+        wrapper_depth += 1;
     }
 
     let wide_native = integer.filter(|integer| {
