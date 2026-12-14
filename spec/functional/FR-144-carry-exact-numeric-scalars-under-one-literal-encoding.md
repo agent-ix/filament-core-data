@@ -174,9 +174,24 @@ two kinds of place"), so FSL intake and the FCD readers agree by construction:
 - On a `boolean` subject only `enumValues` applies, and each of its items SHALL
   be a JSON boolean; an item of another type raises
   `agent-ix.semantic-ir.INVALID_OPERAND` at `operands/values/<i>`.
-- If a node carries `decimal` and its own walk does not reach decimal, then each
-  reader SHALL raise `SCHEMA_VIOLATION` at that `decimal`, as FR-141 does for a
-  misplaced `textProfile`, because the JSON Schema cannot follow a `typeRef`.
+- A node's *own walk* starts at the node itself for a type definition and at its
+  `typeRef` for a field, a parameter and an operation `returns`, and follows
+  alias `target`s as a resolution walk does. If a node carries `decimal` and its
+  own walk ends at a type that is no decimal scalar (an `integer`, `string` or
+  other scalar that is not `decimal`, the native `Clock`, or a sequence, map,
+  record, enumeration, union, tuple, option or reference definition), then each
+  reader SHALL raise `agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT` at that
+  node's `decimal`, once however many positions name the node, because the
+  policy applies only to a decimal subject. The published schema admits the
+  member on the node, so the refusal is the reader's.
+- A node whose own walk ends at nothing or closes a cycle, a field or
+  parameter typed by the native `Clock`, and a member or `returns` typed by a
+  unit, raises nothing at its
+  `decimal` under the rule above: the alias `target` that is at fault, or
+  `INVALID_CLOCK_MEMBER` or `INVALID_QUANTITY_MEMBER` (FR-146), is the one
+  diagnostic. An operation `returns` over the native `Clock` that carries
+  `decimal` raises the `DECIMAL_POLICY_CONFLICT` above and no
+  `INVALID_CLOCK_MEMBER`.
 
 ### Value sites
 
@@ -200,7 +215,13 @@ field whose subject is `any` is not a value site (FR-139).
   then each reader SHALL raise `agent-ix.semantic-ir.INVALID_OPERAND` at the
   operand or item.
 - If a `defaultValue` breaks the rule for its subject, then each reader SHALL
-  raise `agent-ix.semantic-ir.INVALID_DEFAULT_VALUE` at the `defaultValue`.
+  raise `agent-ix.semantic-ir.INVALID_DEFAULT_VALUE` at the `defaultValue`, once
+  however many elements of a collection default break it; a default that is an
+  integer outside `i128::MIN..=i128::MAX` raises `INTEGER_OUTSIDE_I128` there
+  instead, as every integer value does.
+- A `defaultValue` is judged only on a numeric subject: a default of a
+  `string`, `boolean`, `bytes`, `uuid`, `date`, `datetime` or `duration`
+  subject raises no diagnostic from a reader, whatever its JSON type.
 - A value site on an `integer` subject written as a JSON number SHALL raise the
   site's code whatever its magnitude: `1` is refused and `"1"` is admitted.
 - A `date`, `datetime` or `duration` bound keeps its ISO 8601 string operand
@@ -251,9 +272,6 @@ field whose subject is `any` is not a value site (FR-139).
   refusal applies only to a bundle with no schema-violation site.
 - Open questions: PLAT-2324: the TypeScript v1-1 reader and the standalone Python
   reader have no schema layer and admit a counter of `9007199254740992`.
-- Open questions: PLAT-2333: what a `decimal` policy means on a node whose walk
-  reaches no decimal scalar is undecided: the independent oracle admits it and
-  the other routes raise `DECIMAL_POLICY_CONFLICT`.
 - A reader entry point that receives an already-parsed value SHALL apply every
   rule above except the two exact-number cases, which need the source text.
 
@@ -561,6 +579,17 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-45 | An operation `returns` carrying `decimal` whose `typeRef` names an alias carrying `decimal` over the native decimal raises `DECIMAL_POLICY_CONFLICT` at the `returns` `decimal`, the nearer node, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2231) |
 | FR-144-AC-46 | An alias over the native decimal carrying no policy that no walk start reaches, and an option whose `inner` names such an alias, are admitted: an alias `target` and an option `inner` start no walk, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2232) |
 | FR-144-AC-47 | A tuple position `typeRef` naming the native decimal with no policy raises `DECIMAL_POLICY_MISSING` at the position `typeRef`, and one naming an alias that carries `decimal` over a decimal scalar that carries `decimal` raises `DECIMAL_POLICY_CONFLICT` at the nearer node's `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2238) |
+| FR-144-AC-48 | A field or operation parameter carrying `decimal` whose `typeRef` resolves to an `integer` scalar raises `DECIMAL_POLICY_CONFLICT` at the member's `decimal` and nothing else, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2261) |
+| FR-144-AC-49 | An operation `returns` carrying `decimal` whose `typeRef` resolves to an `integer` scalar raises `DECIMAL_POLICY_CONFLICT` at the `returns` `decimal` and nothing else, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2262) |
+| FR-144-AC-50 | A `string` scalar definition carrying `decimal` that several fields name raises one `DECIMAL_POLICY_CONFLICT` at its `decimal` and none at the fields, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2263) |
+| FR-144-AC-51 | A sequence definition and a record definition carrying `decimal` each raise one `DECIMAL_POLICY_CONFLICT` at their `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2264) |
+| FR-144-AC-52 | An alias carrying `decimal` over an `integer` scalar raises one `DECIMAL_POLICY_CONFLICT` at its `decimal` whether or not a position names it, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2265) |
+| FR-144-AC-53 | An operation `returns` over `ix://filament/native/Clock` carrying `decimal` raises `DECIMAL_POLICY_CONFLICT` at the `returns` `decimal` and no `INVALID_CLOCK_MEMBER`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2266) |
+| FR-144-AC-54 | A field carrying `decimal` whose `typeRef` names an alias that ends at nothing raises nothing at its `decimal`, and the alias `target` raises `UNRESOLVED_TYPE_REF`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2267) |
+| FR-144-AC-55 | An `integer` field whose `defaultValue` is `"170141183460469231731687303715884105728"` raises `INTEGER_OUTSIDE_I128` at the `defaultValue` and no `INVALID_DEFAULT_VALUE`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2268) |
+| FR-144-AC-56 | A `float32` field whose `defaultValue` is the JSON number `0.1` raises `INVALID_DEFAULT_VALUE` at the `defaultValue`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2269) |
+| FR-144-AC-57 | A collection `integer` field whose `defaultValue` array holds a JSON number raises `INVALID_DEFAULT_VALUE` at the `defaultValue` and not at the element, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2270) |
+| FR-144-AC-58 | A `string` field whose `defaultValue` is the JSON number `42` and a `boolean` field whose `defaultValue` is the string `"true"` raise no diagnostic, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2271) |
 
 ## Dependencies
 

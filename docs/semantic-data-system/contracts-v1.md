@@ -125,8 +125,9 @@ A constraint whose `appliesTo` names no declared type, alias, field, parameter, 
 type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`.
 For a constraint whose `appliesTo` names a declared alias whose `target` names no declared type, nothing is raised at its `appliesTo` and its keyword is not judged: the alias `target` raises `UNRESOLVED_TYPE_REF`.
 The same holds when the alias chain is longer or closes a cycle: nothing is raised at the `appliesTo`, and the `target` of the alias at fault raises `UNRESOLVED_TYPE_REF` or `ALIAS_CYCLE`.
-An alias chain of any length that ends at no declared type raises `UNRESOLVED_TYPE_REF` at the last `target` only; aliases that form a cycle raise `ALIAS_CYCLE` at the `target` of each alias in the cycle, and an alias that only leads into the cycle raises nothing. A field, parameter, sequence `items`, map `values`, variant `payloadType`, operation `returns` or reference `target` that names a declared alias ending at nothing or in a cycle raises nothing at that position and its own constraints are not judged.
+An alias chain of any length that ends at no declared type raises `UNRESOLVED_TYPE_REF` at the last `target` only; aliases that form a cycle raise `ALIAS_CYCLE` at the `target` of each alias in the cycle, and an alias that only leads into the cycle raises nothing. A field, parameter, sequence `items`, map `values`, variant `payloadType`, operation `returns` or reference `target` that names a declared alias ending at nothing or in a cycle raises nothing at that position and its own constraints are not judged; a field's `unit` and a map's `keys` that name such an alias raise nothing either.
 A constraint whose keyword does not apply to its resolved subject raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else; its operands are not judged.
+`unique` applies to a sequence subject and to no map subject, so a `unique` constraint whose subject resolves to a map raises `CONSTRAINT_NOT_APPLICABLE` at the constraint.
 `enumValues` applies to a scalar subject other than `any` (`JsonObject`), and to no enumeration, union, option or other kind; a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `date`, `datetime` or `duration` subject is a string, and another JSON type raises `INVALID_OPERAND` at `operands/value`.
 An alias whose `target` names a field or an operation parameter raises `UNRESOLVED_TYPE_REF` at that `target`, because a field or parameter is no declared type.
 A constraint whose `appliesTo` is `ix://filament/native/Clock` or an alias that reaches it is
@@ -139,6 +140,7 @@ constraint in its own `constraints` list raises `INVALID_CLOCK_MEMBER` at `<memb
 constraint rule applies to that list.
 A clock member whose `nullable` is `true`, whose `defaultKind` is not `none`, or that carries a `defaultValue`, `unit`, `decimal` or `textProfile` raises `INVALID_CLOCK_MEMBER` at that member's `nullable`, `defaultKind`, `defaultValue`, `unit`, `decimal` or `textProfile`, and raises no `UNIT_ON_NON_SCALAR` for its `unit`; a clock result whose `nullable` is `true` raises it at `returns/nullable`.
 A field or parameter, a constraint's `appliesTo`, a sequence `items`, a map `values`, a variant `payloadType`, a tuple position `typeRef`, an operation `returns` and a `reference` `target` whose resolution walk reaches `decimal` and passes no node carrying a decimal policy raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`, at the `values`, at the `payloadType`, at the `returns` and at the `target`, and at the `typeRef` of a tuple position; a walk that passes two nodes carrying a decimal policy raises `DECIMAL_POLICY_CONFLICT` once at the nearer node's `decimal`, and the nearer policy judges the walk's operands and default values. An alias `target` and an option `inner` start no walk.
+A node that carries a decimal policy and whose own walk (from the node for a type definition, from its `typeRef` for a field, parameter or operation `returns`) ends at a type that is no decimal scalar raises `DECIMAL_POLICY_CONFLICT` at that node's `decimal`, once, because a decimal policy applies only to a decimal subject; a node whose walk ends at nothing or in a cycle raises nothing there, and a field or parameter typed by the native `Clock` or by a unit raises its clock or quantity member code instead. An operation `returns` over the native `Clock` that carries `decimal` raises `DECIMAL_POLICY_CONFLICT` and no `INVALID_CLOCK_MEMBER`.
 On a `boolean` subject only `enumValues` applies, and its items are JSON booleans: an item of another type raises `INVALID_OPERAND` at `operands/values/<i>`.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
@@ -162,8 +164,8 @@ or enumerated value of an `integer` subject) is a canonical integer string
 within `i128::MIN..=i128::MAX`, so `"18446744073709551615"` is exact; a value of
 a `decimal` subject is a canonical decimal string (no exponent, no trailing
 fraction zero) within the subject's decimal policy `{precision, scale}`,
-never a binary float; and a value of a `float32` or `float64` subject is a
-finite JSON number. Only the members named here are counters: no member inside a free-form
+never a binary float; an integer `defaultValue` outside `i128` raises `INTEGER_OUTSIDE_I128` at the `defaultValue`, a `defaultValue` that breaks the rule of its numeric subject raises `INVALID_DEFAULT_VALUE` once at the `defaultValue` however many elements of a collection default break it, and the default of a subject that is not numeric is not judged; and a value of a `float32` or `float64` subject is a
+finite JSON number, exactly a binary32 value on a `float32` subject. Only the members named here are counters: no member inside a free-form
 value (an occurrence `value`, a type-level `unit`, a profile's `options`, an extension `payload`) is a
 counter, whatever it is named. A document read from bytes holding a JSON number with no
 exact RFC 8785 spelling is refused (`INEXACT_INTEGER`, `INEXACT_NUMBER`), the
@@ -478,7 +480,7 @@ carries neither and is unchanged; a map that declares one declares the other,
 or it is a `SCHEMA_VIOLATION`, as is a `bound` that is not an object of a
 `lower` and an optional `upper`, a member another kind declares, and `keys` or
 `bound` on any kind but `map`. A `keys` naming no declared type raises
-`UNRESOLVED_MAP_KEY`. A `keys` that is no scalar key type raises
+`UNRESOLVED_MAP_KEY`; a `keys` naming a declared alias whose chain ends at nothing or closes a cycle raises neither map-key code, because the alias `target` at fault reports. A `keys` that is no scalar key type raises
 `INVALID_MAP_KEY`: the scalar key types are the native value types `Boolean`,
 `Integer`, `Float32`, `Float64`, `Text`, `String`, `UUID`, `Timestamp`,
 `Bytes`, `Duration` and `JsonObject`, a unit, a scalar type definition of
