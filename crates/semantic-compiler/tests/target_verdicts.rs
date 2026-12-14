@@ -17,6 +17,8 @@ use std::{
 };
 
 const FIXTURE: &str = include_str!("../../../fixtures/semantic/v1/target-verdicts.json");
+const ROWS_FOR_RUST_AND_TYPESCRIPT: &str =
+    include_str!("../../../fixtures/semantic/v1/rust-typescript-verdicts.json");
 const REGISTRIES: [(&str, &str); 2] = [
     (
         "conformance/diagnostic-codes.json",
@@ -367,7 +369,22 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 )]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
-    let fixture = fixture();
+    decide_with_rust(fixture());
+}
+
+/// Rows only Rust and TypeScript decide: a bound over a date or timestamp and
+/// uniqueness over members that hold decimals and float32 numbers, which JSON
+/// Schema and the Python targets refuse at generation.
+#[trace("TC-2166", "FR-100-AC-28")]
+#[trace("TC-2167", "FR-100-AC-35")]
+#[test]
+fn the_generated_rust_crate_decides_the_rows_only_rust_and_typescript_decide() {
+    decide_with_rust(
+        serde_json::from_str(ROWS_FOR_RUST_AND_TYPESCRIPT).expect("the rows are JSON"),
+    );
+}
+
+fn decide_with_rust(fixture: Value) {
     let scratch = tempfile::tempdir().unwrap();
     let crate_root = generate(&fixture, "rust", scratch.path());
     let manifest = fs::read_to_string(crate_root.join("Cargo.toml")).unwrap();
@@ -449,6 +466,14 @@ fn the_generated_rust_crate_decides_every_row() {
 #[trace("TC-1972", "FR-090-AC-23", "FR-066-AC-20")]
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
+#[trace(
+    "TC-2164",
+    "FR-066-AC-41",
+    "FR-066-AC-42",
+    "FR-100-AC-30",
+    "FR-100-AC-33",
+    "FR-100-AC-34"
+)]
 #[trace("TC-2071", "FR-100-AC-18")]
 #[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2133", "FR-054-AC-27")]
@@ -456,7 +481,19 @@ fn the_generated_rust_crate_decides_every_row() {
 #[trace("TC-2070", "FR-066-AC-38")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
-    let fixture = fixture();
+    decide_with_typescript(fixture());
+}
+
+#[trace("TC-2166", "FR-100-AC-28", "FR-066-AC-42")]
+#[trace("TC-2167", "FR-100-AC-35")]
+#[test]
+fn the_generated_typescript_validators_decide_the_rows_only_rust_and_typescript_decide() {
+    decide_with_typescript(
+        serde_json::from_str(ROWS_FOR_RUST_AND_TYPESCRIPT).expect("the rows are JSON"),
+    );
+}
+
+fn decide_with_typescript(fixture: Value) {
     let scratch = tempfile::tempdir().unwrap();
     let package = generate(&fixture, "typescript", scratch.path());
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -508,6 +545,14 @@ fn the_generated_typescript_validators_decide_every_row() {
 #[trace("TC-2133", "FR-054-AC-27")]
 #[trace("TC-2134", "FR-156-AC-39", "FR-100-AC-26")]
 #[trace("TC-2051", "FR-066-AC-37")]
+#[trace(
+    "TC-2164",
+    "FR-066-AC-41",
+    "FR-066-AC-42",
+    "FR-100-AC-30",
+    "FR-100-AC-33",
+    "FR-100-AC-34"
+)]
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
@@ -543,6 +588,7 @@ fn the_generated_json_schema_decides_every_row() {
                 None => NOT_DECIDED,
                 Some(schema) => {
                     let validator = jsonschema::draft202012::options()
+                        .should_validate_formats(true)
                         .with_registry(&registry)
                         .build(schema)
                         .expect("a generated schema compiles");
@@ -630,6 +676,14 @@ fn decide_with_python(target: &str) {
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
+#[trace(
+    "TC-2164",
+    "FR-066-AC-41",
+    "FR-066-AC-42",
+    "FR-100-AC-30",
+    "FR-100-AC-33",
+    "FR-100-AC-34"
+)]
 #[trace("TC-2071", "FR-100-AC-18")]
 #[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2133", "FR-054-AC-27")]
@@ -643,6 +697,14 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
+#[trace(
+    "TC-2164",
+    "FR-066-AC-41",
+    "FR-066-AC-42",
+    "FR-100-AC-30",
+    "FR-100-AC-33",
+    "FR-100-AC-34"
+)]
 #[trace("TC-2071", "FR-100-AC-18")]
 #[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2133", "FR-054-AC-27")]

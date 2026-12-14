@@ -445,6 +445,10 @@ fn python_leaves_the_protocol_signature_unchanged() {
 fn without_structure(mut ir: Value) -> Value {
     for node in ir["types"].as_array_mut().unwrap() {
         let node = node.as_object_mut().unwrap();
+        // A UUID member carries a structural check of its own spelling.
+        if node.get("scalar") == Some(&json!("uuid")) {
+            node.insert("scalar".into(), json!("string"));
+        }
         if node.contains_key("transitions") {
             node.insert("transitions".into(), json!([]));
         }
@@ -476,7 +480,21 @@ fn without_structure(mut ir: Value) -> Value {
 #[test]
 fn python_output_is_unchanged_when_no_operation_declares_a_failure() {
     let (produced, files) = python(&without_structure(plain()));
-    assert_eq!(produced, files);
+    // The occurrence timestamp of `OrderPlaced` is a date-time member, which
+    // carries the check of its own spelling; every other file is the producer's.
+    let wired = "OrderPlaced.py";
+    assert_eq!(
+        produced.keys().collect::<Vec<_>>(),
+        files.keys().collect::<Vec<_>>()
+    );
+    for (path, text) in &produced {
+        if path != wired {
+            assert_eq!(text, &files[path], "{path}");
+        }
+    }
+    assert!(files[wired].contains("def _semantic_wire(cls, value):"));
+    assert!(files[wired]
+        .contains(&produced[wired].replace("from __future__ import annotations\n\n", "")));
 }
 
 #[trace("TC-1981", "FR-157-AC-20")]

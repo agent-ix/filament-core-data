@@ -30,7 +30,7 @@ pub(super) fn sequence<'a>(
     check: &mut String,
 ) -> Result<(), Unsupported<'a>> {
     let subject = targets.subject(text(entry.authored, "items"), entry.authored)?;
-    if matches!(subject, Subject::Named(_)) {
+    if matches!(subject, Subject::Named(..)) {
         prepare.push_str("\tif (!Array.isArray(value)) return value;\n");
         let prepared = subject.prepare("member");
         writeln!(prepare, "\treturn value.map((member) => {prepared});")
@@ -53,7 +53,7 @@ pub(super) fn sequence<'a>(
         "\tfor (let index = 0; index < candidate.length; index += 1) {{\n\t\t{checked};\n\t}}"
     )
     .expect("write into String");
-    constraints_with_unique(check, entry, uniqueness(&subject))
+    constraints_with_unique(check, entry, &uniqueness(&subject))
 }
 
 pub(super) fn map<'a>(
@@ -112,7 +112,7 @@ pub(super) fn union<'a>(
     if untagged {
         for identity in variants.iter().filter_map(|variant| variant.type_ref) {
             let subject = targets.subject(identity, entry.authored)?;
-            if matches!(subject, Subject::Named(_)) {
+            if matches!(subject, Subject::Named(..)) {
                 let prepared = subject.prepare("value");
                 let trial = subject.check("value", "\"\"", "[]", "[]");
                 writeln!(prepare, "\tif ({trial}) return {prepared};").expect("write into String");
@@ -279,7 +279,7 @@ fn prepare_field(output: &mut String, field: &Member<'_>, subject: &Subject<'_, 
         let default = field.authored.get("defaultValue").unwrap_or(&crate::NULL);
         let safe = subject.scalar() == Some("integer")
             && !field.local.as_ref().map_or_else(
-                || matches!(subject, Subject::Named(entry) if entry.validation.wide()),
+                || matches!(subject, Subject::Named(entry, _) if entry.validation.wide()),
                 |local| local.rules.wide(),
             );
         let default = &crate::enforcement::at_scale(default, subject.decimal_scale());
@@ -391,7 +391,7 @@ fn check_atom<'a>(
         kind: local.kind,
         scalar,
         wide,
-        uniqueness: uniqueness(subject),
+        uniqueness: &uniqueness(subject),
         native_field: matches!(subject, Subject::Native { .. }),
     };
     if local.own_wire {
@@ -447,10 +447,13 @@ fn check_atom<'a>(
     Ok(())
 }
 
-fn uniqueness(subject: &Subject<'_, '_>) -> &'static str {
+fn uniqueness(subject: &Subject<'_, '_>) -> String {
     match subject.scalar() {
-        Some("float32") => "isUniqueFloat32Collection",
-        Some("decimal") => "isUniqueDecimalCollection",
-        _ => "isUniqueCollection",
+        Some("float32") => "isUniqueFloat32Collection".to_owned(),
+        Some("decimal") => "isUniqueDecimalCollection".to_owned(),
+        _ => match subject {
+            Subject::Named(_, Some(by_value)) => by_value.clone(),
+            _ => "isUniqueCollection".to_owned(),
+        },
     }
 }

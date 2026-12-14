@@ -1,0 +1,876 @@
+{
+	"$comment": "Rows for the bounds Rust and TypeScript enforce on a date or timestamp; JSON Schema and the Python targets refuse such a bound at generation, so these rows cannot sit in the five-target fixture.",
+	"contractVersion": "2.0.0",
+	"diagnosticRegistries": [
+		"conformance/diagnostic-codes.json",
+		"conformance/instance-codes.json"
+	],
+	"targets": ["rust", "typescript"],
+	"ir": {
+		"contractVersion": "2.0.0",
+		"canonicalization": {
+			"algorithm": "rfc8785-v1"
+		},
+		"constructs": [],
+		"source": {
+			"identity": "ix://agent-ix/filament-core-data/source/typespec",
+			"version": "1.0.0",
+			"dialect": "typespec"
+		},
+		"package": {
+			"identity": "agent-ix/verdicts",
+			"version": "1.0.0",
+			"mappingVersions": ["1.0.0"],
+			"profileVersions": ["1.0.0"]
+		},
+		"types": [
+			{
+				"identity": "ix://agent-ix/verdicts/ClosedMax",
+				"displayName": "ClosedMax",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/windowed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ClosedMax/max",
+						"keyword": "max",
+						"operands": {
+							"value": "2016-12-31T23:59:59Z"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ClosedMax",
+						"diagnosticCode": "agent-ix.verdicts.WINDOW",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/LateExclusive",
+				"displayName": "LateExclusive",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/windowed.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/LateExclusive/exclusiveMax",
+						"keyword": "exclusiveMax",
+						"operands": {
+							"value": "2017-01-01T00:00:00Z"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/LateExclusive",
+						"diagnosticCode": "agent-ix.verdicts.WINDOW",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/OpenMin",
+				"displayName": "OpenMin",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/windowed.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/OpenMin/exclusiveMin",
+						"keyword": "exclusiveMin",
+						"operands": {
+							"value": "2016-12-31T23:59:59Z"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/OpenMin",
+						"diagnosticCode": "agent-ix.verdicts.WINDOW",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/FineMin",
+				"displayName": "FineMin",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/windowed.tsp",
+						"startLine": 4,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/FineMin/exclusiveMin",
+						"keyword": "exclusiveMin",
+						"operands": {
+							"value": "2024-01-01T00:00:00Z"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/FineMin",
+						"diagnosticCode": "agent-ix.verdicts.WINDOW",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/DayMin",
+				"displayName": "DayMin",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/windowed.tsp",
+						"startLine": 5,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/DayMin/min",
+						"keyword": "min",
+						"operands": {
+							"value": "2024-02-29"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/DayMin",
+						"diagnosticCode": "agent-ix.verdicts.WINDOW",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Windowed",
+				"displayName": "Windowed",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/windowed.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Windowed/closed",
+						"name": "closed",
+						"typeRef": "ix://agent-ix/verdicts/ClosedMax",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 7,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Windowed/late",
+						"name": "late",
+						"typeRef": "ix://agent-ix/verdicts/LateExclusive",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 8,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Windowed/open",
+						"name": "open",
+						"typeRef": "ix://agent-ix/verdicts/OpenMin",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 9,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Windowed/fine",
+						"name": "fine",
+						"typeRef": "ix://agent-ix/verdicts/FineMin",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 10,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Windowed/day",
+						"name": "day",
+						"typeRef": "ix://agent-ix/verdicts/DayMin",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/windowed.tsp",
+								"startLine": 11,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Amount",
+				"displayName": "Amount",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/basket.tsp",
+						"startLine": 20,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "decimal",
+				"decimal": {
+					"precision": 10,
+					"scale": 2
+				}
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Ratio",
+				"displayName": "Ratio",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/basket.tsp",
+						"startLine": 21,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "float32"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Price",
+				"displayName": "Price",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/basket.tsp",
+						"startLine": 22,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Price/amount",
+						"name": "amount",
+						"typeRef": "ix://agent-ix/verdicts/Amount",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/basket.tsp",
+								"startLine": 23,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Price/ratio",
+						"name": "ratio",
+						"typeRef": "ix://agent-ix/verdicts/Ratio",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/basket.tsp",
+								"startLine": 24,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Prices",
+				"displayName": "Prices",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/basket.tsp",
+						"startLine": 25,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Prices/unique",
+						"keyword": "unique",
+						"operands": {},
+						"appliesTo": "ix://agent-ix/verdicts/Prices",
+						"diagnosticCode": "agent-ix.verdicts.PRICES_UNIQUE",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/basket.tsp",
+								"startLine": 25,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Price"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Basket",
+				"displayName": "Basket",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/basket.tsp",
+						"startLine": 26,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Basket/prices",
+						"name": "prices",
+						"typeRef": "ix://agent-ix/verdicts/Prices",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/basket.tsp",
+								"startLine": 27,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			}
+		],
+		"occurrences": [],
+		"extensions": []
+	},
+	"cases": [
+		{
+			"id": "window-valid",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A leap second sorts between 23:59:59 and the next midnight, and a fraction past the instant orders after it.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			}
+		},
+		{
+			"id": "leap-after-inclusive-max",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:60Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A leap second is after 23:59:59, so an inclusive maximum of 23:59:59 refuses it.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "midnight-equals-exclusive-max",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2017-01-01T00:00:00Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "The next midnight equals an exclusive maximum of that midnight.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "leap-offset-before-exclusive-max",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2017-01-01T00:59:60+01:00",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A leap second written with an offset names the same instant and stays before the midnight.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2017-01-01T00:59:60+01:00",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			}
+		},
+		{
+			"id": "leap-equals-nothing-exclusive-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:59Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "An exclusive minimum refuses its own instant.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "offset-equals-exclusive-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2017-01-01T00:59:59+01:00",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "The same instant written with an offset equals the exclusive minimum.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "fraction-between-exclusive-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:59.5Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A fraction after the minimum second is after it.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:59.5Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-03-01"
+			}
+		},
+		{
+			"id": "fine-fraction-after-exclusive-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.00001Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A fraction of a hundred-thousandth of a second is after the minimum.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.00001Z",
+				"day": "2024-03-01"
+			}
+		},
+		{
+			"id": "fine-equal-exclusive-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "The minimum instant is refused by an exclusive minimum.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "fine-zero-fraction-exclusive-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0000Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A fraction of zeros is the minimum instant.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "leap-before-fine-exclusive-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2023-12-31T23:59:60Z",
+				"day": "2024-03-01"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "A leap second is before the next midnight and not equal to it.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "day-equal-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "An inclusive minimum accepts its own day.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-02-29"
+			}
+		},
+		{
+			"id": "day-before-min",
+			"type": "Windowed",
+			"value": {
+				"closed": "2016-12-31T23:59:59Z",
+				"late": "2016-12-31T23:59:60Z",
+				"open": "2016-12-31T23:59:60Z",
+				"fine": "2024-01-01T00:00:00.0001Z",
+				"day": "2024-02-28"
+			},
+			"rule": "FR-100 temporal order",
+			"rationale": "The day before the minimum is refused.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "basket-distinct",
+			"type": "Basket",
+			"value": {
+				"prices": [
+					{
+						"amount": "1.00",
+						"ratio": 1.5
+					},
+					{
+						"amount": "2.00",
+						"ratio": 1.5
+					}
+				]
+			},
+			"rule": "FR-144 uniqueness by value",
+			"rationale": "Two prices that differ in amount are distinct.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"prices": [
+					{
+						"amount": "1.00",
+						"ratio": 1.5
+					},
+					{
+						"amount": "2.00",
+						"ratio": 1.5
+					}
+				]
+			}
+		},
+		{
+			"id": "basket-decimal-scale-repeat",
+			"type": "Basket",
+			"value": {
+				"prices": [
+					{
+						"amount": "1",
+						"ratio": 1.5
+					},
+					{
+						"amount": "1.0",
+						"ratio": 1.5
+					}
+				]
+			},
+			"rule": "FR-144 uniqueness by value",
+			"rationale": "Decimals equal by value repeat though their text differs.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "basket-float32-rounding-repeat",
+			"type": "Basket",
+			"value": {
+				"prices": [
+					{
+						"amount": "1.00",
+						"ratio": 0.1
+					},
+					{
+						"amount": "1.00",
+						"ratio": 0.10000000149011612
+					}
+				]
+			},
+			"rule": "FR-144 uniqueness by value",
+			"rationale": "Two numbers that round to one binary32 value repeat.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "basket-exact-repeat",
+			"type": "Basket",
+			"value": {
+				"prices": [
+					{
+						"amount": "1.00",
+						"ratio": 1.5
+					},
+					{
+						"amount": "1.00",
+						"ratio": 1.5
+					}
+				]
+			},
+			"rule": "FR-144 uniqueness by value",
+			"rationale": "An identical price repeats.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		}
+	]
+}

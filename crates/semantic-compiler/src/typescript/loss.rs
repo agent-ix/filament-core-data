@@ -2,16 +2,13 @@ use std::collections::HashMap;
 
 use agent_ix_semantic_ir::diag::{child, index, locus_for, Located, Severity};
 use agent_ix_semantic_ir::json::Json;
-use agent_ix_semantic_ir::rules::{Document, Resolved};
+use agent_ix_semantic_ir::rules::Document;
 use ix_trace_rs::implements;
 
 use super::model::{text, Form, Model, ModelError, OPERATION_RESULT};
 use super::package::PackageError;
-use super::validators::{format_check, order};
 use crate::{array, NULL};
 
-const FORMAT: &str = "agent-ix.typescript-backend.FORMAT_NOT_IMPLEMENTED";
-const DURATION_ORDER: &str = "agent-ix.typescript-backend.DURATION_ORDER_NOT_REPRESENTABLE";
 const ABSTRACT: &str = "agent-ix.typescript-backend.ABSTRACT_TYPE_HELD";
 const COLLISION: &str = "agent-ix.typescript-backend.IDENTIFIER_COLLISION";
 const CONTRACT: &str = "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION";
@@ -30,55 +27,6 @@ pub(super) fn declared(bundle: &Json) -> Vec<Located> {
     {
         let at = index("/ir/types", position);
         let owner = text(definition, "identity");
-        let mut rule_sites = vec![(at.clone(), definition)];
-        rule_sites.extend(
-            array(definition, "fields")
-                .iter()
-                .enumerate()
-                .map(|(position, field)| (index(&child(&at, "fields"), position), field)),
-        );
-        for (pointer, subject) in rule_sites {
-            for (position, constraint) in array(subject, "constraints").iter().enumerate() {
-                let constraint_at = index(&child(&pointer, "constraints"), position);
-                let keyword = text(constraint, "keyword");
-                let operand = constraint
-                    .get("operands")
-                    .and_then(|operands| operands.get("name"))
-                    .and_then(Json::as_str)
-                    .unwrap_or_default();
-                if keyword == "format" && format_check(operand).is_none() {
-                    let pointer = child(&child(&constraint_at, "operands"), "name");
-                    diagnostics.push(diagnostic(
-                        bundle,
-                        FORMAT,
-                        owner,
-                        pointer,
-                        "format-constraint",
-                        operand,
-                    ));
-                }
-                let applies = constraint
-                    .get("appliesTo")
-                    .and_then(Json::as_str)
-                    .unwrap_or_else(|| text(subject, "identity"));
-                let duration = match document.resolve(applies) {
-                    Some(Resolved::Native(scalar)) => scalar == "duration",
-                    Some(Resolved::Node(node)) => text(node, "scalar") == "duration",
-                    None => false,
-                };
-                if order(keyword).is_some() && duration {
-                    let pointer = child(&constraint_at, "keyword");
-                    diagnostics.push(diagnostic(
-                        bundle,
-                        DURATION_ORDER,
-                        owner,
-                        pointer,
-                        "duration-order",
-                        keyword,
-                    ));
-                }
-            }
-        }
         let mut held = Vec::new();
         for (collection, member) in [("fields", "typeRef"), ("variants", "payloadType")] {
             held.extend(array(definition, collection).iter().enumerate().map(

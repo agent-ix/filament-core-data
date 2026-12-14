@@ -183,7 +183,7 @@ fn standard_typescript_cli_refuses_before_touching_existing_output() {
     assert_eq!(manifest["files"], serde_json::json!([]));
     assert_eq!(
         manifest["diagnostics"][0]["code"],
-        "agent-ix.typescript-backend.FORMAT_NOT_IMPLEMENTED"
+        "agent-ix.rust-backend.UNKNOWN_FORMAT"
     );
     assert_eq!(
         fs::read(output_root.join("types.ts")).unwrap(),

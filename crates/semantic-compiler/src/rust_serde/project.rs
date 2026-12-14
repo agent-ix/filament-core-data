@@ -493,6 +493,31 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<Str
 /// pointer. A pointer names a node of the bundle, whose `ir` member is `ir`.
 #[implements("FR-068-AC-33", "FR-068-AC-34", "FR-068-AC-37", "FR-068-AC-38")]
 fn with_loci(ir: &Json, mut diagnostics: Vec<Located>) -> Vec<Located> {
+    // A constraint the shared refusal path names at its pointer is not named
+    // again by the lowering of the types that use it.
+    let named: Vec<(String, String, String)> = diagnostics
+        .iter()
+        .filter(|known| {
+            known
+                .message
+                .starts_with(&format!("{}: the constraint ", known.pointer))
+        })
+        .filter_map(|known| {
+            let rest = known.message.split("the constraint ").nth(1)?;
+            Some((
+                known.code.to_owned(),
+                known.pointer.clone(),
+                rest.split(' ').next()?.to_owned(),
+            ))
+        })
+        .collect();
+    diagnostics.retain(|diagnostic| {
+        !named.iter().any(|(code, pointer, identity)| {
+            *code == diagnostic.code
+                && *pointer != diagnostic.pointer
+                && diagnostic.message.contains(identity.as_str())
+        })
+    });
     for diagnostic in &mut diagnostics {
         diagnostic.locus = diagnostic
             .pointer

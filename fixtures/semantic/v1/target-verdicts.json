@@ -2256,6 +2256,27 @@
 							"ordered": false,
 							"unique": false
 						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Collected/tags",
+						"name": "tags",
+						"typeRef": "ix://agent-ix/verdicts/Code",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/collected.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": true
+						}
 					}
 				]
 			},
@@ -2575,6 +2596,658 @@
 				"extensions": [],
 				"unknownPolicy": "reject",
 				"items": "ix://agent-ix/verdicts/Measure"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Moment",
+				"displayName": "Moment",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/stamped.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Ident",
+				"displayName": "Ident",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/stamped.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "uuid"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Stamped",
+				"displayName": "Stamped",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/stamped.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Stamped/at",
+						"name": "at",
+						"typeRef": "ix://agent-ix/verdicts/Moment",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/stamped.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Stamped/id",
+						"name": "id",
+						"typeRef": "ix://agent-ix/verdicts/Ident",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/stamped.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Lasting",
+				"displayName": "Lasting",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/addressed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Lasting/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:duration"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Lasting",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Day",
+				"displayName": "Day",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/addressed.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Day/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:date"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Day",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Addressed",
+				"displayName": "Addressed",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/addressed.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Addressed/span",
+						"name": "span",
+						"typeRef": "ix://agent-ix/verdicts/Lasting",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Addressed/day",
+						"name": "day",
+						"typeRef": "ix://agent-ix/verdicts/Day",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Raw",
+				"displayName": "Raw",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/raw.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Raw/at",
+						"name": "at",
+						"typeRef": "ix://filament/native/Timestamp",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/raw.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Raw/id",
+						"name": "id",
+						"typeRef": "ix://filament/native/UUID",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/raw.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Mailbox",
+				"displayName": "Mailbox",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/mailed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Mailbox/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:email"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Mailbox",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Link",
+				"displayName": "Link",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/mailed.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Link/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:uri"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Link",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Mailed",
+				"displayName": "Mailed",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/mailed.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Mailed/mail",
+						"name": "mail",
+						"typeRef": "ix://agent-ix/verdicts/Mailbox",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Mailed/link",
+						"name": "link",
+						"typeRef": "ix://agent-ix/verdicts/Link",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Elapsed",
+				"displayName": "Elapsed",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/spans.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "duration"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Calendar",
+				"displayName": "Calendar",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/spans.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Spans",
+				"displayName": "Spans",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/spans.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/declared",
+						"name": "declared",
+						"typeRef": "ix://agent-ix/verdicts/Elapsed",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/native",
+						"name": "native",
+						"typeRef": "ix://filament/native/Duration",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/text",
+						"name": "text",
+						"typeRef": "ix://agent-ix/verdicts/Lasting",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 6,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Spans/day",
+						"name": "day",
+						"typeRef": "ix://agent-ix/verdicts/Calendar",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/spans.tsp",
+								"startLine": 7,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Serial",
+				"displayName": "Serial",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/serials.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Serial/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:uuid"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Serial",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/serials.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Serialed",
+				"displayName": "Serialed",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/serials.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Serialed/v",
+						"name": "v",
+						"typeRef": "ix://agent-ix/verdicts/Serial",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/serials.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -4516,6 +5189,1419 @@
 				"typescript": "reject",
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-multiplicity-unique-duplicate",
+			"type": "Collected",
+			"value": {
+				"tags": ["a", "a"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "A field whose multiplicity states unique refuses a repeated item.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "collection-multiplicity-unique-distinct",
+			"type": "Collected",
+			"value": {
+				"tags": ["a", "b"]
+			},
+			"rule": "FR-054 named collection constraints",
+			"rationale": "Distinct items satisfy a field whose multiplicity states unique.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tags": ["a", "b"]
+			}
+		},
+		{
+			"id": "stamped-valid",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date-time and a canonical UUID are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "stamped-lower-case",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06t07:08:09z",
+				"id": "123E4567-E89B-42D3-A456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "Lower-case t and z, and upper-case UUID digits, are valid spellings.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06t07:08:09z",
+				"id": "123E4567-E89B-42D3-A456-426614174000"
+			}
+		},
+		{
+			"id": "stamped-fraction-and-offset",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09.123456+05:30",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A fraction and a numeric offset are valid.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06T07:08:09.123456+05:30",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "stamped-no-offset",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date-time without an offset is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-impossible-day",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-02-30T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date that does not exist is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-hour-24",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T24:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "Hour 24 is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-date-only",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date without a time is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-uuid-no-hyphens",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567e89b42d3a456426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A UUID without hyphens is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-uuid-braces",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "{123e4567-e89b-42d3-a456-426614174000}"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A braced UUID is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-uuid-non-hex",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-42661417400g"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A non-hexadecimal digit is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "format-valid",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-05-06",
+				"span": "PT1H"
+			},
+			"rule": "FR-066 format names",
+			"rationale": "A duration and a date in the registered formats are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"day": "2024-05-06",
+				"span": "PT1H"
+			}
+		},
+		{
+			"id": "format-duration-in-words",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-05-06",
+				"span": "1 hour"
+			},
+			"rule": "FR-066 format names",
+			"rationale": "A duration written in words is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "format-date-impossible",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-02-30",
+				"span": "PT1H"
+			},
+			"rule": "FR-066 format names",
+			"rationale": "A date that does not exist is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-valid",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A member typed by the native Timestamp and UUID accepts their wire forms.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "native-date-only",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date alone is not a Timestamp.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-hour-24",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01T24:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "Hour 24 is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-impossible-day",
+			"type": "Raw",
+			"value": {
+				"at": "2023-02-29T00:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A day that does not exist is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-space-separator",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01 00:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A space is not a date-time separator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-offset-without-colon",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01T00:00:00+0100",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "An offset needs its colon.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-uuid-braces",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "{123e4567-e89b-42d3-a456-426614174000}"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A braced UUID is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-uuid-urn",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "urn:uuid:123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A urn UUID is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-uuid-non-hex",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-42661417400g"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A non-hexadecimal digit is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-space-separator",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-01-01 00:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A space is not a date-time separator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-offset-without-colon",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-01-01T00:00:00+0100",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "An offset needs its colon.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "format-date-with-time",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-01-01T00:00:00Z",
+				"span": "PT1H"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date-time is not a date.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-valid",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An address and an absolute URI are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://a/b?c#d"
+			}
+		},
+		{
+			"id": "mail-single-label",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A single-label domain is an address.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b",
+				"link": "http://a/b?c#d"
+			}
+		},
+		{
+			"id": "mail-plus-and-dash",
+			"type": "Mailed",
+			"value": {
+				"mail": "a.b+c@d-e.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "Atext characters and a hyphenated label are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a.b+c@d-e.co",
+				"link": "http://a/b?c#d"
+			}
+		},
+		{
+			"id": "mail-empty",
+			"type": "Mailed",
+			"value": {
+				"mail": "",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An empty address is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-double-dot",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b..co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An empty label is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-leading-dot-domain",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A domain cannot start with a dot.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-quoted-local",
+			"type": "Mailed",
+			"value": {
+				"mail": "\"q x\"@b.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A quoted local part is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-domain-literal",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@[127.0.0.1]",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A domain literal is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-non-ascii",
+			"type": "Mailed",
+			"value": {
+				"mail": "ü@b.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A non-ASCII local part is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-trailing-dot",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co.",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A trailing dot is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-space",
+			"type": "Mailed",
+			"value": {
+				"mail": "a b@c.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A space is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-trailing-newline",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co\n",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A trailing newline is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-urn",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "urn:x:y"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A scheme with a path is a URI.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "urn:x:y"
+			}
+		},
+		{
+			"id": "link-relative",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "relative/path"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A relative reference is not an absolute URI.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-space",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A space is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-non-ascii",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://ü.de/"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A non-ASCII character is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-bad-escape",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a/%zz"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A percent sign needs two hexadecimal digits.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-empty",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": ""
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An empty text is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-newline",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a/\n"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A newline is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-valid",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Every spelling of a duration is one grammar.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			}
+		},
+		{
+			"id": "span-weeks-and-days",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Weeks and days combine.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			}
+		},
+		{
+			"id": "span-empty-period",
+			"type": "Spans",
+			"value": {
+				"declared": "P",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A period with no component is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-empty-time",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A time designator with no component is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-trailing-designator",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1DT",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A time designator with nothing after it is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-negative",
+			"type": "Spans",
+			"value": {
+				"declared": "-P1D",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A sign is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-words",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "1 day",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Words are refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-misordered",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1M1Y",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Designators keep their order.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-hours-in-date-part",
+			"type": "Spans",
+			"value": {
+				"declared": "P1H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Hours belong after the time designator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-day-in-time-part",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1D",
+				"text": "P1W2D",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "Days belong before the time designator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-trailing-newline",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1D\n",
+				"day": "2024-02-29"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A trailing newline is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-date-impossible",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-02-30"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A declared date names a day that exists.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "span-date-with-time",
+			"type": "Spans",
+			"value": {
+				"declared": "P1DT2H",
+				"native": "PT1.5H",
+				"text": "P1W2D",
+				"day": "2024-01-01T00:00:00Z"
+			},
+			"rule": "FR-100 duration grammar",
+			"rationale": "A declared date is a full-date.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-lower",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "serial-upper",
+			"type": "Serialed",
+			"value": {
+				"v": "123E4567-E89B-42D3-A456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "123E4567-E89B-42D3-A456-426614174000"
+			}
+		},
+		{
+			"id": "serial-mixed",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-E89B-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "123e4567-E89B-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "serial-nil",
+			"type": "Serialed",
+			"value": {
+				"v": "00000000-0000-0000-0000-000000000000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "00000000-0000-0000-0000-000000000000"
+			}
+		},
+		{
+			"id": "serial-braces",
+			"type": "Serialed",
+			"value": {
+				"v": "{123e4567-e89b-42d3-a456-426614174000}"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-urn",
+			"type": "Serialed",
+			"value": {
+				"v": "urn:uuid:123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-bare",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567e89b42d3a456426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-non-hex",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-42661417400g"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-long",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-4266141740001"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-backslash-n",
+			"type": "Serialed",
+			"value": {
+				"v": "123e4567-e89b-42d3-a456-426614174000\\n"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "serial-leading-space",
+			"type": "Serialed",
+			"value": {
+				"v": " 123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A format agent-ix:uuid member takes 8-4-4-4-12 hexadecimal digits of either case.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-dot-before-at",
+			"type": "Mailed",
+			"value": {
+				"mail": "a.@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern admits a dot before the at sign.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a.@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "mail-leading-dot",
+			"type": "Mailed",
+			"value": {
+				"mail": ".a@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern admits a leading dot.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": ".a@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "mail-double-dot-local",
+			"type": "Mailed",
+			"value": {
+				"mail": "a..b@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern admits two dots in the local part.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a..b@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "mail-long-local",
+			"type": "Mailed",
+			"value": {
+				"mail": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co",
+				"link": "http://a/b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "The WHATWG pattern sets no local part length.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co",
+				"link": "http://a/b"
+			}
+		},
+		{
+			"id": "link-bracket-host",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://[x]/"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "Brackets are reserved characters of an absolute URI here.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://[x]/"
+			}
+		},
+		{
+			"id": "link-open-bracket",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://x/["
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A lone bracket is admitted by the stated grammar.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://x/["
+			}
+		},
+		{
+			"id": "link-bracket-pair",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://x/[]"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A bracket pair is admitted by the stated grammar.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://x/[]"
 			}
 		}
 	],

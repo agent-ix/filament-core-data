@@ -1591,7 +1591,14 @@ fn digits(text: &str) -> Option<i64> {
     text.parse::<i64>().ok()
 }
 
-/// An RFC 3339 full-date as nanoseconds since the epoch.
+/// Units of one second: an instant keeps up to 18 fraction digits.
+const FRACTION: i128 = 1_000_000_000_000_000_000;
+
+/// Units of one UTC day. A day holds 86401 seconds so that a leap second sorts
+/// between 23:59:59 and the next midnight instead of equalling it.
+const DAY_KEY: i128 = 86_401 * FRACTION;
+
+/// An RFC 3339 full-date as an order key.
 pub fn date_instant(text: &str) -> Option<i128> {
     let bytes = text.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
@@ -1603,14 +1610,14 @@ pub fn date_instant(text: &str) -> Option<i128> {
     if !is_valid_civil(year, month, day) {
         return None;
     }
-    Some(i128::from(days_from_civil(year, month, day)) * 86_400_000_000_000)
+    Some(i128::from(days_from_civil(year, month, day)) * DAY_KEY)
 }
 
 fn is_rfc3339_date(text: &str) -> bool {
     date_instant(text).is_some()
 }
 
-/// An RFC 3339 date-time as nanoseconds since the epoch.
+/// An RFC 3339 date-time as an order key.
 ///
 /// The offset is applied, so two values written with different offsets compare
 /// by the instant they name and not by their text.
@@ -1629,7 +1636,7 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
     let hour = digits(&text[11..13])?;
     let minute = digits(&text[14..16])?;
     let second = digits(&text[17..19])?;
-    if hour > 23 || minute > 59 || second > 59 {
+    if hour > 23 || minute > 59 || second > 60 {
         return None;
     }
     let mut rest = &text[19..];
@@ -1642,15 +1649,15 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
         if end == 0 {
             return None;
         }
-        let fraction = &stripped[..end.min(9)];
+        let fraction = &stripped[..end.min(18)];
         let mut scaled = digits(fraction)?;
-        for _ in fraction.len()..9 {
+        for _ in fraction.len()..18 {
             scaled *= 10;
         }
         nanos = i128::from(scaled);
         rest = &stripped[end..];
     }
-    let offset: i128 = if rest == "Z" || rest == "z" {
+    let offset_seconds: i128 = if rest == "Z" || rest == "z" {
         0
     } else {
         let sign = match rest.as_bytes().first() {
@@ -1666,17 +1673,23 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
         if offset_hour > 23 || offset_minute > 59 {
             return None;
         }
-        i128::from(sign)
-            * (i128::from(offset_hour) * 3_600 + i128::from(offset_minute) * 60)
-            * 1_000_000_000
+        i128::from(sign) * (i128::from(offset_hour) * 3_600 + i128::from(offset_minute) * 60)
     };
-    Some(
-        date + i128::from(hour) * 3_600_000_000_000
-            + i128::from(minute) * 60_000_000_000
-            + i128::from(second) * 1_000_000_000
-            + nanos
-            - offset,
-    )
+    let total = date / DAY_KEY * 86_400
+        + i128::from(hour) * 3_600
+        + i128::from(minute) * 60
+        + i128::from(second)
+        - offset_seconds;
+    // A leap second names the end of a UTC day.
+    if second == 60 {
+        if total.rem_euclid(86_400) != 0 {
+            return None;
+        }
+        return Some(((total / 86_400 - 1) * 86_401 + 86_400) * FRACTION + nanos);
+    }
+    let day = total.div_euclid(86_400);
+    let second_of_day = total.rem_euclid(86_400);
+    Some((day * 86_401 + second_of_day) * FRACTION + nanos)
 }
 
 fn is_rfc3339_date_time(text: &str) -> bool {

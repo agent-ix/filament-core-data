@@ -22,9 +22,15 @@ const HELPERS: &[&str] = &[
     "fail",
     "isBase64",
     "isCanonicalDecimal",
+    "isCanonicalUuid",
+    "compareInstant",
+    "isIsoDuration",
+    "isRfc3339Date",
+    "isRfc3339DateTime",
     "isPlainObject",
     "isUniqueCollection",
     "isUniqueFloat32Collection",
+    "uniqueBy",
     "join",
     "ownKeys",
     "ownMember",
@@ -158,7 +164,7 @@ struct Targets<'model, 'source> {
 }
 
 enum Subject<'model, 'source> {
-    Named(&'model Entry<'source>),
+    Named(&'model Entry<'source>, Option<String>),
     Native {
         scalar: &'static str,
         decimal: Option<(i64, i64)>,
@@ -166,13 +172,72 @@ enum Subject<'model, 'source> {
 }
 
 impl<'model, 'source> Targets<'model, 'source> {
+    /// The shape of the decimals and float32 numbers a value of `identity`
+    /// holds, as the object `uniqueBy` reads, or none when it holds neither.
+    fn by_value(&self, identity: &'source str, seen: &mut Vec<&'source str>) -> Option<String> {
+        let value_scalar = |scalar: &str| match scalar {
+            "decimal" => Some("\"d\"".to_owned()),
+            "float32" => Some("\"f\"".to_owned()),
+            _ => None,
+        };
+        if let Some(scalar) = self.model.native_scalar(identity) {
+            return value_scalar(scalar);
+        }
+        let entry = self.named.get(identity)?;
+        if seen.contains(&identity) {
+            return None;
+        }
+        seen.push(identity);
+        let spec = match &entry.form {
+            Form::Scalar { scalar, .. } => value_scalar(scalar),
+            Form::Alias(_) | Form::Reference(_) => {
+                self.by_value(text(entry.authored, "target"), seen)
+            }
+            Form::Sequence(_) => self
+                .by_value(text(entry.authored, "items"), seen)
+                .map(|spec| format!("{{\"s\":{spec}}}")),
+            Form::Map(_) => self
+                .by_value(text(entry.authored, "values"), seen)
+                .map(|spec| format!("{{\"m\":{spec}}}")),
+            Form::Record { fields, .. } => {
+                let members: Vec<String> = fields
+                    .iter()
+                    .filter_map(|field| {
+                        let mut spec = self.by_value(text(field.authored, "typeRef"), seen)?;
+                        if field.collection {
+                            spec = format!("{{\"s\":{spec}}}");
+                        }
+                        Some(format!("{}:{spec}", literal(field.name)))
+                    })
+                    .collect();
+                (!members.is_empty()).then(|| format!("{{\"r\":{{{}}}}}", members.join(",")))
+            }
+            Form::Union { variants, .. } => {
+                let specs: Vec<String> = variants
+                    .iter()
+                    .filter_map(|variant| self.by_value(variant.type_ref?, seen))
+                    .collect();
+                (!specs.is_empty()).then(|| format!("{{\"u\":[{}]}}", specs.join(",")))
+            }
+            _ => None,
+        };
+        seen.pop();
+        spec
+    }
+
     fn subject(
         &self,
         identity: &'source str,
         constraint_owner: &'source Json,
     ) -> Result<Subject<'model, 'source>, Unsupported<'source>> {
         if let Some(entry) = self.named.get(identity) {
-            return Ok(Subject::Named(entry));
+            let by_value = if entry.validation.scalar.is_none() {
+                self.by_value(identity, &mut Vec::new())
+                    .map(|spec| format!("uniqueBy({spec})"))
+            } else {
+                None
+            };
+            return Ok(Subject::Named(entry, by_value));
         }
         let Some(scalar) = self.model.native_scalar(identity) else {
             return Err(Unsupported {
@@ -210,7 +275,7 @@ impl<'model, 'source> Targets<'model, 'source> {
 impl Subject<'_, '_> {
     fn scalar(&self) -> Option<&str> {
         match self {
-            Self::Named(entry) => entry.validation.scalar,
+            Self::Named(entry, _) => entry.validation.scalar,
             Self::Native { scalar, .. } => Some(scalar),
         }
     }
@@ -218,7 +283,7 @@ impl Subject<'_, '_> {
     /// The scale of a decimal subject, at which a substituted default is written.
     fn decimal_scale(&self) -> Option<usize> {
         let scale = match self {
-            Self::Named(entry) => entry.validation.decimal?.get("scale")?.as_i64()?,
+            Self::Named(entry, _) => entry.validation.decimal?.get("scale")?.as_i64()?,
             Self::Native { decimal, .. } => (*decimal)?.1,
         };
         usize::try_from(scale).ok()
@@ -226,14 +291,14 @@ impl Subject<'_, '_> {
 
     fn prepare(&self, value: &str) -> String {
         match self {
-            Self::Named(entry) => format!("prepare{}({value}, depth + 1)", entry.name),
+            Self::Named(entry, _) => format!("prepare{}({value}, depth + 1)", entry.name),
             Self::Native { .. } => value.to_owned(),
         }
     }
 
     fn check(&self, value: &str, pointer: &str, errors: &str, surfaced: &str) -> String {
         match self {
-            Self::Named(entry) => format!(
+            Self::Named(entry, _) => format!(
                 "check{}({value}, {pointer}, {errors}, {surfaced}, depth + 1)",
                 entry.name
             ),
@@ -466,6 +531,30 @@ fn scalar_check<'a>(
             "NOT_BASE64",
             "the value is not well-formed base64",
         ),
+        "datetime" => reject(
+            output,
+            "!isRfc3339DateTime(candidate)",
+            "SHAPE_MISMATCH",
+            "the value is not an RFC 3339 date-time",
+        ),
+        "date" => reject(
+            output,
+            "!isRfc3339Date(candidate)",
+            "SHAPE_MISMATCH",
+            "the value is not an RFC 3339 full-date",
+        ),
+        "duration" => reject(
+            output,
+            "!isIsoDuration(candidate)",
+            "SHAPE_MISMATCH",
+            "the value is not an ISO 8601 duration",
+        ),
+        "uuid" => reject(
+            output,
+            "!isCanonicalUuid(candidate)",
+            "SHAPE_MISMATCH",
+            "the value is not an 8-4-4-4-12 UUID",
+        ),
         "decimal" => {
             if let Some(decimal) = entry.validation.decimal {
                 let precision = decimal
@@ -588,7 +677,7 @@ fn condition(domain: &ConstraintDomain<'_>, keyword: &str, constraint: &Json) ->
         return Some(match scalar {
             "duration" => return None,
             "date" | "datetime" => {
-                format!("Date.parse(candidate) {operator} Date.parse({literal})")
+                format!("compareInstant(candidate, {literal}) {operator} 0")
             }
             "decimal" => format!("compareDecimal(candidate, {literal}) {operator} 0"),
             "integer" if wide => format!("BigInt(candidate) {operator} BigInt({literal})"),
@@ -611,7 +700,13 @@ fn condition(domain: &ConstraintDomain<'_>, keyword: &str, constraint: &Json) ->
             "new RegExp({}).test(candidate)",
             js_value(operands.get("regex")?)
         ),
-        "format" => format!("{}.test(candidate)", format_check(text(operands, "name"))?),
+        "format" => {
+            let name = text(operands, "name");
+            match crate::enforcement::grammar(name) {
+                Some(grammar) => format!("new RegExp({}).test(candidate)", literal(grammar)),
+                None => format_check(name)?.to_owned(),
+            }
+        }
         "enumValues" => enum_condition(scalar, wide, operands.get("values")?.as_array()?)?,
         "unique" => format!("{}(candidate)", domain.uniqueness),
         _ => return None,
@@ -654,18 +749,10 @@ fn enum_condition(scalar: &str, wide: bool, values: &[Json]) -> Option<String> {
 
 pub(super) fn format_check(name: &str) -> Option<&'static str> {
     Some(match name {
-        "agent-ix:uuid" => {
-            r"/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/"
-        }
-        "agent-ix:date" => r"/^\d{4}-\d{2}-\d{2}$/",
-        "agent-ix:date-time" => {
-            r"/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/"
-        }
-        "agent-ix:duration" => {
-            r"/^[-+]?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/"
-        }
-        "agent-ix:email" => r"/^[^@\s]+@[^@\s]+\.[^@\s]+$/",
-        "agent-ix:uri" => r"/^[A-Za-z][A-Za-z0-9+.-]*:/",
+        "agent-ix:uuid" => "isCanonicalUuid(candidate)",
+        "agent-ix:date" => "isRfc3339Date(candidate)",
+        "agent-ix:date-time" => "isRfc3339DateTime(candidate)",
+        "agent-ix:duration" => "isIsoDuration(candidate)",
         _ => return None,
     })
 }

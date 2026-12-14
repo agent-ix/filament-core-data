@@ -102,7 +102,7 @@ pub(crate) fn generate(
                 refusal
             })
             .collect();
-        return Ok(Projection::refusal(State::Invalid, refused));
+        return Ok(Projection::refusal(State::Unsupported, refused));
     }
     let state = if diagnostics.is_empty() {
         State::Success

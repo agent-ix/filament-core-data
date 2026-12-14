@@ -423,6 +423,144 @@ pub(crate) fn at_scale(default: &Json, scale: Option<usize>) -> Json {
     }
 }
 
+/// The `format` names every target enforces, with one grammar each.
+pub(crate) const FORMATS: [&str; 8] = [
+    "agent-ix:uuid",
+    "agent-ix:date",
+    "agent-ix:date-time",
+    "agent-ix:duration",
+    "agent-ix:email",
+    "agent-ix:uri",
+    "iana:email",
+    "iana:uri",
+];
+
+/// The grammar of a format whose text a regular expression decides, written
+/// with ASCII classes so that every target reads it alike: the WHATWG HTML
+/// email address and an RFC 3986 absolute URI in ASCII.
+#[implements("FR-100-AC-30")]
+pub(crate) fn grammar(name: &str) -> Option<&'static str> {
+    match name {
+        "agent-ix:email" | "iana:email" => Some(EMAIL),
+        "agent-ix:uri" | "iana:uri" => Some(URI),
+        "agent-ix:duration" => Some(DURATION),
+        "agent-ix:uuid" => Some(UUID),
+        _ => None,
+    }
+}
+
+pub(crate) const EMAIL: &str = r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:[.][a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$";
+pub(crate) const URI: &str =
+    r"^[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*$";
+
+/// A UUID as eight, four, four, four and twelve hexadecimal digits of either
+/// case, separated by hyphens.
+pub(crate) const UUID: &str =
+    r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$";
+
+/// An ISO 8601 duration with no sign: years, months, weeks and days in that
+/// order, then a `T` and hours, minutes and seconds in that order, each a
+/// decimal number, with at least one component.
+pub(crate) const DURATION: &str = r"^P(?:(?:[0-9]+(?:[.][0-9]+)?Y(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?W(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?D)(?:T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))?|T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))$";
+
+/// The kind and scalar a type reference resolves to through aliases and
+/// native references.
+fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<String>) {
+    let mut current = identity;
+    for _ in 0..32 {
+        if let Some(name) = current.strip_prefix(agent_ix_semantic_ir::rules::NATIVE_PREFIX) {
+            return (Some("scalar"), Some(name.to_ascii_lowercase()));
+        }
+        let Some(node) = list(ir, "types")
+            .iter()
+            .find(|node| text(node, "identity") == current)
+        else {
+            return (None, None);
+        };
+        match text(node, "kind") {
+            "alias" => current = text(node, "target"),
+            "scalar" => return (Some("scalar"), Some(text(node, "scalar").to_owned())),
+            kind => return (Some(kind), None),
+        }
+    }
+    (None, None)
+}
+
+/// The constraints no target can enforce, found once for every target: a
+/// `unique` over a map, a bound over a duration, and a `format` outside the
+/// registry, each in a type's list or in a member's own list, at the
+/// constraint's pointer.
+#[implements("FR-100-AC-29", "FR-100-AC-31", "FR-100-AC-32")]
+fn unsupported(ir: &Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
+    use agent_ix_semantic_ir::diag::{Located, Severity};
+    let mut found = Vec::new();
+    for (position, node) in list(ir, "types").iter().enumerate() {
+        let own = text(node, "identity");
+        let mut sites: Vec<(String, &Json, &str)> = list(node, "constraints")
+            .iter()
+            .enumerate()
+            .map(|(at, entry)| {
+                let named = entry.get("appliesTo").and_then(Json::as_str).unwrap_or(own);
+                (
+                    format!("/ir/types/{position}/constraints/{at}"),
+                    entry,
+                    named,
+                )
+            })
+            .collect();
+        for (member, field) in list(node, "fields").iter().enumerate() {
+            for (at, entry) in list(field, "constraints").iter().enumerate() {
+                sites.push((
+                    format!("/ir/types/{position}/fields/{member}/constraints/{at}"),
+                    entry,
+                    text(field, "typeRef"),
+                ));
+            }
+        }
+        for (pointer, entry, subject) in sites {
+            let keyword = text(entry, "keyword");
+            let (kind, scalar) = resolved(ir, subject);
+            let identity = text(entry, "identity");
+            let refusal = match keyword {
+                "unique" if kind == Some("map") => Some((
+                    "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+                    format!("names the keyword unique, which does not apply to the map {subject}"),
+                )),
+                "min" | "max" | "exclusiveMin" | "exclusiveMax"
+                    if scalar.as_deref() == Some("duration") =>
+                {
+                    Some((
+                        "agent-ix.rust-backend.UNORDERED_SUBJECT",
+                        format!("bounds the duration {subject}, and the contract states no order over it"),
+                    ))
+                }
+                "format" => {
+                    let name = text(get(entry, "operands"), "name");
+                    (!FORMATS.contains(&name)).then(|| {
+                        (
+                            "agent-ix.rust-backend.UNKNOWN_FORMAT",
+                            format!("names the format {name}, which no target enforces"),
+                        )
+                    })
+                }
+                _ => None,
+            };
+            if let Some((code, detail)) = refusal {
+                found.push(Located {
+                    message: format!("{pointer}: the constraint {identity} {detail}"),
+                    pointer,
+                    code,
+                    severity: Severity::Error,
+                    owner: own.to_owned(),
+                    blocking: true,
+                    locus: None,
+                });
+            }
+        }
+    }
+    found
+}
+
 /// The type each constraint of a type list constrains.
 ///
 /// An entry with no `appliesTo`, or one naming its own list's type, constrains
@@ -466,6 +604,7 @@ impl<'a> Subjects<'a> {
                 }
             }
         }
+        refused.extend(unsupported(ir));
         Self {
             by_subject,
             refused,

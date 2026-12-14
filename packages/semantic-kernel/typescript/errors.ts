@@ -81,6 +81,97 @@ export function isCanonicalDecimal(value: string): boolean {
 	return !/^-0(?:\.0+)?$/.test(value);
 }
 
+/** Whether a string is an RFC 3339 section 5.6 date-time, with a leap second only at 23:59:60 UTC. */
+export function isRfc3339DateTime(value: string): boolean {
+	const match =
+		/^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|([+-])(\d{2}):(\d{2}))$/.exec(
+			value,
+		);
+	if (match === null) return false;
+	const [year, month, day, hour, minute, second, , offsetHour, offsetMinute] =
+		match.slice(1).map((part) => (part === undefined ? 0 : Number(part)));
+	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+	const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+	if (month < 1 || month > 12 || day < 1 || day > lengths[month - 1])
+		return false;
+	if (hour > 23 || minute > 59 || second > 60) return false;
+	if (offsetHour > 23 || offsetMinute > 59) return false;
+	if (second < 60) return true;
+	const sign = match[7] === "-" ? -1 : 1;
+	const utcMinutes =
+		hour * 60 + minute - sign * (offsetHour * 60 + offsetMinute);
+	return ((utcMinutes % 1440) + 1440) % 1440 === 23 * 60 + 59;
+}
+
+/** The order key of a valid full-date or date-time: whole seconds counted as 86401 per UTC day so that a leap second sorts between 23:59:59 and the next midnight, and the first 18 fraction digits without trailing zeros. */
+function instantKey(value: string): [number, string] {
+	const match =
+		/^(\d{4})-(\d{2})-(\d{2})(?:[Tt](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:[Zz]|([+-])(\d{2}):(\d{2})))?$/.exec(
+			value,
+		);
+	if (match === null) return [Number.NaN, ""];
+	const [year, month, day, hour = 0, minute = 0, second = 0] = match
+		.slice(1, 7)
+		.map((part) => (part === undefined ? 0 : Number(part)));
+	const shifted = month <= 2 ? year - 1 : year;
+	const era = Math.floor(shifted / 400);
+	const yearOfEra = shifted - era * 400;
+	const dayOfYear = Math.floor((153 * ((month + 9) % 12) + 2) / 5) + day - 1;
+	const days =
+		era * 146097 +
+		yearOfEra * 365 +
+		Math.floor(yearOfEra / 4) -
+		Math.floor(yearOfEra / 100) +
+		dayOfYear -
+		719468;
+	const sign = match[8] === "-" ? -1 : 1;
+	const offset =
+		match[8] === undefined
+			? 0
+			: sign * (Number(match[9]) * 3600 + Number(match[10]) * 60);
+	const total = days * 86400 + hour * 3600 + minute * 60 + second - offset;
+	const fraction = (match[7] ?? "").slice(0, 18).replace(/0+$/, "");
+	if (second === 60) return [(total / 86400 - 1) * 86401 + 86400, fraction];
+	const utcDay = Math.floor(total / 86400);
+	return [utcDay * 86401 + (total - utcDay * 86400), fraction];
+}
+
+/** Orders two valid full-dates or two valid date-times by the instants they name: negative, zero or positive. */
+export function compareInstant(left: string, right: string): number {
+	const [leftSeconds, leftFraction] = instantKey(left);
+	const [rightSeconds, rightFraction] = instantKey(right);
+	if (leftSeconds !== rightSeconds) return leftSeconds < rightSeconds ? -1 : 1;
+	return leftFraction === rightFraction
+		? 0
+		: leftFraction < rightFraction
+			? -1
+			: 1;
+}
+
+/** Whether a string is an ISO 8601 duration in the one grammar every target enforces. */
+export function isIsoDuration(value: string): boolean {
+	return /^P(?:(?:[0-9]+(?:[.][0-9]+)?Y(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?W(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?D)(?:T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))?|T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))$/.test(
+		value,
+	);
+}
+
+/** Whether a string is an RFC 3339 section 5.6 full-date naming a day that exists. */
+export function isRfc3339Date(value: string): boolean {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+	if (match === null) return false;
+	const [year, month, day] = match.slice(1).map(Number);
+	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+	const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+	return month >= 1 && month <= 12 && day >= 1 && day <= lengths[month - 1];
+}
+
+/** Whether a string is an 8-4-4-4-12 UUID in hexadecimal digits of either case. */
+export function isCanonicalUuid(value: string): boolean {
+	return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+		value,
+	);
+}
+
 /** Whether a decimal instance fits its precision and scale policy. */
 export function decimalWithinPolicy(
 	value: string,
@@ -248,6 +339,61 @@ export function isUniqueCollection(value: unknown): boolean {
 		seen.add(form);
 	}
 	return true;
+}
+
+/** A member rewritten so that two members equal by value share one canonical form: decimals by their numeric text, float32 numbers rounded to binary32. */
+type ByValue =
+	| "d"
+	| "f"
+	| { u?: ByValue[]; s?: ByValue; m?: ByValue; r?: Record<string, ByValue> };
+
+function byValue(value: unknown, spec: ByValue): unknown {
+	if (spec === "d") {
+		if (typeof value !== "string") return value;
+		const negative = value.startsWith("-");
+		const [whole, fraction = ""] = (negative ? value.slice(1) : value).split(
+			".",
+		);
+		return `${negative ? "-" : ""}${whole}.${fraction.replace(/0+$/, "") || "0"}`;
+	}
+	if (spec === "f")
+		return typeof value === "number" ? Math.fround(value) : value;
+	if (typeof spec === "string") return value;
+	const each = spec.u;
+	if (each !== undefined)
+		return each.reduce(
+			(current: unknown, one: ByValue) => byValue(current, one),
+			value,
+		);
+	const items = spec.s;
+	if (items !== undefined)
+		return Array.isArray(value)
+			? value.map((member) => byValue(member, items))
+			: value;
+	if (typeof value !== "object" || value === null || Array.isArray(value))
+		return value;
+	const copy: Record<string, unknown> = {};
+	for (const key of Object.keys(value)) {
+		const member = ownMember(value, key);
+		if (member.state !== "value") continue;
+		const next = spec.m !== undefined ? spec.m : spec.r?.[key];
+		Object.defineProperty(copy, key, {
+			value: next === undefined ? member.value : byValue(member.value, next),
+			enumerable: true,
+			configurable: true,
+			writable: true,
+		});
+	}
+	return copy;
+}
+
+/** A uniqueness check that compares members by value, as the decimals and float32 numbers inside them name. */
+export function uniqueBy(spec: unknown): (value: unknown) => boolean {
+	const shape = spec as ByValue;
+	return (value) =>
+		Array.isArray(value)
+			? isUniqueCollection(value.map((member) => byValue(member, shape)))
+			: true;
 }
 
 /** Float32 uniqueness compares the rounded binary32 values. */

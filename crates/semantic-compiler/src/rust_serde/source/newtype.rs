@@ -51,6 +51,28 @@ fn parts(lines: &mut Vec<String>, parts: &[&str]) {
     lines.extend(parts.iter().map(|part| (*part).to_owned()));
 }
 
+/// A method signature, with its parameter on its own line when the signature
+/// is wider than the line limit.
+fn accessor(name: &str, receiver: &str, returned: &str) -> Vec<String> {
+    let line = format!("    pub fn {name}({receiver}) -> {returned} {{");
+    if width(&line) <= 100 {
+        return vec![line];
+    }
+    let close = format!("    ) -> {returned}");
+    let mut lines = vec![
+        format!("    pub fn {name}("),
+        format!("        {receiver},"),
+    ];
+    if width(&close) < 95 {
+        lines.push(format!("{close} {{"));
+    } else {
+        // A return type wider than the line leaves rustfmt no room to indent the brace.
+        let brace = if width(&close) > 102 { "{" } else { "    {" };
+        lines.extend([close, brace.to_owned()]);
+    }
+    lines
+}
+
 fn signature(inner: &str) -> Vec<String> {
     let line = format!("    pub fn try_new(value: {inner}) -> {RETURN} {{");
     if width(&line) <= 100 {
@@ -288,6 +310,15 @@ fn deserialize(lines: &mut Vec<String>, model: &Newtype<'_>) {
         } else if width(&call_text) + 12 <= 100 {
             lines.push("        let inner =".to_owned());
             lines.push(format!("            {call_text}"));
+        } else if width(&format!(
+            "        let inner = <{inner} as Deserialize>::deserialize("
+        )) < 100
+        {
+            lines.push(format!(
+                "        let inner = <{inner} as Deserialize>::deserialize("
+            ));
+            lines.push("            deserializer,".to_owned());
+            lines.push("        )?;".to_owned());
         } else {
             lines.push("        let inner =".to_owned());
             lines.extend(call(
@@ -359,7 +390,7 @@ pub fn render_newtype<'a>(model: &Newtype<'a>, constraints: &[Constraint<'a>]) -
     );
     constructor(&mut lines, model, &subject, constraints);
     parts(&mut lines, &["    }", "", "    /// The wrapped value."]);
-    lines.push(format!("    pub fn get(&self) -> &{inner} {{"));
+    lines.extend(accessor("get", "&self", &format!("&{inner}")));
     parts(
         &mut lines,
         &[
@@ -369,7 +400,7 @@ pub fn render_newtype<'a>(model: &Newtype<'a>, constraints: &[Constraint<'a>]) -
             "    /// The wrapped value, consuming the newtype.",
         ],
     );
-    lines.push(format!("    pub fn into_inner(self) -> {inner} {{"));
+    lines.extend(accessor("into_inner", "self", inner));
     parts(
         &mut lines,
         &[

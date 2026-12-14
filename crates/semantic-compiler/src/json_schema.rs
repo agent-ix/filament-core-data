@@ -70,14 +70,6 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
                     text(extension, "identity")
                 ),
             ));
-        } else if let Some(constraint) = unsupported_format(&view, ir) {
-            diagnostics.push(loss(
-                String::new(),
-                format!(
-                    "JSON Schema backend has no enforcing mapping for format {}",
-                    text(get(constraint, "operands"), "name")
-                ),
-            ));
         } else {
             diagnostics = decimal_losses(&view, ir);
             diagnostics.extend(repeated_losses(&view, ir));
@@ -176,47 +168,99 @@ fn required_extension(ir: &Json) -> Option<&Json> {
         .find(|extension| get(extension, "required").as_bool() == Some(true))
 }
 
-fn unsupported_format<'a>(view: &View<'a>, ir: &'a Json) -> Option<&'a Json> {
-    list(ir, "types")
+/// The scalars whose bounds JSON Schema has no keyword for: it orders numbers only.
+const UNORDERED: [&str; 3] = ["decimal", "date", "datetime"];
+
+/// The temporal scalar a reference names, which `scalar` reports only when asked for it.
+fn unordered<'a>(view: &View<'a>, identity: &str) -> Option<&'a str> {
+    ["date", "datetime"]
+        .into_iter()
+        .find_map(|name| view.scalar(identity, Some(name)))
+}
+
+/// Whether a value of the type `identity` holds a decimal or a float32 member at
+/// any depth: through aliases, sequences, map values, union variants and the
+/// fields of a record.
+#[implements("FR-100-AC-35")]
+fn holds_by_value(view: &View<'_>, ir: &Json, identity: &str, seen: &mut BTreeSet<String>) -> bool {
+    if !seen.insert(identity.to_owned()) {
+        return false;
+    }
+    if matches!(
+        view.scalar(identity, Some("float32")),
+        Some("decimal" | "float32")
+    ) {
+        return true;
+    }
+    let Some(node) = list(ir, "types")
         .iter()
-        .flat_map(|definition| std::iter::once(definition).chain(view.effective_fields(definition)))
-        .flat_map(|node| list(node, "constraints"))
-        .find(|constraint| {
-            text(constraint, "keyword") == "format"
-                && keywords::format(text(get(constraint, "operands"), "name")).is_none()
-        })
+        .find(|node| text(node, "identity") == identity)
+    else {
+        return false;
+    };
+    match text(node, "kind") {
+        "alias" | "reference" => holds_by_value(view, ir, text(node, "target"), seen),
+        "sequence" => holds_by_value(view, ir, text(node, "items"), seen),
+        "map" => holds_by_value(view, ir, text(node, "values"), seen),
+        "union" => list(node, "variants")
+            .iter()
+            .any(|variant| holds_by_value(view, ir, text(variant, "payloadType"), seen)),
+        _ => view
+            .effective_fields(node)
+            .iter()
+            .any(|field| holds_by_value(view, ir, text(field, "typeRef"), seen)),
+    }
 }
 
 fn decimal_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
-    // The legacy backend refuses decimal uniqueness. FR-100 separately calls
-    // for the same refusal for Float32; that change would alter existing output.
+    // JSON Schema compares the wire text of two items, and Rust and TypeScript
+    // compare their values (FR-144), so uniqueness over an item that holds a
+    // decimal or a float32 is a loss.
     let mut diagnostics = Vec::new();
     for definition in list(ir, "types") {
         if text(definition, "kind") == "sequence"
-            && view.scalar(text(definition, "items"), None) == Some("decimal")
             && (get(get(definition, "multiplicity"), "unique").as_bool() == Some(true)
                 || view
                     .constraints_of(definition)
                     .iter()
                     .any(|entry| text(entry, "keyword") == "unique"))
+            && holds_by_value(view, ir, text(definition, "items"), &mut BTreeSet::new())
         {
-            diagnostics.push(decimal_refusal(definition, "uniqueness"));
+            diagnostics.push(decimal_refusal(
+                "decimal or float32",
+                definition,
+                "uniqueness",
+            ));
         }
-        if view.scalar(text(definition, "identity"), None) == Some("decimal") {
+        if let Some(scalar) = view
+            .scalar(text(definition, "identity"), None)
+            .or_else(|| unordered(view, text(definition, "identity")))
+            .filter(|scalar| UNORDERED.contains(scalar))
+        {
             decimal_bounds(
+                scalar,
                 definition,
                 &view.constraints_of(definition),
                 &mut diagnostics,
             );
         }
         for field in view.effective_fields(definition) {
-            if view.scalar(text(field, "typeRef"), None) != Some("decimal") {
+            let unique = get(get(field, "multiplicity"), "unique").as_bool() == Some(true)
+                || list(field, "constraints")
+                    .iter()
+                    .any(|entry| text(entry, "keyword") == "unique");
+            if unique && holds_by_value(view, ir, text(field, "typeRef"), &mut BTreeSet::new()) {
+                diagnostics.push(decimal_refusal("decimal or float32", field, "uniqueness"));
+            }
+            let Some(scalar) = view
+                .scalar(text(field, "typeRef"), None)
+                .or_else(|| unordered(view, text(field, "typeRef")))
+                .filter(|scalar| UNORDERED.contains(scalar))
+            else {
                 continue;
-            }
-            if get(get(field, "multiplicity"), "unique").as_bool() == Some(true) {
-                diagnostics.push(decimal_refusal(field, "uniqueness"));
-            }
+            };
             decimal_bounds(
+                scalar,
                 field,
                 &list(field, "constraints").iter().collect::<Vec<_>>(),
                 &mut diagnostics,
@@ -247,20 +291,20 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
         .collect()
 }
 
-fn decimal_bounds(node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {
+fn decimal_bounds(scalar: &str, node: &Json, entries: &[&Json], diagnostics: &mut Vec<Located>) {
     for entry in entries {
         let keyword = text(entry, "keyword");
         if keywords::is_bound(keyword) {
-            diagnostics.push(decimal_refusal(node, keyword));
+            diagnostics.push(decimal_refusal(scalar, node, keyword));
         }
     }
 }
 
-fn decimal_refusal(node: &Json, keyword: &str) -> Located {
+fn decimal_refusal(scalar: &str, node: &Json, keyword: &str) -> Located {
     loss(
         String::new(),
         format!(
-            "JSON Schema cannot enforce decimal {keyword} on {}",
+            "JSON Schema cannot enforce {scalar} {keyword} on {}",
             text(node, "identity")
         ),
     )

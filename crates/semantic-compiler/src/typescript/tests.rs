@@ -389,12 +389,12 @@ fn format_and_duration_order_are_target_losses_without_admission_errors() {
         codes,
         [
             (
-                "agent-ix.typescript-backend.DURATION_ORDER_NOT_REPRESENTABLE",
-                "ix://agent-ix/conformance/Count"
+                "agent-ix.rust-backend.UNKNOWN_FORMAT",
+                "ix://agent-ix/conformance/Text"
             ),
             (
-                "agent-ix.typescript-backend.FORMAT_NOT_IMPLEMENTED",
-                "ix://agent-ix/conformance/Text"
+                "agent-ix.rust-backend.UNORDERED_SUBJECT",
+                "ix://agent-ix/conformance/Count"
             ),
         ]
     );
