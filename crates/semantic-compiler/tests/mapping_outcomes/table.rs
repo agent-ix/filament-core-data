@@ -710,7 +710,7 @@ fn fields(table: &mut Vec<Case>) {
             rows: &["defaultKind:none"],
             codes: &[],
             build: || input(core()),
-            expect: Expect::Emits(&[(NODE, "    id: crate::Text,")]),
+            expect: Expect::Emits(&[(NODE, "struct NodeWire {\n    id: crate::Text,")]),
         },
         Case {
             name: "a representation default is metadata only",
