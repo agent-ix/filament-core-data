@@ -9,7 +9,7 @@
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "The frontend is the thing the corpus exists to judge; it meets every register row before it is called production-ready. `mutationDetectionScore` stays proposed while the fuzz and mutation work is deferred."
+			"rationale": "The frontend is the thing the corpus exists to judge; it meets every register row before it is called production-ready. `mutationDetectionScore` stays proposed until the gate that accepts thresholds accepts it."
 		},
 		{
 			"adapter": "rust-backend",

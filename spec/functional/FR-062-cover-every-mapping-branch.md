@@ -20,85 +20,56 @@ relationships:
 
 ## Description
 
-The Rust backend SHALL publish a register naming every branch of its mapping,
-proving each branch both exercised and load bearing by property tests over
-generated inputs and by a mutation catalogue over its own emitter, so that a
-green suite means the mapping was tested rather than that the tests were written
-around it.
+The Rust backend SHALL carry a fixed outcome table that reaches every row of its
+mapping table and every code of its diagnostics register, seeded property tests
+over generated inputs, and a native mutation run over its emitted source and the
+published data it reads, so that a green suite means the mapping was tested
+rather than that the tests were written around it.
 
 ## Inputs
 
 - The mapping table of
-  [FR-054](./FR-054-map-the-semantic-ir-to-rust-serde-declarations.md) and the
+  [FR-054](./FR-054-map-the-semantic-ir-to-rust-serde-declarations.md),
+  `crates/semantic-compiler/data/rust-serde/mapping-table.json`, and the
   diagnostic registry of
-  [FR-058](./FR-058-refuse-unsupported-constructs-with-stable-diagnostics.md)
-- The corpus bases and cases, read through the FR-039 import API
-- The finished modules under `src/compiler/backends/rust-serde/`, which are the
-  population both the register and the catalogue census
+  [FR-058](./FR-058-refuse-unsupported-constructs-with-stable-diagnostics.md),
+  `crates/semantic-compiler/data/rust-serde/diagnostics.json`
+- The corpus bases `conformance/bases/*.json` and the contract `2.0.0`
+  constructs fixture `fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json`
+- `conformance/thresholds.json`, which records the measured mutation detection
+  score
 
 ## Outputs
 
-- `src/compiler/backends/rust-serde/branch-register.json`: one row per mapping
-  branch, naming the branch, the constructs that reach it, and the test cases
-  that exercise it
-- `src/compiler/backends/rust-serde/mutations.json`: the mutation catalogue,
-  generated as the declared operator set crossed with the declared target set,
-  one entry per applicable pair with the branch it perturbs and the case
-  expected to detect it
-- `src/compiler/backends/rust-serde/branches.mjs`: the branch vocabulary,
-  enumerated from the artefacts that declare the branches rather than
-  transcribed, and `readMappingTable()`
-- `src/compiler/backends/rust-serde/branch-register.mjs`:
-  `buildRegister(...)`, `checkRegister(...)` and `serializeRegister(...)`, which
-  build the register above and decide it against the suite
-- `src/compiler/backends/rust-serde/mutations.mjs`: the operator set, the target
-  set, `buildCatalogue(...)` and `runCatalogue(...)`, which build the catalogue
-  above and apply it to a scratch copy of the backend
-- `src/compiler/backends/rust-serde/json-format.mjs`: the JSON spelling both
-  generated artefacts are written in, so the formatter never rewrites a file the
-  generator produced
-- `src/compiler/backends/rust-serde/generator.mjs`: a generator of IR documents
-  used by the property tests, a pure function of `(seed, index)` with a declared
-  seed
-- `src/compiler/backends/rust-serde/properties.mjs`: the property battery and
-  the fuzz run — `runProperties(options)` and `runFuzz(options)` — which take
-  the identifier deriver of the locale-independence property as an argument
-  because starting its two child processes is a process operation FR-042-AC-4
-  forbids every module under `src/compiler/`
-- `src/compiler/backends/rust-serde/harness/detectors.mjs`: the detector
-  battery, one detector per test case, written as a function of a *loaded*
-  backend so the suite and the mutation harness run the same assertion
-- `src/compiler/backends/rust-serde/harness/derive-identifiers.mjs`: the pure
-  child the locale-independence property runs once per locale, which derives
-  every identifier of a seeded run and prints their digest
-- Make targets that reach the register and catalogue `--check` modes by calling
-  `node` directly
+- `crates/semantic-compiler/tests/mapping_outcomes.rs` and
+  `crates/semantic-compiler/tests/mapping_outcomes/table.rs`: the outcome table,
+  one input per row or code with the outcome it reaches, run by `cargo test`
+  and so by `make test-rust`
+- `crates/semantic-compiler/tests/rust_backend_deep.rs`: the seeded property
+  tests, the mutation operators with their detectors, and the compiled-crate
+  probes, run by `make rust-deep`
+- `crates/semantic-compiler/tests/fixtures/rust-backend-wire.rs` and
+  `crates/semantic-compiler/tests/fixtures/rust-backend-constrained-text.rs`:
+  the wire probes a compiled mutant of a generated crate must fail
 
 ## Behavior
 
-### Position in the slice
+### The outcome table
 
-- The branch register and the mutation catalogue are this slice's closing
-  gates. Both are a census of the finished mapping, so both SHALL be checked
-  after the modules they census exist, and the `--check` mode SHALL land with
-  the register rather than ahead of it.
-- Landing the `--check` mode ahead of the modules would make it pass over an
-  empty population, which is the shape of gate this bundle exists to refuse.
-
-### The branch register
-
-- The register SHALL carry one row per branch of the mapping: each `kind`, each
-  kernel scalar, each of the three field axes and their combinations, each
-  `defaultKind`, each `unknownPolicy`, each constraint keyword on each
-  applicable subject, each recursion shape, each name-derivation case, and each
-  diagnostic code.
-- The register SHALL carry one `support-type` row per mapping-table scalar row
-  that declares a support type — `date`, `datetime`, `duration`, and `uuid` —
-  and each row SHALL name the case that exercises FR-055's support-type mapping.
-- A row SHALL name at least one test case, and a row naming none SHALL fail the
-  register gate as unmet rather than be dropped.
-- The register SHALL be regenerated by a script and checked in `--check` mode,
-  so a branch added without a case is a failing check and not a stale file.
+- The outcome table SHALL be fixed and use no randomness. Each input names the
+  mapping row keys and register codes it reaches and asserts the outcome it
+  reaches: the emitted shape markers, or the exact diagnostic code and pointer
+  with no file written.
+- The table SHALL fail when a mapping row or a register code has no input that
+  reaches it, when an input names a row or code that does not exist, when a
+  row's `diagnosticCode` is not raised by an input that claims the row, and when
+  a code is raised with a severity or blocking flag the register does not
+  declare.
+- Markers for the scalar and field rows SHALL be derived from the row data, so
+  the generator's output is held against the published row and not against a
+  restatement of it.
+- A register code that no input can raise SHALL be removed from the register
+  rather than kept unreached.
 
 ### Property tests
 
@@ -118,76 +89,77 @@ around it.
 
 ### Mutations
 
-- Each mutation SHALL be a single, semantics-changing edit to the emitter or to
-  a generated support routine.
-- The mutation operator set SHALL be declared and closed, and SHALL contain at
-  least: drop an `Option` wrapper; drop a `skip_serializing_if`; drop a
-  `deserialize_with`; invert a bound comparison; flip `deny_unknown_fields`;
-  drop a `serde(rename)`; relax a pattern classification from `unsupported` to
-  `expressible`; substitute `String` for a mapped newtype; drop a `Box` at a
-  cycle edge; widen an applicability row; drop a blocking flag on a diagnostic.
-- The mutation target set SHALL be every module under
-  `src/compiler/backends/rust-serde/`.
-- The catalogue SHALL be generated as the operator set crossed with the target
-  set, admitting each pair the operator applies to, and SHALL NOT be
-  hand-picked. The detection score therefore cannot be raised by shrinking the
-  catalogue: a smaller catalogue is a smaller operator set or a smaller target
-  set, and both are declared here and checked.
-- The catalogue SHALL record, for each mutation, the case that detects it, and
-  the detection score SHALL be the fraction of mutations at least one case
-  detects.
-- The detection score SHALL be 1.0. A mutation no case detects SHALL be reported
-  as a gap and closed by adding a case, never by removing the mutation.
+- Each mutation SHALL be a single, semantics-changing edit to one of: the
+  emitted source of a seeded document; a generated support routine of a
+  compiled scratch crate; the recorded outcome of one table input; or the
+  published data the backend reads, a row of `mapping-table.json` or a flag of
+  `diagnostics.json`.
+- The mutation operator set SHALL be declared and closed in
+  `rust_backend_deep.rs`, and SHALL contain at least: drop an `Option` wrapper;
+  drop a `skip_serializing_if`; drop a `deserialize_with`; invert a bound
+  comparison; flip `deny_unknown_fields`; drop a `serde(rename)`; relax a
+  pattern classification from `unsupported` to `expressible`; substitute `String`
+  for a mapped newtype; drop a `Box` at a cycle edge; widen an applicability
+  row; drop a blocking flag on a diagnostic.
+- An operator SHALL apply to every site it finds, in a deterministic order, and
+  to at most eight sites.
+- Every mutant SHALL be caught by exactly one named detector, and with that
+  detector suppressed the mutant SHALL be uncaught. The detection score is the
+  fraction of mutants caught by their detector and SHALL be 1.0; a mutant no
+  detector catches SHALL be reported as a gap and closed by adding a detector or
+  an input, never by removing the mutant.
+- The measured score SHALL be recorded as `mutationDetectionScore` for the
+  `rust-backend` adapter in `conformance/thresholds.json`.
 
 ### The degradation scan and its negative control
 
 - The degradation scan of
   [NFR-022](../non-functional/NFR-022-deterministic-and-hermetic-rust-generation.md)
-  SHALL have a negative control in the catalogue: the mutation that substitutes
-  `String` for a constrained scalar SHALL make the scan fail, naming the
-  degraded declaration.
-- A scan that stays green under that mutation SHALL fail the gate, because a
+  SHALL have a negative control among the mutants: the mutation that
+  substitutes `String` for a constrained scalar SHALL make the scan fail, naming
+  the degraded declaration.
+- A scan that stays green under that mutation SHALL fail the run, because a
   scan that cannot fail is not evidence.
 
 ### Wiring the checks
 
-- `make lint` SHALL reach the register `--check` and the catalogue `--check`
-  through a Make target that calls `node` directly, and SHALL NOT add a
-  `package.json` script, because `package.json` is a prohibited path under
-  [NFR-023](../non-functional/NFR-023-non-disruptive-rust-backend.md). This is
-  the resolution NFR-016 already states for the same problem.
+- `make test-rust` runs `mapping_outcomes` with the other native tests.
+- `make rust-deep` runs `rust_backend_deep` with `--include-ignored`, which
+  carries the property tests, the mutation run and the compiled-crate probes.
 
 ## Constraints
 
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
-| FR-062-CON-1 | A branch row SHALL NOT be satisfied by a test that asserts the bytes it just produced; the asserting test SHALL compare against an independently stated expectation. | Correctness | Inspection |
-| FR-062-CON-2 | The mutation harness SHALL apply mutations to a scratch copy and SHALL leave the working tree unchanged. | Non-disruption | Test |
+| FR-062-CON-1 | An outcome table input SHALL NOT be satisfied by a test that asserts the bytes it just produced; the asserting test SHALL compare against an independently stated expectation. | Correctness | Inspection |
+| FR-062-CON-2 | The mutation run SHALL apply mutations to scratch copies and SHALL leave the working tree unchanged. | Non-disruption | Test |
 | FR-062-CON-3 | A property test SHALL fail, never skip, when its generator or its seed cannot be resolved. | Honesty | Test |
-| FR-062-CON-4 | The register and the catalogue SHALL be generated and `--check`ed by `make lint`, so neither can go stale silently. | Maintainability | Test |
-| FR-062-CON-5 | The catalogue SHALL be generated from the declared operator set crossed with the declared target set, so no entry is admitted or withheld by hand. | Honesty | Analysis |
-| FR-062-CON-6 | `make lint` SHALL run the register and catalogue checks only after the modules they census exist. | Correctness | Inspection |
-| FR-062-CON-7 | `make lint` SHALL reach the `--check` modes through a Make target that calls `node` directly rather than through a `package.json` script. | Non-disruption | Inspection |
+| FR-062-CON-4 | Withdrawn (the branch register and mutation catalogue gates were deleted; see FR-062-AC-16 and FR-062-AC-3). | - | - |
+| FR-062-CON-5 | Withdrawn (no catalogue is generated; operators and sites are declared in `rust_backend_deep.rs`). | - | - |
+| FR-062-CON-6 | Withdrawn (see FR-062-CON-4). | - | - |
+| FR-062-CON-7 | Withdrawn (see FR-062-CON-4). | - | - |
 
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-062-AC-1 | Every branch row names at least one test case, and every named case exists and covers the row. | Analysis (TC-725) |
-| FR-062-AC-2 | Adding a mapping branch without adding a case makes the register `--check` fail naming the branch. | Test (TC-726) |
-| FR-062-AC-3 | Every catalogued mutation is detected by at least one case; the detection score is 1.0. | Test (TC-727) |
-| FR-062-AC-4 | Suppressing the case that detects a given mutation drops the score below 1.0 and names the undetected mutation. | Test (TC-727) |
+| FR-062-AC-1 | Withdrawn (the branch register was deleted; see FR-062-AC-16). | - |
+| FR-062-AC-2 | Withdrawn (the branch register was deleted; see FR-062-AC-16). | - |
+| FR-062-AC-3 | Every mutant is caught by exactly one named detector; the detection score is 1.0. | Test (TC-727) |
+| FR-062-AC-4 | Suppressing the detector that catches a given mutant leaves the mutant uncaught and names it. | Test (TC-727) |
 | FR-062-AC-5 | Each declared property holds over at least 256 generated documents, with the seed printed. | Test (TC-728) |
 | FR-062-AC-6 | A deliberately broken emitter — one that emits `String` for a constrained scalar — is caught by at least one property and by at least one mutation row. | Test (TC-729) |
 | FR-062-AC-7 | The mutation run leaves `git status --porcelain` empty. | Test (TC-730) |
-| FR-062-AC-8 | The branch register covers every `kind`, kernel scalar, field-axis combination, `defaultKind`, `unknownPolicy`, constraint keyword and subject pair, recursion shape, and diagnostic code, checked against those vocabularies rather than against the register itself. | Analysis (TC-730) |
-| FR-062-AC-9 | The catalogue equals the declared operator set crossed with the declared target set, restricted to the pairs each operator applies to; removing an operator, or removing a module from the target set, shrinks the catalogue and fails the `--check`. | Analysis (TC-730) |
-| FR-062-AC-10 | The mutation that substitutes `String` for a constrained scalar makes the degradation scan fail naming the degraded declaration, and a scan that stays green under it fails the gate. | Test (TC-729) |
+| FR-062-AC-8 | Withdrawn (the branch register was deleted; see FR-062-AC-16). | - |
+| FR-062-AC-9 | Withdrawn (the mutation catalogue was deleted; see FR-062-AC-3). | - |
+| FR-062-AC-10 | The mutation that substitutes `String` for a constrained scalar makes the degradation scan fail naming the degraded declaration, and a scan that stays green under it fails the run. | Test (TC-729) |
 | FR-062-AC-11 | The eight combinations of collection, nullability, and presence produce eight pairwise distinct Rust member types over at least 256 generated documents. | Test (TC-728) |
 | FR-062-AC-12 | The boxed edge set a document produces is identical across two runs over at least 256 generated documents. | Test (TC-728) |
 | FR-062-AC-13 | The identifier derivation produces identical identifiers under `LANG=C` and `LANG=tr_TR.UTF-8` over at least 256 generated documents. | Test (TC-728) |
-| FR-062-AC-14 | `make lint` reaches the register and catalogue `--check` modes through a Make target that calls `node` directly, and `package.json` is byte-unchanged. | Analysis (TC-726) |
-| FR-062-AC-15 | The regenerated register carries exactly four `support-type` rows for the support scalars `date`, `datetime`, `duration`, and `uuid`, each contributed by `mapping-table.json` and each naming an existing case; `cli.mjs register --check` passes after regeneration and fails naming the row when any one of the four cases is removed. | Analysis (TC-1359) |
+| FR-062-AC-14 | Withdrawn (`make lint` reaches no register or catalogue check; see FR-062-AC-16). | - |
+| FR-062-AC-15 | Withdrawn (the register's `support-type` rows were deleted with it; the scalar rows of the mapping table are reached by FR-062-AC-16). | - |
+| FR-062-AC-16 | Every row of `mapping-table.json` and every code of `diagnostics.json` has an outcome table input that reaches it, and each input asserts the outcome it reaches; removing a row or code from the table, or adding one without an input, fails the table. | Test |
+| FR-062-AC-17 | Every mutant of a mapping-table row or a diagnostics-register flag is caught by exactly one detector of the outcome table. | Test |
 
 ## Dependencies
 

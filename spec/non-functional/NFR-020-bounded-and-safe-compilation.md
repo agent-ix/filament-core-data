@@ -28,7 +28,7 @@ obligations is stated separately as its own acceptance criterion below.
 
 ## Scope
 
-- Applies to: `src/compiler/frontend/**`, `src/compiler/packages/**`, `src/compiler/ir/**`, `src/compiler/compat/**`, `src/compiler/json-locus.mjs`, `src/compiler/host.mjs`, `src/compiler/pipeline.mjs`, `src/compiler/cli.mjs`.
+- Applies to: `crates/semantic-compiler/src/**` (the TypeSpec checker boundary, package resolution, the IR reader, compatibility, the generation seam and the command-line tools), `crates/semantic-ir/src/**` and `crates/extraction-frontend/src/**`.
 - Permitted paths: as NFR-019.
 - Prohibited paths: as NFR-019.
 
@@ -42,14 +42,13 @@ expansion, collection size, input bytes, and diagnostic volume — and
 `compiler-request.schema.json#/properties/limits` already declares the five
 limits and their bounds.
 
-The TypeSpec compiler itself loads JavaScript for decorator libraries, so the
-boundary has to be mechanical rather than asserted. It is: `CompilerHost` is an
-interface with `readFile`, `stat`, `realpath`, and `getJsImport`, and the
-frontend compiles through an injected host that implements all four. The
-repository's own decorator library reaches a package through the compiler's
-`additionalImports` at an absolute path, so a package neither imports it nor
-names a path outside its own root, and any other JavaScript module the program
-requests is refused by the host rather than loaded and then complained about.
+The pinned official TypeSpec checker itself loads JavaScript for decorator
+libraries, so the boundary has to be mechanical rather than asserted. It is: the
+native compiler runs the checker through `frontend/typespec.rs` with a request
+that names the authorized package roots and the imports it admits, and the
+boundary refuses a source import that resolves outside those roots and any
+authored JavaScript module the program requests, rather than loading it and
+then complaining about it.
 
 ## Measurement and Evaluation
 
@@ -58,7 +57,7 @@ requests is refused by the host rather than loaded and then complained about.
 | Network sockets opened during a compile | 0 | 0 | Instrumented run |
 | Reads outside the package root, search directories, library root, and pinned toolchain | 0 | 0 | Instrumented host |
 | Writes outside the caller-named paths and their `.tmp` siblings | 0 | 0 | Instrumented writer |
-| JavaScript modules loaded from a package under compilation | 0 | 0 | Instrumented `getJsImport` |
+| JavaScript modules loaded from a package under compilation | 0 | 0 | Checker boundary refusal test |
 | Inputs exceeding a declared limit that do not terminate with a diagnostic | 0 | 0 | Limit tests |
 | Unbounded recursions in the reader, resolver, canonicaliser, and diff | 0 | 0 | Cyclic-input tests |
 | Uncaught exceptions on a malformed input corpus | 0 | 0 | Fuzz run |
@@ -69,9 +68,8 @@ Run the compiler against malformed, cyclic, deeply nested, and oversized inputs
 and confirm each terminates with a diagnostic; run against a package whose
 manifest points outside its root through `..` and through a symlink; run against
 a package that ships a JavaScript file its sources import, and confirm the
-injected `getJsImport` refuses it; instrument the injected host's `readFile`,
-`stat`, `realpath`, and `getJsImport` and the CLI's writer and assert zero
-out-of-bound operations; assert by module-graph analysis that no module in scope
+checker boundary refuses it; instrument the writer of the command-line tools
+and assert zero out-of-bound operations; assert by module-graph analysis that no module in scope
 imports `node:net`, `node:http`, `node:https`, `node:dgram`, `node:child_process`,
 `node:worker_threads`, or `node:vm`, and additionally stub `globalThis.fetch`
 during a fixture compile and assert it is never called; fuzz the manifest and IR
@@ -83,8 +81,8 @@ readers with mutated bytes.
 |---|---|---|
 | NFR-020-AC-1 | Each of the four size limits — `maxInputBytes`, `maxDepth`, `maxNodes`, `maxCollectionItems` — is enforced, and exceeding each produces a distinct blocking diagnostic naming the limit and its value. | Test |
 | NFR-020-AC-2 | `DEFAULT_LIMITS` applies where the caller supplies none, its five values are those FR-049 declares, and the published registry document carries them. | Test |
-| NFR-020-AC-3 | A manifest whose `sourceRoots` contains `..` and one that is a symlink out of the package root each yield `PATH_ESCAPE`, and the instrumented host records no read outside the declared roots. | Test |
-| NFR-020-AC-4 | A package shipping a `.mjs` file that its sources import is refused by the injected `getJsImport`, which never delegates for it, and the compile raises `UNTRUSTED_MODULE`. | Test |
+| NFR-020-AC-3 | A source import that is a symlink out of the package root yields `PATH_ESCAPE` at the checker boundary and the checker returns no node for it (`crates/semantic-compiler/tests/typespec.rs`). | Test |
+| NFR-020-AC-4 | A package source that imports an authored `.mjs` module is refused at the checker boundary with `UNTRUSTED_MODULE`, and the module never executes (`crates/semantic-compiler/tests/typespec.rs`). | Test |
 | NFR-020-AC-5 | No module in scope imports a network-capable or code-executing built-in, and a fixture compile with `globalThis.fetch` stubbed never calls it. | Test |
 | NFR-020-AC-6 | The instrumented writer records only caller-named paths and their `.tmp` siblings over a full fixture compile. | Test |
 | NFR-020-AC-7 | A cyclic alias chain, a cyclic composite relationship graph, a cyclic package import graph, a self-referential JSON pointer, and a `causes` chain nested past `maxDepth` each terminate with a diagnostic. | Test |

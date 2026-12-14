@@ -31,34 +31,34 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 
 - The closed eleven-keyword constraint vocabulary of
   [FR-029](./FR-029-close-the-constraint-keyword-vocabulary.md) and the
-  applicability table `src/compiler/ir/applicability.mjs` publishes
+  applicability table `crates/semantic-ir/src/rules.rs` publishes
 - Each `pattern` constraint's `regex` operand, whose `dialect` the schema fixes
   as `ecma-262`
 - `schema/semantic/v1/common.schema.json`, whose `sourceLocus.path` pattern is
   the one published pattern this backend must enforce and cannot compile with an
   RE2-family engine (recorded as GAP-002 in
   `conformance/contract-gaps.json`, owned by this issue)
-- `src/compiler/backends/rust-serde/proved-validators.json`, the registry of
-  hand-written validators with their equivalence proofs
+- `crates/semantic-compiler/data/rust-serde/proved-validators.json`, the registry
+  of hand-written validators with their equivalence proofs
 
 ## Outputs
 
-- `src/compiler/backends/rust-serde/constraints.mjs`: constraint lowering to
-  generated Rust checks
-- `src/compiler/backends/rust-serde/patterns.mjs`:
-  `classifyPattern(regex)` returning `expressible`, `proved`, or `unsupported`,
-  and `lowerPattern(regex)` returning the generated matcher program
-- `src/compiler/backends/rust-serde/proved-validators.json` and, per entry, a
-  generated Rust validator plus its differential equivalence harness at
-  `scripts/rust-backend-locus-differential.mjs`, which lives outside
-  `src/compiler/` because it builds and runs a Rust crate and FR-042-AC-4
-  forbids every module under `src/compiler/` from starting a process
-- `src/compiler/backends/rust-serde/published-patterns.json`: the `pattern`
-  values the published schemas carry, read out of `schema/semantic/v1/` and
-  pinned so the classification set is a committed fact rather than a re-scan
-- `src/compiler/backends/rust-serde/support-source.mjs` and
-  `src/compiler/backends/rust-serde/support-template.rs`: the emitted
-  `src/support.rs`, held as Rust beside its emitter so its own backticks and
+- `crates/semantic-compiler/src/rust_serde/constraints.rs`: constraint lowering
+  to generated Rust checks
+- `crates/semantic-compiler/src/rust_serde/patterns.rs`: `lower(regex)`, which
+  classifies a pattern as `expressible` (a generated matcher program), `proved`
+  (a registry validator), or `unsupported` (a `PatternRefusal`)
+- `crates/semantic-compiler/data/rust-serde/proved-validators.json` and, per
+  entry, a generated Rust validator plus the runtime probes of
+  `crates/semantic-compiler/tests/fixtures/rust-backend-wire.rs`, which
+  `make rust-deep` builds into a generated crate and runs
+- `crates/semantic-compiler/data/rust-serde/published-patterns.json`: the
+  `pattern` values the published schemas carry, read out of
+  `schema/semantic/v1/` and pinned so the classification set is a committed
+  fact rather than a re-scan
+- `crates/semantic-compiler/data/rust-serde/support-template.rs` and
+  `crates/semantic-compiler/src/rust_serde/support.rs`: the emitted
+  `src/support.rs`, held as Rust beside its renderer so its own backticks and
   braces need no escaping and so `rustfmt` can check it directly
 - A generated `src/support.rs` carrying the pattern matcher, `SemanticIdentity`,
   `Nullable`, `SemanticValue`, the validated scalar newtypes, and
@@ -70,8 +70,8 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 
 - The backend SHALL decide patterns in ECMA-262 **without** the `u`, `v`, `s`,
   `m`, `i`, and `g` flags, over the subject's **UTF-16 code units**, which is
-  the dialect `src/compiler/ir/reader.mjs` already compiles and therefore the
-  dialect the repository's own reader accepts.
+  the dialect the Rust IR reader in `crates/semantic-ir` already compiles and
+  therefore the dialect the repository's own reader accepts.
 - The matcher SHALL iterate the subject as UTF-16 code units, so `.` matches one
   code unit and an astral character is two, exactly as the published engine
   behaves.
@@ -135,7 +135,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 
 ### Deciding a pattern
 
-- `classifyPattern` SHALL parse the pattern as an ECMA-262 pattern in the
+- `patterns::lower` SHALL parse the pattern as an ECMA-262 pattern in the
   dialect declared above and return:
   - `expressible` when every construct it uses lies in the declared supported
     subset — literal characters, the escapes `\n \r \t \f \v \0 \xHH \uHHHH`
@@ -218,7 +218,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 |---|---|---|
 | FR-057-AC-1 | Each of the eleven keywords, on each subject its applicability row admits, rejects a violating value and accepts a conforming one through both `try_new` and `Deserialize`. | Test (TC-677) |
 | FR-057-AC-2 | A constraint not applicable to its resolved subject raises `CONSTRAINT_NOT_APPLICABLE` and emits no file; a bound on a `duration` raises `UNORDERED_SUBJECT`; an operand whose JSON type the subject does not admit raises `INVALID_OPERAND`. | Test (TC-678) |
-| FR-057-AC-3 | `classifyPattern` returns `unsupported` for lookahead, negative lookahead, lookbehind, negative lookbehind, backreference, named group, `\b`, `\p{…}`, and `\u{…}`, and `expressible` for each construct in the declared supported subset. | Test (TC-679) |
+| FR-057-AC-3 | `patterns::lower` classifies as `unsupported` for lookahead, negative lookahead, lookbehind, negative lookbehind, backreference, named group, `\b`, `\p{…}`, and `\u{…}`, and `expressible` for each construct in the declared supported subset. | Test (TC-679) |
 | FR-057-AC-4 | An IR document carrying a lookahead pattern that is not a registry key produces one `UNSUPPORTED_PATTERN` naming the constraint identity and the pattern, and writes no file. | Test (TC-680) |
 | FR-057-AC-5 | Over a declared set of at least 40 patterns — the 14 distinct `pattern` values the published schemas carry, the corpus's own `pattern` operands, and a synthetic set covering every construct of the subset — the generated matcher agrees with an ECMA-262 engine on at least 100000 seeded subjects per pattern drawn from a pattern-aware generator, and at least 20 per cent of the subjects for each pattern are accepted by the engine, so the run measures agreement rather than mutual rejection. | Test (TC-681) |
 | FR-057-AC-6 | `SourceLocusPath::try_new` and the published pattern under an ECMA-262 engine agree on every string of length 0 to 6 over the alphabet `{a, /, backslash, ., :, U+000A, U+000D, U+2028, U+2029, U+0000}`, on every locus path in the corpus and the published fixtures, and on 100000 seeded random strings from a pool including an astral character. | Test (TC-682) |
@@ -227,7 +227,7 @@ second case — so that a `pattern` constraint is never carried as an unchecked
 | FR-057-AC-9 | `ValidationError` names the constraint identity, keyword, member path, and operand for every keyword, and truncates any echoed input at 120 code points. | Test (TC-685) |
 | FR-057-AC-10 | An unregistered `format` name raises `UNKNOWN_FORMAT` and writes no file. | Test (TC-686) |
 | FR-057-AC-11 | Removing the `sourceLocus.path` entry from the proved-validator registry makes generation of a document carrying that pattern fail with `UNSUPPORTED_PATTERN` rather than succeed. | Test (TC-687) |
-| FR-057-AC-12 | The differential harness fails, naming the input, when the hand-written validator is perturbed to treat U+000A as the only line terminator, and when it is perturbed to drop the drive-letter rule. | Test (TC-688) |
+| FR-057-AC-12 | A generated crate whose hand-written validator is perturbed to treat U+000A as the only line terminator, or to drop the drive-letter rule, still compiles and fails the named wire probe of `rust-backend-wire.rs` run by `make rust-deep`. | Test (TC-688) |
 | FR-057-AC-13 | The generated crate's dependency set contains no regex engine, and the matcher's subject basis is UTF-16 code units, demonstrated by a subject containing an astral character on which a code-point matcher and the published engine disagree. | Test (TC-689) |
 | FR-057-AC-14 | Two `datetime` values with different UTC offsets are ordered by instant and not by their text, demonstrated by a `max` bound a lexicographic comparison would wrongly accept. | Test (TC-677) |
 | FR-057-AC-15 | A generated `decimal(5, 2)` field with `enumValues` `["1.1"]` accepts `"1.10"` and rejects `"1.2"`, and a `unique` sequence of that subject holding `"1.1"` and `"1.10"` is rejected; a `float64` `enumValues` of `[0]` accepts `-0.0`. | Test |
