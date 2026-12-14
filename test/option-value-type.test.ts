@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
-import { readSemanticIr } from "./semantic-ir-v1-1-reader";
+import { readSemanticIr } from "./native-compiler-cli";
 
 // FR-148 over the FSpec vectors
 // `proposals/checked-package-v2/model-option-type-vectors.json` (OP-01 to
@@ -279,9 +279,9 @@ const SCHEMA_ROWS = [
 
 describe.skipIf(!available)("FR-148 option value types", () => {
 	/** Trace: FR-148-AC-9, FR-148-AC-3, FR-148-AC-4, FR-148-AC-5. */
-	it("TC-1896 cross-reader OP-01..OP-41 verdicts agree by reference", () => {
+	it("TC-1896 OP-01..OP-41 verdicts agree by reference", () => {
 		// OP-01..08 describe eight types of the same admitted document. The
-		// Rust accessor gate checks their meanings; verdict-only readers read
+		// Rust accessor gate checks their meanings; the verdict-only read takes
 		// that document once rather than claim eight accessor executions.
 		const rows = [
 			{ name: "OP-01..OP-08", expected: { admitted: true }, patch: [] },
@@ -362,17 +362,6 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 		siblingControl.types[siblingOwner].fields = [];
 		siblingControl.types[siblingOwner].operations = [];
 		documents.push(siblingControl);
-		const python = JSON.parse(
-			execFileSync(
-				process.env.PYTHON ?? ".venv/bin/python",
-				["tests/option_vector_reader.py"],
-				{
-					input: JSON.stringify(documents),
-					encoding: "utf8",
-					maxBuffer: 16 * 1024 * 1024,
-				},
-			),
-		) as Json[];
 		const failures: string[] = [];
 		rows.forEach((entry: Json, index: number) => {
 			const document = documents[index];
@@ -396,22 +385,13 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 					value === undefined
 						? pointer?.slice(0, pointer.lastIndexOf("/"))
 						: pointer;
-				for (const [reader, paths] of [
-					["TypeScript", ajvPaths(tsSchema, document)],
-					[
-						"Python",
-						forbiddenOwners(
-							python[index].schemaPaths,
-							python[index].forbiddenPaths,
-						),
-					],
-				] as const)
-					if (JSON.stringify(paths) !== JSON.stringify([at]))
-						failures.push(
-							`${entry.name} ${reader}: schema locations ${JSON.stringify(paths)}, expected ${at}`,
-						);
-				// Each reader's published pipeline stops at a schema refusal;
-				// applying semantic rules to an invalid shape invents diagnostics.
+				const paths = ajvPaths(tsSchema, document);
+				if (JSON.stringify(paths) !== JSON.stringify([at]))
+					failures.push(
+						`${entry.name} schema: locations ${JSON.stringify(paths)}, expected ${at}`,
+					);
+				// The published pipeline stops at a schema refusal; applying
+				// semantic rules to an invalid shape invents diagnostics.
 				return;
 			}
 			const code = !refused
@@ -426,30 +406,21 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 								? "CONSTRAINT_NOT_APPLICABLE"
 								: "INVALID_OPTION_INNER";
 			const expected = code ? [`agent-ix.semantic-ir.${code}`] : [];
-			const ts = readSemanticIr(document);
-			for (const [reader, found] of [
-				["TypeScript", ts],
-				["Python", python[index].diagnostics],
-			] as const) {
-				if (
-					JSON.stringify(found.map((d: Json) => d.code)) !==
-					JSON.stringify(expected)
-				)
-					failures.push(`${entry.name} ${reader}: ${JSON.stringify(found)}`);
-			}
+			const found = readSemanticIr(document);
+			if (
+				JSON.stringify(found.map((d: Json) => d.code)) !==
+				JSON.stringify(expected)
+			)
+				failures.push(`${entry.name} Rust: ${JSON.stringify(found)}`);
 			if (pointer) {
 				const path = pointer.slice(1).replaceAll("/", ".");
-				for (const [reader, found] of [
-					["TypeScript", ts],
-					["Python", python[index].diagnostics],
-				] as const)
-					if (
-						JSON.stringify(found.map((d: Json) => d.path)) !==
-						JSON.stringify([path])
-					)
-						failures.push(`${entry.name} ${reader}: expected path ${path}`);
+				if (
+					JSON.stringify(found.map((d: Json) => d.path)) !==
+					JSON.stringify([path])
+				)
+					failures.push(`${entry.name} Rust: expected path ${path}`);
 			}
-			if (tsSchema.length || python[index].schemaPaths.length)
+			if (tsSchema.length)
 				failures.push(`${entry.name}: unexpected schema refusal`);
 		});
 		validate(siblingControl);
@@ -457,20 +428,10 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 			`/types/${siblingOwner}/fields`,
 			`/types/${siblingOwner}/operations`,
 		];
-		for (const [reader, paths] of [
-			["TypeScript", ajvPaths([...(validate.errors ?? [])], siblingControl)],
-			[
-				"Python",
-				forbiddenOwners(
-					python[rows.length].schemaPaths,
-					python[rows.length].forbiddenPaths,
-				),
-			],
-		] as const)
-			expect(
-				paths,
-				`${reader}: distinct equal-valued forbidden properties survive`,
-			).toEqual(siblingPaths);
+		expect(
+			ajvPaths([...(validate.errors ?? [])], siblingControl),
+			"distinct equal-valued forbidden properties survive",
+		).toEqual(siblingPaths);
 
 		expect(
 			[...vectors.field_type_cases, ...cases]
