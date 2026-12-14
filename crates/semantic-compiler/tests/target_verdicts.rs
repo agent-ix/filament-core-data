@@ -397,6 +397,16 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     decide_with_rust(fixture());
@@ -541,10 +551,78 @@ fn decide_with_rust(fixture: Value) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
+#[trace("TC-2254", "FR-156-AC-45")]
+#[trace("TC-2259", "FR-100-AC-67")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     decide_with_typescript(fixture());
+    every_schema_pattern_compiles_with_the_unicode_flag(&fixture());
 }
+
+/// A schema `pattern` is read with the `u` flag, so each one the schema backend
+/// writes for the fixture compiles under it.
+fn every_schema_pattern_compiles_with_the_unicode_flag(fixture: &Value) {
+    fn collect(value: &Value, patterns: &mut Vec<String>) {
+        match value {
+            Value::Object(entries) => {
+                for (key, inner) in entries {
+                    match (key.as_str(), inner) {
+                        ("pattern", Value::String(text)) => patterns.push(text.clone()),
+                        _ => collect(inner, patterns),
+                    }
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|item| collect(item, patterns)),
+            _ => {}
+        }
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let out = generate(fixture, "json-schema", scratch.path());
+    let mut patterns = Vec::new();
+    for entry in fs::read_dir(&out).unwrap() {
+        let document: Value =
+            serde_json::from_slice(&fs::read(entry.unwrap().path()).unwrap()).unwrap();
+        collect(&document, &mut patterns);
+    }
+    assert!(patterns.len() > 100, "{} patterns", patterns.len());
+    let listed = scratch.path().join("patterns.json");
+    fs::write(&listed, serde_json::to_string(&patterns).unwrap()).unwrap();
+    let run = Command::new("node")
+        .args(["--input-type=module", "-e", UNICODE_PATTERN_DRIVER])
+        .arg(&listed)
+        .output()
+        .expect("node");
+    assert!(
+        run.status.success(),
+        "a schema pattern does not compile with the u flag: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+const UNICODE_PATTERN_DRIVER: &str = r#"
+import { readFileSync } from "node:fs";
+const bad = JSON.parse(readFileSync(process.argv[1], "utf8")).filter((text) => {
+  try {
+    new RegExp(text, "u");
+    return false;
+  } catch {
+    return true;
+  }
+});
+if (bad.length > 0) {
+  console.error(JSON.stringify(bad));
+  process.exit(1);
+}
+"#;
 
 #[trace("TC-2166", "FR-100-AC-28", "FR-066-AC-42")]
 #[trace("TC-2167", "FR-100-AC-35")]
@@ -647,6 +725,17 @@ fn decide_with_typescript(fixture: Value) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66",
+    "FR-100-AC-67"
+)]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
@@ -812,6 +901,16 @@ fn decide_with_python(target: &str) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
     decide_with_python("python-pydantic-v2");
@@ -863,29 +962,27 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");
 }
 
-/// Every target refuses a pattern the Rust matcher cannot lower, once, where
-/// it is declared: on a type and on a member.
-#[trace("TC-2247", "FR-100-AC-57")]
-#[test]
-fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
+/// Every target refuses each pattern once, where it is declared: on a type
+/// and on a member.
+fn assert_refused_by_every_target_once(regexes: &[&str], named: &str) {
     let fixture = fixture();
     let scratch = tempfile::tempdir().unwrap();
-    for regex in [
-        r"^a\b",
-        r"^(?=a)a$",
-        r"^(a)\1$",
-        r"^\p{L}$",
-        r"^\u{41}$",
-        r"^(?<n>a)$",
-        r"^[^\S x]$",
-        r"^[]$",
-        r"^[]a]$",
-    ] {
+    for &regex in regexes {
         for (type_name, field) in [("PrefA", None), ("Pinned", Some("code"))] {
             let mut ir = fixture["ir"].clone();
             let node = ir["types"]
@@ -935,7 +1032,102 @@ fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
                     ["agent-ix.rust-backend.UNSUPPORTED_PATTERN"],
                     "{target} {regex} {type_name}"
                 );
+                let message = manifest["diagnostics"][0]["message"].as_str().unwrap();
+                assert!(
+                    message.contains(named),
+                    "{target} {regex} {type_name}: {message}"
+                );
             }
         }
     }
+}
+
+/// Every target refuses a pattern the Rust matcher cannot lower, once, where
+/// it is declared: on a type and on a member.
+#[trace("TC-2247", "FR-100-AC-57")]
+#[test]
+fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^a\b",
+            r"^(?=a)a$",
+            r"^(a)\1$",
+            r"^\p{L}$",
+            r"^\u{41}$",
+            r"^(?<n>a)$",
+            r"^[^\S x]$",
+            r"^[]$",
+            r"^[]a]$",
+        ],
+        "",
+    );
+}
+
+#[trace("TC-2250", "FR-100-AC-58")]
+#[test]
+fn a_quantifier_with_no_atom_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^a{1,2}{3}$",
+            r"^a{2}{3}$",
+            r"^a+{2}$",
+            r"^a?{2}$",
+            r"^{3}$",
+            r"^(?:{3})$",
+            r"^a|{3}$",
+            r"^(?:ab){2}{3}$",
+        ],
+        "a quantifier with no atom",
+    );
+}
+
+#[trace("TC-2252", "FR-100-AC-62")]
+#[test]
+fn a_wide_atom_that_counts_astral_characters_differently_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^.{2}$",
+            r"^.+.+$",
+            r"^[\s\S]{3}$",
+            r"^.?.?$",
+            r"^.{0,5}$",
+            r"^(?:a|.)*$",
+            r"^(?:.*a)+$",
+            r"^.*a.$",
+            r"^.$|^.*$",
+            r"^.(?:,|$)",
+            r"(?:^|a).$",
+            r"(?:^|,)[^,](?:,|$)",
+            r"(?:^|\s)\S(?:\s|$)",
+        ],
+        "outside the Basic Multilingual Plane",
+    );
+}
+
+#[trace("TC-2253", "FR-100-AC-63")]
+#[test]
+fn a_surrogate_or_a_split_astral_character_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            "^\u{1F600}+$",
+            "^[\u{1F600}]$",
+            r"^\ud83d$",
+            r"^[\ud83d]$",
+            r"^[\ud800-\udfff]$",
+            r"^😀+$",
+        ],
+        "outside the Basic Multilingual Plane",
+    );
+}
+
+#[trace("TC-2257", "FR-100-AC-65")]
+#[test]
+fn an_identity_escape_of_a_letter_or_digit_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^\A$", r"^a\Z", r"^\e$", r"^\i$", r"^\y$", r"^[\i]$", r"^[\Q]$",
+        ],
+        "an identity escape of a letter",
+    );
+    assert_refused_by_every_target_once(&[r"^[\1]$"], "");
 }
