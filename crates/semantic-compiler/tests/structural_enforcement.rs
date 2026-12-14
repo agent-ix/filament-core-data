@@ -4366,3 +4366,36 @@ fn a_map_whose_key_type_carries_a_constraint_is_refused_alike_by_every_target() 
         }
     }
 }
+
+/// The validator of an enumeration document root holds the restrictions stated
+/// beside the values and not the values, which the profile's own enumeration
+/// check refuses with its own error, and an enumeration with only the implied
+/// safe-integer range gets none.
+#[trace("TC-2258", "FR-156-AC-46")]
+#[test]
+fn an_enumeration_root_validator_holds_only_the_restrictions_beside_the_values() {
+    let ir = verdict_fixture();
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let (out, _) = generate(&ir, target, scratch.path());
+        let read = |name: &str| fs::read_to_string(out.join(format!("{name}.py"))).unwrap();
+        let held = read("CeStrEnumLength3");
+        assert!(held.contains("'maxLength': 2"), "{target}: {held}");
+        assert!(
+            held.contains("('schema', {'maxLength': 2})"),
+            "{target}: {held}"
+        );
+        for plain in ["IEnum", "RcInt1", "CeIntEnumBound1", "RxIntEnumMin"] {
+            let source = read(plain);
+            assert!(
+                !source.contains("__get_pydantic_core_schema__"),
+                "{target} {plain}: {source}"
+            );
+        }
+        let bounded = read("CeIntEnumBound3");
+        assert!(
+            bounded.contains("('schema', {'maximum': 10})"),
+            "{target}: {bounded}"
+        );
+    }
+}

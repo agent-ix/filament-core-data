@@ -15319,6 +15319,510 @@
 								}
 							}
 						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/span-star",
+						"name": "span-star",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/span-star/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\x20-\\uffff]*$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/span-star",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/span-open",
+						"name": "span-open",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/span-open/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\x20-\\uffff]",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/span-open",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/span-end",
+						"name": "span-end",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/span-end/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "[\\x20-\\uffff]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/span-end",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/brace-comma",
+						"name": "brace-comma",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/brace-comma/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a{,3}$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/brace-comma",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/brace-open",
+						"name": "brace-open",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/brace-open/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^x{$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/brace-open",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/brace-word",
+						"name": "brace-word",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/brace-word/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^x{a}$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/brace-word",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/brace-alone",
+						"name": "brace-alone",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/brace-alone/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^{$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/brace-alone",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/brace-empty",
+						"name": "brace-empty",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/brace-empty/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a{,}$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/brace-empty",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/nul",
+						"name": "nul",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/nul/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^\\0$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/nul",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/and-and",
+						"name": "and-and",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/and-and/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[a&&b]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/and-and",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/tilde-tilde",
+						"name": "tilde-tilde",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/tilde-tilde/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[a~~b]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/tilde-tilde",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/control",
+						"name": "control",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/control/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^\\cJ$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/control",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
 					}
 				]
 			}
@@ -29330,6 +29834,483 @@
 			},
 			"rule": "FR-100 pattern dialect",
 			"rationale": "Not a.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-span-star-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"span-star": "a😀b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character in a class that spans the surrogate block.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"span-star": "a😀b"
+			}
+		},
+		{
+			"id": "pattern-astral-span-star-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"span-star": "\n"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A line feed is below the range.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-span-open-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"span-open": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character first.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"span-open": "😀"
+			}
+		},
+		{
+			"id": "pattern-astral-span-open-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"span-open": "\n"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A line feed is below the range.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-span-end-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"span-end": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character last.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"span-end": "😀"
+			}
+		},
+		{
+			"id": "pattern-astral-span-end-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"span-end": "\n"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A line feed is below the range.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-comma-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-comma": "a{,3}"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The text is literal.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"brace-comma": "a{,3}"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-comma-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-comma": "aa"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not a quantifier.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-open-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-open": "x{"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A literal brace.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"brace-open": "x{"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-open-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-open": "x"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "No brace.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-word-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-word": "x{a}"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A literal brace group.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"brace-word": "x{a}"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-word-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-word": "xa"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "No braces.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-alone-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-alone": "{"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A lone brace.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"brace-alone": "{"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-alone-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-alone": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Nothing.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-empty-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-empty": "a{,}"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A literal.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"brace-empty": "a{,}"
+			}
+		},
+		{
+			"id": "pattern-astral-brace-empty-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"brace-empty": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "No braces.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-nul-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"nul": "\u0000"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The null character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"nul": "\u0000"
+			}
+		},
+		{
+			"id": "pattern-astral-nul-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"nul": "0"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A digit zero.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-and-and-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"and-and": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"and-and": "a"
+			}
+		},
+		{
+			"id": "pattern-astral-and-and-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"and-and": "&"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An ampersand is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"and-and": "&"
+			}
+		},
+		{
+			"id": "pattern-astral-and-and-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"and-and": "b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"and-and": "b"
+			}
+		},
+		{
+			"id": "pattern-astral-and-and-3",
+			"type": "AstralPlainRec",
+			"value": {
+				"and-and": "c"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not a member.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-tilde-tilde-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"tilde-tilde": "~"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A tilde is a member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tilde-tilde": "~"
+			}
+		},
+		{
+			"id": "pattern-astral-tilde-tilde-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"tilde-tilde": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A member.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"tilde-tilde": "a"
+			}
+		},
+		{
+			"id": "pattern-astral-tilde-tilde-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"tilde-tilde": "c"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not a member.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-control-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"control": "\n"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A line feed.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"control": "\n"
+			}
+		},
+		{
+			"id": "pattern-astral-control-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"control": "J"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The letter.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",

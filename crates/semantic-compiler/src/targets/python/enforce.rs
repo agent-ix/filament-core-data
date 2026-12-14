@@ -1319,7 +1319,19 @@ fn enum_root_restrictions(node: &Json, request: &Json) -> Option<String> {
         .iter()
         .map(|(_, document)| document)
         .find(|document| text(document, "x-agent-ix-semantic-id") == identity)?;
-    enumerated_restrictions(Some(document)).map(|held| schema_literal(&held, ""))
+    let held = enumerated_restrictions(Some(document))?;
+    let beside: Vec<_> = held
+        .as_object()?
+        .iter()
+        .filter(|(key, value)| match (key.as_str(), value) {
+            ("enum", _) => false,
+            ("minimum", Json::Number(lexeme)) => lexeme != "-9007199254740991",
+            ("maximum", Json::Number(lexeme)) => lexeme != "9007199254740991",
+            _ => true,
+        })
+        .cloned()
+        .collect();
+    (!beside.is_empty()).then(|| schema_literal(&Json::Object(beside), ""))
 }
 
 /// Attaches the check of `enum_root_restrictions` to the enumeration class of a

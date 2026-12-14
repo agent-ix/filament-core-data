@@ -397,7 +397,15 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
-#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
@@ -543,7 +551,15 @@ fn decide_with_rust(fixture: Value) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
-#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
@@ -651,7 +667,15 @@ fn decide_with_typescript(fixture: Value) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
-#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
@@ -818,7 +842,15 @@ fn decide_with_python(target: &str) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
-#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
@@ -871,7 +903,15 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
-#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace(
+    "TC-2251",
+    "TC-2256",
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-64",
+    "FR-100-AC-66"
+)]
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
@@ -996,6 +1036,10 @@ fn a_wide_atom_that_counts_astral_characters_differently_is_refused_by_every_tar
             r"^(?:.*a)+$",
             r"^.*a.$",
             r"^.$|^.*$",
+            r"^.(?:,|$)",
+            r"(?:^|a).$",
+            r"(?:^|,)[^,](?:,|$)",
+            r"(?:^|\s)\S(?:\s|$)",
         ],
         "outside the Basic Multilingual Plane",
     );
@@ -1015,4 +1059,16 @@ fn a_surrogate_or_a_split_astral_character_is_refused_by_every_target_once() {
         ],
         "outside the Basic Multilingual Plane",
     );
+}
+
+#[trace("TC-2257", "FR-100-AC-65")]
+#[test]
+fn an_identity_escape_of_a_letter_or_digit_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^\A$", r"^a\Z", r"^\e$", r"^\i$", r"^\y$", r"^[\i]$", r"^[\Q]$",
+        ],
+        "an identity escape of a letter",
+    );
+    assert_refused_by_every_target_once(&[r"^[\1]$"], "");
 }

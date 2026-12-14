@@ -739,11 +739,12 @@ pub(super) fn writes_pattern(entry: &Json) -> bool {
     }
 }
 
-/// The characters ECMA-262 `\s` matches.
 /// The characters outside the Basic Multilingual Plane, which a pattern that
-/// stands where one character is consumed leaves out of a negated set.
+/// stands where one character is consumed leaves out of a negated set, and
+/// which a class that spans the surrogate block takes in.
 const ASTRAL: &str = "\u{10000}-\u{10FFFF}";
 
+/// The characters ECMA-262 `\s` matches.
 const ECMA_SPACE: &str =
     "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
 
@@ -755,6 +756,11 @@ enum Member {
     Positive(&'static str),
     /// The characters a `\D`, `\W` or `\S` leaves out.
     Negative(&'static str),
+}
+
+/// The `\xHH` spelling of the control character `\cX` names.
+fn control_escape(letter: char) -> String {
+    format!("\\x{:02X}", u32::from(letter) % 32)
 }
 
 fn class_members(escape: char) -> &'static str {
@@ -785,6 +791,12 @@ fn read_class(characters: &[char], start: usize) -> Option<(bool, Vec<Member>, u
                     'd' | 'w' | 's' => Member::Positive(class_members(escape)),
                     'D' | 'W' | 'S' => Member::Negative(class_members(escape)),
                     'b' => Member::Raw("\\x08".to_owned()),
+                    '0' => Member::Raw("\\x00".to_owned()),
+                    'c' if characters.get(at).is_some_and(char::is_ascii_alphabetic) => {
+                        let letter = characters[at];
+                        at += 1;
+                        Member::Raw(control_escape(letter))
+                    }
                     _ => Member::Raw(format!("\\{escape}")),
                 });
                 // A dash after a class escape is a member, not a range operator.
@@ -799,6 +811,8 @@ fn read_class(characters: &[char], start: usize) -> Option<(bool, Vec<Member>, u
                 }
             }
             '[' => members.push(Member::Raw("\\[".to_owned())),
+            '&' => members.push(Member::Raw("\\x26".to_owned())),
+            '~' => members.push(Member::Raw("\\x7e".to_owned())),
             other => members.push(Member::Raw(other.to_string())),
         }
     }
@@ -872,6 +886,18 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
                     at += 1;
                     output.push_str(&format!("[^{}{outside}]", class_members(escape)));
                 }
+                Some('0') => {
+                    at += 1;
+                    output.push_str("\\x00");
+                }
+                Some('c')
+                    if characters
+                        .get(at + 1)
+                        .is_some_and(char::is_ascii_alphabetic) =>
+                {
+                    output.push_str(&control_escape(characters[at + 1]));
+                    at += 2;
+                }
                 Some(other) => {
                     at += 1;
                     output.push(character);
@@ -888,10 +914,32 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
                 None => output.push(character),
             },
             '.' => output.push_str(&format!("[^\\n\\r\\u2028\\u2029{outside}]")),
+            '{' if !opens_quantifier(&characters, at) => output.push_str("\\{"),
             _ => output.push(character),
         }
     }
     output
+}
+
+/// Whether the `{` just read opens a `{m}`, `{m,}` or `{m,n}` quantifier; any
+/// other `{` is a character of the pattern.
+fn opens_quantifier(characters: &[char], after: usize) -> bool {
+    let mut at = after;
+    let digits = |at: &mut usize| {
+        let start = *at;
+        while characters.get(*at).is_some_and(char::is_ascii_digit) {
+            *at += 1;
+        }
+        *at > start
+    };
+    if !digits(&mut at) {
+        return false;
+    }
+    if characters.get(at) == Some(&',') {
+        at += 1;
+        digits(&mut at);
+    }
+    characters.get(at) == Some(&'}')
 }
 
 /// A character class, with the escapes of its members spelled out.
@@ -912,6 +960,11 @@ fn portable_class(negated: bool, members: &[Member], written: String, outside: &
         })
         .collect();
     let caret = if negated { "^" } else { "" };
+    let body = if !negated && outside.is_empty() && spans_surrogates(&body) {
+        format!("{body}{ASTRAL}")
+    } else {
+        body
+    };
     if negated && members.is_empty() && !outside.is_empty() {
         return format!("[^{outside}]");
     }
@@ -936,4 +989,57 @@ fn portable_class(negated: bool, members: &[Member], written: String, outside: &
         (true, [set]) if body.is_empty() => format!("[{set}]"),
         (true, _) => written,
     }
+}
+
+/// Whether the members of a class written as `body` hold a range from before
+/// the surrogate block to after it (`\x20-￿`), which a code-point engine
+/// reads as the characters of the Basic Multilingual Plane only.
+fn spans_surrogates(body: &str) -> bool {
+    enum Token {
+        Character(u32),
+        Dash,
+    }
+    let characters: Vec<char> = body.chars().collect();
+    let mut tokens = Vec::new();
+    let mut at = 0;
+    while at < characters.len() {
+        let character = characters[at];
+        at += 1;
+        if character == '-' {
+            tokens.push(Token::Dash);
+            continue;
+        }
+        if character != '\\' {
+            tokens.push(Token::Character(u32::from(character)));
+            continue;
+        }
+        let Some(&escape) = characters.get(at) else {
+            break;
+        };
+        at += 1;
+        let digits = match escape {
+            'u' => 4,
+            'x' => 2,
+            _ => 0,
+        };
+        let value = characters
+            .get(at..at + digits)
+            .filter(|_| digits > 0)
+            .map(|text| text.iter().collect::<String>())
+            .and_then(|text| u32::from_str_radix(&text, 16).ok());
+        tokens.push(Token::Character(match value {
+            Some(value) => {
+                at += digits;
+                value
+            }
+            None => u32::from(escape),
+        }));
+    }
+    tokens.windows(3).any(|window| {
+        matches!(
+            window,
+            [Token::Character(lower), Token::Dash, Token::Character(upper)]
+                if *lower < 0xd800 && *upper > 0xdfff
+        )
+    })
 }

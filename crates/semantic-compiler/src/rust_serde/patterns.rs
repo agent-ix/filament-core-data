@@ -184,13 +184,23 @@ pub(crate) fn code_point_reading(source: &str) -> CodePointReading {
             Syntax::Repeat { body, .. } => wide[*body],
         };
     }
+    let mut anchored = vec![false; nodes.len()];
+    for (index, node) in nodes.iter().enumerate() {
+        anchored[index] = match &node.syntax {
+            Syntax::Leaf(leaf) => matches!(leaf, Instruction::Bol | Instruction::Eol),
+            Syntax::Sequence(children) | Syntax::Alternatives(children) => {
+                children.iter().any(|&child| anchored[child])
+            }
+            Syntax::Repeat { body, .. } => anchored[*body],
+        };
+    }
     let branches = match &nodes[root].syntax {
         Syntax::Alternatives(branches) => branches.clone(),
         _ => vec![root],
     };
     let (mut single, mut unbounded) = (false, false);
     for branch in branches {
-        let Some((one, many)) = run_kinds(branch, &nodes, &wide) else {
+        let Some((one, many)) = run_kinds(branch, &nodes, &wide, &anchored) else {
             return CodePointReading::Refused(WIDE);
         };
         single |= one;
@@ -225,6 +235,7 @@ struct Run {
     bounded: bool,
     left: bool,
     right: bool,
+    bordered: bool,
 }
 
 impl Run {
@@ -237,6 +248,9 @@ impl Run {
             return Some((false, false));
         }
         if self.capacity <= 1 {
+            if self.bordered {
+                return None;
+            }
             return Some(if self.left && self.right {
                 (true, false)
             } else {
@@ -249,7 +263,12 @@ impl Run {
 
 /// Whether the wide atoms of one branch read alike, as `(single, unbounded)`
 /// kinds of run present, or `None` when a run is neither.
-fn run_kinds(branch: usize, nodes: &[Node], wide: &[bool]) -> Option<(bool, bool)> {
+fn run_kinds(
+    branch: usize,
+    nodes: &[Node],
+    wide: &[bool],
+    anchored: &[bool],
+) -> Option<(bool, bool)> {
     let mut pending = vec![branch];
     let mut items = Vec::new();
     while let Some(id) = pending.pop() {
@@ -271,6 +290,12 @@ fn run_kinds(branch: usize, nodes: &[Node], wide: &[bool]) -> Option<(bool, bool
             Syntax::Leaf(Instruction::Bol) if run.count == 0 => run.left = true,
             Syntax::Leaf(Instruction::Eol) if run.count > 0 => run.right = true,
             _ if !wide[id] => {
+                if nodes[id].nullable
+                    && anchored[id]
+                    && !matches!(nodes[id].syntax, Syntax::Leaf(_))
+                {
+                    run.bordered = true;
+                }
                 if !nodes[id].nullable {
                     run.right = true;
                     settle(&run)?;
@@ -681,6 +706,10 @@ impl Parser {
                 self.at += 1;
                 u16::from(letter.to_ascii_uppercase() % 32)
             }
+            Some(b'1'..=b'9') => return self.refuse("a legacy octal escape", start),
+            Some(letter) if letter.is_ascii_alphabetic() => {
+                return self.refuse("an identity escape of a letter", start)
+            }
             _ => unit,
         })
     }
@@ -1020,6 +1049,9 @@ mod tests {
             "^[^@]+@[^@]+$",
             "^.+@.*$",
             "^.*.+$",
+            "^[\\x20-\\uffff]*$",
+            "^[\\x20-\\uffff]",
+            "[\\x20-\\uffff]$",
             "^.",
             "^a.",
             ".$",
@@ -1054,6 +1086,8 @@ mod tests {
             "a.b",
             "^[\\u0000-\\uffff]$",
             "^(?:.)$",
+            "^.(?:$)",
+            "(?:^).$",
             "^.😀$",
         ] {
             assert_eq!(code_point_reading(single), BmpOnly, "{single}");
@@ -1068,6 +1102,10 @@ mod tests {
             ("^(?:.*a)+$", WIDE),
             ("^.{1,}.{1,}$", WIDE),
             ("^.?.?$", WIDE),
+            ("^.(?:,|$)", WIDE),
+            ("(?:^|a).$", WIDE),
+            ("(?:^|,)[^,](?:,|$)", WIDE),
+            (r"(?:^|\s)\S(?:\s|$)", WIDE),
             ("^.*a.$", WIDE),
             ("^.$|^.*$", WIDE),
             ("^😀+$", SPLIT),
@@ -1083,6 +1121,43 @@ mod tests {
                 Refused(construct),
                 "{differing}"
             );
+        }
+    }
+
+    #[trace("FR-100-AC-65")]
+    #[test]
+    fn an_identity_escape_of_a_letter_or_digit_is_refused_and_the_defined_escapes_are_not() {
+        for input in [r"\A", r"a\Z", r"\e", r"\i", r"\y", r"[\i]", r"[\Q]"] {
+            let refusal = lower(input).expect_err(input);
+            assert!(
+                refusal.construct.contains("an identity escape of a letter"),
+                "{input}: {refusal}"
+            );
+        }
+        let input = r"[\1]";
+        let refusal = lower(input).expect_err(input);
+        assert!(
+            refusal.construct.contains("octal") || refusal.construct.contains("backreference"),
+            "{input}: {refusal}"
+        );
+        for input in [
+            r"\.",
+            r"\-",
+            r"\/",
+            r"\\",
+            r"\n",
+            r"\r",
+            r"\t",
+            r"\f",
+            r"\v",
+            r"\0",
+            r"\x41",
+            r"A",
+            r"\cJ",
+            r"\d\D\w\W\s\S",
+            r"[\-\]\\]",
+        ] {
+            lower(input).expect(input);
         }
     }
 }
