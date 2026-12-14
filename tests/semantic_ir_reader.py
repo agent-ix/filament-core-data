@@ -457,22 +457,20 @@ def _check_field(
                 "typeRef does not resolve",
             )
         )
-    # FR-144: a decimal policy applies only to a decimal subject. Rust and
-    # Node raise DECIMAL_POLICY_CONFLICT at the field for every non-decimal
-    # scalar; this reader raised nothing (QSL-1807 FND-005 residual).
+    # FR-144: a decimal policy applies only to a decimal subject. A field that
+    # carries one over a walk that reaches no decimal scalar raises
+    # DECIMAL_POLICY_CONFLICT at that policy; a clock member is the clock
+    # rule's, and a walk that resolves to nothing is the alias rule's.
     if (
-        resolved is not None
-        and resolved[0] == "scalar"
-        and resolved[1] != "decimal"
-        and (
-            isinstance(field.get("decimal"), dict)
-            or _decimal_policy(types, fields, field.get("typeRef")) is not None
-        )
+        isinstance(field.get("decimal"), dict)
+        and resolved is not None
+        and resolved[0] != "clock"
+        and resolved != ("scalar", "decimal")
     ):
         out.append(
             _diag(
                 "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
-                path,
+                f"{path}.decimal",
                 "a decimal policy applies only to a decimal subject",
             )
         )
@@ -587,14 +585,24 @@ def _check_field(
     if "defaultValue" in field and resolved is not None:
         value = field.get("defaultValue")
         scalar = resolved[1] if resolved[0] == "scalar" else None
-        values = value if isinstance(value, list) else [value]
+        # The shape of a default is the member's whatever its subject: a member
+        # whose upper bound is absent or above 1 holds an array none of whose
+        # elements is null, and a single-valued member holds no array.
+        upper = (field.get("multiplicity") or {}).get("upper")
+        many = not (isinstance(upper, int) and upper <= 1)
+        shape_broken = value is not None and (
+            (not isinstance(value, list) or any(item is None for item in value))
+            if many
+            else isinstance(value, list) and scalar is not None
+        )
+        values = value if many and isinstance(value, list) else [value]
         # `any` defaults are deliberately uninterpreted JSON. Exact scalar
         # admission applies only after the field resolves to a concrete
         # value domain; inspecting an arbitrary object here would reject a
         # valid semantic default merely because one nested value is numeric.
-        if (
+        broken = (
             value is not None
-            and scalar not in {None, "any"}
+            and scalar in _EXACT_NUMERIC_SCALARS
             and not all(
                 _exact_numeric_admitted(
                     scalar,
@@ -607,7 +615,8 @@ def _check_field(
                 )
                 for item in values
             )
-        ):
+        )
+        if broken or shape_broken:
             out.append(
                 _diag(
                     (
@@ -891,6 +900,117 @@ def _check_type(
                     "an alias target resolves to a declared type",
                 )
             )
+    if isinstance(definition.get("decimal"), dict):
+        # FR-144: a type definition applies its policy only to a decimal
+        # subject; an alias is judged by the walk from its `target`.
+        # An alias over a unit is a type that is no decimal scalar.
+        end = _option_target(types, target) if _is_alias(types, definition) else None
+        reached = (
+            ("quantity", None)
+            if end and end[0].startswith("ix://filament/unit/")
+            else resolve_kind(types, fields, target, allow_field=False)
+            if _is_alias(types, definition)
+            else (
+                _kind_name(definition.get("kind")),
+                definition.get("scalar"),
+            )
+        )
+        if reached is not None and reached != ("scalar", "decimal"):
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                    f"{path}.decimal",
+                    "a decimal policy applies only to a decimal subject",
+                )
+            )
+    member = {"sequence": "items", "map": "values"}.get(
+        _kind_name(definition.get("kind"))
+    )
+    element = definition.get(member) if member else None
+    if (
+        isinstance(element, str)
+        and element not in types
+        and element != "ix://filament/native/Clock"
+        and not element.startswith("ix://filament/unit/")
+        and _native_scalar(element) is None
+    ):
+        out.append(
+            _diag(
+                "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE",
+                f"{path}.{member}",
+                "an element type resolves to a declared type",
+            )
+        )
+    keys = definition.get("keys")
+    if _kind_name(definition.get("kind")) == "map" and isinstance(keys, str):
+        # A map's `keys` names a declared type that is a scalar key type; a
+        # chain that ends at nothing or closes a cycle is the alias rule's.
+        current, walked, verdict = keys, set(), None
+        while current not in walked:
+            walked.add(current)
+            if current.startswith("ix://filament/unit/"):
+                break
+            if current.startswith(NATIVE_PREFIX):
+                if current[len(NATIVE_PREFIX) :] not in (
+                    "Boolean",
+                    "Integer",
+                    "Float32",
+                    "Float64",
+                    "Text",
+                    "String",
+                    "UUID",
+                    "Timestamp",
+                    "Bytes",
+                    "Duration",
+                    "JsonObject",
+                ):
+                    verdict = "INVALID_MAP_KEY"
+                break
+            named = types.get(current)
+            if named is None:
+                verdict = "UNRESOLVED_MAP_KEY" if len(walked) == 1 else None
+                break
+            if _is_alias(types, named):
+                if not isinstance(named.get("target"), str):
+                    break
+                current = named["target"]
+                continue
+            kind = named.get("kind")
+            if not isinstance(kind, dict) and not (
+                kind == "enum"
+                or (kind == "scalar" and named.get("scalar") in {"integer", "string"})
+                or (
+                    kind == "union"
+                    and isinstance(named.get("variants"), list)
+                    and all("payloadType" not in v for v in _objects(named["variants"]))
+                )
+            ):
+                verdict = "INVALID_MAP_KEY"
+            break
+        if verdict is not None:
+            out.append(
+                _diag(
+                    f"agent-ix.semantic-ir.{verdict}",
+                    f"{path}.keys",
+                    "a map key is a declared scalar key type",
+                )
+            )
+    for index, variant in enumerate(_objects(definition.get("variants"))):
+        payload = variant.get("payloadType")
+        if (
+            isinstance(payload, str)
+            and payload not in types
+            and payload != "ix://filament/native/Clock"
+            and not payload.startswith("ix://filament/unit/")
+            and _native_scalar(payload) is None
+        ):
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.UNRESOLVED_VARIANT_PAYLOAD",
+                    f"{path}.variants.{index}.payloadType",
+                    "a variant payload type resolves to a declared type",
+                )
+            )
     if definition.get("kind") == "option":
         _check_option_inner(definition, path, types, out)
     if definition.get("kind") == "reference":
@@ -1112,6 +1232,18 @@ def _check_type(
             result = resolve_kind(
                 types, fields, returns.get("typeRef"), allow_field=False
             )
+            if (
+                isinstance(returns.get("decimal"), dict)
+                and result is not None
+                and result != ("scalar", "decimal")
+            ):
+                out.append(
+                    _diag(
+                        "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                        f"{path}.operations.{index}.returns.decimal",
+                        "a decimal policy applies only to a decimal subject",
+                    )
+                )
             if (
                 result is not None
                 and result[0] == "clock"

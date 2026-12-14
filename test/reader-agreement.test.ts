@@ -383,7 +383,7 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 		}
 	});
 
-	/** Traces: TC-2238; FR-144-AC-47. */
+	/** Traces: TC-2238, TC-2279; FR-144-AC-47. */
 	it("TC-2238 a tuple position starts a decimal walk", () => {
 		const answer = readers("UNION-013");
 		expect(sorted(answer.typescript), "UNION-013 TypeScript").toEqual(
@@ -393,8 +393,8 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 			sorted(authored("UNION-013")),
 		);
 		// The case at the tuple position, made a conflict: the position names an alias
-		// that carries a policy over a decimal scalar that carries one. The case
-		// itself is too small a document to hold both, so the extra nodes are added here.
+		// that carries a policy over a decimal scalar that carries one. Both nodes
+		// are new, so only the tuple position reaches them.
 		const base = corpus.loadCase("UNION-013") as { ops: unknown[] };
 		const conflict = {
 			...base,
@@ -402,23 +402,60 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 				...base.ops,
 				{
 					op: "add",
+					path: "/ir/types/-",
+					value: {
+						displayName: "Dec",
+						roles: [],
+						origin: {
+							source: {
+								sourceIdentity:
+									"ix://agent-ix/filament-core-data/source/typespec",
+								path: "model/extra.tsp",
+								startLine: 200,
+								startColumn: 1,
+							},
+						},
+						constraints: [],
+						extensions: [],
+						unknownPolicy: "reject",
+						identity: "ix://agent-ix/conformance/Dec",
+						kind: "scalar",
+						scalar: "decimal",
+						decimal: { precision: 5, scale: 0 },
+					},
+				},
+				{
+					op: "add",
+					path: "/ir/types/-",
+					value: {
+						displayName: "DecAlias",
+						roles: [],
+						origin: {
+							source: {
+								sourceIdentity:
+									"ix://agent-ix/filament-core-data/source/typespec",
+								path: "model/extra.tsp",
+								startLine: 210,
+								startColumn: 1,
+							},
+						},
+						constraints: [],
+						extensions: [],
+						unknownPolicy: "reject",
+						identity: "ix://agent-ix/conformance/DecAlias",
+						kind: "alias",
+						target: "ix://agent-ix/conformance/Dec",
+						decimal: { precision: 10, scale: 2 },
+					},
+				},
+				{
+					op: "add",
 					path: "/ir/types/10/positions/0/typeRef",
-					value: "ix://agent-ix/conformance/Millis",
-				},
-				{ op: "add", path: "/ir/types/1/scalar", value: "decimal" },
-				{
-					op: "add",
-					path: "/ir/types/1/decimal",
-					value: { precision: 5, scale: 0 },
-				},
-				{
-					op: "add",
-					path: "/ir/types/2/decimal",
-					value: { precision: 10, scale: 2 },
+					value: "ix://agent-ix/conformance/DecAlias",
 				},
 			],
 		};
-		const want = ["DECIMAL_POLICY_CONFLICT@/ir/types/2/decimal"];
+		const want = ["DECIMAL_POLICY_CONFLICT@/ir/types/12/decimal"];
 		const verdict = corpus.oracleVerdict(conflict) as {
 			diagnostics: { pointer: string; diagnostic: { code: string } }[];
 		};
@@ -434,6 +471,83 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 		const both = readersOf(conflict);
 		expect(sorted(both.typescript), "TypeScript").toEqual(want);
 		expect(sorted(both.python), "Python").toEqual(want);
+	});
+
+	/** Traces: TC-2260, TC-2261, TC-2262, TC-2263, TC-2264, TC-2265, TC-2266, TC-2267, TC-2268, TC-2269, TC-2270, TC-2271, TC-2272, TC-2273, TC-2274, TC-2275, TC-2276, TC-2277, TC-2278, TC-2280, TC-2281, TC-2282, TC-2283, TC-2284; FR-029-AC-14, FR-144-AC-48, FR-144-AC-49, FR-144-AC-50, FR-144-AC-51, FR-144-AC-52, FR-144-AC-53, FR-144-AC-54, FR-144-AC-55, FR-144-AC-56, FR-144-AC-57, FR-144-AC-58, FR-050-AC-34, FR-068-AC-58, FR-068-AC-59, FR-068-AC-60, FR-068-AC-61, FR-148-AC-11, FR-148-AC-12, FR-144-AC-59, FR-144-AC-60, FR-144-AC-61, FR-144-AC-62, FR-148-AC-13. */
+	it("TC-2260 map unique, a stray decimal policy, a unit or map keys naming a broken alias, option inner, map keys, element and payload types and defaults give the authored verdict in both readers", () => {
+		for (const id of [
+			"CONS-062",
+			"CONS-063",
+			"CONS-064",
+			"SCAL-017",
+			"SCAL-018",
+			"SCAL-019",
+			"SCAL-020",
+			"SCAL-021",
+			"OP-020",
+			"OP-021",
+			"ALIAS-020",
+			"ALIAS-021",
+			"ALIAS-022",
+			"SEQMAP-016",
+			"SEQMAP-017",
+			"SEQMAP-018",
+			"SEQMAP-019",
+			"SEQMAP-020",
+			"SEQMAP-021",
+			"SEQMAP-022",
+			"SEQMAP-023",
+			"UNION-014",
+			"UNION-015",
+			"DEF-011",
+			"DEF-012",
+			"DEF-013",
+			"DEF-014",
+			"DEF-015",
+			"ALIAS-023",
+			"SCAL-022",
+			"SCAL-023",
+			"SCAL-024",
+			"UNION-016",
+			"UNION-017",
+			"UNION-018",
+			"DEF-016",
+			"DEF-017",
+			"DEF-018",
+			"DEF-019",
+			"DEF-020",
+			"DEF-021",
+		]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2285; FR-146-AC-6. */
+	it("TC-2285 a sequence items, a map values and a variant payloadType typed by a unit are admitted by both readers", () => {
+		const unit = "ix://filament/unit/ms";
+		for (const [path, test] of [
+			["/ir/types/4/items", "ix://agent-ix/conformance/Text"],
+			["/ir/types/5/values", "ix://agent-ix/conformance/Text"],
+			["/ir/types/6/variants/1/payloadType", "ix://agent-ix/conformance/Count"],
+		] as const) {
+			const base = corpus.loadCase("SEQMAP-008") as { ops: unknown[] };
+			const entry = {
+				...base,
+				ops: [
+					{ op: "test", path, value: test },
+					{ op: "replace", path, value: unit },
+				],
+			};
+			const both = readersOf(entry);
+			expect(sorted(both.typescript), `${path} TypeScript`).toEqual([]);
+			expect(sorted(both.python), `${path} Python`).toEqual([]);
+		}
 	});
 
 	/** Traces: TC-2191; FR-146-AC-2. */

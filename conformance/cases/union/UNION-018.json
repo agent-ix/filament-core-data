@@ -1,0 +1,69 @@
+{
+	"id": "UNION-018",
+	"title": "An option whose inner is a malformed unit reference raises UNRESOLVED_TYPE_REF at inner",
+	"family": "union",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Maybe",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Maybe",
+				"kind": "option",
+				"inner": "ix://filament/unit/"
+			}
+		}
+	],
+	"covers": ["CR-union"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Option value types",
+			"quote": "an inner that is a native name outside the kernel library raises `INVALID_OPTION_INNER`, a well-formed `ix://filament/unit/<name>` is admitted, and a malformed unit reference raises `UNRESOLVED_TYPE_REF`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2333",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/10/inner",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+					"severity": "error",
+					"message": "An option whose inner is a malformed unit reference raises UNRESOLVED_TYPE_REF at inner",
+					"owner": "ix://agent-ix/conformance/Maybe",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

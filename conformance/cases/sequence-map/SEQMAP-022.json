@@ -1,0 +1,69 @@
+{
+	"id": "SEQMAP-022",
+	"title": "A map keyed by the native clock raises INVALID_MAP_KEY at keys",
+	"family": "sequence-map",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/5/identity",
+			"value": "ix://agent-ix/conformance/TextMap"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/5/keys",
+			"value": "ix://filament/native/Clock"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/5/identity",
+			"value": "ix://agent-ix/conformance/TextMap"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/5/bound",
+			"value": {
+				"lower": 0
+			}
+		}
+	],
+	"covers": ["CR-sequence-map"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "`INVALID_MAP_KEY`: the scalar key types are the native value types `Boolean`,"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2333",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/5/keys",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_MAP_KEY",
+					"severity": "error",
+					"message": "A map keyed by the native clock raises INVALID_MAP_KEY at keys",
+					"owner": "ix://agent-ix/conformance/TextMap",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/collections.tsp",
+						"startLine": 4,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

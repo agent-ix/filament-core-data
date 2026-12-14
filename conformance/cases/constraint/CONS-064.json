@@ -1,0 +1,85 @@
+{
+	"id": "CONS-064",
+	"title": "unique over an alias of a map raises only that the keyword does not apply",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Table",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/conformance/constraint/table-unique",
+						"keyword": "unique",
+						"appliesTo": "ix://agent-ix/conformance/Table",
+						"operands": {},
+						"diagnosticCode": "agent-ix.conformance.TABLE_UNIQUE",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/extra.tsp",
+								"startLine": 101,
+								"startColumn": 3
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Table",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/TextMap"
+			}
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "`unique` applies to a sequence subject and to no map subject"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2333",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/10/constraints/0",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+					"severity": "error",
+					"message": "unique over an alias of a map raises only that the keyword does not apply",
+					"owner": "ix://agent-ix/conformance/constraint/table-unique",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 101,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}
