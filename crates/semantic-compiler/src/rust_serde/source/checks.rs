@@ -514,7 +514,12 @@ pub fn render(
             let test = match subject.scalar {
                 Some("decimal") => format!("!{constant}.iter().any(|member| matches!(crate::support::decimal_cmp({}, member), Some(std::cmp::Ordering::Equal)))", string()),
                 Some("bytes") => format!("!{constant}.contains(&{value}.to_base64().as_str())"),
-                Some("integer" | "number" | "float32" | "float64" | "boolean") => format!("!{constant}.contains(&{owned})"),
+                Some("integer" | "number" | "float32" | "float64" | "boolean") => {
+                    let borrowed = owned
+                        .strip_prefix('*')
+                        .map_or_else(|| format!("&{owned}"), str::to_owned);
+                    format!("!{constant}.contains({borrowed})")
+                }
                 _ => format!("!{constant}.contains(&{})", string()),
             };
             let values = values

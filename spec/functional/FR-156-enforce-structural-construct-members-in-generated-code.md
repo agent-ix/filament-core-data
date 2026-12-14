@@ -80,6 +80,11 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
   target reads or evaluates guard text.
 - Equality in a subset or frame check is the equality each target already uses
   for the uniqueness of a multiplicity.
+- A member whose JSON Schema is an `allOf` of its type's `$ref` and an object of
+  its own restrictions (FR-100) is read by the Python producer as its type alone,
+  so the pydantic and dataclass targets SHALL hold the member's own object in a
+  validator over the text a document wrote, as they hold a repeated item and a
+  malformed date.
 
 ## Acceptance Criteria
 
@@ -124,6 +129,9 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-37 | In the Rust, TypeScript, pydantic and dataclass targets, a member of a string, integer, decimal, boolean or enumeration subject, of a subject that is an alias of one of them, or of a timestamp, date, duration, UUID or bytes subject, single or collection, that declares a default and is absent in an instance read from a document reads as that default and compares in the frame check as that default. | Test (TC-2101) |
 | FR-156-AC-38 | In the Python dataclass profile, the frame check decides an absent member and a member written `null` as different only for two instances read from a mapping; an instance built by the constructor, or copied from one, reads them as the same. | Test (TC-2072) |
 | FR-156-AC-39 | In the pydantic and dataclass targets, a member whose value holds a sequence that states a `unique` constraint, in its own list or in a list that names it, or whose multiplicity states `unique`, refuses a document in which that sequence repeats an item with the pydantic error `unique_items_violated`, as the JSON Schema, Rust and TypeScript targets do. The member may be single, an element of a collection, typed by an alias of the sequence, a map value, or the item of another named sequence. Two items repeat when their wire values are the same, so a record that omits a member differs from one that writes it null, and a number written with an integral fraction is the same value as the integer. The constructor of each profile refuses such a repeat as validating a document does. A named sequence validated as a document root, an alias that states `unique` over such a sequence and is validated as a document root, or a sequence built as an instance and given to a model, is walked the same way. | Test (TC-2134, TC-2137, TC-2162) |
+| FR-156-AC-40 | In the pydantic and dataclass targets, a member whose JSON Schema is an `allOf` of its type's `$ref` and its own restrictions (FR-100-AC-36), single, nullable or an element of a collection, refuses a document whose value breaks any restriction the member states, with the pydantic error `restated_constraint_violated`, in the restrictions `enumValues`, `pattern`, a grammar-backed or `date` or `date-time` `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `exclusiveMinimum` and `exclusiveMaximum`. A pattern ends at the end of the text, so a value that ends in a line feed does not match a pattern that ends in `$`. A member whose restrictions one schema object holds beside its type's carries no such validator. | Test (TC-2210) |
+| FR-156-AC-41 | In the pydantic and dataclass targets, a constructor-built instance of a record that has a member of FR-156-AC-40 is refused with `restated_constraint_violated` when a keyword argument breaks a restriction the member states, and in the dataclass target when a positional argument does; the validator holds only text and number values, and leaves any other value to the type check of the profile. | Test (TC-2210) |
+| FR-156-AC-42 | In the pydantic and dataclass targets, a pattern the validator of FR-156-AC-40 reads as an ECMA-262 pattern has its `\cX` control escapes written as `\xHH` for Python's `re`, so `^\cJ$` matches a line feed; a pattern that `re` still cannot compile refuses every value of its member with `restated_constraint_violated` and never raises out of the validator. | Test (TC-2210) |
 
 
 ## Constraints
@@ -143,5 +151,5 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
 
-Open questions: the Python targets cannot yet enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library the models read rejects them (PLAT-2316); a semantic default is not applied by the readers of every target (PLAT-2320).
+Open questions: the Python targets cannot yet enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library the models read rejects them (PLAT-2316); a semantic default is not applied by the readers of every target (PLAT-2320); the places where the targets still differ on a declared construct (the Python pattern engine's reading of `\d`, `\w` and `.`, Rust chains of two or more integer aliases, an enumeration with a length inside one alias chain, a lax string spelling of a safe integer, and a `float32` value near its bound) are ticketed as PLAT-2332.
 

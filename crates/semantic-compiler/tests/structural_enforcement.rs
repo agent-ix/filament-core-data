@@ -729,6 +729,25 @@ fn main() {
                     say("positional", if positional.is_ok() { "accepted" } else { "refused" }.to_owned());
                 }
             }
+            "restated-constructor" => {
+                let class = py.import("generated_models.Solo").unwrap().getattr("Solo").unwrap();
+                let keyword = |text: &str| {
+                    let dict = PyDict::new(py);
+                    dict.set_item("restated", text).unwrap();
+                    if class.call((), Some(&dict)).is_ok() { "accepted" } else { "refused" }.to_owned()
+                };
+                say("keyword-good", keyword("az"));
+                say("keyword-bad", keyword("ab"));
+                say("validated-bad", show(validate(py, "Solo", "Solo", r#"{"restated": "ab"}"#), py));
+                say("untranslatable", show(validate(py, "Broken", "Broken", r#"{"restated": "a"}"#), py));
+                if !class.hasattr("model_fields").unwrap() {
+                    let positional = |text: &str| {
+                        if class.call1((text,)).is_ok() { "accepted" } else { "refused" }.to_owned()
+                    };
+                    say("positional-good", positional("az"));
+                    say("positional-bad", positional("ab"));
+                }
+            }
             "defaults" => {
                 let read = validate(py, "Defaulted", "Defaulted", "{}").unwrap();
                 let wire = py.import("pydantic_core").unwrap().call_method1("to_jsonable_python", (&read,)).unwrap();
@@ -3820,15 +3839,13 @@ fn named(name: &str) -> String {
     format!("ix://agent-ix/verdicts/{name}")
 }
 
-/// A member constraint beside a type constraint that one schema object cannot
-/// hold with the Python producer keeping both is a declared loss in JSON Schema
-/// and both Python targets, while Rust and TypeScript enforce both: a pattern
-/// (a grammar format counts) with a pattern, two formats of different names,
-/// an enumeration with an enumeration, a pattern, a format or a length, and a
-/// date or date-time format with a pattern or a length; an enumeration beside
-/// a numeric bound. A pattern or grammar
-/// format beside a length, and a member over a type with no constraint,
-/// generate everywhere. A member inherited from a supertype is reported once.
+/// A member constraint beside a type constraint is enforced by every target:
+/// a pattern (a grammar format counts) with a pattern, two formats of different
+/// names, an enumeration with an enumeration, a pattern, a format, a length or
+/// a numeric bound, and a date or date-time format with a pattern or a length,
+/// in a plain, a nullable and a collection member, generate everywhere with no
+/// loss diagnostic. A pattern or grammar format beside a length, and a member
+/// over a type with no constraint, generate everywhere too.
 #[trace(
     "TC-2200",
     "FR-100-AC-36",
@@ -3838,8 +3855,7 @@ fn named(name: &str) -> String {
     "FR-100-AC-44"
 )]
 #[test]
-fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss() {
-    let code = "agent-ix.compiler.UNDECLARED_LOSS";
+fn a_member_constraint_over_a_type_constraint_is_enforced_by_every_target() {
     let pattern = json!({"regex": "z$", "dialect": "ecma-262"});
     let email = json!({"name": "agent-ix:email"});
     let date_time = json!({"name": "agent-ix:date-time"});
@@ -3847,193 +3863,144 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
     let uri = json!({"name": "agent-ix:uri"});
     let values = |texts: &[&str]| json!({"values": texts});
     let values_of = |list: Value| json!({"values": list});
-    type Shape<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>, usize);
+    type Shape<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>);
     let shapes: Vec<Shape> = vec![
         (
             "alias pattern",
             "Prefixed",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "alias format",
             "Mailbox",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "format over pattern",
             "Prefixed",
             vec![("format", email.clone())],
-            1,
         ),
         (
             "alias chain",
             "Chained2",
             vec![("pattern", pattern.clone())],
-            1,
         ),
-        (
-            "no type pattern",
-            "Tag",
-            vec![("pattern", pattern.clone())],
-            0,
-        ),
+        ("no type pattern", "Tag", vec![("pattern", pattern.clone())]),
         (
             "format over format of the same grammar",
             "Mailbox",
             vec![("format", email.clone())],
-            1,
         ),
         (
             "grammar format over another grammar format",
             "Mailbox",
             vec![("format", uri.clone())],
-            1,
         ),
         (
             "date-time over date",
             "Day",
             vec![("format", date_time.clone())],
-            1,
         ),
         (
             "date over date-time",
             "Stamped2",
             vec![("format", date.clone())],
-            1,
         ),
         (
             "enumValues over enumValues",
             "Choices",
             vec![("enumValues", values(&["b", "c"]))],
-            1,
         ),
         (
             "by-name pattern over a pattern",
             "Named",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "pattern over enumValues",
             "Choices",
             vec![("pattern", json!({"regex": "^[bc]$", "dialect": "ecma-262"}))],
-            1,
         ),
         (
             "enumValues over pattern",
             "Prefixed",
             vec![("enumValues", values(&["ab", "b"]))],
-            1,
         ),
         (
             "email over enumValues",
             "Emailed",
             vec![("format", email.clone())],
-            1,
         ),
         (
             "pattern over date",
             "Day",
             vec![("pattern", pattern.clone())],
-            1,
         ),
         (
             "length over date",
             "Day",
             vec![("maxLength", json!({"value": 20}))],
-            1,
         ),
         (
             "enumValues over length",
             "Code",
             vec![("enumValues", values(&["a"]))],
-            1,
         ),
         (
             "length over enumValues",
             "Choices",
             vec![("maxLength", json!({"value": 9}))],
-            1,
         ),
         (
             "enumValues over float bound",
             "FloatEnum",
             vec![("max", json!({"value": 10}))],
-            1,
         ),
         (
             "float enumValues over a bound",
             "Gauge",
             vec![("enumValues", values_of(json!([5, 15])))],
-            1,
         ),
         (
             "integer enumValues over a bound",
             "Small",
             vec![("enumValues", values(&["5", "60"]))],
-            2,
         ),
         (
             "integer bound over enumValues",
             "IntEnum",
             vec![("min", json!({"value": "3"}))],
-            1,
         ),
         (
             "length over length",
             "Code",
             vec![("maxLength", json!({"value": 2}))],
-            0,
         ),
         (
             "pattern over length",
             "Code",
             vec![("pattern", pattern.clone())],
-            0,
         ),
         (
             "grammar format over length",
             "Code",
             vec![("format", email.clone())],
-            0,
         ),
         (
             "length over pattern",
             "Prefixed",
             vec![("minLength", json!({"value": 2}))],
-            0,
         ),
         (
             "length over grammar format",
             "Mailbox",
             vec![("minLength", json!({"value": 2}))],
-            0,
         ),
     ];
-    for (shape, type_name, entries, losses) in shapes {
+    for (shape, type_name, entries) in shapes {
         for variant in ["plain", "nullable", "collection"] {
             let mut ir = verdict_fixture();
-            add_alias(
-                &mut ir,
-                "Prefixed",
-                &named("Text"),
-                &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
-            );
             add_alias(&mut ir, "Chained2", &named("Prefixed"), &[]);
-            add_alias(
-                &mut ir,
-                "Choices",
-                &named("Text"),
-                &[("enumValues", values(&["a", "b"]))],
-            );
-            add_alias(
-                &mut ir,
-                "Emailed",
-                &named("Text"),
-                &[("enumValues", values(&["a@b.co", "x"]))],
-            );
             add_alias(
                 &mut ir,
                 "Stamped2",
@@ -4076,17 +4043,228 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
             }
             for target in FIVE {
                 let found = blocking(&ir, target);
-                let lossy = if matches!(target, "rust" | "typescript") {
-                    0
-                } else {
-                    losses
-                };
-                assert_eq!(found.len(), lossy, "{target} {shape} {variant}: {found:#?}");
-                if lossy > 0 {
-                    assert_eq!(found[0].0, code, "{target} {shape} {variant}");
-                }
+                assert!(found.is_empty(), "{target} {shape} {variant}: {found:#?}");
             }
         }
+    }
+}
+
+/// A document with a decimal scalar that states an enumeration.
+fn decimal_enum_document() -> Value {
+    let mut ir = verdict_fixture();
+    let mut cash = type_mut(&mut ir, "Text").clone();
+    cash["identity"] = json!(named("Cash"));
+    cash["displayName"] = json!("Cash");
+    cash["scalar"] = json!("decimal");
+    cash["decimal"] = json!({"precision": 10, "scale": 2});
+    cash["constraints"] = json!([]);
+    ir["types"].as_array_mut().unwrap().push(cash);
+    constraint_entry(
+        &mut ir,
+        "Cash",
+        "Cash",
+        "enumValues",
+        json!({"values": ["1.5", "2.5"]}),
+    );
+    ir
+}
+
+/// A decimal member that states a restriction its type's chain states beside
+/// is the one pair that stays a declared loss, reported once for the member in
+/// the JSON Schema backend and both Python targets, while Rust and TypeScript
+/// generate and enforce both.
+#[trace("TC-2200", "FR-100-AC-48")]
+#[test]
+fn a_decimal_member_restating_its_type_is_one_loss_for_the_member() {
+    let mut ir = decimal_enum_document();
+    add_member(
+        &mut ir,
+        "Raw",
+        "cash",
+        &named("Cash"),
+        &[("enumValues", json!({"values": ["2.5", "3.5"]}))],
+    );
+    for target in FIVE {
+        let found = blocking(&ir, target);
+        if matches!(target, "rust" | "typescript") {
+            assert!(found.is_empty(), "{target}: {found:#?}");
+        } else {
+            assert_eq!(found.len(), 1, "{target}: {found:#?}");
+            assert_eq!(found[0].0, "agent-ix.compiler.UNDECLARED_LOSS");
+            assert!(found[0]
+                .1
+                .contains("the member's enumValues with the type's enumValues"));
+        }
+    }
+}
+
+/// An integer member whose own restrictions and whose type's are written in
+/// different wire forms (a safe number beside a wide interval string) has no
+/// value that satisfies both, so the pair is one declared loss for the member
+/// in the JSON Schema backend and both Python targets, whichever side is wide.
+#[trace("TC-2200", "FR-100-AC-51")]
+#[test]
+fn an_integer_member_restating_its_type_in_another_wire_form_is_one_loss() {
+    let values = |texts: &[&str]| json!({"values": texts});
+    let wide = [
+        ("min", json!({"value": "0"})),
+        ("max", json!({"value": "18446744073709551615"})),
+    ];
+    for (name, type_entries, member_entries) in [
+        (
+            "enumerated type, wide member",
+            vec![("enumValues", values(&["1", "5"]))],
+            wide.to_vec(),
+        ),
+        (
+            "wide type, enumerated member",
+            wide.to_vec(),
+            vec![("enumValues", values(&["5", "7"]))],
+        ),
+    ] {
+        let mut ir = verdict_fixture();
+        add_alias(
+            &mut ir,
+            "WireType",
+            "ix://filament/native/Integer",
+            &type_entries,
+        );
+        add_member(&mut ir, "Raw", "count", &named("WireType"), &member_entries);
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            if matches!(target, "rust" | "typescript") {
+                assert!(found.is_empty(), "{name} {target}: {found:#?}");
+            } else {
+                assert_eq!(found.len(), 1, "{name} {target}: {found:#?}");
+                assert_eq!(found[0].0, "agent-ix.compiler.UNDECLARED_LOSS");
+            }
+        }
+    }
+}
+
+/// The constructor of each Python profile refuses a value that breaks a
+/// restriction its member states beside its type's, as validating a document
+/// does: a keyword argument in both profiles, a positional argument in the
+/// dataclass. A pattern Python `re` cannot compile refuses instead of raising.
+#[trace("TC-2210", "FR-156-AC-41", "FR-156-AC-42")]
+#[test]
+fn the_python_constructors_refuse_a_value_that_breaks_a_restated_restriction() {
+    let mut ir = verdict_fixture();
+    let mut solo = type_mut(&mut ir, "Raw").clone();
+    solo["fields"] = json!([]);
+    solo["constraints"] = json!([]);
+    for name in ["Solo", "Broken"] {
+        solo["identity"] = json!(named(name));
+        solo["displayName"] = json!(name);
+        ir["types"].as_array_mut().unwrap().push(solo.clone());
+    }
+    add_member(
+        &mut ir,
+        "Broken",
+        "restated",
+        &named("Prefixed"),
+        &[(
+            "pattern",
+            json!({"regex": "^(?<x>a)$", "dialect": "ecma-262"}),
+        )],
+    );
+    add_member(
+        &mut ir,
+        "Solo",
+        "restated",
+        &named("Prefixed"),
+        &[("pattern", json!({"regex": "z$", "dialect": "ecma-262"}))],
+    );
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&ir, target, "restated-constructor", scratch.path());
+        assert_eq!(answer(&got, "keyword-good"), "accepted", "{target}");
+        assert_eq!(answer(&got, "keyword-bad"), "refused", "{target}");
+        assert_eq!(
+            answer(&got, "validated-bad"),
+            "restated_constraint_violated",
+            "{target}"
+        );
+        assert_eq!(
+            answer(&got, "untranslatable"),
+            "restated_constraint_violated",
+            "{target}: a pattern Python cannot compile refuses"
+        );
+        if target == "python-dataclass" {
+            assert_eq!(answer(&got, "positional-good"), "accepted", "{target}");
+            assert_eq!(answer(&got, "positional-bad"), "refused", "{target}");
+        }
+    }
+}
+
+/// A member typed by an integer alias whose chain states an enumeration, with
+/// no restriction of its own, writes the enumeration as numbers whatever the
+/// number of aliases between: a Rust crate cannot yet hold two or more
+/// (PLAT-2332), so the longer chains are decided here on the JSON Schema.
+#[trace("TC-2212", "FR-100-AC-50")]
+#[test]
+fn a_member_of_an_integer_enumeration_chain_writes_the_enumeration_in_json_schema() {
+    let mut ir = verdict_fixture();
+    add_alias(
+        &mut ir,
+        "IntChain1",
+        "ix://filament/native/Integer",
+        &[("enumValues", json!({"values": ["1", "5"]}))],
+    );
+    add_alias(&mut ir, "IntChain2", &named("IntChain1"), &[]);
+    add_alias(&mut ir, "IntChain3", &named("IntChain2"), &[]);
+    for hops in 1..=3 {
+        add_member(
+            &mut ir,
+            "Raw",
+            &format!("hops{hops}"),
+            &named(&format!("IntChain{hops}")),
+            &[],
+        );
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let (out, _) = generate(&ir, "json-schema", scratch.path());
+    let schema: Value = serde_json::from_slice(&fs::read(out.join("Raw.json")).unwrap()).unwrap();
+    for hops in 1..=3 {
+        let property = &schema["properties"][format!("hops{hops}")];
+        assert_eq!(property["type"], json!("integer"), "{hops} hops");
+        assert_eq!(property["enum"], json!([1, 5]), "{hops} hops");
+    }
+}
+
+/// The generated Python models of a member that restates its type carry its own
+/// restrictions in an emitted validator, and a member whose restriction one
+/// schema object holds beside its type's carries none.
+#[trace("TC-2210", "FR-156-AC-40")]
+#[test]
+fn the_python_models_carry_a_restating_member_in_an_emitted_validator() {
+    let mut ir = verdict_fixture();
+    add_member(
+        &mut ir,
+        "Raw",
+        "restated",
+        &named("Prefixed"),
+        &[("pattern", json!({"regex": "z$", "dialect": "ecma-262"}))],
+    );
+    add_member(
+        &mut ir,
+        "Raw",
+        "longer",
+        &named("Prefixed"),
+        &[("maxLength", json!({"value": 9}))],
+    );
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let (out, _) = generate(&ir, target, scratch.path());
+        let source = fs::read_to_string(out.join("Raw.py")).unwrap();
+        assert!(source.contains("def _semantic_restated("), "{target}");
+        assert!(
+            source.contains(
+                "seen.get('restated', seen.get('restated')), ('schema', {'pattern': 'z\\\\Z'})"
+            ),
+            "{target}: the member's pattern ends at the end of the text"
+        );
+        assert!(!source.contains("seen.get('longer'"), "{target}");
     }
 }
 
@@ -4094,20 +4272,14 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
 /// declares it, not once per subtype.
 #[trace("TC-2200", "FR-100-AC-46")]
 #[test]
-fn an_inherited_member_that_restates_a_pattern_is_reported_once() {
-    let mut ir = verdict_fixture();
-    add_alias(
-        &mut ir,
-        "Prefixed",
-        &named("Text"),
-        &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
-    );
+fn an_inherited_member_that_restates_a_decimal_is_reported_once() {
+    let mut ir = decimal_enum_document();
     add_member(
         &mut ir,
         "Tagged",
-        "restated",
-        &named("Prefixed"),
-        &[("pattern", json!({"regex": "z$", "dialect": "ecma-262"}))],
+        "cash",
+        &named("Cash"),
+        &[("enumValues", json!({"values": ["2.5", "3.5"]}))],
     );
     for target in ["json-schema", "python-pydantic-v2", "python-dataclass"] {
         let found = blocking(&ir, target);
