@@ -19,7 +19,7 @@
 			"corpusPassRate": 1.0,
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
-			"rationale": "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none."
+			"rationale": "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none. `mutationDetectionScore` is the score `make rust-deep` measures: 75 mutants (23 in emitted source, 52 in recorded outcomes and published data), each caught by exactly one named detector."
 		},
 		{
 			"adapter": "typescript-backend",
