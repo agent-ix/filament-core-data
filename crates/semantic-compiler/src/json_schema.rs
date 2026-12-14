@@ -292,34 +292,39 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
         .collect()
 }
 
-/// A member that states a restriction over a type whose chain states one that
-/// one schema object cannot hold beside it (`keywords::unholdable_pairs`): the
-/// member's and the type's are written into one schema, and the Python models
-/// keep only one of them, so the pair is a loss. Only the declared members of a
-/// type are walked, so an inherited member is reported once.
-#[implements(
-    "FR-100-AC-36",
-    "FR-100-AC-41",
-    "FR-100-AC-42",
-    "FR-100-AC-43",
-    "FR-100-AC-44",
-    "FR-100-AC-46"
-)]
+/// A decimal member that states a restriction over a type whose chain states
+/// one that one schema object cannot hold beside it
+/// (`keywords::unholdable_pairs`): the decimal wire text is a pattern, so the
+/// pair stays a declared loss, reported once per member with its pairs joined.
+/// Only the declared members of a type are walked, so an inherited member is
+/// reported once.
+#[implements("FR-100-AC-46", "FR-100-AC-48")]
 fn restated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
     let mut diagnostics = Vec::new();
     for definition in list(ir, "types") {
         for field in list(definition, "fields") {
-            let chain = view.chain_constraints(text(field, "typeRef"));
-            for (own, inherited) in keywords::unholdable_pairs(list(field, "constraints"), &chain) {
-                diagnostics.push(loss(
-                    String::new(),
-                    format!(
-                        "JSON Schema cannot hold the {own} of {} and the {inherited} of its type {} at once",
-                        text(field, "identity"),
-                        text(field, "typeRef")
-                    ),
-                ));
+            let reference = text(field, "typeRef");
+            if view.scalar(reference, None) != Some("decimal") {
+                continue;
             }
+            let chain = view.chain_constraints(reference);
+            let pairs = keywords::unholdable_pairs(list(field, "constraints"), &chain);
+            if pairs.is_empty() {
+                continue;
+            }
+            let joined: Vec<String> = pairs
+                .iter()
+                .map(|(own, inherited)| format!("the member's {own} with the type's {inherited}"))
+                .collect();
+            diagnostics.push(loss(
+                String::new(),
+                format!(
+                    "JSON Schema cannot hold {} of {} over its type {} at once",
+                    joined.join(", "),
+                    text(field, "identity"),
+                    reference
+                ),
+            ));
         }
     }
     diagnostics

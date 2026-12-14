@@ -149,6 +149,40 @@ impl<'a> View<'a> {
         chain.into_iter().rev().flatten().collect()
     }
 
+    /// The schema of a member whose own restriction and its type's chain
+    /// state a pair that one schema object cannot hold (`unholdable_pairs`):
+    /// the type's schema and the member's own restrictions as two branches of
+    /// one `allOf`, so a validator asserts both.
+    #[implements(
+        "FR-100-AC-36",
+        "FR-100-AC-41",
+        "FR-100-AC-42",
+        "FR-100-AC-43",
+        "FR-100-AC-44"
+    )]
+    fn restated_apart(
+        &self,
+        reference: &str,
+        own: &[Json],
+        kind: &str,
+        subject: Option<&str>,
+        policy: &Json,
+    ) -> Object {
+        let mut member = if subject == Some("integer") {
+            keywords::integer(own.iter())
+        } else {
+            Object::default()
+        };
+        keywords::constrain(&mut member, own, kind, subject, policy);
+        Object::new([(
+            "allOf",
+            Json::Array(vec![
+                self.reference(reference).into_json(),
+                member.into_json(),
+            ]),
+        )])
+    }
+
     /// The schema of a string, `float32` or `float64` member that states a
     /// constraint of its own over a type whose chain states any: the chain
     /// written first and the member's over it, so that one schema object holds
@@ -168,10 +202,27 @@ impl<'a> View<'a> {
         Some(schema)
     }
 
+    /// The native string, `float32` or `float64` type an alias of another alias
+    /// resolves to: the schema of such a chain is written inline with the
+    /// constraints of every alias along it, as one over a declared scalar is,
+    /// because the Python producer reads a chain of single `$ref` aliases as an
+    /// empty model.
+    #[implements("FR-100-AC-49")]
+    fn chained_native(&self, node: &'a Json) -> Option<&'a str> {
+        self.types
+            .get(text(node, "target"))
+            .filter(|target| self.is_alias(target))?;
+        ["string", "float32", "float64"]
+            .into_iter()
+            .find(|name| self.scalar(text(node, "identity"), Some(name)) == Some(*name))
+    }
+
     fn alias_scalar_schema(&self, node: &'a Json) -> Object {
         let identity = text(node, "identity");
         let target = text(node, "target");
-        let scalar = self.scalar(identity, None);
+        let scalar = self
+            .scalar(identity, None)
+            .or_else(|| self.chained_native(node));
         let inline = scalar
             .filter(|scalar| *scalar != "decimal")
             .and_then(keywords::scalar);
@@ -292,6 +343,7 @@ impl<'a> View<'a> {
         diagnostics
     }
 
+    #[implements("FR-100-AC-50")]
     pub(super) fn render_type(&self, node: &'a Json, id: &str) -> Json {
         let kind = self.render_kind(node);
         let identity = text(node, "identity");
@@ -335,7 +387,21 @@ impl<'a> View<'a> {
             }
             "alias" => {
                 if self.scalar(identity, Some("integer")) == Some("integer") {
-                    keywords::integer(self.chain_constraints(identity).into_iter())
+                    let chain = self.chain_constraints(identity);
+                    let mut integer = keywords::integer(chain.iter().copied());
+                    for entry in chain
+                        .iter()
+                        .filter(|entry| text(entry, "keyword") == "enumValues")
+                    {
+                        keywords::constrain(
+                            &mut integer,
+                            [*entry],
+                            "alias",
+                            Some("integer"),
+                            &NULL,
+                        );
+                    }
+                    integer
                 } else if node.has("decimal") {
                     keywords::decimal(get(node, "decimal"))
                 } else {
@@ -376,7 +442,11 @@ impl<'a> View<'a> {
             }
         }
 
-        let scalar = self.scalar(identity, None);
+        let scalar = self.scalar(identity, None).or_else(|| {
+            (text(node, "kind") == "alias")
+                .then(|| self.scalar(identity, Some("integer")))
+                .flatten()
+        });
         let policy = self.decimal_policy(identity);
         keywords::constrain(
             &mut schema,
@@ -456,7 +526,10 @@ impl<'a> View<'a> {
             .unwrap_or_else(|| self.decimal_policy(reference));
         let target = self.types.get(reference).copied();
         let own = list(field, "constraints");
-        if is_integer
+        let held_apart = scalar != Some("decimal")
+            && !keywords::unholdable_pairs(own, &self.chain_constraints(reference)).is_empty();
+        if !held_apart
+            && is_integer
             && (!inherited.is_empty()
                 || own
                     .iter()
@@ -481,12 +554,24 @@ impl<'a> View<'a> {
                 .or_else(|| keywords::native(reference))
                 .or_else(|| target.and_then(|target| get(target, "scalar").as_str()))
         };
-        if let Some(inline) = self.restated_chain(reference, own) {
-            schema = inline;
-        }
         let kind = target.map_or("undefined", |node| text(node, "kind"));
-        keywords::constrain(&mut schema, own, kind, subject, policy);
-        let integer_element = schema.get("type").and_then(Json::as_str) == Some("integer");
+        if held_apart {
+            schema = self.restated_apart(reference, own, kind, subject, policy);
+        } else {
+            if let Some(inline) = self.restated_chain(reference, own) {
+                schema = inline;
+            }
+            keywords::constrain(&mut schema, own, kind, subject, policy);
+        }
+        let integer_element = if held_apart {
+            is_integer
+                && keywords::integer(self.chain_constraints(reference).into_iter().chain(own))
+                    .get("type")
+                    .and_then(Json::as_str)
+                    == Some("integer")
+        } else {
+            schema.get("type").and_then(Json::as_str) == Some("integer")
+        };
         if let Some(multiplicity) = field.get("multiplicity") {
             let upper = get(multiplicity, "upper").as_i64();
             if upper.is_none_or(|value| value > 1) {
