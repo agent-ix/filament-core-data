@@ -392,6 +392,11 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[trace("TC-2200", "FR-054-AC-31")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53", "FR-066-AC-45")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     decide_with_rust(fixture());
@@ -530,6 +535,11 @@ fn decide_with_rust(fixture: Value) {
     "FR-100-AC-44"
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53", "FR-066-AC-45")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     decide_with_typescript(fixture());
@@ -631,6 +641,11 @@ fn decide_with_typescript(fixture: Value) {
     "FR-100-AC-44"
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53", "FR-066-AC-45")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
@@ -791,6 +806,11 @@ fn decide_with_python(target: &str) {
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[trace("TC-2210", "FR-156-AC-40")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53", "FR-066-AC-45")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
     decide_with_python("python-pydantic-v2");
@@ -837,6 +857,11 @@ fn the_generated_pydantic_models_decide_every_row() {
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[trace("TC-2210", "FR-156-AC-40")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53", "FR-066-AC-45")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");
