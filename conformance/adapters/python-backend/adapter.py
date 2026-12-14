@@ -161,6 +161,8 @@ def _schema_registry() -> Any:
     """Every published and conformance schema, resolvable by its own ``$id``."""
     global _registry
     if _registry is None:
+        import re
+
         from referencing import Registry, Resource
 
         resources = []
@@ -174,6 +176,15 @@ def _schema_registry() -> Any:
                 while pending:
                     node = pending.pop()
                     if isinstance(node, dict):
+                        # ECMA-262 `$` matches only at the end of the input;
+                        # Python's also matches before a final line feed, so an
+                        # unescaped `$` outside a class is written as `\Z`.
+                        if isinstance(node.get("pattern"), str):
+                            node["pattern"] = re.sub(
+                                r"((?:\\.|\[(?:\\.|[^\]\\])*\]|[^\\\[$])*)\$",
+                                r"\g<1>\\Z",
+                                node["pattern"],
+                            )
                         members = node.get("properties")
                         if isinstance(members, dict):
                             for name, member in members.items():
