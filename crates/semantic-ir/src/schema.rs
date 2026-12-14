@@ -555,6 +555,19 @@ fn decimal_policy_schema(policy: &Json, at: &str, f: &mut Findings) {
         "a decimal scale is a safe non-negative integer",
         f,
     );
+    // An absent precision satisfies every `if` that tests it, so every `then`
+    // applies and the scale is at most 1; the absent member itself is the
+    // `required` failure at the policy, which the deeper scale hides.
+    if !policy.has("precision") {
+        if let Some(scale) = policy.get("scale").and_then(Json::as_i64) {
+            if scale > 1 {
+                f.push(
+                    &scale_at,
+                    "a decimal scale is at most 1 beside an absent precision",
+                );
+            }
+        }
+    }
     if let Some(precision) = policy.get("precision").and_then(Json::as_i64) {
         let in_range = (1..=38).contains(&precision);
         if !in_range {
@@ -2635,30 +2648,15 @@ fn frame_schema(frame: &Json, at: &str, f: &mut Findings) {
         return;
     }
     // An absent required member and a member the schema does not name are
-    // reported at the member, as the other frame defects are.
-    for name in FRAME_MEMBERS {
-        if !frame.has(name) {
-            f.push(
-                &child(at, name),
-                format!("a required member {name} is absent"),
-            );
-        }
-    }
+    // both reported at the frame, as the published schema's `required` and
+    // `additionalProperties` keywords report them.
+    require_members(frame, at, FRAME_MEMBERS, f);
     let allowed: Vec<&str> = FRAME_MEMBERS
         .iter()
         .chain(FRAME_RECEIVER_MEMBERS)
         .copied()
         .collect();
-    if let Some(members) = frame.as_object() {
-        for (name, _) in members {
-            if !allowed.contains(&name.as_str()) {
-                f.push(
-                    &child(at, name),
-                    format!("the member {name} is not one this schema admits"),
-                );
-            }
-        }
-    }
+    forbid_extra(frame, at, &allowed, f);
     // A frame entry written twice is one entry (FSpec Frames), so no uniqueness.
     for name in FRAME_MEMBERS {
         identity_entries(frame.get(name), &child(at, name), name, f);

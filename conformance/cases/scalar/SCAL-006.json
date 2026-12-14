@@ -1,0 +1,57 @@
+{
+	"id": "SCAL-006",
+	"title": "A field typed by the native decimal and carrying no decimal policy is refused at the field",
+	"family": "scalar",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/Decimal"
+		}
+	],
+	"covers": ["CR-scalar"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2311",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+					"severity": "error",
+					"message": "a decimal subject carries a decimal policy",
+					"owner": "ix://agent-ix/conformance/Node/label",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

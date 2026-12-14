@@ -1,0 +1,51 @@
+{
+	"id": "SCAL-007",
+	"title": "A field typed by the native decimal and carrying a decimal policy is admitted",
+	"family": "scalar",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/Decimal"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/decimal",
+			"value": {
+				"precision": 10,
+				"scale": 2
+			}
+		}
+	],
+	"covers": ["CR-scalar"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2311",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

@@ -1,0 +1,69 @@
+{
+	"id": "SEQMAP-011",
+	"title": "A sequence whose items are the native decimal is refused at the items",
+	"family": "sequence-map",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Prices",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Prices",
+				"kind": "sequence",
+				"items": "ix://filament/native/Decimal"
+			}
+		}
+	],
+	"covers": ["CR-sequence-map"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2311",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/10/items",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+					"severity": "error",
+					"message": "a decimal subject carries a decimal policy",
+					"owner": "ix://agent-ix/conformance/Prices",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

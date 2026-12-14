@@ -1,0 +1,79 @@
+{
+	"id": "SCAL-008",
+	"title": "A field typed by a decimal scalar definition carrying no policy is refused at the field",
+	"family": "scalar",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Money",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Money",
+				"kind": "scalar",
+				"scalar": "decimal"
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Money"
+		}
+	],
+	"covers": ["CR-scalar"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2311",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+					"severity": "error",
+					"message": "a decimal subject carries a decimal policy",
+					"owner": "ix://agent-ix/conformance/Node/label",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

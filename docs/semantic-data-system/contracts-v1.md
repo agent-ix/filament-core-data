@@ -123,15 +123,19 @@ member's list it raises `UNRESOLVED_TYPE_REF` at its `appliesTo`, because a subj
 outside the member's own list resolves to types and native or unit references only.
 A constraint whose `appliesTo` names no declared type, alias, field, parameter, native
 type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`.
+For a constraint whose `appliesTo` names a declared alias whose `target` names no declared type, nothing is raised at its `appliesTo` and its keyword is not judged: the alias `target` raises `UNRESOLVED_TYPE_REF`.
+A constraint whose keyword does not apply to its resolved subject raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else; its operands are not judged.
 A constraint whose `appliesTo` is `ix://filament/native/Clock` or an alias that reaches it is
 admitted with `min` or `max` and a canonical non-negative rational `operands.value`; any other keyword
 raises `CONSTRAINT_NOT_APPLICABLE` at the constraint's `keyword`, a value that is
 not that form raises `INVALID_OPERAND` at `operands/value`, and a part outside
-`i128` raises `INTEGER_OUTSIDE_I128` there. `ix://filament/native/Clock` is admitted as a field
-`typeRef`, an alias `target` and a `reference` `target`.
+`i128` raises `INTEGER_OUTSIDE_I128` there. `ix://filament/native/Clock` is admitted as a field or parameter `typeRef`, an operation result `typeRef`, an alias `target`, a `reference` `target`, a sequence `items`, a map `values`, a tuple position `typeRef` and a variant `payloadType`.
 A clock member is a field or parameter typed `ix://filament/native/Clock` or an alias that reaches it; a
 constraint in its own `constraints` list raises `INVALID_CLOCK_MEMBER` at `<member>/constraints`, and no
 constraint rule applies to that list.
+A clock member whose `nullable` is `true`, whose `defaultKind` is not `none`, or that carries a `defaultValue`, `unit`, `decimal` or `textProfile` raises `INVALID_CLOCK_MEMBER` at that member's `nullable`, `defaultKind`, `defaultValue`, `unit`, `decimal` or `textProfile`, and raises no `UNIT_ON_NON_SCALAR` for its `unit`; a clock result whose `nullable` is `true` raises it at `returns/nullable`.
+A field or parameter, a constraint's `appliesTo`, a sequence `items`, a map `values`, a variant `payloadType`, an operation `returns` and a `reference` `target` whose resolution walk reaches `decimal` and passes no node carrying a decimal policy raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`, at the `values`, at the `payloadType`, at the `returns` and at the `target`; a walk that passes two nodes carrying a decimal policy raises `DECIMAL_POLICY_CONFLICT` once at the nearer node's `decimal`, and the nearer policy judges the walk's operands and default values.
+On a `boolean` subject only `enumValues` applies, and its items are JSON booleans: an item of another type raises `INVALID_OPERAND` at `operands/values/<i>`.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
 through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle

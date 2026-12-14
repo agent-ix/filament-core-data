@@ -1,0 +1,57 @@
+{
+	"id": "OP-014",
+	"title": "A parameter typed by the native decimal and carrying no decimal policy is refused at the parameter",
+	"family": "operation",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/params/0/typeRef",
+			"value": "ix://agent-ix/conformance/Count"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/operations/0/params/0/typeRef",
+			"value": "ix://filament/native/Decimal"
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2311",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/operations/0/params/0",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+					"severity": "error",
+					"message": "a decimal subject carries a decimal policy",
+					"owner": "ix://agent-ix/conformance/Root/resize/size",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 7,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

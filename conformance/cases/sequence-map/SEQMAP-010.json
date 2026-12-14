@@ -1,0 +1,60 @@
+{
+	"id": "SEQMAP-010",
+	"title": "A sequence whose items are an alias of the native clock is admitted",
+	"family": "sequence-map",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "ClockAlias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/ClockAlias",
+				"kind": "alias",
+				"target": "ix://filament/native/Clock"
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/4/items",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/4/items",
+			"value": "ix://agent-ix/conformance/ClockAlias"
+		}
+	],
+	"covers": ["CR-sequence-map"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a sequence `items`, a map `values`, a tuple position `typeRef` and a variant `payloadType`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2325",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

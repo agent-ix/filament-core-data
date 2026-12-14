@@ -113,7 +113,40 @@ fn corpus() -> Vec<Case> {
 /// TC-701: every case's result state and ordered diagnostic list equal
 /// the corpus's authored expectation, code, severity, owner, blocking, pointer
 /// and locus alike.
-#[trace("FR-059-AC-4")]
+#[trace(
+    "FR-059-AC-4",
+    "TC-2180",
+    "FR-050-AC-26",
+    "FR-050-AC-27",
+    "TC-2181",
+    "TC-2182",
+    "TC-2183",
+    "TC-2184",
+    "TC-2185",
+    "TC-2186",
+    "TC-2187",
+    "TC-2188",
+    "TC-2189",
+    "TC-2190",
+    "TC-2191",
+    "FR-144-AC-37",
+    "FR-144-AC-38",
+    "FR-144-AC-39",
+    "FR-144-AC-40",
+    "FR-029-AC-9",
+    "FR-146-AC-2",
+    "FR-144-AC-31",
+    "FR-144-AC-32",
+    "FR-144-AC-33",
+    "FR-144-AC-34",
+    "FR-144-AC-35",
+    "FR-144-AC-36",
+    "FR-146-AC-29",
+    "FR-146-AC-30",
+    "FR-146-AC-31",
+    "FR-146-AC-32",
+    "FR-146-AC-33"
+)]
 #[test]
 fn tc_701_every_case_matches_its_authored_expectation() {
     let cases = corpus();

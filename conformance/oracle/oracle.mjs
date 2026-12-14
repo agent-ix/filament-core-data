@@ -411,6 +411,8 @@ function checkField(field, at, types, out) {
 		);
 	}
 
+	checkDecimalWalk(types, field.typeRef, field, at, at, out);
+
 	// fcd#179: contract 2.0.0 is the only contract, and FR-106 makes `presence`
 	// and `multiplicity` independent members for 2.0.0 — "SHALL NOT be derived
 	// from one another at any layer" (FR-106-CON-2). `PRESENCE_MULTIPLICITY_MISMATCH`
@@ -442,7 +444,8 @@ function checkField(field, at, types, out) {
 	if (
 		field.unit !== undefined &&
 		resolved.status === "resolved" &&
-		resolved.kind !== "scalar"
+		resolved.kind !== "scalar" &&
+		resolved.kind !== "clock"
 	) {
 		out.push(
 			diagnostic(
@@ -460,8 +463,26 @@ function checkField(field, at, types, out) {
 	// which `checkConstraint` judges over the field's own type.
 	const own = Array.isArray(field.constraints) ? field.constraints : [];
 	if (resolved.status === "resolved" && resolved.kind === "clock") {
-		// A clock member holds no constraint of its own (FR-146, "Clock members"):
-		// its one code is the member's, and no constraint rule applies.
+		// A clock member is nullable `false`, has no default, unit, decimal
+		// policy or text profile, and holds no constraint of its own (FR-146,
+		// "Clock members"): its one code is the member's, and no constraint rule
+		// applies.
+		const broken = [];
+		if (field.nullable === true) broken.push("nullable");
+		if (field.defaultKind !== undefined && field.defaultKind !== "none")
+			broken.push("defaultKind");
+		for (const member of ["defaultValue", "unit", "decimal", "textProfile"]) {
+			if (Object.hasOwn(field, member)) broken.push(member);
+		}
+		for (const member of broken) {
+			out.push(
+				diagnostic(
+					"INVALID_CLOCK_MEMBER",
+					`${at}/${member}`,
+					`a clock member does not carry ${member}`,
+				),
+			);
+		}
 		if (own.length > 0)
 			out.push(
 				diagnostic(
@@ -515,6 +536,22 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	// reaches this layer; the applicability table is the only rule left.
 	const allowed = KEYWORD_APPLICABILITY[keyword];
 	if (!allowed) return;
+	// The walk from the subject: a field or parameter that holds the constraint
+	// in its own list starts the walk at itself.
+	const holder =
+		field !== undefined &&
+		typeof field.identity === "string" &&
+		constraint.appliesTo === field.identity;
+	if (holder)
+		checkDecimalWalk(
+			types,
+			field.typeRef,
+			field,
+			at.replace(/\/constraints\/\d+$/, ""),
+			at,
+			out,
+		);
+	else checkDecimalWalk(types, constraint.appliesTo, undefined, "", at, out);
 	// The contract places a constraint that names a field or parameter in that
 	// member's own `constraints` list, where it is judged over the member's
 	// type. Anywhere else a field or parameter identity is no type, so it
@@ -540,6 +577,11 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 		);
 		return;
 	}
+	// A subject that names a declared alias is not itself unresolved: the
+	// alias `target` that ends the chain at nothing carries the finding, and
+	// the keyword is judged over nothing (contracts-v1, "Structural model
+	// detail").
+	if (resolved.status === "unresolved" && resolved.chain.length > 1) return;
 	if (resolved.status !== "resolved") {
 		out.push(
 			diagnostic(
@@ -585,6 +627,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 				`${keyword} does not apply to ${subject}`,
 			),
 		);
+		return;
 	}
 	if (keyword === "pattern") {
 		const operands = isObject(constraint.operands) ? constraint.operands : {};
@@ -602,7 +645,8 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	}
 	if (
 		["min", "max", "exclusiveMin", "exclusiveMax"].includes(keyword) &&
-		resolved.kind === "scalar"
+		resolved.kind === "scalar" &&
+		allowed.includes(subject)
 	) {
 		const operands = isObject(constraint.operands) ? constraint.operands : {};
 		const numeric = ["integer", "decimal", "float32", "float64"].includes(
@@ -685,7 +729,15 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		["values", "map"],
 	]) {
 		if (definition.kind === property && definition[key] !== undefined) {
-			const resolved = resolve(types, definition[key]);
+			const resolved = resolve(types, definition[key], DEPTH_LIMIT, true);
+			checkDecimalWalk(
+				types,
+				definition[key],
+				undefined,
+				"",
+				`${at}/${key}`,
+				out,
+			);
 			if (resolved.status !== "resolved") {
 				out.push(
 					diagnostic(
@@ -698,6 +750,15 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		}
 	}
 
+	if (definition.kind === "reference")
+		checkDecimalWalk(
+			types,
+			definition.target,
+			undefined,
+			"",
+			`${at}/target`,
+			out,
+		);
 	if (definition.kind === "alias" || definition.kind === "reference") {
 		const resolved =
 			definition.kind === "alias"
@@ -741,7 +802,18 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			: []
 		).entries()) {
 			if (isObject(variant) && variant.payloadType !== undefined) {
-				if (resolve(types, variant.payloadType).status !== "resolved") {
+				checkDecimalWalk(
+					types,
+					variant.payloadType,
+					undefined,
+					"",
+					`${at}/variants/${i}/payloadType`,
+					out,
+				);
+				if (
+					resolve(types, variant.payloadType, DEPTH_LIMIT, true).status !==
+					"resolved"
+				) {
 					out.push(
 						diagnostic(
 							"UNRESOLVED_VARIANT_PAYLOAD",
@@ -852,10 +924,34 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			checkField(param, `${at}/operations/${o}/params/${p}`, types, out);
 		}
 		if (isObject(operation.returns)) {
+			checkDecimalWalk(
+				types,
+				operation.returns.typeRef,
+				undefined,
+				"",
+				`${at}/operations/${o}/returns`,
+				out,
+			);
+			const result = resolve(
+				types,
+				operation.returns.typeRef,
+				DEPTH_LIMIT,
+				true,
+			);
 			if (
-				resolve(types, operation.returns.typeRef, DEPTH_LIMIT, true).status !==
-				"resolved"
+				result.status === "resolved" &&
+				result.kind === "clock" &&
+				operation.returns.nullable === true
 			) {
+				out.push(
+					diagnostic(
+						"INVALID_CLOCK_MEMBER",
+						`${at}/operations/${o}/returns/nullable`,
+						"a clock member does not carry nullable",
+					),
+				);
+			}
+			if (result.status !== "resolved") {
 				out.push(
 					diagnostic(
 						"UNRESOLVED_TYPE_REF",
@@ -1255,6 +1351,13 @@ export function verdict(bundle, schemaRows = []) {
 		}
 	}
 
+	for (const [t, definition] of (Array.isArray(ir.types)
+		? ir.types
+		: []
+	).entries()) {
+		if (isObject(definition))
+			TYPE_AT.set(definition, pointer("ir", "types", t));
+	}
 	for (const [t, definition] of (Array.isArray(ir.types)
 		? ir.types
 		: []
@@ -2056,6 +2159,66 @@ function defaultOutsideI128(scalar, value) {
 	if (Array.isArray(value))
 		return value.some((item) => integerOutsideI128(scalar, item));
 	return integerOutsideI128(scalar, value);
+}
+
+/** The pointer of each type definition, so a policy it carries can be named. */
+const TYPE_AT = new WeakMap();
+
+/**
+ * Judges the resolution walk from `start` for a decimal policy (FR-144): a
+ * walk that ends at a decimal scalar and passes no node carrying `decimal`
+ * raises `DECIMAL_POLICY_MISSING` at `site`, and one that passes two raises
+ * `DECIMAL_POLICY_CONFLICT` at the `decimal` of the nearer node. `owner` is
+ * the field or parameter that starts the walk, with its own pointer `ownerAt`.
+ */
+function checkDecimalWalk(types, start, owner, ownerAt, site, out) {
+	const policies = [];
+	if (isObject(owner) && isObject(owner.decimal))
+		policies.push(`${ownerAt}/decimal`);
+	const seen = new Set();
+	let ends = false;
+	for (let current = start; typeof current === "string"; ) {
+		if (seen.has(current)) break;
+		seen.add(current);
+		if (current.startsWith("ix://filament/native/")) {
+			ends =
+				NATIVE_SCALARS.get(current.slice("ix://filament/native/".length)) ===
+				"decimal";
+			break;
+		}
+		const definition = types.get(current);
+		if (!definition) break;
+		if (isObject(definition.decimal) && TYPE_AT.has(definition))
+			policies.push(`${TYPE_AT.get(definition)}/decimal`);
+		if (definition.kind === "alias") {
+			current = definition.target;
+			continue;
+		}
+		ends = definition.kind === "scalar" && definition.scalar === "decimal";
+		break;
+	}
+	if (!ends) return;
+	const [code, path, message] =
+		policies.length === 0
+			? [
+					"DECIMAL_POLICY_MISSING",
+					site,
+					"a decimal subject carries a decimal policy",
+				]
+			: policies.length > 1
+				? [
+						"DECIMAL_POLICY_CONFLICT",
+						policies[0],
+						"a decimal resolution walk carries more than one policy",
+					]
+				: [];
+	if (
+		code &&
+		!out.some(
+			(d) => d.code === `agent-ix.semantic-ir.${code}` && d.pointer === path,
+		)
+	)
+		out.push(diagnostic(code, path, message));
 }
 
 function decimalPolicyFor(types, field, resolved) {

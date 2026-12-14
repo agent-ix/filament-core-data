@@ -1,0 +1,57 @@
+{
+	"id": "PRES-025",
+	"title": "A nullable clock field is refused at its nullable",
+	"family": "field-presence",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/Clock"
+		}
+	],
+	"covers": ["CR-field-presence"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A clock member whose `nullable` is `true`, whose `defaultKind` is not `none`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2325",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/nullable",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+					"severity": "error",
+					"message": "a clock member does not carry nullable",
+					"owner": "ix://agent-ix/conformance/Node/label",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

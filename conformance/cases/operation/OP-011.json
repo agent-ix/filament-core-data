@@ -1,0 +1,66 @@
+{
+	"id": "OP-011",
+	"title": "A nullable clock result is refused at returns/nullable",
+	"family": "operation",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/returns",
+			"value": {
+				"typeRef": "ix://filament/native/Clock",
+				"multiplicity": {
+					"lower": 1,
+					"upper": 1,
+					"ordered": false,
+					"unique": false
+				},
+				"nullable": true
+			}
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a clock result whose `nullable` is `true` raises it at `returns/nullable`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2325",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/operations/0/returns/nullable",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+					"severity": "error",
+					"message": "a clock member does not carry nullable",
+					"owner": "ix://agent-ix/conformance/Root/resize",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

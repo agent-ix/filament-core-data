@@ -1,0 +1,109 @@
+{
+	"id": "UNION-007",
+	"title": "A variant whose payload type is an alias carrying a policy over a scalar carrying another is refused at the alias's decimal",
+	"family": "union",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Money",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Money",
+				"kind": "scalar",
+				"scalar": "decimal",
+				"decimal": {
+					"precision": 10,
+					"scale": 2
+				}
+			}
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "MoneyAlias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/MoneyAlias",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/Money",
+				"decimal": {
+					"precision": 10,
+					"scale": 2
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/6/variants/0/payloadType",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/6/variants/0/payloadType",
+			"value": "ix://agent-ix/conformance/MoneyAlias"
+		}
+	],
+	"covers": ["CR-union"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raises `DECIMAL_POLICY_CONFLICT` once at the nearer node's `decimal`, and the nearer policy judges the walk's operands and default values"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2311",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/11/decimal",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+					"severity": "error",
+					"message": "a decimal resolution walk carries more than one policy",
+					"owner": "ix://agent-ix/conformance/MoneyAlias",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

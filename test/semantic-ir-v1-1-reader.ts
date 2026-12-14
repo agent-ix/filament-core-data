@@ -107,6 +107,51 @@ function decimalPolicies(
 	];
 }
 
+/** The pointer of each type definition, field and parameter. */
+const nodePaths = new WeakMap<JsonObject, string>();
+
+// FR-144: a resolution walk that ends at a decimal scalar passes exactly one
+// node carrying `decimal`: none raises the missing policy at `site`, two raise
+// the conflict at the `decimal` of the nearer node. `owner` is the field or
+// parameter that starts the walk.
+function checkDecimalWalk(
+	types: Map<string, JsonObject>,
+	fields: Map<string, JsonObject>,
+	start: unknown,
+	owner: JsonObject | undefined,
+	site: string,
+	diagnostics: Diagnostic[],
+): void {
+	const resolved = resolveKind(types, start, fields);
+	if (resolved?.kind !== "scalar" || resolved.scalar !== "decimal") return;
+	const policies = [
+		...(owner !== undefined && isObject(owner.decimal) ? [owner] : []),
+		...decimalPolicies(types, start, fields),
+	];
+	if (policies.length === 0) {
+		diagnostics.push({
+			code: "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+			path: site,
+			message: "a decimal subject carries a decimal policy",
+		});
+		return;
+	}
+	if (policies.length < 2) return;
+	const nearer = nodePaths.get(policies[0] as JsonObject);
+	const conflict = {
+		code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+		path: nearer === undefined ? site : `${nearer}.decimal`,
+		message: "a decimal resolution walk carries more than one policy",
+	};
+	// Two walks that share the nearer node name it once.
+	if (
+		!diagnostics.some(
+			(found) => found.code === conflict.code && found.path === conflict.path,
+		)
+	)
+		diagnostics.push(conflict);
+}
+
 // FR-144: a decimal value is a canonical decimal string (an integer part with
 // no leading zero, a fraction part only when the value is not whole and with no
 // trailing zero, no exponent) that has at most `precision - scale` integer
@@ -834,6 +879,7 @@ function checkField(
 			path,
 			message: "a decimal policy applies only to a decimal subject",
 		});
+	checkDecimalWalk(types, fields, field.typeRef, field, path, diagnostics);
 	if (field.multiplicity === undefined) {
 		// fcd#179: 2.0.0 is the only contract, and its schema requires
 		// `multiplicity` on every field, so a document reaching this reader
@@ -931,27 +977,25 @@ function checkConstraint(
 	}
 	const resolved = resolveKind(types, constraint.appliesTo, fields);
 	if (!resolved) {
-		diagnostics.push({
-			code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
-			path: `${path}.appliesTo`,
-			message: `appliesTo does not resolve: ${String(constraint.appliesTo)}`,
-		});
+		// A subject naming a declared alias is not itself unresolved: the alias
+		// `target` that ends the chain at nothing carries the finding.
+		if (types.get(String(constraint.appliesTo))?.kind !== "alias")
+			diagnostics.push({
+				code: "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+				path: `${path}.appliesTo`,
+				message: `appliesTo does not resolve: ${String(constraint.appliesTo)}`,
+			});
 		return;
 	}
 	const policies = decimalPolicies(types, constraint.appliesTo, fields);
-	if (resolved.scalar === "decimal" && policies.length === 0) {
-		diagnostics.push({
-			code: "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
-			path,
-			message: "a decimal constraint carries a decimal policy",
-		});
-	} else if (resolved.scalar === "decimal" && policies.length > 1) {
-		diagnostics.push({
-			code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
-			path,
-			message: "a decimal resolution walk carries more than one policy",
-		});
-	}
+	checkDecimalWalk(
+		types,
+		fields,
+		constraint.appliesTo,
+		undefined,
+		path,
+		diagnostics,
+	);
 	const subject =
 		resolved.kind === "scalar" ? String(resolved.scalar) : resolved.kind;
 	if (!allowed.has(subject)) {
@@ -960,6 +1004,7 @@ function checkConstraint(
 			path,
 			message: `${keyword} does not apply to ${subject}`,
 		});
+		return;
 	}
 	const operands = isObject(constraint.operands) ? constraint.operands : {};
 	if (keyword === "pattern") {
@@ -975,7 +1020,8 @@ function checkConstraint(
 	}
 	if (
 		["min", "max", "exclusiveMin", "exclusiveMax"].includes(keyword) &&
-		resolved.kind === "scalar"
+		resolved.kind === "scalar" &&
+		allowed.has(subject)
 	) {
 		const numeric = [
 			"integer",
@@ -1022,7 +1068,9 @@ function checkConstraint(
 								Math.fround(value) === value
 							: resolved.scalar === "float64"
 								? typeof value === "number" && Number.isFinite(value)
-								: true;
+								: resolved.scalar === "boolean"
+									? typeof value === "boolean"
+									: true;
 			if (!valid) {
 				diagnostics.push({
 					code:
@@ -1125,6 +1173,29 @@ function checkTypeDefinition(
 				"the legacy number scalar is not admitted; use float32 or float64",
 		});
 	}
+	for (const [kind, member] of [
+		["sequence", "items"],
+		["map", "values"],
+		["reference", "target"],
+	] as const)
+		if (definition.kind === kind)
+			checkDecimalWalk(
+				types,
+				fields,
+				definition[member],
+				undefined,
+				`${path}.${member}`,
+				diagnostics,
+			);
+	for (const [index, variant] of asArray(definition.variants).entries())
+		checkDecimalWalk(
+			types,
+			fields,
+			variant.payloadType,
+			undefined,
+			`${path}.variants.${index}.payloadType`,
+			diagnostics,
+		);
 	for (const [index, field] of asArray(definition.fields).entries())
 		checkField(field, `${path}.fields.${index}`, types, fields, diagnostics);
 	for (const [index, constraint] of asArray(definition.constraints).entries())
@@ -1251,6 +1322,14 @@ function checkTypeDefinition(
 			);
 		}
 		if (isObject(operation.returns)) {
+			checkDecimalWalk(
+				types,
+				fields,
+				operation.returns.typeRef,
+				undefined,
+				`${path}.operations.${index}.returns`,
+				diagnostics,
+			);
 			const special = checkSpecialMember(
 				operation.returns,
 				`${path}.operations.${index}.returns`,
@@ -1436,6 +1515,14 @@ export function readSemanticIr(
 				if (typeof identity === "string") fields.set(identity, param);
 			}
 		}
+	}
+	for (const [position, definition] of asArray(document.types).entries()) {
+		nodePaths.set(definition, `types.${position}`);
+		for (const [member, field] of asArray(definition.fields).entries())
+			nodePaths.set(field, `types.${position}.fields.${member}`);
+		for (const [o, operation] of asArray(definition.operations).entries())
+			for (const [q, param] of asArray(operation.params).entries())
+				nodePaths.set(param, `types.${position}.operations.${o}.params.${q}`);
 	}
 	constructShapes.set(types, shapes);
 	const exports = new Set(lockExports);

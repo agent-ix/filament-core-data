@@ -471,6 +471,39 @@ def _check_field(
                 "a decimal policy applies only to a decimal subject",
             )
         )
+    if resolved == ("scalar", "decimal"):
+        # FR-144: a resolution walk ending at a decimal scalar passes exactly one
+        # node carrying `decimal`.
+        sites = [f"{path}.decimal"] if isinstance(field.get("decimal"), dict) else []
+        current, seen = field.get("typeRef"), set()
+        while isinstance(current, str) and current not in seen:
+            seen.add(current)
+            node = types.get(current)
+            if node is None:
+                break
+            if isinstance(node.get("decimal"), dict):
+                position = [i for i, d in enumerate(types.values()) if d is node]
+                sites.append(f"types.{position[0]}.decimal" if position else path)
+            current = node.get("target") if _is_alias(types, node) else None
+        if not sites:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+                    path,
+                    "a decimal subject carries a decimal policy",
+                )
+            )
+        elif len(sites) > 1 and not any(
+            d["code"].endswith(".DECIMAL_POLICY_CONFLICT") and d["path"] == sites[0]
+            for d in out
+        ):
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                    sites[0],
+                    "a decimal resolution walk carries more than one policy",
+                )
+            )
     if "multiplicity" not in field:
         # fcd#179: 2.0.0 is the only contract, and its schema requires
         # `multiplicity` on every field, so a document reaching this reader
@@ -499,12 +532,35 @@ def _check_field(
                     "unit must be a non-empty symbol",
                 )
             )
-        elif resolved is not None and resolved[0] != "scalar":
+        elif resolved is not None and resolved[0] not in {"scalar", "clock"}:
             out.append(
                 _diag(
                     "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR",
                     f"{path}.unit",
                     "unit needs a scalar",
+                )
+            )
+    # A clock member is not nullable and carries no default, unit, decimal
+    # policy or text profile (FR-146, "Clock members").
+    if resolved is not None and resolved[0] == "clock":
+        broken = [
+            member
+            for member, present in (
+                ("nullable", field.get("nullable") is True),
+                ("defaultKind", field.get("defaultKind", "none") != "none"),
+                ("defaultValue", "defaultValue" in field),
+                ("unit", "unit" in field),
+                ("decimal", "decimal" in field),
+                ("textProfile", "textProfile" in field),
+            )
+            if present
+        ]
+        for member in broken:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+                    f"{path}.{member}",
+                    f"a clock member does not carry {member}",
                 )
             )
     # A constrained field keeps its constraints inline, with no alias node
@@ -581,6 +637,15 @@ def _check_constraint(
     applies = constraint.get("appliesTo")
     owner = fields.get(applies) if isinstance(applies, str) else None
     resolved = resolve_kind(types, fields, applies)
+    # A subject naming a declared alias is not itself unresolved: the alias
+    # `target` that ends the chain at nothing carries the finding.
+    if (
+        resolved is None
+        and isinstance(applies, str)
+        and applies in types
+        and (types[applies].get("kind") == "alias")
+    ):
+        return
     # A subject naming a field or parameter belongs in that member's own list.
     if resolved is None or (
         owner is not None
@@ -595,6 +660,43 @@ def _check_constraint(
         )
         return
     kind, scalar = resolved
+    if resolved == ("scalar", "decimal"):
+        # FR-144: a resolution walk ending at a decimal scalar passes exactly one
+        # node carrying `decimal`.
+        sites = (
+            [f"{path.rsplit('.constraints.', 1)[0]}.decimal"]
+            if owner is not None and isinstance(owner.get("decimal"), dict)
+            else []
+        )
+        current, seen = owner.get("typeRef") if owner is not None else applies, set()
+        while isinstance(current, str) and current not in seen:
+            seen.add(current)
+            node = types.get(current)
+            if node is None:
+                break
+            if isinstance(node.get("decimal"), dict):
+                position = [i for i, d in enumerate(types.values()) if d is node]
+                sites.append(f"types.{position[0]}.decimal" if position else path)
+            current = node.get("target") if _is_alias(types, node) else None
+        if not sites:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+                    path,
+                    "a decimal constraint carries a decimal policy",
+                )
+            )
+        elif len(sites) > 1 and not any(
+            d["code"].endswith(".DECIMAL_POLICY_CONFLICT") and d["path"] == sites[0]
+            for d in out
+        ):
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                    sites[0],
+                    "a decimal resolution walk carries more than one policy",
+                )
+            )
     if kind == "clock":
         # A clock member holds no constraint of its own; a clock subject is
         # bounded only by `min` and `max` with a canonical non-negative
@@ -650,6 +752,7 @@ def _check_constraint(
                 f"{keyword} does not apply to {subject}",
             )
         )
+        return
     operands = (
         constraint.get("operands")
         if isinstance(constraint.get("operands"), dict)
@@ -669,7 +772,7 @@ def _check_constraint(
                     str(error),
                 )
             )
-    if keyword in BOUNDS and kind == "scalar":
+    if keyword in BOUNDS and kind == "scalar" and subject in allowed:
         value = operands.get("value")
         ok = _exact_numeric_admitted(
             scalar,
@@ -700,7 +803,9 @@ def _check_constraint(
         if not isinstance(enum_values, list):
             enum_values = []
         for index, value in enumerate(enum_values):
-            if scalar in _EXACT_NUMERIC_SCALARS and not _exact_numeric_admitted(
+            if (
+                scalar in _EXACT_NUMERIC_SCALARS | {"boolean"}
+            ) and not _exact_numeric_admitted(
                 scalar,
                 value,
                 _decimal_policy(types, fields, constraint.get("appliesTo")),
@@ -753,6 +858,72 @@ def _check_type(
                     "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
                     f"{path}.target",
                     "a reference cannot name an option value type",
+                )
+            )
+    walks = [
+        (definition.get(member), f"{path}.{member}")
+        for kind, member in (
+            ("sequence", "items"),
+            ("map", "values"),
+            ("reference", "target"),
+        )
+        if definition.get("kind") == kind
+    ]
+    walks += [
+        (variant.get("payloadType"), f"{path}.variants.{index}.payloadType")
+        for index, variant in enumerate(_objects(definition.get("variants")))
+    ]
+    walks += [
+        (
+            operation["returns"].get("typeRef"),
+            f"{path}.operations.{index}.returns",
+        )
+        for index, operation in enumerate(_objects(definition.get("operations")))
+        if isinstance(operation.get("returns"), dict)
+    ]
+    for start, site in walks:
+        if not isinstance(start, str):
+            continue
+        # FR-144: a resolution walk from the start that ends at a decimal scalar
+        # passes exactly one node carrying `decimal`.
+        current, seen, sites, ends = start, set(), [], False
+        while isinstance(current, str) and current not in seen:
+            seen.add(current)
+            if _native_scalar(current) is not None:
+                ends = _native_scalar(current) == "decimal"
+                break
+            node = types.get(current)
+            if node is None:
+                break
+            if isinstance(node.get("decimal"), dict):
+                position = [i for i, d in enumerate(types.values()) if d is node]
+                sites.append(f"types.{position[0]}.decimal" if position else path)
+            if _is_alias(types, node):
+                current = node.get("target")
+                continue
+            ends = node.get("kind") == "scalar" and node.get("scalar") == "decimal"
+            break
+        if ends and not sites:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+                    site,
+                    "a decimal subject carries a decimal policy",
+                )
+            )
+        elif (
+            ends
+            and len(sites) > 1
+            and not any(
+                d["code"].endswith(".DECIMAL_POLICY_CONFLICT") and d["path"] == sites[0]
+                for d in out
+            )
+        ):
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                    sites[0],
+                    "a decimal resolution walk carries more than one policy",
                 )
             )
     is_record = _is_edge_kind(definition.get("kind"))
@@ -875,6 +1046,21 @@ def _check_type(
                         "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
                         f"{path}.operations.{index}.returns.typeRef",
                         "returns does not resolve",
+                    )
+                )
+            result = resolve_kind(
+                types, fields, returns.get("typeRef"), allow_field=False
+            )
+            if (
+                result is not None
+                and result[0] == "clock"
+                and (returns.get("nullable") is True)
+            ):
+                out.append(
+                    _diag(
+                        "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+                        f"{path}.operations.{index}.returns.nullable",
+                        "a clock result is not nullable",
                     )
                 )
             _check_multiplicity(

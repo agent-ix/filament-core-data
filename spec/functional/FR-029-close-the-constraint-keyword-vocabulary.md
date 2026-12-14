@@ -44,6 +44,7 @@ checks are delegated to Filament.
 - The `format` keyword SHALL take `operands { name: string }` where `name` is a namespaced format identifier, and apply only to `string` scalars.
 - If a constraint's keyword is applied to a type whose resolved structural kind or scalar is outside the keyword's applicability, then IR validation SHALL fail at the constraint with its locus.
 - If a constraint's operands do not match the operand schema for its keyword, then IR validation SHALL fail at the constraint with its locus.
+- If a constraint's keyword does not apply to its resolved subject, then every reader SHALL raise `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else; its operands are not judged.
 - The IR SHALL NOT provide an escape keyword or free-form operand carrier; vendor constraints use the namespaced `extensions[]` mechanism instead.
 
 ## Constraints
@@ -65,6 +66,7 @@ checks are delegated to Filament.
 | FR-029-AC-6 | The config-service FR-006 `versionNumber` bound (`min: 1`) is expressed as a typed constraint in `fixtures/semantic/v1/positive/config-version-v2.json`. | Analysis |
 | FR-029-AC-7 | A `minLength` constraint applied to an `integer` scalar fails validation with the constraint's locus. | Test |
 | FR-029-AC-8 | A `pattern` constraint whose `regex` does not compile under `ecma-262` fails validation. | Test |
+| FR-029-AC-9 | A `min` bound on a `string` field and a `min` bound on a `uuid` field raise `CONSTRAINT_NOT_APPLICABLE` at the constraint and no `INVALID_OPERAND`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2190) |
 
 ## Dependencies
 

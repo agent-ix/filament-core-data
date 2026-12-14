@@ -1,0 +1,82 @@
+{
+	"id": "CONS-049",
+	"title": "A bound whose subject is an alias carrying a decimal policy over the native decimal is admitted",
+	"family": "constraint",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "MoneyAlias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/MoneyAlias",
+				"kind": "alias",
+				"target": "ix://filament/native/Decimal",
+				"decimal": {
+					"precision": 10,
+					"scale": 2
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/identity",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/decimal-bound",
+					"keyword": "min",
+					"appliesTo": "ix://agent-ix/conformance/MoneyAlias",
+					"operands": {
+						"value": "1.5"
+					},
+					"diagnosticCode": "agent-ix.conformance.DECIMAL_BOUND",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2311",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

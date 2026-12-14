@@ -602,6 +602,7 @@ def supplementary(bundle: Any, ir: Any) -> list[dict[str, str]]:
             if (
                 isinstance(element, str)
                 and element not in types
+                and element != "ix://filament/native/Clock"
                 and reader._native_scalar(element) is None
             ):
                 out.append(
@@ -616,6 +617,7 @@ def supplementary(bundle: Any, ir: Any) -> list[dict[str, str]]:
             if (
                 isinstance(payload, str)
                 and payload not in types
+                and payload != "ix://filament/native/Clock"
                 and reader._native_scalar(payload) is None
             ):
                 out.append(

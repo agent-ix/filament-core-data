@@ -1051,6 +1051,128 @@
 			],
 			"sites": ["/ir/types/8/fields/1/decimal/scale"],
 			"derivation": "a decimal scale above 2^53 - 1 exceeds the schema maximum of 38, so the schema refuses it at the scale."
+		},
+		{
+			"id": "frame-empty",
+			"applicator": "required and additionalProperties",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/9/operations/0/identity",
+					"value": "ix://agent-ix/conformance/Root/resize"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/9/operations/0/frame",
+					"value": {}
+				}
+			],
+			"sites": ["/ir/types/9/operations/0/frame"],
+			"derivation": "the frame schema requires modifies, creates and deletes, so an empty frame fails once, at the frame."
+		},
+		{
+			"id": "frame-extra-member",
+			"applicator": "required and additionalProperties",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/9/operations/0/identity",
+					"value": "ix://agent-ix/conformance/Root/resize"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/9/operations/0/frame",
+					"value": {
+						"modifies": [],
+						"creates": [],
+						"deletes": [],
+						"bogus": 1
+					}
+				}
+			],
+			"sites": ["/ir/types/9/operations/0/frame"],
+			"derivation": "the frame schema names no member bogus, so additionalProperties fails once, at the frame."
+		},
+		{
+			"id": "frame-one-missing",
+			"applicator": "required and additionalProperties",
+			"criteria": ["FR-036-AC-23"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/9/operations/0/identity",
+					"value": "ix://agent-ix/conformance/Root/resize"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/9/operations/0/frame",
+					"value": {
+						"modifies": [],
+						"creates": []
+					}
+				}
+			],
+			"sites": ["/ir/types/9/operations/0/frame"],
+			"derivation": "the frame schema requires deletes, so the absent member fails once, at the frame."
+		},
+		{
+			"id": "decimal-precision-absent-scale-above-one",
+			"applicator": "allOf if/then maximum",
+			"criteria": ["FR-144-AC-5"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/8/fields/1/identity",
+					"value": "ix://agent-ix/conformance/Node/label"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/1/typeRef",
+					"value": "ix://filament/native/Decimal"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/decimal",
+					"value": {
+						"scale": 2
+					}
+				}
+			],
+			"sites": ["/ir/types/8/fields/1/decimal/scale"],
+			"derivation": "an absent precision satisfies every if that tests it, so the then of precision 1 caps the scale at 1 and a scale of 2 fails at the scale, a failure below the required failure at the policy that hides it."
+		},
+		{
+			"id": "decimal-precision-absent-scale-one",
+			"applicator": "allOf if/then maximum",
+			"criteria": ["FR-144-AC-5"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "test",
+					"path": "/ir/types/8/fields/1/identity",
+					"value": "ix://agent-ix/conformance/Node/label"
+				},
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/1/typeRef",
+					"value": "ix://filament/native/Decimal"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/decimal",
+					"value": {
+						"scale": 1
+					}
+				}
+			],
+			"sites": ["/ir/types/8/fields/1/decimal"],
+			"derivation": "an absent precision selects every then, each admits a scale of 1, so only required fails, at the policy."
 		}
 	]
 }
