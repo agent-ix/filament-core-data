@@ -185,13 +185,17 @@ two kinds of place"), so FSL intake and the FCD readers agree by construction:
   policy applies only to a decimal subject. The published schema admits the
   member on the node, so the refusal is the reader's.
 - A node whose own walk ends at nothing or closes a cycle, a field or
-  parameter typed by the native `Clock`, and a member or `returns` typed by a
-  unit, raises nothing at its
-  `decimal` under the rule above: the alias `target` that is at fault, or
-  `INVALID_CLOCK_MEMBER` or `INVALID_QUANTITY_MEMBER` (FR-146), is the one
-  diagnostic. An operation `returns` over the native `Clock` that carries
-  `decimal` raises the `DECIMAL_POLICY_CONFLICT` above and no
-  `INVALID_CLOCK_MEMBER`.
+  parameter typed by the native `Clock`, and a field, parameter or `returns`
+  typed by a unit, raises nothing at its `decimal` under the rule above: the
+  alias `target` that is at fault, or `INVALID_CLOCK_MEMBER` or
+  `INVALID_QUANTITY_MEMBER` (FR-146), is the one diagnostic. An operation
+  `returns` over the native `Clock` that carries `decimal` raises the
+  `DECIMAL_POLICY_CONFLICT` above and no `INVALID_CLOCK_MEMBER`.
+- An alias that carries `decimal` over the native `Clock` or over a unit is a
+  type that is no decimal scalar and raises the `DECIMAL_POLICY_CONFLICT`
+  above. A node whose `typeRef` or `target` names a field or a parameter has
+  no walk, because that reference resolves to no declared type, and raises
+  nothing at its `decimal`.
 
 ### Value sites
 
@@ -219,9 +223,16 @@ field whose subject is `any` is not a value site (FR-139).
   however many elements of a collection default break it; a default that is an
   integer outside `i128::MIN..=i128::MAX` raises `INTEGER_OUTSIDE_I128` there
   instead, as every integer value does.
-- A `defaultValue` is judged only on a numeric subject: a default of a
-  `string`, `boolean`, `bytes`, `uuid`, `date`, `datetime` or `duration`
-  subject raises no diagnostic from a reader, whatever its JSON type.
+- The spelling rule above judges only the `defaultValue` of a numeric subject.
+  A `defaultValue` that is JSON `null` is admitted only on a member whose
+  `nullable` is `true`. The `defaultValue` of a member whose
+  `multiplicity.upper` is absent or greater than 1 is a JSON array whose
+  elements are each judged as a single value and none is `null`; the
+  `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array. A
+  `defaultValue` that breaks either rule raises `INVALID_DEFAULT_VALUE` at the
+  `defaultValue`, once, whatever its subject. A default array that holds an
+  integer outside `i128::MIN..=i128::MAX` raises `INTEGER_OUTSIDE_I128` whatever
+  the element's position.
 - A value site on an `integer` subject written as a JSON number SHALL raise the
   site's code whatever its magnitude: `1` is refused and `"1"` is admitted.
 - A `date`, `datetime` or `duration` bound keeps its ISO 8601 string operand
@@ -589,7 +600,12 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-55 | An `integer` field whose `defaultValue` is `"170141183460469231731687303715884105728"` raises `INTEGER_OUTSIDE_I128` at the `defaultValue` and no `INVALID_DEFAULT_VALUE`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2268) |
 | FR-144-AC-56 | A `float32` field whose `defaultValue` is the JSON number `0.1` raises `INVALID_DEFAULT_VALUE` at the `defaultValue`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2269) |
 | FR-144-AC-57 | A collection `integer` field whose `defaultValue` array holds a JSON number raises `INVALID_DEFAULT_VALUE` at the `defaultValue` and not at the element, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2270) |
-| FR-144-AC-58 | A `string` field whose `defaultValue` is the JSON number `42` and a `boolean` field whose `defaultValue` is the string `"true"` raise no diagnostic, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2271) |
+| FR-144-AC-58 | A single-valued `string` field whose `defaultValue` is the JSON number `42` and a single-valued `boolean` field whose `defaultValue` is the string `"true"` raise no diagnostic, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2271) |
+| FR-144-AC-59 | An alias carrying `decimal` over `ix://filament/native/Clock`, and an alias carrying `decimal` over a unit, raise one `DECIMAL_POLICY_CONFLICT` at the alias `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2280) |
+| FR-144-AC-60 | An alias carrying `decimal` whose `target` names a field raises nothing at its `decimal`, and the `target` raises `UNRESOLVED_TYPE_REF`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2281) |
+| FR-144-AC-61 | An `integer` field whose default array holds an integer outside `i128` raises `INTEGER_OUTSIDE_I128` at the `defaultValue` whether the element comes first or second, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2282) |
+| FR-144-AC-62 | A `null` `defaultValue` is admitted on a nullable `integer` or `string` member and raises `INVALID_DEFAULT_VALUE` at the `defaultValue` on a member that is not nullable, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2283) |
+| FR-144-AC-63 | An array `defaultValue` on a single-valued member and a non-array `defaultValue` on a multi-valued member raise `INVALID_DEFAULT_VALUE` at the `defaultValue`, whatever the subject, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2284) |
 
 ## Dependencies
 
