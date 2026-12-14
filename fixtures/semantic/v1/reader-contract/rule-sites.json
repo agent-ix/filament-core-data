@@ -1,5 +1,5 @@
 {
-	"$comment": "Rules outside the schema that raise SCHEMA_VIOLATION (FR-144-AC-27, FR-068-AC-52, FR-142-AC-21). Each row patches a schema-valid base bundle with `ops` and states the SCHEMA_VIOLATION pointers every implementation reports; a row with no `sites` is admitted. `derivation` shows how the sites follow from the rule, not from an implementation's output. Read by the oracle, the Rust IR reader, the Rust TypeScript admission and the Python adapter.",
+	"$comment": "Rules outside the schema that raise SCHEMA_VIOLATION (FR-144-AC-27, FR-068-AC-52, FR-142-AC-21). Each row patches a schema-valid base bundle with `ops` and states the SCHEMA_VIOLATION pointers every implementation reports; a row with no `sites` is admitted. `derivation` shows how the sites follow from the rule, not from an implementation's output. Read by the oracle, the Rust IR reader and the Rust TypeScript admission.",
 	"rows": [
 		{
 			"id": "counter-start-line",

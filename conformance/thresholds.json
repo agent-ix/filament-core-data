@@ -30,16 +30,6 @@
 			"permittedDivergences": 0,
 			"mutationDetectionScore": 1.0,
 			"rationale": "It locates by RFC 6901 pointers as the oracle does, so no divergence is expected."
-		},
-		{
-			"adapter": "python-backend",
-			"owningIssue": "PLAT-293",
-			"status": "proposed",
-			"constructRegisterCoverage": 1.0,
-			"corpusPassRate": 1.0,
-			"permittedDivergences": 0,
-			"mutationDetectionScore": 1.0,
-			"rationale": "The Python backend shares the oracle's JSON Schema dialect and pointer scheme. Four divergences are registered against it (OP-007 and OP-008: the reader does not read operation `fails`) under PLAT-2236; `permittedDivergences` is the target once they close. `mutationDetectionScore` stays proposed while the fuzz and mutation work is deferred."
 		}
 	]
 }

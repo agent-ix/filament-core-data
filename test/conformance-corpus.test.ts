@@ -422,12 +422,6 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 	it("TC-292 keeps the independent alias expansion budgets aligned", () => {
 		expect(manifest.depthLimit).toBe(256);
 		expect(oracle.DEPTH_LIMIT).toBe(manifest.depthLimit);
-		const pythonAdapter = readFileSync(
-			join(CONF, "adapters", "python-backend", "adapter.py"),
-			"utf8",
-		);
-		const pythonDepth = pythonAdapter.match(/^DEPTH_LIMIT = (\d+)$/m)?.[1];
-		expect(Number(pythonDepth)).toBe(manifest.depthLimit);
 	});
 
 	it("TC-293 five resolution failures carry five distinct codes", () => {
@@ -997,11 +991,11 @@ describe("TC-302..313 the differential harness (FR-037)", () => {
 		const report = run({
 			adapterResults: {
 				"typescript-backend": wrong("typescript-backend"),
-				"python-backend": wrong("python-backend"),
+				"rust-backend": wrong("rust-backend"),
 			},
 		}) as { adapters: { adapter: string; failed: number }[]; exitCode: number };
 		expect(report.exitCode).toBe(1);
-		for (const adapter of ["typescript-backend", "python-backend"]) {
+		for (const adapter of ["typescript-backend", "rust-backend"]) {
 			expect(
 				report.adapters.find((row) => row.adapter === adapter)?.failed,
 				adapter,
@@ -1372,13 +1366,12 @@ describe("TC-302..313 the differential harness (FR-037)", () => {
 		).toBe(1);
 	});
 
-	it("TC-313 the registry declares the four slots with owning issues and the ownership note", () => {
+	it("TC-313 the registry declares the three slots with owning issues and the ownership note", () => {
 		const ids = (
 			registry.adapters as { id: string; owningIssue: string; status: string }[]
 		).map((one) => one.id);
 		expect(ids.sort()).toEqual([
 			"compiler-frontend",
-			"python-backend",
 			"rust-backend",
 			"typescript-backend",
 		]);

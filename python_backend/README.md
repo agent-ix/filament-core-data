@@ -75,11 +75,7 @@ measurement. Nothing here opens a network connection.
 - It publishes nothing. The issue #23 safety gate forbids PyPI publication and
   backend consumer migration; publication is issue #11 and additionally passes
   agent-ix/quoin#290.
-- It does not wire the conformance corpus's `python-backend` adapter slot. That
-  slot needs a reader that emits contract diagnostics with registry codes, which
-  a package of generated types cannot be. The account here says what the
-  generated surface *can* decide — 68 of 106 cases, agreeing with the oracle on
-  all 68 — and the reader is filed as issue #65.
+- It has no conformance adapter slot.
 - It does not decide the reference-target rule, which ADR-0009 states.
 - It owns no hand-written Python generator, and FR-077-CON-1 forbids introducing
   one absent a reviewed P0 gap.

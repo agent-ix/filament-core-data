@@ -191,7 +191,7 @@ implementations come to disagree.
 ## Status
 
 **Accepted.** The rule is normative for `contracts-v1.md` and for the issue #20
-oracle. The conformance register no longer carries the gap: the oracle, the Rust reader, the
-TypeScript reader and the Python adapter each apply the rule, and the corpus's REF-005 case
+oracle. The conformance register no longer carries the gap: the oracle and the Rust reader
+each apply the rule, and the corpus's REF-005 case
 is matched by every adapter. What remains open is the mapping of a manifest import to
 the exports it provides, which `conformance/contract-gaps.json` GAP-013 records.

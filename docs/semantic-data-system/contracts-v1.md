@@ -416,8 +416,8 @@ construct before any type uses it. Every other unused kind is refused. Every dec
 against the same core vocabulary and declaration requirements regardless of
 use. A type or population whose `kind` names no `constructs` entry is refused with
 `SCHEMA_VIOLATION` at its `kind`; a kind declared twice is refused at the later entry's `kind`, and a kind no type or population is of, other than one carrying the population meaning, at its first entry's `kind`; a declaration outside the vocabulary or its declaration requirements is refused at the
-failing member of the declaration. The Rust IR reader, the Python reader and the independent oracle
-apply all of these rules. The Python conformance adapter applies these checks before
+failing member of the declaration. The Rust IR reader and the independent oracle
+apply all of these rules, and apply these checks before
 cross-field semantic rules; construct identity axes do not declare semantic
 identities. A member whose presence is `forbidden` is refused, and a
 `required` member must be present.
@@ -737,7 +737,6 @@ chain of 256 links resolves. A longer chain reports
 `agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED` at the exceeding alias's target.
 The oracle also uses that budget for composite and package graph expansion.
 The Rust corpus adapter passes the manifest value as `RuleLimits.alias_depth`.
-The Python conformance adapter uses its own alias-expansion default of 256.
 The `typescript-backend` adapter passes the manifest value as its alias-depth
 bound, as the Rust corpus adapter does. The Rust reader's standalone defaults impose no nesting or
 alias-depth limit. It uses an iterative walk and applies each bound its

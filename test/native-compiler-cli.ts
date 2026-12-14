@@ -62,9 +62,21 @@ export function inspectIr(document: unknown) {
 		if (result.status > 1 || !result.stdout)
 			throw new Error(`inspect failed (${result.status}): ${result.stderr}`);
 		return JSON.parse(result.stdout) as {
-			diagnostics: { code: string; pointer: string }[];
+			diagnostics: { code: string; pointer: string; message: string }[];
 		};
 	});
+}
+
+/**
+ * The Rust IR reader's diagnostics for one document, run as a process:
+ * `path` is the dotted spelling of the diagnostic pointer below `/ir`.
+ */
+export function readSemanticIr(document: unknown) {
+	return inspectIr(document).diagnostics.map(({ code, pointer, message }) => ({
+		code,
+		path: pointer.replace(/^\/ir\/?/, "").replaceAll("/", "."),
+		message,
+	}));
 }
 
 export function generateFiles(target: string, document: unknown) {

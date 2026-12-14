@@ -59,18 +59,6 @@ export const PER_CONSTRUCT = 10;
 export const COMBINED = 300;
 
 /**
- * Shapes the generator leaves out, each owned by a ticket that decides the
- * contract question first.
- */
-export const EXCLUSIONS = [
-	{
-		ticket: "PLAT-2294",
-		shape:
-			"a string that ends in a line feed, where the Python `$` also matches before the final line feed",
-	},
-];
-
-/**
  * Adapters whose registered command does not read the staged directory. The
  * `rust-backend` command answers the corpus manifest it finds in its working
  * directory; the same reader answers the staged bundles through
@@ -90,17 +78,6 @@ const VALID_DATES = [
 	"2026-01-01T00:00:00.25+01:00",
 	"2026-01-01t00:00:00z",
 ];
-
-/**
- * The date-time shapes an adapter's library refuses although they are valid.
- * `rfc3339-validator`, which `python-backend` uses, has no leap second and no
- * year 0000, so it refuses exactly those two shapes.
- */
-const LIBRARY_REFUSES = {
-	"python-backend": (text) =>
-		/^0000-/u.test(text) ||
-		/:60(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})$/u.test(text),
-};
 
 const BUNDLE_SCHEMA =
 	"https://schemas.agent-ix.org/filament-core-data/conformance/v1/input-bundle.schema.json";
@@ -125,29 +102,6 @@ export function prng(seed) {
 }
 
 const sites = (bundle) => schemaSites(bundle).map((site) => site.pointer);
-
-/**
- * The sites an adapter states for one generated bundle: the oracle's, plus each
- * `observedAt` the adapter's library refuses although it is valid.
- */
-function sitesFor(adapterId, row) {
-	const found = row.sites ?? sites(row.bundle);
-	const refuses = LIBRARY_REFUSES[adapterId];
-	const occurrences = row.bundle?.ir?.occurrences;
-	if (refuses === undefined || !Array.isArray(occurrences)) return found;
-	const added = occurrences.flatMap((occurrence, position) =>
-		typeof occurrence?.observedAt === "string" && refuses(occurrence.observedAt)
-			? [`/ir/occurrences/${position}/observedAt`]
-			: [],
-	);
-	const all = [...new Set([...found, ...added])];
-	return all
-		.filter(
-			(path) =>
-				!all.some((other) => other !== path && other.startsWith(`${path}/`)),
-		)
-		.sort(compareCodeUnits);
-}
 
 /** Valid date-time values as bundles with no site. */
 export function dateBundles() {
@@ -635,7 +589,7 @@ export function run(options = {}) {
 				.filter((entry) => entry.diagnostic.code.endsWith(".SCHEMA_VIOLATION"))
 				.map((entry) => entry.pointer)
 				.sort(compareCodeUnits);
-			const want = sitesFor(adapter.id, row);
+			const want = row.sites ?? sites(row.bundle);
 			if (canonical(got) === canonical(want)) agree += 1;
 			else
 				differ.push({

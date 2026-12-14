@@ -278,7 +278,7 @@ against the TypeSpec frontend on a shared case authored in both dialects.
   the slot needs an IR reader that emits contract diagnostics, which a package
   of generated types cannot produce, so issue #23 delivers a read-only advisory
   account, leaves the slot `unavailable` and its rows unmet, and files that
-  reader as its own ticket. The corpus's `reference`-target cases follow ADR-0009.
+  reader as its own ticket. The `python-backend` slot was retired in PLAT-2337. The corpus's `reference`-target cases follow ADR-0009.
 - Revising the emitted semantic-IR shape, generating or publishing a Rust,
   TypeScript, or Python package, or moving any consumer as part of issue #27;
   those belong to issues #19, #21, #22, #23, and #11.

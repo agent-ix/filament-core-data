@@ -1,5 +1,5 @@
 {
-	"$comment": "Schema-violation sites (FR-036-AC-18, FR-068-AC-45, FR-068-AC-46). Each row patches a base bundle with `ops` (RFC 6902 add, replace, remove) and states the `SCHEMA_VIOLATION` pointers every implementation reports under the contracts-v1 schema-violation site rule. `derivation` shows how the sites follow from the rule, not from an implementation's output. A base `rational-value-type` is the reader-contract fixture of that name as the bundle's `ir`. Read by the oracle, the Rust IR reader, the Rust TypeScript admission and the Python adapter.",
+	"$comment": "Schema-violation sites (FR-036-AC-18, FR-068-AC-45, FR-068-AC-46). Each row patches a base bundle with `ops` (RFC 6902 add, replace, remove) and states the `SCHEMA_VIOLATION` pointers every implementation reports under the contracts-v1 schema-violation site rule. `derivation` shows how the sites follow from the rule, not from an implementation's output. A base `rational-value-type` is the reader-contract fixture of that name as the bundle's `ir`. Read by the oracle, the Rust IR reader and the Rust TypeScript admission.",
 	"rows": [
 		{
 			"id": "pure-one-list",

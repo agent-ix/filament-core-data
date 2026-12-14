@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import json
 from enum import Enum
+from pathlib import Path
 
 from python_backend.generated.pydantic_v2_basemodel import semantic_ir_schema
-from tests.semantic_ir_reader import SCHEMA_ROOT
+
+SCHEMA_ROOT = Path(__file__).resolve().parents[1] / "schema" / "semantic" / "v1"
 
 VOCABULARY = json.loads((SCHEMA_ROOT / "construct-vocabulary.json").read_text())
 SCHEMA = json.loads((SCHEMA_ROOT / "semantic-ir.schema.json").read_text())

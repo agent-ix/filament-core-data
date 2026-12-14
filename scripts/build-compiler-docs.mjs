@@ -43,8 +43,8 @@ used in Rust are registered.
 
 \`agent-ix.semantic-ir.*\` names a defect in the *shape of an IR document*. Its
 spellings are exactly the ones the issue #34 readers already emit, which is what
-lets the compiler's reader, the issue #34 TypeScript reader and the Python
-reader be compared code for code on every published negative case.
+lets the compiler's reader and the oracle be compared code for code on
+every published negative case.
 
 A \`constraint.diagnosticCode\` inside an emitted document is a datum for a
 consumer to raise when that constraint fails. It is not a compiler diagnostic and

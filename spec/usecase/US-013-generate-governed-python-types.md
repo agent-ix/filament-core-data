@@ -57,7 +57,8 @@ oracle's cross-field readings need an IR reader, a different artefact from the
 types this story qualifies. This story therefore delivers a read-only advisory
 account of what the generated Pydantic surface decides about each corpus case,
 leaves the slot `unavailable` and its rows unmet, and files the reader-and-emitter
-as its own ticket. Cases REF-001..004 follow ADR-0009.
+as its own ticket. Cases REF-001..004 follow ADR-0009. The `python-backend` slot was
+retired in PLAT-2337: the Rust IR reader and the oracle answer the corpus.
 
 ## Acceptance Examples (Illustrative)
 

@@ -60,7 +60,7 @@ than repair it silently or leave it implied.
 |---|---|---|---|
 | FR-077-CON-1 | This requirement SHALL introduce no hand-written Python generator: a gap the maintainer judges P0 goes to the program owner as a reviewed decision recorded in `gaps.json`, and the generator remains upstream until that review lands. | Integrity | Test |
 | FR-077-CON-2 | The maintainer SHALL derive a probe's expected retention from the contract rather than from the measurement, never weakening an expectation to make a family pass. | Integrity | Manual |
-| FR-077-CON-3 | The conformance corpus SHALL NOT be edited, rebaselined, or blessed from a run by this requirement; its `blessedFromRun` stays false and its registry keeps the `python-backend` slot `unavailable`. | Integrity | Analysis |
+| FR-077-CON-3 | The conformance corpus SHALL NOT be edited, rebaselined, or blessed from a run by this requirement; its `blessedFromRun` stays false and its registry declares no `python-backend` slot. | Integrity | Analysis |
 
 ## Acceptance Criteria
 

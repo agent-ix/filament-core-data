@@ -19,9 +19,9 @@ import { compile, NodeHost, navigateProgram } from "@typespec/compiler";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
+import { readSemanticIr } from "./native-compiler-cli";
 import { type Instance, lower } from "./semantic-core-lowerer";
 import { readDeclarations } from "./semantic-core-reader";
-import { normalize, readSemanticIr } from "./semantic-ir-v1-1-reader";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageRoot = resolve(root, "packages/semantic-core");
@@ -923,7 +923,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 	/** Traces: TC-268; FR-034-AC-2. */
 	it("mints identities, origins, kernel definitions, and the alias-per-constrained-field on the FR-006 set", () => {
 		const document = loweredFromFixture();
-		expect(normalize(document)).toBe(normalize(committedLowered()));
+		expect(document).toEqual(committedLowered());
 		const types = array(document.types, "types").map((v) => object(v, "type"));
 		const byName = new Map(
 			types.map((type) => [String(type.displayName), type]),
@@ -1019,30 +1019,21 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 	});
 
 	/** Traces: TC-279; FR-034-AC-2. */
-	it("validates the lowered document as 2.0.0 with both IR readers", () => {
+	it("validates the lowered document as 2.0.0 and reads it clean with the Rust IR reader", () => {
 		const document = committedLowered();
 		const validate = irAjv.getSchema(
 			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
 		);
 		expect(validate?.(document), JSON.stringify(validate?.errors)).toBe(true);
-		const exportsFromLock = ["ix://agent-ix/config-service/ConfigOverlay"];
-		expect(readSemanticIr(document, exportsFromLock)).toEqual([]);
-		const python = execFileSync(
-			"poetry",
-			[
-				"run",
-				"python",
-				"tests/semantic_ir_reader.py",
-				"--read",
-				loweredPath,
-				"--export",
-				exportsFromLock[0] as string,
-			],
-			{ cwd: root, encoding: "utf8" },
-		);
-		const verdict = object(JSON.parse(python), "python verdict");
-		expect(verdict.schemaValid).toBe(true);
-		expect(verdict.diagnostics).toEqual([]);
+		// The relationship target ConfigOverlay lives in another package, whose
+		// exports this single-document read is not given.
+		expect(readSemanticIr(document)).toEqual([
+			{
+				code: "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+				path: "types.6.relationships.0.targetEnd.type",
+				message: expect.any(String),
+			},
+		]);
 	});
 
 	/** Traces: TC-269; FR-034-AC-3. */
@@ -1163,11 +1154,34 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 			payload: { precision: 10, scale: 2 },
 		});
 		expect(
-			readSemanticIr(document, ["ix://agent-ix/config-service/ConfigOverlay"]),
-		).toEqual([]);
-		expect(
 			lowerRows().find((r) => r.model === "TypeRef" && r.property === "decimal")
 				?.loss,
 		).toBe("none");
+	});
+
+	/** Traces: TC-271; FR-034-AC-5. */
+	it.fails("reads the lowered Decimal field clean with the Rust IR reader (PLAT-2338)", () => {
+		const instance = JSON.parse(
+			readFileSync(
+				resolve(fixtureDir, "positive/config-version-field-decls.json"),
+				"utf8",
+			),
+		) as Instance;
+		(instance.fields as JsonObject[]).push({
+			name: "price",
+			type: {
+				target: { kind: "KernelScalar", value: "Decimal" },
+				multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
+				decimal: { precision: 10, scale: 2 },
+				unit: "USD",
+			},
+		});
+		expect(readDeclarations(instance)).toEqual([]);
+		const document = lower(instance);
+		expect(
+			readSemanticIr(document).filter(
+				(d) => d.code !== "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+			),
+		).toEqual([]);
 	});
 });

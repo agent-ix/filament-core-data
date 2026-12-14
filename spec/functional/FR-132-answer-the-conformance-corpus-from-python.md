@@ -12,6 +12,8 @@ relationships:
 
 ## Description
 
+Withdrawn: the Python reader was retired; the Rust IR reader is the reader.
+
 This requirement answers
 [filament-core-data#65](https://github.com/agent-ix/filament-core-data/issues/65).
 
@@ -44,38 +46,27 @@ report something while measuring nothing.
 
 ## Behavior
 
-- The Python reader SHALL emit a result state for every case the corpus
-  declares.
-- The Python reader SHALL emit each diagnostic under a code the published
-  registry declares.
-- The Python reader SHALL emit a normalized form that the corpus can compare
-  against another adapter's.
-- The Python reader SHALL reach its verdict from the document alone, without
-  consulting another adapter's answer.
-- The Python reader SHALL NOT import the generated Python package, so its
-  agreement with that package is measured rather than assumed.
-- The corpus SHALL report the `python-backend` slot as available once the reader
-  answers, and as unavailable with its owning issue named until then.
+Withdrawn (retired in PLAT-2337): the Python reader and the `python-backend` adapter were deleted. The Rust IR reader and the independent oracle answer the corpus.
 
 ## Constraints
 
 | ID | Constraint | Type | Validation |
 |----|------------|------|------------|
-| FR-132-CON-1 | The reader SHALL be an independent implementation, sharing no code with the TypeScript or Rust readers, so a shared defect cannot produce agreement | Integrity | Inspection |
-| FR-132-CON-2 | The reader SHALL emit no code outside the published registry, in either direction | Interface | Test |
-| FR-132-CON-3 | The Python reader SHALL report a case it cannot decide as undecided rather than as a pass | Integrity | Test |
+| FR-132-CON-1 | Withdrawn (retired in PLAT-2337). | - | - |
+| FR-132-CON-2 | Withdrawn (retired in PLAT-2337). | - | - |
+| FR-132-CON-3 | Withdrawn (retired in PLAT-2337). | - | - |
 
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
 |----|----------|--------------|
-| FR-132-AC-1 | The reader answers every case the corpus declares, and the slot's unmet count reaches zero | Test |
-| FR-132-AC-2 | The set of codes the reader emits equals the published registry's, asserted in both directions | Test |
-| FR-132-AC-3 | Each of `UNRESOLVED_TYPE_REF` and `COMPOSITE_CYCLE` is emitted by at least one case | Test |
-| FR-132-AC-4 | The reader's normalized form for a case equals the Rust and TypeScript adapters' for that case, or the disagreement is recorded as a corpus finding with a named owner | Test |
-| FR-132-AC-5 | A document the reader cannot decide yields an undecided verdict, and the corpus counts it as neither a pass nor a failure | Test |
-| FR-132-AC-6 | The reader imports no module of the generated Python package | Inspection |
-| FR-132-AC-7 | With the reader absent, the slot reports unavailable naming its owning issue, and no case is counted as passing | Test |
+| FR-132-AC-1 | Withdrawn (retired in PLAT-2337). | - |
+| FR-132-AC-2 | Withdrawn (retired in PLAT-2337). | - |
+| FR-132-AC-3 | Withdrawn (retired in PLAT-2337). | - |
+| FR-132-AC-4 | Withdrawn (retired in PLAT-2337). | - |
+| FR-132-AC-5 | Withdrawn (retired in PLAT-2337). | - |
+| FR-132-AC-6 | Withdrawn (retired in PLAT-2337). | - |
+| FR-132-AC-7 | Withdrawn (retired in PLAT-2337). | - |
 
 ## Dependencies
 

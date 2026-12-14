@@ -326,7 +326,6 @@ describe("TC-1588..1592 cross-language agreement through the corpus (FR-090)", (
 	it("agrees with the independent oracle on every case, for every live adapter", () => {
 		for (const name of [
 			"compiler-frontend",
-			"python-backend",
 			"rust-backend",
 			"typescript-backend",
 		]) {
@@ -399,13 +398,13 @@ describe("TC-1588..1592 cross-language agreement through the corpus (FR-090)", (
 		const live = report.coverage.adapters.filter(
 			(a) => a.status === "available",
 		).length;
-		// Four of four since issue #52 wired the compiler frontend against the
-		// ADR-0009 ruling. FR-090's claim is now established for every declared
+		// Three of three: the compiler frontend was wired against the ADR-0009
+		// ruling and the python-backend slot was retired in PLAT-2337. FR-090's claim is now established for every declared
 		// slot; where the frontend disagrees with the oracle the disagreement is
 		// carried by `conformance/divergences.json` with a verdict and an owner,
 		// never by a slot that declines to answer.
-		expect(live).toBe(4);
-		expect(report.coverage.adapters).toHaveLength(4);
+		expect(live).toBe(3);
+		expect(report.coverage.adapters).toHaveLength(3);
 	});
 
 	// TC-1592
@@ -1278,7 +1277,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		checkRun();
 		expect(digest()).toBe(before);
 
-		// AC-11. The four declared slots and their owners are untouched, and
+		// AC-11. The three declared slots and their owners are untouched, and
 		// this requirement supplies a command for none of them: a parity
 		// harness is not an adapter.
 		const registry = JSON.parse(
@@ -1286,7 +1285,6 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		) as { adapters: { id: string; owningIssue: string }[] };
 		expect(registry.adapters.map((entry) => entry.id).sort()).toEqual([
 			"compiler-frontend",
-			"python-backend",
 			"rust-backend",
 			"typescript-backend",
 		]);

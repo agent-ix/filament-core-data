@@ -105,7 +105,7 @@
 			],
 			"finding": "ADR-0009 names an export of a declared manifest import as a third source that resolves a reference or relationship target, but a manifest import lists plain export names and the contract does not state how a name maps to a type identity. The production resolver reads the imported manifest's exports[].typeIdentity; composing `ix://<packageIdentity>/<name>` is another reading.",
 			"consequence": "The oracle resolves reference and relationship targets against document types and selected package graph exports only. A target that only a manifest import names is refused by the oracle, and no corpus case pins the manifest-import source until the mapping is stated.",
-			"corpusDisposition": "REF-005 and REL-010 are matched by all four adapters. PLAT-2236 states the manifest-import mapping; no manifest-import case is authored before the rule exists.",
+			"corpusDisposition": "REF-005 and REL-010 are matched by all three adapters. PLAT-2236 states the manifest-import mapping; no manifest-import case is authored before the rule exists.",
 			"owningIssue": "PLAT-2236",
 			"discoveredBy": "PLAT-219",
 			"status": "open"

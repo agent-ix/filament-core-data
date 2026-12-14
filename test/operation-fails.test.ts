@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { classify, verdict } from "../conformance/oracle/oracle.mjs";
-import { readSemanticIr } from "./semantic-ir-v1-1-reader";
+import { readSemanticIr } from "./native-compiler-cli";
 
 type Document = {
 	types: { operations?: { fails?: { typeRef: string } }[] }[];
@@ -44,9 +44,9 @@ const oracle = (document: Document) =>
 			entry.pointer,
 		]);
 
-describe("operation failures in the independent readers", () => {
+describe("operation failures in the Rust IR reader and the oracle", () => {
 	/** Trace: FR-157-AC-3 */
-	it("refuses an unresolved failure type in the TypeScript reader and the oracle", () => {
+	it("refuses an unresolved failure type in the Rust IR reader and the oracle", () => {
 		const document = failing("ix://agent-ix/orders/Missing");
 		expect(reader(document)).toEqual([
 			["UNRESOLVED_TYPE_REF", "types.15.operations.1.fails.typeRef"],
@@ -57,7 +57,7 @@ describe("operation failures in the independent readers", () => {
 	});
 
 	/** Trace: FR-157-AC-4 */
-	it("refuses a failure type of shape interface or namespace in the TypeScript reader", () => {
+	it("refuses a failure type of shape interface or namespace in the Rust IR reader", () => {
 		for (const typeRef of [
 			"ix://agent-ix/orders/RP-001",
 			"ix://agent-ix/orders/DM-001",
@@ -69,7 +69,7 @@ describe("operation failures in the independent readers", () => {
 	});
 
 	/** Trace: FR-157-AC-26 */
-	it("refuses the clock and a unit as a failure type in the TypeScript reader and the oracle", () => {
+	it("refuses the clock and a unit as a failure type in the Rust IR reader and the oracle", () => {
 		for (const typeRef of [
 			"ix://filament/native/Clock",
 			"ix://filament/unit/si/m",
