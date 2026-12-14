@@ -78,7 +78,7 @@ from no implementation under test.
 |---|---|---|
 | FR-036-AC-1 | For every corpus case, the oracle's verdict equals the case's authored `expected` block, including diagnostic codes, order, pointers, severities, and loci. | Test |
 | FR-036-AC-2 | Two oracle runs over the corpus produce byte-identical output, and the diagnostic order is unchanged under `LC_ALL=tr_TR.UTF-8`. | Test |
-| FR-036-AC-3 | A self-referential alias and a mutually recursive alias pair each yield exactly one `ALIAS_CYCLE` diagnostic; an acyclic alias chain longer than 256 links yields `DEPTH_LIMIT_EXCEEDED` at the node that exceeds it. | Test |
+| FR-036-AC-3 | A self-referential alias yields exactly one `ALIAS_CYCLE` diagnostic and a mutually recursive alias pair one at the `target` of each of its two aliases; an acyclic alias chain longer than 256 links yields `DEPTH_LIMIT_EXCEEDED` at the node that exceeds it. | Test |
 | FR-036-AC-4 | Document-wide duplicate identity, alias cycle, unresolved occurrence definition, unresolved union payload, and unresolved sequence or map element are five distinct diagnostic codes. | Test |
 | FR-036-AC-5 | A static check reports zero imports of a path under `spikes/`, `src/`, `test/`, `tests/`, or `conformance/adapters/` from `conformance/oracle/`, and zero clock, network, or environment reads. | Analysis |
 | FR-036-AC-6 | For every `2.0.0` document in the corpus, `normalized` is byte-identical to the `rfc8785-v1` form of the input after materializing the `canonicalization` descriptor and `nullable`; the supplementary-plane vector at `test/fixtures/compiler/rfc8785/normalized-supplementary-plane.json` proves UTF-16 object-key ordering. | Test |

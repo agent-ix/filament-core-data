@@ -123,7 +123,8 @@ member's list it raises `UNRESOLVED_TYPE_REF` at its `appliesTo`, because a subj
 outside the member's own list resolves to types and native or unit references only.
 A constraint whose `appliesTo` names no declared type, alias, field, parameter, native
 type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`.
-For a constraint whose `appliesTo` names a declared alias whose `target` names no declared type, nothing is raised at its `appliesTo` and its keyword is not judged: the alias `target` raises `UNRESOLVED_TYPE_REF`.
+For a constraint whose `appliesTo` names a declared alias whose chain ends at no declared type or closes a cycle, nothing is raised at its `appliesTo` and its keyword is not judged: the `target` of the alias at fault raises `UNRESOLVED_TYPE_REF` or `ALIAS_CYCLE`.
+An alias chain of any length that ends at no declared type raises `UNRESOLVED_TYPE_REF` at the last `target` only; aliases that form a cycle raise `ALIAS_CYCLE` at the `target` of each alias in the cycle, and an alias that only leads into the cycle raises nothing. A field, parameter, sequence `items`, map `values`, variant `payloadType`, operation `returns` or reference `target` that names a declared alias ending at nothing or in a cycle raises nothing at that position and its own constraints are not judged.
 A constraint whose keyword does not apply to its resolved subject raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else; its operands are not judged.
 `enumValues` applies to a scalar subject other than `any` (`JsonObject`), and to no enumeration, union, option or other kind; a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `date`, `datetime` or `duration` subject is a string, and another JSON type raises `INVALID_OPERAND` at `operands/value`.
 An alias whose `target` names a field or an operation parameter raises `UNRESOLVED_TYPE_REF` at that `target`, because a field or parameter is no declared type.
@@ -167,7 +168,7 @@ counter, whatever it is named. A document read from bytes holding a JSON number 
 exact RFC 8785 spelling is refused (`INEXACT_INTEGER`, `INEXACT_NUMBER`), the
 condition FSL names `noncanonical_wire`. Each walk from a field or reference to
 a `decimal` scalar passes exactly one node carrying the decimal policy: the
-field, an alias, or the scalar definition. Rationals and quantities with units
+field, an operation `returns`, an alias, or the scalar definition. Rationals and quantities with units
 are not declared here (AGE-2229 row 4). Manifest
 targets bind to the declared registry: generated targets or representation
 formats, each defined once in `common.schema.json`. The worked example
@@ -352,7 +353,7 @@ frontend to skip its own half of the check.
 | `subsets` | field | Fields of the owning type or a supertype whose values include this field's values | `UNRESOLVED_FEATURE_REF` |
 | `redefines` | field, operation | The supertype field or operation this member narrows; its multiplicity lies within the redefined bounds (for an operation, its return multiplicity) | `UNRESOLVED_FEATURE_REF`, `INVALID_REDEFINITION` |
 | `textProfile` | field, type | The text profile a text field or a text value type binds: `unicode-scalars`, `nfc`, `nfd`, `nfkc`, `nfkd` or `binary-utf8`; a type carries it only as a scalar of `string` | `SCHEMA_VIOLATION` |
-| `decimal` | field, alias type, `decimal` scalar type | The decimal policy `{precision, scale}` (`1 <= precision <= 38`, `0 <= scale <= precision`) governing a `decimal` subject; exactly one node on each resolution walk carries it (FR-144) | `SCHEMA_VIOLATION`, `DECIMAL_POLICY_MISSING`, `DECIMAL_POLICY_CONFLICT` |
+| `decimal` | field (including a parameter), operation `returns`, alias type, `decimal` scalar type | The decimal policy `{precision, scale}` (`1 <= precision <= 38`, `0 <= scale <= precision`) governing a `decimal` subject; exactly one node on each resolution walk carries it (FR-144) | `SCHEMA_VIOLATION`, `DECIMAL_POLICY_MISSING`, `DECIMAL_POLICY_CONFLICT` |
 | `frame` | operation | Declaration references the operation `modifies` (a field or relationship), `creates` or `deletes` (an object type or process); never an access path. Resolution ranges over every such declaration the whole document carries, never only the operation's own type or its supertypes (FSpec FR-340, FR-013). FSpec #101 and #106 leave the frame's body encoding and grant-range semantics open | `UNRESOLVED_FRAME_PATH` |
 | `pre`, `post` items | operation | A `pre` or `post` item is a clause id or an inline clause `{language, text}` | `DANGLING_CLAUSE_REF` for an id item |
 | `populations` | document | Named instance extents, bound by `kind` (`{module, name}`); a flat set of unique member type references; one `extent` (`closed` or `open`) for the whole population; an optional Boolean `symmetric`, absent meaning false | `UNRESOLVED_TYPE_REF` |

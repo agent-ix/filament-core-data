@@ -2237,3 +2237,10 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2227 | An integer field with a JSON number defaultValue raises INVALID_DEFAULT_VALUE at the defaultValue in the Rust TypeScript admission | Unit | P0 | FR-144-AC-43 |
 | TC-2228 | An option whose inner is the native Clock or an alias of it raises INVALID_OPTION_INNER at inner in the oracle and the Rust TypeScript admission | Integration | P0 | FR-148-AC-10 |
 | TC-2229 | An alias whose target names a field or an operation parameter raises UNRESOLVED_TYPE_REF at its target in the Rust TypeScript admission | Integration | P0 | FR-050-AC-28 |
+| TC-2230 | An operation returns typed the native decimal and carrying its own decimal policy is admitted by every reader and the oracle | Integration | P0 | FR-144-AC-44 |
+| TC-2231 | An operation returns carrying a decimal policy over an alias carrying one raises DECIMAL_POLICY_CONFLICT at the returns decimal in every reader and the oracle | Integration | P0 | FR-144-AC-45 |
+| TC-2232 | An alias over the native decimal with no policy and no walk start, and an option naming it, are admitted by every reader and the oracle | Integration | P0 | FR-144-AC-46 |
+| TC-2233 | An alias chain of any length ending at nothing raises UNRESOLVED_TYPE_REF at the last target only in every reader and the oracle | Integration | P0 | FR-050-AC-29 |
+| TC-2234 | Aliases forming a cycle raise ALIAS_CYCLE at the target of each alias in the cycle only, and a constraint naming one raises nothing at appliesTo | Integration | P0 | FR-050-AC-30 |
+| TC-2235 | A position naming a declared alias that ends at nothing or in a cycle raises nothing at the position and its own constraints are not judged | Integration | P0 | FR-050-AC-31 |
+| TC-2236 | A field typed by an alias whose target names a field raises UNRESOLVED_TYPE_REF at that target and no ALIAS_CYCLE in the Rust TypeScript admission | Integration | P0 | FR-050-AC-32 |

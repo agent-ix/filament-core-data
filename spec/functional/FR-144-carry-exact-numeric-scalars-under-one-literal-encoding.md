@@ -134,11 +134,14 @@ two kinds of place"), so FSL intake and the FCD readers agree by construction:
   `precision - scale` integer digits (a leading `0` of a value below one is not
   counted) and at most `scale` fraction digits. `precision` 38 is the largest
   whose coefficient bound `10^precision - 1` lies within the i128 ceiling.
-- The schema SHALL admit the `decimal` member on a field (including an
-  operation parameter), on a type definition of kind `alias`, and on a scalar
-  type definition of scalar `decimal`, and SHALL refuse it with
-  `SCHEMA_VIOLATION` on any other node and on a scalar type definition of any
-  other scalar.
+- The published schema admits the `decimal` member on exactly three nodes: a
+  field (an operation parameter is a field), an operation `returns`, and a type
+  definition (`$defs/field`, `$defs/operation/properties/returns` and
+  `$defs/typeDefinition` of `semantic-ir.schema.json`), and refuses it on any
+  other node with `SCHEMA_VIOLATION`. A policy is read wherever the schema
+  admits it: a walk that starts at or passes through a field, a parameter, an
+  alias, a scalar definition or an operation `returns` carrying `decimal`
+  consults that node's policy, and the nearer node's policy governs.
 - A *resolution walk* is the walk FR-050 resolves a reference by: from a field
   through its `typeRef`, then through alias `target`s, to a scalar type
   definition or a native type reference. A walk *reaches decimal* when it ends
@@ -150,6 +153,11 @@ two kinds of place"), so FSL intake and the FCD readers agree by construction:
   reference `target` reaches decimal and passes no node carrying `decimal`, then
   each reader SHALL raise `agent-ix.semantic-ir.DECIMAL_POLICY_MISSING` at that
   field, constraint or reference.
+- The walk starts are closed: a field, a parameter, a constraint's `appliesTo`,
+  a sequence `items`, a map `values`, a variant `payloadType`, an operation
+  `returns` and a reference `target`. An alias `target` and an option `inner`
+  start no walk and raise neither `DECIMAL_POLICY_MISSING` nor
+  `DECIMAL_POLICY_CONFLICT` by themselves.
 - If a walk passes two nodes carrying `decimal`, then each reader SHALL raise
   `agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT` at the nearer node's `decimal`,
   so a field never re-declares the policy its type already holds, whether or not
@@ -241,7 +249,7 @@ field whose subject is `any` is not a value site (FR-139).
   `scale` itself (a `maximum` of 38), so those two are schema-violation sites; every
   other counter is refused by a rule the published schema does not state, and that
   refusal applies only to a bundle with no schema-violation site.
-- Open questions: PLAT-2328: whether an alias `target` or an option `inner` starts a walk (the Rust IR reader raises at an alias `target` for an alias reaching `decimal` with no policy) is not stated above and no reader other than the Rust IR reader decides it. PLAT-2324: the TypeScript v1-1 reader and the standalone Python
+- Open questions: PLAT-2324: the TypeScript v1-1 reader and the standalone Python
   reader have no schema layer and admit a counter of `9007199254740992`.
 - A reader entry point that receives an already-parsed value SHALL apply every
   rule above except the two exact-number cases, which need the source text.
@@ -546,6 +554,9 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-41 | An `enumValues` constraint holding `"1.5"` in the own list of a field whose type is an alias of a `decimal` scalar that carries `decimal: {precision: 10, scale: 2}` is admitted, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2225) |
 | FR-144-AC-42 | A `decimal` field or parameter carrying `decimal: {precision: 5, scale: 0}` and a `defaultValue` of `"1.5"` raises `INVALID_DEFAULT_VALUE` at the `defaultValue`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2226) |
 | FR-144-AC-43 | An `integer` field carrying a `defaultValue` that is the JSON number `42` raises `INVALID_DEFAULT_VALUE` at the `defaultValue` in the Rust TypeScript admission, as it does in the Rust IR reader, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2227) |
+| FR-144-AC-44 | An operation `returns` typed `ix://filament/native/Decimal` and carrying `decimal: {precision: 10, scale: 2}` is admitted, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2230) |
+| FR-144-AC-45 | An operation `returns` carrying `decimal` whose `typeRef` names an alias carrying `decimal` over the native decimal raises `DECIMAL_POLICY_CONFLICT` at the `returns` `decimal`, the nearer node, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2231) |
+| FR-144-AC-46 | An alias over the native decimal carrying no policy that no walk start reaches, and an option whose `inner` names such an alias, are admitted: an alias `target` and an option `inner` start no walk, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2232) |
 
 ## Dependencies
 
