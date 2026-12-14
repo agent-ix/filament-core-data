@@ -1952,6 +1952,27 @@ fn long_default_shapes_document() -> Value {
         many["defaultValue"] = json!((0..items).map(|at| format!("item{at}")).collect::<Vec<_>>());
         types.push(record(&owner, vec![many]));
     }
+    // A short alias over a constrained scalar, whose constructor call and its
+    // `expect` can share one line.
+    for length in 1..12 {
+        let alias = format!("K{}", "k".repeat(length - 1));
+        types.push(json!({
+            "identity": format!("{prefix}{alias}"),
+            "displayName": alias,
+            "kind": "alias",
+            "roles": [],
+            "origin": origin,
+            "constraints": [],
+            "extensions": [],
+            "unknownPolicy": "reject",
+            "target": format!("{prefix}Guarded")
+        }));
+        let owner = format!("L{length}");
+        let mut one = member(&owner, "k", &alias, forms[0]);
+        one["defaultKind"] = json!("semantic");
+        one["defaultValue"] = json!("x");
+        types.push(record(&owner, vec![one]));
+    }
     let filled = format!("{prefix}Filled");
     types.push(json!({
         "identity": filled,
@@ -1983,7 +2004,10 @@ fn long_default_shapes_document() -> Value {
         let mut defaulted = member(&beside, "d", "String", forms[1]);
         defaulted["defaultKind"] = json!("semantic");
         defaulted["defaultValue"] = json!("x");
-        types.push(record(&beside, vec![beside_member, defaulted]));
+        let mut required = member(&beside, "e", "String", forms[0]);
+        required["defaultKind"] = json!("semantic");
+        required["defaultValue"] = json!("x");
+        types.push(record(&beside, vec![beside_member, defaulted, required]));
         // A member named `length` characters long in a short record.
         let owner = format!("C{length}");
         let mut fields: Vec<Value> = forms

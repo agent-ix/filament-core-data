@@ -216,7 +216,8 @@ fn field_attributes(output: &mut Vec<String>, field: &RecordField<'_>, wire_modu
     if !attributes.is_empty() {
         let arguments = attributes.join(", ");
         let line = format!("    #[serde({arguments})]");
-        if attributes.len() == 1 || (width(&arguments) <= 70 && width(&line) <= 100) {
+        let single = attributes.len() == 1 && width(&line) < 100;
+        if single || (attributes.len() > 1 && width(&arguments) <= 70 && width(&line) <= 100) {
             output.push(line);
         } else {
             output.push("    #[serde(".to_owned());

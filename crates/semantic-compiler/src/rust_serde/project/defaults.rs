@@ -353,6 +353,10 @@ fn binding(name: &str, constructor: &str, argument: &str) -> Vec<String> {
 /// expression the function returns, laid out as rustfmt lays out a chain.
 fn tail(constructor: &str, argument: &str) -> Vec<String> {
     let call = format!("    {constructor}({argument})");
+    let joined = format!("{call}{REJECTED}");
+    if width(&joined) <= 100 {
+        return vec![joined];
+    }
     if width(&call) <= 100 {
         return vec![call, format!("        {REJECTED}")];
     }
