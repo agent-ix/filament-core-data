@@ -129,6 +129,9 @@ raises `CONSTRAINT_NOT_APPLICABLE` at the constraint's `keyword`, a value that i
 not that form raises `INVALID_OPERAND` at `operands/value`, and a part outside
 `i128` raises `INTEGER_OUTSIDE_I128` there. `ix://filament/native/Clock` is admitted as a field
 `typeRef`, an alias `target` and a `reference` `target`.
+A clock member is a field or parameter typed `ix://filament/native/Clock` or an alias that reaches it; a
+constraint in its own `constraints` list raises `INVALID_CLOCK_MEMBER` at `<member>/constraints`, and no
+constraint rule applies to that list.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
 through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle
@@ -407,6 +410,9 @@ apply all of these rules, and the Rust TypeScript admission applies the kind rul
 cross-field semantic rules; construct identity axes do not declare semantic
 identities. A member whose presence is `forbidden` is refused, and a
 `required` member must be present.
+A type with the `rational` scalar is admitted only when its construct has the meaning
+`filament.meaning.model.value-type/v1`; on any other meaning the scalar, and a type-level `unit`, are
+refused at the `scalar` and at the `unit`.
 
 The business module declares ten construct kinds; `population` declares none.
 
