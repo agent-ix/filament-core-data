@@ -23,6 +23,7 @@ const UNIT_ON_NON_SCALAR: &str = "agent-ix.semantic-ir.UNIT_ON_NON_SCALAR";
 const UNRESOLVED_RELATIONSHIP_TARGET: &str = "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET";
 const INVALID_RELATIONSHIP_SOURCE: &str = "agent-ix.semantic-ir.INVALID_RELATIONSHIP_SOURCE";
 const COMPOSITE_CYCLE: &str = "agent-ix.semantic-ir.COMPOSITE_CYCLE";
+const INVALID_CLOCK_MEMBER: &str = "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER";
 /// The native clock type reference: a clock place, never a document node.
 const CLOCK: &str = "ix://filament/native/Clock";
 
@@ -112,6 +113,12 @@ impl<'a> Symbols<'a> {
             current = next;
         }
         None
+    }
+
+    /// Whether a member type or an alias or reference target names something:
+    /// a declared type or field, a native type, or the native clock.
+    fn holds(&self, name: &str) -> bool {
+        self.names(name) || name == CLOCK
     }
 
     fn names(&self, name: &str) -> bool {
@@ -297,6 +304,7 @@ impl<'a> Check<'a> {
                 "items",
                 UNRESOLVED_ELEMENT_TYPE,
                 "a sequence item type resolves to a declared type",
+                false,
             ),
             Some("map") => self.named(
                 node,
@@ -304,6 +312,7 @@ impl<'a> Check<'a> {
                 "values",
                 UNRESOLVED_ELEMENT_TYPE,
                 "a map value type resolves to a declared type",
+                false,
             ),
             _ => {}
         }
@@ -316,6 +325,7 @@ impl<'a> Check<'a> {
                 "payloadType",
                 UNRESOLVED_VARIANT_PAYLOAD,
                 "a variant payload type resolves to a declared type",
+                false,
             );
         }
         self.constraints(node, at);
@@ -415,7 +425,7 @@ impl<'a> Check<'a> {
                 pointer,
                 "alias expansion is bounded at the declared finite depth",
             );
-        } else if !self.symbols.names(target)
+        } else if !self.symbols.holds(target)
             && !(text(node, "kind") == Some("reference") && self.symbols.exported.contains(target))
         {
             self.emit(
@@ -426,8 +436,24 @@ impl<'a> Check<'a> {
         }
     }
 
-    fn named(&mut self, node: &Json, at: &str, member: &str, code: &'static str, message: &str) {
-        if text(node, member).is_some_and(|target| !self.symbols.names(target)) {
+    /// Reports a member that names nothing; `clock` admits the native clock too.
+    fn named(
+        &mut self,
+        node: &Json,
+        at: &str,
+        member: &str,
+        code: &'static str,
+        message: &str,
+        clock: bool,
+    ) {
+        let holds = |target: &str| {
+            if clock {
+                self.symbols.holds(target)
+            } else {
+                self.symbols.names(target)
+            }
+        };
+        if text(node, member).is_some_and(|target| !holds(target)) {
             self.emit(code, child(at, member), message);
         }
     }
@@ -440,9 +466,24 @@ impl<'a> Check<'a> {
         "FR-146-AC-27"
     )]
     fn constraints(&mut self, node: &'a Json, at: &str) {
+        // A clock member holds no constraint of its own: its one finding is the
+        // member's, and no constraint rule applies to its list.
+        let clock_member = !array(node, "constraints").is_empty()
+            && text(node, "typeRef")
+                .is_some_and(|target| matches!(self.symbols.resolve(target).0, Subject::Clock));
+        if clock_member {
+            self.emit(
+                INVALID_CLOCK_MEMBER,
+                child(at, "constraints"),
+                "a clock member carries no constraints",
+            );
+        }
         for (position, constraint) in array(node, "constraints").iter().enumerate() {
             let site = index(&child(at, "constraints"), position);
             self.claim(constraint, &site);
+            if clock_member {
+                continue;
+            }
             // Filament interprets the value type's own constraints. The schema
             // has checked their envelopes and claim still checks uniqueness.
             if text(node, "scalar") == Some("rational") {
@@ -559,6 +600,7 @@ impl<'a> Check<'a> {
             "typeRef",
             UNRESOLVED_TYPE_REF,
             "a field type reference resolves to a declared type",
+            true,
         );
         self.constraints(node, at);
     }
@@ -600,6 +642,7 @@ impl<'a> Check<'a> {
                 "typeRef",
                 UNRESOLVED_TYPE_REF,
                 "an operation return type resolves to a declared type",
+                true,
             );
         }
         if let Some(fails) = node.get("fails") {
@@ -610,6 +653,7 @@ impl<'a> Check<'a> {
                 "typeRef",
                 UNRESOLVED_TYPE_REF,
                 "an operation failure type resolves to a declared type",
+                false,
             );
         }
     }

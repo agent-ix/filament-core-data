@@ -252,9 +252,16 @@ function indexTypes(ir) {
  * Resolves an identity through alias definitions.
  *
  * Returns `{ status, kind?, scalar?, chain }` where `status` is `resolved`,
- * `unresolved`, `cycle`, or `depth`.
+ * `unresolved`, `cycle`, or `depth`. With `allowClock`, the native clock
+ * resolves to the kind `clock`, with no definition and no scalar; a position
+ * that holds no clock leaves it unresolved.
  */
-export function resolve(types, identity, limit = DEPTH_LIMIT) {
+export function resolve(
+	types,
+	identity,
+	limit = DEPTH_LIMIT,
+	allowClock = false,
+) {
 	const chain = [];
 	const seen = new Set();
 	let current = identity;
@@ -263,6 +270,8 @@ export function resolve(types, identity, limit = DEPTH_LIMIT) {
 		if (seen.has(current)) return { status: "cycle", chain };
 		seen.add(current);
 		chain.push(current);
+		if (allowClock && current === CLOCK)
+			return { status: "resolved", kind: "clock", chain };
 		if (current.startsWith("ix://filament/native/")) {
 			const scalar = NATIVE_SCALARS.get(
 				current.slice("ix://filament/native/".length),
@@ -375,7 +384,7 @@ function checkMultiplicity(multiplicity, at, out) {
 }
 
 function checkField(field, at, types, out) {
-	const resolved = resolve(types, field.typeRef);
+	const resolved = resolve(types, field.typeRef, DEPTH_LIMIT, true);
 	if (resolved.status === "cycle") {
 		out.push(
 			diagnostic(
@@ -449,10 +458,21 @@ function checkField(field, at, types, out) {
 	// review): each one runs through `checkConstraint`, the same as a
 	// type-level constraint. `appliesTo` may name a type, or the field itself,
 	// which `checkConstraint` judges over the field's own type.
-	for (const [i, constraint] of (Array.isArray(field.constraints)
-		? field.constraints
-		: []
-	).entries()) {
+	const own = Array.isArray(field.constraints) ? field.constraints : [];
+	if (resolved.status === "resolved" && resolved.kind === "clock") {
+		// A clock member holds no constraint of its own (FR-146, "Clock members"):
+		// its one code is the member's, and no constraint rule applies.
+		if (own.length > 0)
+			out.push(
+				diagnostic(
+					"INVALID_CLOCK_MEMBER",
+					`${at}/constraints`,
+					"a clock member carries no constraints",
+				),
+			);
+		return;
+	}
+	for (const [i, constraint] of own.entries()) {
 		if (isObject(constraint))
 			checkConstraint(constraint, `${at}/constraints/${i}`, types, out, field);
 	}
@@ -503,7 +523,34 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 		field !== undefined &&
 		typeof field.identity === "string" &&
 		constraint.appliesTo === field.identity;
-	if (!own && constraint.appliesTo === CLOCK) {
+	const resolved = resolve(
+		types,
+		own ? field.typeRef : constraint.appliesTo,
+		DEPTH_LIMIT,
+		true,
+	);
+	if (own && resolved.status !== "resolved") return;
+	if (resolved.status === "cycle") {
+		out.push(
+			diagnostic(
+				"ALIAS_CYCLE",
+				`${at}/appliesTo`,
+				"alias chain closes on itself",
+			),
+		);
+		return;
+	}
+	if (resolved.status !== "resolved") {
+		out.push(
+			diagnostic(
+				"UNRESOLVED_TYPE_REF",
+				`${at}/appliesTo`,
+				`appliesTo does not resolve: ${String(constraint.appliesTo)}`,
+			),
+		);
+		return;
+	}
+	if (resolved.kind === "clock") {
 		// A clock bounds only by `min` and `max`, with a canonical rational.
 		if (keyword !== "min" && keyword !== "max") {
 			out.push(
@@ -526,28 +573,6 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 				),
 			);
 		}
-		return;
-	}
-	const resolved = resolve(types, own ? field.typeRef : constraint.appliesTo);
-	if (own && resolved.status !== "resolved") return;
-	if (resolved.status === "cycle") {
-		out.push(
-			diagnostic(
-				"ALIAS_CYCLE",
-				`${at}/appliesTo`,
-				"alias chain closes on itself",
-			),
-		);
-		return;
-	}
-	if (resolved.status !== "resolved") {
-		out.push(
-			diagnostic(
-				"UNRESOLVED_TYPE_REF",
-				`${at}/appliesTo`,
-				`appliesTo does not resolve: ${String(constraint.appliesTo)}`,
-			),
-		);
 		return;
 	}
 	const subject =
@@ -676,8 +701,8 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 	if (definition.kind === "alias" || definition.kind === "reference") {
 		const resolved =
 			definition.kind === "alias"
-				? resolve(types, definition.identity)
-				: resolve(types, definition.target);
+				? resolve(types, definition.identity, DEPTH_LIMIT, true)
+				: resolve(types, definition.target, DEPTH_LIMIT, true);
 		if (resolved.status === "cycle") {
 			out.push(
 				diagnostic(
@@ -827,7 +852,10 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			checkField(param, `${at}/operations/${o}/params/${p}`, types, out);
 		}
 		if (isObject(operation.returns)) {
-			if (resolve(types, operation.returns.typeRef).status !== "resolved") {
+			if (
+				resolve(types, operation.returns.typeRef, DEPTH_LIMIT, true).status !==
+				"resolved"
+			) {
 				out.push(
 					diagnostic(
 						"UNRESOLVED_TYPE_REF",

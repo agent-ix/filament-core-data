@@ -477,7 +477,11 @@ def _alias_chain(
     current = start
     hops = 0
     while True:
-        if reader._native_scalar(current) is not None:
+        # The native clock is a place, not a node: a chain that reaches it ends there.
+        if (
+            reader._native_scalar(current) is not None
+            or current == "ix://filament/native/Clock"
+        ):
             return ("deep" if hops > DEPTH_LIMIT else "resolved", hops, current)
         definition = types.get(current)
         if definition is None:
@@ -582,6 +586,7 @@ def supplementary(bundle: Any, ir: Any) -> list[dict[str, str]]:
             kind == "reference"
             and isinstance(target, str)
             and target not in types
+            and target != "ix://filament/native/Clock"
             and reader._native_scalar(target) is None
             and target not in _graph_exports(bundle)
         ):

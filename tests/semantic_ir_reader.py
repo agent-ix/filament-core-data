@@ -263,6 +263,10 @@ def resolve_kind(
     native = _native_scalar(type_ref)
     if native is not None:
         return ("scalar", native)
+    # The native clock is a place that holds no value (FR-146): it resolves to
+    # no definition and no scalar.
+    if type_ref == "ix://filament/native/Clock":
+        return ("clock", None)
     seen.add(type_ref)
     if allow_field and type_ref in fields:
         return resolve_kind(
@@ -581,6 +585,60 @@ def _check_constraint(
         )
         return
     kind, scalar = resolved
+    if kind == "clock":
+        # A clock member holds no constraint of its own; a clock subject is
+        # bounded only by `min` and `max` with a canonical non-negative
+        # rational (FR-146, "Clock members").
+        if owner is not None:
+            if path.endswith(".constraints.0"):
+                out.append(
+                    _diag(
+                        "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+                        path.rsplit(".", 1)[0],
+                        "a clock member carries no constraints",
+                    )
+                )
+            return
+        bound = (
+            constraint["operands"].get("value")
+            if isinstance(constraint.get("operands"), dict)
+            else None
+        )
+        parts = bound.split("/") if isinstance(bound, str) else []
+        code = None
+        if keyword not in {"min", "max"}:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+                    f"{path}.keyword",
+                    f"{keyword} does not apply to a clock",
+                )
+            )
+            return
+        if not 1 <= len(parts) <= 2 or not all(
+            _INTEGER_LITERAL.match(part) for part in parts
+        ):
+            code = "INVALID_OPERAND"
+        elif any(_integer_outside_i128(part) for part in parts):
+            code = "INTEGER_OUTSIDE_I128"
+        elif int(parts[0]) < 0 or (
+            len(parts) == 2
+            and (
+                int(parts[0]) == 0
+                or int(parts[1]) < 2
+                or math.gcd(int(parts[0]), int(parts[1])) != 1
+            )
+        ):
+            code = "INVALID_OPERAND"
+        if code is not None:
+            out.append(
+                _diag(
+                    f"agent-ix.semantic-ir.{code}",
+                    f"{path}.operands.value",
+                    "a clock bound is a canonical non-negative rational string",
+                )
+            )
+        return
     subject = scalar if kind == "scalar" and scalar else kind
     if subject not in allowed:
         out.append(
