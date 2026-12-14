@@ -213,7 +213,7 @@ describe("the oracle's schema-violation sites", () => {
 describe("the oracle's decisions beyond the schema", () => {
 	/** Traces: TC-2140, TC-2141, TC-2142, TC-2146, TC-2147; FR-144-AC-27, FR-144-AC-28, FR-068-AC-52, FR-068-AC-53, FR-068-AC-54, FR-142-AC-21, FR-142-AC-22, FR-142-AC-23. */
 	it("TC-2140 reports each row of the rule table at its stated sites and admits a schema-valid bundle with none", () => {
-		expect(rules.rows.length).toBeGreaterThanOrEqual(26);
+		expect(rules.rows.length).toBeGreaterThanOrEqual(31);
 		for (const row of rules.rows) {
 			const bundle = bundleOf(row);
 			expect(refuses(bundle), `${row.id} is schema valid`).toBe(false);

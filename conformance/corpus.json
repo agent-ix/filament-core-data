@@ -856,6 +856,18 @@
 			"class": "positive"
 		},
 		{
+			"id": "ENV-015",
+			"path": "conformance/cases/envelope/ENV-015.json",
+			"family": "envelope",
+			"class": "positive"
+		},
+		{
+			"id": "ENV-016",
+			"path": "conformance/cases/envelope/ENV-016.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
 			"id": "EXT-001",
 			"path": "conformance/cases/extension/EXT-001.json",
 			"family": "extension",
@@ -962,6 +974,18 @@
 			"path": "conformance/cases/operation/OP-008.json",
 			"family": "operation",
 			"class": "negative"
+		},
+		{
+			"id": "OP-009",
+			"path": "conformance/cases/operation/OP-009.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
+			"id": "OP-010",
+			"path": "conformance/cases/operation/OP-010.json",
+			"family": "operation",
+			"class": "positive"
 		},
 		{
 			"id": "PKG-001",
@@ -1170,6 +1194,18 @@
 		{
 			"id": "PRES-022",
 			"path": "conformance/cases/field-presence/PRES-022.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-023",
+			"path": "conformance/cases/field-presence/PRES-023.json",
+			"family": "field-presence",
+			"class": "negative"
+		},
+		{
+			"id": "PRES-024",
+			"path": "conformance/cases/field-presence/PRES-024.json",
 			"family": "field-presence",
 			"class": "negative"
 		},

@@ -718,6 +718,135 @@
 			],
 			"sites": ["/ir/constructs/0/kind", "/ir/constructs/1/kind"],
 			"derivation": "the first entry is unused and the second repeats its kind, so each entry's kind is refused once."
+		},
+		{
+			"id": "free-occurrence-bound",
+			"rule": "free",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/occurrences/0/value/bound",
+					"value": {
+						"upper": 9007199254740992
+					}
+				}
+			],
+			"sites": [],
+			"derivation": "an occurrence value holds any JSON the schema leaves free, so a counter-shaped member inside it is not a counter and is admitted."
+		},
+		{
+			"id": "free-occurrence-multiplicity",
+			"rule": "free",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/occurrences/0/value/multiplicity",
+					"value": {
+						"lower": 9007199254740992
+					}
+				}
+			],
+			"sites": [],
+			"derivation": "an occurrence value holds any JSON the schema leaves free, so a multiplicity-shaped member inside it is not a counter and is admitted."
+		},
+		{
+			"id": "free-rational-unit",
+			"rule": "free",
+			"criteria": ["FR-144-AC-27"],
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/constructs/-",
+					"value": {
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"moduleVersion": "1.0.0",
+						"construct": {
+							"identity": "value",
+							"shape": "record",
+							"meaning": "filament.meaning.model.value-type/v1",
+							"members": {}
+						}
+					}
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/-",
+					"value": {
+						"identity": "ix://agent-ix/conformance/Ratio",
+						"displayName": "Ratio",
+						"kind": {
+							"module": "agent-ix/conformance",
+							"name": "rec"
+						},
+						"roles": [],
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/r.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"constraints": [],
+						"extensions": [],
+						"unknownPolicy": "reject",
+						"scalar": "rational",
+						"unit": {
+							"bound": {
+								"upper": 9007199254740992
+							}
+						}
+					}
+				}
+			],
+			"sites": [],
+			"derivation": "a type-level unit is not typed by the schema as a counter holder, so a bound-shaped member inside it is admitted."
+		},
+		{
+			"id": "free-manifest-profile-options",
+			"rule": "free",
+			"criteria": ["FR-144-AC-27"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/manifest/profiles/0/options/bound",
+					"value": {
+						"upper": 9007199254740992
+					}
+				}
+			],
+			"sites": [],
+			"derivation": "a manifest profile's options are free-form, so a bound-shaped member inside them is admitted."
+		},
+		{
+			"id": "free-profile-options",
+			"rule": "free",
+			"criteria": ["FR-144-AC-27"],
+			"base": "package-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/profile/options",
+					"value": {
+						"origin": {
+							"source": {
+								"startLine": 9007199254740992
+							}
+						}
+					}
+				}
+			],
+			"sites": [],
+			"derivation": "a profile's options are free-form, so an origin-shaped member inside them is admitted."
 		}
 	]
 }

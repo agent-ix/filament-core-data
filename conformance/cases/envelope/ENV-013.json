@@ -31,7 +31,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "`SCHEMA_VIOLATION` at its `kind`; a kind declared twice and an unused kind are refused at the later"
+			"quote": "and a kind no type or population is of, other than one carrying the population meaning, at its first entry's `kind`;"
 		}
 	],
 	"provenance": {
