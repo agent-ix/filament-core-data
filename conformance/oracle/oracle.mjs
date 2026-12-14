@@ -627,6 +627,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 				`${keyword} does not apply to ${subject}`,
 			),
 		);
+		return;
 	}
 	if (keyword === "pattern") {
 		const operands = isObject(constraint.operands) ? constraint.operands : {};

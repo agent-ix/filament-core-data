@@ -1004,6 +1004,7 @@ function checkConstraint(
 			path,
 			message: `${keyword} does not apply to ${subject}`,
 		});
+		return;
 	}
 	const operands = isObject(constraint.operands) ? constraint.operands : {};
 	if (keyword === "pattern") {

@@ -2205,7 +2205,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2187 | A map values, a variant payloadType, an operation returns and a reference target whose walk passes two policy nodes raise DECIMAL_POLICY_CONFLICT at the nearer node's decimal | Integration | P0 | FR-144-AC-38 |
 | TC-2188 | Two walks sharing the nearer policy node raise one DECIMAL_POLICY_CONFLICT at that node | Integration | P0 | FR-144-AC-39 |
 | TC-2189 | When a walk passes two policy nodes, the nearer policy judges a bound operand | Integration | P0 | FR-144-AC-40 |
-| TC-2190 | A min bound on a string field and on a uuid field raises CONSTRAINT_NOT_APPLICABLE alone | Integration | P0 | FR-029-AC-9 |
+| TC-2190 | A min bound on a string field and on a uuid field, and an uncompilable pattern on an integer field, raise CONSTRAINT_NOT_APPLICABLE alone | Integration | P0 | FR-029-AC-9 |
 | TC-2191 | The native Clock is accepted as a tuple position typeRef | Integration | P0 | FR-146-AC-2 |
 | TC-2130 | A crate generated for named sequences and maps that state `nonEmpty` or `unique` in their own lists, used as single, optional, nullable and collection members, compiles and passes clippy with warnings denied | Integration | P0 | FR-054-AC-27 |
 | TC-2131 | A declared default that is not its member's type spelling or breaks a constraint on the member (alias length, range, timestamp, UUID, duration, boolean, string, bytes, enumeration, unsafe integer, a default on a proved-pattern member, a decimal over its bound by its last digit, a default on a named sequence, and a repeating default on a unique collection) is refused with UNREPRESENTABLE_DEFAULT_VALUE at the default by every target, and a default at the edge is accepted | Integration | P0 | FR-100-AC-27 |

@@ -222,7 +222,7 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 
 	/** Traces: TC-2190; FR-029-AC-9. */
 	it("TC-2190 a min bound on a string or uuid type raises only that the keyword does not apply", () => {
-		for (const id of ["CONS-050", "CONS-051"]) {
+		for (const id of ["CONS-050", "CONS-051", "CONS-052"]) {
 			const answer = readers(id);
 			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
 				sorted(authored(id)),

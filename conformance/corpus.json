@@ -784,6 +784,12 @@
 			"class": "negative"
 		},
 		{
+			"id": "CONS-052",
+			"path": "conformance/cases/constraint/CONS-052.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",

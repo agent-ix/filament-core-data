@@ -752,6 +752,7 @@ def _check_constraint(
                 f"{keyword} does not apply to {subject}",
             )
         )
+        return
     operands = (
         constraint.get("operands")
         if isinstance(constraint.get("operands"), dict)
