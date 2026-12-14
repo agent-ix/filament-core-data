@@ -4165,7 +4165,7 @@ fn the_python_constructors_refuse_a_value_that_breaks_a_restated_restriction() {
         &named("Prefixed"),
         &[(
             "pattern",
-            json!({"regex": "^(?<x>a)$", "dialect": "ecma-262"}),
+            json!({"regex": "^a{1,2}{3}$", "dialect": "ecma-262"}),
         )],
     );
     add_member(
