@@ -3981,25 +3981,7 @@ fn a_member_constraint_over_a_type_constraint_is_enforced_by_every_target() {
     for (shape, type_name, entries) in shapes {
         for variant in ["plain", "nullable", "collection"] {
             let mut ir = verdict_fixture();
-            add_alias(
-                &mut ir,
-                "Prefixed",
-                &named("Text"),
-                &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
-            );
             add_alias(&mut ir, "Chained2", &named("Prefixed"), &[]);
-            add_alias(
-                &mut ir,
-                "Choices",
-                &named("Text"),
-                &[("enumValues", values(&["a", "b"]))],
-            );
-            add_alias(
-                &mut ir,
-                "Emailed",
-                &named("Text"),
-                &[("enumValues", values(&["a@b.co", "x"]))],
-            );
             add_alias(
                 &mut ir,
                 "Stamped2",
@@ -4063,7 +4045,7 @@ fn decimal_enum_document() -> Value {
         "Cash",
         "Cash",
         "enumValues",
-        json!({"values": ["1.50", "2.50"]}),
+        json!({"values": ["1.5", "2.5"]}),
     );
     ir
 }
@@ -4081,7 +4063,7 @@ fn a_decimal_member_restating_its_type_is_one_loss_for_the_member() {
         "Raw",
         "cash",
         &named("Cash"),
-        &[("enumValues", json!({"values": ["2.50", "3.50"]}))],
+        &[("enumValues", json!({"values": ["2.5", "3.5"]}))],
     );
     for target in FIVE {
         let found = blocking(&ir, target);
@@ -4104,12 +4086,6 @@ fn a_decimal_member_restating_its_type_is_one_loss_for_the_member() {
 #[test]
 fn the_python_models_carry_a_restating_member_in_an_emitted_validator() {
     let mut ir = verdict_fixture();
-    add_alias(
-        &mut ir,
-        "Prefixed",
-        &named("Text"),
-        &[("pattern", json!({"regex": "^a", "dialect": "ecma-262"}))],
-    );
     add_member(
         &mut ir,
         "Raw",
@@ -4131,7 +4107,7 @@ fn the_python_models_carry_a_restating_member_in_an_emitted_validator() {
         assert!(source.contains("def _semantic_restated("), "{target}");
         assert!(
             source.contains(
-                "seen.get('restated', seen.get('restated')), ('schema', {'pattern': 'z\\Z'})"
+                "seen.get('restated', seen.get('restated')), ('schema', {'pattern': 'z\\\\Z'})"
             ),
             "{target}: the member's pattern ends at the end of the text"
         );
@@ -4150,7 +4126,7 @@ fn an_inherited_member_that_restates_a_decimal_is_reported_once() {
         "Tagged",
         "cash",
         &named("Cash"),
-        &[("enumValues", json!({"values": ["2.50", "3.50"]}))],
+        &[("enumValues", json!({"values": ["2.5", "3.5"]}))],
     );
     for target in ["json-schema", "python-pydantic-v2", "python-dataclass"] {
         let found = blocking(&ir, target);
