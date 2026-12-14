@@ -44,7 +44,7 @@ fn report(findings: &[Finding]) -> String {
 #[trace("FR-056-AC-8", "FR-062-AC-16")]
 #[test]
 fn every_input_reaches_the_outcome_the_table_states() {
-    let (cases, observed, mapping, register) = observe();
+    let (cases, observed, _mapping, register) = observe();
     let findings: Vec<_> = cases
         .iter()
         .zip(&observed)
