@@ -401,7 +401,10 @@ pub(super) fn constraint(
         }
         "pattern" => schema.set("pattern", get(operands, "regex").clone()),
         "format" => {
-            if let Some(format) = get(operands, "name").as_str().and_then(format) {
+            let name = get(operands, "name").as_str().unwrap_or_default();
+            if let Some(grammar) = crate::enforcement::grammar(name) {
+                schema.set("pattern", string(grammar));
+            } else if let Some(format) = format(name) {
                 schema.set("format", string(format));
             }
         }

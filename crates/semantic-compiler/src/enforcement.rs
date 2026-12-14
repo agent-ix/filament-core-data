@@ -435,6 +435,21 @@ pub(crate) const FORMATS: [&str; 8] = [
     "iana:uri",
 ];
 
+/// The grammar of a format whose text a regular expression decides, written
+/// with ASCII classes so that every target reads it alike: the WHATWG HTML
+/// email address and an RFC 3986 absolute URI in ASCII.
+pub(crate) fn grammar(name: &str) -> Option<&'static str> {
+    match name {
+        "agent-ix:email" | "iana:email" => Some(EMAIL),
+        "agent-ix:uri" | "iana:uri" => Some(URI),
+        _ => None,
+    }
+}
+
+pub(crate) const EMAIL: &str = r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:[.][a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$";
+pub(crate) const URI: &str =
+    r"^[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*$";
+
 /// The kind and scalar a type reference resolves to through aliases and
 /// native references.
 fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<String>) {

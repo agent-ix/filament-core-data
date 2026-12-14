@@ -2893,6 +2893,141 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Mailbox",
+				"displayName": "Mailbox",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/mailed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Mailbox/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:email"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Mailbox",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Link",
+				"displayName": "Link",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/mailed.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Link/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:uri"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Link",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Mailed",
+				"displayName": "Mailed",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/mailed.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Mailed/mail",
+						"name": "mail",
+						"typeRef": "ix://agent-ix/verdicts/Mailbox",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Mailed/link",
+						"name": "link",
+						"typeRef": "ix://agent-ix/verdicts/Link",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/mailed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -5308,6 +5443,345 @@
 			},
 			"rule": "FR-032 Timestamp and UUID wire forms",
 			"rationale": "A date-time is not a date.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-valid",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An address and an absolute URI are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "http://a/b?c#d"
+			}
+		},
+		{
+			"id": "mail-single-label",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A single-label domain is an address.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b",
+				"link": "http://a/b?c#d"
+			}
+		},
+		{
+			"id": "mail-plus-and-dash",
+			"type": "Mailed",
+			"value": {
+				"mail": "a.b+c@d-e.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "Atext characters and a hyphenated label are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a.b+c@d-e.co",
+				"link": "http://a/b?c#d"
+			}
+		},
+		{
+			"id": "mail-empty",
+			"type": "Mailed",
+			"value": {
+				"mail": "",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An empty address is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-double-dot",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b..co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An empty label is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-leading-dot-domain",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A domain cannot start with a dot.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-quoted-local",
+			"type": "Mailed",
+			"value": {
+				"mail": "\"q x\"@b.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A quoted local part is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-domain-literal",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@[127.0.0.1]",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A domain literal is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-non-ascii",
+			"type": "Mailed",
+			"value": {
+				"mail": "ü@b.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A non-ASCII local part is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-trailing-dot",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co.",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A trailing dot is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-space",
+			"type": "Mailed",
+			"value": {
+				"mail": "a b@c.co",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A space is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "mail-trailing-newline",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co\n",
+				"link": "http://a/b?c#d"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A trailing newline is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-urn",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "urn:x:y"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A scheme with a path is a URI.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mail": "a@b.co",
+				"link": "urn:x:y"
+			}
+		},
+		{
+			"id": "link-relative",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "relative/path"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A relative reference is not an absolute URI.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-space",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a b"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A space is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-non-ascii",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://ü.de/"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A non-ASCII character is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-bad-escape",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a/%zz"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A percent sign needs two hexadecimal digits.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-empty",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": ""
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "An empty text is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "link-newline",
+			"type": "Mailed",
+			"value": {
+				"mail": "a@b.co",
+				"link": "http://a/\n"
+			},
+			"rule": "FR-100 format grammars",
+			"rationale": "A newline is refused.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",

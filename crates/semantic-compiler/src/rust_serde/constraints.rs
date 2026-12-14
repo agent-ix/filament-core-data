@@ -264,17 +264,11 @@ fn format(name: &str) -> Option<Check<'_>> {
         "agent-ix:date" => proved("Date"),
         "agent-ix:date-time" => proved("DateTime"),
         "agent-ix:duration" => proved("Duration"),
-        "agent-ix:email" | "iana:email" => program(EMAIL),
-        "agent-ix:uri" | "iana:uri" => program(URI),
+        "agent-ix:email" | "iana:email" => program(crate::enforcement::EMAIL),
+        "agent-ix:uri" | "iana:uri" => program(crate::enforcement::URI),
         _ => None,
     }
 }
-
-/// The pattern an email format matches, as the TypeScript target tests it.
-pub const EMAIL: &str = r"^[^@\s]+@[^@\s]+\.[^@\s]+$";
-
-/// The pattern a URI format matches, as the TypeScript target tests it.
-pub const URI: &str = r"^[A-Za-z][A-Za-z0-9+.-]*:";
 
 /// Lowers a single declared constraint using the Rust target's subject rules.
 ///

@@ -626,7 +626,13 @@ fn condition(domain: &ConstraintDomain<'_>, keyword: &str, constraint: &Json) ->
             "new RegExp({}).test(candidate)",
             js_value(operands.get("regex")?)
         ),
-        "format" => format_check(text(operands, "name"))?.to_owned(),
+        "format" => {
+            let name = text(operands, "name");
+            match crate::enforcement::grammar(name) {
+                Some(grammar) => format!("new RegExp({}).test(candidate)", literal(grammar)),
+                None => format_check(name)?.to_owned(),
+            }
+        }
         "enumValues" => enum_condition(scalar, wide, operands.get("values")?.as_array()?)?,
         "unique" => format!("{}(candidate)", domain.uniqueness),
         _ => return None,
@@ -675,8 +681,6 @@ pub(super) fn format_check(name: &str) -> Option<&'static str> {
         "agent-ix:duration" => {
             r"/^[-+]?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/.test(candidate)"
         }
-        "agent-ix:email" | "iana:email" => r"/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(candidate)",
-        "agent-ix:uri" | "iana:uri" => r"/^[A-Za-z][A-Za-z0-9+.-]*:/.test(candidate)",
         _ => return None,
     })
 }
