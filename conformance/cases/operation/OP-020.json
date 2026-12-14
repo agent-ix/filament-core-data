@@ -1,0 +1,70 @@
+{
+	"id": "OP-020",
+	"title": "A decimal policy on an operation result typed by an integer scalar raises one conflict at the policy",
+	"family": "operation",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/operations/0/returns/typeRef",
+			"value": "ix://agent-ix/conformance/Count"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/returns/decimal",
+			"value": {
+				"precision": 10,
+				"scale": 2
+			}
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raises `DECIMAL_POLICY_CONFLICT` at that node's `decimal`, once, because a decimal policy applies only to a decimal subject"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2333",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/operations/0/returns/decimal",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+					"severity": "error",
+					"message": "A decimal policy on an operation result typed by an integer scalar raises one conflict at the policy",
+					"owner": "ix://agent-ix/conformance/Root/resize",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

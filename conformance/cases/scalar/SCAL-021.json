@@ -1,0 +1,73 @@
+{
+	"id": "SCAL-021",
+	"title": "A decimal policy on an alias over an integer scalar that no position names raises one conflict at the policy",
+	"family": "scalar",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "Whole",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/Whole",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/Count",
+				"decimal": {
+					"precision": 10,
+					"scale": 2
+				}
+			}
+		}
+	],
+	"covers": ["CR-scalar"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "raises `DECIMAL_POLICY_CONFLICT` at that node's `decimal`, once, because a decimal policy applies only to a decimal subject"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2333",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/10/decimal",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+					"severity": "error",
+					"message": "A decimal policy on an alias over an integer scalar that no position names raises one conflict at the policy",
+					"owner": "ix://agent-ix/conformance/Whole",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

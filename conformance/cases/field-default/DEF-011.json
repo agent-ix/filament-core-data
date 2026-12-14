@@ -1,0 +1,77 @@
+{
+	"id": "DEF-011",
+	"title": "An integer default outside i128 raises INTEGER_OUTSIDE_I128 only",
+	"family": "field-default",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Count"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/defaultValue",
+			"value": "170141183460469231731687303715884105728"
+		}
+	],
+	"covers": ["CR-field-default"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Numeric scalars",
+			"quote": "An integer `defaultValue` outside `i128` raises `INTEGER_OUTSIDE_I128` at the `defaultValue`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2333",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/defaultValue",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128",
+					"severity": "error",
+					"message": "An integer default outside i128 raises INTEGER_OUTSIDE_I128 only",
+					"owner": "ix://agent-ix/conformance/Node/label",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}
