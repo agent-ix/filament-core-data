@@ -1,0 +1,90 @@
+{
+	"id": "OP-009",
+	"title": "A constraint naming the native clock in a clock parameter's own list is refused at the list",
+	"family": "operation",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/params/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize/size"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/params/0/typeRef",
+			"value": "ix://agent-ix/conformance/Count"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/operations/0/params/0/typeRef",
+			"value": "ix://filament/native/Clock"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/params/0/identity",
+			"value": "ix://agent-ix/conformance/Root/resize/size"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/params/0/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/clock-param-max",
+					"keyword": "max",
+					"appliesTo": "ix://filament/native/Clock",
+					"operands": {
+						"value": "3"
+					},
+					"diagnosticCode": "agent-ix.conformance.CLOCK_PARAM_MAX",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "constraint in its own `constraints` list raises `INVALID_CLOCK_MEMBER` at `<member>/constraints`, and no"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2308",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/operations/0/params/0/constraints",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+					"severity": "error",
+					"message": "a clock member carries no constraints",
+					"owner": "ix://agent-ix/conformance/Root/resize/size",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 7,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

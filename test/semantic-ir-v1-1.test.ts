@@ -1528,6 +1528,115 @@ describe("FR-020 closing gate: two readers, round trip, fixture inventory (Task-
 		}
 	});
 
+	/** Traces: TC-2145; FR-144-AC-30. */
+	it("TC-2145: each enumerated value is spelled for the subject's scalar and policy", () => {
+		const documentOf = (typeRef: string, values: unknown[]) => ({
+			contractVersion: "2.0.0",
+			types: [
+				{
+					identity: "ix://acme/pkg/T",
+					kind: "record",
+					fields: [
+						{
+							identity: "ix://acme/pkg/T/f",
+							name: "f",
+							typeRef,
+							...(typeRef.endsWith("/Decimal")
+								? { decimal: { precision: 10, scale: 2 } }
+								: {}),
+							presence: "required",
+							nullable: false,
+							multiplicity: {
+								lower: 1,
+								upper: 1,
+								ordered: false,
+								unique: false,
+							},
+							constraints: [
+								{
+									identity: "ix://acme/pkg/constraint/T-f-values",
+									keyword: "enumValues",
+									appliesTo: "ix://acme/pkg/T/f",
+									operands: { values },
+									diagnosticCode: "agent-ix.acme.T_F_VALUES",
+								},
+							],
+						},
+					],
+				},
+			],
+		});
+		const refused = "agent-ix.semantic-ir.INVALID_OPERAND";
+		const outside = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
+		const decimal = "ix://filament/native/Decimal";
+		const integer = "ix://filament/native/Integer";
+		const float32 = "ix://filament/native/Float32";
+		const float64 = "ix://filament/native/Float64";
+		const table: [string, string, unknown[], [string, string][]][] = [
+			["decimals within the policy", decimal, ["1.5", "-2"], []],
+			[
+				"a decimal with too many fraction digits",
+				decimal,
+				["1.5", "1.255"],
+				[[refused, "types.0.fields.0.constraints.0.operands.values.1"]],
+			],
+			[
+				"a decimal with too many integer digits",
+				decimal,
+				["123456789"],
+				[[refused, "types.0.fields.0.constraints.0.operands.values.0"]],
+			],
+			[
+				"a decimal that is a JSON number",
+				decimal,
+				[1.5],
+				[[refused, "types.0.fields.0.constraints.0.operands.values.0"]],
+			],
+			["canonical integers", integer, ["0", "-7"], []],
+			[
+				"a non-canonical integer",
+				integer,
+				["1", "01"],
+				[[refused, "types.0.fields.0.constraints.0.operands.values.1"]],
+			],
+			[
+				"an integer that is a JSON number",
+				integer,
+				[3],
+				[[refused, "types.0.fields.0.constraints.0.operands.values.0"]],
+			],
+			[
+				"an integer past i128",
+				integer,
+				["170141183460469231731687303715884105728"],
+				[[outside, "types.0.fields.0.constraints.0.operands.values.0"]],
+			],
+			["exact float32 values", float32, [0.5, 2], []],
+			[
+				"a float32 that is not a binary32 value",
+				float32,
+				[0.5, 0.1],
+				[[refused, "types.0.fields.0.constraints.0.operands.values.1"]],
+			],
+			[
+				"a float64 that is a string",
+				float64,
+				["1"],
+				[[refused, "types.0.fields.0.constraints.0.operands.values.0"]],
+			],
+			["finite float64 values", float64, [0.1, 1e300], []],
+		];
+		for (const [label, typeRef, values, expected] of table) {
+			expect(
+				readSemanticIr(documentOf(typeRef, values)).map((d) => [
+					d.code,
+					d.path,
+				]),
+				label,
+			).toEqual(expected);
+		}
+	});
+
 	/** Traces: TC-2061; FR-050-AC-20, FR-050-AC-21. */
 	it("TC-2061: a constraint naming a field or parameter belongs in that member's own list", () => {
 		const org = {

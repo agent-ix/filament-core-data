@@ -354,6 +354,44 @@ def schema_diagnostics(bundle: Any) -> list[dict[str, str]]:
         graph = bundle.get("packageGraph")
         if isinstance(graph, dict):
             rows.extend(_graph_order_rows(graph))
+        if "counters" not in _validators:
+            # The published schemas with an upper limit of 2**53 - 1 added at
+            # every counter: a counter above it then fails at that counter
+            # alone, because the unpatched schemas already hold.
+            import copy
+
+            from jsonschema import Draft202012Validator
+            from referencing import Registry, Resource
+
+            registry = _schema_registry()
+            resources = []
+            for uri in registry:
+                document = copy.deepcopy(registry.get_or_retrieve(uri).value.contents)
+                definitions = document.get("$defs", {})
+                for name, members in (
+                    ("multiplicity", ("lower", "upper")),
+                    ("mapBound", ("lower", "upper")),
+                    ("sourceLocus", ("startLine", "startColumn", "endLine", "endColumn")),
+                ):
+                    for member in members if name in definitions else ():
+                        definitions[name]["properties"][member]["maximum"] = 2**53 - 1
+                for branch in definitions.get("constraint", {}).get("oneOf", []):
+                    if "minLength" in branch["properties"]["keyword"].get("enum", []):
+                        branch["properties"]["operands"]["properties"]["value"][
+                            "maximum"
+                        ] = 2**53 - 1
+                resources.append((uri, Resource.from_contents(document)))
+            patched = Registry().with_resources(resources)
+            _validators["counters"] = Draft202012Validator(
+                patched.get_or_retrieve(
+                    CONFORMANCE_BASE + "input-bundle.schema.json"
+                ).value.contents,
+                registry=patched,
+                format_checker=Draft202012Validator.FORMAT_CHECKER,
+            )
+        rows.extend(
+            _collapse(_flatten(list(_validators["counters"].iter_errors(bundle))), "")
+        )
         ir = bundle.get("ir")
         if isinstance(ir, dict):
             rows.extend(
@@ -439,7 +477,11 @@ def _alias_chain(
     current = start
     hops = 0
     while True:
-        if reader._native_scalar(current) is not None:
+        # The native clock is a place, not a node: a chain that reaches it ends there.
+        if (
+            reader._native_scalar(current) is not None
+            or current == "ix://filament/native/Clock"
+        ):
             return ("deep" if hops > DEPTH_LIMIT else "resolved", hops, current)
         definition = types.get(current)
         if definition is None:
@@ -544,6 +586,7 @@ def supplementary(bundle: Any, ir: Any) -> list[dict[str, str]]:
             kind == "reference"
             and isinstance(target, str)
             and target not in types
+            and target != "ix://filament/native/Clock"
             and reader._native_scalar(target) is None
             and target not in _graph_exports(bundle)
         ):

@@ -1,0 +1,65 @@
+{
+	"id": "ENV-008",
+	"title": "A type whose kind names no constructs entry is refused at the kind",
+	"family": "envelope",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/kind",
+			"value": "record"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/kind",
+			"value": {
+				"module": "agent-ix/conformance",
+				"name": "rec"
+			}
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A type or population whose `kind` names no `constructs` entry is refused with"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2315",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/kind",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "construct: a kind names a constructs entry",
+					"owner": "ix://agent-ix/conformance/Root",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

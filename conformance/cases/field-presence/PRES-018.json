@@ -1,0 +1,62 @@
+{
+	"id": "PRES-018",
+	"title": "A multiplicity upper bound of 2^53 is refused at the bound",
+	"family": "field-presence",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/0/identity",
+			"value": "ix://agent-ix/conformance/Node/id"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/0/multiplicity/upper",
+			"value": 1
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/0/multiplicity/upper",
+			"value": 9007199254740992
+		}
+	],
+	"covers": ["CR-field-presence"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "is a JSON integer no greater than 2^53 - 1; an integer value (a bound, default"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/0/multiplicity/upper",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "counter: a counter is at most 9007199254740991",
+					"owner": "ix://agent-ix/conformance/Node/id",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 5,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

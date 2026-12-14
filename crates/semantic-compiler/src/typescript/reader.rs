@@ -18,6 +18,7 @@ use crate::{array, embedded_schema, DEFAULT_MAX_DIAGNOSTICS};
 
 mod local;
 mod package;
+mod rules;
 
 const BUNDLE: &str = include_str!("../../../../conformance/schema/input-bundle.schema.json");
 const GRAPH: &str = include_str!("../../../../conformance/schema/package-graph.schema.json");
@@ -93,6 +94,10 @@ pub(super) fn check_document_members(
     let structural = schema(bundle)?;
     if !structural.is_empty() {
         return Ok(finish(structural, limits, Vec::new()));
+    }
+    let beyond_schema = rules::checks(bundle, ir);
+    if !beyond_schema.is_empty() {
+        return Ok(finish(beyond_schema, limits, Vec::new()));
     }
     let mut diagnostics = local::checks(bundle, ir, limits);
     for (definition_at, definition) in array(ir, "types").iter().enumerate() {
@@ -174,13 +179,7 @@ fn schema(bundle: &Json) -> Result<Vec<Located>, String> {
         })
         .as_ref()
         .map_err(Clone::clone)?;
-    let instance: serde_json::Value =
-        serde_json::from_str(&to_document_string(bundle)).map_err(|error| error.to_string())?;
-    let mut sites = BTreeSet::new();
-    for error in validator.iter_errors(&instance) {
-        schema_sites(&error, &mut sites);
-    }
-    Ok(without_prefixes(&sites)
+    Ok(sites_of(validator, bundle)?
         .into_iter()
         .map(|site| {
             finding(
@@ -191,6 +190,17 @@ fn schema(bundle: &Json) -> Result<Vec<Located>, String> {
             )
         })
         .collect())
+}
+
+/// The schema-violation sites of `bundle` under `validator`.
+fn sites_of(validator: &Validator, bundle: &Json) -> Result<Vec<String>, String> {
+    let instance: serde_json::Value =
+        serde_json::from_str(&to_document_string(bundle)).map_err(|error| error.to_string())?;
+    let mut sites = BTreeSet::new();
+    for error in validator.iter_errors(&instance) {
+        schema_sites(&error, &mut sites);
+    }
+    Ok(without_prefixes(&sites))
 }
 
 /// Adds the failure locations of one validator error under the contracts-v1
@@ -386,6 +396,8 @@ mod tests {
         include_str!("../../../../fixtures/semantic/v1/reader-contract/rational-value-type.json");
     const SITE_TABLE: &str =
         include_str!("../../../../fixtures/semantic/v1/reader-contract/schema-sites.json");
+    const RULE_TABLE: &str =
+        include_str!("../../../../fixtures/semantic/v1/reader-contract/rule-sites.json");
     const LOCUS_TABLE: &str =
         include_str!("../../../../fixtures/semantic/v1/reader-contract/locus-precedence.json");
 
@@ -1087,5 +1099,393 @@ mod tests {
         }
         assert!(checked >= 116, "{checked} conformance cases");
         assert!(differences.is_empty(), "{}", differences.join("\n"));
+    }
+
+    /// The `(code, pointer)` pairs the admission reports for `bundle`.
+    fn admitted(bundle: &Json) -> Vec<(&'static str, String)> {
+        let answer =
+            check_document_members(bundle, &Limits::default()).expect("valid bundle schema");
+        let MemberAdmission::Checked { diagnostics, .. } = answer else {
+            panic!("{answer:?}");
+        };
+        diagnostics
+            .into_iter()
+            .map(|row| (row.code, row.pointer))
+            .collect()
+    }
+
+    /// Every row of the rule table, a schema-valid bundle decided by a rule
+    /// outside the schema, gives exactly the sites its derivation states.
+    #[test]
+    #[trace(
+        "TC-2140",
+        "TC-2141",
+        "TC-2142",
+        "TC-2146",
+        "TC-2147",
+        "FR-144-AC-27",
+        "FR-068-AC-52",
+        "FR-068-AC-53",
+        "FR-068-AC-54",
+        "FR-142-AC-21",
+        "FR-142-AC-22",
+        "FR-142-AC-23"
+    )]
+    fn admission_reports_the_sites_of_every_rule_row() {
+        let table = parse(RULE_TABLE).expect("rule table");
+        let rows = crate::array(&table, "rows");
+        assert!(rows.len() >= 31, "the table covers every rule");
+        let mut wrong = Vec::new();
+        for row in rows {
+            let id = row.get("id").and_then(Json::as_str).expect("row id");
+            let base = match row.get("base").and_then(Json::as_str).expect("base") {
+                "core-2-0" => parse(CORE).expect("core base"),
+                "package-2-0" => parse(PACKAGE).expect("package base"),
+                other => panic!("unknown base {other}"),
+            };
+            let bundle =
+                apply(&base, crate::array(row, "ops")).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            let expected: Vec<&str> = crate::array(row, "sites")
+                .iter()
+                .map(|site| site.as_str().expect("site"))
+                .collect();
+            let found = admitted(&bundle);
+            let pointers: Vec<&str> = found.iter().map(|(_, pointer)| pointer.as_str()).collect();
+            let schema_only = found
+                .iter()
+                .all(|(code, _)| *code == "agent-ix.semantic-ir.SCHEMA_VIOLATION");
+            if pointers != expected || !schema_only {
+                wrong.push(format!("{id}: want {expected:?}, got {found:?}"));
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} rows differ:\n{}",
+            wrong.len(),
+            wrong.join("\n")
+        );
+    }
+
+    /// A schema site hides every rule outside the schema: a counter of 2^53
+    /// beside a site is not reported.
+    #[test]
+    #[trace("TC-2141", "FR-144-AC-28")]
+    fn a_counter_beside_a_schema_site_gives_the_site_alone() {
+        let ops = parse(
+            r#"[{"op":"replace","path":"/ir/types/9/origin/source/startLine","value":9007199254740992},
+                {"op":"replace","path":"/ir/types/8/displayName","value":5}]"#,
+        )
+        .expect("patch");
+        let bundle = apply(&parse(CORE).expect("core base"), ops.as_array().unwrap()).expect("ops");
+        let found = admitted(&bundle);
+        assert_eq!(
+            found,
+            [(
+                "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+                "/ir/types/8/displayName".to_owned()
+            )]
+        );
+    }
+
+    /// The admission decides a constraint on the native clock as the Rust IR
+    /// reader does: `min` and `max` take a canonical non-negative rational.
+    #[test]
+    #[trace("TC-2143", "FR-146-AC-27")]
+    fn a_constraint_naming_the_native_clock_is_decided_as_a_clock_bound() {
+        const NOT_APPLICABLE: &str = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+        const OUTSIDE_I128: &str = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
+        const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
+        const AT: &str = "/ir/types/8/constraints/0";
+        type Row<'a> = (&'a str, &'a str, &'a str, Option<(&'a str, &'a str)>);
+        let table: [Row; 9] = [
+            ("a whole bound", "max", r#""3""#, None),
+            ("a fractional bound", "min", r#""3/2""#, None),
+            ("zero", "min", r#""0""#, None),
+            (
+                "a keyword that states no bound",
+                "minLength",
+                "1",
+                Some((NOT_APPLICABLE, "/keyword")),
+            ),
+            (
+                "a negative bound",
+                "max",
+                r#""-1""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "an unreduced bound",
+                "max",
+                r#""2/4""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a JSON number",
+                "max",
+                "3",
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a zero numerator over a denominator",
+                "min",
+                r#""0/5""#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a bound past i128",
+                "max",
+                r#""170141183460469231731687303715884105728""#,
+                Some((OUTSIDE_I128, "/operands/value")),
+            ),
+        ];
+        let base = parse(CORE).expect("published base bundle");
+        for (name, keyword, operand, expected) in table {
+            let ops = parse(&format!(
+                r#"[{{"op":"add","path":"/ir/types/8/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"ix://filament/native/Clock","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{{"source":{{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}}}}}]}}]"#
+            ))
+            .expect("patch");
+            let bundle = apply(&base, ops.as_array().unwrap()).expect("case materializes");
+            let found = admitted(&bundle);
+            let expected: Vec<(&str, String)> = expected
+                .map(|(code, suffix)| (code, format!("{AT}{suffix}")))
+                .into_iter()
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
+    }
+
+    /// The native clock is admitted as a field type, an alias target, a
+    /// reference target and an operation result type; a constraint on an alias
+    /// that reaches it is decided as a clock bound; and a clock member's own
+    /// constraints are refused at the list, whatever they hold.
+    #[test]
+    #[trace("TC-2143", "FR-146-AC-26", "FR-146-AC-27", "FR-146-AC-28")]
+    fn the_native_clock_is_admitted_where_the_contract_places_it() {
+        const NOT_APPLICABLE: &str = "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE";
+        const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
+        const MEMBER: &str = "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER";
+        const ORIGIN: &str = r#"{"source":{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}"#;
+        let alias = |kind: &str, target: &str| {
+            format!(
+                r#"{{"op":"add","path":"/ir/types/-","value":{{"identity":"ix://agent-ix/conformance/Probe","displayName":"Probe","kind":"{kind}","roles":[],"origin":{ORIGIN},"constraints":[],"extensions":[],"unknownPolicy":"reject","target":"{target}"}}}}"#
+            )
+        };
+        let on_alias = |keyword: &str, operand: &str| {
+            format!(
+                r#"{},{{"op":"add","path":"/ir/types/8/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"ix://agent-ix/conformance/Probe","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{ORIGIN}}}]}}"#,
+                alias("alias", "ix://filament/native/Clock")
+            )
+        };
+        let own = |operand: &str| {
+            format!(
+                r#"{{"op":"replace","path":"/ir/types/8/fields/1/typeRef","value":"ix://filament/native/Clock"}},{{"op":"replace","path":"/ir/types/8/fields/1/nullable","value":false}},{{"op":"add","path":"/ir/types/8/fields/1/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/own","keyword":"max","appliesTo":"ix://agent-ix/conformance/Node/label","operands":{{"value":{operand}}},"diagnosticCode":"agent-ix.conformance.OWN","origin":{ORIGIN}}}]}}"#
+            )
+        };
+        // (name, patch operations, expected (code, pointer))
+        type Row<'a> = (&'a str, String, Vec<(&'a str, &'a str)>);
+        let table: Vec<Row> = vec![
+            ("an alias target", alias("alias", "ix://filament/native/Clock"), vec![]),
+            ("a reference target", alias("reference", "ix://filament/native/Clock"), vec![]),
+            (
+                "a field type",
+                r#"{"op":"replace","path":"/ir/types/8/fields/1/typeRef","value":"ix://filament/native/Clock"},{"op":"replace","path":"/ir/types/8/fields/1/nullable","value":false}"#.to_owned(),
+                vec![],
+            ),
+            (
+                "a result type",
+                r#"{"op":"replace","path":"/ir/types/9/operations/0/returns/typeRef","value":"ix://filament/native/Clock"}"#.to_owned(),
+                vec![],
+            ),
+            ("a bound on an alias", on_alias("max", r#""3/2""#), vec![]),
+            (
+                "a length keyword on an alias",
+                on_alias("minLength", "1"),
+                vec![(NOT_APPLICABLE, "/ir/types/8/constraints/0/keyword")],
+            ),
+            (
+                "an unreduced bound on an alias",
+                on_alias("max", r#""2/4""#),
+                vec![(INVALID_OPERAND, "/ir/types/8/constraints/0/operands/value")],
+            ),
+            (
+                "a valid constraint in a clock member's own list",
+                own(r#""3/2""#),
+                vec![(MEMBER, "/ir/types/8/fields/1/constraints")],
+            ),
+            (
+                "an invalid constraint in a clock member's own list",
+                own(r#""2/4""#),
+                vec![(MEMBER, "/ir/types/8/fields/1/constraints")],
+            ),
+        ];
+        let base = parse(CORE).expect("published base bundle");
+        for (name, ops, expected) in table {
+            let ops = parse(&format!("[{ops}]")).expect("patch");
+            let bundle = apply(&base, ops.as_array().unwrap()).expect("case materializes");
+            let found = admitted(&bundle);
+            let expected: Vec<(&str, String)> = expected
+                .into_iter()
+                .map(|(code, pointer)| (code, pointer.to_owned()))
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
+    }
+
+    /// A decimal bound and each `enumValues` item is spelled for the subject's
+    /// scalar and, for a decimal, its policy.
+    #[test]
+    #[trace("TC-2144", "TC-2145", "FR-144-AC-29", "FR-144-AC-30")]
+    fn a_decimal_bound_and_each_enumerated_value_is_decided_against_the_subject() {
+        const INVALID_OPERAND: &str = "agent-ix.semantic-ir.INVALID_OPERAND";
+        const OUTSIDE_I128: &str = "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128";
+        const OWN: &str = "/ir/types/8/fields/1";
+        // (name, native type, keyword, operands, expected (code, pointer suffix))
+        type Row<'a> = (
+            &'a str,
+            &'a str,
+            &'a str,
+            &'a str,
+            Option<(&'a str, &'a str)>,
+        );
+        let table: [Row; 17] = [
+            (
+                "a bound within the policy",
+                "Decimal",
+                "min",
+                r#"{"value":"12345678.99"}"#,
+                None,
+            ),
+            (
+                "a bound with too many fraction digits",
+                "Decimal",
+                "min",
+                r#"{"value":"1.234"}"#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a bound with too many integer digits",
+                "Decimal",
+                "max",
+                r#"{"value":"123456789"}"#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "an integer bound past i128",
+                "Integer",
+                "min",
+                r#"{"value":"170141183460469231731687303715884105728"}"#,
+                Some((OUTSIDE_I128, "/operands/value")),
+            ),
+            (
+                "a non-canonical integer bound",
+                "Integer",
+                "max",
+                r#"{"value":"01"}"#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "a bound that is a JSON number",
+                "Decimal",
+                "max",
+                r#"{"value":1.5}"#,
+                Some((INVALID_OPERAND, "/operands/value")),
+            ),
+            (
+                "decimal items within the policy",
+                "Decimal",
+                "enumValues",
+                r#"{"values":["1.5","-2"]}"#,
+                None,
+            ),
+            (
+                "a decimal item with too many fraction digits",
+                "Decimal",
+                "enumValues",
+                r#"{"values":["1.5","1.234"]}"#,
+                Some((INVALID_OPERAND, "/operands/values/1")),
+            ),
+            (
+                "a decimal item that is a JSON number",
+                "Decimal",
+                "enumValues",
+                r#"{"values":[1.5]}"#,
+                Some((INVALID_OPERAND, "/operands/values/0")),
+            ),
+            (
+                "canonical integer items",
+                "Integer",
+                "enumValues",
+                r#"{"values":["0","-7"]}"#,
+                None,
+            ),
+            (
+                "a non-canonical integer item",
+                "Integer",
+                "enumValues",
+                r#"{"values":["1","01"]}"#,
+                Some((INVALID_OPERAND, "/operands/values/1")),
+            ),
+            (
+                "an integer item that is a JSON number",
+                "Integer",
+                "enumValues",
+                r#"{"values":[3]}"#,
+                Some((INVALID_OPERAND, "/operands/values/0")),
+            ),
+            (
+                "an integer item past i128",
+                "Integer",
+                "enumValues",
+                r#"{"values":["170141183460469231731687303715884105728"]}"#,
+                Some((OUTSIDE_I128, "/operands/values/0")),
+            ),
+            (
+                "exact float32 items",
+                "Float32",
+                "enumValues",
+                r#"{"values":[0.5,2]}"#,
+                None,
+            ),
+            (
+                "a float32 item that is not a binary32 value",
+                "Float32",
+                "enumValues",
+                r#"{"values":[0.5,0.1]}"#,
+                Some((INVALID_OPERAND, "/operands/values/1")),
+            ),
+            (
+                "a float64 item that is a string",
+                "Float64",
+                "enumValues",
+                r#"{"values":["1"]}"#,
+                Some((INVALID_OPERAND, "/operands/values/0")),
+            ),
+            (
+                "finite float64 items",
+                "Float64",
+                "enumValues",
+                r#"{"values":[0.1,1e300]}"#,
+                None,
+            ),
+        ];
+        let base = parse(CORE).expect("published base bundle");
+        for (name, native, keyword, operands, expected) in table {
+            let decimal = if native == "Decimal" {
+                r#",{"op":"add","path":"/ir/types/8/fields/1/decimal","value":{"precision":10,"scale":2}}"#
+            } else {
+                ""
+            };
+            let ops = parse(&format!(
+                r#"[{{"op":"replace","path":"/ir/types/8/fields/1/typeRef","value":"ix://filament/native/{native}"}}{decimal},{{"op":"add","path":"/ir/types/8/fields/1/constraints","value":[{{"identity":"ix://agent-ix/conformance/constraint/probe","keyword":"{keyword}","appliesTo":"ix://agent-ix/conformance/Node/label","operands":{operands},"diagnosticCode":"agent-ix.conformance.PROBE","origin":{{"source":{{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/node.tsp","startLine":7,"startColumn":3}}}}}}]}}]"#
+            ))
+            .expect("patch");
+            let bundle = apply(&base, ops.as_array().unwrap()).expect("case materializes");
+            let found = admitted(&bundle);
+            let expected: Vec<(&str, String)> = expected
+                .map(|(code, suffix)| (code, format!("{OWN}/constraints/0{suffix}")))
+                .into_iter()
+                .collect();
+            assert_eq!(found, expected, "{name}");
+        }
     }
 }

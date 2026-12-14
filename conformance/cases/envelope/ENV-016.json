@@ -1,0 +1,75 @@
+{
+	"id": "ENV-016",
+	"title": "A schema site beside a kind that names no entry is reported alone",
+	"family": "envelope",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/kind",
+			"value": "record"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/kind",
+			"value": {
+				"module": "agent-ix/conformance",
+				"name": "rec"
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/displayName",
+			"value": "Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/displayName",
+			"value": 5
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "The schema-violation sites decide a refused bundle alone. The rules that also"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2315",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/displayName",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "type: schema violation",
+					"owner": "ix://agent-ix/conformance/Node",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 4,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

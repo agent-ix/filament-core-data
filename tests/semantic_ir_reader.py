@@ -263,6 +263,10 @@ def resolve_kind(
     native = _native_scalar(type_ref)
     if native is not None:
         return ("scalar", native)
+    # The native clock is a place that holds no value (FR-146): it resolves to
+    # no definition and no scalar.
+    if type_ref == "ix://filament/native/Clock":
+        return ("clock", None)
     seen.add(type_ref)
     if allow_field and type_ref in fields:
         return resolve_kind(
@@ -507,7 +511,17 @@ def _check_field(
     # between them (gap 1 of FCD #199/#200); each one's `appliesTo` already
     # names this field's own identity, so `resolve_kind` resolves it through
     # the `fields` branch above, the same as a type-level constraint.
-    for index, constraint in enumerate(_objects(field.get("constraints"))):
+    own = _objects(field.get("constraints"))
+    if resolved is not None and resolved[0] == "clock" and own:
+        out.append(
+            _diag(
+                "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+                f"{path}.constraints",
+                "a clock member carries no constraints",
+            )
+        )
+        own = []
+    for index, constraint in enumerate(own):
         _check_constraint(constraint, f"{path}.constraints.{index}", types, fields, out)
     if "defaultValue" in field and resolved is not None:
         value = field.get("defaultValue")
@@ -581,6 +595,52 @@ def _check_constraint(
         )
         return
     kind, scalar = resolved
+    if kind == "clock":
+        # A clock member holds no constraint of its own; a clock subject is
+        # bounded only by `min` and `max` with a canonical non-negative
+        # rational (FR-146, "Clock members").
+        if owner is not None:
+            return
+        bound = (
+            constraint["operands"].get("value")
+            if isinstance(constraint.get("operands"), dict)
+            else None
+        )
+        parts = bound.split("/") if isinstance(bound, str) else []
+        code = None
+        if keyword not in {"min", "max"}:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+                    f"{path}.keyword",
+                    f"{keyword} does not apply to a clock",
+                )
+            )
+            return
+        if not 1 <= len(parts) <= 2 or not all(
+            _INTEGER_LITERAL.match(part) for part in parts
+        ):
+            code = "INVALID_OPERAND"
+        elif any(_integer_outside_i128(part) for part in parts):
+            code = "INTEGER_OUTSIDE_I128"
+        elif int(parts[0]) < 0 or (
+            len(parts) == 2
+            and (
+                int(parts[0]) == 0
+                or int(parts[1]) < 2
+                or math.gcd(int(parts[0]), int(parts[1])) != 1
+            )
+        ):
+            code = "INVALID_OPERAND"
+        if code is not None:
+            out.append(
+                _diag(
+                    f"agent-ix.semantic-ir.{code}",
+                    f"{path}.operands.value",
+                    "a clock bound is a canonical non-negative rational string",
+                )
+            )
+        return
     subject = scalar if kind == "scalar" and scalar else kind
     if subject not in allowed:
         out.append(
@@ -1170,6 +1230,19 @@ def construct_diagnostics(document: Any) -> list[dict[str, str]]:
             continue
         used.add(found)
         declaration = entries[found][1]
+        if (
+            definition.get("scalar") == "rational"
+            and declaration.get("meaning") != "filament.meaning.model.value-type/v1"
+        ):
+            emit(
+                f"{at}.scalar",
+                "the Rational scalar is carried by a value-type construct only",
+            )
+            if "unit" in definition:
+                emit(
+                    f"{at}.unit",
+                    "a type-level unit is carried by a Rational value type only",
+                )
         presences = declaration.get("members") or {}
         for name, default in MEMBER_DEFAULTS.items():
             presence = presences.get(name, default)
@@ -1205,6 +1278,7 @@ def construct_diagnostics(document: Any) -> list[dict[str, str]]:
         if (
             isinstance(declared, dict)
             and position not in used
+            and declared not in [earlier for earlier, _ in entries[:position]]
             and isinstance(declaration, dict)
             and declaration.get("meaning") != "filament.meaning.model.population/v1"
         ):
