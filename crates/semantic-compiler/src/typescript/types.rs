@@ -294,8 +294,35 @@ pub(super) fn property(name: &str) -> String {
     }
 }
 
+/// A JavaScript string literal for `value`. A character that is invisible or reorders
+/// the text around it is written as its escape, so a name cannot hide in source.
+#[implements("FR-066-AC-46")]
 pub(super) fn literal(value: &str) -> String {
-    serde_json::to_string(value).expect("encode JSON string")
+    escape_hidden(serde_json::to_string(value).expect("encode JSON string"))
+}
+
+/// Writes each zero-width, direction-marking, bidirectional-control and byte-order
+/// character of `text` as its `\u` escape.
+#[implements("FR-066-AC-46")]
+pub(super) fn escape_hidden(text: String) -> String {
+    let hidden = |character: char| {
+        matches!(
+            character,
+            '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}'
+        )
+    };
+    if !text.chars().any(hidden) {
+        return text;
+    }
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if hidden(character) {
+            write!(escaped, "\\u{:04x}", u32::from(character)).expect("write into String");
+        } else {
+            escaped.push(character);
+        }
+    }
+    escaped
 }
 
 fn alternatives(items: impl Iterator<Item = String>) -> String {

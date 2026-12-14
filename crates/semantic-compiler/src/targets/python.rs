@@ -29,7 +29,8 @@ pub type Producer<'a> = dyn FnMut(&Json) -> Result<BTreeMap<String, String>, Str
     "FR-136-AC-3",
     "FR-136-AC-4",
     "FR-136-AC-5",
-    "FR-136-AC-6"
+    "FR-136-AC-6",
+    "NFR-010-AC-2"
 )]
 pub(super) fn render(
     target: Target,
@@ -43,6 +44,12 @@ pub(super) fn render(
     if projected.diagnostics.iter().any(|finding| finding.blocking) {
         findings.extend(projected.diagnostics);
         return Ok(result(target, State::Unsupported, Vec::new(), findings));
+    }
+    if let Some(refusal) =
+        super::overlong_file_name(projected.files.iter().map(|file| file.path.as_str()))
+    {
+        findings.push(refusal);
+        return Ok(result(target, State::Invalid, Vec::new(), findings));
     }
     let Some(producer) = producer else {
         let name = target.registration().0;

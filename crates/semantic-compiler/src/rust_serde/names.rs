@@ -97,6 +97,26 @@ fn words(source: &str) -> Result<Vec<&str>, char> {
     Ok(words)
 }
 
+/// A character as a diagnostic quotes it: a control, line-separator, bidirectional
+/// or zero-width character is written as its escape so a name cannot move a
+/// terminal cursor or hide inside a message.
+#[implements("FR-055-AC-19")]
+fn shown(character: char) -> String {
+    let hidden = character.is_control()
+        || matches!(
+            character,
+            '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{feff}'
+        );
+    if hidden {
+        character.escape_default().to_string()
+    } else {
+        character.to_string()
+    }
+}
+
 /// Converts one declaration's authored name using Rust's Unicode XID rules.
 ///
 /// A refusal identifies the original declaration. Keywords with raw forms
@@ -107,7 +127,8 @@ fn words(source: &str) -> Result<Vec<&str>, char> {
     "FR-055-AC-3",
     "FR-055-AC-4",
     "FR-055-AC-11",
-    "FR-055-AC-13"
+    "FR-055-AC-13",
+    "FR-055-AC-19"
 )]
 pub fn derive(source: &str, identity: &str, case: NameCase) -> Result<String, NameRefusal> {
     let refusal = |reason| NameRefusal {
@@ -115,7 +136,8 @@ pub fn derive(source: &str, identity: &str, case: NameCase) -> Result<String, Na
         reason,
     };
     let segments = words(source).map_err(|character| refusal(format!(
-        "carries the character `{character}`, which is not a Rust identifier character; the backend refuses rather than dropping it"
+        "carries the character `{}`, which is not a Rust identifier character; the backend refuses rather than dropping it",
+        shown(character)
     )))?;
     let mut rendered = String::new();
     for segment in segments {
