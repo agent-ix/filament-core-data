@@ -10,12 +10,12 @@ const SAFE: i128 = MAX_SAFE_INTEGER as i128;
 
 pub(super) fn format(name: &str) -> Option<&'static str> {
     match name {
-        "agent-ix:uuid" | "uuid" => Some("uuid"),
-        "agent-ix:date" | "date" => Some("date"),
-        "agent-ix:date-time" | "date-time" => Some("date-time"),
-        "agent-ix:duration" | "duration" => Some("duration"),
-        "agent-ix:email" | "iana:email" | "email" => Some("email"),
-        "agent-ix:uri" | "iana:uri" | "uri" => Some("uri"),
+        "agent-ix:uuid" => Some("uuid"),
+        "agent-ix:date" => Some("date"),
+        "agent-ix:date-time" => Some("date-time"),
+        "agent-ix:duration" => Some("duration"),
+        "agent-ix:email" | "iana:email" => Some("email"),
+        "agent-ix:uri" | "iana:uri" => Some("uri"),
         _ => None,
     }
 }

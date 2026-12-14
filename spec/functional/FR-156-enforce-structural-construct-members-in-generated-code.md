@@ -143,6 +143,5 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
 
-Open question: a member constrained with `format`, which Rust and TypeScript read as
-plain text, is tracked by PLAT-2319.
+Open question: the Python targets generate `EmailStr` for `agent-ix:email`, so a model of an email member imports a package that the generated project does not depend on and cannot be loaded; the text names no rule for that dependency.
 

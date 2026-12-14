@@ -22,6 +22,9 @@ const HELPERS: &[&str] = &[
     "fail",
     "isBase64",
     "isCanonicalDecimal",
+    "isCanonicalUuid",
+    "isRfc3339Date",
+    "isRfc3339DateTime",
     "isPlainObject",
     "isUniqueCollection",
     "isUniqueFloat32Collection",
@@ -466,6 +469,18 @@ fn scalar_check<'a>(
             "NOT_BASE64",
             "the value is not well-formed base64",
         ),
+        "datetime" => reject(
+            output,
+            "!isRfc3339DateTime(candidate)",
+            "SHAPE_MISMATCH",
+            "the value is not an RFC 3339 date-time",
+        ),
+        "uuid" => reject(
+            output,
+            "!isCanonicalUuid(candidate)",
+            "SHAPE_MISMATCH",
+            "the value is not an 8-4-4-4-12 UUID",
+        ),
         "decimal" => {
             if let Some(decimal) = entry.validation.decimal {
                 let precision = decimal
@@ -611,7 +626,7 @@ fn condition(domain: &ConstraintDomain<'_>, keyword: &str, constraint: &Json) ->
             "new RegExp({}).test(candidate)",
             js_value(operands.get("regex")?)
         ),
-        "format" => format!("{}.test(candidate)", format_check(text(operands, "name"))?),
+        "format" => format_check(text(operands, "name"))?.to_owned(),
         "enumValues" => enum_condition(scalar, wide, operands.get("values")?.as_array()?)?,
         "unique" => format!("{}(candidate)", domain.uniqueness),
         _ => return None,
@@ -654,18 +669,14 @@ fn enum_condition(scalar: &str, wide: bool, values: &[Json]) -> Option<String> {
 
 pub(super) fn format_check(name: &str) -> Option<&'static str> {
     Some(match name {
-        "agent-ix:uuid" => {
-            r"/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/"
-        }
-        "agent-ix:date" => r"/^\d{4}-\d{2}-\d{2}$/",
-        "agent-ix:date-time" => {
-            r"/^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/"
-        }
+        "agent-ix:uuid" => "isCanonicalUuid(candidate)",
+        "agent-ix:date" => "isRfc3339Date(candidate)",
+        "agent-ix:date-time" => "isRfc3339DateTime(candidate)",
         "agent-ix:duration" => {
-            r"/^[-+]?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/"
+            r"/^[-+]?P(?!$)(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(?!$)(\d+H)?(\d+M)?(\d+(\.\d+)?S)?)?$/.test(candidate)"
         }
-        "agent-ix:email" => r"/^[^@\s]+@[^@\s]+\.[^@\s]+$/",
-        "agent-ix:uri" => r"/^[A-Za-z][A-Za-z0-9+.-]*:/",
+        "agent-ix:email" | "iana:email" => r"/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(candidate)",
+        "agent-ix:uri" | "iana:uri" => r"/^[A-Za-z][A-Za-z0-9+.-]*:/.test(candidate)",
         _ => return None,
     })
 }

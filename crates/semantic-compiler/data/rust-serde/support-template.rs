@@ -1629,7 +1629,7 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
     let hour = digits(&text[11..13])?;
     let minute = digits(&text[14..16])?;
     let second = digits(&text[17..19])?;
-    if hour > 23 || minute > 59 || second > 59 {
+    if hour > 23 || minute > 59 || second > 60 {
         return None;
     }
     let mut rest = &text[19..];
@@ -1670,13 +1670,17 @@ pub fn date_time_instant(text: &str) -> Option<i128> {
             * (i128::from(offset_hour) * 3_600 + i128::from(offset_minute) * 60)
             * 1_000_000_000
     };
-    Some(
-        date + i128::from(hour) * 3_600_000_000_000
-            + i128::from(minute) * 60_000_000_000
-            + i128::from(second) * 1_000_000_000
-            + nanos
-            - offset,
-    )
+    let instant = date
+        + i128::from(hour) * 3_600_000_000_000
+        + i128::from(minute) * 60_000_000_000
+        + i128::from(second) * 1_000_000_000
+        + nanos
+        - offset;
+    // A leap second names the end of a UTC day: the instant after it is midnight.
+    if second == 60 && (instant - nanos).rem_euclid(86_400_000_000_000) != 0 {
+        return None;
+    }
+    Some(instant)
 }
 
 fn is_rfc3339_date_time(text: &str) -> bool {

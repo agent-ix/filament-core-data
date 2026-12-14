@@ -81,6 +81,45 @@ export function isCanonicalDecimal(value: string): boolean {
 	return !/^-0(?:\.0+)?$/.test(value);
 }
 
+/** Whether a string is an RFC 3339 section 5.6 date-time, with a leap second only at 23:59:60 UTC. */
+export function isRfc3339DateTime(value: string): boolean {
+	const match =
+		/^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|([+-])(\d{2}):(\d{2}))$/.exec(
+			value,
+		);
+	if (match === null) return false;
+	const [year, month, day, hour, minute, second, , offsetHour, offsetMinute] =
+		match.slice(1).map((part) => (part === undefined ? 0 : Number(part)));
+	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+	const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+	if (month < 1 || month > 12 || day < 1 || day > lengths[month - 1])
+		return false;
+	if (hour > 23 || minute > 59 || second > 60) return false;
+	if (offsetHour > 23 || offsetMinute > 59) return false;
+	if (second < 60) return true;
+	const sign = match[7] === "-" ? -1 : 1;
+	const utcMinutes =
+		hour * 60 + minute - sign * (offsetHour * 60 + offsetMinute);
+	return ((utcMinutes % 1440) + 1440) % 1440 === 23 * 60 + 59;
+}
+
+/** Whether a string is an RFC 3339 section 5.6 full-date naming a day that exists. */
+export function isRfc3339Date(value: string): boolean {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+	if (match === null) return false;
+	const [year, month, day] = match.slice(1).map(Number);
+	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+	const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+	return month >= 1 && month <= 12 && day >= 1 && day <= lengths[month - 1];
+}
+
+/** Whether a string is an 8-4-4-4-12 UUID in hexadecimal digits of either case. */
+export function isCanonicalUuid(value: string): boolean {
+	return /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+		value,
+	);
+}
+
 /** Whether a decimal instance fits its precision and scale policy. */
 export function decimalWithinPolicy(
 	value: string,

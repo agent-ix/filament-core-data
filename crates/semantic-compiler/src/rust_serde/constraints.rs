@@ -247,6 +247,35 @@ fn enumeration<'a>(scalar: Option<&str>, operands: &'a Json) -> Result<Check<'a>
     }
 }
 
+/// The check of a format the generated crate decides: the four it parses with its
+/// support types, and the two it matches with a pattern program. Every other
+/// name is refused, as in the other targets.
+#[implements("FR-057-AC-10", "FR-156-CON-2")]
+fn format(name: &str) -> Option<Check<'_>> {
+    let proved =
+        |validator: &str| Some(Check::Pattern(name, Pattern::Proved(validator.to_owned())));
+    let program = |source: &'static str| {
+        patterns::lower(source)
+            .ok()
+            .map(|pattern| Check::Pattern(source, pattern))
+    };
+    match name {
+        "agent-ix:uuid" => proved("Uuid"),
+        "agent-ix:date" => proved("Date"),
+        "agent-ix:date-time" => proved("DateTime"),
+        "agent-ix:duration" => proved("Duration"),
+        "agent-ix:email" | "iana:email" => program(EMAIL),
+        "agent-ix:uri" | "iana:uri" => program(URI),
+        _ => None,
+    }
+}
+
+/// The pattern an email format matches, as the TypeScript target tests it.
+pub const EMAIL: &str = r"^[^@\s]+@[^@\s]+\.[^@\s]+$";
+
+/// The pattern a URI format matches, as the TypeScript target tests it.
+pub const URI: &str = r"^[A-Za-z][A-Za-z0-9+.-]*:";
+
 /// Lowers a single declared constraint using the Rust target's subject rules.
 ///
 /// IR admission and target support are separate. This preserves the target's
@@ -290,7 +319,7 @@ pub fn lower<'a>(
                 .get("name")
                 .and_then(Json::as_str)
                 .unwrap_or("undefined");
-            Err(Refusal::UnknownFormat(name))
+            format(name).ok_or(Refusal::UnknownFormat(name))
         }
         "enumValues" => enumeration(scalar, operands),
         "nonEmpty"

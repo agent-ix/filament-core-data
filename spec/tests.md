@@ -2198,3 +2198,5 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2160 | A bound on a duration or timestamp member is a declared loss in JSON Schema and both Python targets, and Rust and TypeScript generate | Integration | P0 | FR-100-AC-28 |
 | TC-2161 | `unique` on a map is refused with CONSTRAINT_NOT_APPLICABLE by JSON Schema, Rust, TypeScript and both Python targets | Integration | P0 | FR-100-AC-29 |
 | TC-2162 | A unique named sequence validated as a document root, or given as a built instance, refuses a repeated item in both Python profiles | Integration | P0 | FR-156-AC-39 |
+| TC-2163 | Every target accepts the same format names and refuses every other with a blocking diagnostic | Integration | P0 | FR-100-AC-30 |
+| TC-2164 | Timestamp, UUID and date format values are decided alike by JSON Schema, Rust, TypeScript and both Python targets | Integration | P0 | FR-066-AC-41 |

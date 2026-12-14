@@ -3216,3 +3216,55 @@ fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python
         assert_eq!(answer(&got, "built"), "refused", "{target}");
     }
 }
+
+/// Every target accepts the same format names: one that all can enforce is
+/// enforced by all, and any other is refused by all.
+#[trace("TC-2163", "FR-100-AC-30")]
+#[test]
+fn every_target_accepts_the_same_format_names() {
+    let accepted = [
+        "agent-ix:uuid",
+        "agent-ix:date",
+        "agent-ix:date-time",
+        "agent-ix:duration",
+        "agent-ix:email",
+        "agent-ix:uri",
+        "iana:email",
+        "iana:uri",
+    ];
+    for name in accepted
+        .iter()
+        .chain(&["agent-ix:plain-text", "email", "uuid"])
+    {
+        let mut ir = verdict_fixture();
+        let mut text = type_mut(&mut ir, "Small").clone();
+        text["identity"] = json!("ix://agent-ix/verdicts/Formatted");
+        text["displayName"] = json!("Formatted");
+        text["target"] = json!("ix://filament/native/String");
+        text["constraints"] = json!([text["constraints"][0].clone()]);
+        text["constraints"][0]["identity"] =
+            json!("ix://agent-ix/verdicts/constraint/Formatted/format");
+        text["constraints"][0]["keyword"] = json!("format");
+        text["constraints"][0]["appliesTo"] = json!("ix://agent-ix/verdicts/Formatted");
+        text["constraints"][0]["operands"] = json!({"name": name});
+        ir["types"].as_array_mut().unwrap().push(text);
+        for target in [
+            "json-schema",
+            "python-pydantic-v2",
+            "python-dataclass",
+            "rust",
+            "typescript",
+        ] {
+            let scratch = tempfile::tempdir().unwrap();
+            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+            let refused = diagnostics
+                .iter()
+                .any(|entry| entry["blocking"] == json!(true));
+            assert_eq!(
+                refused,
+                !accepted.contains(name),
+                "{target} {name}: {diagnostics:#?}"
+            );
+        }
+    }
+}

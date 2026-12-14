@@ -449,6 +449,7 @@ fn the_generated_rust_crate_decides_every_row() {
 #[trace("TC-1972", "FR-090-AC-23", "FR-066-AC-20")]
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
+#[trace("TC-2164", "FR-066-AC-41")]
 #[trace("TC-2071", "FR-100-AC-18")]
 #[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2133", "FR-054-AC-27")]
@@ -508,6 +509,7 @@ fn the_generated_typescript_validators_decide_every_row() {
 #[trace("TC-2133", "FR-054-AC-27")]
 #[trace("TC-2134", "FR-156-AC-39", "FR-100-AC-26")]
 #[trace("TC-2051", "FR-066-AC-37")]
+#[trace("TC-2164", "FR-066-AC-41")]
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
@@ -543,6 +545,7 @@ fn the_generated_json_schema_decides_every_row() {
                 None => NOT_DECIDED,
                 Some(schema) => {
                     let validator = jsonschema::draft202012::options()
+                        .should_validate_formats(true)
                         .with_registry(&registry)
                         .build(schema)
                         .expect("a generated schema compiles");
@@ -630,6 +633,7 @@ fn decide_with_python(target: &str) {
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
+#[trace("TC-2164", "FR-066-AC-41")]
 #[trace("TC-2071", "FR-100-AC-18")]
 #[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2133", "FR-054-AC-27")]
@@ -643,6 +647,7 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
 #[trace("TC-2000", "FR-156-AC-1", "FR-156-AC-3", "FR-156-AC-23")]
 #[trace("TC-2051", "FR-066-AC-37", "FR-156-AC-31")]
+#[trace("TC-2164", "FR-066-AC-41")]
 #[trace("TC-2071", "FR-100-AC-18")]
 #[trace("TC-2100", "FR-100-AC-19")]
 #[trace("TC-2133", "FR-054-AC-27")]

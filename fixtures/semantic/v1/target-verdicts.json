@@ -2596,6 +2596,240 @@
 				"extensions": [],
 				"unknownPolicy": "reject",
 				"items": "ix://agent-ix/verdicts/Measure"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Moment",
+				"displayName": "Moment",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/stamped.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "datetime"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Ident",
+				"displayName": "Ident",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/stamped.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "uuid"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Stamped",
+				"displayName": "Stamped",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/stamped.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Stamped/at",
+						"name": "at",
+						"typeRef": "ix://agent-ix/verdicts/Moment",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/stamped.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Stamped/id",
+						"name": "id",
+						"typeRef": "ix://agent-ix/verdicts/Ident",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/stamped.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Lasting",
+				"displayName": "Lasting",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/addressed.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Lasting/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:duration"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Lasting",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Day",
+				"displayName": "Day",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/addressed.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String",
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Day/format",
+						"keyword": "format",
+						"operands": {
+							"name": "agent-ix:date"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Day",
+						"diagnosticCode": "agent-ix.verdicts.FORMAT",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Addressed",
+				"displayName": "Addressed",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/addressed.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Addressed/span",
+						"name": "span",
+						"typeRef": "ix://agent-ix/verdicts/Lasting",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Addressed/day",
+						"name": "day",
+						"typeRef": "ix://agent-ix/verdicts/Day",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/addressed.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -4572,6 +4806,243 @@
 			},
 			"canonicalSemanticValue": {
 				"tags": ["a", "b"]
+			}
+		},
+		{
+			"id": "stamped-valid",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date-time and a canonical UUID are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "stamped-lower-case",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06t07:08:09z",
+				"id": "123E4567-E89B-42D3-A456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "Lower-case t and z, and upper-case UUID digits, are valid spellings.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06t07:08:09z",
+				"id": "123E4567-E89B-42D3-A456-426614174000"
+			}
+		},
+		{
+			"id": "stamped-fraction-and-offset",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09.123456+05:30",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A fraction and a numeric offset are valid.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06T07:08:09.123456+05:30",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "stamped-no-offset",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date-time without an offset is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-impossible-day",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-02-30T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date that does not exist is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-hour-24",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T24:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "Hour 24 is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-date-only",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date without a time is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-uuid-no-hyphens",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567e89b42d3a456426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A UUID without hyphens is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-uuid-braces",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "{123e4567-e89b-42d3-a456-426614174000}"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A braced UUID is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-uuid-non-hex",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-42661417400g"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A non-hexadecimal digit is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "format-valid",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-05-06",
+				"span": "PT1H"
+			},
+			"rule": "FR-066 format names",
+			"rationale": "A duration and a date in the registered formats are accepted.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"day": "2024-05-06",
+				"span": "PT1H"
+			}
+		},
+		{
+			"id": "format-duration-in-words",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-05-06",
+				"span": "1 hour"
+			},
+			"rule": "FR-066 format names",
+			"rationale": "A duration written in words is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "format-date-impossible",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-02-30",
+				"span": "PT1H"
+			},
+			"rule": "FR-066 format names",
+			"rationale": "A date that does not exist is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
 			}
 		}
 	],

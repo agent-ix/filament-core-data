@@ -30,6 +30,7 @@ const NULL_VALIDATOR: &str = "_semantic_nulls";
 const NULL_REFUSED: &str = "null_not_permitted";
 const UNIQUE_VALIDATOR: &str = "_semantic_unique";
 const UNIQUE_REFUSED: &str = "unique_items_violated";
+const UUID_REFUSED: &str = "uuid_malformed";
 const DEFAULT_VALIDATOR: &str = "_semantic_defaults";
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
@@ -868,8 +869,16 @@ fn unique_path(types: &Types<'_>, identity: &str, depth: usize) -> Option<String
         "map" => {
             identity(text(subject.terminal, "values")).map(|inner| format!("('values', {inner})"))
         }
+        _ if is_uuid(subject.terminal, subject.reference) => Some("('uuid', None)".to_owned()),
         _ => None,
     }
+}
+
+/// Whether a subject is a UUID, which pydantic reads from more spellings than
+/// the 8-4-4-4-12 text every target accepts.
+fn is_uuid(terminal: &Json, reference: &str) -> bool {
+    text(terminal, "scalar") == "uuid"
+        || reference == format!("{}UUID", agent_ix_semantic_ir::rules::NATIVE_PREFIX)
 }
 
 /// The effective fields of a record whose value holds a sequence that states a
@@ -924,6 +933,13 @@ fn walker(indent: &str) -> Vec<String> {
         "    if path is None or item is None:",
         "        return",
         "    kind, inner = path",
+        "    if kind == 'uuid':",
+        "        if isinstance(item, str) and not _semantic_re.fullmatch('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', item):",
+        "            raise _SemanticCustomError(",
+        &format!("                {},", string(UUID_REFUSED)),
+        "                name + ' is not an 8-4-4-4-12 UUID',",
+        "            )",
+        "        return",
         "    if kind == 'values':",
         "        for one in item.values() if isinstance(item, dict) else ():",
         "            walk(one, inner, name)",
@@ -1033,6 +1049,7 @@ fn unique_imports() -> BTreeSet<String> {
         VALIDATOR_IMPORT.to_owned(),
         ERROR_IMPORT.to_owned(),
         "import json as _semantic_json".to_owned(),
+        "import re as _semantic_re".to_owned(),
     ])
 }
 
