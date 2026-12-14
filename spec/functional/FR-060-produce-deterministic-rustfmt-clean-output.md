@@ -115,7 +115,7 @@ never about the machine that ran the generator.
 |---|---|---|
 | FR-060-AC-1 | Two consecutive generations from each corpus base produce byte-identical crates, compared file by file including file ordering. | Test (TC-711) |
 | FR-060-AC-2 | Generation under `TZ=UTC` and `TZ=Pacific/Kiritimati`, `LANG=C` and `LANG=tr_TR.UTF-8`, two different working directories, and two different `HOME` values produces identical bytes. | Test (TC-712) |
-| FR-060-AC-3 | `rustfmt --check` over every generated crate reports no change. This holds for a default function whose signature passes 100 columns, a guard over a member name, a serde attribute and a wire binding over a record name, each of 1 to 79 characters, a collection default of ten or more items, a newtype over an alias whose target type name is 1 to 91 characters, a default over such an alias, a maxLength guard over a member of an alias with a member name of 1 to 91 characters, and a date-time minimum on a member whose name keeps the parsing call within 111 columns. | Test (TC-713, TC-2132) |
+| FR-060-AC-3 | `rustfmt --check` over every generated crate reports no change. This holds for a default function whose signature passes 100 columns, a guard over a member name, a serde attribute and a wire binding over a record name, each of 1 to 79 characters, a collection default of ten or more items, a newtype over an alias whose target type name is 1 to 93 characters, a default over such an alias, a maxLength guard over a member of an alias with a member name of 1 to 93 characters, and a date-time minimum on a member whose name is 1 to 34 characters. | Test (TC-713, TC-2132) |
 | FR-060-AC-4 | The committed goldens equal a fresh generation, and the check names the differing file when they do not. | Test (TC-714) |
 | FR-060-AC-5 | `make rust-check` leaves `git status --porcelain` empty. | Test (TC-715) |
 | FR-060-AC-6 | The generator's module graph contains no `child_process`, `node:child_process`, `Date`, `Math.random`, `process.env`, or `process.cwd` reference on a live path. | Analysis (TC-716) |
@@ -130,4 +130,4 @@ never about the machine that ran the generator.
 - **Upstream**: [FR-056](./FR-056-emit-the-generated-rust-crate.md)
 - **Downstream**: [FR-061](./FR-061-consume-the-generated-crate.md)
 - **Constrained by**: [NFR-022](../non-functional/NFR-022-deterministic-and-hermetic-rust-generation.md), [NFR-023](../non-functional/NFR-023-non-disruptive-rust-backend.md)
-- **Open question**: a date or date-time minimum on a member whose name makes the parsing call line 112 columns or wider, where rustfmt breaks the call arguments, is not covered.
+- **Open question**: two shapes are not covered. A type name of 94 characters or more at the `impl Name {` header, where rustfmt breaks the header, and a date or date-time minimum on a member whose name is 35 characters or more, where the parsing call line is 112 columns or wider and rustfmt breaks the call arguments.

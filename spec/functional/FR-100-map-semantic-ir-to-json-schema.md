@@ -143,8 +143,11 @@ frontend, a generated programming-language package, or an ambient registry.
   characters, so the backend SHALL render it as a `pattern` that accepts
   exactly the Bytes wire strings whose octet count lies within the bound, and
   SHALL NOT render it as a character-count `minLength` or `maxLength`.
-- The backend SHALL attach `format: date`, `date-time`, `duration`, or `uuid`
-  to the corresponding scalar schemas.
+- The backend SHALL attach `format: date`, `date-time`, or `uuid` to the
+  corresponding scalar schemas, and the duration grammar below as the `pattern`
+  of a `duration` scalar, with no `format` keyword, because the JSON Schema
+  `duration` format asserts a narrower grammar than the one every target
+  enforces.
 
 ### Fields, constraints, and unknown members
 
@@ -180,10 +183,20 @@ frontend, a generated programming-language package, or an ambient registry.
   a `pattern` admitting every instance spelling of each declared value on a
   `decimal`; a `float32` or `float64` subject's bounds and `enumValues` map to
   the numeric keywords and `enum`.
-- The backend SHALL map `iana:email`, `iana:uri`, and the supported
-  `agent-ix:` date, date-time, duration, UUID, email, and URI formats to their
-  enforcing JSON Schema format names; it SHALL refuse every other format name
-  rather than emit an annotation a validator can silently ignore.
+- The backend SHALL enforce `iana:email`, `iana:uri`, and the supported
+  `agent-ix:` date, date-time, duration, UUID, email, and URI formats, each by
+  one grammar that every target reads from one definition in the compiler. A
+  format whose text a regular expression decides renders that expression as an
+  asserting `pattern` and keeps `format` only as an annotation; `date` and
+  `date-time` keep the contracts-v1 rules (a calendar day; RFC 3339 with a leap
+  second only at 23:59:60 UTC) and are asserted by a validator that asserts
+  `format`. The expressions use ASCII character classes only:
+  - email and `iana:email`, the WHATWG HTML email pattern: `^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:[.][a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$`
+  - uri and `iana:uri`, an RFC 3986 absolute URI in ASCII: `^[A-Za-z][A-Za-z0-9+.-]*:(?:[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=-]|%[0-9A-Fa-f]{2})*$`
+  - `agent-ix:uuid`, eight, four, four, four and twelve hexadecimal digits of either case: `^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$`
+  - `agent-ix:duration`, and the same text for a declared duration scalar and a native `Duration`: `^P(?:(?:[0-9]+(?:[.][0-9]+)?Y(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?W)?(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?W(?:[0-9]+(?:[.][0-9]+)?D)?|[0-9]+(?:[.][0-9]+)?D)(?:T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))?|T(?:[0-9]+(?:[.][0-9]+)?H(?:[0-9]+(?:[.][0-9]+)?M)?(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?M(?:[0-9]+(?:[.][0-9]+)?S)?|[0-9]+(?:[.][0-9]+)?S))$`
+  The backend SHALL refuse every other format name rather than emit an
+  annotation a validator can silently ignore.
 - A record with `unknownPolicy: reject` SHALL render
   `additionalProperties: false`.
 - A record with `unknownPolicy: preserve` or `surface` SHALL permit undeclared
@@ -246,11 +259,16 @@ that decision requires.
 | FR-100-AC-23 | Two constraints that name one type and bound the same keyword render as the one bound both satisfy: the larger of two lower bounds and the smaller of two upper bounds, including a bound a list states on an alias and a bound its target states. A `nonEmpty` entry raises a minimum length of zero to one. | Test (TC-2100) |
 | FR-100-AC-24 | Two constraints that name one type and carry the same `pattern`, `format` or `enumValues` keyword, whether in one list or across an alias and its target, raise the blocking `agent-ix.compiler.UNDECLARED_LOSS` and the backend writes no file. | Test (TC-2105) |
 | FR-100-AC-25 | A decimal bound, or decimal uniqueness, in the list of a type that names a decimal type raises the blocking `agent-ix.compiler.UNDECLARED_LOSS`, as the same entry does in the decimal type's own list. | Test (TC-2105) |
-| FR-100-AC-26 | A member whose value holds a named sequence that states `unique` in its own list, or in a list that names it, renders `uniqueItems: true` in its schema and the pydantic and dataclass targets refuse a repeated item (FR-156-AC-39). A named sequence validated as a document root is covered the same way. | Test (TC-2134, TC-2162) |
+| FR-100-AC-26 | A member whose value holds a named sequence that states `unique` in its own list, or in a list that names it, renders `uniqueItems: true` in its schema and the pydantic and dataclass targets refuse a repeated item (FR-156-AC-39). A named sequence validated as a document root, or an alias that states `unique` over a sequence and is validated as a document root, is covered the same way. | Test (TC-2134, TC-2162) |
 | FR-100-AC-27 | A declared semantic default that does not read as its member's type spelling, or that breaks a constraint applying to the member (its own list, its alias chain, or a list that names its type), raises the blocking `agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE` at the default's pointer in every target, and the backend writes no file and no generated code carries a path that panics on a default. An integer default outside the safe integer range of a member whose own bounds do not exceed it is the same refusal, because the TypeScript number would round it; a member whose bounds exceed the safe range reads the default exactly. A default on a member whose constraint the generator cannot evaluate, a `pattern` it holds only as a hand-written validator, is refused the same way, because the generator accepts no default it could not check. A decimal default is compared with a decimal bound exactly, by its digits and not as a floating-point number. A default on a member typed by a named sequence, map or record, and a default that repeats an item of a collection that states `multiplicity.unique`, are refused the same way. | Test (TC-2131) |
-| FR-100-AC-28 | A `min`, `max`, `exclusiveMin` or `exclusiveMax` on a duration, date or timestamp subject, which Rust and TypeScript enforce and JSON Schema has no keyword for, raises the blocking `agent-ix.compiler.UNDECLARED_LOSS` in the JSON Schema backend and so in both Python targets, as a decimal bound does (FR-156-CON-2). | Test (TC-2160) |
-| FR-100-AC-29 | A `unique` entry whose subject resolves to a map raises the blocking `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE` at the entry's pointer in the JSON Schema backend and so in both Python targets, as it does in Rust and TypeScript, and no `uniqueItems` is written on an object schema. | Test (TC-2161) |
-| FR-100-AC-30 | The `format` names that every target accepts are `agent-ix:uuid`, `agent-ix:date`, `agent-ix:date-time`, `agent-ix:duration`, `agent-ix:email`, `agent-ix:uri`, `iana:email` and `iana:uri`. Rust, TypeScript and JSON Schema enforce each of them, and a generated target refuses every other name, such as `agent-ix:plain-text`, `email` or `uuid`, with one blocking diagnostic (FR-156-CON-2). | Test (TC-2163) |
+| FR-100-AC-28 | A `min`, `max`, `exclusiveMin` or `exclusiveMax` on a date or timestamp subject, which Rust and TypeScript enforce and JSON Schema has no keyword for, raises the blocking `agent-ix.compiler.UNDECLARED_LOSS` in the JSON Schema backend and so in both Python targets, as a decimal bound does (FR-156-CON-2). Rust and TypeScript order two values by a UTC key of the day, the second of the day from 0 to 86400 and the fraction as text, so a leap second sorts after 23:59:59 and before the next midnight, and a fraction of the first 18 digits orders as a number; no target folds 23:59:60 into the next day. | Test (TC-2160, TC-2166) |
+| FR-100-AC-31 | A `min`, `max`, `exclusiveMin` or `exclusiveMax` on a duration subject raises the blocking `agent-ix.rust-backend.UNORDERED_SUBJECT` once, at the constraint's pointer, in every target, through the shared refusal path. | Test (TC-2160) |
+| FR-100-AC-29 | A `unique` entry, in a type's list or in a member's own list, whose subject resolves to a map raises the blocking `agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE` at the entry's pointer in every target, once, through the shared refusal path, and no `uniqueItems` is written on an object schema. | Test (TC-2161) |
+| FR-100-AC-30 | The `format` names that every target accepts are `agent-ix:uuid`, `agent-ix:date`, `agent-ix:date-time`, `agent-ix:duration`, `agent-ix:email`, `agent-ix:uri`, `iana:email` and `iana:uri`, and Rust, TypeScript, JSON Schema and both Python targets enforce each of them by the grammar stated above (the Python models read a plain string with the pattern, and load with no package beyond the generated project's own). | Test (TC-2163, TC-2164) |
+| FR-100-AC-32 | Every other `format` name, such as `agent-ix:plain-text` or `iana:date`, raises one blocking `agent-ix.rust-backend.UNKNOWN_FORMAT` at the constraint's pointer in every target (FR-156-CON-2); a bare name that admission refuses before any target runs is refused there. | Test (TC-2163) |
+| FR-100-AC-33 | A declared date or duration scalar, a native `Duration`, and a `format` of `agent-ix:duration` refuse the same texts in every target: a sign, words, a period or time designator with no component, designators out of order, and a trailing newline. | Test (TC-2164) |
+| FR-100-AC-34 | In every target, including both Python profiles, a date, a date-time and a UUID are decided on the wire text before a library parses it: a date-time with a space for the `T`, an offset without a colon, a date-time given for a date, and a non-canonical UUID spelling are refused. JSON Schema verdicts for date and date-time are those of a validator that asserts `format`. | Test (TC-2164) |
+| FR-100-AC-35 | A sequence that states `unique`, or a collection whose multiplicity states `unique`, whose item type holds a decimal or `float32` member, raises the blocking `agent-ix.compiler.UNDECLARED_LOSS` in the JSON Schema backend and so in both Python targets, because JSON Schema compares the wire text and not the value. Rust and TypeScript compare by value, so `{"n":"1"}` and `{"n":"1.0"}` repeat. | Test (TC-2167) |
 
 ## Dependencies
 
