@@ -1,0 +1,56 @@
+{
+	"id": "ENV-017",
+	"title": "A consumer policy whose exports repeat an identity is refused at the exports",
+	"family": "envelope",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/consumerPolicy/exports/0",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/consumerPolicy/exports/-",
+			"value": "ix://agent-ix/conformance/Root"
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "schema/semantic/v1/consumer-policy.schema.json",
+			"locator": "exports",
+			"quote": "\"uniqueItems\": true"
+		},
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`format`, `minItems`, `maxItems`, `uniqueItems`,"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-255",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/consumerPolicy/exports",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "uniqueItems: schema violation",
+					"owner": "ix://agent-ix/filament-core-data/conformance/oracle",
+					"blocking": true,
+					"causes": [],
+					"related": []
+				}
+			}
+		]
+	}
+}

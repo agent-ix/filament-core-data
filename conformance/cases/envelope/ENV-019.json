@@ -1,0 +1,75 @@
+{
+	"id": "ENV-019",
+	"title": "An empty positions list is refused at the list beside a kind that names no entry",
+	"family": "envelope",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/identity",
+			"value": "ix://agent-ix/conformance/Root"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/positions",
+			"value": []
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/kind",
+			"value": "record"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/kind",
+			"value": {
+				"module": "agent-ix/conformance",
+				"name": "rec"
+			}
+		}
+	],
+	"covers": ["CR-envelope"],
+	"decidedBy": "schema",
+	"derivedFrom": [
+		{
+			"artifact": "schema/semantic/v1/semantic-ir.schema.json",
+			"locator": "typeDefinition positions",
+			"quote": "\"minItems\": 1"
+		},
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Schema-violation sites",
+			"quote": "`format`, `minItems`, `maxItems`, `uniqueItems`,"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-255",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/9/positions",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+					"severity": "error",
+					"message": "minItems: schema violation",
+					"owner": "ix://agent-ix/conformance/Root",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/root.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

@@ -8,7 +8,7 @@
 
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 type Loose = { [name: string]: (...args: unknown[]) => unknown };
 const load = async (path: string): Promise<Loose> =>
@@ -188,14 +188,19 @@ describe("the oracle's schema-violation sites", () => {
 	});
 
 	/** Traces: TC-2115; FR-037-AC-12. */
-	it("TC-2115 the generated bundles reach every def and branch and every adapter agrees with the oracle", () => {
+	it("TC-2115 the swept bundles reach every def and branch and every adapter agrees with the oracle", () => {
 		const first = generator.generate() as unknown[];
 		expect(JSON.stringify(first)).toBe(JSON.stringify(generator.generate()));
+		const started = Date.now();
 		const report = generator.run() as {
 			coverage: { missingDefs: string[]; missingBranches: string[] };
 			bundles: number;
 			adapters: Record<string, { agree: number; differ: unknown[] }>;
 		};
+		const seconds = (Date.now() - started) / 1000;
+		expect(report.bundles).toBe(generator.BUNDLE_COUNT);
+		expect(report.bundles).toBeLessThanOrEqual(4000);
+		expect(seconds).toBeLessThan(300);
 		expect(report.coverage.missingDefs).toEqual([]);
 		expect(report.coverage.missingBranches).toEqual([]);
 		expect(Object.keys(report.adapters).sort()).toEqual([
@@ -207,6 +212,45 @@ describe("the oracle's schema-violation sites", () => {
 			expect(row.agree, id).toBe(report.bundles);
 		}
 	}, 900_000);
+
+	/** Traces: TC-2116; FR-037-AC-12. */
+	it("TC-2116 adding a corpus case does not change the swept bundles", async () => {
+		const before = JSON.stringify(generator.generate());
+		vi.resetModules();
+		const reads = vi.fn();
+		vi.doMock(join(REPO, "conformance", "corpus.mjs"), async (original) => {
+			const actual = (await original()) as Loose;
+			const dummy = {
+				id: "ZZZ-001",
+				base: "core-2-0",
+				ops: [],
+				kind: "document",
+			};
+			return {
+				...actual,
+				listCases: (...args: unknown[]) => {
+					reads();
+					return [...(actual.listCases(...args) as unknown[]), dummy];
+				},
+				buildInput: (...args: unknown[]) => {
+					reads();
+					return actual.buildInput(...args);
+				},
+			};
+		});
+		const mocked = await load(join(REPO, "conformance", "corpus.mjs"));
+		expect(
+			(mocked.listCases() as { id: string }[]).some((c) => c.id === "ZZZ-001"),
+		).toBe(true);
+		reads.mockClear();
+		const again = await load(
+			join(REPO, "conformance", "runner", "schema-sites.mjs"),
+		);
+		const after = JSON.stringify(again.generate());
+		vi.doUnmock(join(REPO, "conformance", "corpus.mjs"));
+		expect(after).toBe(before);
+		expect(reads).not.toHaveBeenCalled();
+	});
 });
 
 describe("the oracle's decisions beyond the schema", () => {

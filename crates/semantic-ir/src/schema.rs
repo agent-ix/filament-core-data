@@ -1497,6 +1497,7 @@ const TYPE_REQUIRED: &[&str] = &[
 ];
 
 /// Implements: FR-142-AC-18.
+#[implements("FR-068-AC-46")]
 fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, f: &mut Findings) {
     if !expect_object(definition, at, "a type definition", f) {
         return;
@@ -1622,6 +1623,20 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
     for name in ["identityFields", "featureOrder"] {
         identity_list(definition.get(name), &child(at, name), name, f);
     }
+    // The published schema gives each of these arrays `minItems: 1`, whatever
+    // the kind of the type that carries it.
+    for name in ["identityFields", "featureOrder", "positions"] {
+        if definition
+            .get(name)
+            .and_then(Json::as_array)
+            .is_some_and(<[Json]>::is_empty)
+        {
+            f.push(
+                &child(at, name),
+                format!("{name} carries at least one entry"),
+            );
+        }
+    }
     expect_enum(
         definition.get("direction"),
         &child(at, "direction"),
@@ -1732,6 +1747,7 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
 ///
 /// The requirements a type's construct declaration places on it: each
 /// member's presence, and the cardinality each `nonEmpty` rule states.
+#[implements("FR-068-AC-46")]
 fn construct_schema(
     definition: &Json,
     at: &str,
@@ -1781,19 +1797,6 @@ fn construct_schema(
                 &child(at, name),
                 format!("a {kind} construct declares at least one of {name}"),
             );
-        }
-    }
-    for (name, message) in [
-        ("identityFields", "identityFields names at least one field"),
-        ("featureOrder", "featureOrder names at least one feature"),
-        ("positions", "a tuple declares at least one position"),
-    ] {
-        if definition
-            .get(name)
-            .and_then(Json::as_array)
-            .is_some_and(<[Json]>::is_empty)
-        {
-            f.rule(&child(at, name), message);
         }
     }
 }
@@ -2161,6 +2164,15 @@ fn has_duplicate_strings(items: &[Json]) -> bool {
         }
     }
     false
+}
+
+/// Whether two entries are the same JSON value, as `uniqueItems` compares
+/// them: by canonical form, so `1` and `1.0` repeat each other.
+fn has_duplicate_values(items: &[Json]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    items
+        .iter()
+        .any(|item| !seen.insert(crate::json::to_canonical_string(item)))
 }
 
 const FIELD_MEMBERS: &[&str] = &[
@@ -2672,7 +2684,9 @@ fn frame_schema(frame: &Json, at: &str, f: &mut Findings) {
     );
 }
 
-/// An array whose every element is a string; a defect is reported at the array.
+/// An array whose every element is a string; an element that is not one is
+/// reported at the element, as the schema's `items` reports it.
+#[implements("FR-068-AC-46")]
 fn string_list(value: Option<&Json>, at: &str, what: &str, f: &mut Findings) {
     let Some(value) = value else {
         return;
@@ -2680,13 +2694,10 @@ fn string_list(value: Option<&Json>, at: &str, what: &str, f: &mut Findings) {
     if !expect_array(value, at, what, f) {
         return;
     }
-    if value
-        .as_array()
-        .unwrap_or(&[])
-        .iter()
-        .any(|item| item.as_str().is_none())
-    {
-        f.push(at, format!("{what} entries are strings"));
+    for (position, item) in value.as_array().unwrap_or(&[]).iter().enumerate() {
+        if item.as_str().is_none() {
+            f.push(&index(at, position), format!("{what} entries are strings"));
+        }
     }
 }
 
@@ -3102,6 +3113,7 @@ const CONSTRAINT_MEMBERS: &[&str] = &[
 ];
 
 /// Implements: FR-142-AC-18.
+#[implements("FR-068-AC-46")]
 fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: &mut Findings) {
     if !expect_object(constraint, at, "a constraint", f) {
         return;
@@ -3215,6 +3227,9 @@ fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: 
                     let items = values.as_array().unwrap_or(&[]);
                     if items.is_empty() {
                         f.push(&values_at, "enumValues carries at least one value");
+                    }
+                    if has_duplicate_values(items) {
+                        f.push(&values_at, "enumValues entries are unique");
                     }
                     for (position, value) in items.iter().enumerate() {
                         if !matches!(value, Json::Str(_) | Json::Number(_) | Json::Bool(_)) {
@@ -4112,6 +4127,7 @@ const POLICY_MEMBERS: &[&str] = &[
     "identityPlanes",
 ];
 
+#[implements("FR-068-AC-46")]
 fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
     if !expect_object(policy, at, "a consumer policy", f) {
         return;
@@ -4148,7 +4164,7 @@ fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
             f,
         );
     }
-    identity_array(policy.get("exports"), &child(at, "exports"), f);
+    unique_identities(policy.get("exports"), &child(at, "exports"), f);
     if let Some(planes) = policy.get("identityPlanes") {
         let planes_at = child(at, "identityPlanes");
         if expect_array(planes, &planes_at, "identityPlanes", f) {

@@ -91,8 +91,8 @@ from no implementation under test.
 | FR-036-AC-12 | The oracle resolves a `reference`-kind definition's target to a document type or a selected package graph export, and accepts a target that only a package graph export provides ([ADR-0009](../../docs/semantic-data-system/adr/0009-reference-target-resolution.md)). | Test |
 | FR-036-AC-13 | The oracle resolves a relationship target to a document type or a selected package graph export. | Test |
 | FR-036-AC-14 | The oracle resolves an alias target against document types only, so an alias whose target only a package graph export provides is refused with `UNRESOLVED_TYPE_REF`. | Test |
-| FR-036-AC-15 | The oracle refuses a `reference` target that no document type or package graph export provides with `UNRESOLVED_TYPE_REF` at the target pointer, including beside a declared manifest import that does not name it, and accepts one that a package graph export provides whether or not that import names it (REF-005). | Test |
-| FR-036-AC-16 | The oracle refuses a relationship target that no document type or package graph export provides with `UNRESOLVED_RELATIONSHIP_TARGET` at the target type pointer, including beside a declared manifest import that does not name it, and accepts one that import names and its package exports (REL-011). | Test |
+| FR-036-AC-15 | The oracle refuses a `reference` target that no document type or package graph export provides with `UNRESOLVED_TYPE_REF` at the target pointer, including beside a declared manifest import that does not name it, and accepts one that an export of an imported package in the graph provides whether or not that import names it (REF-005); an export of the root package provides none, so a target equal to one that the document does not declare is refused (REF-012). | Test |
+| FR-036-AC-16 | The oracle refuses a relationship target that no document type or package graph export provides with `UNRESOLVED_RELATIONSHIP_TARGET` at the target type pointer, including beside a declared manifest import that does not name it, and accepts one that import names and its package exports (REL-011); an export of the root package provides none, so a target equal to one that the document does not declare is refused (REL-012). | Test |
 | FR-036-AC-17 | A schema-decided case with violations in two separate `origin.source` members at different depths, neither location a strict prefix of the other, yields one diagnostic at each location. | Test |
 | FR-036-AC-18 | For every row of `fixtures/semantic/v1/reader-contract/schema-sites.json`, the oracle's `SCHEMA_VIOLATION` pointers equal the row's `sites`. | Test |
 | FR-036-AC-19 | For every corpus case, table row and generated bundle, the oracle's site walk yields at least one site exactly when the pinned validator refuses the bundle. | Test |
@@ -106,6 +106,7 @@ from no implementation under test.
 | FR-036-AC-27 | The oracle refuses a `format: date-time` value that is not an RFC 3339 `date-time`, at that value. | Test |
 | FR-036-AC-28 | The oracle refuses a `mappings` member that is not an array at `/mappings`. | Test |
 | FR-036-AC-29 | The oracle admits a `date-time` with a leap second at 23:59:60 UTC (with `Z` or with an offset), with a fraction, in the year 0000, and with a lower-case `t` or `z`. | Test |
+| FR-036-AC-30 | No corpus case builds a bundle whose `constructs` declare a construct of the alias shape, the one construct shape the oracle does not model, so no case depends on it. | Test |
 
 ## Dependencies
 

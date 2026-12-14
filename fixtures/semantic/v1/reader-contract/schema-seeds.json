@@ -1,5 +1,5 @@
 {
-	"$comment": "Schema-valid bundles that reach the constructs no corpus input builds, so the generated schema-site test's coverage gate holds (FR-037-AC-12). They are valid against the published schemas and are not claimed valid under the cross-field rules.",
+	"$comment": "Schema-valid bundles that reach the constructs the bases and fixtures do not build, so the generated schema-site test's coverage gate holds without any corpus case (FR-037-AC-12). `bundles` are whole bundles; `patched` rows are a base with patch operations applied. They are valid against the published schemas and are not claimed valid under the cross-field rules.",
 	"bundles": [
 		{
 			"ir": {
@@ -1259,6 +1259,76 @@
 					"fingerprint"
 				]
 			}
+		}
+	],
+	"patched": [
+		{
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "add",
+					"path": "/ir/types/0/constraints/-",
+					"value": {
+						"identity": "ix://agent-ix/conformance/constraint/text-pattern",
+						"keyword": "pattern",
+						"operands": {
+							"regex": "([a-z",
+							"dialect": "ecma-262"
+						},
+						"appliesTo": "ix://agent-ix/conformance/Text",
+						"diagnosticCode": "agent-ix.conformance.TEXT_PATTERN",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 3,
+								"startColumn": 3
+							}
+						}
+					}
+				}
+			]
+		},
+		{
+			"base": "core-2-0",
+			"ops": [
+				{
+					"op": "replace",
+					"path": "/ir/types/8/fields/1/typeRef",
+					"value": "ix://filament/native/Decimal"
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/decimal",
+					"value": {
+						"precision": 10,
+						"scale": 2
+					}
+				},
+				{
+					"op": "add",
+					"path": "/ir/types/8/fields/1/constraints",
+					"value": [
+						{
+							"identity": "ix://agent-ix/conformance/constraint/node-label-min",
+							"keyword": "min",
+							"appliesTo": "ix://agent-ix/conformance/Node/label",
+							"operands": {
+								"value": "1.234"
+							},
+							"diagnosticCode": "agent-ix.conformance.NODE_LABEL_MIN",
+							"origin": {
+								"source": {
+									"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+									"path": "model/node.tsp",
+									"startLine": 7,
+									"startColumn": 3
+								}
+							}
+						}
+					]
+				}
+			]
 		}
 	]
 }

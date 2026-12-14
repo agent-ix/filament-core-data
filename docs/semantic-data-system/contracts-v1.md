@@ -109,8 +109,14 @@ names an export by its plain `name`; the name resolves through the `exports[]`
 entry of that name in the imported package's manifest to that entry's
 `typeIdentity`, and a target equal to that identity is provided. In a bundle
 the selected package graph carries those identities as the package's `exports`,
-so the import source is the exports of the graph packages the manifest imports,
-and an import's list of names does not narrow what the selected graph exports.
+so the import source is the exports of the graph packages other than the root
+package, and an import's list of names does not narrow what the selected graph
+exports. The root package's own exports provide no target: a target equal to an
+export of the root package that the document does not declare is refused, as the
+compiler's resolver, which collects the provided set from the imported packages
+alone, refuses it. A bundle reader decides the provided set from the graph and
+does not check that an import names an export its package has; the compiler's
+resolver does, with `IMPORT_EXPORT_MISSING`, before any bundle exists.
 An import naming an export the imported package does not export, or a package
 the selected graph does not contain, provides no identity, so a target no
 other source provides is refused with `UNRESOLVED_RELATIONSHIP_TARGET` or

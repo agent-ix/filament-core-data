@@ -244,7 +244,7 @@ fn a_frame_member_of_the_wrong_type_is_refused_at_the_member() {
 
 /// Trace: FR-141
 #[test]
-fn a_non_string_element_of_a_scoped_array_is_refused_at_the_member() {
+fn a_non_string_element_of_a_scoped_array_is_refused_at_the_element() {
     for member in ["modifies_receiver", "deletes_parameters"] {
         for element in ["1", "null", "true", r#"{"a":1}"#, r#"["a"]"#] {
             let frame = format!(
@@ -252,7 +252,7 @@ fn a_non_string_element_of_a_scoped_array_is_refused_at_the_member() {
             );
             assert_eq!(
                 diagnostics("", &[framed(&frame)]),
-                vec![(format!("{FRAME_POINTER}/{member}"), SCHEMA_VIOLATION)],
+                vec![(format!("{FRAME_POINTER}/{member}/1"), SCHEMA_VIOLATION)],
                 "{frame}"
             );
         }

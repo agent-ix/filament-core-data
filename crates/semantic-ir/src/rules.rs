@@ -1552,6 +1552,14 @@ fn per_type<'a>(
         .filter_map(|definition| definition.get("identity").and_then(Json::as_str))
         .map(str::to_string)
         .collect();
+    // The root package is the document's own package: its exports provide no
+    // target, as the compiler's resolver collects the provided set from the
+    // imported packages alone.
+    let root_package = document
+        .bundle
+        .get("packageGraph")
+        .and_then(|graph| graph.get("rootPackage"))
+        .and_then(Json::as_str);
     let graph_exports: HashSet<&str> = document
         .bundle
         .get("packageGraph")
@@ -1559,6 +1567,7 @@ fn per_type<'a>(
         .and_then(Json::as_array)
         .unwrap_or(&[])
         .iter()
+        .filter(|package| package.get("identity").and_then(Json::as_str) != root_package)
         .filter_map(|package| package.get("exports").and_then(Json::as_array))
         .flatten()
         .filter_map(Json::as_str)

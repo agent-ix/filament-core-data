@@ -345,6 +345,29 @@ describe("TC-280..289 the corpus format and provenance (FR-035)", () => {
 		}
 	});
 
+	/** Traces: TC-2300; FR-036-AC-30. */
+	it("TC-2300 no case builds a bundle declaring a construct of the alias shape", () => {
+		const aliasShaped: string[] = [];
+		for (const row of manifest.cases) {
+			const entry = corpus.loadCase(row.id) as Json;
+			for (const bundle of [
+				corpus.buildInput(entry),
+				...(entry.kind === "compatibility" ? [corpus.buildBefore(entry)] : []),
+			] as {
+				ir?: { constructs?: { construct?: { shape?: string } }[] };
+			}[]) {
+				const declared = bundle.ir?.constructs;
+				if (
+					Array.isArray(declared) &&
+					declared.some((entry) => entry.construct?.shape === "alias")
+				) {
+					aliasShaped.push(row.id);
+				}
+			}
+		}
+		expect(aliasShaped).toEqual([]);
+	});
+
 	it("the whole FR-035 gate set passes on the committed corpus", () => {
 		expect(gateFailures).toEqual([]);
 	});
@@ -702,7 +725,7 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		}
 	});
 
-	it("TC-1971 TC-2296 reference and relationship targets resolve through document types and graph exports, and alias targets stay document-local", () => {
+	it("TC-1971 TC-2296 TC-2297 reference and relationship targets resolve through document types and graph exports, and alias targets stay document-local", () => {
 		const verdictOf = (id: string) =>
 			corpus.oracleVerdict(corpus.loadCase(id)) as {
 				resultState: string;
@@ -724,6 +747,14 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 			"ALIAS-005": [
 				"agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
 				"/ir/types/10/target",
+			],
+			"REF-012": [
+				"agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+				"/ir/types/7/target",
+			],
+			"REL-012": [
+				"agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+				"/ir/types/9/relationships/0/targetEnd/type",
 			],
 		};
 		for (const [id, [code, pointer]] of Object.entries(refused)) {
