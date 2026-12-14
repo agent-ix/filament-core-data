@@ -1392,3 +1392,64 @@ fn emitted_serde_probes_detect_scalar_nullable_and_path_mutations() {
     );
     eprintln!("detected compiled String substitution via ix://agent-ix/conformance/Text");
 }
+
+/// A wire name the Rust target admits and a format string would read as two words.
+const HOSTILE_WIRE_NAME: &str = "na\u{ef}ve size";
+
+#[trace("FR-055-AC-19", "FR-156-AC-1")]
+#[test]
+#[ignore = "run with make rust-deep"]
+fn a_crate_with_a_spaced_wire_name_on_a_subsetting_field_compiles_and_round_trips() {
+    let mut bundle: Value = serde_json::from_str(CORE).unwrap();
+    let mut ir = bundle["ir"].take();
+    let types = ir["types"].as_array_mut().unwrap();
+    let at = types
+        .iter()
+        .position(|node| node["displayName"] == "Node")
+        .unwrap();
+    let fields = types[at]["fields"].as_array_mut().unwrap();
+    let mut held = fields[1].clone();
+    held["identity"] = json!("ix://agent-ix/conformance/Node/held");
+    held["name"] = json!("held");
+    held["nullable"] = json!(false);
+    held["multiplicity"] = json!({"lower": 0, "upper": 3, "ordered": false, "unique": false});
+    let mut subset = held.clone();
+    subset["identity"] = json!("ix://agent-ix/conformance/Node/subset");
+    subset["name"] = json!(HOSTILE_WIRE_NAME);
+    subset["subsets"] = json!(["ix://agent-ix/conformance/Node/held"]);
+    fields.push(held);
+    fields.push(subset);
+    let generated = generate_value(&ir);
+    assert_eq!(
+        generated.state,
+        State::Success,
+        "{:?}",
+        generated.diagnostics
+    );
+    let valid = json!({"id": "node", "elapsed": 0, "status": "draft",
+        "held": ["abc", "de"], HOSTILE_WIRE_NAME: ["abc"]});
+    let broken = json!({"id": "node", "elapsed": 0, "status": "draft",
+        "held": ["abc"], HOSTILE_WIRE_NAME: ["zzz"]});
+    let probes = format!(
+        "//! Hostile wire name probes.\n\nconst VALID: &str = r####\"{valid}\"####;\nconst BROKEN: &str = r####\"{broken}\"####;\n\n{}",
+        include_str!("fixtures/rust-backend-wirename.rs")
+    );
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().join("crate");
+    write_crate(&root, &generated, &probes);
+    let output = Command::new(env!("CARGO"))
+        .args(["test", "--offline", "-j", "4", "--test", "wire", "--"])
+        .arg("--test-threads=4")
+        .current_dir(&root)
+        .env("RUSTC", Path::new(env!("CARGO")).with_file_name("rustc"))
+        .env("CARGO_NET_OFFLINE", "true")
+        .env("CARGO_TARGET_DIR", scratch.path().join("target"))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
