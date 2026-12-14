@@ -302,6 +302,7 @@ impl Parser {
         })
     }
 
+    #[implements("FR-100-AC-58")]
     fn term(&mut self) -> Result<usize, PatternRefusal> {
         let start = self.at;
         if self.eat(b'^') {
@@ -318,6 +319,13 @@ impl Parser {
             Some(b'[') => self.class()?,
             Some(b'\\') => Node::leaf(self.atom_escape()?),
             Some(b'*' | b'+' | b'?') => return self.refuse("a quantifier with no atom", start),
+            Some(b'{') => {
+                if self.braces()?.is_some() {
+                    return self.refuse("a quantifier with no atom", start);
+                }
+                self.at = start + 1;
+                Node::leaf(Instruction::Char(u16::from(b'{')))
+            }
             _ => {
                 let Some(unit) = self.peek() else {
                     return self.refuse("an empty atom", start);
@@ -747,6 +755,33 @@ mod tests {
                 lower(pattern).unwrap(),
                 Pattern::Proved(entry["validator"].as_str().unwrap().into())
             );
+        }
+    }
+
+    #[trace("FR-100-AC-58")]
+    #[test]
+    fn a_braced_quantifier_with_no_atom_is_refused_and_the_lazy_forms_are_not() {
+        for input in [
+            "a{1,2}{3}",
+            "a{2}{3}",
+            "a+{2}",
+            "a?{2}",
+            "a{2}*",
+            "a**",
+            "^{3}",
+            "(?:{3})",
+            "a|{3}",
+            "(?:ab){2}{3}",
+            "a*{2,}",
+        ] {
+            let refusal = lower(input).expect_err(input);
+            assert!(
+                refusal.construct.contains("a quantifier with no atom"),
+                "{input}: {refusal}"
+            );
+        }
+        for input in ["a+?", "a*?", "a{2}?", "a{,3}", "a{", "a{x}", "{x}", "a{1,2}?b{3}"] {
+            lower(input).expect(input);
         }
     }
 }

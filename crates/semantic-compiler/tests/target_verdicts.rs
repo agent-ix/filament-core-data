@@ -868,24 +868,12 @@ fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");
 }
 
-/// Every target refuses a pattern the Rust matcher cannot lower, once, where
-/// it is declared: on a type and on a member.
-#[trace("TC-2247", "FR-100-AC-57")]
-#[test]
-fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
+/// Every target refuses each pattern once, where it is declared: on a type
+/// and on a member.
+fn assert_refused_by_every_target_once(regexes: &[&str], named: &str) {
     let fixture = fixture();
     let scratch = tempfile::tempdir().unwrap();
-    for regex in [
-        r"^a\b",
-        r"^(?=a)a$",
-        r"^(a)\1$",
-        r"^\p{L}$",
-        r"^\u{41}$",
-        r"^(?<n>a)$",
-        r"^[^\S x]$",
-        r"^[]$",
-        r"^[]a]$",
-    ] {
+    for &regex in regexes {
         for (type_name, field) in [("PrefA", None), ("Pinned", Some("code"))] {
             let mut ir = fixture["ir"].clone();
             let node = ir["types"]
@@ -935,7 +923,48 @@ fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
                     ["agent-ix.rust-backend.UNSUPPORTED_PATTERN"],
                     "{target} {regex} {type_name}"
                 );
+                let message = manifest["diagnostics"][0]["message"].as_str().unwrap();
+                assert!(message.contains(named), "{target} {regex} {type_name}: {message}");
             }
         }
     }
+}
+
+/// Every target refuses a pattern the Rust matcher cannot lower, once, where
+/// it is declared: on a type and on a member.
+#[trace("TC-2247", "FR-100-AC-57")]
+#[test]
+fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^a\b",
+            r"^(?=a)a$",
+            r"^(a)\1$",
+            r"^\p{L}$",
+            r"^\u{41}$",
+            r"^(?<n>a)$",
+            r"^[^\S x]$",
+            r"^[]$",
+            r"^[]a]$",
+        ],
+        "",
+    );
+}
+
+#[trace("TC-2250", "FR-100-AC-58")]
+#[test]
+fn a_quantifier_with_no_atom_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^a{1,2}{3}$",
+            r"^a{2}{3}$",
+            r"^a+{2}$",
+            r"^a?{2}$",
+            r"^{3}$",
+            r"^(?:{3})$",
+            r"^a|{3}$",
+            r"^(?:ab){2}{3}$",
+        ],
+        "a quantifier with no atom",
+    );
 }

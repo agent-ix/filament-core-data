@@ -1822,4 +1822,24 @@ mod tests {
         assert_eq!(end_anchored(r"^\cJ$"), r"^\x0a\Z");
         assert_eq!(end_anchored(r"\cj\c1"), r"\x0a\c1");
     }
+
+    #[trace("TC-2255", "FR-156-AC-42")]
+    #[test]
+    fn a_pattern_python_cannot_compile_refuses_the_value_in_the_emitted_validator() {
+        let lines: Vec<&str> = HOLDS.to_vec();
+        let search = lines
+            .iter()
+            .position(|line| line.contains("_semantic_re.search(schema['pattern'], item)"))
+            .expect("the pattern search");
+        assert_eq!(lines[search - 1].trim(), "try:");
+        assert_eq!(lines[search + 1].trim(), "except _semantic_re.error:");
+        assert_eq!(lines[search + 2].trim(), "return False");
+        let walk = walker("", Mode::Restated);
+        let check = walk
+            .iter()
+            .position(|line| line.trim() == "if not holds(inner, item):")
+            .expect("the restated check");
+        assert_eq!(walk[check + 1].trim(), "raise _SemanticCustomError(");
+        assert!(walk[check + 2].contains(RESTATED_REFUSED));
+    }
 }
