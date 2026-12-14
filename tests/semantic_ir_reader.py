@@ -511,7 +511,17 @@ def _check_field(
     # between them (gap 1 of FCD #199/#200); each one's `appliesTo` already
     # names this field's own identity, so `resolve_kind` resolves it through
     # the `fields` branch above, the same as a type-level constraint.
-    for index, constraint in enumerate(_objects(field.get("constraints"))):
+    own = _objects(field.get("constraints"))
+    if resolved is not None and resolved[0] == "clock" and own:
+        out.append(
+            _diag(
+                "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
+                f"{path}.constraints",
+                "a clock member carries no constraints",
+            )
+        )
+        own = []
+    for index, constraint in enumerate(own):
         _check_constraint(constraint, f"{path}.constraints.{index}", types, fields, out)
     if "defaultValue" in field and resolved is not None:
         value = field.get("defaultValue")
@@ -590,14 +600,6 @@ def _check_constraint(
         # bounded only by `min` and `max` with a canonical non-negative
         # rational (FR-146, "Clock members").
         if owner is not None:
-            if path.endswith(".constraints.0"):
-                out.append(
-                    _diag(
-                        "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER",
-                        path.rsplit(".", 1)[0],
-                        "a clock member carries no constraints",
-                    )
-                )
             return
         bound = (
             constraint["operands"].get("value")
