@@ -266,12 +266,22 @@ fn kinds(table: &mut Vec<Case>) {
     table.extend([
         Case {
             name: "scalar kind is a validating newtype over its base",
-            rows: &["kind:scalar", "unknownPolicy:inert", "defaultKind:none"],
+            rows: &["kind:scalar"],
             codes: &[],
             build: || input(core()),
             expect: Expect::Emits(&[(
                 "src/types/text.rs",
                 "#[serde(transparent)]\npub struct Text(String);",
+            )]),
+        },
+        Case {
+            name: "an unknown policy on a scalar is recorded as inert",
+            rows: &["unknownPolicy:inert"],
+            codes: &[],
+            build: || input(core()),
+            expect: Expect::Emits(&[(
+                "src/types/text.rs",
+                "Unknown policy: `reject`, which is inert for a\n//! `scalar`",
             )]),
         },
         Case {
@@ -464,14 +474,24 @@ fn constructs(table: &mut Vec<Case>) {
             rows: &["identity:none"],
             codes: &[],
             build: || input(orders()),
-            expect: Expect::Emits(&[("src/types/order_placed.rs", "pub struct OrderPlaced {")]),
+            expect: Expect::Emits(&[
+                ("src/types/order_placed.rs", "pub struct OrderPlaced {"),
+                ("src/types/order_placed.rs", "!IDENTITY_FIELDS"),
+                ("src/types/fulfilment.rs", "pub const IDENTITY_FIELDS: &[&str] = &[\"id\"];"),
+            ]),
         },
         Case {
             name: "sequence shape of a process construct",
             rows: &["shape:sequence"],
             codes: &[],
             build: || input(orders()),
-            expect: Expect::Emits(&[("src/types/fulfilment.rs", "pub struct Fulfilment {")]),
+            expect: Expect::Emits(&[
+                ("src/types/fulfilment.rs", "pub struct Fulfilment {"),
+                (
+                    "src/types/fulfilment.rs",
+                    "/// The steps of `Fulfilment`, in the order the contract declares them.\npub const STEPS: &[crate::identity::StepMeta]",
+                ),
+            ]),
         },
         Case {
             name: "enumeration shape renders a fieldless enum",
@@ -532,7 +552,7 @@ pub const API_ROWS: &[&str] = &["scalar:number"];
 
 fn scalars(table: &mut Vec<Case>) {
     macro_rules! scalar_case {
-        ($row:literal, $scalar:literal) => {
+        ($row:literal, $scalar:literal, $base:literal) => {
             Case {
                 name: concat!("scalar ", $scalar, " maps to its base"),
                 rows: &[$row],
@@ -543,38 +563,45 @@ fn scalars(table: &mut Vec<Case>) {
                         push(ir, "/types", node);
                     })
                 },
-                expect: Expect::Emits(&[("src/types/sample.rs", "pub struct Sample({base});")]),
+                expect: Expect::Emits(&[(
+                    "src/types/sample.rs",
+                    concat!("pub struct Sample(", $base, ");"),
+                )]),
             }
         };
     }
     table.extend([
-        scalar_case!("scalar:any", "any"),
-        scalar_case!("scalar:boolean", "boolean"),
-        scalar_case!("scalar:integer", "integer"),
-        scalar_case!("scalar:decimal", "decimal"),
-        scalar_case!("scalar:float32", "float32"),
-        scalar_case!("scalar:float64", "float64"),
-        scalar_case!("scalar:string", "string"),
-        scalar_case!("scalar:bytes", "bytes"),
-        scalar_case!("scalar:date", "date"),
-        scalar_case!("scalar:datetime", "datetime"),
-        scalar_case!("scalar:duration", "duration"),
-        scalar_case!("scalar:uuid", "uuid"),
+        scalar_case!("scalar:any", "any", "crate::support::SemanticValue"),
+        scalar_case!("scalar:boolean", "boolean", "bool"),
+        scalar_case!("scalar:integer", "integer", "i64"),
+        scalar_case!("scalar:decimal", "decimal", "crate::support::Decimal"),
+        scalar_case!("scalar:float32", "float32", "f32"),
+        scalar_case!("scalar:float64", "float64", "f64"),
+        scalar_case!("scalar:string", "string", "String"),
+        scalar_case!("scalar:bytes", "bytes", "crate::support::Bytes"),
+        scalar_case!("scalar:date", "date", "crate::support::Date"),
+        scalar_case!("scalar:datetime", "datetime", "crate::support::DateTime"),
+        scalar_case!("scalar:duration", "duration", "crate::support::Duration"),
+        scalar_case!("scalar:uuid", "uuid", "crate::support::Uuid"),
     ]);
 }
 
-fn member_case(row: &'static [&'static str], name: &'static str, build: fn() -> Input) -> Case {
+fn member_case(
+    row: &'static [&'static str],
+    name: &'static str,
+    build: fn() -> Input,
+    expect: &'static [(&'static str, &'static str)],
+) -> Case {
     Case {
         name,
         rows: row,
         codes: &[],
         build,
-        expect: Expect::Emits(&[
-            ("src/types/probe.rs", "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    {ser}pub member: {type},"),
-            ("src/types/probe.rs", "struct ProbeWire {\n    {wire}member: {type},"),
-        ]),
+        expect: Expect::Emits(expect),
     }
 }
+
+const PROBE: &str = "src/types/probe.rs";
 
 fn probe(nullable: bool, optional: bool, many: bool) -> Input {
     with(core(), |ir| {
@@ -589,41 +616,73 @@ fn fields(table: &mut Vec<Case>) {
             &["field:single/non-null/required"],
             "single required member",
             || probe(false, false, false),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    pub member: crate::Text,"),
+                (PROBE, "struct ProbeWire {\n    member: crate::Text,"),
+            ],
         ),
         member_case(
             &["field:single/non-null/optional"],
             "single optional member",
             || probe(false, true, false),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub member: Option<crate::Text>,"),
+                (PROBE, "struct ProbeWire {\n    #[serde(default, deserialize_with = \"crate::support::present_or_absent\")]\n    member: Option<crate::Text>,"),
+            ],
         ),
         member_case(
             &["field:single/nullable/required"],
             "single nullable member",
             || probe(true, false, false),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    pub member: crate::support::Nullable<crate::Text>,"),
+                (PROBE, "struct ProbeWire {\n    #[serde(deserialize_with = \"serde::Deserialize::deserialize\")]\n    member: crate::support::Nullable<crate::Text>,"),
+            ],
         ),
         member_case(
             &["field:single/nullable/optional"],
             "single nullable optional member",
             || probe(true, true, false),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub member: Option<crate::support::Nullable<crate::Text>>,"),
+                (PROBE, "struct ProbeWire {\n    #[serde(default, deserialize_with = \"crate::support::present_or_absent\")]\n    member: Option<crate::support::Nullable<crate::Text>>,"),
+            ],
         ),
         member_case(
             &["field:collection/non-null/required"],
             "collection member",
             || probe(false, false, true),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    pub member: Vec<crate::Text>,"),
+                (PROBE, "struct ProbeWire {\n    member: Vec<crate::Text>,"),
+            ],
         ),
         member_case(
             &["field:collection/non-null/optional"],
             "optional collection member",
             || probe(false, true, true),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub member: Option<Vec<crate::Text>>,"),
+                (PROBE, "struct ProbeWire {\n    #[serde(default, deserialize_with = \"crate::support::present_or_absent\")]\n    member: Option<Vec<crate::Text>>,"),
+            ],
         ),
         member_case(
             &["field:collection/nullable/required"],
             "nullable collection member",
             || probe(true, false, true),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    pub member: crate::support::Nullable<Vec<crate::Text>>,"),
+                (PROBE, "struct ProbeWire {\n    #[serde(deserialize_with = \"serde::Deserialize::deserialize\")]\n    member: crate::support::Nullable<Vec<crate::Text>>,"),
+            ],
         ),
         member_case(
             &["field:collection/nullable/optional"],
             "optional nullable collection member",
             || probe(true, true, true),
+            &[
+                (PROBE, "Semantic identity: ix://agent-ix/conformance/Probe/member.\n    #[serde(skip_serializing_if = \"Option::is_none\")]\n    pub member: Option<crate::support::Nullable<Vec<crate::Text>>>,"),
+                (PROBE, "struct ProbeWire {\n    #[serde(default, deserialize_with = \"crate::support::present_or_absent\")]\n    member: Option<crate::support::Nullable<Vec<crate::Text>>>,"),
+            ],
         ),
         Case {
             name: "a member that may never be present is refused",
@@ -823,55 +882,6 @@ fn mapping_row<'a>(mapping: &'a Value, key: &str) -> Option<&'a Value> {
         .find(|row| row["rowKey"] == key)
 }
 
-/// Replaces the placeholders a marker derives from the mapping rows the case
-/// claims, so the expectation follows the row data and the generator's output
-/// is held against it.
-fn expand(marker: &str, case: &Case, mapping: &Value) -> String {
-    let row = case
-        .rows
-        .iter()
-        .find_map(|key| mapping_row(mapping, key))
-        .map_or(Value::Null, Value::clone);
-    let form = row["rustForm"].as_str().unwrap_or("<no rust form>");
-    let base = match row["supportType"].as_str() {
-        Some(support) => format!("crate::support::{support}"),
-        None if row["rowKey"] == "scalar:any" => format!("crate::support::{form}"),
-        None => form.to_owned(),
-    };
-    let element = form
-        .replace("Nullable<", "crate::support::Nullable<")
-        .replace('T', "crate::Text");
-    let attributes: Vec<String> = row["serdeAttributes"]
-        .as_array()
-        .map(|list| {
-            list.iter()
-                .filter_map(Value::as_str)
-                .map(|attribute| {
-                    attribute.replace(
-                        "\"present_or_absent\"",
-                        "\"crate::support::present_or_absent\"",
-                    )
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let (skip, wire): (Vec<String>, Vec<String>) = attributes
-        .into_iter()
-        .partition(|attribute| attribute.starts_with("skip_serializing_if"));
-    let line = |list: &[String]| {
-        if list.is_empty() {
-            String::new()
-        } else {
-            format!("#[serde({})]\n    ", list.join(", "))
-        }
-    };
-    marker
-        .replace("{base}", &base)
-        .replace("{type}", &element)
-        .replace("{ser}", &line(&skip))
-        .replace("{wire}", &line(&wire))
-}
-
 fn leaf(code: &str) -> &str {
     code.rsplit('.').next().unwrap_or(code)
 }
@@ -907,7 +917,7 @@ fn registered_codes(register: &Value) -> BTreeMap<&str, &Value> {
 
 /// The findings of one case's expectation against what was observed. Every
 /// finding of one case belongs to one detector, `outcome:<case>`.
-pub fn judge(case: &Case, observed: &Observed, mapping: &Value, register: &Value) -> Vec<Finding> {
+pub fn judge(case: &Case, observed: &Observed, register: &Value) -> Vec<Finding> {
     let detector = format!("outcome:{}", case.name);
     let mut findings: Vec<String> = Vec::new();
     let registry = registered_codes(register);
@@ -921,11 +931,15 @@ pub fn judge(case: &Case, observed: &Observed, mapping: &Value, register: &Value
     }
     let marker_findings = |markers: &[(&str, &str)], findings: &mut Vec<String>| {
         for (path, marker) in markers {
-            let marker = expand(marker, case, mapping);
+            let (absent, marker) = match marker.strip_prefix('!') {
+                Some(rest) => (true, rest),
+                None => (false, *marker),
+            };
             match observed.files.iter().find(|(file, _)| file == path) {
                 None => findings.push(format!("no file {path}")),
-                Some((_, text)) if !text.contains(&marker) => {
-                    findings.push(format!("{path} lacks {marker:?}"));
+                Some((_, text)) if absent == text.contains(marker) => {
+                    let relation = if absent { "carries" } else { "lacks" };
+                    findings.push(format!("{path} {relation} {marker:?}"));
                 }
                 Some(_) => {}
             }
@@ -1106,7 +1120,7 @@ pub fn battery(
     let mut findings: Vec<Finding> = cases
         .iter()
         .zip(observed)
-        .flat_map(|(case, seen)| judge(case, seen, mapping, register))
+        .flat_map(|(case, seen)| judge(case, seen, register))
         .collect();
     findings.extend(reconcile(cases, observed, mapping, register));
     findings

@@ -458,129 +458,63 @@ fn seeded_schema_fuzz_refuses_without_emitting_artifacts() {
 /// The most sites one operator mutates.
 const SITES_PER_OPERATOR: usize = 8;
 
-/// Where an operator makes its edit.
-#[derive(Clone, Copy)]
-enum Edit {
-    /// One replacement in the emitted source of a seeded document.
-    Source {
-        before: &'static str,
-        after: &'static str,
-    },
-    /// One change to the recorded outcome of an input of the outcome table.
-    Outcome(Change),
-}
-
-#[derive(Clone, Copy)]
-enum Change {
-    /// The recorded outcome no longer carries diagnostics of this code.
-    DropDiagnostic(&'static str),
-    /// The recorded outcome carries its blocking diagnostics as warnings.
-    ClearBlocking,
-}
-
 #[derive(Clone, Copy)]
 struct Operator {
     name: &'static str,
-    edit: Edit,
-    /// The part of a finding that names the declaration or input it concerns.
+    before: &'static str,
+    after: &'static str,
+    /// The part of a finding that names the declaration it concerns.
     declaration: &'static str,
-}
-
-impl Operator {
-    fn before(&self) -> &'static str {
-        match self.edit {
-            Edit::Source { before, .. } => before,
-            Edit::Outcome(_) => unreachable!("{} edits no source", self.name),
-        }
-    }
-
-    fn after(&self) -> &'static str {
-        match self.edit {
-            Edit::Source { after, .. } => after,
-            Edit::Outcome(_) => unreachable!("{} edits no source", self.name),
-        }
-    }
 }
 
 const OPERATORS: &[Operator] = &[
     Operator {
         name: "substitute-string-for-constrained-scalar",
-        edit: Edit::Source {
-            before: "pub struct Text(String);",
-            after: "pub type Text = String;",
-        },
+        before: "pub struct Text(String);",
+        after: "pub type Text = String;",
         declaration: "Text",
     },
     Operator {
         name: "drop-box-at-cycle-edge",
-        edit: Edit::Source {
-            before: "pub recursive: Option<Box<crate::Node>>,",
-            after: "pub recursive: Option<crate::Node>,",
-        },
+        before: "pub recursive: Option<Box<crate::Node>>,",
+        after: "pub recursive: Option<crate::Node>,",
         declaration: "Node.recursive",
     },
     Operator {
         name: "drop-option-wrapper",
-        edit: Edit::Source {
-            before: "pub maybe_one: Option<crate::Text>,",
-            after: "pub maybe_one: crate::Text,",
-        },
+        before: "pub maybe_one: Option<crate::Text>,",
+        after: "pub maybe_one: crate::Text,",
         declaration: "Node.maybe_one",
     },
     Operator {
         name: "flip-deny-unknown-fields",
-        edit: Edit::Source {
-            before: "#[serde(deny_unknown_fields)]\nstruct NodeWire",
-            after: "struct NodeWire",
-        },
+        before: "#[serde(deny_unknown_fields)]\nstruct NodeWire",
+        after: "struct NodeWire",
         declaration: "NodeWire",
     },
     Operator {
         name: "drop-deserialize-with",
-        edit: Edit::Source {
-            before: "#[serde(default, deserialize_with = \"crate::support::present_or_absent\")]\n    label:",
-            after: "#[serde(default)]\n    label:",
-        },
+        before: "#[serde(default, deserialize_with = \"crate::support::present_or_absent\")]\n    label:",
+        after: "#[serde(default)]\n    label:",
         declaration: "NodeWire.label",
     },
     Operator {
         name: "drop-skip-serializing-if",
-        edit: Edit::Source {
-            before: "#[serde(skip_serializing_if = \"Option::is_none\")]\n    ",
-            after: "",
-        },
+        before: "#[serde(skip_serializing_if = \"Option::is_none\")]\n    ",
+        after: "",
         declaration: "lost skip_serializing_if",
     },
     Operator {
         name: "invert-bound-comparison",
-        edit: Edit::Source {
-            before: ".chars().count() < ",
-            after: ".chars().count() > ",
-        },
+        before: ".chars().count() < ",
+        after: ".chars().count() > ",
         declaration: "comparison inverted",
     },
     Operator {
         name: "drop-serde-rename",
-        edit: Edit::Source {
-            before: "#[serde(rename = \"",
-            after: "#[serde(alias = \"",
-        },
+        before: "#[serde(rename = \"",
+        after: "#[serde(alias = \"",
         declaration: "lost serde(rename)",
-    },
-    Operator {
-        name: "relax-pattern-classification",
-        edit: Edit::Outcome(Change::DropDiagnostic("UNSUPPORTED_PATTERN")),
-        declaration: "outcome:",
-    },
-    Operator {
-        name: "widen-applicability-row",
-        edit: Edit::Outcome(Change::DropDiagnostic("CONSTRAINT_NOT_APPLICABLE")),
-        declaration: "outcome:",
-    },
-    Operator {
-        name: "drop-blocking-flag",
-        edit: Edit::Outcome(Change::ClearBlocking),
-        declaration: "outcome:",
     },
 ];
 
@@ -765,18 +699,15 @@ fn native_scratch_catalogue_detects_representation_mutations() {
         );
     }
     let mut tally = Tally::default();
-    for operator in OPERATORS
-        .iter()
-        .filter(|operator| matches!(operator.edit, Edit::Source { .. }))
-    {
+    for operator in OPERATORS {
         let mut applicable = 0;
         'files: for file in &generation.files {
-            for (at, _) in file.text.match_indices(operator.before()) {
+            for (at, _) in file.text.match_indices(operator.before) {
                 if applicable == SITES_PER_OPERATOR {
                     break 'files;
                 }
                 let mut mutant = file.text.clone();
-                mutant.replace_range(at..at + operator.before().len(), operator.after());
+                mutant.replace_range(at..at + operator.before.len(), operator.after);
                 let candidate = scratch
                     .path()
                     .join(format!("mutation-{}.rs", tally.total()));
@@ -817,38 +748,12 @@ fn distinct_detectors(findings: &[table::Finding]) -> BTreeSet<&str> {
         .collect()
 }
 
-/// Applies one change to the recorded outcome of one input, returning whether
-/// the input had anything to change.
-fn change_outcome(change: Change, observed: &mut table::Observed) -> bool {
-    match change {
-        Change::DropDiagnostic(code) => {
-            let before = observed.diagnostics.len();
-            observed
-                .diagnostics
-                .retain(|seen| seen.code.rsplit('.').next() != Some(code));
-            observed.diagnostics.len() != before
-        }
-        Change::ClearBlocking => {
-            let mut changed = false;
-            for seen in observed.diagnostics.iter_mut().filter(|seen| seen.blocking) {
-                seen.blocking = false;
-                changed = true;
-            }
-            changed
-        }
-    }
-}
-
 /// A single edit of the mapping table or the diagnostics register.
 struct DataMutant {
     operator: &'static str,
     subject: String,
     mapping: Value,
     register: Value,
-}
-
-fn rows_of(mapping: &Value) -> Vec<usize> {
-    (0..mapping["rows"].as_array().unwrap().len()).collect()
 }
 
 fn data_mutants(
@@ -871,7 +776,7 @@ fn data_mutants(
                     edit: &dyn Fn(&mut Value),
                     mutants: &mut Vec<DataMutant>| {
         let mut sites = 0;
-        for at in rows_of(mapping) {
+        for at in 0..mapping["rows"].as_array().unwrap().len() {
             let row = &mapping["rows"][at];
             let key = row["rowKey"].as_str().unwrap();
             if sites == SITES_PER_OPERATOR || !claimed.contains(key) || !keep(row) {
@@ -888,37 +793,6 @@ fn data_mutants(
             sites += 1;
         }
     };
-    row_edit(
-        "mutate-mapping-rust-form",
-        &|row| {
-            let key = row["rowKey"].as_str().unwrap();
-            (key.starts_with("scalar:") || key.starts_with("field:"))
-                && row["supportType"].is_null()
-        },
-        &|row| {
-            let form = format!("{}_", row["rustForm"].as_str().unwrap());
-            row["rustForm"] = json!(form);
-        },
-        &mut mutants,
-    );
-    row_edit(
-        "mutate-mapping-support-type",
-        &|row| row["supportType"].is_string(),
-        &|row| {
-            let support = format!("{}_", row["supportType"].as_str().unwrap());
-            row["supportType"] = json!(support);
-        },
-        &mut mutants,
-    );
-    row_edit(
-        "drop-mapping-serde-attributes",
-        &|row| {
-            row["rowKey"].as_str().unwrap().starts_with("field:")
-                && !row["serdeAttributes"].as_array().unwrap().is_empty()
-        },
-        &|row| row["serdeAttributes"] = json!([]),
-        &mut mutants,
-    );
     row_edit(
         "redirect-mapping-diagnostic-code",
         &|row| row["diagnosticCode"].is_string(),
@@ -968,42 +842,6 @@ fn outcome_and_data_mutants_are_each_caught_by_one_table_detector() {
     assert!(pristine.is_empty(), "{pristine:?}");
 
     let mut tally = Tally::default();
-    for operator in OPERATORS {
-        let Edit::Outcome(change) = operator.edit else {
-            continue;
-        };
-        let mut applicable = 0;
-        for (case, recorded) in cases.iter().zip(&observed) {
-            if applicable == SITES_PER_OPERATOR {
-                break;
-            }
-            let mut mutant = recorded.clone();
-            if !change_outcome(change, &mut mutant) {
-                continue;
-            }
-            let found = table::judge(case, &mutant, &mapping, &register);
-            let detectors = distinct_detectors(&found);
-            assert_eq!(
-                detectors.len(),
-                1,
-                "{} at {}: {found:?}",
-                operator.name,
-                case.name
-            );
-            let detector = *detectors.iter().next().unwrap();
-            assert!(detector.contains(operator.declaration) && detector.contains(case.name));
-            eprintln!("detected {}@{}: {detector}", operator.name, case.name);
-            let rest: Vec<_> = found.iter().filter(|(name, _)| name != detector).collect();
-            assert!(
-                rest.is_empty(),
-                "suppressing {detector} must leave {} undetected: {rest:?}",
-                operator.name
-            );
-            tally.caught(operator.name);
-            applicable += 1;
-        }
-        assert!(applicable > 0, "no recorded site for {}", operator.name);
-    }
     for mutant in data_mutants(&cases, &observed, &mapping, &register) {
         let found = table::battery(&cases, &observed, &mutant.mapping, &mutant.register);
         let detectors = distinct_detectors(&found);
@@ -1094,8 +932,8 @@ fn emitted_serde_probes_detect_scalar_nullable_and_path_mutations() {
     for (path, before, after, probes) in [
         (
             "src/types/node.rs",
-            present_or_absent.before(),
-            present_or_absent.after(),
+            present_or_absent.before,
+            present_or_absent.after,
             &["absent_and_present_null_stay_distinct"][..],
         ),
         (

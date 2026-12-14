@@ -40,14 +40,15 @@ fn report(findings: &[Finding]) -> String {
     "FR-054-AC-9",
     "FR-054-AC-10"
 )]
-#[trace("FR-058-AC-3", "FR-058-AC-6", "FR-058-AC-8", "FR-062-AC-16")]
+#[trace("FR-058-AC-3", "FR-058-AC-6", "FR-058-AC-8", "FR-058-AC-12")]
+#[trace("FR-056-AC-8", "FR-062-AC-16")]
 #[test]
 fn every_input_reaches_the_outcome_the_table_states() {
     let (cases, observed, mapping, register) = observe();
     let findings: Vec<_> = cases
         .iter()
         .zip(&observed)
-        .flat_map(|(case, seen)| judge(case, seen, &mapping, &register))
+        .flat_map(|(case, seen)| judge(case, seen, &register))
         .collect();
     assert!(findings.is_empty(), "{}", report(&findings));
 }
