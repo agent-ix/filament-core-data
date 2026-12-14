@@ -276,7 +276,7 @@ def resolve_kind(
         return None
     definition = types[type_ref]
     if _is_alias(types, definition):
-        return resolve_kind(types, fields, definition.get("target"), seen, allow_field)
+        return resolve_kind(types, fields, definition.get("target"), seen, False)
     scalar = definition.get("scalar")
     return (
         _kind_name(definition.get("kind")),
@@ -323,6 +323,8 @@ def _decimal_policy(
         return policy
     if _is_alias(types, node):
         return _decimal_policy(types, fields, node.get("target"), seen)
+    if type_ref in fields:
+        return _decimal_policy(types, fields, node.get("typeRef"), seen)
     return None
 
 
@@ -444,7 +446,10 @@ def _check_field(
             )
         )
     resolved = resolve_kind(types, fields, field.get("typeRef"), allow_field=False)
-    if resolved is None:
+    named = field.get("typeRef")
+    if resolved is None and not (
+        isinstance(named, str) and named in types and _is_alias(types, types[named])
+    ):
         out.append(
             _diag(
                 "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
@@ -644,6 +649,14 @@ def _check_constraint(
         and isinstance(applies, str)
         and applies in types
         and (types[applies].get("kind") == "alias")
+    ):
+        return
+    # A member's own constraint over a type that resolves to nothing reports
+    # nothing: the alias or the member's own type reference carries the finding.
+    if (
+        resolved is None
+        and owner is not None
+        and any(item is constraint for item in _objects(owner.get("constraints")))
     ):
         return
     # A subject naming a field or parameter belongs in that member's own list.
@@ -848,6 +861,36 @@ def _check_type(
     exports: set[str],
     out: list[dict[str, str]],
 ) -> None:
+    target = definition.get("target")
+    if _is_alias(types, definition) and isinstance(target, str):
+        # An alias is at fault only for its own `target`: it names no declared
+        # type, or the chain from it returns to it. An alias that leads into a
+        # cycle, and a position that names one, is not.
+        fault, seen, current = None, set(), target
+        if not (
+            target == "ix://filament/native/Clock"
+            or target.startswith("ix://filament/unit/")
+            or _native_scalar(target) is not None
+        ):
+            if target not in types:
+                fault = "UNRESOLVED_TYPE_REF"
+            while fault is None and current not in seen:
+                if current == definition.get("identity"):
+                    fault = "ALIAS_CYCLE"
+                    break
+                seen.add(current)
+                following = types.get(current)
+                if following is None or not _is_alias(types, following):
+                    break
+                current = following.get("target")
+        if fault is not None:
+            out.append(
+                _diag(
+                    f"agent-ix.semantic-ir.{fault}",
+                    f"{path}.target",
+                    "an alias target resolves to a declared type",
+                )
+            )
     if definition.get("kind") == "option":
         _check_option_inner(definition, path, types, out)
     if definition.get("kind") == "reference":
@@ -874,6 +917,10 @@ def _check_type(
         for index, variant in enumerate(_objects(definition.get("variants")))
     ]
     walks += [
+        (position.get("typeRef"), f"{path}.positions.{index}.typeRef")
+        for index, position in enumerate(_objects(definition.get("positions")))
+    ]
+    walks += [
         (
             operation["returns"].get("typeRef"),
             f"{path}.operations.{index}.returns",
@@ -884,9 +931,19 @@ def _check_type(
     for start, site in walks:
         if not isinstance(start, str):
             continue
+        returned = [
+            operation["returns"]
+            for index, operation in enumerate(_objects(definition.get("operations")))
+            if isinstance(operation.get("returns"), dict)
+            and site == f"{path}.operations.{index}.returns"
+        ]
         # FR-144: a resolution walk from the start that ends at a decimal scalar
         # passes exactly one node carrying `decimal`.
-        current, seen, sites, ends = start, set(), [], False
+        # An operation result carries its own policy on the `returns` object.
+        current, seen, ends = start, set(), False
+        sites = [
+            f"{site}.decimal" for r in returned if isinstance(r.get("decimal"), dict)
+        ]
         while isinstance(current, str) and current not in seen:
             seen.add(current)
             if _native_scalar(current) is not None:
@@ -1037,9 +1094,13 @@ def _check_type(
             )
         returns = operation.get("returns")
         if isinstance(returns, dict):
-            if (
-                resolve_kind(types, fields, returns.get("typeRef"), allow_field=False)
-                is None
+            named = returns.get("typeRef")
+            if resolve_kind(
+                types, fields, named, allow_field=False
+            ) is None and not (
+                isinstance(named, str)
+                and named in types
+                and _is_alias(types, types[named])
             ):
                 out.append(
                     _diag(

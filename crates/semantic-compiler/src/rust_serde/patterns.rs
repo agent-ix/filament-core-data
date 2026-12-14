@@ -217,10 +217,19 @@ fn spans_surrogates(instruction: &Instruction) -> bool {
     match instruction {
         Instruction::Any => true,
         Instruction::Class { negated, ranges } => {
-            *negated
-                || ranges
-                    .iter()
-                    .any(|&(lower, upper)| lower <= 0xdfff && upper >= 0xd800)
+            // A class that takes in the whole block lets no surrogate through when
+            // negated and every one through when not.
+            let covers = ranges
+                .iter()
+                .any(|&(lower, upper)| lower < 0xd800 && upper > 0xdfff);
+            if *negated {
+                !covers
+            } else {
+                covers
+                    || ranges
+                        .iter()
+                        .any(|&(lower, upper)| lower <= 0xdfff && upper >= 0xd800)
+            }
         }
         _ => false,
     }
@@ -1050,6 +1059,9 @@ mod tests {
             "^.+@.*$",
             "^.*.+$",
             "^[\\x20-\\uffff]*$",
+            "^[^\\x20-\\uffff]*$",
+            "^[^\\u0000-\\uffff]*$",
+            "^[^\\0-\\uffff]+$",
             "^[\\x20-\\uffff]",
             "[\\x20-\\uffff]$",
             "^.",

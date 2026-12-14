@@ -1,0 +1,51 @@
+{
+	"id": "OP-018",
+	"title": "An operation result carrying its own decimal policy over the native decimal is admitted",
+	"family": "operation",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/returns/typeRef",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/9/operations/0/returns/typeRef",
+			"value": "ix://filament/native/Decimal"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/9/operations/0/returns/nullable",
+			"value": false
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/9/operations/0/returns/decimal",
+			"value": {
+				"precision": 10,
+				"scale": 2
+			}
+		}
+	],
+	"covers": ["CR-operation"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Decimal policy",
+			"quote": "field, an operation `returns`, an alias, or the scalar definition."
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2328",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

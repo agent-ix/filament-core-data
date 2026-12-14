@@ -561,10 +561,68 @@ fn decide_with_rust(fixture: Value) {
     "FR-100-AC-66"
 )]
 #[trace("TC-2254", "FR-156-AC-45")]
+#[trace("TC-2259", "FR-100-AC-67")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     decide_with_typescript(fixture());
+    every_schema_pattern_compiles_with_the_unicode_flag(&fixture());
 }
+
+/// A schema `pattern` is read with the `u` flag, so each one the schema backend
+/// writes for the fixture compiles under it.
+fn every_schema_pattern_compiles_with_the_unicode_flag(fixture: &Value) {
+    fn collect(value: &Value, patterns: &mut Vec<String>) {
+        match value {
+            Value::Object(entries) => {
+                for (key, inner) in entries {
+                    match (key.as_str(), inner) {
+                        ("pattern", Value::String(text)) => patterns.push(text.clone()),
+                        _ => collect(inner, patterns),
+                    }
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|item| collect(item, patterns)),
+            _ => {}
+        }
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let out = generate(fixture, "json-schema", scratch.path());
+    let mut patterns = Vec::new();
+    for entry in fs::read_dir(&out).unwrap() {
+        let document: Value =
+            serde_json::from_slice(&fs::read(entry.unwrap().path()).unwrap()).unwrap();
+        collect(&document, &mut patterns);
+    }
+    assert!(patterns.len() > 100, "{} patterns", patterns.len());
+    let listed = scratch.path().join("patterns.json");
+    fs::write(&listed, serde_json::to_string(&patterns).unwrap()).unwrap();
+    let run = Command::new("node")
+        .args(["--input-type=module", "-e", UNICODE_PATTERN_DRIVER])
+        .arg(&listed)
+        .output()
+        .expect("node");
+    assert!(
+        run.status.success(),
+        "a schema pattern does not compile with the u flag: {}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+}
+
+const UNICODE_PATTERN_DRIVER: &str = r#"
+import { readFileSync } from "node:fs";
+const bad = JSON.parse(readFileSync(process.argv[1], "utf8")).filter((text) => {
+  try {
+    new RegExp(text, "u");
+    return false;
+  } catch {
+    return true;
+  }
+});
+if (bad.length > 0) {
+  console.error(JSON.stringify(bad));
+  process.exit(1);
+}
+"#;
 
 #[trace("TC-2166", "FR-100-AC-28", "FR-066-AC-42")]
 #[trace("TC-2167", "FR-100-AC-35")]
@@ -674,7 +732,8 @@ fn decide_with_typescript(fixture: Value) {
     "FR-100-AC-60",
     "FR-100-AC-61",
     "FR-100-AC-64",
-    "FR-100-AC-66"
+    "FR-100-AC-66",
+    "FR-100-AC-67"
 )]
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]

@@ -797,6 +797,11 @@ fn read_class(characters: &[char], start: usize) -> Option<(bool, Vec<Member>, u
                         at += 1;
                         Member::Raw(control_escape(letter))
                     }
+                    '&' => Member::Raw("\\x26".to_owned()),
+                    '~' => Member::Raw("\\x7e".to_owned()),
+                    bare if is_plain_punctuation(bare) && !"]^-[/\\".contains(bare) => {
+                        Member::Raw(bare.to_string())
+                    }
                     _ => Member::Raw(format!("\\{escape}")),
                 });
                 // A dash after a class escape is a member, not a range operator.
@@ -898,6 +903,12 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
                     output.push_str(&control_escape(characters[at + 1]));
                     at += 2;
                 }
+                Some(other)
+                    if is_plain_punctuation(other) && !"^$\\.*+?()[]{}|/".contains(other) =>
+                {
+                    at += 1;
+                    output.push(other);
+                }
                 Some(other) => {
                     at += 1;
                     output.push(character);
@@ -914,11 +925,30 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
                 None => output.push(character),
             },
             '.' => output.push_str(&format!("[^\\n\\r\\u2028\\u2029{outside}]")),
-            '{' if !opens_quantifier(&characters, at) => output.push_str("\\{"),
+            '{' if opens_quantifier(&characters, at) => {
+                output.push(character);
+                while let Some(&inner) = characters.get(at) {
+                    at += 1;
+                    output.push(inner);
+                    if inner == '}' {
+                        break;
+                    }
+                }
+            }
+            '{' => output.push_str("\\{"),
+            '}' => output.push_str("\\}"),
+            ']' => output.push_str("\\]"),
             _ => output.push(character),
         }
     }
     output
+}
+
+/// Whether an escaped character is ASCII punctuation, which the schema writes as
+/// the bare character when it stands for itself, because the regex crate reads
+/// some escaped punctuation (`\<`, `\>`) as an assertion.
+fn is_plain_punctuation(character: char) -> bool {
+    character.is_ascii_punctuation()
 }
 
 /// Whether the `{` just read opens a `{m}`, `{m,}` or `{m,n}` quantifier; any
@@ -960,7 +990,7 @@ fn portable_class(negated: bool, members: &[Member], written: String, outside: &
         })
         .collect();
     let caret = if negated { "^" } else { "" };
-    let body = if !negated && outside.is_empty() && spans_surrogates(&body) {
+    let body = if outside.is_empty() && spans_surrogates(&body) {
         format!("{body}{ASTRAL}")
     } else {
         body
@@ -992,7 +1022,7 @@ fn portable_class(negated: bool, members: &[Member], written: String, outside: &
 }
 
 /// Whether the members of a class written as `body` hold a range from before
-/// the surrogate block to after it (`\x20-￿`), which a code-point engine
+/// the surrogate block to after it (`\x20-\uffff`), which a code-point engine
 /// reads as the characters of the Basic Multilingual Plane only.
 fn spans_surrogates(body: &str) -> bool {
     enum Token {

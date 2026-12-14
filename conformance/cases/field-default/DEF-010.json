@@ -1,0 +1,58 @@
+{
+	"id": "DEF-010",
+	"title": "An integer field's default that is a canonical integer string is admitted",
+	"family": "field-default",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://filament/native/Integer"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "none"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/defaultValue",
+			"value": "42"
+		}
+	],
+	"covers": ["CR-field-default"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Decimal policy walk",
+			"quote": "the nearer policy judges the walk's operands and default values"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2320",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

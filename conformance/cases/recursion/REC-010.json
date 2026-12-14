@@ -1,0 +1,107 @@
+{
+	"id": "REC-010",
+	"title": "A field typed by a self-referential alias with a constraint of its own reports at the alias target only",
+	"family": "recursion",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"displayName": "X",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"identity": "ix://agent-ix/conformance/X",
+				"kind": "alias",
+				"target": "ix://agent-ix/conformance/X"
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/X"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/own-minLength",
+					"keyword": "minLength",
+					"appliesTo": "ix://agent-ix/conformance/Node/label",
+					"operands": {
+						"value": 1
+					},
+					"diagnosticCode": "agent-ix.conformance.OWN",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": ["CR-recursion"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail",
+			"quote": "that names a declared alias ending at nothing or in a cycle raises nothing at that position"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2328",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/10/target",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.ALIAS_CYCLE",
+					"severity": "error",
+					"message": "alias chain closes on itself: ix://agent-ix/conformance/X",
+					"owner": "ix://agent-ix/conformance/X",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

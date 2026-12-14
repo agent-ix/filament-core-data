@@ -27,7 +27,12 @@ const pointerOf = (path: string) =>
 
 /** The sites the TypeScript v1-1 reader and the Python reader report for a case. */
 function readers(id: string): { typescript: Sites; python: Sites } {
-	const ir = (corpus.buildInput(corpus.loadCase(id)) as { ir: unknown }).ir;
+	return readersOf(corpus.loadCase(id));
+}
+
+/** The sites the two readers report for a case entry, committed or built here. */
+function readersOf(entry: unknown): { typescript: Sites; python: Sites } {
+	const ir = (corpus.buildInput(entry) as { ir: unknown }).ir;
 	const typescript = readSemanticIr(ir as never).map((d): [string, string] => [
 		short(d.code),
 		pointerOf(d.path),
@@ -71,8 +76,12 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 	it("TC-2180 a constraint naming an alias that ends at nothing raises nothing at its appliesTo", () => {
 		for (const id of ["ALIAS-007", "ALIAS-008", "ALIAS-009"]) {
 			const answer = readers(id);
-			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual([]);
-			expect(sorted(answer.python), `${id} Python`).toEqual([]);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
 		}
 	});
 
@@ -231,6 +240,200 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 				sorted(authored(id)),
 			);
 		}
+	});
+
+	/** Traces: TC-2220; FR-029-AC-10. */
+	it("TC-2220 enumValues on a JsonObject field raises only that the keyword does not apply", () => {
+		for (const id of ["CONS-053"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2221; FR-029-AC-11. */
+	it("TC-2221 enumValues on a field typed by an enumeration raises only that the keyword does not apply", () => {
+		for (const id of ["CONS-054"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2222; FR-029-AC-12. */
+	it("TC-2222 a bound holding a JSON number on a datetime or duration field raises INVALID_OPERAND", () => {
+		for (const id of ["CONS-055", "CONS-056", "CONS-057", "CONS-061"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2225; FR-144-AC-41. */
+	it("TC-2225 enumValues in a field's own list over an alias of a decimal scalar is judged by the policy the alias reaches", () => {
+		for (const id of ["CONS-058", "CONS-059", "CONS-060"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2226; FR-144-AC-42. */
+	it("TC-2226 a decimal default outside the policy raises INVALID_DEFAULT_VALUE at the default", () => {
+		for (const id of ["DEF-005", "DEF-006", "DEF-007", "DEF-008"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2227; FR-144-AC-43. */
+	it("TC-2227 an integer default that is a JSON number raises INVALID_DEFAULT_VALUE at the default", () => {
+		for (const id of ["DEF-009", "DEF-010"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2228; FR-148-AC-10. */
+	it("TC-2228 an option whose inner is the native Clock, directly or through an alias, raises INVALID_OPTION_INNER", () => {
+		for (const id of ["UNION-010", "UNION-011", "UNION-012"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2230, TC-2231, TC-2232; FR-144-AC-44, FR-144-AC-45, FR-144-AC-46. */
+	it("TC-2230 a returns carries its own decimal policy, which conflicts with the type's and is no walk start through an alias or option", () => {
+		for (const id of ["OP-018", "OP-019", "SCAL-015", "SCAL-016"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2233, TC-2234, TC-2235, TC-2236; FR-050-AC-29, FR-050-AC-30, FR-050-AC-31, FR-050-AC-32. */
+	it("TC-2233 an alias at fault reports at its own target alone, and a position or constraint that names it reports nothing", () => {
+		for (const id of [
+			"ALIAS-012",
+			"ALIAS-013",
+			"ALIAS-014",
+			"ALIAS-015",
+			"ALIAS-016",
+			"ALIAS-019",
+			"REC-007",
+			"REC-008",
+			"REC-009",
+			"REC-010",
+		]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2237; FR-050-AC-33. */
+	it("TC-2237 an alias whose target names a field ends its chain: a constraint naming it is not judged and a decimal walk through it ends", () => {
+		for (const id of ["ALIAS-017", "ALIAS-018"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2238; FR-144-AC-47. */
+	it("TC-2238 a tuple position starts a decimal walk", () => {
+		const answer = readers("UNION-013");
+		expect(sorted(answer.typescript), "UNION-013 TypeScript").toEqual(
+			sorted(authored("UNION-013")),
+		);
+		expect(sorted(answer.python), "UNION-013 Python").toEqual(
+			sorted(authored("UNION-013")),
+		);
+		// The case at the tuple position, made a conflict: the position names an alias
+		// that carries a policy over a decimal scalar that carries one. The case
+		// itself is too small a document to hold both, so the extra nodes are added here.
+		const base = corpus.loadCase("UNION-013") as { ops: unknown[] };
+		const conflict = {
+			...base,
+			ops: [
+				...base.ops,
+				{
+					op: "add",
+					path: "/ir/types/10/positions/0/typeRef",
+					value: "ix://agent-ix/conformance/Millis",
+				},
+				{ op: "add", path: "/ir/types/1/scalar", value: "decimal" },
+				{
+					op: "add",
+					path: "/ir/types/1/decimal",
+					value: { precision: 5, scale: 0 },
+				},
+				{
+					op: "add",
+					path: "/ir/types/2/decimal",
+					value: { precision: 10, scale: 2 },
+				},
+			],
+		};
+		const want = ["DECIMAL_POLICY_CONFLICT@/ir/types/2/decimal"];
+		const verdict = corpus.oracleVerdict(conflict) as {
+			diagnostics: { pointer: string; diagnostic: { code: string } }[];
+		};
+		expect(
+			sorted(
+				verdict.diagnostics.map((d): [string, string] => [
+					short(d.diagnostic.code),
+					d.pointer,
+				]),
+			),
+			"oracle",
+		).toEqual(want);
+		const both = readersOf(conflict);
+		expect(sorted(both.typescript), "TypeScript").toEqual(want);
+		expect(sorted(both.python), "Python").toEqual(want);
 	});
 
 	/** Traces: TC-2191; FR-146-AC-2. */

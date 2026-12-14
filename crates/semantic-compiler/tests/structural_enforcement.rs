@@ -4399,3 +4399,40 @@ fn an_enumeration_root_validator_holds_only_the_restrictions_beside_the_values()
         );
     }
 }
+/// A map keyed by a declared `uuid` scalar, a declared `duration` scalar or a
+/// constrained `bytes` scalar is refused once by every target with
+/// `INVALID_MAP_KEY`.
+#[trace("TC-2224", "FR-068-AC-56")]
+#[test]
+fn a_map_keyed_by_no_scalar_key_type_is_refused_alike_by_every_target() {
+    let code = "agent-ix.semantic-ir.INVALID_MAP_KEY";
+    for (shape, scalar) in [
+        ("uuid scalar", Some("uuid")),
+        ("duration scalar", Some("duration")),
+        ("constrained bytes scalar", None),
+    ] {
+        let mut ir = verdict_fixture();
+        let keys = match scalar {
+            Some(scalar) => {
+                let mut key = type_mut(&mut ir, "Text").clone();
+                key["identity"] = json!("ix://agent-ix/verdicts/Keyed");
+                key["displayName"] = json!("Keyed");
+                key["scalar"] = json!(scalar);
+                ir["types"].as_array_mut().unwrap().push(key);
+                named("Keyed")
+            }
+            None => named("ShortBytes"),
+        };
+        type_mut(&mut ir, "Dictionary")["keys"] = json!(keys);
+        for target in FIVE {
+            let scratch = tempfile::tempdir().unwrap();
+            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+            let found = refusals(&diagnostics, code);
+            assert_eq!(found.len(), 1, "{target} {shape}: {diagnostics:#?}");
+            let blocked = diagnostics
+                .iter()
+                .filter(|entry| entry["blocking"] == json!(true));
+            assert_eq!(blocked.count(), 1, "{target} {shape}: {diagnostics:#?}");
+        }
+    }
+}

@@ -1,0 +1,85 @@
+{
+	"id": "CONS-054",
+	"title": "enumValues on a field typed by an enumeration raises only that the keyword does not apply",
+	"family": "constraint",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Status"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/constraints",
+			"value": [
+				{
+					"identity": "ix://agent-ix/conformance/constraint/label-status-values",
+					"keyword": "enumValues",
+					"appliesTo": "ix://agent-ix/conformance/Node/label",
+					"operands": {
+						"values": ["a"]
+					},
+					"diagnosticCode": "agent-ix.conformance.LABEL_STATUS_VALUES",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "model/node.tsp",
+							"startLine": 7,
+							"startColumn": 3
+						}
+					}
+				}
+			]
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A constraint whose keyword does not apply to its resolved subject raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2329",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/8/fields/1/constraints/0",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
+					"severity": "error",
+					"message": "enumValues does not apply to enum",
+					"owner": "ix://agent-ix/conformance/constraint/label-status-values",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 7,
+						"startColumn": 3
+					}
+				}
+			}
+		]
+	}
+}

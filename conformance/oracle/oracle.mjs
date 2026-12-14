@@ -296,6 +296,19 @@ export function resolve(
 	return { status: "depth", chain };
 }
 
+/**
+ * Whether a position whose reference names a declared alias has already had
+ * its defect reported at the alias: the chain ends at nothing or closes on
+ * itself, and the finding sits at the alias `target` that is at fault
+ * (contracts-v1, "Structural model detail").
+ */
+function reportedAtAlias(resolved) {
+	return (
+		resolved.status === "cycle" ||
+		(resolved.status === "unresolved" && resolved.chain.length > 1)
+	);
+}
+
 /* ---------------------------------------------------------- identities ---- */
 
 function* identityNodes(ir) {
@@ -385,15 +398,7 @@ function checkMultiplicity(multiplicity, at, out) {
 
 function checkField(field, at, types, out) {
 	const resolved = resolve(types, field.typeRef, DEPTH_LIMIT, true);
-	if (resolved.status === "cycle") {
-		out.push(
-			diagnostic(
-				"ALIAS_CYCLE",
-				`${at}/typeRef`,
-				`alias chain closes on itself: ${resolved.chain.join(" -> ")}`,
-			),
-		);
-	} else if (resolved.status === "depth") {
+	if (resolved.status === "depth") {
 		out.push(
 			diagnostic(
 				"DEPTH_LIMIT_EXCEEDED",
@@ -401,7 +406,7 @@ function checkField(field, at, types, out) {
 				`alias expansion exceeded the declared depth limit of ${DEPTH_LIMIT}`,
 			),
 		);
-	} else if (resolved.status === "unresolved") {
+	} else if (resolved.status === "unresolved" && !reportedAtAlias(resolved)) {
 		out.push(
 			diagnostic(
 				"UNRESOLVED_TYPE_REF",
@@ -567,21 +572,11 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 		true,
 	);
 	if (own && resolved.status !== "resolved") return;
-	if (resolved.status === "cycle") {
-		out.push(
-			diagnostic(
-				"ALIAS_CYCLE",
-				`${at}/appliesTo`,
-				"alias chain closes on itself",
-			),
-		);
-		return;
-	}
 	// A subject that names a declared alias is not itself unresolved: the
-	// alias `target` that ends the chain at nothing carries the finding, and
-	// the keyword is judged over nothing (contracts-v1, "Structural model
-	// detail").
-	if (resolved.status === "unresolved" && resolved.chain.length > 1) return;
+	// alias `target` that ends the chain at nothing, or one of the aliases
+	// that close a cycle, carries the finding, and the keyword is judged over
+	// nothing (contracts-v1, "Structural model detail").
+	if (reportedAtAlias(resolved)) return;
 	if (resolved.status !== "resolved") {
 		out.push(
 			diagnostic(
@@ -738,7 +733,7 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 				`${at}/${key}`,
 				out,
 			);
-			if (resolved.status !== "resolved") {
+			if (resolved.status !== "resolved" && !reportedAtAlias(resolved)) {
 				out.push(
 					diagnostic(
 						"UNRESOLVED_ELEMENT_TYPE",
@@ -764,14 +759,27 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			definition.kind === "alias"
 				? resolve(types, definition.identity, DEPTH_LIMIT, true)
 				: resolve(types, definition.target, DEPTH_LIMIT, true);
+		// An alias is at fault only for its own `target`: the hop that names no
+		// declared type, or an alias that closes the cycle. An alias that
+		// merely leads into either, and a reference that names one, is not.
+		const last = resolved.chain.at(-1);
+		const inCycle =
+			resolved.status === "cycle" &&
+			(definition.kind !== "alias" ||
+				types.get(last)?.target === definition.identity);
+		const hopIsLast =
+			definition.kind === "reference"
+				? resolved.chain.length === 1
+				: resolved.chain.length === 2;
 		if (resolved.status === "cycle") {
-			out.push(
-				diagnostic(
-					"ALIAS_CYCLE",
-					`${at}/target`,
-					`alias chain closes on itself: ${resolved.chain.join(" -> ")}`,
-				),
-			);
+			if (inCycle && definition.kind === "alias")
+				out.push(
+					diagnostic(
+						"ALIAS_CYCLE",
+						`${at}/target`,
+						`alias chain closes on itself: ${resolved.chain.join(" -> ")}`,
+					),
+				);
 		} else if (resolved.status === "depth") {
 			out.push(
 				diagnostic(
@@ -782,6 +790,7 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			);
 		} else if (
 			resolved.status === "unresolved" &&
+			hopIsLast &&
 			!(
 				definition.kind === "reference" && foreignExports.has(definition.target)
 			)
@@ -791,6 +800,21 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 					"UNRESOLVED_TYPE_REF",
 					`${at}/target`,
 					`target does not resolve: ${String(definition.target)}`,
+				),
+			);
+		}
+	}
+
+	// An option's `inner` is never the native clock, directly or through an
+	// alias (FR-148, "Inner resolution"): the clock holds no value to wrap.
+	if (definition.kind === "option") {
+		const inner = resolve(types, definition.inner, DEPTH_LIMIT, true);
+		if (inner.status === "resolved" && inner.kind === "clock") {
+			out.push(
+				diagnostic(
+					"INVALID_OPTION_INNER",
+					`${at}/inner`,
+					"an option inner is no clock",
 				),
 			);
 		}
@@ -810,10 +834,8 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 					`${at}/variants/${i}/payloadType`,
 					out,
 				);
-				if (
-					resolve(types, variant.payloadType, DEPTH_LIMIT, true).status !==
-					"resolved"
-				) {
+				const payload = resolve(types, variant.payloadType, DEPTH_LIMIT, true);
+				if (payload.status !== "resolved" && !reportedAtAlias(payload)) {
 					out.push(
 						diagnostic(
 							"UNRESOLVED_VARIANT_PAYLOAD",
@@ -823,6 +845,23 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 					);
 				}
 			}
+		}
+	}
+
+	// A tuple position is a decimal walk start like a sequence `items`.
+	for (const [i, position] of (Array.isArray(definition.positions)
+		? definition.positions
+		: []
+	).entries()) {
+		if (isObject(position) && typeof position.typeRef === "string") {
+			checkDecimalWalk(
+				types,
+				position.typeRef,
+				undefined,
+				"",
+				`${at}/positions/${i}/typeRef`,
+				out,
+			);
 		}
 	}
 
@@ -927,8 +966,8 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 			checkDecimalWalk(
 				types,
 				operation.returns.typeRef,
-				undefined,
-				"",
+				operation.returns,
+				`${at}/operations/${o}/returns`,
 				`${at}/operations/${o}/returns`,
 				out,
 			);
@@ -951,7 +990,7 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 					),
 				);
 			}
-			if (result.status !== "resolved") {
+			if (result.status !== "resolved" && !reportedAtAlias(result)) {
 				out.push(
 					diagnostic(
 						"UNRESOLVED_TYPE_REF",
