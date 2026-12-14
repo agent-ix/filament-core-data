@@ -51,6 +51,7 @@ impl<'a> Mapped<'a> {
     }
 }
 
+#[implements("FR-054-AC-27")]
 fn map<'a>(
     context: &Context<'a>,
     owner: &Entry<'_>,
@@ -107,7 +108,8 @@ fn map<'a>(
         )?
     };
     let mut wrapper_depth = inherited.as_ref().map_or(0, |subject| subject.aliases);
-    if terminal.is_some_and(|node| context.types.kind(node) == "scalar")
+    if terminal
+        .is_some_and(|node| matches!(context.types.kind(node), "scalar" | "sequence" | "map"))
         && element.starts_with("crate::")
         && !element.starts_with("crate::support::")
     {

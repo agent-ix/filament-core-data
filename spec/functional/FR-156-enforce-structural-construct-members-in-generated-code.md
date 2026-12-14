@@ -121,8 +121,9 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-34 | The frame check treats a member written `null` and a member written with a value, including an empty collection, as different values. | Test (TC-2072) |
 | FR-156-AC-35 | The frame check treats two decimal values as the same when they are equal by numeric value at the declared scale. | Test (TC-2072) |
 | FR-156-AC-36 | A frame check over an instance and its copy made by `model_copy` or `dataclasses.replace`, with no member changed, passes, whether a member of the original was absent or written `null`. | Test (TC-2072) |
-| FR-156-AC-37 | In the Rust, TypeScript, pydantic and dataclass targets, a member of a string, integer, decimal or enumeration subject (and, in the TypeScript, pydantic and dataclass targets, a boolean subject), single or collection, that declares a default and is absent in an instance read from a document reads as that default and compares in the frame check as that default. | Test (TC-2101) |
+| FR-156-AC-37 | In the Rust, TypeScript, pydantic and dataclass targets, a member of a string, integer, decimal, boolean or enumeration subject, of a subject that is an alias of one of them, or of a timestamp, date, duration, UUID or bytes subject, single or collection, that declares a default and is absent in an instance read from a document reads as that default and compares in the frame check as that default. | Test (TC-2101) |
 | FR-156-AC-38 | In the Python dataclass profile, the frame check decides an absent member and a member written `null` as different only for two instances read from a mapping; an instance built by the constructor, or copied from one, reads them as the same. | Test (TC-2072) |
+| FR-156-AC-39 | In the pydantic and dataclass targets, a member whose value holds a sequence that states a `unique` constraint, in its own list or in a list that names it, refuses a document in which that sequence repeats an item with the pydantic error `unique_items_violated`, as the JSON Schema, Rust and TypeScript targets do. The member may be single, an element of a collection, typed by an alias of the sequence, a map value, or the item of another named sequence. Two items repeat when their wire values are the same, so a record that omits a member differs from one that writes it null. A number written with an integral fraction is the same value as the integer. The constructor of each profile refuses such a repeat as validating a document does. A named sequence validated as a document root is not covered. | Test (TC-2134) |
 
 
 ## Constraints
@@ -141,5 +142,8 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
 
-Open question: a default on a timestamp, date, duration, UUID or bytes member, or on a member constrained with `format`, is not carried into the JSON Schema or the Python targets, which would read the text as a string, so both Python profiles read an absent member as `None`; the Rust target refuses such a default on a native type and reads it on a named scalar, as TypeScript does (PLAT-2312).
+Open questions: a named sequence validated as a document root, `unique` on a map
+and `multiplicity.unique` in the Python targets are tracked by PLAT-2317, and a
+member constrained with `format`, which Rust and TypeScript read as plain text,
+by PLAT-2319.
 

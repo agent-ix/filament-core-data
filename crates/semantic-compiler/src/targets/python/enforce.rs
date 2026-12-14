@@ -28,6 +28,9 @@ const ENUM_IMPORT: &str = "from enum import StrEnum";
 const VALIDATOR: &str = "_semantic_subsets";
 const NULL_VALIDATOR: &str = "_semantic_nulls";
 const NULL_REFUSED: &str = "null_not_permitted";
+const UNIQUE_VALIDATOR: &str = "_semantic_unique";
+const UNIQUE_REFUSED: &str = "unique_items_violated";
+const DEFAULT_VALIDATOR: &str = "_semantic_defaults";
 
 fn get<'a>(node: &'a Json, key: &str) -> &'a Json {
     static NULL: Json = Json::Null;
@@ -162,6 +165,8 @@ pub(super) fn apply(
             || !enforcement::subset_checks(&types, node).is_empty()
             || enforcement::machine(&types, node).is_some()
             || !enforcement::frames(&types, node).is_empty()
+            || !unique_members(&types, node).is_empty()
+            || !omitted_defaults(&types, node, request).is_empty()
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
     });
@@ -181,12 +186,26 @@ pub(super) fn apply(
         let machine = enforcement::machine(&types, node);
         let frames = enforcement::frames(&types, node);
         let optional = not_nullable(&types, node);
-        if subsets.is_empty() && machine.is_none() && frames.is_empty() && optional.is_empty() {
+        let unique = unique_members(&types, node);
+        let defaults = omitted_defaults(&types, node, request);
+        if subsets.is_empty()
+            && machine.is_none()
+            && frames.is_empty()
+            && optional.is_empty()
+            && unique.is_empty()
+            && defaults.is_empty()
+        {
             continue;
         }
         let model = package.model(identity)?;
         if !optional.is_empty() {
             null_validator(&mut package, &model, &optional)?;
+        }
+        if !unique.is_empty() {
+            unique_validator(&mut package, &model, &unique)?;
+        }
+        if !defaults.is_empty() {
+            default_validator(&mut package, &model, &defaults)?;
         }
         if !subsets.is_empty() {
             subset_validator(&mut package, &model, &subsets)?;
@@ -230,7 +249,11 @@ pub(super) fn apply(
                     helpers = true;
                     constructs.push_str(FRAME_HELPERS);
                 }
-                presence_validator(&mut package, &model)?;
+                presence_validator(
+                    &mut package,
+                    &model,
+                    &defaults.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
+                )?;
             }
             let decimals: Vec<bool> = frame
                 .checked
@@ -816,6 +839,260 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
     Ok(())
 }
 
+/// Where a member's value holds a sequence that states `unique`, as the Python
+/// expression the generated check walks: `('unique', inner)` for such a
+/// sequence, `('items', inner)` for a sequence that only holds one deeper,
+/// `('values', inner)` for a map's values, and `None` where nothing repeats.
+fn unique_path(types: &Types<'_>, identity: &str, depth: usize) -> Option<String> {
+    if depth > 8 {
+        return None;
+    }
+    let subject = types.subject(identity)?;
+    let identity = |reference: &str| unique_path(types, reference, depth + 1);
+    match types.kind(subject.terminal) {
+        "sequence" => {
+            let inner = identity(text(subject.terminal, "items"));
+            let unique = subject
+                .constraints
+                .iter()
+                .any(|entry| text(entry, "keyword") == "unique");
+            let kind = if unique { "unique" } else { "items" };
+            (unique || inner.is_some())
+                .then(|| format!("('{kind}', {})", inner.unwrap_or_else(|| "None".to_owned())))
+        }
+        "map" => {
+            identity(text(subject.terminal, "values")).map(|inner| format!("('values', {inner})"))
+        }
+        _ => None,
+    }
+}
+
+/// The effective fields of a record whose value holds a sequence that states a
+/// `unique` constraint, in its own list or in a list that names it, as the
+/// member, its elements, a map's values or a named sequence's items, with the
+/// path to it.
+#[implements("FR-156-AC-39")]
+fn unique_members<'a>(types: &Types<'a>, node: &'a Json) -> Vec<(&'a Json, String)> {
+    if enforcement::instance_shape(types, node).is_none() {
+        return Vec::new();
+    }
+    types
+        .fields(node)
+        .into_iter()
+        .filter_map(|field| {
+            let path = unique_path(types, text(field, "typeRef"), 0)?;
+            let path = if is_collection(field) {
+                format!("('items', {path})")
+            } else {
+                path
+            };
+            Some((field, path))
+        })
+        .collect()
+}
+
+/// Inserts the model validator that refuses a repeated item in a member that
+/// holds a sequence stating uniqueness. It reads the mapping a document wrote,
+/// so two items are the same when their wire values are the same and an absent
+/// member differs from a null one.
+#[implements("FR-156-AC-39")]
+fn unique_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    fields: &[(&Json, String)],
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with(&format!("    def {UNIQUE_VALIDATOR}(")))
+    {
+        return Err(format!(
+            "the model {} already declares {UNIQUE_VALIDATOR}",
+            model.class
+        ));
+    }
+    let mut body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        format!("    def {UNIQUE_VALIDATOR}(cls, value):"),
+        "        def plain(item):".to_owned(),
+        "            if isinstance(item, float) and item.is_integer():".to_owned(),
+        "                return int(item)".to_owned(),
+        "            if isinstance(item, dict):".to_owned(),
+        "                return {key: plain(one) for key, one in item.items()}".to_owned(),
+        "            if isinstance(item, (list, tuple)):".to_owned(),
+        "                return [plain(one) for one in item]".to_owned(),
+        "            return item".to_owned(),
+        String::new(),
+        "        def walk(item, path, name):".to_owned(),
+        "            if path is None or item is None:".to_owned(),
+        "                return".to_owned(),
+        "            kind, inner = path".to_owned(),
+        "            if kind == 'values':".to_owned(),
+        "                for one in item.values() if isinstance(item, dict) else ():".to_owned(),
+        "                    walk(one, inner, name)".to_owned(),
+        "                return".to_owned(),
+        "            if not isinstance(item, (list, tuple)):".to_owned(),
+        "                return".to_owned(),
+        "            if kind == 'unique':".to_owned(),
+        "                keys = [_semantic_json.dumps(plain(one), sort_keys=True, default=repr) for one in item]".to_owned(),
+        "                if len(set(keys)) != len(keys):".to_owned(),
+        "                    raise _SemanticCustomError(".to_owned(),
+        format!("                        {},", string(UNIQUE_REFUSED)),
+        "                        name + ' repeats an item',".to_owned(),
+        "                    )".to_owned(),
+        "            for one in item:".to_owned(),
+        "                walk(one, inner, name)".to_owned(),
+        String::new(),
+        "        seen = value".to_owned(),
+        "        if not isinstance(seen, dict) and hasattr(seen, 'kwargs'):".to_owned(),
+        "            known = getattr(cls, '__pydantic_fields__', None) or {}".to_owned(),
+        "            seen = {}".to_owned(),
+        "            for (name, field), one in zip(known.items(), value.args or ()):".to_owned(),
+        "                seen[getattr(field, 'alias', None) or name] = one".to_owned(),
+        "            seen.update(value.kwargs or {})".to_owned(),
+        "        if isinstance(seen, dict):".to_owned(),
+    ];
+    for (field, path) in fields {
+        let wire = text(field, "name");
+        let member = attribute(&lines, header, end, wire).unwrap_or_else(|| wire.to_owned());
+        body.push(format!(
+            "            walk(seen.get({}, seen.get({})), {path}, {})",
+            string(wire),
+            string(&member),
+            string(wire)
+        ));
+    }
+    body.push("        return value".to_owned());
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([
+            VALIDATOR_IMPORT.to_owned(),
+            ERROR_IMPORT.to_owned(),
+            "import json as _semantic_json".to_owned(),
+        ]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
+
+/// A Python spelling of a declared default that is a string, boolean, number,
+/// null or a list of them.
+fn python_literal(value: &Json) -> Option<String> {
+    Some(match value {
+        Json::Null => "None".to_owned(),
+        Json::Bool(true) => "True".to_owned(),
+        Json::Bool(false) => "False".to_owned(),
+        Json::Number(_) => value
+            .as_f64()
+            .filter(|number| number.is_finite())
+            .map(|_| {
+                agent_ix_semantic_ir::number::ecma_number_to_string(value.as_f64().unwrap())
+            })?,
+        Json::Str(text) => string(text),
+        Json::Array(items) => {
+            let items: Option<Vec<_>> = items.iter().map(python_literal).collect();
+            format!("[{}]", items?.join(", "))
+        }
+        Json::Object(_) => return None,
+    })
+}
+
+/// The members of a record that declare a semantic default which the JSON
+/// Schema leaves out, because the producer would read the text of a member
+/// with a `format` as a string, with the default spelled as Python.
+#[implements("FR-156-AC-37")]
+fn omitted_defaults<'a>(
+    types: &Types<'a>,
+    node: &'a Json,
+    request: &Json,
+) -> Vec<(&'a str, String)> {
+    if enforcement::instance_shape(types, node).is_none() {
+        return Vec::new();
+    }
+    let identity = text(node, "identity");
+    let Some(document) = request
+        .get("documents")
+        .and_then(Json::as_object)
+        .unwrap_or_default()
+        .iter()
+        .map(|(_, document)| document)
+        .find(|document| text(document, "x-agent-ix-semantic-id") == identity)
+    else {
+        return Vec::new();
+    };
+    types
+        .fields(node)
+        .into_iter()
+        .filter(|field| text(field, "defaultKind") == "semantic")
+        .filter_map(|field| {
+            let property = get(get(document, "properties"), text(field, "name"));
+            (property.as_object().is_some() && !property.has("default")).then_some(())?;
+            let value = python_literal(field.get("defaultValue")?)?;
+            Some((text(field, "name"), value))
+        })
+        .collect()
+}
+
+/// Inserts the model validator that fills a member a document leaves out with
+/// its declared default, which the producer cannot carry for a member read as
+/// a richer type than its text.
+#[implements("FR-156-AC-37")]
+fn default_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    defaults: &[(&str, String)],
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with(&format!("    def {DEFAULT_VALIDATOR}(")))
+    {
+        return Err(format!(
+            "the model {} already declares {DEFAULT_VALIDATOR}",
+            model.class
+        ));
+    }
+    let listed: Vec<String> = defaults
+        .iter()
+        .map(|(name, value)| format!("{}: {value}", string(name)))
+        .collect();
+    let body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        format!("    def {DEFAULT_VALIDATOR}(cls, value):"),
+        "        if isinstance(value, dict):".to_owned(),
+        format!("            return {{{}, **value}}", listed.join(", ")),
+        "        return value".to_owned(),
+    ];
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
+
 /// The helpers every frame check calls: a member is absent, null or a value,
 /// and two values are the same when their elements are equal, a decimal by
 /// numeric value.
@@ -869,9 +1146,15 @@ fn is_decimal(types: &Types<'_>, reference: &str) -> bool {
 /// members a mapping wrote, which the dataclass cannot tell from a default
 /// once it is built. An instance built by its constructor, or copied from
 /// one, carries no record and reads an absent member and a null as the same.
+/// A member the model fills with its declared default counts as written, as it
+/// does in a model class, which sees the filled mapping.
 /// A model class already tracks the members it was given.
 #[implements("FR-156-AC-38")]
-fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), String> {
+fn presence_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    filled: &[&str],
+) -> Result<(), String> {
     let source = package
         .files
         .get_mut(&model.module)
@@ -887,6 +1170,11 @@ fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), St
     {
         return Ok(());
     }
+    let written: Vec<String> = filled.iter().map(|name| string(name)).collect();
+    let record = format!(
+        "            object.__setattr__(result, '_semantic_present', frozenset(value) | frozenset([{}]))",
+        written.join(", ")
+    );
     let body = [
         "",
         "    @_semantic_model_validator(mode='wrap')",
@@ -894,7 +1182,7 @@ fn presence_validator(package: &mut Package<'_>, model: &Model) -> Result<(), St
         "    def _semantic_presence(cls, value, handler):",
         "        result = handler(value)",
         "        if isinstance(value, dict):",
-        "            object.__setattr__(result, '_semantic_present', frozenset(value))",
+        record.as_str(),
         "        return result",
     ];
     lines.splice(end..end, body.iter().map(|line| (*line).to_owned()));

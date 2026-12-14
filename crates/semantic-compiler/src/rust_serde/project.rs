@@ -507,6 +507,7 @@ fn with_loci(ir: &Json, mut diagnostics: Vec<Located>) -> Vec<Located> {
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let types = Types::new(ir);
     let mut diagnostics: Vec<_> = types.refused().to_vec();
+    diagnostics.extend(types.default_refusals(ir));
     let omitted: BTreeSet<_> = allowed_omissions.iter().copied().collect();
     let mut entries = Vec::new();
     for (index, node) in list(ir, "types").iter().enumerate() {
@@ -602,6 +603,17 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             Err(diagnostic) => diagnostics.push(*diagnostic),
         }
     }
+    let shared: Vec<String> = diagnostics
+        .iter()
+        .filter(|entry| entry.code == "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE")
+        .map(|entry| entry.pointer.clone())
+        .collect();
+    diagnostics.retain(|entry| {
+        entry.code != "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE"
+            || !shared
+                .iter()
+                .any(|pointer| pointer.starts_with(&format!("{}/", entry.pointer)))
+    });
     if diagnostics.iter().any(|entry| entry.blocking) {
         return Projection {
             files: vec![],
