@@ -28,6 +28,21 @@ const COMPOSITE_CYCLE: &str = "agent-ix.semantic-ir.COMPOSITE_CYCLE";
 const INVALID_CLOCK_MEMBER: &str = "agent-ix.semantic-ir.INVALID_CLOCK_MEMBER";
 /// The native clock type reference: a clock place, never a document node.
 const CLOCK: &str = "ix://filament/native/Clock";
+/// The native value types a map key may be: each has a total canonical key.
+const KEY_NATIVES: &[&str] = &[
+    "Boolean",
+    "Integer",
+    "Float32",
+    "Float64",
+    "Text",
+    "String",
+    "UUID",
+    "Timestamp",
+    "Bytes",
+    "Duration",
+    "JsonObject",
+];
+const INVALID_MAP_KEY: &str = "agent-ix.semantic-ir.INVALID_MAP_KEY";
 
 mod operands;
 
@@ -177,6 +192,45 @@ impl<'a> Symbols<'a> {
 
     fn names(&self, name: &str) -> bool {
         self.types.contains_key(name) || self.fields.contains_key(name) || native(name).is_some()
+    }
+
+    /// Whether a map `keys` reference reaches a scalar key type: a native value
+    /// type with a total canonical key, a unit, a declared scalar of `integer` or
+    /// `string`, an enumeration, or a union none of whose cases carries a
+    /// payload. A reference that names no declared type is the element rule's to
+    /// report, and a closed alias chain the alias rule's, so both pass here.
+    fn scalar_key(&self, start: &str) -> bool {
+        let mut seen = HashSet::new();
+        let mut current = start;
+        loop {
+            if quantity(current) {
+                return true;
+            }
+            if let Some(name) = current.strip_prefix("ix://filament/native/") {
+                return KEY_NATIVES.contains(&name);
+            }
+            let Some(definition) = self.types.get(current) else {
+                return true;
+            };
+            if !seen.insert(current) {
+                return true;
+            }
+            return match text(definition, "kind") {
+                Some("alias") => match text(definition, "target") {
+                    Some(next) => {
+                        current = next;
+                        continue;
+                    }
+                    None => true,
+                },
+                Some("scalar") => matches!(text(definition, "scalar"), Some("integer" | "string")),
+                Some("enum") => true,
+                Some("union") => array(definition, "variants")
+                    .iter()
+                    .all(|case| case.get("payloadType").is_none()),
+                _ => false,
+            };
+        }
     }
 
     fn resolve(&mut self, start: &'a str) -> (Subject<'a>, usize) {
@@ -390,7 +444,7 @@ impl<'a> Check<'a> {
         }
     }
 
-    #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31")]
+    #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31", "FR-068-AC-55")]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
         if text(node, "kind") == Some("sequence") {
@@ -417,6 +471,17 @@ impl<'a> Check<'a> {
                 true,
             ),
             _ => {}
+        }
+        if text(node, "kind") == Some("map") {
+            if let Some(keys) = text(node, "keys") {
+                if !self.symbols.scalar_key(keys) {
+                    self.emit(
+                        INVALID_MAP_KEY,
+                        child(at, "keys"),
+                        "a map key is a scalar key type with a total canonical key",
+                    );
+                }
+            }
         }
         for (kind, member) in [("map", "values"), ("reference", "target")] {
             if text(node, "kind") == Some(kind) {

@@ -1531,4 +1531,62 @@ mod tests {
             assert_eq!(found, expected, "{name}");
         }
     }
+
+    /// Each map-type vector of the shared fixture draws `INVALID_MAP_KEY` at the
+    /// map's `keys` from the admission exactly where the Rust IR reader does, and
+    /// from no other vector.
+    #[test]
+    #[trace("TC-2223", "FR-068-AC-55")]
+    fn the_admission_refuses_a_map_key_that_is_no_scalar_key_type() {
+        const INVALID_MAP_KEY: &str = "agent-ix.semantic-ir.INVALID_MAP_KEY";
+        let base = parse(include_str!(
+            "../../../../fixtures/semantic/v1/map-keys-bound/map-keys-bound.json"
+        ))
+        .expect("map base");
+        let table = parse(include_str!(
+            "../../../../fixtures/semantic/v1/map-keys-bound/cases.json"
+        ))
+        .expect("map vectors");
+        let text = |value: &str| Json::Str(value.to_owned());
+        let op = |name: &str, path: &str, value: Option<Json>| {
+            let mut members = vec![
+                ("op".to_owned(), text(name)),
+                ("path".to_owned(), text(&format!("/ir{path}"))),
+            ];
+            members.extend(value.map(|value| ("value".to_owned(), value)));
+            Json::Object(members)
+        };
+        let mut refused = 0;
+        for case in crate::array(&table, "cases") {
+            let id = case.get("id").and_then(Json::as_str).expect("id");
+            let mut ops = Vec::new();
+            for pair in crate::array(case, "set") {
+                let path = pair.at(0).and_then(Json::as_str).expect("path");
+                ops.push(op("add", path, pair.at(1).cloned()));
+            }
+            for path in crate::array(case, "remove") {
+                ops.push(op("remove", path.as_str().expect("path"), None));
+            }
+            let bundle = apply(&Json::Object(vec![("ir".to_owned(), base.clone())]), &ops)
+                .expect("vector materializes");
+            let MemberAdmission::Checked { diagnostics, .. } =
+                check_document_members(&bundle, &Limits::default()).unwrap()
+            else {
+                panic!("{id}: not checked");
+            };
+            let found: Vec<_> = diagnostics
+                .iter()
+                .filter(|finding| finding.code == INVALID_MAP_KEY)
+                .map(|finding| finding.pointer.as_str())
+                .collect();
+            let expected: Vec<_> = crate::array(case, "rust")
+                .iter()
+                .filter(|row| row.get("code").and_then(Json::as_str) == Some(INVALID_MAP_KEY))
+                .map(|row| row.get("pointer").and_then(Json::as_str).expect("pointer"))
+                .collect();
+            assert_eq!(found, expected, "{id}");
+            refused += expected.len();
+        }
+        assert!(refused > 0);
+    }
 }
