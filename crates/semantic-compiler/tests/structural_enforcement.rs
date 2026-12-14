@@ -729,6 +729,25 @@ fn main() {
                     say("positional", if positional.is_ok() { "accepted" } else { "refused" }.to_owned());
                 }
             }
+            "restated-constructor" => {
+                let class = py.import("generated_models.Solo").unwrap().getattr("Solo").unwrap();
+                let keyword = |text: &str| {
+                    let dict = PyDict::new(py);
+                    dict.set_item("restated", text).unwrap();
+                    if class.call((), Some(&dict)).is_ok() { "accepted" } else { "refused" }.to_owned()
+                };
+                say("keyword-good", keyword("az"));
+                say("keyword-bad", keyword("ab"));
+                say("validated-bad", show(validate(py, "Solo", "Solo", r#"{"restated": "ab"}"#), py));
+                say("untranslatable", show(validate(py, "Broken", "Broken", r#"{"restated": "a"}"#), py));
+                if !class.hasattr("model_fields").unwrap() {
+                    let positional = |text: &str| {
+                        if class.call1((text,)).is_ok() { "accepted" } else { "refused" }.to_owned()
+                    };
+                    say("positional-good", positional("az"));
+                    say("positional-bad", positional("ab"));
+                }
+            }
             "defaults" => {
                 let read = validate(py, "Defaulted", "Defaulted", "{}").unwrap();
                 let wire = py.import("pydantic_core").unwrap().call_method1("to_jsonable_python", (&read,)).unwrap();
@@ -4076,6 +4095,140 @@ fn a_decimal_member_restating_its_type_is_one_loss_for_the_member() {
                 .1
                 .contains("the member's enumValues with the type's enumValues"));
         }
+    }
+}
+
+/// An integer member whose own restrictions and whose type's are written in
+/// different wire forms (a safe number beside a wide interval string) has no
+/// value that satisfies both, so the pair is one declared loss for the member
+/// in the JSON Schema backend and both Python targets, whichever side is wide.
+#[trace("TC-2200", "FR-100-AC-51")]
+#[test]
+fn an_integer_member_restating_its_type_in_another_wire_form_is_one_loss() {
+    let values = |texts: &[&str]| json!({"values": texts});
+    let wide = [
+        ("min", json!({"value": "0"})),
+        ("max", json!({"value": "18446744073709551615"})),
+    ];
+    for (name, type_entries, member_entries) in [
+        (
+            "enumerated type, wide member",
+            vec![("enumValues", values(&["1", "5"]))],
+            wide.to_vec(),
+        ),
+        (
+            "wide type, enumerated member",
+            wide.to_vec(),
+            vec![("enumValues", values(&["5", "7"]))],
+        ),
+    ] {
+        let mut ir = verdict_fixture();
+        add_alias(
+            &mut ir,
+            "WireType",
+            "ix://filament/native/Integer",
+            &type_entries,
+        );
+        add_member(&mut ir, "Raw", "count", &named("WireType"), &member_entries);
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            if matches!(target, "rust" | "typescript") {
+                assert!(found.is_empty(), "{name} {target}: {found:#?}");
+            } else {
+                assert_eq!(found.len(), 1, "{name} {target}: {found:#?}");
+                assert_eq!(found[0].0, "agent-ix.compiler.UNDECLARED_LOSS");
+            }
+        }
+    }
+}
+
+/// The constructor of each Python profile refuses a value that breaks a
+/// restriction its member states beside its type's, as validating a document
+/// does: a keyword argument in both profiles, a positional argument in the
+/// dataclass. A pattern Python `re` cannot compile refuses instead of raising.
+#[trace("TC-2210", "FR-156-AC-41", "FR-156-AC-42")]
+#[test]
+fn the_python_constructors_refuse_a_value_that_breaks_a_restated_restriction() {
+    let mut ir = verdict_fixture();
+    let mut solo = type_mut(&mut ir, "Raw").clone();
+    solo["fields"] = json!([]);
+    solo["constraints"] = json!([]);
+    for name in ["Solo", "Broken"] {
+        solo["identity"] = json!(named(name));
+        solo["displayName"] = json!(name);
+        ir["types"].as_array_mut().unwrap().push(solo.clone());
+    }
+    add_member(
+        &mut ir,
+        "Broken",
+        "restated",
+        &named("Prefixed"),
+        &[(
+            "pattern",
+            json!({"regex": "^(?<x>a)$", "dialect": "ecma-262"}),
+        )],
+    );
+    add_member(
+        &mut ir,
+        "Solo",
+        "restated",
+        &named("Prefixed"),
+        &[("pattern", json!({"regex": "z$", "dialect": "ecma-262"}))],
+    );
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&ir, target, "restated-constructor", scratch.path());
+        assert_eq!(answer(&got, "keyword-good"), "accepted", "{target}");
+        assert_eq!(answer(&got, "keyword-bad"), "refused", "{target}");
+        assert_eq!(
+            answer(&got, "validated-bad"),
+            "restated_constraint_violated",
+            "{target}"
+        );
+        assert_eq!(
+            answer(&got, "untranslatable"),
+            "restated_constraint_violated",
+            "{target}: a pattern Python cannot compile refuses"
+        );
+        if target == "python-dataclass" {
+            assert_eq!(answer(&got, "positional-good"), "accepted", "{target}");
+            assert_eq!(answer(&got, "positional-bad"), "refused", "{target}");
+        }
+    }
+}
+
+/// A member typed by an integer alias whose chain states an enumeration, with
+/// no restriction of its own, writes the enumeration as numbers whatever the
+/// number of aliases between: a Rust crate cannot yet hold two or more
+/// (PLAT-2332), so the longer chains are decided here on the JSON Schema.
+#[trace("TC-2212", "FR-100-AC-50")]
+#[test]
+fn a_member_of_an_integer_enumeration_chain_writes_the_enumeration_in_json_schema() {
+    let mut ir = verdict_fixture();
+    add_alias(
+        &mut ir,
+        "IntChain1",
+        "ix://filament/native/Integer",
+        &[("enumValues", json!({"values": ["1", "5"]}))],
+    );
+    add_alias(&mut ir, "IntChain2", &named("IntChain1"), &[]);
+    add_alias(&mut ir, "IntChain3", &named("IntChain2"), &[]);
+    for hops in 1..=3 {
+        add_member(
+            &mut ir,
+            "Raw",
+            &format!("hops{hops}"),
+            &named(&format!("IntChain{hops}")),
+            &[],
+        );
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let (out, _) = generate(&ir, "json-schema", scratch.path());
+    let schema: Value = serde_json::from_slice(&fs::read(out.join("Raw.json")).unwrap()).unwrap();
+    for hops in 1..=3 {
+        let property = &schema["properties"][format!("hops{hops}")];
+        assert_eq!(property["type"], json!("integer"), "{hops} hops");
+        assert_eq!(property["enum"], json!([1, 5]), "{hops} hops");
     }
 }
 

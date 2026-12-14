@@ -403,6 +403,7 @@ fn the_generated_rust_crate_decides_every_row() {
 #[trace("TC-2166", "FR-100-AC-28")]
 #[trace("TC-2167", "FR-100-AC-35")]
 #[trace("TC-2202", "FR-100-AC-39", "FR-054-AC-30")]
+#[trace("TC-2200", "FR-100-AC-51")]
 #[test]
 fn the_generated_rust_crate_decides_the_rows_only_rust_and_typescript_decide() {
     decide_with_rust(
@@ -537,6 +538,7 @@ fn the_generated_typescript_validators_decide_every_row() {
 #[trace("TC-2166", "FR-100-AC-28", "FR-066-AC-42")]
 #[trace("TC-2167", "FR-100-AC-35")]
 #[trace("TC-2202", "FR-100-AC-39", "FR-066-AC-44")]
+#[trace("TC-2200", "FR-100-AC-51")]
 #[test]
 fn the_generated_typescript_validators_decide_the_rows_only_rust_and_typescript_decide() {
     decide_with_typescript(

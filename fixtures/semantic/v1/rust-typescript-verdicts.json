@@ -645,6 +645,232 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/W1T",
+				"displayName": "W1T",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/W1T/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": ["1", "5"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/W1T",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/W1Rec",
+				"displayName": "W1Rec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/W1Rec/v",
+						"name": "v",
+						"typeRef": "ix://agent-ix/verdicts/W1T",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/W1Rec/v/min0",
+								"keyword": "min",
+								"operands": {
+									"value": "0"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/W1Rec/v",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated-pairs.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/W1Rec/v/max1",
+								"keyword": "max",
+								"operands": {
+									"value": "18446744073709551615"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/W1Rec/v",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated-pairs.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/W2T",
+				"displayName": "W2T",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/W2T/min0",
+						"keyword": "min",
+						"operands": {
+							"value": "0"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/W2T",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/W2T/max1",
+						"keyword": "max",
+						"operands": {
+							"value": "18446744073709551615"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/W2T",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/W2Rec",
+				"displayName": "W2Rec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/W2Rec/v",
+						"name": "v",
+						"typeRef": "ix://agent-ix/verdicts/W2T",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/W2Rec/v/enumValues0",
+								"keyword": "enumValues",
+								"operands": {
+									"values": ["5", "7"]
+								},
+								"appliesTo": "ix://agent-ix/verdicts/W2Rec/v",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated-pairs.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -1105,6 +1331,64 @@
 			},
 			"canonicalSemanticValue": {
 				"by": "2024-01-01T00:00:00.1234567890123456780Z"
+			}
+		},
+		{
+			"id": "wide-w1-string",
+			"type": "W1Rec",
+			"value": {
+				"v": "5"
+			},
+			"rule": "FR-144 instance wire",
+			"rationale": "The effective range of the member and its type is wide, so the value is a canonical integer string.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "5"
+			}
+		},
+		{
+			"id": "wide-w1-number",
+			"type": "W1Rec",
+			"value": {
+				"v": 5
+			},
+			"rule": "FR-144 instance wire",
+			"rationale": "The effective range of the member and its type is wide, so a JSON number is not its wire form.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "wide-w2-string",
+			"type": "W2Rec",
+			"value": {
+				"v": "5"
+			},
+			"rule": "FR-144 instance wire",
+			"rationale": "The effective range of the member and its type is wide, so the value is a canonical integer string.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"v": "5"
+			}
+		},
+		{
+			"id": "wide-w2-number",
+			"type": "W2Rec",
+			"value": {
+				"v": 5
+			},
+			"rule": "FR-144 instance wire",
+			"rationale": "The effective range of the member and its type is wide, so a JSON number is not its wire form.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
 			}
 		}
 	]

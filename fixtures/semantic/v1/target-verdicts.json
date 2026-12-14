@@ -9577,6 +9577,812 @@
 						]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcInt1",
+				"displayName": "RcInt1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/RcInt1/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": ["1", "5"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/RcInt1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcInt2",
+				"displayName": "RcInt2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcInt1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcInt3",
+				"displayName": "RcInt3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcInt2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcIntRec",
+				"displayName": "RcIntRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/RcIntRec/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/RcInt1",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBool1",
+				"displayName": "RcBool1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Boolean"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBool2",
+				"displayName": "RcBool2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcBool1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBool3",
+				"displayName": "RcBool3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcBool2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBoolRec",
+				"displayName": "RcBoolRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/RcBoolRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/RcBool2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/RcBoolRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/RcBool3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcUuid1",
+				"displayName": "RcUuid1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/UUID"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcUuid2",
+				"displayName": "RcUuid2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcUuid1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcUuid3",
+				"displayName": "RcUuid3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcUuid2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcUuidRec",
+				"displayName": "RcUuidRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/RcUuidRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/RcUuid2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/RcUuidRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/RcUuid3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBytes1",
+				"displayName": "RcBytes1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Bytes"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBytes2",
+				"displayName": "RcBytes2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcBytes1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBytes3",
+				"displayName": "RcBytes3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcBytes2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcBytesRec",
+				"displayName": "RcBytesRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/RcBytesRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/RcBytes2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/RcBytesRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/RcBytes3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcDur1",
+				"displayName": "RcDur1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Duration"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcDur2",
+				"displayName": "RcDur2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcDur1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcDur3",
+				"displayName": "RcDur3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcDur2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcDurRec",
+				"displayName": "RcDurRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/RcDurRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/RcDur2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/RcDurRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/RcDur3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcTs1",
+				"displayName": "RcTs1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Timestamp"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcTs2",
+				"displayName": "RcTs2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcTs1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcTs3",
+				"displayName": "RcTs3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/RcTs2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcTsRec",
+				"displayName": "RcTsRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/RcTsRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/RcTs2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/RcTsRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/RcTs3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcCtl",
+				"displayName": "RcCtl",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/RcCtl/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": ["\n", "a"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/RcCtl",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/String"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/RcCtlRec",
+				"displayName": "RcCtlRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/restated-pairs.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/RcCtlRec/ctl",
+						"name": "ctl",
+						"typeRef": "ix://agent-ix/verdicts/RcCtl",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated-pairs.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/RcCtlRec/ctl/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^\\cJ$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/RcCtlRec/ctl",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/restated-pairs.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -17453,6 +18259,426 @@
 			},
 			"rule": "FR-100 member restatement",
 			"rationale": "A pattern ends at the end of the text, not before a final line feed.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcint-1-hop-good",
+			"type": "RcIntRec",
+			"value": {
+				"one": 5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"one": 5
+			}
+		},
+		{
+			"id": "chain-rcint-1-hop-bad",
+			"type": "RcIntRec",
+			"value": {
+				"one": 4
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcbool-2-hop-good",
+			"type": "RcBoolRec",
+			"value": {
+				"two": true
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": true
+			}
+		},
+		{
+			"id": "chain-rcbool-2-hop-bad",
+			"type": "RcBoolRec",
+			"value": {
+				"two": "x"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcbool-3-hop-good",
+			"type": "RcBoolRec",
+			"value": {
+				"three": true
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": true
+			}
+		},
+		{
+			"id": "chain-rcbool-3-hop-bad",
+			"type": "RcBoolRec",
+			"value": {
+				"three": "x"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcuuid-2-hop-good",
+			"type": "RcUuidRec",
+			"value": {
+				"two": "123e4567-e89b-12d3-a456-426614174000"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": "123e4567-e89b-12d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "chain-rcuuid-2-hop-bad",
+			"type": "RcUuidRec",
+			"value": {
+				"two": "nope"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcuuid-3-hop-good",
+			"type": "RcUuidRec",
+			"value": {
+				"three": "123e4567-e89b-12d3-a456-426614174000"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": "123e4567-e89b-12d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "chain-rcuuid-3-hop-bad",
+			"type": "RcUuidRec",
+			"value": {
+				"three": "nope"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcbytes-2-hop-good",
+			"type": "RcBytesRec",
+			"value": {
+				"two": "AQID"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": "AQID"
+			}
+		},
+		{
+			"id": "chain-rcbytes-2-hop-bad",
+			"type": "RcBytesRec",
+			"value": {
+				"two": "not base64!"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcbytes-3-hop-good",
+			"type": "RcBytesRec",
+			"value": {
+				"three": "AQID"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": "AQID"
+			}
+		},
+		{
+			"id": "chain-rcbytes-3-hop-bad",
+			"type": "RcBytesRec",
+			"value": {
+				"three": "not base64!"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcdur-2-hop-good",
+			"type": "RcDurRec",
+			"value": {
+				"two": "PT1S"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": "PT1S"
+			}
+		},
+		{
+			"id": "chain-rcdur-2-hop-bad",
+			"type": "RcDurRec",
+			"value": {
+				"two": "x"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcdur-3-hop-good",
+			"type": "RcDurRec",
+			"value": {
+				"three": "PT1S"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": "PT1S"
+			}
+		},
+		{
+			"id": "chain-rcdur-3-hop-bad",
+			"type": "RcDurRec",
+			"value": {
+				"three": "x"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcts-2-hop-good",
+			"type": "RcTsRec",
+			"value": {
+				"two": "2024-01-01T00:00:00Z"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": "2024-01-01T00:00:00Z"
+			}
+		},
+		{
+			"id": "chain-rcts-2-hop-bad",
+			"type": "RcTsRec",
+			"value": {
+				"two": "2024-01-01"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcts-3-hop-good",
+			"type": "RcTsRec",
+			"value": {
+				"three": "2024-01-01T00:00:00Z"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": "2024-01-01T00:00:00Z"
+			}
+		},
+		{
+			"id": "chain-rcts-3-hop-bad",
+			"type": "RcTsRec",
+			"value": {
+				"three": "2024-01-01"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "restated-ctl-escape-line-feed",
+			"type": "RcCtlRec",
+			"value": {
+				"ctl": "\n"
+			},
+			"rule": "FR-156 restated pattern",
+			"rationale": "ECMA-262 \\cJ is a line feed, which both restrictions allow.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"ctl": "\n"
+			}
+		},
+		{
+			"id": "restated-ctl-escape-other",
+			"type": "RcCtlRec",
+			"value": {
+				"ctl": "a"
+			},
+			"rule": "FR-156 restated pattern",
+			"rationale": "The type allows a and the member refuses it.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",
