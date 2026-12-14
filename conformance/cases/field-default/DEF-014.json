@@ -9,16 +9,6 @@
 	"ops": [
 		{
 			"op": "test",
-			"path": "/ir/types/8/fields/1/typeRef",
-			"value": "ix://agent-ix/conformance/Text"
-		},
-		{
-			"op": "replace",
-			"path": "/ir/types/8/fields/1/typeRef",
-			"value": "ix://agent-ix/conformance/Text"
-		},
-		{
-			"op": "test",
 			"path": "/ir/types/8/fields/1/defaultKind",
 			"value": "none"
 		},
@@ -44,7 +34,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Numeric scalars",
-			"quote": "the default of a subject that is not numeric is not judged"
+			"quote": "The spelling rule above judges only the default of a numeric subject."
 		}
 	],
 	"provenance": {

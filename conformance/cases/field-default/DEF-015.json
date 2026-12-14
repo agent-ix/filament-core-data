@@ -44,7 +44,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Numeric scalars",
-			"quote": "the default of a subject that is not numeric is not judged"
+			"quote": "The spelling rule above judges only the default of a numeric subject."
 		}
 	],
 	"provenance": {

@@ -487,9 +487,10 @@ fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<Str
 }
 
 /// The constraints no target can enforce, found once for every target: a
-/// bound over a duration, a `format` outside the registry, each in a type's list or in a member's own list, at the
-/// constraint's pointer, a `pattern` the Rust matcher cannot lower, and a map
-/// whose key type carries a constraint, at the map's `keys`.
+/// bound over a duration and a `format` outside the registry, each in a type's
+/// list or in a member's own list, at the constraint's pointer, a `pattern` the
+/// Rust matcher cannot lower, and a map whose key type carries a constraint, at
+/// the map's `keys`.
 #[implements("FR-100-AC-31", "FR-100-AC-32", "FR-100-AC-40", "FR-100-AC-57")]
 fn unsupported(
     ir: &Json,

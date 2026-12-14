@@ -36,7 +36,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Option value types",
-			"quote": "non-value type raises `INVALID_OPTION_INNER`; an inner naming no declared type raises"
+			"quote": "non-value type raises `INVALID_OPTION_INNER`; an inner naming no declared type raises\n`UNRESOLVED_OPTION_INNER`"
 		}
 	],
 	"provenance": {

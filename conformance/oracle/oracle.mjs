@@ -232,6 +232,13 @@ const NATIVE_SCALARS = new Map([
 	["JsonObject", "any"],
 ]);
 
+/** The native names of the kernel library, the model document's text and rational names included. */
+const LIBRARY_NATIVES = new Set([...NATIVE_SCALARS.keys(), "Text", "Rational"]);
+
+/** A well-formed unit reference: package segments, then a name. */
+const UNIT_REFERENCE =
+	/^ix:\/\/filament\/unit\/(?:(?:[A-Za-z][A-Za-z0-9_]*|[a-z0-9][a-z0-9._-]*)\/)*[A-Za-z][A-Za-z0-9_]*$/;
+
 /** Indexes `types[]` by identity, keeping the first declaration of each. */
 function indexTypes(ir) {
 	const byIdentity = new Map();
@@ -428,23 +435,22 @@ function checkField(field, at, types, out) {
 	checkMultiplicity(field.multiplicity, `${at}/multiplicity`, out);
 	if (
 		resolved.status === "resolved" &&
-		resolved.kind === "scalar" &&
-		Object.hasOwn(field, "defaultValue") &&
-		!defaultAdmitted(
-			resolved.scalar,
-			field.defaultValue,
-			decimalPolicyFor(types, field, resolved),
-		)
+		resolved.kind !== "clock" &&
+		Object.hasOwn(field, "defaultValue")
 	) {
-		out.push(
-			diagnostic(
-				defaultOutsideI128(resolved.scalar, field.defaultValue)
-					? "INTEGER_OUTSIDE_I128"
-					: "INVALID_DEFAULT_VALUE",
-				`${at}/defaultValue`,
-				"the default value is outside the exact scalar wire domain",
-			),
+		const code = defaultCode(
+			field,
+			resolved,
+			decimalPolicyFor(types, field, resolved),
 		);
+		if (code !== undefined)
+			out.push(
+				diagnostic(
+					code,
+					`${at}/defaultValue`,
+					"the default value is not a valid instance of its member",
+				),
+			);
 	}
 
 	if (
@@ -826,14 +832,23 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 	}
 
 	if (isObject(definition.decimal)) {
-		if (definition.kind === "alias")
+		if (definition.kind === "alias") {
+			const walk = resolve(types, definition.target, DEPTH_LIMIT, true);
+			const end = walk.chain.at(-1);
+			// An alias over a unit is a type that is no decimal scalar.
+			const overUnit =
+				walk.status === "unresolved" &&
+				typeof end === "string" &&
+				UNIT_REFERENCE.test(end);
 			checkStrayDecimal(
-				resolve(types, definition.target, DEPTH_LIMIT, true),
+				overUnit ? { status: "resolved", kind: "quantity" } : walk,
 				definition,
 				at,
 				out,
 			);
-		else if (!(definition.kind === "scalar" && definition.scalar === "decimal"))
+		} else if (
+			!(definition.kind === "scalar" && definition.scalar === "decimal")
+		)
 			checkStrayDecimal(
 				{ status: "resolved", kind: "other" },
 				definition,
@@ -891,6 +906,7 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		} else if (
 			resolved.status === "unresolved" &&
 			hopIsLast &&
+			!UNIT_REFERENCE.test(String(definition.target)) &&
 			!(
 				definition.kind === "reference" && foreignExports.has(definition.target)
 			)
@@ -905,8 +921,11 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 		}
 	}
 
-	// An option's `inner` is never the native clock, directly or through an
-	// alias (FR-148, "Inner resolution"): the clock holds no value to wrap.
+	// FR-148, "Inner resolution": an option's `inner` is never the native clock,
+	// directly or through an alias, and never an option; a native name outside the
+	// library is INVALID_OPTION_INNER, a package identity that names no declared
+	// type is UNRESOLVED_OPTION_INNER, and a well-formed unit is admitted while a
+	// malformed one is UNRESOLVED_TYPE_REF.
 	if (definition.kind === "option") {
 		const inner = resolve(types, definition.inner, DEPTH_LIMIT, true);
 		if (inner.status === "resolved" && inner.kind === "clock") {
@@ -925,14 +944,39 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 					"an option inner is no option",
 				),
 			);
-		} else if (inner.status === "unresolved" && inner.chain.length === 1) {
-			out.push(
-				diagnostic(
-					"UNRESOLVED_OPTION_INNER",
-					`${at}/inner`,
-					`an option inner resolves to no declared type: ${String(definition.inner)}`,
-				),
-			);
+		} else if (
+			inner.status === "unresolved" &&
+			inner.chain.length === 1 &&
+			typeof definition.inner === "string"
+		) {
+			const named = definition.inner;
+			if (named.startsWith("ix://filament/native/")) {
+				if (!LIBRARY_NATIVES.has(named.slice("ix://filament/native/".length)))
+					out.push(
+						diagnostic(
+							"INVALID_OPTION_INNER",
+							`${at}/inner`,
+							`an option inner names a native name outside the library: ${named}`,
+						),
+					);
+			} else if (named.startsWith("ix://filament/unit/")) {
+				if (!UNIT_REFERENCE.test(named))
+					out.push(
+						diagnostic(
+							"UNRESOLVED_TYPE_REF",
+							`${at}/inner`,
+							`a unit reference must be well formed: ${named}`,
+						),
+					);
+			} else {
+				out.push(
+					diagnostic(
+						"UNRESOLVED_OPTION_INNER",
+						`${at}/inner`,
+						`an option inner resolves to no declared type: ${named}`,
+					),
+				);
+			}
 		}
 	}
 
@@ -2316,12 +2360,6 @@ function integerOutsideI128(scalar, value) {
 	}
 }
 
-function defaultOutsideI128(scalar, value) {
-	if (Array.isArray(value))
-		return value.some((item) => integerOutsideI128(scalar, item));
-	return integerOutsideI128(scalar, value);
-}
-
 /** The pointer of each type definition, so a policy it carries can be named. */
 const TYPE_AT = new WeakMap();
 
@@ -2427,16 +2465,41 @@ function decimalAdmitted(value, policy) {
 	);
 }
 
-function defaultAdmitted(scalar, value, policy) {
-	if (value === null) return true;
-	const values = Array.isArray(value) ? value : [value];
-	return values.every((item) => {
-		if (scalar === "integer") return operandAdmitted(true, scalar, item);
-		if (scalar === "float32" || scalar === "float64")
-			return operandAdmitted(true, scalar, item);
-		if (scalar === "decimal") return decimalAdmitted(item, policy);
-		return true;
-	});
+/**
+ * The code a field's `defaultValue` draws, once at the default, or undefined
+ * (contracts-v1, "Numeric scalars"): a member whose `multiplicity.upper` is absent or above 1 holds an array whose
+ * elements are each judged as one value and none is `null`; a member whose
+ * upper is 1 holds no array; and the spelling rule judges only a numeric
+ * subject. An integer outside `i128` is INTEGER_OUTSIDE_I128 whichever element
+ * holds it.
+ */
+function defaultCode(field, resolved, policy) {
+	const value = field.defaultValue;
+	const invalid = "INVALID_DEFAULT_VALUE";
+	// A null default is not judged here: whether it is admitted is left open.
+	if (value === null) return undefined;
+	const upper = field.multiplicity?.upper;
+	const many = !Number.isInteger(upper) || upper > 1;
+	if (!many) {
+		// A member typed by a sequence or tuple holds an array as its one value.
+		if (Array.isArray(value) && resolved.kind === "scalar") return invalid;
+	} else if (!Array.isArray(value)) return invalid;
+	const items = many ? value : [value];
+	const scalar = resolved.kind === "scalar" ? resolved.scalar : undefined;
+	if (items.some((item) => integerOutsideI128(scalar, item)))
+		return "INTEGER_OUTSIDE_I128";
+	const broken = items.some(
+		(item) => item === null || !spellingAdmitted(scalar, item, policy),
+	);
+	return broken ? invalid : undefined;
+}
+
+function spellingAdmitted(scalar, value, policy) {
+	if (scalar === "integer") return operandAdmitted(true, scalar, value);
+	if (scalar === "float32" || scalar === "float64")
+		return operandAdmitted(true, scalar, value);
+	if (scalar === "decimal") return decimalAdmitted(value, policy);
+	return true;
 }
 
 function valueAdmitted(scalar, value, policy) {

@@ -78,7 +78,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "a field's `unit` and a map's `keys` that name such an alias raise nothing either"
+			"quote": "a field's `unit` and a map's `keys` that name such an alias"
 		}
 	],
 	"provenance": {

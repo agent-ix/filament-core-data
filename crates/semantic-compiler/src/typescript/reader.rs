@@ -1625,7 +1625,7 @@ mod tests {
     /// nearer node. The conflict is built from two nodes only the position
     /// reaches, so no other position or field of the document is judged by it.
     #[test]
-    #[trace("TC-2238", "FR-144-AC-47")]
+    #[trace("TC-2238", "TC-2279", "FR-144-AC-47")]
     fn a_tuple_position_starts_a_decimal_walk() {
         let case = parse(include_str!(
             "../../../../conformance/cases/union/UNION-013.json"
@@ -1693,6 +1693,11 @@ mod tests {
         "TC-2276",
         "TC-2277",
         "TC-2278",
+        "TC-2280",
+        "TC-2281",
+        "TC-2282",
+        "TC-2283",
+        "TC-2284",
         "FR-144-AC-48",
         "FR-144-AC-49",
         "FR-144-AC-50",
@@ -1711,11 +1716,16 @@ mod tests {
         "FR-068-AC-60",
         "FR-068-AC-61",
         "FR-148-AC-11",
-        "FR-148-AC-12"
+        "FR-148-AC-12",
+        "FR-144-AC-59",
+        "FR-144-AC-60",
+        "FR-144-AC-61",
+        "FR-144-AC-62",
+        "FR-148-AC-13"
     )]
     fn the_admission_gives_each_settled_case_its_authored_diagnostics() {
         let base = parse(CORE).expect("core base");
-        let cases: [&str; 28] = [
+        let cases: [&str; 41] = [
             include_str!("../../../../conformance/cases/constraint/CONS-062.json"),
             include_str!("../../../../conformance/cases/constraint/CONS-063.json"),
             include_str!("../../../../conformance/cases/constraint/CONS-064.json"),
@@ -1744,6 +1754,19 @@ mod tests {
             include_str!("../../../../conformance/cases/field-default/DEF-013.json"),
             include_str!("../../../../conformance/cases/field-default/DEF-014.json"),
             include_str!("../../../../conformance/cases/field-default/DEF-015.json"),
+            include_str!("../../../../conformance/cases/alias/ALIAS-023.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-022.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-023.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-024.json"),
+            include_str!("../../../../conformance/cases/union/UNION-016.json"),
+            include_str!("../../../../conformance/cases/union/UNION-017.json"),
+            include_str!("../../../../conformance/cases/union/UNION-018.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-016.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-017.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-018.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-019.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-020.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-021.json"),
         ];
         for text in cases {
             let case = parse(text).expect("case");

@@ -224,12 +224,11 @@ field whose subject is `any` is not a value site (FR-139).
   integer outside `i128::MIN..=i128::MAX` raises `INTEGER_OUTSIDE_I128` there
   instead, as every integer value does.
 - The spelling rule above judges only the `defaultValue` of a numeric subject.
-  A `defaultValue` that is JSON `null` is admitted only on a member whose
-  `nullable` is `true`. The `defaultValue` of a member whose
+  The `defaultValue` of a member whose
   `multiplicity.upper` is absent or greater than 1 is a JSON array whose
   elements are each judged as a single value and none is `null`; the
-  `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array. A
-  `defaultValue` that breaks either rule raises `INVALID_DEFAULT_VALUE` at the
+  `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array. A member typed by a sequence or tuple holds an array as its one value, so that last half judges only a member that resolves to a scalar. A
+  `defaultValue` that breaks that rule raises `INVALID_DEFAULT_VALUE` at the
   `defaultValue`, once, whatever its subject. A default array that holds an
   integer outside `i128::MIN..=i128::MAX` raises `INTEGER_OUTSIDE_I128` whatever
   the element's position.
@@ -604,8 +603,7 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-59 | An alias carrying `decimal` over `ix://filament/native/Clock`, and an alias carrying `decimal` over a unit, raise one `DECIMAL_POLICY_CONFLICT` at the alias `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2280) |
 | FR-144-AC-60 | An alias carrying `decimal` whose `target` names a field raises nothing at its `decimal`, and the `target` raises `UNRESOLVED_TYPE_REF`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2281) |
 | FR-144-AC-61 | An `integer` field whose default array holds an integer outside `i128` raises `INTEGER_OUTSIDE_I128` at the `defaultValue` whether the element comes first or second, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2282) |
-| FR-144-AC-62 | A `null` `defaultValue` is admitted on a nullable `integer` or `string` member and raises `INVALID_DEFAULT_VALUE` at the `defaultValue` on a member that is not nullable, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2283) |
-| FR-144-AC-63 | An array `defaultValue` on a single-valued member and a non-array `defaultValue` on a multi-valued member raise `INVALID_DEFAULT_VALUE` at the `defaultValue`, whatever the subject, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2284) |
+| FR-144-AC-62 | An array `defaultValue` on a single-valued member and a non-array `defaultValue` on a multi-valued member raise `INVALID_DEFAULT_VALUE` at the `defaultValue`, whatever the subject, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2283) |
 
 ## Dependencies
 

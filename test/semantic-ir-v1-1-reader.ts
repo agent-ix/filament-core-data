@@ -922,30 +922,40 @@ function checkField(
 			});
 		}
 	}
-	if (Object.hasOwn(field, "defaultValue") && resolved?.kind === "scalar") {
+	if (Object.hasOwn(field, "defaultValue") && resolved !== undefined) {
 		const policy = (
 			isObject(field.decimal)
 				? field
 				: decimalPolicies(types, field.typeRef, fields)[0]
 		)?.decimal;
-		const multiple =
-			isObject(field.multiplicity) && field.multiplicity.upper !== 1;
-		const elements =
-			multiple && Array.isArray(field.defaultValue)
-				? field.defaultValue
-				: [field.defaultValue];
-		const broken = elements.filter(
-			(element) =>
-				!valueAdmitted(resolved.scalar, element) ||
-				(resolved.scalar === "decimal" &&
-					!decimalWithinPolicy(element, policy)),
-		);
-		if (broken.length > 0) {
-			// FR-144: an integer outside the i128 range is that code alone; any
-			// other failing default is one INVALID_DEFAULT_VALUE at the default.
+		// The shape of a default is the member's whatever its subject: a member
+		// whose upper bound is absent or above 1 holds an array none of whose
+		// elements is null, and a single-valued member holds no array.
+		const upper = isObject(field.multiplicity)
+			? field.multiplicity.upper
+			: undefined;
+		const many = !(typeof upper === "number" && upper <= 1);
+		const value = field.defaultValue;
+		const shapeBroken = many
+			? !Array.isArray(value) || value.some((element) => element === null)
+			: Array.isArray(value) && resolved.kind === "scalar";
+		const elements = many && Array.isArray(value) ? value : [value];
+		const scalar = resolved.kind === "scalar" ? resolved.scalar : undefined;
+		const broken =
+			resolved.kind !== "scalar"
+				? []
+				: elements.filter(
+						(element) =>
+							!valueAdmitted(scalar, element) ||
+							(scalar === "decimal" && !decimalWithinPolicy(element, policy)),
+					);
+		if (broken.length > 0 || shapeBroken) {
+			// FR-144: an integer outside the i128 range is that code alone, whichever
+			// element holds it; any other failing default is one
+			// INVALID_DEFAULT_VALUE at the default.
 			const outside = broken.some(
 				(element) =>
-					resolved.scalar === "integer" &&
+					scalar === "integer" &&
 					canonicalInteger(element) &&
 					!withinI128(element),
 			);
@@ -1217,16 +1227,24 @@ function checkTypeDefinition(
 	if (isObject(definition.decimal)) {
 		// FR-144: a type definition applies its policy only to a decimal
 		// subject; an alias is judged by the walk from its `target`.
-		const reached =
+		// An alias over the native clock or a unit is a type that is no decimal
+		// scalar.
+		const special =
 			definition.kind === "alias"
-				? resolveKind(types, definition.target)
-				: {
-						kind: String(definition.kind),
-						scalar:
-							typeof definition.scalar === "string"
-								? definition.scalar
-								: undefined,
-					};
+				? specialKind(types, fields, definition.target)
+				: undefined;
+		const reached =
+			special === "clock" || special === "quantity"
+				? { kind: special, scalar: undefined }
+				: definition.kind === "alias"
+					? resolveKind(types, definition.target)
+					: {
+							kind: String(definition.kind),
+							scalar:
+								typeof definition.scalar === "string"
+									? definition.scalar
+									: undefined,
+						};
 		if (
 			reached !== undefined &&
 			!(reached.kind === "scalar" && reached.scalar === "decimal")

@@ -702,6 +702,11 @@ impl<'a> Document<'a> {
         if position.subject.get("decimal").is_none() {
             return;
         }
+        // A reference that names a field or parameter resolves to no declared
+        // type, and the reference rule reports it.
+        if self.field_of(position.identity).is_some() {
+            return;
+        }
         let result = position.kind == TypePositionKind::OperationReturn;
         let stray = match self.special_of(position.identity) {
             Some(Special::Clock) if result => true,
@@ -724,8 +729,10 @@ impl<'a> Document<'a> {
     /// subject: a scalar definition of another scalar, a kind that is no
     /// scalar, and an alias whose chain ends at anything but a decimal scalar
     /// raise `DECIMAL_POLICY_CONFLICT` once at the definition's `decimal`,
-    /// whether or not a position names it. An alias whose chain ends at nothing
-    /// is the alias rule's to report.
+    /// whether or not a position names it. An alias whose chain ends at nothing,
+    /// or whose `target` names a field or parameter, is the alias rule's to
+    /// report; an alias over the clock or a unit is a type that is no decimal
+    /// scalar.
     #[implements("FR-144-AC-50", "FR-144-AC-51", "FR-144-AC-52")]
     fn stray_type_decimal(&self, sink: &mut Sink<'_>) {
         for (position, definition) in self.types.iter().enumerate() {
@@ -736,9 +743,11 @@ impl<'a> Document<'a> {
                 let Some(target) = definition.get("target").and_then(Json::as_str) else {
                     continue;
                 };
+                if self.field_of(target).is_some() {
+                    continue;
+                }
                 match self.special_of(target) {
-                    Some(Special::Clock) => true,
-                    Some(_) => continue,
+                    Some(Special::Clock | Special::Quantity) => true,
                     None => match self.resolve(target) {
                         Some(resolved) => resolved.scalar() != "decimal",
                         None => continue,
@@ -2495,6 +2504,7 @@ fn field_rules(
 ///
 /// Derived from `contracts-v1.md`: the keyword set is closed, "with typed
 /// operands per keyword and an applicability table over the resolved kind".
+#[implements("FR-029-AC-14")]
 fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
     match keyword {
         "min" | "max" | "exclusiveMin" | "exclusiveMax" => {
@@ -2641,12 +2651,22 @@ fn validate_default_value(
         .is_none_or(|upper| upper.as_i64().is_none_or(|value| value > 1));
     if collection {
         if let Json::Array(items) = value {
-            // One defect, one site: the first element that breaks the rule
-            // names the code, at the `defaultValue`.
-            if let Some(code) = items
+            // One defect, one site, at the `defaultValue`: an element outside
+            // the `i128` range names that code whatever its position, and any
+            // other broken element, a null among them, is an invalid default.
+            let codes: Vec<&str> = items
                 .iter()
-                .find_map(|item| value_site_code(item, scalar, policy, true))
-            {
+                .filter_map(|item| match item {
+                    Json::Null => Some(INVALID_DEFAULT_VALUE),
+                    _ => value_site_code(item, scalar, policy, true),
+                })
+                .collect();
+            let code = if codes.contains(&INTEGER_OUTSIDE_I128) {
+                Some(INTEGER_OUTSIDE_I128)
+            } else {
+                codes.first().copied()
+            };
+            if let Some(code) = code {
                 sink.emit(
                     pointer,
                     code,
@@ -2660,6 +2680,15 @@ fn validate_default_value(
                 "a collection default is an array of values for its element scalar",
             );
         }
+        return;
+    }
+    // A member typed by a sequence or tuple holds an array as its one value.
+    if matches!(value, Json::Array(_)) && !scalar.is_empty() {
+        sink.emit(
+            pointer,
+            INVALID_DEFAULT_VALUE,
+            "a single-valued member's default is not an array",
+        );
         return;
     }
     if let Some(code) = value_site_code(value, scalar, policy, true) {

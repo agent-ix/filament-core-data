@@ -585,12 +585,22 @@ def _check_field(
     if "defaultValue" in field and resolved is not None:
         value = field.get("defaultValue")
         scalar = resolved[1] if resolved[0] == "scalar" else None
-        values = value if isinstance(value, list) else [value]
+        # The shape of a default is the member's whatever its subject: a member
+        # whose upper bound is absent or above 1 holds an array none of whose
+        # elements is null, and a single-valued member holds no array.
+        upper = (field.get("multiplicity") or {}).get("upper")
+        many = not (isinstance(upper, int) and upper <= 1)
+        shape_broken = (
+            (not isinstance(value, list) or any(item is None for item in value))
+            if many
+            else isinstance(value, list) and scalar is not None
+        )
+        values = value if many and isinstance(value, list) else [value]
         # `any` defaults are deliberately uninterpreted JSON. Exact scalar
         # admission applies only after the field resolves to a concrete
         # value domain; inspecting an arbitrary object here would reject a
         # valid semantic default merely because one nested value is numeric.
-        if (
+        broken = (
             value is not None
             and scalar in _EXACT_NUMERIC_SCALARS
             and not all(
@@ -605,7 +615,8 @@ def _check_field(
                 )
                 for item in values
             )
-        ):
+        )
+        if broken or shape_broken:
             out.append(
                 _diag(
                     (
@@ -892,8 +903,12 @@ def _check_type(
     if isinstance(definition.get("decimal"), dict):
         # FR-144: a type definition applies its policy only to a decimal
         # subject; an alias is judged by the walk from its `target`.
+        # An alias over a unit is a type that is no decimal scalar.
+        end = _option_target(types, target) if _is_alias(types, definition) else None
         reached = (
-            resolve_kind(types, fields, target, allow_field=False)
+            ("quantity", None)
+            if end and end[0].startswith("ix://filament/unit/")
+            else resolve_kind(types, fields, target, allow_field=False)
             if _is_alias(types, definition)
             else (
                 _kind_name(definition.get("kind")),
@@ -916,6 +931,7 @@ def _check_type(
         isinstance(element, str)
         and element not in types
         and element != "ix://filament/native/Clock"
+        and not element.startswith("ix://filament/unit/")
         and _native_scalar(element) is None
     ):
         out.append(
@@ -985,6 +1001,7 @@ def _check_type(
             isinstance(payload, str)
             and payload not in types
             and payload != "ix://filament/native/Clock"
+            and not payload.startswith("ix://filament/unit/")
             and _native_scalar(payload) is None
         ):
             out.append(

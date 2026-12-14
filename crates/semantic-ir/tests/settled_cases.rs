@@ -13,7 +13,7 @@ use ix_trace_rs::trace;
 
 const BASE: &str = include_str!("../../../conformance/bases/core-2-0.json");
 
-const CASES: [&str; 28] = [
+const CASES: [&str; 41] = [
     include_str!("../../../conformance/cases/constraint/CONS-062.json"),
     include_str!("../../../conformance/cases/constraint/CONS-063.json"),
     include_str!("../../../conformance/cases/constraint/CONS-064.json"),
@@ -42,6 +42,19 @@ const CASES: [&str; 28] = [
     include_str!("../../../conformance/cases/field-default/DEF-013.json"),
     include_str!("../../../conformance/cases/field-default/DEF-014.json"),
     include_str!("../../../conformance/cases/field-default/DEF-015.json"),
+    include_str!("../../../conformance/cases/alias/ALIAS-023.json"),
+    include_str!("../../../conformance/cases/scalar/SCAL-022.json"),
+    include_str!("../../../conformance/cases/scalar/SCAL-023.json"),
+    include_str!("../../../conformance/cases/scalar/SCAL-024.json"),
+    include_str!("../../../conformance/cases/union/UNION-016.json"),
+    include_str!("../../../conformance/cases/union/UNION-017.json"),
+    include_str!("../../../conformance/cases/union/UNION-018.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-016.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-017.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-018.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-019.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-020.json"),
+    include_str!("../../../conformance/cases/field-default/DEF-021.json"),
 ];
 
 fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
@@ -50,7 +63,6 @@ fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
 
 #[test]
 #[trace(
-    "TC-2161",
     "TC-2260",
     "TC-2261",
     "TC-2262",
@@ -70,6 +82,11 @@ fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
     "TC-2276",
     "TC-2277",
     "TC-2278",
+    "TC-2280",
+    "TC-2281",
+    "TC-2282",
+    "TC-2283",
+    "TC-2284",
     "FR-144-AC-48",
     "FR-144-AC-49",
     "FR-144-AC-50",
@@ -88,7 +105,12 @@ fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
     "FR-068-AC-60",
     "FR-068-AC-61",
     "FR-148-AC-11",
-    "FR-148-AC-12"
+    "FR-148-AC-12",
+    "FR-144-AC-59",
+    "FR-144-AC-60",
+    "FR-144-AC-61",
+    "FR-144-AC-62",
+    "FR-148-AC-13"
 )]
 fn each_settled_case_gives_the_reader_its_authored_diagnostics() {
     let base = parse(BASE).expect("core base");
