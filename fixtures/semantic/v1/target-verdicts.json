@@ -9689,6 +9689,52 @@
 							"unique": false
 						},
 						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/RcIntRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/RcInt2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/RcIntRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/RcInt3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/restated.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
 					}
 				]
 			},
@@ -10381,6 +10427,835 @@
 								}
 							}
 						]
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBound1",
+				"displayName": "ChIntBound1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChIntBound1/min0",
+						"keyword": "min",
+						"operands": {
+							"value": "0"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChIntBound1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChIntBound1/max1",
+						"keyword": "max",
+						"operands": {
+							"value": "10"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChIntBound1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBound2",
+				"displayName": "ChIntBound2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChIntBound1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBound3",
+				"displayName": "ChIntBound3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChIntBound2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBoundRec",
+				"displayName": "ChIntBoundRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/ChIntBoundRec/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/ChIntBound1",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChIntBoundRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/ChIntBound2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChIntBoundRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/ChIntBound3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBoundWide1",
+				"displayName": "ChIntBoundWide1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChIntBoundWide1/min0",
+						"keyword": "min",
+						"operands": {
+							"value": "0"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChIntBoundWide1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChIntBoundWide1/max1",
+						"keyword": "max",
+						"operands": {
+							"value": "18446744073709551615"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChIntBoundWide1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBoundWide2",
+				"displayName": "ChIntBoundWide2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChIntBoundWide1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBoundWide3",
+				"displayName": "ChIntBoundWide3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChIntBoundWide2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChIntBoundWideRec",
+				"displayName": "ChIntBoundWideRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/ChIntBoundWideRec/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/ChIntBoundWide1",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChIntBoundWideRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/ChIntBoundWide2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChIntBoundWideRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/ChIntBoundWide3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatBound1",
+				"displayName": "ChFloatBound1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChFloatBound1/max0",
+						"keyword": "max",
+						"operands": {
+							"value": 10.5
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChFloatBound1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Float32"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatBound2",
+				"displayName": "ChFloatBound2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChFloatBound1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatBound3",
+				"displayName": "ChFloatBound3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChFloatBound2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatBoundRec",
+				"displayName": "ChFloatBoundRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatBoundRec/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatBound1",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatBoundRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatBound2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatBoundRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatBound3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnum1",
+				"displayName": "ChFloatEnum1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChFloatEnum1/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": [0.5, 5.5]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChFloatEnum1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Float32"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnum2",
+				"displayName": "ChFloatEnum2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChFloatEnum1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnum3",
+				"displayName": "ChFloatEnum3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChFloatEnum2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnumRec",
+				"displayName": "ChFloatEnumRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatEnumRec/one",
+						"name": "one",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatEnum1",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatEnumRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatEnum2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatEnumRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatEnum3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnumBound1",
+				"displayName": "ChFloatEnumBound1",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChFloatEnumBound1/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": [0.5, 5.5, 20.5]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChFloatEnumBound1",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Float32"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnumBound2",
+				"displayName": "ChFloatEnumBound2",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/ChFloatEnumBound2/max0",
+						"keyword": "max",
+						"operands": {
+							"value": 10
+						},
+						"appliesTo": "ix://agent-ix/verdicts/ChFloatEnumBound2",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChFloatEnumBound1"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnumBound3",
+				"displayName": "ChFloatEnumBound3",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/ChFloatEnumBound2"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/ChFloatEnumBoundRec",
+				"displayName": "ChFloatEnumBoundRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/alias-chains.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatEnumBoundRec/two",
+						"name": "two",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatEnumBound2",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/ChFloatEnumBoundRec/three",
+						"name": "three",
+						"typeRef": "ix://agent-ix/verdicts/ChFloatEnumBound3",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/alias-chains.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": []
 					}
 				]
 			}
@@ -18679,6 +19554,742 @@
 			},
 			"rule": "FR-156 restated pattern",
 			"rationale": "The type allows a and the member refuses it.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcint-2-hop-good",
+			"type": "RcIntRec",
+			"value": {
+				"two": 5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": 5
+			}
+		},
+		{
+			"id": "chain-rcint-2-hop-bad",
+			"type": "RcIntRec",
+			"value": {
+				"two": 4
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-rcint-3-hop-good",
+			"type": "RcIntRec",
+			"value": {
+				"three": 5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain allows.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": 5
+			}
+		},
+		{
+			"id": "chain-rcint-3-hop-bad",
+			"type": "RcIntRec",
+			"value": {
+				"three": 4
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value the chain refuses.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intbound-1-hop-within",
+			"type": "ChIntBoundRec",
+			"value": {
+				"one": 10
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Ten is within the chain's range of 0 to 10.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"one": 10
+			}
+		},
+		{
+			"id": "chain-intbound-1-hop-above",
+			"type": "ChIntBoundRec",
+			"value": {
+				"one": 11
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Eleven is above the chain's maximum of 10.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intbound-1-hop-below",
+			"type": "ChIntBoundRec",
+			"value": {
+				"one": -1
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Minus one is below the chain's minimum of 0.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intbound-2-hop-within",
+			"type": "ChIntBoundRec",
+			"value": {
+				"two": 10
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Ten is within the chain's range of 0 to 10.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": 10
+			}
+		},
+		{
+			"id": "chain-intbound-2-hop-above",
+			"type": "ChIntBoundRec",
+			"value": {
+				"two": 11
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Eleven is above the chain's maximum of 10.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intbound-2-hop-below",
+			"type": "ChIntBoundRec",
+			"value": {
+				"two": -1
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Minus one is below the chain's minimum of 0.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intbound-3-hop-within",
+			"type": "ChIntBoundRec",
+			"value": {
+				"three": 10
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Ten is within the chain's range of 0 to 10.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": 10
+			}
+		},
+		{
+			"id": "chain-intbound-3-hop-above",
+			"type": "ChIntBoundRec",
+			"value": {
+				"three": 11
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Eleven is above the chain's maximum of 10.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intbound-3-hop-below",
+			"type": "ChIntBoundRec",
+			"value": {
+				"three": -1
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Minus one is below the chain's minimum of 0.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-1-hop-within",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"one": "18446744073709551615"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "The largest unsigned 64-bit integer, as its canonical string.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"one": "18446744073709551615"
+			}
+		},
+		{
+			"id": "chain-intboundwide-1-hop-above",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"one": "18446744073709551616"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "One above the chain's maximum.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-1-hop-below",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"one": "-1"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Below the chain's minimum of 0.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-1-hop-number",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"one": 5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A wide integer is a canonical string, not a JSON number.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-2-hop-within",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"two": "18446744073709551615"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "The largest unsigned 64-bit integer, as its canonical string.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": "18446744073709551615"
+			}
+		},
+		{
+			"id": "chain-intboundwide-2-hop-above",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"two": "18446744073709551616"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "One above the chain's maximum.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-2-hop-below",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"two": "-1"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Below the chain's minimum of 0.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-2-hop-number",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"two": 5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A wide integer is a canonical string, not a JSON number.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-3-hop-within",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"three": "18446744073709551615"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "The largest unsigned 64-bit integer, as its canonical string.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": "18446744073709551615"
+			}
+		},
+		{
+			"id": "chain-intboundwide-3-hop-above",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"three": "18446744073709551616"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "One above the chain's maximum.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-3-hop-below",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"three": "-1"
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Below the chain's minimum of 0.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-intboundwide-3-hop-number",
+			"type": "ChIntBoundWideRec",
+			"value": {
+				"three": 5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A wide integer is a canonical string, not a JSON number.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatbound-1-hop-within",
+			"type": "ChFloatBoundRec",
+			"value": {
+				"one": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value within the maximum of 10.5.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"one": 5.5
+			}
+		},
+		{
+			"id": "chain-floatbound-1-hop-above",
+			"type": "ChFloatBoundRec",
+			"value": {
+				"one": 11.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value above the maximum of 10.5.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatbound-2-hop-within",
+			"type": "ChFloatBoundRec",
+			"value": {
+				"two": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value within the maximum of 10.5.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": 5.5
+			}
+		},
+		{
+			"id": "chain-floatbound-2-hop-above",
+			"type": "ChFloatBoundRec",
+			"value": {
+				"two": 11.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value above the maximum of 10.5.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatbound-3-hop-within",
+			"type": "ChFloatBoundRec",
+			"value": {
+				"three": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value within the maximum of 10.5.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": 5.5
+			}
+		},
+		{
+			"id": "chain-floatbound-3-hop-above",
+			"type": "ChFloatBoundRec",
+			"value": {
+				"three": 11.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value above the maximum of 10.5.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatenum-1-hop-within",
+			"type": "ChFloatEnumRec",
+			"value": {
+				"one": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value of the enumeration.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"one": 5.5
+			}
+		},
+		{
+			"id": "chain-floatenum-1-hop-other",
+			"type": "ChFloatEnumRec",
+			"value": {
+				"one": 0.25
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value outside the enumeration.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatenum-2-hop-within",
+			"type": "ChFloatEnumRec",
+			"value": {
+				"two": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value of the enumeration.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": 5.5
+			}
+		},
+		{
+			"id": "chain-floatenum-2-hop-other",
+			"type": "ChFloatEnumRec",
+			"value": {
+				"two": 0.25
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value outside the enumeration.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatenum-3-hop-within",
+			"type": "ChFloatEnumRec",
+			"value": {
+				"three": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value of the enumeration.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": 5.5
+			}
+		},
+		{
+			"id": "chain-floatenum-3-hop-other",
+			"type": "ChFloatEnumRec",
+			"value": {
+				"three": 0.25
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "A value outside the enumeration.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatenumbound-2-hop-within",
+			"type": "ChFloatEnumBoundRec",
+			"value": {
+				"two": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "In the enumeration and within the bound.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"two": 5.5
+			}
+		},
+		{
+			"id": "chain-floatenumbound-2-hop-over-bound",
+			"type": "ChFloatEnumBoundRec",
+			"value": {
+				"two": 20.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "In the enumeration and above the bound of 10.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatenumbound-2-hop-off-enum",
+			"type": "ChFloatEnumBoundRec",
+			"value": {
+				"two": 7.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Within the bound and outside the enumeration.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatenumbound-3-hop-within",
+			"type": "ChFloatEnumBoundRec",
+			"value": {
+				"three": 5.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "In the enumeration and within the bound.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"three": 5.5
+			}
+		},
+		{
+			"id": "chain-floatenumbound-3-hop-over-bound",
+			"type": "ChFloatEnumBoundRec",
+			"value": {
+				"three": 20.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "In the enumeration and above the bound of 10.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "chain-floatenumbound-3-hop-off-enum",
+			"type": "ChFloatEnumBoundRec",
+			"value": {
+				"three": 7.5
+			},
+			"rule": "FR-100 alias chain",
+			"rationale": "Within the bound and outside the enumeration.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",
