@@ -24,14 +24,14 @@ describe("construct-shaped aliases in native targets", () => {
 		expect(types).toMatch(/export type InstantAlias = /);
 	});
 
-	/** Trace: FR-142-AC-15 */
-	it("renders an alias construct as a transparent schema in the JSON Schema backend", () => {
-		const alias = generateFiles("json-schema", document()).get(
-			"InstantAlias.json",
+	/** Trace: FR-142-AC-15, FR-100-AC-49 */
+	it("renders an alias construct over an alias of a native scalar inline in the JSON Schema backend", () => {
+		const alias = JSON.parse(
+			generateFiles("json-schema", document()).get("InstantAlias.json") ?? "{}",
 		);
-		expect(JSON.parse(alias ?? "{}").allOf).toEqual([
-			{ $ref: "./Instant.json" },
-		]);
+		expect(alias.allOf).toBeUndefined();
+		expect(alias.type).toBe("string");
+		expect(alias.format).toBe("date-time");
 	});
 
 	/** Trace: FR-100-AC-15 */
