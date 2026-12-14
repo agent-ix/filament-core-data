@@ -73,8 +73,13 @@ const RATIONAL: &str =
 fn admission(ir: &serde_json::Value) -> serde_json::Value {
     let case = parse_request(&serde_json::json!({"input": {"ir": ir}}));
     let mut output = String::new();
-    agent_ix_semantic_compiler::typescript::conformance_answer("rational", &case, &mut output)
-        .unwrap();
+    agent_ix_semantic_compiler::typescript::conformance_answer(
+        "rational",
+        &case,
+        agent_ix_semantic_ir::rules::RuleLimits::default(),
+        &mut output,
+    )
+    .unwrap();
     serde_json::from_str(&output).unwrap()
 }
 
@@ -455,7 +460,8 @@ fn native_sysml_target_preserves_manifest_bytes_and_calls_formatter() {
     "FR-063-AC-4",
     "FR-063-AC-5",
     "FR-063-AC-10",
-    "FR-063-AC-23"
+    "FR-063-AC-23",
+    "FR-068-AC-27"
 )]
 #[test]
 fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
@@ -510,8 +516,8 @@ fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {
         (
             &exhausted,
             Target::TypeScript,
-            State::Unavailable,
-            "",
+            State::Invalid,
+            "/ir",
             "agent-ix.compiler.LIMIT_MAX_NODES",
         ),
         (
