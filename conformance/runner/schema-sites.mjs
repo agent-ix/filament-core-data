@@ -1,21 +1,26 @@
 /**
- * The seeded schema-site test (FR-037-AC-12).
+ * The schema-site sweep (FR-037-AC-12).
  *
  * Traces: TC-2115; FR-037-AC-12.
  *
- * It mutates schema-valid bundles, states each refused bundle's sites with the
+ * It enumerates schema-invalid bundles, states each one's sites with the
  * oracle's walk, runs every pointer-compatible adapter over the same bundles
  * through its registered command, and reports each bundle on which an adapter's
  * `SCHEMA_VIOLATION` pointers differ. Values come from the published schemas
  * (the neighbours of each enum and const, a string that breaks each pattern,
  * the bounds, an invalid date-time) beside a fixed pool of generic values.
  *
- * Seeds are the corpus bases, every schema-valid corpus input and the
- * reader-contract documents. A coverage gate fails when a `$def` reachable from
- * the bundle schema or a `anyOf`/`oneOf` branch of it has no valid instance in
- * the seeds, so a construct the seeds never build cannot go untested.
+ * Seeds are the corpus bases, the reader-contract documents and the authored
+ * schema seeds, never a corpus case, so adding or removing a case cannot change
+ * the list. The list is one bundle for each (schema node of a seed, value kind),
+ * then the pairs of sites inside one object, then pairs of sites under one
+ * parent's other children, in a fixed order up to a declared count. A coverage
+ * gate fails when a `$def` reachable from the bundle schema or a
+ * `anyOf`/`oneOf` branch of it has no valid instance in the seeds, so a
+ * construct the seeds never build cannot go untested.
  *
- * The generator is deterministic: one PRNG, one seed, a fixed bound.
+ * There is no random source: the order is the order of the seeds, the pointers
+ * and the derived values.
  */
 
 import { execFileSync } from "node:child_process";
@@ -30,14 +35,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-	buildBefore,
-	buildInput,
-	listCases,
-	loadBase,
-	REPO_ROOT,
-	ROOT,
-} from "../corpus.mjs";
+import { loadBase, REPO_ROOT, ROOT } from "../corpus.mjs";
 import {
 	applyPatch,
 	canonical,
@@ -51,12 +49,13 @@ import {
 	schemaSites,
 } from "../oracle/schema-layer.mjs";
 
-/** The seed of the one PRNG. */
-export const SEED = 0x2291;
-
-/** Bundles generated per schema construct, and bundles combining mutations. */
-export const PER_CONSTRUCT = 10;
-export const COMBINED = 300;
+/** The pair classes: how many are taken and how many value kinds of each site. */
+export const PAIRS = {
+	siblings: { cap: 550, width: 1 },
+	cousins: { cap: 150, width: 2 },
+};
+/** The declared size of the whole sweep: the tables, the dates, the singles and the pairs. */
+export const BUNDLE_COUNT = 3984;
 
 /**
  * Adapters whose registered command does not read the staged directory. The
@@ -88,18 +87,6 @@ const FIXTURES = join(
 	"v1",
 	"reader-contract",
 );
-
-/** A small deterministic PRNG (mulberry32). */
-export function prng(seed) {
-	let state = seed >>> 0;
-	return () => {
-		state = (state + 0x6d2b79f5) >>> 0;
-		let t = state;
-		t = Math.imul(t ^ (t >>> 15), t | 1);
-		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-	};
-}
 
 const sites = (bundle) => schemaSites(bundle).map((site) => site.pointer);
 
@@ -147,7 +134,10 @@ export function tableBundles() {
 }
 const valid = (bundle) => sites(bundle).length === 0;
 
-/** Every schema-valid bundle the corpus and the reader-contract fixtures hold. */
+/**
+ * Every schema-valid bundle the bases, the reader-contract fixtures and the
+ * authored seeds hold. No corpus case is read.
+ */
 export function seeds() {
 	const found = new Map();
 	const take = (name, bundle) => {
@@ -156,12 +146,6 @@ export function seeds() {
 	};
 	for (const id of ["core-2-0", "package-2-0", "minimal-2-0"]) {
 		take(`base:${id}`, loadBase(id));
-	}
-	for (const entry of listCases()) {
-		take(`case:${entry.id}`, buildInput(entry));
-		if (entry.kind === "compatibility") {
-			take(`case:${entry.id}:before`, buildBefore(entry));
-		}
 	}
 	for (const file of readdirSync(FIXTURES).sort(compareCodeUnits)) {
 		if (!file.endsWith(".json")) continue;
@@ -172,16 +156,20 @@ export function seeds() {
 			take(`fixture:${file}`, document);
 		}
 	}
-	for (const [i, bundle] of readSeedBundles().entries()) {
+	const authored = readSeedFile();
+	for (const [i, bundle] of authored.bundles.entries()) {
 		take(`seeds:${i}`, bundle);
+	}
+	for (const [i, row] of authored.patched.entries()) {
+		take(`patched:${i}`, applyPatch(loadBase(row.base), row.ops));
 	}
 	return [...found.values()];
 }
 
-/** Valid bundles authored to reach constructs no corpus input builds. */
-function readSeedBundles() {
+/** Valid bundles authored to reach constructs no base or fixture builds. */
+function readSeedFile() {
 	const path = join(FIXTURES, "schema-seeds.json");
-	return JSON.parse(readFileSync(path, "utf8")).bundles;
+	return JSON.parse(readFileSync(path, "utf8"));
 }
 
 /** Every `$def` reachable from the bundle schema, and every combinator branch. */
@@ -292,7 +280,7 @@ export function coverage(seedList = seeds()) {
 
 /* ------------------------------------------------------------ values ---- */
 
-const GENERIC = [null, true, -1, 1.5, "", "x", [], {}];
+const GENERIC = [null, 1.5, "x", [], {}];
 const BAD_STRINGS = [
 	"",
 	" ",
@@ -344,7 +332,7 @@ function derived(schema, value) {
 		out.push("");
 	if (typeof schema.pattern === "string") {
 		const pattern = new RegExp(schema.pattern, "u");
-		out.push(...BAD_STRINGS.filter((text) => !pattern.test(text)));
+		out.push(...BAD_STRINGS.filter((text) => !pattern.test(text)).slice(0, 3));
 	}
 	if (schema.format === "date-time") out.push(...BAD_DATES);
 	if (schema.minItems > 0) out.push([]);
@@ -359,7 +347,7 @@ function derived(schema, value) {
 		: schema.type
 			? [schema.type]
 			: [];
-	for (const candidate of [null, true, "x", 1.5, [], {}]) {
+	for (const candidate of [null, "x", 1.5, [], {}]) {
 		if (
 			types.length > 0 &&
 			!types.includes(typeOf(candidate)) &&
@@ -439,24 +427,31 @@ function patched(bundle, ops) {
 	return result;
 }
 
-/** The bundles the seeds produce under one PRNG seed, each refused by the oracle. */
-export function generate(seedList = seeds(), seed = SEED) {
-	const random = prng(seed);
-	const shuffle = (list) => {
-		const copy = [...list];
-		for (let i = copy.length - 1; i > 0; i -= 1) {
-			const j = Math.floor(random() * (i + 1));
-			[copy[i], copy[j]] = [copy[j], copy[i]];
-		}
-		return copy;
-	};
+const generalized = (pointer) => pointer.replace(/\/\d+(?=\/|$)/g, "/*");
+const parentOf = (pointer) => pointer.slice(0, pointer.lastIndexOf("/"));
+
+/** The bundles the seeds enumerate, each refused by the oracle. */
+export function generate(seedList = seeds()) {
 	const found = survey(seedList);
 	const bundles = new Map();
 	const add = (seedIndex, ops, tag) => {
-		const bundle = patched(seedList[seedIndex].bundle, ops);
+		let bundle;
+		try {
+			bundle = patched(seedList[seedIndex].bundle, ops);
+		} catch (error) {
+			// A pair whose paths no longer resolve is skipped.
+			if (error instanceof TypeError) return;
+			throw error;
+		}
 		const key = canonical(bundle);
 		// A bundle without an `ir` object is an INVALID_DOCUMENT, not a schema case.
-		if (bundles.has(key) || !isObject(bundle.ir) || valid(bundle)) return;
+		if (
+			bundles.has(key) ||
+			!isObject(bundle) ||
+			!isObject(bundle.ir) ||
+			valid(bundle)
+		)
+			return;
 		bundles.set(key, {
 			id: `S${String(bundles.size + 1).padStart(5, "0")}`,
 			tag,
@@ -465,48 +460,62 @@ export function generate(seedList = seeds(), seed = SEED) {
 			bundle,
 		});
 	};
-	const byKey = new Map();
-	for (const node of found.nodes) {
-		for (const key of node.keys) {
-			if (!byKey.has(key)) byKey.set(key, []);
-			byKey.get(key).push(node);
+	const nodes = found.nodes
+		.map((node) => ({
+			...node,
+			options: mutationsOf(seedList[node.seedIndex], node),
+		}))
+		.filter((node) => node.options.length > 0);
+	// One instance of each (schema node, value kind); the first seed to reach it.
+	const kinds = new Set();
+	for (const node of nodes) {
+		for (const op of node.options) {
+			const kind = canonical({ ...op, path: generalized(op.path) });
+			if (kinds.has(kind)) continue;
+			kinds.add(kind);
+			add(node.seedIndex, [op], "single");
 		}
 	}
-	for (const key of [...byKey.keys()].sort(compareCodeUnits)) {
-		const nodes = shuffle(byKey.get(key));
-		let taken = 0;
-		for (const node of nodes) {
-			if (taken >= PER_CONSTRUCT) break;
-			const options = shuffle(mutationsOf(seedList[node.seedIndex], node));
-			if (options.length === 0) continue;
-			add(node.seedIndex, [options[0]], key);
-			taken += 1;
-		}
-	}
-	const pool = found.nodes.filter((node) => node.at !== "");
-	for (let i = 0; i < COMBINED && pool.length > 0; i += 1) {
-		const first = pool[Math.floor(random() * pool.length)];
-		const mates = pool.filter(
-			(node) =>
-				node.seedIndex === first.seedIndex &&
-				node.at !== first.at &&
-				!node.at.startsWith(`${first.at}/`) &&
-				!first.at.startsWith(`${node.at}/`),
-		);
-		const ops = [shuffle(mutationsOf(seedList[first.seedIndex], first))[0]];
-		const count = 1 + Math.floor(random() * 2);
-		for (const mate of shuffle(mates).slice(0, count)) {
-			const options = shuffle(mutationsOf(seedList[mate.seedIndex], mate));
-			if (options.length > 0) ops.push(options[0]);
-		}
-		if (ops.every((op) => op !== undefined)) {
-			// Later paths may sit under a removed or replaced earlier one.
-			try {
-				add(first.seedIndex, ops, "combined");
-			} catch (error) {
-				// A combination whose paths no longer resolve is skipped.
-				if (!(error instanceof TypeError)) throw error;
+	// Pairs: two sites under one parent (an object's members), then two sites
+	// under one grandparent. One instance of each shape of pair is a candidate;
+	// a fixed stride over the candidates, in order, takes the declared count.
+	const bySeed = Map.groupBy(
+		nodes.filter((node) => node.at !== ""),
+		(node) => node.seedIndex,
+	);
+	for (const [relation, { cap, width }] of Object.entries(PAIRS)) {
+		const shapes = new Set();
+		const candidates = [];
+		for (const members of bySeed.values()) {
+			for (const [i, first] of members.entries()) {
+				for (const second of members.slice(i + 1)) {
+					if (
+						first.at.startsWith(`${second.at}/`) ||
+						second.at.startsWith(`${first.at}/`)
+					)
+						continue;
+					const near = parentOf(first.at) === parentOf(second.at);
+					const far =
+						!near &&
+						parentOf(parentOf(first.at)) === parentOf(parentOf(second.at));
+					if (relation === "siblings" ? !near : !far) continue;
+					for (const a of first.options.slice(0, width)) {
+						for (const b of second.options.slice(0, width)) {
+							const shape = canonical([
+								{ ...a, path: generalized(a.path) },
+								{ ...b, path: generalized(b.path) },
+							]);
+							if (shapes.has(shape)) continue;
+							shapes.add(shape);
+							candidates.push({ seedIndex: first.seedIndex, ops: [a, b] });
+						}
+					}
+				}
 			}
+		}
+		for (let n = 0; n < Math.min(cap, candidates.length); n += 1) {
+			const pick = candidates[Math.floor((n * candidates.length) / cap)];
+			add(pick.seedIndex, pick.ops, relation);
 		}
 	}
 	return [...bundles.values()];
@@ -564,7 +573,7 @@ export function run(options = {}) {
 	const generated = [
 		...tableBundles(),
 		...dateBundles(),
-		...generate(seedList, options.seed ?? SEED),
+		...generate(seedList),
 	];
 	const adapters = registry.adapters.filter(
 		(adapter) =>
