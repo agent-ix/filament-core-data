@@ -399,7 +399,13 @@ pub(super) fn constraint(
                 _ => schema.set("enum", values.clone()),
             }
         }
-        "pattern" => schema.set("pattern", get(operands, "regex").clone()),
+        "pattern" => schema.set(
+            "pattern",
+            get(operands, "regex").as_str().map_or_else(
+                || get(operands, "regex").clone(),
+                |regex| string(portable_pattern(regex)),
+            ),
+        ),
         "format" => {
             let name = get(operands, "name").as_str().unwrap_or_default();
             if let Some(grammar) = crate::enforcement::grammar(name) {
@@ -678,4 +684,63 @@ pub(super) fn writes_pattern(entry: &Json) -> bool {
         .is_some(),
         _ => false,
     }
+}
+
+/// The characters ECMA-262 `\s` matches.
+const ECMA_SPACE: &str =
+    "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
+
+/// An ECMA-262 pattern with the classes whose meaning depends on the engine
+/// written out: `\d`, `\w`, `\s` and `.` (and `\D`, `\W`, `\S` outside a
+/// class) become the characters ECMA-262 gives them, which are the same in
+/// every engine, where the Python `re` module and the Rust `regex` crate read
+/// `\d` and `\w` as Unicode, `\s` with a different set, and `.` as matching a
+/// carriage return, U+2028 and U+2029. A negated class escape inside a class
+/// has no spelling that every engine reads alike and is left as written.
+#[implements("FR-100-AC-52")]
+pub(super) fn portable_pattern(pattern: &str) -> String {
+    let mut output = String::new();
+    let mut characters = pattern.chars();
+    let mut class = false;
+    while let Some(character) = characters.next() {
+        match character {
+            '\\' => match characters.next() {
+                Some(escape @ ('d' | 'w' | 's')) => {
+                    let members = match escape {
+                        'd' => "0-9",
+                        'w' => "A-Za-z0-9_",
+                        _ => ECMA_SPACE,
+                    };
+                    if class {
+                        output.push_str(members);
+                    } else {
+                        output.push_str(&format!("[{members}]"));
+                    }
+                }
+                Some(escape @ ('D' | 'W' | 'S')) if !class => {
+                    let members = match escape {
+                        'D' => "0-9",
+                        'W' => "A-Za-z0-9_",
+                        _ => ECMA_SPACE,
+                    };
+                    output.push_str(&format!("[^{members}]"));
+                }
+                other => {
+                    output.push(character);
+                    output.extend(other);
+                }
+            },
+            '[' if !class => {
+                class = true;
+                output.push(character);
+            }
+            ']' if class => {
+                class = false;
+                output.push(character);
+            }
+            '.' if !class => output.push_str("[^\\n\\r\\u2028\\u2029]"),
+            _ => output.push(character),
+        }
+    }
+    output
 }
