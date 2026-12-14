@@ -3900,3 +3900,63 @@ fn a_default_is_held_to_a_date_time_bound_by_every_fraction_digit() {
         }
     }
 }
+
+/// A map whose `keys` type carries a constraint, in its own list, in a list that
+/// names it, through an alias chain or on a scalar, is refused once by every
+/// target, with one code at the pointer of the map's `keys`; a map whose key
+/// type carries none generates in every target.
+#[trace("TC-2203", "FR-100-AC-40", "FR-066-AC-43", "FR-054-AC-29")]
+#[test]
+fn a_map_whose_key_type_carries_a_constraint_is_refused_alike_by_every_target() {
+    let code = "agent-ix.compiler.UNSUPPORTED_MAP_KEY";
+    for (shape, refused) in [
+        ("own list", true),
+        ("named list", true),
+        ("alias chain", true),
+        ("scalar", true),
+        ("plain alias", false),
+        ("native", false),
+    ] {
+        let mut ir = verdict_fixture();
+        let own = [("maxLength", json!({"value": 3}))];
+        let narrow: &[(&str, Value)] = if shape == "own list" || shape == "alias chain" {
+            &own
+        } else {
+            &[]
+        };
+        add_alias(&mut ir, "Narrow", &named("Text"), narrow);
+        add_alias(&mut ir, "Rewrapped", &named("Narrow"), &[]);
+        let keys = match shape {
+            "own list" | "named list" => named("Narrow"),
+            "alias chain" | "plain alias" => named("Rewrapped"),
+            "scalar" => named("Cap"),
+            _ => "ix://filament/native/String".to_owned(),
+        };
+        if shape == "named list" {
+            constraint_entry(&mut ir, "Loose", "Narrow", "maxLength", json!({"value": 3}));
+        }
+        type_mut(&mut ir, "Dictionary")["keys"] = json!(keys);
+        let mut sites = Vec::new();
+        for target in FIVE {
+            let found = blocking(&ir, target);
+            assert_eq!(
+                found.len(),
+                usize::from(refused),
+                "{target} {shape}: {found:#?}"
+            );
+            if refused {
+                assert_eq!(found[0].0, code, "{target} {shape}");
+                sites.push(found[0].1.split(':').next().unwrap().to_owned());
+            }
+        }
+        if refused {
+            let at = ir["types"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .position(|node| node["displayName"] == "Dictionary")
+                .unwrap();
+            assert_eq!(sites, vec![format!("/ir/types/{at}/keys"); 5], "{shape}");
+        }
+    }
+}

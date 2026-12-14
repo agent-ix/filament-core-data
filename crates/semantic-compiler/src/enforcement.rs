@@ -489,9 +489,13 @@ fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<Str
 /// The constraints no target can enforce, found once for every target: a
 /// `unique` over a map, a bound over a duration, and a `format` outside the
 /// registry, each in a type's list or in a member's own list, at the
-/// constraint's pointer.
-#[implements("FR-100-AC-29", "FR-100-AC-31", "FR-100-AC-32")]
-fn unsupported(ir: &Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
+/// constraint's pointer, and a map whose key type carries a constraint, at
+/// the map's `keys`.
+#[implements("FR-100-AC-29", "FR-100-AC-31", "FR-100-AC-32", "FR-100-AC-40")]
+fn unsupported(
+    ir: &Json,
+    constrained: &BTreeMap<&str, Vec<&Json>>,
+) -> Vec<agent_ix_semantic_ir::diag::Located> {
     use agent_ix_semantic_ir::diag::{Located, Severity};
     let mut found = Vec::new();
     for (position, node) in list(ir, "types").iter().enumerate() {
@@ -515,6 +519,20 @@ fn unsupported(ir: &Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
                     entry,
                     text(field, "typeRef"),
                 ));
+            }
+        }
+        if text(node, "kind") == "map" {
+            if let Some(key) = constrained_key(ir, constrained, text(node, "keys")) {
+                let pointer = format!("/ir/types/{position}/keys");
+                found.push(Located {
+                    message: format!("{pointer}: the map {own} has the key type {key}, which carries a constraint that no target renders on a key"),
+                    pointer,
+                    code: "agent-ix.compiler.UNSUPPORTED_MAP_KEY",
+                    severity: Severity::Error,
+                    owner: own.to_owned(),
+                    blocking: true,
+                    locus: None,
+                });
             }
         }
         for (pointer, entry, subject) in sites {
@@ -561,6 +579,32 @@ fn unsupported(ir: &Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
     found
 }
 
+/// The first type of the alias chain that starts at `key` whose subject has a
+/// constraint, in its own list or in a list that names it.
+fn constrained_key<'a>(
+    ir: &'a Json,
+    constrained: &BTreeMap<&str, Vec<&Json>>,
+    key: &'a str,
+) -> Option<&'a str> {
+    let mut current = key;
+    for _ in 0..32 {
+        if constrained
+            .get(current)
+            .is_some_and(|entries| !entries.is_empty())
+        {
+            return Some(current);
+        }
+        let node = list(ir, "types")
+            .iter()
+            .find(|node| text(node, "identity") == current)?;
+        if text(node, "kind") != "alias" {
+            return None;
+        }
+        current = text(node, "target");
+    }
+    None
+}
+
 /// The type each constraint of a type list constrains.
 ///
 /// An entry with no `appliesTo`, or one naming its own list's type, constrains
@@ -604,7 +648,7 @@ impl<'a> Subjects<'a> {
                 }
             }
         }
-        refused.extend(unsupported(ir));
+        refused.extend(unsupported(ir, &by_subject));
         Self {
             by_subject,
             refused,
