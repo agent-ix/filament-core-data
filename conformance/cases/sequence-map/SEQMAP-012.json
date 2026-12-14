@@ -62,7 +62,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint and at the `items`"
+			"quote": "raise `DECIMAL_POLICY_MISSING` at the field or parameter, at the constraint, at the `items`"
 		}
 	],
 	"provenance": {

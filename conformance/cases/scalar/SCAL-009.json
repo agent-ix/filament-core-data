@@ -63,7 +63,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "raises `DECIMAL_POLICY_CONFLICT` at the nearer node's `decimal`"
+			"quote": "raises `DECIMAL_POLICY_CONFLICT` once at the nearer node's `decimal`"
 		}
 	],
 	"provenance": {

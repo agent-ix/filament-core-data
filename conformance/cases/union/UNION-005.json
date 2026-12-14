@@ -24,7 +24,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "a sequence `items`, a map `values` and a variant `payloadType`"
+			"quote": "a sequence `items`, a map `values`, a tuple position `typeRef` and a variant `payloadType`"
 		}
 	],
 	"provenance": {

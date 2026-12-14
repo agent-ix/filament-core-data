@@ -1,9 +1,9 @@
 /**
- * PLAT-2307, PLAT-2311, PLAT-2325 and PLAT-2323: the TypeScript v1-1 reader and
- * the standalone Python reader answer the corpus cases that the Rust readers, the
- * Python adapter and the oracle answer through the differential. Neither reader
- * decides the alias `target` rule, so an alias that ends at nothing is silent
- * here; every other site is the one the case states.
+ * The TypeScript v1-1 reader and the standalone Python reader answer the corpus
+ * cases that the Rust readers, the Python adapter and the oracle answer through
+ * the differential. Neither reader decides the alias `target` rule, so an alias
+ * that ends at nothing is silent here; every other site is the one the case
+ * states.
  */
 
 import { execFileSync } from "node:child_process";
@@ -66,8 +66,7 @@ function authored(id: string): Sites {
 }
 const sorted = (sites: Sites) => [...sites].sort().map((s) => s.join("@"));
 
-/** Case id to the sites both readers report. */
-describe("PLAT-2307 PLAT-2311 PLAT-2325 PLAT-2323 reader agreement", () => {
+describe("reader agreement on alias subjects, decimal policy sites, Clock positions and boolean value lists", () => {
 	/** Traces: TC-2180; FR-050-AC-26. */
 	it("TC-2180 a constraint naming an alias that ends at nothing raises nothing at its appliesTo", () => {
 		for (const id of ["ALIAS-007", "ALIAS-008", "ALIAS-009"]) {
@@ -150,6 +149,93 @@ describe("PLAT-2307 PLAT-2311 PLAT-2325 PLAT-2323 reader agreement", () => {
 	/** Traces: TC-2182; FR-144-AC-34, FR-144-AC-35. */
 	it("TC-2182 a walk that passes two decimal policies is refused at the decimal of the nearer node", () => {
 		for (const id of ["SCAL-009", "SCAL-010", "SCAL-011"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2186; FR-144-AC-37. */
+	it("TC-2186 a map value, a variant payload, an operation result and a reference target that reach decimal with no policy are refused at that member", () => {
+		for (const id of [
+			"SEQMAP-013",
+			"SEQMAP-015",
+			"UNION-006",
+			"UNION-008",
+			"OP-015",
+			"OP-017",
+			"REF-009",
+			"REF-011",
+		]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2187; FR-144-AC-38. */
+	it("TC-2187 a map value, a variant payload, an operation result and a reference target whose walk passes two policies are refused at the nearer decimal", () => {
+		for (const id of ["SEQMAP-014", "UNION-007", "OP-016", "REF-010"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2188; FR-144-AC-39. */
+	it("TC-2188 two walks that share the nearer policy node raise one conflict", () => {
+		for (const id of ["SCAL-012", "SCAL-013"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2189; FR-144-AC-40. */
+	it("TC-2189 the nearer policy judges a bound operand", () => {
+		for (const id of ["SCAL-014"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2190; FR-029-AC-9. */
+	it("TC-2190 a min bound on a string or uuid type raises only that the keyword does not apply", () => {
+		for (const id of ["CONS-050", "CONS-051"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2191; FR-146-AC-2. */
+	it("TC-2191 the native clock is admitted as a tuple position", () => {
+		for (const id of ["UNION-009"]) {
 			const answer = readers(id);
 			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
 				sorted(authored(id)),

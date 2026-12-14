@@ -64,7 +64,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Structural model detail (issue #34)",
-			"quote": "A constraint whose `appliesTo` names a declared alias whose `target` chain ends at no declared type raises nothing at its `appliesTo`"
+			"quote": "For a constraint whose `appliesTo` names a declared alias whose `target` names no declared type, nothing is raised at its `appliesTo`"
 		}
 	],
 	"provenance": {
