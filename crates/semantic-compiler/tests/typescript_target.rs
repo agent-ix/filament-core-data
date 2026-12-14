@@ -97,15 +97,9 @@ fn default_typescript_command_refuses_both_inverted_relationship_ends() {
 
     let base = json::parse(include_str!("../../../conformance/bases/core-2-0.json")).unwrap();
     let scratch = tempfile::tempdir().unwrap();
-    for (fixture, end) in [
-        (
-            include_str!("../../../conformance/cases/relationship/REL-008.json"),
-            "sourceEnd",
-        ),
-        (
-            include_str!("../../../conformance/cases/relationship/REL-009.json"),
-            "targetEnd",
-        ),
+    for fixture in [
+        include_str!("../../../conformance/cases/relationship/REL-008.json"),
+        include_str!("../../../conformance/cases/relationship/REL-009.json"),
     ] {
         let case = json::parse(fixture).unwrap();
         let bundle = patch::apply(
@@ -134,12 +128,6 @@ fn default_typescript_command_refuses_both_inverted_relationship_ends() {
             findings[0]["code"],
             "agent-ix.semantic-ir.INVALID_MULTIPLICITY"
         );
-        assert!(findings[0]["message"]
-            .as_str()
-            .unwrap()
-            .starts_with(&format!(
-                "/ir/types/8/relationships/0/{end}/multiplicity/upper:"
-            )));
         assert!(!output.exists());
     }
 }

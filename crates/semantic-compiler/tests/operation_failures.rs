@@ -529,8 +529,13 @@ fn the_typescript_classifier_reports_a_changed_failure_as_breaking() {
         let case =
             parse(&json!({"before": {"ir": before}, "input": {"ir": after}}).to_string()).unwrap();
         let mut answer = String::new();
-        agent_ix_semantic_compiler::typescript::conformance_answer("fails", &case, &mut answer)
-            .unwrap();
+        agent_ix_semantic_compiler::typescript::conformance_answer(
+            "fails",
+            &case,
+            agent_ix_semantic_ir::rules::RuleLimits::default(),
+            &mut answer,
+        )
+        .unwrap();
         serde_json::from_str::<Value>(&answer).unwrap()["classification"].clone()
     };
     let plain = plain();
@@ -663,8 +668,13 @@ fn python_exports_the_generated_names_from_the_package_root() {
 fn target_reader(ir: &Value) -> Value {
     let case = parse(&json!({"input": {"ir": ir}}).to_string()).unwrap();
     let mut answer = String::new();
-    agent_ix_semantic_compiler::typescript::conformance_answer("fails", &case, &mut answer)
-        .unwrap();
+    agent_ix_semantic_compiler::typescript::conformance_answer(
+        "fails",
+        &case,
+        agent_ix_semantic_ir::rules::RuleLimits::default(),
+        &mut answer,
+    )
+    .unwrap();
     serde_json::from_str(&answer).unwrap()
 }
 

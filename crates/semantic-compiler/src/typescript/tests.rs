@@ -268,7 +268,7 @@ fn native_construct_metadata_carries_members_operation_frames_and_population_kin
 fn construct_equality_and_target_losses_follow_the_declared_identity() {
     let read =
         read_ir(CONSTRUCTS.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
-    let package = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
+    let package = super::generate(&read);
     assert_eq!(package.files.len(), 7, "{:?}", package.diagnostics);
     assert!(package.diagnostics.iter().all(|entry| !entry.blocking));
     execute_package(
@@ -295,7 +295,7 @@ assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { sku: "one", quantity
         let read =
             read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
         assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-        let refused = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
+        let refused = super::generate(&read);
         assert!(refused.files.is_empty());
         let [finding] = refused.diagnostics.as_slice() else {
             panic!("{:?}", refused.diagnostics);
@@ -325,7 +325,7 @@ assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { sku: "one", quantity
         .unwrap()["typeRef"] = party.clone();
     let read = read_ir(held.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-    let refused = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
+    let refused = super::generate(&read);
     assert!(refused.files.is_empty());
     let [finding] = refused.diagnostics.as_slice() else {
         panic!("{:?}", refused.diagnostics);
@@ -347,7 +347,7 @@ assert.equal(OrderLineEquals({ sku: "one", quantity: 2 }, { sku: "one", quantity
     types.push(serde_json::json!({"identity": "ix://agent-ix/orders/PartyRef", "displayName": "PartyRef", "kind": "reference", "target": party, "roles": [], "unknownPolicy": "reject", "origin": origin, "extensions": [], "constraints": []}));
     let read =
         read_ir(referring.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
-    let observed = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
+    let observed = super::generate(&read);
     assert_eq!(observed.files.len(), 7, "{:?}", observed.diagnostics);
 }
 
@@ -373,7 +373,7 @@ fn format_and_duration_order_are_target_losses_without_admission_errors() {
         .expect("Text")["constraints"] = vec![format].into();
     let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
-    let refused = super::generate(&read.bundle, crate::IrLimits::default(), 1000).unwrap();
+    let refused = super::generate(&read);
     assert!(refused.files.is_empty());
     let mut codes = refused
         .diagnostics
