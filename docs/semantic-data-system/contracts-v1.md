@@ -415,7 +415,7 @@ against the same core vocabulary and declaration requirements regardless of
 use. A type or population whose `kind` names no `constructs` entry is refused with
 `SCHEMA_VIOLATION` at its `kind`; a kind declared twice is refused at the later entry's `kind`, and a kind no type or population is of, other than one carrying the population meaning, at its first entry's `kind`; a declaration outside the vocabulary or its declaration requirements is refused at the
 failing member of the declaration. The Rust IR reader, the Python reader and the independent oracle
-apply all of these rules, and the Rust TypeScript admission applies the kind rules. The Python conformance adapter applies these checks before
+apply all of these rules. The Python conformance adapter applies these checks before
 cross-field semantic rules; construct identity axes do not declare semantic
 identities. A member whose presence is `forbidden` is refused, and a
 `required` member must be present.
@@ -735,8 +735,9 @@ chain of 256 links resolves. A longer chain reports
 `agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED` at the exceeding alias's target.
 The oracle also uses that budget for composite and package graph expansion.
 The Rust corpus adapter passes the manifest value as `RuleLimits.alias_depth`.
-The TypeScript and Python conformance adapters use their own alias-expansion
-defaults of 256. The Rust reader's standalone defaults impose no nesting or
+The Python conformance adapter uses its own alias-expansion default of 256.
+The `typescript-backend` adapter passes the manifest value as its alias-depth
+bound, as the Rust corpus adapter does. The Rust reader's standalone defaults impose no nesting or
 alias-depth limit. It uses an iterative walk and applies each bound its
 caller supplies.
 
@@ -745,14 +746,9 @@ The `compiler-frontend` adapter passes the manifest value as its alias-depth
 bound, as the Rust corpus adapter does.
 
 The normal `generate` CLI supplies 128 as its default request `maxDepth`.
-TypeScript and JSON Schema generation forward it to admission as the graph
-budget. A valid acyclic alias chain of 129–256 links therefore receives
-`agent-ix.semantic-ir.DEPTH_LIMIT_EXCEEDED` and generates zero files under that
-CLI default. The diagnostic identifies the exceeding alias, with a source
-locus when the alias carries one. Callers can supply a `--limits` file with
-a higher `maxDepth` within the request schema's 1–1024 range. Standalone
-TypeScript admission and the conformance adapter use 256 when no override is
-provided. The Rust/Serde generator instead counts structural nesting and
+The native generation targets decide admission with the Rust IR reader, which
+applies no alias-depth limit to a generation request; `maxDepth` bounds the
+nesting of the input document. The Rust/Serde generator instead counts structural nesting and
 reports its own `LIMIT_EXCEEDED` diagnostic for a request limit. The Python
 generation route receives its input through the compiler boundary.
 

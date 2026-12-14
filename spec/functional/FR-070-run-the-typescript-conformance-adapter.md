@@ -76,10 +76,10 @@ obliges honesty about how the agreement was reached.
 - The adapter SHALL write one JSON array to standard output carrying one `conformance/schema/adapter-result.schema.json` document per corpus case.
 - The adapter SHALL exit `0` whatever verdicts it computed, because a non-zero exit is read by the harness as an adapter failure rather than as a case failure.
 - The adapter SHALL read the supplied materialized inputs for the current run.
-- The adapter SHALL compute `resultState` and `diagnostics` from its independent TypeScript target admission rules.
+- The adapter SHALL compute `resultState` and `diagnostics` with the Rust IR reader (`agent_ix_semantic_ir`).
 - The adapter SHALL compute `normalized` from its independent TypeScript target normalization rules.
 - For a compatibility case, the adapter SHALL compute `classification` from its own comparison of the before and after bundles.
-- The adapter SHALL emit only diagnostics in the result. Independent reader suppressions are retained internally.
+- The adapter SHALL emit only diagnostics in the result.
 - The adapter SHALL answer `support: "supported"` for every corpus case.
 - The adapter SHALL NOT call `oracleVerdict` or `compare`.
 - The adapter SHALL NOT import `conformance/oracle/oracle.mjs`, `conformance/oracle/schema-layer.mjs`, or `conformance/corpus.mjs`.
@@ -175,7 +175,7 @@ obliges honesty about how the agreement was reached.
 | FR-070-AC-17 | `spec/tests.md` records the first-run divergence count, the final divergence count, and the count of FR-068 ledger entries derived from the corpus register rather than from a published clause, each labelled with what it counts. | Analysis |
 | FR-070-AC-18 | `conformance/divergences.json` is byte-unchanged, and a run that registers a divergence for this slot fails the change-set gate. | Analysis |
 | FR-070-AC-20 | No acceptance criterion or Behavior statement of this requirement claims an absolute value for the corpus-wide `unmetCases` total or for any adapter row this issue does not own, asserted by a check over this requirement's own text. | Static |
-| FR-070-AC-21 | The native TypeScript adapter process reads materialized bundles and computes admission, normalization and compatibility with its independent Rust TypeScript rules. Its answers match the published current corpus under the differential runner, including both inverted relationship ends. | Integration |
+| FR-070-AC-21 | The native TypeScript adapter process reads materialized bundles and computes admission, normalization and compatibility with the Rust IR reader for admission and the TypeScript target's own normalization and compatibility rules. Its answers match the published current corpus under the differential runner, including both inverted relationship ends. | Integration |
 
 ## Dependencies
 
