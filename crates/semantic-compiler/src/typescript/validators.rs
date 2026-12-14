@@ -763,19 +763,18 @@ fn number_operand(value: &Json) -> Option<String> {
 }
 
 /// A JavaScript string literal for `value`. The formatter does not keep a byte order mark
-/// written inside a literal, so it is written as its escape.
-#[implements("FR-066-AC-45")]
+/// written inside a literal, and a zero-width or bidirectional control hides in source,
+/// so each is written as its escape.
+#[implements("FR-066-AC-45", "FR-066-AC-46")]
 fn literal(value: &str) -> String {
-    serde_json::to_string(value)
-        .expect("encode JSON string")
-        .replace('\u{feff}', "\\ufeff")
+    super::types::escape_hidden(serde_json::to_string(value).expect("encode JSON string"))
 }
 
-#[implements("FR-066-AC-45")]
+#[implements("FR-066-AC-45", "FR-066-AC-46")]
 fn js_value(value: &Json) -> String {
     if let Some(number) = value.as_f64() {
         ecma_number_to_string(number)
     } else {
-        to_document_string(value).replace('\u{feff}', "\\ufeff")
+        super::types::escape_hidden(to_document_string(value))
     }
 }

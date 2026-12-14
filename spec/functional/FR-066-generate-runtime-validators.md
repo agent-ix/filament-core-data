@@ -255,6 +255,7 @@ contract itself rather than against an erased TypeScript type.
 | FR-066-AC-43 | The TypeScript backend refuses a map whose `keys` type carries a constraint (FR-100-AC-40) with `agent-ix.compiler.UNSUPPORTED_MAP_KEY` at the pointer of the map's `keys`, and writes no file. | Test (TC-2203) |
 | FR-066-AC-44 | The TypeScript validators order two date-times that differ only after the eighteenth fraction digit by their fractions (FR-100-AC-39). | Test (TC-2202) |
 | FR-066-AC-45 | The generated TypeScript validators keep a U+FEFF byte order mark that an enumeration value or a pattern holds, by writing it as the escape `\ufeff` in the string literal. | Test (TC-2246) |
+| FR-066-AC-46 | A property key, type name, enumeration value or default value that holds a zero-width character, a direction mark, an Arabic letter mark or a bidirectional control is written in the generated TypeScript as the escape `\uXXXX` inside its string literal, and the same character in the text of a generated comment is written as the visible text `\uXXXX`, with `*/` in that text unable to close the comment, so the source carries no raw invisible or reordering character. | Test |
 
 ## Dependencies
 

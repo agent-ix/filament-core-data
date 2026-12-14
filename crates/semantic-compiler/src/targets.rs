@@ -688,12 +688,36 @@ fn diagnostic(pointer: String, code: &'static str, message: String) -> Located {
     }
 }
 
+/// The longest file name component, in bytes, that the common filesystems hold.
+const FILE_NAME_LIMIT: usize = 255;
+
+/// A refusal for the first path whose name no filesystem can hold, so a type
+/// name too long to be a file name is refused before any file is written.
+#[implements("NFR-010-AC-2")]
+fn overlong_file_name<'a>(paths: impl IntoIterator<Item = &'a str>) -> Option<Located> {
+    let path = paths
+        .into_iter()
+        .find(|path| path.split('/').any(|part| part.len() > FILE_NAME_LIMIT))?;
+    let shown: String = path.chars().take(60).collect();
+    Some(diagnostic(
+        String::new(),
+        "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
+        format!("a generated file name is longer than {FILE_NAME_LIMIT} bytes: {shown}…"),
+    ))
+}
+
+#[implements("NFR-010-AC-2")]
 fn result(
     target: Target,
-    state: State,
-    files: Vec<File>,
+    mut state: State,
+    mut files: Vec<File>,
     mut diagnostics: Vec<Located>,
 ) -> Generation {
+    if let Some(refusal) = overlong_file_name(files.iter().map(|file| file.path.as_str())) {
+        diagnostics.push(refusal);
+        state = State::Invalid;
+        files.clear();
+    }
     fn locus_key(entry: &Located) -> (bool, &str, i64, i64) {
         let Some(locus) = &entry.locus else {
             return (true, "", 0, 0);

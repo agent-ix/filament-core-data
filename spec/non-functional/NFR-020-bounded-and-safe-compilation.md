@@ -86,7 +86,7 @@ readers with mutated bytes.
 | NFR-020-AC-5 | No module in scope imports a network-capable or code-executing built-in, and a fixture compile with `globalThis.fetch` stubbed never calls it. | Test |
 | NFR-020-AC-6 | The instrumented writer records only caller-named paths and their `.tmp` siblings over a full fixture compile. | Test |
 | NFR-020-AC-7 | A cyclic alias chain, a cyclic composite relationship graph, a cyclic package import graph, a self-referential JSON pointer, and a `causes` chain nested past `maxDepth` each terminate with a diagnostic. | Test |
-| NFR-020-AC-8 | A fuzz run of at least 512 mutations over the manifest and IR readers produces zero uncaught exceptions and no code outside the registry. | Fuzz |
+| NFR-020-AC-8 | A fuzz run of at least 512 mutations over the manifest and IR readers, and of 128 fixed-seed mutations over each of the compatibility diff, the package resolution and the generation of each of the Rust, TypeScript, JSON Schema and Python targets, produces zero uncaught exceptions, no code outside the registry, no file from a refusal and no change to an input. | Fuzz |
 | NFR-020-AC-9 | An input of exactly `maxInputBytes` parses and one byte more terminates with the limit diagnostic before parsing. | Test |
 | NFR-020-AC-10 | Input string content reaching a diagnostic message is truncated to 120 characters, so an adversarial name cannot flood the output. | Test |
 | NFR-020-AC-11 | Every read the pinned TypeSpec compiler performs during a fixture compile passes through the injected host, counted at run time. | Test |

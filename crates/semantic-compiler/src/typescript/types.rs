@@ -294,8 +294,42 @@ pub(super) fn property(name: &str) -> String {
     }
 }
 
+/// A JavaScript string literal for `value`. A character that is invisible or reorders
+/// the text around it is written as its escape, so a name cannot hide in source.
+#[implements("FR-066-AC-46")]
 pub(super) fn literal(value: &str) -> String {
-    serde_json::to_string(value).expect("encode JSON string")
+    escape_hidden(serde_json::to_string(value).expect("encode JSON string"))
+}
+
+/// Whether `character` is invisible or reorders the text around it.
+fn is_hidden(character: char) -> bool {
+    matches!(
+        character,
+        '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{061c}'
+            | '\u{feff}'
+    )
+}
+
+/// Writes each zero-width, direction-marking, bidirectional-control and byte-order
+/// character of `text` as its `\u` escape.
+#[implements("FR-066-AC-46")]
+pub(super) fn escape_hidden(text: String) -> String {
+    let hidden = is_hidden;
+    if !text.chars().any(hidden) {
+        return text;
+    }
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.chars() {
+        if hidden(character) {
+            write!(escaped, "\\u{:04x}", u32::from(character)).expect("write into String");
+        } else {
+            escaped.push(character);
+        }
+    }
+    escaped
 }
 
 fn alternatives(items: impl Iterator<Item = String>) -> String {
@@ -311,6 +345,22 @@ fn doc(node: &Json) -> &str {
     extension(node, DOC).map_or("", |payload| text(payload, "text"))
 }
 
+/// `text` as the body of a comment: `*/` cannot close the comment, and a hidden or
+/// reordering character is written as the visible text `\uXXXX`, so the comment
+/// shows what it holds.
+#[implements("FR-066-AC-46")]
+pub(super) fn comment_text(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for character in text.replace("*/", "*\\/").chars() {
+        if is_hidden(character) {
+            write!(escaped, "\\u{:04x}", u32::from(character)).expect("write into String");
+        } else {
+            escaped.push(character);
+        }
+    }
+    escaped
+}
+
 fn jsdoc<'a>(output: &mut String, indent: &str, lines: impl IntoIterator<Item = &'a str>) {
     let mut lines = lines.into_iter().filter(|line| !line.is_empty()).peekable();
     if lines.peek().is_none() {
@@ -318,7 +368,7 @@ fn jsdoc<'a>(output: &mut String, indent: &str, lines: impl IntoIterator<Item = 
     }
     writeln!(output, "{indent}/**").expect("write into String");
     for line in lines.flat_map(|line| line.split('\n')) {
-        let content = format!("{indent} * {}", line.replace("*/", "*\\/"));
+        let content = format!("{indent} * {}", comment_text(line));
         writeln!(output, "{}", content.trim_end()).expect("write into String");
     }
     writeln!(output, "{indent} */").expect("write into String");

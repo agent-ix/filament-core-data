@@ -48,6 +48,13 @@ and generator-option payloads inside an isolated output sandbox; inspect
 filesystem, process, network, resource-limit, and dependency evidence and require
 bounded termination with source-located rejection.
 
+## Acceptance Criteria
+
+| ID | Criteria | Verification |
+|---|---|---|
+| NFR-010-AC-1 | Forty hostile names, ten each in a type, a field, a package and an enum variant position, run through the Rust, TypeScript, JSON Schema and Python targets into a root that holds a symlink to a directory and a symlink to a file outside it, a file the target would overwrite and an unrelated file: every written path lies inside the root and not through a symlink, nothing outside the root changes, every written file is a template or a source file of the target with only the validated package name changed in the manifest, no source file carries a raw control or bidirectional character, and a name is either refused with zero files and a registered code or appears only in its escaped form. | Test |
+| NFR-010-AC-2 | A derived file name longer than 255 bytes is refused with `agent-ix.compiler.BACKEND_CONTRACT_VIOLATION` and zero files, in every target, before any write is attempted. | Test |
+
 ## Dependencies
 
 - **Upstream**: [FR-021](../functional/FR-021-define-package-graphs-exports-and-locks.md), [FR-024](../functional/FR-024-define-compilation-and-generated-target-contracts.md)

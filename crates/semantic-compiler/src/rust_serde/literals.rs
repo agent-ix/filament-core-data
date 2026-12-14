@@ -297,6 +297,10 @@ pub(super) fn const_item(visibility: &str, name: &str, ty: &str, literal: &Liter
     lines
 }
 
+/// A Rust string literal for `text`. A control, zero-width, direction or
+/// bidirectional character is written as its `\u{..}` escape: rustc refuses the
+/// raw ones in a literal, and the value is the same.
+#[implements("FR-055-AC-19")]
 pub(super) fn rust_string(text: &str) -> String {
     let mut output = String::from("\"");
     for character in text.chars() {
@@ -306,7 +310,11 @@ pub(super) fn rust_string(text: &str) -> String {
             '\n' => output.push_str("\\n"),
             '\r' => output.push_str("\\r"),
             '\t' => output.push_str("\\t"),
-            character if character < '\u{20}' || character == '\u{7f}' => {
+            character
+                if character < '\u{20}'
+                    || character == '\u{7f}'
+                    || super::names::is_hidden(character) =>
+            {
                 let _ = write!(output, "\\u{{{:x}}}", u32::from(character));
             }
             _ => output.push(character),
