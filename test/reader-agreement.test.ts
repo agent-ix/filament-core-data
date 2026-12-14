@@ -272,6 +272,19 @@ describe("reader agreement on alias subjects, decimal policy sites, Clock positi
 		}
 	});
 
+	/** Traces: TC-2225; FR-144-AC-41. */
+	it("TC-2225 enumValues in a field's own list over an alias of a decimal scalar is judged by the policy the alias reaches", () => {
+		for (const id of ["CONS-058", "CONS-059", "CONS-060"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
 	/** Traces: TC-2191; FR-146-AC-2. */
 	it("TC-2191 the native clock is admitted as a tuple position", () => {
 		for (const id of ["UNION-009"]) {

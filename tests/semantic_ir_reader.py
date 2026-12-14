@@ -323,6 +323,8 @@ def _decimal_policy(
         return policy
     if _is_alias(types, node):
         return _decimal_policy(types, fields, node.get("target"), seen)
+    if type_ref in fields:
+        return _decimal_policy(types, fields, node.get("typeRef"), seen)
     return None
 
 
