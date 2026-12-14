@@ -154,9 +154,10 @@ pub(crate) enum CodePointReading {
 /// surrogate pair. A run of them between two mandatory atoms that can consume
 /// one character at most, held in place by an anchor or a mandatory atom on
 /// each side, can never consume a whole pair, so it is spelled without the
-/// characters outside the plane. A run of them that is repeated without an
-/// upper bound and needs at most one character consumes a pair as one
-/// character in either reading and is spelled as written. Any other run, a
+/// characters outside the plane. A run of them that nothing mandatory follows
+/// or precedes on one side, or that is repeated without an upper bound and
+/// needs at most one character, consumes a pair as one character in either
+/// reading and is spelled as written. Any other run, a
 /// surrogate in a class and a quantifier after a character outside the plane
 /// have no spelling that decides alike.
 #[implements(
@@ -227,14 +228,20 @@ struct Run {
 }
 
 impl Run {
-    /// Whether the run is one that consumes at most one character and is held
-    /// in place (`.0`), or an unbounded one (`.1`); `None` when it is neither.
+    /// Whether the run consumes at most one character and is held in place on
+    /// both sides (`.0`), or reads alike as written (`.1`): one that is open on a
+    /// side, where nothing mandatory follows the character, or an unbounded one;
+    /// `None` when it is neither.
     fn kind(&self) -> Option<(bool, bool)> {
         if self.count == 0 {
             return Some((false, false));
         }
         if self.capacity <= 1 {
-            return (self.left && self.right).then_some((true, false));
+            return Some(if self.left && self.right {
+                (true, false)
+            } else {
+                (false, true)
+            });
         }
         (!self.bounded && self.minimum <= 1).then_some((false, true))
     }
@@ -1013,6 +1020,10 @@ mod tests {
             "^[^@]+@[^@]+$",
             "^.+@.*$",
             "^.*.+$",
+            "^.",
+            "^a.",
+            ".$",
+            "^.?",
             "^(?:ab)+.*$",
             "^[a-z]*$",
             r"^\d+$",
@@ -1057,8 +1068,6 @@ mod tests {
             ("^(?:.*a)+$", WIDE),
             ("^.{1,}.{1,}$", WIDE),
             ("^.?.?$", WIDE),
-            ("^a.", WIDE),
-            (".$", WIDE),
             ("^.*a.$", WIDE),
             ("^.$|^.*$", WIDE),
             ("^😀+$", SPLIT),

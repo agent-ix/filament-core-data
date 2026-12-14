@@ -995,7 +995,6 @@ fn a_wide_atom_that_counts_astral_characters_differently_is_refused_by_every_tar
             r"^(?:a|.)*$",
             r"^(?:.*a)+$",
             r"^.*a.$",
-            r"^a.",
             r"^.$|^.*$",
         ],
         "outside the Basic Multilingual Plane",

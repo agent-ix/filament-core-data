@@ -15277,6 +15277,48 @@
 								}
 							}
 						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/open-dot",
+						"name": "open-dot",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/open-dot/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a.",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/open-dot",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
 					}
 				]
 			}
@@ -29234,6 +29276,60 @@
 			"value": 7.5,
 			"rule": "FR-156 restated constraints",
 			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-open-dot-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"open-dot": "ax"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter after a.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"open-dot": "ax"
+			}
+		},
+		{
+			"id": "pattern-astral-open-dot-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"open-dot": "a😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character after a.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"open-dot": "a😀"
+			}
+		},
+		{
+			"id": "pattern-astral-open-dot-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"open-dot": "b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not a.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",
