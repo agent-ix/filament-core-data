@@ -149,6 +149,22 @@ impl<'a> View<'a> {
         chain.into_iter().rev().flatten().collect()
     }
 
+    /// Whether an integer member's own restrictions and its type's chain
+    /// would be written in different wire forms (a safe number beside a wide
+    /// interval string): no value satisfies both branches of the `allOf`.
+    #[implements("FR-100-AC-48")]
+    pub(super) fn integer_forms_differ(&self, reference: &str, own: &[Json]) -> bool {
+        let chain = self.chain_constraints(reference);
+        let form = |entries: Vec<&Json>| {
+            keywords::integer(entries.into_iter())
+                .get("type")
+                .and_then(Json::as_str)
+                .map(str::to_owned)
+        };
+        let combined = form(chain.iter().copied().chain(own).collect());
+        form(chain) != combined || form(own.iter().collect()) != combined
+    }
+
     /// The schema of a member whose own restriction and its type's chain
     /// state a pair that one schema object cannot hold (`unholdable_pairs`):
     /// the type's schema and the member's own restrictions as two branches of
@@ -190,9 +206,11 @@ impl<'a> View<'a> {
     /// `$ref` hides the type's constraints from the Python models.
     #[implements("FR-100-AC-37", "FR-100-AC-38", "FR-100-AC-45")]
     fn restated_chain(&self, reference: &str, own: &[Json]) -> Option<Object> {
-        let scalar = ["string", "float32", "float64"]
-            .into_iter()
-            .find(|name| self.scalar(reference, Some(name)) == Some(*name))?;
+        let scalar = [
+            "string", "float32", "float64", "boolean", "uuid", "bytes", "datetime", "duration",
+        ]
+        .into_iter()
+        .find(|name| self.scalar(reference, Some(name)) == Some(*name))?;
         let inherited = self.chain_constraints(reference);
         if own.is_empty() || inherited.is_empty() {
             return None;
@@ -202,9 +220,10 @@ impl<'a> View<'a> {
         Some(schema)
     }
 
-    /// The native string, `float32` or `float64` type an alias of another alias
-    /// resolves to: the schema of such a chain is written inline with the
-    /// constraints of every alias along it, as one over a declared scalar is,
+    /// The native string, number, boolean, uuid, bytes, timestamp or duration
+    /// type an alias of another alias resolves to: the schema of such a chain
+    /// is written inline with the constraints of every alias along it, as one
+    /// over a declared scalar is,
     /// because the Python producer reads a chain of single `$ref` aliases as an
     /// empty model.
     #[implements("FR-100-AC-49")]
@@ -212,9 +231,11 @@ impl<'a> View<'a> {
         self.types
             .get(text(node, "target"))
             .filter(|target| self.is_alias(target))?;
-        ["string", "float32", "float64"]
-            .into_iter()
-            .find(|name| self.scalar(text(node, "identity"), Some(name)) == Some(*name))
+        [
+            "string", "float32", "float64", "boolean", "uuid", "bytes", "datetime", "duration",
+        ]
+        .into_iter()
+        .find(|name| self.scalar(text(node, "identity"), Some(name)) == Some(*name))
     }
 
     fn alias_scalar_schema(&self, node: &'a Json) -> Object {
@@ -535,15 +556,13 @@ impl<'a> View<'a> {
                     .iter()
                     .any(|entry| keywords::is_bound(text(entry, "keyword"))))
         {
+            let enumerations: Vec<&Json> = inherited
+                .iter()
+                .copied()
+                .filter(|entry| text(entry, "keyword") == "enumValues")
+                .collect();
             let mut integer = keywords::integer(inherited.into_iter().chain(own));
-            if let Some(values) = schema.get("enum").and_then(Json::as_array) {
-                let values = if integer.get("type").and_then(Json::as_str) == Some("integer") {
-                    keywords::numeric_enum(values)
-                } else {
-                    Json::Array(values.to_vec())
-                };
-                integer.set("enum", values);
-            }
+            keywords::constrain(&mut integer, enumerations, "alias", Some("integer"), &NULL);
             schema = integer;
         }
         let subject = if is_integer {

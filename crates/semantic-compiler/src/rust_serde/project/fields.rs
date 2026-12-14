@@ -126,8 +126,9 @@ fn map<'a>(
         };
     }
 
-    let wide_native =
-        integer.filter(|integer| integer.wide && native_scalar(reference) == Some("integer"));
+    let wide_native = integer.filter(|integer| {
+        integer.wide && (inline_integer || native_scalar(reference) == Some("integer"))
+    });
     let mapping = rows::field(&element, upper, nullable, optional, wide_native.map(|storage| storage.primitive))
         .map_err(|reason| match reason {
             FieldRefusal::UpperZero => rust_error!("UNSUPPORTED_MULTIPLICITY", at.clone(),

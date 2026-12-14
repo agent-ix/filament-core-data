@@ -292,7 +292,8 @@ fn repeated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
         .collect()
 }
 
-/// A decimal member that states a restriction over a type whose chain states
+/// A decimal member, or an integer member whose wire form differs from its
+/// type's (a safe number beside a wide string), that states a restriction over a type whose chain states
 /// one that one schema object cannot hold beside it
 /// (`keywords::unholdable_pairs`): the decimal wire text is a pattern, so the
 /// pair stays a declared loss, reported once per member with its pairs joined.
@@ -304,11 +305,14 @@ fn restated_losses(view: &View<'_>, ir: &Json) -> Vec<Located> {
     for definition in list(ir, "types") {
         for field in list(definition, "fields") {
             let reference = text(field, "typeRef");
-            if view.scalar(reference, None) != Some("decimal") {
+            let own = list(field, "constraints");
+            let integer = view.scalar(reference, Some("integer")) == Some("integer")
+                && view.integer_forms_differ(reference, own);
+            if view.scalar(reference, None) != Some("decimal") && !integer {
                 continue;
             }
             let chain = view.chain_constraints(reference);
-            let pairs = keywords::unholdable_pairs(list(field, "constraints"), &chain);
+            let pairs = keywords::unholdable_pairs(own, &chain);
             if pairs.is_empty() {
                 continue;
             }

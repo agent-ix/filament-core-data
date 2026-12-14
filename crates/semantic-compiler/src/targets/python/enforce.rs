@@ -1115,8 +1115,13 @@ const HOLDS: &[&str] = &[
     "    if 'enum' in schema and not any(item == one and isinstance(item, bool) == isinstance(one, bool) for one in schema['enum']):",
     "        return False",
     "    if isinstance(item, str):",
-    "        if 'pattern' in schema and _semantic_re.search(schema['pattern'], item) is None:",
-    "            return False",
+    "        if 'pattern' in schema:",
+    "            try:",
+    "                found = _semantic_re.search(schema['pattern'], item)",
+    "            except _semantic_re.error:",
+    "                return False",
+    "            if found is None:",
+    "                return False",
     "        if len(item) < schema.get('minLength', 0) or len(item) > schema.get('maxLength', len(item)):",
     "            return False",
     "        if 'format' in schema and not spelled('date' if schema['format'] == 'date' else 'datetime', item):",
@@ -1141,16 +1146,28 @@ const HOLDS: &[&str] = &[
 /// A pattern as Python's `re` reads it with the end of the text its `$` names:
 /// the producer's models match with an engine whose `$` ends only the text,
 /// and `re` also lets it precede a final line feed.
+#[implements("FR-156-AC-40", "FR-156-AC-42")]
 fn end_anchored(pattern: &str) -> String {
     let mut output = String::new();
     let mut characters = pattern.chars();
     let mut class = false;
     while let Some(character) = characters.next() {
         match character {
-            '\\' => {
-                output.push(character);
-                output.extend(characters.next());
-            }
+            '\\' => match characters.next() {
+                Some('c') => match characters.next() {
+                    Some(letter) if letter.is_ascii_alphabetic() => {
+                        output.push_str(&format!("\\x{:02x}", u32::from(letter) % 32));
+                    }
+                    other => {
+                        output.push_str("\\c");
+                        output.extend(other);
+                    }
+                },
+                other => {
+                    output.push(character);
+                    output.extend(other);
+                }
+            },
             '[' if !class => {
                 class = true;
                 output.push(character);
@@ -1259,7 +1276,7 @@ fn unique_root<'a>(types: &Types<'a>, node: &'a Json, mode: Mode) -> Option<Stri
 /// Inserts the model validator of `mode` over the members that hold what it
 /// decides. It reads the mapping a document wrote, or the keywords and
 /// positional arguments of a constructor.
-#[implements("FR-156-AC-39", "FR-156-AC-40")]
+#[implements("FR-156-AC-39", "FR-156-AC-40", "FR-156-AC-41")]
 fn unique_validator(
     package: &mut Package<'_>,
     model: &Model,
@@ -1678,11 +1695,13 @@ mod tests {
         assert_eq!(snake("SM001"), "sm001");
     }
 
-    #[trace("TC-2210", "FR-156-AC-40")]
+    #[trace("TC-2210", "FR-156-AC-40", "FR-156-AC-42")]
     #[test]
     fn a_pattern_ends_at_the_end_of_the_text_outside_a_class() {
         assert_eq!(end_anchored("^a$"), "^a\\Z");
         assert_eq!(end_anchored(r"[$]\$$"), r"[$]\$\Z");
         assert_eq!(end_anchored(r"\\$"), r"\\\Z");
+        assert_eq!(end_anchored(r"^\cJ$"), r"^\x0a\Z");
+        assert_eq!(end_anchored(r"\cj\c1"), r"\x0a\c1");
     }
 }
