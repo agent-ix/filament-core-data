@@ -155,5 +155,5 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 [FR-090](./FR-090-run-the-conformance-corpus-against-every-target.md) runs the
 cross-target verdict fixture.
 
-Open questions: the Python targets cannot yet enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library the models read rejects them (PLAT-2316); a semantic default is not applied by the readers of every target (PLAT-2320).
+Limits of the generated targets: the Python targets do not enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library their models read rejects them; a semantic default is not applied by the readers of every target.
 

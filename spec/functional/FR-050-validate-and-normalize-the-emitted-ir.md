@@ -228,4 +228,3 @@ valid instance data.
 - **Upstream**: [FR-027](./FR-027-declare-field-multiplicity-and-units.md), [FR-028](./FR-028-represent-relationships-operations-and-clauses.md), [FR-029](./FR-029-close-the-constraint-keyword-vocabulary.md), [FR-048](./FR-048-build-and-verify-the-lock-and-fingerprint.md)
 - **Downstream**: [FR-045](./FR-045-define-the-frontend-seam.md), [FR-046](./FR-046-lower-typespec-to-contract-ir.md), [FR-051](./FR-051-diff-and-evolve-the-semantic-ir.md), [FR-052](./FR-052-provide-the-compiler-command-line.md)
 - **Constrained by**: [NFR-019](../non-functional/NFR-019-deterministic-contract-compilation.md), [NFR-020](../non-functional/NFR-020-bounded-and-safe-compilation.md)
-- **Open questions**: PLAT-2303: the independent oracle (`UNRESOLVED_TYPE_REF`) refuses a constraint whose `appliesTo` names a unit, which [FR-146-AC-23](./FR-146-carry-clock-fields-and-a-dimension-and-unit-graph.md) admits and the Rust IR reader admits.

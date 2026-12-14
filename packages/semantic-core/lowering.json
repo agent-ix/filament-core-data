@@ -56,21 +56,21 @@
 			"model": "TypeRef",
 			"property": "decimal",
 			"irNode": "field",
-			"irProperty": "extensions[ix://agent-ix/semantic-core/ext/decimal]",
+			"irProperty": "decimal",
 			"loss": "none"
 		},
 		{
 			"model": "DecimalPolicy",
 			"property": "precision",
 			"irNode": "field",
-			"irProperty": "extensions[decimal].payload.precision",
+			"irProperty": "decimal.precision",
 			"loss": "none"
 		},
 		{
 			"model": "DecimalPolicy",
 			"property": "scale",
 			"irNode": "field",
-			"irProperty": "extensions[decimal].payload.scale",
+			"irProperty": "decimal.scale",
 			"loss": "none"
 		},
 		{

@@ -1,0 +1,93 @@
+{
+	"id": "DEF-022",
+	"title": "A null default on a member that is not nullable is not judged, on a collection member and on a single-valued integer member",
+	"family": "field-default",
+	"class": "boundary",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/4/nullable",
+			"value": false
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/4/defaultKind",
+			"value": "none"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/4/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/4/identity",
+			"value": "ix://agent-ix/conformance/Node/children"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/4/defaultValue",
+			"value": null
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Count"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/nullable",
+			"value": true
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/nullable",
+			"value": false
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "none"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "semantic"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/1/defaultValue",
+			"value": null
+		}
+	],
+	"covers": ["CR-field-default"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Numeric scalars",
+			"quote": "A `defaultValue` that is itself `null` is not judged, on a `nullable` member and on one that is not, single- or multi-valued"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2338",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

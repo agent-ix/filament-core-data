@@ -1,0 +1,54 @@
+{
+	"id": "CONS-065",
+	"title": "A max constraint whose appliesTo is a unit reference is admitted",
+	"family": "constraint",
+	"class": "positive",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/1/identity",
+			"value": "ix://agent-ix/conformance/Count"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/1/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/count-ms-max",
+				"keyword": "max",
+				"operands": {
+					"value": "500"
+				},
+				"appliesTo": "ix://filament/unit/ms",
+				"diagnosticCode": "agent-ix.conformance.COUNT_MS_MAX",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/extra.tsp",
+						"startLine": 100,
+						"startColumn": 1
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "A well-formed unit reference `ix://filament/unit/<name>` is admitted as a field or parameter `typeRef`, an operation result `typeRef`, an alias `target`, a sequence `items`, a map `values`, a variant `payloadType` and a constraint `appliesTo`"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-2338",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": []
+	}
+}

@@ -227,9 +227,9 @@ field whose subject is `any` is not a value site (FR-139).
   The `defaultValue` of a member whose
   `multiplicity.upper` is absent or greater than 1 is a JSON array whose
   elements are each judged as a single value and none is `null`; the
-  `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array. A member typed by a sequence or tuple holds an array as its one value, so that last half judges only a member that resolves to a scalar. A `defaultValue` that is itself `null` is not judged by this rule. A
+  `defaultValue` of a member whose `multiplicity.upper` is 1 is not an array. A member typed by a sequence or tuple holds an array as its one value, so that last half judges only a member that resolves to a scalar. A `defaultValue` that is itself `null` is not judged, on a `nullable` member and on one that is not, single- or multi-valued; a `null` element of a collection default is refused. The subject `any` carries any JSON value (FR-139), so an array on a single-valued member and a `null` element of a collection default are admitted there. A
   `defaultValue` that breaks that rule raises `INVALID_DEFAULT_VALUE` at the
-  `defaultValue`, once, whatever its subject. A default array that holds an
+  `defaultValue`, once, whatever its subject other than `any`. A default array that holds an
   integer outside `i128::MIN..=i128::MAX` raises `INTEGER_OUTSIDE_I128` whatever
   the element's position.
 - A value site on an `integer` subject written as a JSON number SHALL raise the
@@ -601,7 +601,9 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-59 | An alias carrying `decimal` over `ix://filament/native/Clock`, and an alias carrying `decimal` over a unit, raise one `DECIMAL_POLICY_CONFLICT` at the alias `decimal`, in the Rust IR reader and the independent oracle. | Test (TC-2280) |
 | FR-144-AC-60 | An alias carrying `decimal` whose `target` names a field raises nothing at its `decimal`, and the `target` raises `UNRESOLVED_TYPE_REF`, in the Rust IR reader and the independent oracle. | Test (TC-2281) |
 | FR-144-AC-61 | An `integer` field whose default array holds an integer outside `i128` raises `INTEGER_OUTSIDE_I128` at the `defaultValue` whether the element comes first or second, in the Rust IR reader and the independent oracle. | Test (TC-2282) |
-| FR-144-AC-62 | An array `defaultValue` on a single-valued member and a non-array `defaultValue` on a multi-valued member raise `INVALID_DEFAULT_VALUE` at the `defaultValue`, whatever the subject, in the Rust IR reader and the independent oracle. | Test (TC-2283) |
+| FR-144-AC-62 | An array `defaultValue` on a single-valued member and a non-array `defaultValue` on a multi-valued member raise `INVALID_DEFAULT_VALUE` at the `defaultValue`, whatever the subject other than `any`, in the Rust IR reader and the independent oracle. | Test (TC-2283) |
+| FR-144-AC-63 | A single-valued `JsonObject` field whose `defaultValue` is an array and a collection `JsonObject` field whose default array holds a `null` element raise no diagnostic, in the Rust IR reader and the independent oracle. | Test (TC-2291) |
+| FR-144-AC-64 | A `defaultValue` of `null` on a member that is not `nullable` raises no diagnostic, on a collection member and on a single-valued `integer` member, in the Rust IR reader and the independent oracle. | Test (TC-2292) |
 
 ## Dependencies
 

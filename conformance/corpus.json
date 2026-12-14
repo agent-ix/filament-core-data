@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.11.0",
+	"corpusVersion": "4.12.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -430,6 +430,12 @@
 			"class": "negative"
 		},
 		{
+			"id": "ALIAS-013",
+			"path": "conformance/cases/alias/ALIAS-013.json",
+			"family": "alias",
+			"class": "negative"
+		},
+		{
 			"id": "ALIAS-014",
 			"path": "conformance/cases/alias/ALIAS-014.json",
 			"family": "alias",
@@ -444,12 +450,6 @@
 		{
 			"id": "ALIAS-016",
 			"path": "conformance/cases/alias/ALIAS-016.json",
-			"family": "alias",
-			"class": "negative"
-		},
-		{
-			"id": "ALIAS-013",
-			"path": "conformance/cases/alias/ALIAS-013.json",
 			"family": "alias",
 			"class": "negative"
 		},
@@ -946,6 +946,18 @@
 			"class": "negative"
 		},
 		{
+			"id": "CONS-065",
+			"path": "conformance/cases/constraint/CONS-065.json",
+			"family": "constraint",
+			"class": "positive"
+		},
+		{
+			"id": "CONS-066",
+			"path": "conformance/cases/constraint/CONS-066.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",
@@ -1070,6 +1082,18 @@
 			"path": "conformance/cases/field-default/DEF-021.json",
 			"family": "field-default",
 			"class": "negative"
+		},
+		{
+			"id": "DEF-022",
+			"path": "conformance/cases/field-default/DEF-022.json",
+			"family": "field-default",
+			"class": "boundary"
+		},
+		{
+			"id": "DEF-023",
+			"path": "conformance/cases/field-default/DEF-023.json",
+			"family": "field-default",
+			"class": "boundary"
 		},
 		{
 			"id": "ENUM-001",
@@ -2314,12 +2338,6 @@
 			"class": "positive"
 		},
 		{
-			"id": "UNION-012",
-			"path": "conformance/cases/union/UNION-012.json",
-			"family": "union",
-			"class": "positive"
-		},
-		{
 			"id": "UNION-010",
 			"path": "conformance/cases/union/UNION-010.json",
 			"family": "union",
@@ -2330,6 +2348,12 @@
 			"path": "conformance/cases/union/UNION-011.json",
 			"family": "union",
 			"class": "negative"
+		},
+		{
+			"id": "UNION-012",
+			"path": "conformance/cases/union/UNION-012.json",
+			"family": "union",
+			"class": "positive"
 		},
 		{
 			"id": "UNION-013",
@@ -2396,6 +2420,12 @@
 			"path": "conformance/cases/unit/UNIT-005.json",
 			"family": "unit",
 			"class": "negative"
+		},
+		{
+			"id": "UNIT-006",
+			"path": "conformance/cases/unit/UNIT-006.json",
+			"family": "unit",
+			"class": "positive"
 		},
 		{
 			"id": "UNK-001",
