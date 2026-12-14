@@ -164,8 +164,8 @@ or enumerated value of an `integer` subject) is a canonical integer string
 within `i128::MIN..=i128::MAX`, so `"18446744073709551615"` is exact; a value of
 a `decimal` subject is a canonical decimal string (no exponent, no trailing
 fraction zero) within the subject's decimal policy `{precision, scale}`,
-never a binary float; an integer `defaultValue` outside `i128` raises `INTEGER_OUTSIDE_I128` at the `defaultValue`, a `defaultValue` that breaks the rule of its numeric subject raises `INVALID_DEFAULT_VALUE` once at the `defaultValue` however many elements of a collection default break it, and the default of a subject that is not numeric is not judged; and a value of a `float32` or `float64` subject is a
-finite JSON number, exactly a binary32 value on a `float32` subject. Only the members named here are counters: no member inside a free-form
+never a binary float; and a value of a `float32` or `float64` subject is a
+finite JSON number, exactly a binary32 value on a `float32` subject. An integer `defaultValue` outside `i128` raises `INTEGER_OUTSIDE_I128` at the `defaultValue`, a `defaultValue` that breaks the rule of its numeric subject raises `INVALID_DEFAULT_VALUE` once at the `defaultValue` however many elements of a collection default break it, and the default of a subject that is not numeric is not judged. Only the members named here are counters: no member inside a free-form
 value (an occurrence `value`, a type-level `unit`, a profile's `options`, an extension `payload`) is a
 counter, whatever it is named. A document read from bytes holding a JSON number with no
 exact RFC 8785 spelling is refused (`INEXACT_INTEGER`, `INEXACT_NUMBER`), the
