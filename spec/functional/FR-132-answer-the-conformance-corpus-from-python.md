@@ -76,6 +76,7 @@ report something while measuring nothing.
 | FR-132-AC-5 | A document the reader cannot decide yields an undecided verdict, and the corpus counts it as neither a pass nor a failure | Test |
 | FR-132-AC-6 | The reader imports no module of the generated Python package | Inspection |
 | FR-132-AC-7 | With the reader absent, the slot reports unavailable naming its owning issue, and no case is counted as passing | Test |
+| FR-132-AC-8 | The Python conformance adapter decides a `format: date-time` value by the RFC 3339 section 5.6 grammar of the contract: it admits a leap second at 23:59:60 UTC with `Z` or with an offset, a fraction and the year 0000, and refuses a calendar date that does not exist, a leap second elsewhere and an offset of 24 hours or more | Test (TC-2295) |
 
 ## Dependencies
 
