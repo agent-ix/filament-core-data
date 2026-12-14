@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.12.0",
+	"corpusVersion": "4.13.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -1936,6 +1936,12 @@
 			"class": "positive"
 		},
 		{
+			"id": "REF-012",
+			"path": "conformance/cases/reference/REF-012.json",
+			"family": "reference",
+			"class": "negative"
+		},
+		{
 			"id": "REL-001",
 			"path": "conformance/cases/relationship/REL-001.json",
 			"family": "relationship",
@@ -2000,6 +2006,12 @@
 			"path": "conformance/cases/relationship/REL-011.json",
 			"family": "relationship",
 			"class": "positive"
+		},
+		{
+			"id": "REL-012",
+			"path": "conformance/cases/relationship/REL-012.json",
+			"family": "relationship",
+			"class": "negative"
 		},
 		{
 			"id": "SCAL-001",

@@ -186,7 +186,10 @@ pub struct ResolvedPackages {
 }
 
 impl ResolvedPackages {
-    /// Type identities exported by resolved imported manifests.
+    /// Type identities exported by resolved imported manifests. The root
+    /// package's own exports are not among them: a target equal to one is
+    /// provided by no import.
+    #[implements("FR-050-AC-19")]
     pub fn imported_exports(&self) -> HashSet<String> {
         self.packages
             .iter()
@@ -570,6 +573,49 @@ mod tests {
         assert!(findings
             .iter()
             .all(|finding| finding.package == "agent-ix/root" && finding.position.line > 1));
+    }
+
+    #[test]
+    #[trace("FR-050-AC-19")]
+    fn imported_exports_leave_out_the_root_package() {
+        let directory = fixture("root-exports");
+        let graph = resolve_packages(
+            &directory.join("root/root"),
+            &[directory.join("registry")],
+            LIMITS,
+            10,
+        )
+        .unwrap();
+        assert_eq!(
+            graph.imported_exports(),
+            std::collections::HashSet::from(["ix://agent-ix/lib/type/Actor".to_owned()])
+        );
+    }
+
+    #[test]
+    #[trace("FR-047-AC-8")]
+    fn refuses_an_import_naming_an_export_its_package_lacks() {
+        let root = fixture("missing-export").join("root/root");
+        let registry = fixture("root-exports").join("registry");
+        let Err(ResolveError::Graph {
+            selection,
+            findings,
+        }) = resolve_packages(&root, &[registry], LIMITS, 10)
+        else {
+            panic!("an import naming an export its package lacks is refused");
+        };
+        assert!(selection.is_empty());
+        let found = findings
+            .iter()
+            .map(|finding| (finding.code, finding.pointer.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            found,
+            [(
+                "agent-ix.compiler.IMPORT_EXPORT_MISSING",
+                "/imports/0/exports/0"
+            )]
+        );
     }
 
     #[test]

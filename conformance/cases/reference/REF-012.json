@@ -1,0 +1,67 @@
+{
+	"id": "REF-012",
+	"title": "A reference target equal to an export of the root package alone, which the document does not declare, is rejected",
+	"family": "reference",
+	"class": "negative",
+	"kind": "document",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/packageGraph/packages/0/exports/0",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "add",
+			"path": "/packageGraph/packages/0/exports/0",
+			"value": "ix://agent-ix/conformance/Ghost"
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/7/target",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/7/target",
+			"value": "ix://agent-ix/conformance/Ghost"
+		}
+	],
+	"covers": ["CR-reference"],
+	"decidedBy": "cross-field",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Semantic model",
+			"quote": "The root package's own exports provide no target: a target equal to an"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-255",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "invalid",
+		"diagnostics": [
+			{
+				"pointer": "/ir/types/7/target",
+				"diagnostic": {
+					"code": "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
+					"severity": "error",
+					"message": "the reference target resolves to no declared type",
+					"owner": "ix://agent-ix/conformance/NodeRef",
+					"blocking": true,
+					"causes": [],
+					"related": [],
+					"locus": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				}
+			}
+		]
+	}
+}

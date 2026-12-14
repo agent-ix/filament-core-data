@@ -106,6 +106,7 @@ from no implementation under test.
 | FR-036-AC-27 | The oracle refuses a `format: date-time` value that is not an RFC 3339 `date-time`, at that value. | Test |
 | FR-036-AC-28 | The oracle refuses a `mappings` member that is not an array at `/mappings`. | Test |
 | FR-036-AC-29 | The oracle admits a `date-time` with a leap second at 23:59:60 UTC (with `Z` or with an offset), with a fraction, in the year 0000, and with a lower-case `t` or `z`. | Test |
+| FR-036-AC-30 | No corpus case builds a bundle whose `constructs` declare a construct of the alias shape, the one construct shape the oracle does not model, so no case depends on it. | Test |
 
 ## Dependencies
 

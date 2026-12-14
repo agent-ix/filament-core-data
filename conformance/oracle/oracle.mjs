@@ -1554,11 +1554,15 @@ export function verdict(bundle, schemaRows = []) {
 
 	const out = [];
 	const { byIdentity } = indexTypes(ir);
+	// The root package is the document's own package: its exports provide no
+	// target, as the compiler's resolver collects the provided set from the
+	// imported packages alone.
 	const foreignExports = new Set([
 		...(isObject(bundle.packageGraph) &&
 		Array.isArray(bundle.packageGraph.packages)
 			? bundle.packageGraph.packages
 					.filter(isObject)
+					.filter((entry) => entry.identity !== bundle.packageGraph.rootPackage)
 					.flatMap((entry) =>
 						Array.isArray(entry.exports) ? entry.exports : [],
 					)
