@@ -9,6 +9,8 @@ use serde::Deserialize;
 
 const PROVED: &str = include_str!("../../data/rust-serde/proved-validators.json");
 const MAX_INSTRUCTIONS: usize = 200_000;
+const SPLIT: &str = "a surrogate code unit, or a character outside the Basic Multilingual Plane in a character class or before a quantifier, which Rust and TypeScript count per UTF-16 code unit and the other targets per code point";
+const WIDE: &str = "a `.`, negated character class or negated class escape that is not repeated without an upper bound, or whose repeats need more than one character between two mandatory atoms, which counts a character outside the Basic Multilingual Plane as two UTF-16 code units in Rust and TypeScript and as one code point in the other targets";
 const DIGIT: &[(u16, u16)] = &[(0x30, 0x39)];
 const WORD: &[(u16, u16)] = &[(0x30, 0x39), (0x41, 0x5a), (0x5f, 0x5f), (0x61, 0x7a)];
 const SPACE: &[(u16, u16)] = &[
@@ -96,7 +98,7 @@ struct ProvedEntry {
 /// checks size before expanding any bounded repeat.
 #[implements("FR-057-AC-3", "FR-057-AC-11", "FR-057-AC-13")]
 pub fn lower(source: &str) -> Result<Pattern, PatternRefusal> {
-    let (root, nodes) = match Parser::new(source).parse() {
+    let (root, nodes, _) = match Parser::new(source).parse() {
         Ok(tree) => tree,
         Err(refusal) => {
             static REGISTRY: OnceLock<Result<ProvedRegistry, serde_json::Error>> = OnceLock::new();
@@ -127,6 +129,218 @@ pub fn lower(source: &str) -> Result<Pattern, PatternRefusal> {
     let mut program = emit(root, &nodes);
     program.push(Instruction::Match);
     Ok(Pattern::Program(program))
+}
+
+/// How a pattern is spelled for the engines that read a character outside the
+/// Basic Multilingual Plane as one character (the schema validator and the
+/// Python models), so that they decide it as Rust and TypeScript do per UTF-16
+/// code unit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum CodePointReading {
+    /// Both readings decide every value alike as the pattern is written.
+    Alike,
+    /// Each `.`, negated class and negated class escape stands where a single
+    /// character can be consumed, so it must leave out the characters outside
+    /// the Basic Multilingual Plane, which a code unit never matches whole.
+    BmpOnly,
+    /// No spelling decides every value alike; the construct is named.
+    Refused(&'static str),
+}
+
+/// Reads a pattern for the two ways a character outside the Basic
+/// Multilingual Plane is counted.
+///
+/// A `.`, negated class or negated class escape matches either half of a
+/// surrogate pair. A run of them between two mandatory atoms that can consume
+/// one character at most, held in place by an anchor or a mandatory atom on
+/// each side, can never consume a whole pair, so it is spelled without the
+/// characters outside the plane. A run of them that nothing mandatory follows
+/// or precedes on one side, or that is repeated without an upper bound and
+/// needs at most one character, consumes a pair as one character in either
+/// reading and is spelled as written. Any other run, a
+/// surrogate in a class and a quantifier after a character outside the plane
+/// have no spelling that decides alike.
+#[implements(
+    "FR-100-AC-59",
+    "FR-100-AC-60",
+    "FR-100-AC-61",
+    "FR-100-AC-62",
+    "FR-100-AC-63"
+)]
+pub(crate) fn code_point_reading(source: &str) -> CodePointReading {
+    let Ok((root, nodes, split)) = Parser::new(source).parse() else {
+        return CodePointReading::Alike;
+    };
+    if let Some(construct) = split {
+        return CodePointReading::Refused(construct);
+    }
+    let mut wide = vec![false; nodes.len()];
+    for (index, node) in nodes.iter().enumerate() {
+        wide[index] = match &node.syntax {
+            Syntax::Leaf(leaf) => spans_surrogates(leaf),
+            Syntax::Sequence(children) | Syntax::Alternatives(children) => {
+                children.iter().any(|&child| wide[child])
+            }
+            Syntax::Repeat { body, .. } => wide[*body],
+        };
+    }
+    let mut anchored = vec![false; nodes.len()];
+    for (index, node) in nodes.iter().enumerate() {
+        anchored[index] = match &node.syntax {
+            Syntax::Leaf(leaf) => matches!(leaf, Instruction::Bol | Instruction::Eol),
+            Syntax::Sequence(children) | Syntax::Alternatives(children) => {
+                children.iter().any(|&child| anchored[child])
+            }
+            Syntax::Repeat { body, .. } => anchored[*body],
+        };
+    }
+    let branches = match &nodes[root].syntax {
+        Syntax::Alternatives(branches) => branches.clone(),
+        _ => vec![root],
+    };
+    let (mut single, mut unbounded) = (false, false);
+    for branch in branches {
+        let Some((one, many)) = run_kinds(branch, &nodes, &wide, &anchored) else {
+            return CodePointReading::Refused(WIDE);
+        };
+        single |= one;
+        unbounded |= many;
+    }
+    match (single, unbounded) {
+        (true, true) => CodePointReading::Refused(WIDE),
+        (true, false) => CodePointReading::BmpOnly,
+        _ => CodePointReading::Alike,
+    }
+}
+
+fn spans_surrogates(instruction: &Instruction) -> bool {
+    match instruction {
+        Instruction::Any => true,
+        Instruction::Class { negated, ranges } => {
+            // A class that takes in the whole block lets no surrogate through when
+            // negated and every one through when not.
+            let covers = ranges
+                .iter()
+                .any(|&(lower, upper)| lower < 0xd800 && upper > 0xdfff);
+            if *negated {
+                !covers
+            } else {
+                covers
+                    || ranges
+                        .iter()
+                        .any(|&(lower, upper)| lower <= 0xdfff && upper >= 0xd800)
+            }
+        }
+        _ => false,
+    }
+}
+
+/// The wide atoms between two mandatory atoms of a branch.
+#[derive(Default)]
+struct Run {
+    count: usize,
+    capacity: usize,
+    minimum: usize,
+    bounded: bool,
+    left: bool,
+    right: bool,
+    bordered: bool,
+}
+
+impl Run {
+    /// Whether the run consumes at most one character and is held in place on
+    /// both sides (`.0`), or reads alike as written (`.1`): one that is open on a
+    /// side, where nothing mandatory follows the character, or an unbounded one;
+    /// `None` when it is neither.
+    fn kind(&self) -> Option<(bool, bool)> {
+        if self.count == 0 {
+            return Some((false, false));
+        }
+        if self.capacity <= 1 {
+            if self.bordered {
+                return None;
+            }
+            return Some(if self.left && self.right {
+                (true, false)
+            } else {
+                (false, true)
+            });
+        }
+        (!self.bounded && self.minimum <= 1).then_some((false, true))
+    }
+}
+
+/// Whether the wide atoms of one branch read alike, as `(single, unbounded)`
+/// kinds of run present, or `None` when a run is neither.
+fn run_kinds(
+    branch: usize,
+    nodes: &[Node],
+    wide: &[bool],
+    anchored: &[bool],
+) -> Option<(bool, bool)> {
+    let mut pending = vec![branch];
+    let mut items = Vec::new();
+    while let Some(id) = pending.pop() {
+        match &nodes[id].syntax {
+            Syntax::Sequence(children) => pending.extend(children.iter().rev()),
+            _ => items.push(id),
+        }
+    }
+    let (mut single, mut unbounded) = (false, false);
+    let mut run = Run::default();
+    let mut settle = |run: &Run| -> Option<()> {
+        let (one, many) = run.kind()?;
+        single |= one;
+        unbounded |= many;
+        Some(())
+    };
+    for id in items {
+        match &nodes[id].syntax {
+            Syntax::Leaf(Instruction::Bol) if run.count == 0 => run.left = true,
+            Syntax::Leaf(Instruction::Eol) if run.count > 0 => run.right = true,
+            _ if !wide[id] => {
+                if nodes[id].nullable
+                    && anchored[id]
+                    && !matches!(nodes[id].syntax, Syntax::Leaf(_))
+                {
+                    run.bordered = true;
+                }
+                if !nodes[id].nullable {
+                    run.right = true;
+                    settle(&run)?;
+                    run = Run {
+                        left: true,
+                        ..Run::default()
+                    };
+                }
+            }
+            syntax => {
+                let (body, minimum, maximum) = match syntax {
+                    Syntax::Leaf(_) => (id, 1, Some(1)),
+                    Syntax::Repeat { body, min, max, .. } => (*body, *min, *max),
+                    _ => return None,
+                };
+                let mut body = body;
+                while let Syntax::Sequence(children) = &nodes[body].syntax {
+                    let [only] = children.as_slice() else { break };
+                    body = *only;
+                }
+                let Syntax::Leaf(leaf) = &nodes[body].syntax else {
+                    return None;
+                };
+                if !spans_surrogates(leaf) {
+                    return None;
+                }
+                run.count += 1;
+                run.minimum = run.minimum.saturating_add(minimum);
+                run.capacity = run.capacity.saturating_add(maximum.unwrap_or(usize::MAX));
+                run.bounded |= maximum.is_some();
+                run.right = false;
+            }
+        }
+    }
+    settle(&run)?;
+    Some((single, unbounded))
 }
 
 struct Node {
@@ -215,6 +429,7 @@ struct Parser {
     units: Vec<u16>,
     at: usize,
     nodes: Vec<Node>,
+    split: Option<&'static str>,
 }
 
 impl Parser {
@@ -223,10 +438,11 @@ impl Parser {
             units: source.encode_utf16().collect(),
             at: 0,
             nodes: Vec::new(),
+            split: None,
         }
     }
 
-    fn parse(mut self) -> Result<(usize, Vec<Node>), PatternRefusal> {
+    fn parse(mut self) -> Result<(usize, Vec<Node>, Option<&'static str>), PatternRefusal> {
         let mut group = Group::default();
         let mut parents = Vec::new();
         while self.peek().is_some() {
@@ -250,7 +466,7 @@ impl Parser {
             return self.refuse("an unterminated group", self.at);
         }
         let root = self.finish_group(group);
-        Ok((root, self.nodes))
+        Ok((root, self.nodes, self.split))
     }
 
     fn store(&mut self, node: Node) -> usize {
@@ -302,6 +518,7 @@ impl Parser {
         })
     }
 
+    #[implements("FR-100-AC-58")]
     fn term(&mut self) -> Result<usize, PatternRefusal> {
         let start = self.at;
         if self.eat(b'^') {
@@ -310,24 +527,56 @@ impl Parser {
         if self.eat(b'$') {
             return Ok(self.store(Node::leaf(Instruction::Eol)));
         }
+        let mut literal = None;
         let atom = match self.byte() {
             Some(b'.') => {
                 self.at += 1;
                 Node::leaf(Instruction::Any)
             }
             Some(b'[') => self.class()?,
-            Some(b'\\') => Node::leaf(self.atom_escape()?),
+            Some(b'\\') => {
+                let instruction = self.atom_escape()?;
+                if matches!(instruction, Instruction::Char(0xd800..=0xdfff)) {
+                    self.split = Some(SPLIT);
+                }
+                Node::leaf(instruction)
+            }
             Some(b'*' | b'+' | b'?') => return self.refuse("a quantifier with no atom", start),
+            Some(b'{') => {
+                if self.braces()?.is_some() {
+                    return self.refuse("a quantifier with no atom", start);
+                }
+                self.at = start + 1;
+                Node::leaf(Instruction::Char(u16::from(b'{')))
+            }
             _ => {
                 let Some(unit) = self.peek() else {
                     return self.refuse("an empty atom", start);
                 };
                 self.at += 1;
+                literal = (0xd800..=0xdfff).contains(&unit).then_some(unit);
                 Node::leaf(Instruction::Char(unit))
             }
         };
         let id = self.store(atom);
-        self.quantified(id)
+        let result = self.quantified(id)?;
+        if let Some(unit) = literal {
+            let paired = if unit < 0xdc00 {
+                (0xdc00..=0xdfff).contains(&self.units.get(start + 1).copied().unwrap_or(0))
+            } else {
+                start > 0 && (0xd800..0xdc00).contains(&self.units[start - 1])
+            };
+            if !paired || result != id {
+                self.split = Some(SPLIT);
+            }
+        }
+        Ok(result)
+    }
+
+    fn split_in_class(&mut self, unit: u16) {
+        if (0xd800..=0xdfff).contains(&unit) {
+            self.split = Some(SPLIT);
+        }
     }
 
     fn quantified(&mut self, id: usize) -> Result<usize, PatternRefusal> {
@@ -466,6 +715,10 @@ impl Parser {
                 self.at += 1;
                 u16::from(letter.to_ascii_uppercase() % 32)
             }
+            Some(b'1'..=b'9') => return self.refuse("a legacy octal escape", start),
+            Some(letter) if letter.is_ascii_alphabetic() => {
+                return self.refuse("an identity escape of a letter", start)
+            }
             _ => unit,
         })
     }
@@ -497,6 +750,7 @@ impl Parser {
             match self.class_atom()? {
                 ClassAtom::Set(mut members) => ranges.append(&mut members),
                 ClassAtom::Unit(lower) => {
+                    self.split_in_class(lower);
                     let range = self.byte() == Some(b'-')
                         && self
                             .units
@@ -507,6 +761,7 @@ impl Parser {
                         let ClassAtom::Unit(upper) = self.class_atom()? else {
                             return self.refuse("a class escape as a range bound", self.at);
                         };
+                        self.split_in_class(upper);
                         if upper < lower {
                             return self.refuse("an inverted class range", self.at);
                         }
@@ -747,6 +1002,174 @@ mod tests {
                 lower(pattern).unwrap(),
                 Pattern::Proved(entry["validator"].as_str().unwrap().into())
             );
+        }
+    }
+
+    #[trace("FR-100-AC-58")]
+    #[test]
+    fn a_braced_quantifier_with_no_atom_is_refused_and_the_lazy_forms_are_not() {
+        for input in [
+            "a{1,2}{3}",
+            "a{2}{3}",
+            "a+{2}",
+            "a?{2}",
+            "a{2}*",
+            "a**",
+            "^{3}",
+            "(?:{3})",
+            "a|{3}",
+            "(?:ab){2}{3}",
+            "a*{2,}",
+        ] {
+            let refusal = lower(input).expect_err(input);
+            assert!(
+                refusal.construct.contains("a quantifier with no atom"),
+                "{input}: {refusal}"
+            );
+        }
+        for input in [
+            "a+?",
+            "a*?",
+            "a{2}?",
+            "a{,3}",
+            "a{",
+            "a{x}",
+            "{x}",
+            "a{1,2}?b{3}",
+        ] {
+            lower(input).expect(input);
+        }
+    }
+
+    #[trace(
+        "FR-100-AC-59",
+        "FR-100-AC-60",
+        "FR-100-AC-61",
+        "FR-100-AC-62",
+        "FR-100-AC-63"
+    )]
+    #[test]
+    fn a_pattern_agrees_across_code_units_and_code_points_only_in_the_admitted_shapes() {
+        use super::{code_point_reading, CodePointReading::*, SPLIT, WIDE};
+        for alike in [
+            "^.*$",
+            r#"^[^"]+$"#,
+            "^a.*b$",
+            "^[^@]+@[^@]+$",
+            "^.+@.*$",
+            "^.*.+$",
+            "^[\\x20-\\uffff]*$",
+            "^[^\\x20-\\uffff]*$",
+            "^[^\\u0000-\\uffff]*$",
+            "^[^\\0-\\uffff]+$",
+            "^[\\x20-\\uffff]",
+            "[\\x20-\\uffff]$",
+            "^.",
+            "^a.",
+            ".$",
+            "^.?",
+            "^(?:ab)+.*$",
+            "^[a-z]*$",
+            r"^\d+$",
+            "^😀$",
+            "^a😀b$",
+            "^.*😀$",
+            "😀",
+            "ab",
+            "^(?:a|b)*.*$|^c.+$",
+            "a.*",
+            ".+",
+        ] {
+            assert_eq!(code_point_reading(alike), Alike, "{alike}");
+        }
+        for single in [
+            "^.$",
+            "^a.b$",
+            "^a.?b$",
+            r"^\D$",
+            r"^\W$",
+            "^[^x]$",
+            "^[^]$",
+            r"^[\s\S]$",
+            r"^[\w\W]$",
+            "^[^\\u0000]$",
+            "^x[^y]z$|^.$",
+            "^.a.$",
+            "a.b",
+            "^[\\u0000-\\uffff]$",
+            "^(?:.)$",
+            "^.(?:$)",
+            "(?:^).$",
+            "^.😀$",
+        ] {
+            assert_eq!(code_point_reading(single), BmpOnly, "{single}");
+        }
+        for (differing, construct) in [
+            ("^.{2}$", WIDE),
+            ("^[^x]{1,3}$", WIDE),
+            ("^.+.+$", WIDE),
+            ("^.+a?.+$", WIDE),
+            (r"^[\s\S]{3}$", WIDE),
+            ("^(?:a|.)*$", WIDE),
+            ("^(?:.*a)+$", WIDE),
+            ("^.{1,}.{1,}$", WIDE),
+            ("^.?.?$", WIDE),
+            ("^.(?:,|$)", WIDE),
+            ("(?:^|a).$", WIDE),
+            ("(?:^|,)[^,](?:,|$)", WIDE),
+            (r"(?:^|\s)\S(?:\s|$)", WIDE),
+            ("^.*a.$", WIDE),
+            ("^.$|^.*$", WIDE),
+            ("^😀+$", SPLIT),
+            ("^[😀]$", SPLIT),
+            ("^[a-😀]$", SPLIT),
+            (r"^\ud83d$", SPLIT),
+            (r"^[\ud83d]$", SPLIT),
+            (r"^\ude00\ud83d$", SPLIT),
+            ("^a{2}😀{2}$", SPLIT),
+        ] {
+            assert_eq!(
+                code_point_reading(differing),
+                Refused(construct),
+                "{differing}"
+            );
+        }
+    }
+
+    #[trace("FR-100-AC-65")]
+    #[test]
+    fn an_identity_escape_of_a_letter_or_digit_is_refused_and_the_defined_escapes_are_not() {
+        for input in [r"\A", r"a\Z", r"\e", r"\i", r"\y", r"[\i]", r"[\Q]"] {
+            let refusal = lower(input).expect_err(input);
+            assert!(
+                refusal.construct.contains("an identity escape of a letter"),
+                "{input}: {refusal}"
+            );
+        }
+        let input = r"[\1]";
+        let refusal = lower(input).expect_err(input);
+        assert!(
+            refusal.construct.contains("octal") || refusal.construct.contains("backreference"),
+            "{input}: {refusal}"
+        );
+        for input in [
+            r"\.",
+            r"\-",
+            r"\/",
+            r"\\",
+            r"\n",
+            r"\r",
+            r"\t",
+            r"\f",
+            r"\v",
+            r"\0",
+            r"\x41",
+            r"A",
+            r"\cJ",
+            r"\d\D\w\W\s\S",
+            r"[\-\]\\]",
+        ] {
+            lower(input).expect(input);
         }
     }
 }

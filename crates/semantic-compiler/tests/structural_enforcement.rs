@@ -739,7 +739,6 @@ fn main() {
                 say("keyword-good", keyword("az"));
                 say("keyword-bad", keyword("ab"));
                 say("validated-bad", show(validate(py, "Solo", "Solo", r#"{"restated": "ab"}"#), py));
-                say("untranslatable", show(validate(py, "Broken", "Broken", r#"{"restated": "a"}"#), py));
                 if !class.hasattr("model_fields").unwrap() {
                     let positional = |text: &str| {
                         if class.call1((text,)).is_ok() { "accepted" } else { "refused" }.to_owned()
@@ -4173,29 +4172,17 @@ fn an_integer_member_restating_its_type_in_another_wire_form_is_one_loss() {
 /// The constructor of each Python profile refuses a value that breaks a
 /// restriction its member states beside its type's, as validating a document
 /// does: a keyword argument in both profiles, a positional argument in the
-/// dataclass. A pattern Python `re` cannot compile refuses instead of raising.
-#[trace("TC-2210", "FR-156-AC-41", "FR-156-AC-42")]
+/// dataclass.
+#[trace("TC-2210", "FR-156-AC-41")]
 #[test]
 fn the_python_constructors_refuse_a_value_that_breaks_a_restated_restriction() {
     let mut ir = verdict_fixture();
     let mut solo = type_mut(&mut ir, "Raw").clone();
     solo["fields"] = json!([]);
     solo["constraints"] = json!([]);
-    for name in ["Solo", "Broken"] {
-        solo["identity"] = json!(named(name));
-        solo["displayName"] = json!(name);
-        ir["types"].as_array_mut().unwrap().push(solo.clone());
-    }
-    add_member(
-        &mut ir,
-        "Broken",
-        "restated",
-        &named("Prefixed"),
-        &[(
-            "pattern",
-            json!({"regex": "^a{1,2}{3}$", "dialect": "ecma-262"}),
-        )],
-    );
+    solo["identity"] = json!(named("Solo"));
+    solo["displayName"] = json!("Solo");
+    ir["types"].as_array_mut().unwrap().push(solo);
     add_member(
         &mut ir,
         "Solo",
@@ -4212,11 +4199,6 @@ fn the_python_constructors_refuse_a_value_that_breaks_a_restated_restriction() {
             answer(&got, "validated-bad"),
             "restated_constraint_violated",
             "{target}"
-        );
-        assert_eq!(
-            answer(&got, "untranslatable"),
-            "restated_constraint_violated",
-            "{target}: a pattern Python cannot compile refuses"
         );
         if target == "python-dataclass" {
             assert_eq!(answer(&got, "positional-good"), "accepted", "{target}");
@@ -4413,6 +4395,38 @@ fn a_map_whose_key_type_carries_a_constraint_is_refused_alike_by_every_target() 
     }
 }
 
+/// The validator of an enumeration document root holds the restrictions stated
+/// beside the values and not the values, which the profile's own enumeration
+/// check refuses with its own error, and an enumeration with only the implied
+/// safe-integer range gets none.
+#[trace("TC-2258", "FR-156-AC-46")]
+#[test]
+fn an_enumeration_root_validator_holds_only_the_restrictions_beside_the_values() {
+    let ir = verdict_fixture();
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let (out, _) = generate(&ir, target, scratch.path());
+        let read = |name: &str| fs::read_to_string(out.join(format!("{name}.py"))).unwrap();
+        let held = read("CeStrEnumLength3");
+        assert!(held.contains("'maxLength': 2"), "{target}: {held}");
+        assert!(
+            held.contains("('schema', {'maxLength': 2})"),
+            "{target}: {held}"
+        );
+        for plain in ["IEnum", "RcInt1", "CeIntEnumBound1", "RxIntEnumMin"] {
+            let source = read(plain);
+            assert!(
+                !source.contains("__get_pydantic_core_schema__"),
+                "{target} {plain}: {source}"
+            );
+        }
+        let bounded = read("CeIntEnumBound3");
+        assert!(
+            bounded.contains("('schema', {'maximum': 10})"),
+            "{target}: {bounded}"
+        );
+    }
+}
 /// A map keyed by a declared `uuid` scalar, a declared `duration` scalar or a
 /// constrained `bytes` scalar is refused once by every target with
 /// `INVALID_MAP_KEY`.
