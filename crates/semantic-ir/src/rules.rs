@@ -279,8 +279,8 @@ enum PolicyOrigin {
     Type(usize),
 }
 
-/// The policy information needed by the rules. Keeping only the count and
-/// first origin avoids cloning every policy prefix for every alias.
+/// The policy information needed by the rules. Keeping only the count and the
+/// nearest origin avoids cloning every policy prefix for every alias.
 #[derive(Clone, Debug, Default)]
 struct DecimalPolicySummary {
     count: usize,
@@ -291,9 +291,7 @@ impl DecimalPolicySummary {
     fn prepend(&mut self, origin: Option<PolicyOrigin>) {
         if let Some(origin) = origin {
             self.count += 1;
-            if self.first.is_none() {
-                self.first = Some(origin);
-            }
+            self.first = Some(origin);
         }
     }
 
@@ -595,9 +593,71 @@ impl<'a> Document<'a> {
         Some((precision as u32, scale as u32))
     }
 
+    /// The pointer to the `decimal` member of `policy`, the nearer of the nodes
+    /// a walk passes that carry one: the owner of the position itself, a type
+    /// definition, or a field or parameter. `None` when the node is none of
+    /// those.
+    fn nearer_policy_site(
+        &self,
+        kind: TypePositionKind,
+        pointer: &str,
+        owner: &'a Json,
+        policy: Option<&'a Json>,
+    ) -> Option<String> {
+        let policy = policy?;
+        if std::ptr::eq(policy, owner) {
+            let at = match kind {
+                TypePositionKind::FieldType
+                | TypePositionKind::ParameterType
+                | TypePositionKind::OperationReturn => pointer,
+                _ => pointer.rsplit_once('/')?.0,
+            };
+            return Some(child(at, "decimal"));
+        }
+        let identity = policy.get("identity").and_then(Json::as_str)?;
+        if let Some(&position) = self.by_identity.get(identity) {
+            if std::ptr::eq(&self.types[position], policy) {
+                return Some(child(&index("/ir/types", position), "decimal"));
+            }
+        }
+        for (position, definition) in self.types.iter().enumerate() {
+            let type_at = index("/ir/types", position);
+            let members = definition
+                .get("fields")
+                .and_then(Json::as_array)
+                .map(|fields| (child(&type_at, "fields"), fields));
+            let operations = definition
+                .get("operations")
+                .and_then(Json::as_array)
+                .into_iter()
+                .flatten()
+                .enumerate()
+                .filter_map(|(member, operation)| {
+                    let params = operation.get("params").and_then(Json::as_array)?;
+                    Some((
+                        child(&index(&child(&type_at, "operations"), member), "params"),
+                        params,
+                    ))
+                });
+            for (at, list) in members.into_iter().chain(operations) {
+                if let Some(found) = list.iter().position(|node| std::ptr::eq(node, policy)) {
+                    return Some(child(&index(&at, found), "decimal"));
+                }
+            }
+        }
+        None
+    }
+
     /// Apply the Decimal policy rule to any type reference position. Keeping
     /// this check at the shared edge helper prevents composite positions from
     /// drifting apart as the IR grows.
+    #[implements(
+        "FR-144-AC-31",
+        "FR-144-AC-32",
+        "FR-144-AC-33",
+        "FR-144-AC-34",
+        "FR-144-AC-35"
+    )]
     fn check_decimal_position(
         &self,
         kind: TypePositionKind,
@@ -620,8 +680,11 @@ impl<'a> Document<'a> {
         if resolved.scalar() == "decimal" && policies.count == 0 {
             sink.emit(pointer, DECIMAL_POLICY_MISSING, kind.missing_message());
         } else if resolved.scalar() == "decimal" && policies.count > 1 {
+            let site = self
+                .nearer_policy_site(kind, &pointer, owner, policies.first)
+                .unwrap_or(pointer);
             sink.emit(
-                pointer,
+                site,
                 DECIMAL_POLICY_CONFLICT,
                 "a decimal resolution walk carries more than one policy",
             );
@@ -1150,6 +1213,11 @@ pub(crate) fn decide_in_context(
     composite_graph(&document, &mut sink);
     crate::constructs::decide(&document, &mut sink);
     package_context(&document, &mut sink);
+    // Two walks that pass the same nearer node name its `decimal` once.
+    let mut conflicts = HashSet::new();
+    sink.out.retain(|located| {
+        located.code != DECIMAL_POLICY_CONFLICT || conflicts.insert(located.pointer.clone())
+    });
     sink.out
 }
 

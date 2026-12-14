@@ -107,6 +107,44 @@ function decimalPolicies(
 	];
 }
 
+/** The pointer of each type definition, field and parameter. */
+const nodePaths = new WeakMap<JsonObject, string>();
+
+// FR-144: a resolution walk that ends at a decimal scalar passes exactly one
+// node carrying `decimal`: none raises the missing policy at `site`, two raise
+// the conflict at the `decimal` of the nearer node. `owner` is the field or
+// parameter that starts the walk.
+function checkDecimalWalk(
+	types: Map<string, JsonObject>,
+	fields: Map<string, JsonObject>,
+	start: unknown,
+	owner: JsonObject | undefined,
+	site: string,
+	diagnostics: Diagnostic[],
+): void {
+	const resolved = resolveKind(types, start, fields);
+	if (resolved?.kind !== "scalar" || resolved.scalar !== "decimal") return;
+	const policies = [
+		...(owner !== undefined && isObject(owner.decimal) ? [owner] : []),
+		...decimalPolicies(types, start, fields),
+	];
+	if (policies.length === 0) {
+		diagnostics.push({
+			code: "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+			path: site,
+			message: "a decimal subject carries a decimal policy",
+		});
+		return;
+	}
+	if (policies.length < 2) return;
+	const nearer = nodePaths.get(policies[0] as JsonObject);
+	diagnostics.push({
+		code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+		path: nearer === undefined ? site : `${nearer}.decimal`,
+		message: "a decimal resolution walk carries more than one policy",
+	});
+}
+
 // FR-144: a decimal value is a canonical decimal string (an integer part with
 // no leading zero, a fraction part only when the value is not whole and with no
 // trailing zero, no exponent) that has at most `precision - scale` integer
@@ -834,6 +872,7 @@ function checkField(
 			path,
 			message: "a decimal policy applies only to a decimal subject",
 		});
+	checkDecimalWalk(types, fields, field.typeRef, field, path, diagnostics);
 	if (field.multiplicity === undefined) {
 		// fcd#179: 2.0.0 is the only contract, and its schema requires
 		// `multiplicity` on every field, so a document reaching this reader
@@ -942,19 +981,14 @@ function checkConstraint(
 		return;
 	}
 	const policies = decimalPolicies(types, constraint.appliesTo, fields);
-	if (resolved.scalar === "decimal" && policies.length === 0) {
-		diagnostics.push({
-			code: "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
-			path,
-			message: "a decimal constraint carries a decimal policy",
-		});
-	} else if (resolved.scalar === "decimal" && policies.length > 1) {
-		diagnostics.push({
-			code: "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
-			path,
-			message: "a decimal resolution walk carries more than one policy",
-		});
-	}
+	checkDecimalWalk(
+		types,
+		fields,
+		constraint.appliesTo,
+		undefined,
+		path,
+		diagnostics,
+	);
 	const subject =
 		resolved.kind === "scalar" ? String(resolved.scalar) : resolved.kind;
 	if (!allowed.has(subject)) {
@@ -1131,6 +1165,15 @@ function checkTypeDefinition(
 				"the legacy number scalar is not admitted; use float32 or float64",
 		});
 	}
+	if (definition.kind === "sequence")
+		checkDecimalWalk(
+			types,
+			fields,
+			definition.items,
+			undefined,
+			`${path}.items`,
+			diagnostics,
+		);
 	for (const [index, field] of asArray(definition.fields).entries())
 		checkField(field, `${path}.fields.${index}`, types, fields, diagnostics);
 	for (const [index, constraint] of asArray(definition.constraints).entries())
@@ -1442,6 +1485,14 @@ export function readSemanticIr(
 				if (typeof identity === "string") fields.set(identity, param);
 			}
 		}
+	}
+	for (const [position, definition] of asArray(document.types).entries()) {
+		nodePaths.set(definition, `types.${position}`);
+		for (const [member, field] of asArray(definition.fields).entries())
+			nodePaths.set(field, `types.${position}.fields.${member}`);
+		for (const [o, operation] of asArray(definition.operations).entries())
+			for (const [q, param] of asArray(operation.params).entries())
+				nodePaths.set(param, `types.${position}.operations.${o}.params.${q}`);
 	}
 	constructShapes.set(types, shapes);
 	const exports = new Set(lockExports);

@@ -121,4 +121,42 @@ describe("PLAT-2307 PLAT-2311 PLAT-2325 PLAT-2323 reader agreement", () => {
 			);
 		}
 	});
+
+	/** Traces: TC-2181; FR-144-AC-31, FR-144-AC-32, FR-144-AC-33. */
+	it("TC-2181 a decimal subject with no policy is refused at the member, the constraint and the items", () => {
+		for (const id of [
+			"SCAL-006",
+			"SCAL-007",
+			"SCAL-008",
+			"OP-014",
+			"CONS-048",
+			"CONS-049",
+		]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+		for (const id of ["SEQMAP-011", "SEQMAP-012"]) {
+			expect(sorted(readers(id).typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
+
+	/** Traces: TC-2182; FR-144-AC-34, FR-144-AC-35. */
+	it("TC-2182 a walk that passes two decimal policies is refused at the decimal of the nearer node", () => {
+		for (const id of ["SCAL-009", "SCAL-010", "SCAL-011"]) {
+			const answer = readers(id);
+			expect(sorted(answer.typescript), `${id} TypeScript`).toEqual(
+				sorted(authored(id)),
+			);
+			expect(sorted(answer.python), `${id} Python`).toEqual(
+				sorted(authored(id)),
+			);
+		}
+	});
 });

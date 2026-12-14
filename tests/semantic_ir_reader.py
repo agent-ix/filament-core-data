@@ -471,6 +471,36 @@ def _check_field(
                 "a decimal policy applies only to a decimal subject",
             )
         )
+    if resolved == ("scalar", "decimal"):
+        # FR-144: a resolution walk ending at a decimal scalar passes exactly one
+        # node carrying `decimal`.
+        sites = [f"{path}.decimal"] if isinstance(field.get("decimal"), dict) else []
+        current, seen = field.get("typeRef"), set()
+        while isinstance(current, str) and current not in seen:
+            seen.add(current)
+            node = types.get(current)
+            if node is None:
+                break
+            if isinstance(node.get("decimal"), dict):
+                position = [i for i, d in enumerate(types.values()) if d is node]
+                sites.append(f"types.{position[0]}.decimal" if position else path)
+            current = node.get("target") if _is_alias(types, node) else None
+        if not sites:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+                    path,
+                    "a decimal subject carries a decimal policy",
+                )
+            )
+        elif len(sites) > 1:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                    sites[0],
+                    "a decimal resolution walk carries more than one policy",
+                )
+            )
     if "multiplicity" not in field:
         # fcd#179: 2.0.0 is the only contract, and its schema requires
         # `multiplicity` on every field, so a document reaching this reader
@@ -627,6 +657,40 @@ def _check_constraint(
         )
         return
     kind, scalar = resolved
+    if resolved == ("scalar", "decimal"):
+        # FR-144: a resolution walk ending at a decimal scalar passes exactly one
+        # node carrying `decimal`.
+        sites = (
+            [f"{path.rsplit('.constraints.', 1)[0]}.decimal"]
+            if owner is not None and isinstance(owner.get("decimal"), dict)
+            else []
+        )
+        current, seen = owner.get("typeRef") if owner is not None else applies, set()
+        while isinstance(current, str) and current not in seen:
+            seen.add(current)
+            node = types.get(current)
+            if node is None:
+                break
+            if isinstance(node.get("decimal"), dict):
+                position = [i for i, d in enumerate(types.values()) if d is node]
+                sites.append(f"types.{position[0]}.decimal" if position else path)
+            current = node.get("target") if _is_alias(types, node) else None
+        if not sites:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+                    path,
+                    "a decimal constraint carries a decimal policy",
+                )
+            )
+        elif len(sites) > 1:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                    sites[0],
+                    "a decimal resolution walk carries more than one policy",
+                )
+            )
     if kind == "clock":
         # A clock member holds no constraint of its own; a clock subject is
         # bounded only by `min` and `max` with a canonical non-negative
@@ -787,6 +851,44 @@ def _check_type(
                     "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF",
                     f"{path}.target",
                     "a reference cannot name an option value type",
+                )
+            )
+    if definition.get("kind") == "sequence" and isinstance(
+        definition.get("items"), str
+    ):
+        # FR-144: a resolution walk from the items that ends at a decimal scalar
+        # passes exactly one node carrying `decimal`.
+        current, seen, sites, ends = definition["items"], set(), [], False
+        while isinstance(current, str) and current not in seen:
+            seen.add(current)
+            if _native_scalar(current) is not None:
+                ends = _native_scalar(current) == "decimal"
+                break
+            node = types.get(current)
+            if node is None:
+                break
+            if isinstance(node.get("decimal"), dict):
+                position = [i for i, d in enumerate(types.values()) if d is node]
+                sites.append(f"types.{position[0]}.decimal" if position else path)
+            if _is_alias(types, node):
+                current = node.get("target")
+                continue
+            ends = node.get("kind") == "scalar" and node.get("scalar") == "decimal"
+            break
+        if ends and not sites:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING",
+                    f"{path}.items",
+                    "a decimal subject carries a decimal policy",
+                )
+            )
+        elif ends and len(sites) > 1:
+            out.append(
+                _diag(
+                    "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+                    sites[0],
+                    "a decimal resolution walk carries more than one policy",
                 )
             )
     is_record = _is_edge_kind(definition.get("kind"))

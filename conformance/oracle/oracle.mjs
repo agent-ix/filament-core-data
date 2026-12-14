@@ -411,6 +411,8 @@ function checkField(field, at, types, out) {
 		);
 	}
 
+	checkDecimalWalk(types, field.typeRef, field, at, at, out);
+
 	// fcd#179: contract 2.0.0 is the only contract, and FR-106 makes `presence`
 	// and `multiplicity` independent members for 2.0.0 — "SHALL NOT be derived
 	// from one another at any layer" (FR-106-CON-2). `PRESENCE_MULTIPLICITY_MISMATCH`
@@ -534,6 +536,22 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	// reaches this layer; the applicability table is the only rule left.
 	const allowed = KEYWORD_APPLICABILITY[keyword];
 	if (!allowed) return;
+	// The walk from the subject: a field or parameter that holds the constraint
+	// in its own list starts the walk at itself.
+	const holder =
+		field !== undefined &&
+		typeof field.identity === "string" &&
+		constraint.appliesTo === field.identity;
+	if (holder)
+		checkDecimalWalk(
+			types,
+			field.typeRef,
+			field,
+			at.replace(/\/constraints\/\d+$/, ""),
+			at,
+			out,
+		);
+	else checkDecimalWalk(types, constraint.appliesTo, undefined, "", at, out);
 	// The contract places a constraint that names a field or parameter in that
 	// member's own `constraints` list, where it is judged over the member's
 	// type. Anywhere else a field or parameter identity is no type, so it
@@ -711,6 +729,15 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 	]) {
 		if (definition.kind === property && definition[key] !== undefined) {
 			const resolved = resolve(types, definition[key], DEPTH_LIMIT, true);
+			if (property === "sequence")
+				checkDecimalWalk(
+					types,
+					definition[key],
+					undefined,
+					"",
+					`${at}/${key}`,
+					out,
+				);
 			if (resolved.status !== "resolved") {
 				out.push(
 					diagnostic(
@@ -1299,6 +1326,13 @@ export function verdict(bundle, schemaRows = []) {
 		}
 	}
 
+	for (const [t, definition] of (Array.isArray(ir.types)
+		? ir.types
+		: []
+	).entries()) {
+		if (isObject(definition))
+			TYPE_AT.set(definition, pointer("ir", "types", t));
+	}
 	for (const [t, definition] of (Array.isArray(ir.types)
 		? ir.types
 		: []
@@ -2100,6 +2134,66 @@ function defaultOutsideI128(scalar, value) {
 	if (Array.isArray(value))
 		return value.some((item) => integerOutsideI128(scalar, item));
 	return integerOutsideI128(scalar, value);
+}
+
+/** The pointer of each type definition, so a policy it carries can be named. */
+const TYPE_AT = new WeakMap();
+
+/**
+ * Judges the resolution walk from `start` for a decimal policy (FR-144): a
+ * walk that ends at a decimal scalar and passes no node carrying `decimal`
+ * raises `DECIMAL_POLICY_MISSING` at `site`, and one that passes two raises
+ * `DECIMAL_POLICY_CONFLICT` at the `decimal` of the nearer node. `owner` is
+ * the field or parameter that starts the walk, with its own pointer `ownerAt`.
+ */
+function checkDecimalWalk(types, start, owner, ownerAt, site, out) {
+	const policies = [];
+	if (isObject(owner) && isObject(owner.decimal))
+		policies.push(`${ownerAt}/decimal`);
+	const seen = new Set();
+	let ends = false;
+	for (let current = start; typeof current === "string"; ) {
+		if (seen.has(current)) break;
+		seen.add(current);
+		if (current.startsWith("ix://filament/native/")) {
+			ends =
+				NATIVE_SCALARS.get(current.slice("ix://filament/native/".length)) ===
+				"decimal";
+			break;
+		}
+		const definition = types.get(current);
+		if (!definition) break;
+		if (isObject(definition.decimal) && TYPE_AT.has(definition))
+			policies.push(`${TYPE_AT.get(definition)}/decimal`);
+		if (definition.kind === "alias") {
+			current = definition.target;
+			continue;
+		}
+		ends = definition.kind === "scalar" && definition.scalar === "decimal";
+		break;
+	}
+	if (!ends) return;
+	const [code, path, message] =
+		policies.length === 0
+			? [
+					"DECIMAL_POLICY_MISSING",
+					site,
+					"a decimal subject carries a decimal policy",
+				]
+			: policies.length > 1
+				? [
+						"DECIMAL_POLICY_CONFLICT",
+						policies[0],
+						"a decimal resolution walk carries more than one policy",
+					]
+				: [];
+	if (
+		code &&
+		!out.some(
+			(d) => d.code === `agent-ix.semantic-ir.${code}` && d.pointer === path,
+		)
+	)
+		out.push(diagnostic(code, path, message));
 }
 
 function decimalPolicyFor(types, field, resolved) {

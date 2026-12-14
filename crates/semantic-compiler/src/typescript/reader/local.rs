@@ -14,6 +14,8 @@ const DUPLICATE_CLAUSE_ID: &str = "agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID";
 const DANGLING_CLAUSE_REF: &str = "agent-ix.semantic-ir.DANGLING_CLAUSE_REF";
 const MISSING_SOURCE_SPAN: &str = "agent-ix.semantic-ir.MISSING_SOURCE_SPAN";
 const UNRESOLVED_TYPE_REF: &str = "agent-ix.semantic-ir.UNRESOLVED_TYPE_REF";
+const DECIMAL_POLICY_MISSING: &str = "agent-ix.semantic-ir.DECIMAL_POLICY_MISSING";
+const DECIMAL_POLICY_CONFLICT: &str = "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT";
 const UNRESOLVED_ELEMENT_TYPE: &str = "agent-ix.semantic-ir.UNRESOLVED_ELEMENT_TYPE";
 const UNRESOLVED_VARIANT_PAYLOAD: &str = "agent-ix.semantic-ir.UNRESOLVED_VARIANT_PAYLOAD";
 const UNRESOLVED_OCCURRENCE: &str = "agent-ix.semantic-ir.UNRESOLVED_OCCURRENCE_DEFINITION";
@@ -44,6 +46,8 @@ enum Subject<'a> {
 
 struct Symbols<'a> {
     types: HashMap<&'a str, &'a Json>,
+    /// The position in `types` of the first definition of each identity.
+    positions: HashMap<&'a str, usize>,
     fields: HashMap<&'a str, &'a Json>,
     /// The identities of every field and operation parameter.
     members: HashSet<&'a str>,
@@ -54,11 +58,13 @@ struct Symbols<'a> {
 impl<'a> Symbols<'a> {
     fn new(bundle: &'a Json, ir: &'a Json) -> Self {
         let mut types = HashMap::new();
+        let mut positions = HashMap::new();
         let mut fields = HashMap::new();
         let mut members = HashSet::new();
-        for definition in array(ir, "types") {
+        for (position, definition) in array(ir, "types").iter().enumerate() {
             if let Some(identity) = text(definition, "identity") {
                 types.entry(identity).or_insert(definition);
+                positions.entry(identity).or_insert(position);
             }
             for field in array(definition, "fields") {
                 if let Some(identity) = text(field, "identity") {
@@ -81,6 +87,7 @@ impl<'a> Symbols<'a> {
         }
         Self {
             types,
+            positions,
             fields,
             members,
             exported,
@@ -111,6 +118,53 @@ impl<'a> Symbols<'a> {
                 text(definition, "target")?
             };
             current = next;
+        }
+        None
+    }
+
+    /// The `decimal` members the resolution walk from `start` passes, nearest
+    /// first, as the pointer of each (`None` for a field the walk crosses), or
+    /// `None` when the walk does not end at a decimal scalar. `owner` is the
+    /// field or parameter that starts the walk and its pointer.
+    fn decimal_walk(
+        &self,
+        start: &str,
+        owner: Option<(&Json, &str)>,
+    ) -> Option<Vec<Option<String>>> {
+        let mut policies = Vec::new();
+        if let Some((node, at)) = owner {
+            if node.get("decimal").is_some() {
+                policies.push(Some(child(at, "decimal")));
+            }
+        }
+        let mut seen = HashSet::new();
+        let mut current = start;
+        while seen.insert(current) {
+            if let Some(scalar) = native(current) {
+                return (scalar == "decimal").then_some(policies);
+            }
+            if let Some(field) = self.fields.get(current) {
+                if field.get("decimal").is_some() {
+                    policies.push(None);
+                }
+                current = text(field, "typeRef")?;
+                continue;
+            }
+            let definition = self.types.get(current)?;
+            if definition.get("decimal").is_some() {
+                policies.push(
+                    self.positions
+                        .get(current)
+                        .map(|position| child(&index("/ir/types", *position), "decimal")),
+                );
+            }
+            if text(definition, "kind") == Some("alias") {
+                current = text(definition, "target")?;
+                continue;
+            }
+            return (text(definition, "kind") == Some("scalar")
+                && text(definition, "scalar") == Some("decimal"))
+            .then_some(policies);
         }
         None
     }
@@ -295,8 +349,42 @@ impl<'a> Check<'a> {
     }
 
     #[implements("FR-146-AC-29", "FR-146-AC-30", "FR-146-AC-31")]
+    /// A resolution walk that ends at a decimal scalar passes exactly one node
+    /// carrying `decimal`: none raises the missing policy at `site`, two raise
+    /// the conflict at the `decimal` of the nearer.
+    #[implements(
+        "FR-144-AC-31",
+        "FR-144-AC-32",
+        "FR-144-AC-33",
+        "FR-144-AC-34",
+        "FR-144-AC-35"
+    )]
+    fn decimal_policy_site(&mut self, start: &str, owner: Option<(&Json, &str)>, site: &str) {
+        let Some(policies) = self.symbols.decimal_walk(start, owner) else {
+            return;
+        };
+        match policies.as_slice() {
+            [] => self.emit(
+                DECIMAL_POLICY_MISSING,
+                site.to_string(),
+                "a decimal subject carries a decimal policy",
+            ),
+            [first, _, ..] => self.emit(
+                DECIMAL_POLICY_CONFLICT,
+                first.clone().unwrap_or_else(|| site.to_string()),
+                "a decimal resolution walk carries more than one policy",
+            ),
+            _ => {}
+        }
+    }
+
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
+        if text(node, "kind") == Some("sequence") {
+            if let Some(items) = text(node, "items") {
+                self.decimal_policy_site(items, None, &child(at, "items"));
+            }
+        }
         match text(node, "kind") {
             Some("alias" | "reference") => self.alias(node, at),
             Some("sequence") => self.named(
@@ -539,6 +627,11 @@ impl<'a> Check<'a> {
                 }
                 continue;
             }
+            if own && node.get("typeRef").is_some() {
+                self.decimal_policy_site(subject_ref, Some((node, at)), &site);
+            } else {
+                self.decimal_policy_site(subject_ref, None, &site);
+            }
             let (kind, scalar) = if hops > self.limits.max_alias_depth {
                 (None, None)
             } else {
@@ -622,6 +715,9 @@ impl<'a> Check<'a> {
             "a field type reference resolves to a declared type",
             true,
         );
+        if let Some(target) = text(node, "typeRef") {
+            self.decimal_policy_site(target, Some((node, at)), at);
+        }
         self.constraints(node, at);
     }
 

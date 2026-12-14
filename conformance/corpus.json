@@ -760,6 +760,18 @@
 			"class": "negative"
 		},
 		{
+			"id": "CONS-048",
+			"path": "conformance/cases/constraint/CONS-048.json",
+			"family": "constraint",
+			"class": "boundary"
+		},
+		{
+			"id": "CONS-049",
+			"path": "conformance/cases/constraint/CONS-049.json",
+			"family": "constraint",
+			"class": "positive"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",
@@ -1044,6 +1056,12 @@
 		{
 			"id": "OP-013",
 			"path": "conformance/cases/operation/OP-013.json",
+			"family": "operation",
+			"class": "negative"
+		},
+		{
+			"id": "OP-014",
+			"path": "conformance/cases/operation/OP-014.json",
 			"family": "operation",
 			"class": "negative"
 		},
@@ -1624,6 +1642,42 @@
 			"class": "negative"
 		},
 		{
+			"id": "SCAL-006",
+			"path": "conformance/cases/scalar/SCAL-006.json",
+			"family": "scalar",
+			"class": "negative"
+		},
+		{
+			"id": "SCAL-007",
+			"path": "conformance/cases/scalar/SCAL-007.json",
+			"family": "scalar",
+			"class": "positive"
+		},
+		{
+			"id": "SCAL-008",
+			"path": "conformance/cases/scalar/SCAL-008.json",
+			"family": "scalar",
+			"class": "negative"
+		},
+		{
+			"id": "SCAL-009",
+			"path": "conformance/cases/scalar/SCAL-009.json",
+			"family": "scalar",
+			"class": "negative"
+		},
+		{
+			"id": "SCAL-010",
+			"path": "conformance/cases/scalar/SCAL-010.json",
+			"family": "scalar",
+			"class": "positive"
+		},
+		{
+			"id": "SCAL-011",
+			"path": "conformance/cases/scalar/SCAL-011.json",
+			"family": "scalar",
+			"class": "negative"
+		},
+		{
 			"id": "SEQMAP-001",
 			"path": "conformance/cases/sequence-map/SEQMAP-001.json",
 			"family": "sequence-map",
@@ -1680,6 +1734,18 @@
 		{
 			"id": "SEQMAP-010",
 			"path": "conformance/cases/sequence-map/SEQMAP-010.json",
+			"family": "sequence-map",
+			"class": "positive"
+		},
+		{
+			"id": "SEQMAP-011",
+			"path": "conformance/cases/sequence-map/SEQMAP-011.json",
+			"family": "sequence-map",
+			"class": "negative"
+		},
+		{
+			"id": "SEQMAP-012",
+			"path": "conformance/cases/sequence-map/SEQMAP-012.json",
 			"family": "sequence-map",
 			"class": "positive"
 		},
