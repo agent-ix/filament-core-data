@@ -123,11 +123,12 @@ member's list it raises `UNRESOLVED_TYPE_REF` at its `appliesTo`, because a subj
 outside the member's own list resolves to types and native or unit references only.
 A constraint whose `appliesTo` names no declared type, alias, field, parameter, native
 type reference or unit reference raises `UNRESOLVED_TYPE_REF` at its `appliesTo`.
-A constraint whose `appliesTo` is `ix://filament/native/Clock` is admitted with `min` or
-`max` and a canonical non-negative rational `operands.value`; any other keyword
+A constraint whose `appliesTo` is `ix://filament/native/Clock` or an alias that reaches it is
+admitted with `min` or `max` and a canonical non-negative rational `operands.value`; any other keyword
 raises `CONSTRAINT_NOT_APPLICABLE` at the constraint's `keyword`, a value that is
 not that form raises `INVALID_OPERAND` at `operands/value`, and a part outside
-`i128` raises `INTEGER_OUTSIDE_I128` there.
+`i128` raises `INTEGER_OUTSIDE_I128` there. `ix://filament/native/Clock` is admitted as a field
+`typeRef`, an alias `target` and a `reference` `target`.
 
 `source.dialect` identifies the frontend that produced the IR. Direct lowering
 through the TypeSpec frontend uses `typespec`. Lowering a spec artifact bundle
@@ -143,7 +144,7 @@ The numeric scalars are `integer`, `decimal`, `float32` and `float64`; there
 is no `number` scalar ([FR-144](../../spec/functional/FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md),
 Linear AGE-2229). Every number is spelled by one encoding, shared with
 filament-spec-language's QSL-642 rule (FSL FR-092): a counter (a multiplicity
-bound, a length operand, a source position, a decimal `precision` or `scale`)
+bound, a map bound, a length operand, a source position, a decimal `precision` or `scale`)
 is a JSON integer no greater than 2^53 - 1; an integer value (a bound, default
 or enumerated value of an `integer` subject) is a canonical integer string
 (`0`, or an optional `-` and digits with no leading zero) at every magnitude,
@@ -398,9 +399,11 @@ carrying the recognized meaning `filament.meaning.model.population/v1` is admitt
 and preserved, independently of its kind name, for a package that declares a population
 construct before any type uses it. Every other unused kind is refused. Every declaration is checked
 against the same core vocabulary and declaration requirements regardless of
-use. A kind with no entry, a kind declared twice and a declaration outside the vocabulary or its
-declaration requirements are refused with `SCHEMA_VIOLATION` by the Rust, Node
-and Python readers. The Python conformance adapter applies these checks before
+use. A type or population whose `kind` names no `constructs` entry is refused with
+`SCHEMA_VIOLATION` at its `kind`; a kind declared twice and an unused kind are refused at the later
+entry's `kind`; a declaration outside the vocabulary or its declaration requirements is refused at the
+failing member of the declaration. The Rust IR reader, the Python reader and the independent oracle
+apply all of these rules, and the Rust TypeScript admission applies the kind rules. The Python conformance adapter applies these checks before
 cross-field semantic rules; construct identity axes do not declare semantic
 identities. A member whose presence is `forbidden` is refused, and a
 `required` member must be present.
