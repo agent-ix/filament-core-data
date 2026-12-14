@@ -3825,7 +3825,8 @@ fn named(name: &str) -> String {
 /// and both Python targets, while Rust and TypeScript enforce both: a pattern
 /// (a grammar format counts) with a pattern, two formats of different names,
 /// an enumeration with an enumeration, a pattern, a format or a length, and a
-/// date or date-time format with a pattern or a length. A pattern or grammar
+/// date or date-time format with a pattern or a length; an enumeration beside
+/// a numeric bound. A pattern or grammar
 /// format beside a length, and a member over a type with no constraint,
 /// generate everywhere. A member inherited from a supertype is reported once.
 #[trace(
@@ -3845,6 +3846,7 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
     let date = json!({"name": "agent-ix:date"});
     let uri = json!({"name": "agent-ix:uri"});
     let values = |texts: &[&str]| json!({"values": texts});
+    let values_of = |list: Value| json!({"values": list});
     type Shape<'a> = (&'a str, &'a str, Vec<(&'a str, Value)>, usize);
     let shapes: Vec<Shape> = vec![
         (
@@ -3956,6 +3958,30 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
             1,
         ),
         (
+            "enumValues over float bound",
+            "FloatEnum",
+            vec![("max", json!({"value": 10}))],
+            1,
+        ),
+        (
+            "float enumValues over a bound",
+            "Gauge",
+            vec![("enumValues", values_of(json!([5, 15])))],
+            1,
+        ),
+        (
+            "integer enumValues over a bound",
+            "Small",
+            vec![("enumValues", values(&["5", "60"]))],
+            2,
+        ),
+        (
+            "integer bound over enumValues",
+            "IntEnum",
+            vec![("min", json!({"value": "3"}))],
+            1,
+        ),
+        (
             "length over length",
             "Code",
             vec![("maxLength", json!({"value": 2}))],
@@ -4015,6 +4041,18 @@ fn a_member_constraint_over_a_type_constraint_one_schema_cannot_hold_is_a_loss()
                 &[("format", date_time.clone())],
             );
             add_alias(&mut ir, "Named", &named("Text"), &[]);
+            add_alias(
+                &mut ir,
+                "FloatEnum",
+                "ix://filament/native/Float64",
+                &[("enumValues", values_of(json!([1, 5, 20])))],
+            );
+            add_alias(
+                &mut ir,
+                "IntEnum",
+                "ix://filament/native/Integer",
+                &[("enumValues", values(&["1", "5", "20"]))],
+            );
             constraint_entry(
                 &mut ir,
                 "Prefixed",

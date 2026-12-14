@@ -600,6 +600,7 @@ enum Restriction<'a> {
     Pattern,
     Format(&'a str),
     Length,
+    Bound,
 }
 
 fn restriction(entry: &Json) -> Option<Restriction<'_>> {
@@ -614,6 +615,7 @@ fn restriction(entry: &Json) -> Option<Restriction<'_>> {
         )),
         "enumValues" => Some(Restriction::Enumeration),
         "minLength" | "maxLength" | "nonEmpty" => Some(Restriction::Length),
+        "min" | "max" | "exclusiveMin" | "exclusiveMax" => Some(Restriction::Bound),
         _ => None,
     }
 }
@@ -624,10 +626,11 @@ fn restriction(entry: &Json) -> Option<Restriction<'_>> {
 /// the producer keeps beside a pattern, a format or a length, and a date or
 /// date-time format refuses a pattern or a length when the model is built.
 fn unholdable(own: Restriction<'_>, chain: Restriction<'_>) -> bool {
-    use Restriction::{Enumeration, Format, Length, Pattern};
+    use Restriction::{Bound, Enumeration, Format, Length, Pattern};
     let temporal = |name: &str| matches!(name, "agent-ix:date" | "agent-ix:date-time");
     match (own, chain) {
         (Enumeration, _) | (_, Enumeration) => true,
+        (Bound, _) | (_, Bound) => false,
         (Pattern, Pattern) => true,
         (Format(left), Format(right)) => left != right,
         (Format(name), Pattern | Length) | (Pattern | Length, Format(name)) => temporal(name),

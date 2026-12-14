@@ -1735,6 +1735,350 @@
 						]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/FEnum",
+				"displayName": "FEnum",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/bounded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/FEnum/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": [1.5, 5.5, 20.5]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/FEnum",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Float64"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Gauge",
+				"displayName": "Gauge",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/bounded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Gauge/max0",
+						"keyword": "max",
+						"operands": {
+							"value": 10
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Gauge",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Float64"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Small",
+				"displayName": "Small",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/bounded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Small/min0",
+						"keyword": "min",
+						"operands": {
+							"value": "0"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Small",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Small/max1",
+						"keyword": "max",
+						"operands": {
+							"value": "50"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Small",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/IEnum",
+				"displayName": "IEnum",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/bounded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/IEnum/enumValues0",
+						"keyword": "enumValues",
+						"operands": {
+							"values": ["1", "5", "20"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/IEnum",
+						"diagnosticCode": "agent-ix.verdicts.MERGED",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Integer"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Bounded",
+				"displayName": "Bounded",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/bounded.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Bounded/fenum",
+						"name": "fenum",
+						"typeRef": "ix://agent-ix/verdicts/FEnum",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Bounded/fenum/max0",
+								"keyword": "max",
+								"operands": {
+									"value": 10
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Bounded/fenum",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/bounded.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Bounded/genum",
+						"name": "genum",
+						"typeRef": "ix://agent-ix/verdicts/Gauge",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Bounded/genum/enumValues0",
+								"keyword": "enumValues",
+								"operands": {
+									"values": [5.5, 15.5]
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Bounded/genum",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/bounded.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Bounded/senum",
+						"name": "senum",
+						"typeRef": "ix://agent-ix/verdicts/Small",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Bounded/senum/enumValues0",
+								"keyword": "enumValues",
+								"operands": {
+									"values": ["5", "60"]
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Bounded/senum",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/bounded.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Bounded/ienum",
+						"name": "ienum",
+						"typeRef": "ix://agent-ix/verdicts/IEnum",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/bounded.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Bounded/ienum/min0",
+								"keyword": "min",
+								"operands": {
+									"value": "3"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Bounded/ienum",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/bounded.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -2866,6 +3210,135 @@
 			},
 			"rule": "FR-100 member constraint one schema cannot hold",
 			"rationale": "An element breaks the member's pattern.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "bounded-float-enum-within",
+			"type": "Bounded",
+			"value": {
+				"fenum": 5.5
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "5 is in the type's enumeration and within the member's maximum.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"fenum": 5.5
+			}
+		},
+		{
+			"id": "bounded-float-enum-over-member",
+			"type": "Bounded",
+			"value": {
+				"fenum": 20.5
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "20 is in the type's enumeration and above the member's maximum of 10.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "bounded-float-bound-within",
+			"type": "Bounded",
+			"value": {
+				"genum": 5.5
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "5 is in the member's enumeration and within the type's maximum.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"genum": 5.5
+			}
+		},
+		{
+			"id": "bounded-float-bound-over-type",
+			"type": "Bounded",
+			"value": {
+				"genum": 15.5
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "15 is in the member's enumeration and above the type's maximum of 10.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "bounded-integer-bound-within",
+			"type": "Bounded",
+			"value": {
+				"senum": 5
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "5 is in the member's enumeration and within the type's range.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"senum": 5
+			}
+		},
+		{
+			"id": "bounded-integer-bound-over-type",
+			"type": "Bounded",
+			"value": {
+				"senum": 60
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "60 is in the member's enumeration and above the type's maximum of 50.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "bounded-integer-enum-within",
+			"type": "Bounded",
+			"value": {
+				"ienum": 5
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "5 is in the type's enumeration and above the member's minimum.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept"
+			},
+			"canonicalSemanticValue": {
+				"ienum": 5
+			}
+		},
+		{
+			"id": "bounded-integer-enum-outside",
+			"type": "Bounded",
+			"value": {
+				"ienum": 4
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "4 is above the member's minimum of 3 and not in the type's enumeration.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject"
+			}
+		},
+		{
+			"id": "bounded-integer-enum-below-member",
+			"type": "Bounded",
+			"value": {
+				"ienum": 1
+			},
+			"rule": "FR-100 member enumeration beside a numeric bound",
+			"rationale": "1 is in the type's enumeration and below the member's minimum of 3.",
 			"verdicts": {
 				"rust": "reject",
 				"typescript": "reject"
