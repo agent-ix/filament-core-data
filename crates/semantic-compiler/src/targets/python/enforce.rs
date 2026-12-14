@@ -177,6 +177,7 @@ pub(super) fn apply(
             })
             || !omitted_defaults(&types, node, request).is_empty()
             || !restated_members(&types, node, request).is_empty()
+            || enum_root_restrictions(node, request).is_some()
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
     });
@@ -205,6 +206,10 @@ pub(super) fn apply(
                 let model = package.model(identity)?;
                 unique_root_validator(&mut package, &model, &path, mode)?;
             }
+        }
+        if let Some(literal) = enum_root_restrictions(node, request) {
+            let model = package.model(identity)?;
+            enum_root_validator(&mut package, &model, &literal)?;
         }
         if subsets.is_empty()
             && machine.is_none()
@@ -1296,6 +1301,78 @@ fn enumerated_restrictions(document: Option<&Json>) -> Option<Json> {
         .cloned()
         .collect();
     (held.iter().any(|(key, _)| key == "enum") && held.len() > 1).then(|| Json::Object(held))
+}
+
+/// The restrictions an enumeration alias states beside its values in its own
+/// document, as a Python schema literal, when the document is a root: the
+/// producer's enumeration holds the members and drops the rest.
+#[implements("FR-156-AC-45")]
+fn enum_root_restrictions(node: &Json, request: &Json) -> Option<String> {
+    if text(node, "kind") != "alias" {
+        return None;
+    }
+    let identity = text(node, "identity");
+    let document = request
+        .get("documents")
+        .and_then(Json::as_object)
+        .unwrap_or_default()
+        .iter()
+        .map(|(_, document)| document)
+        .find(|document| text(document, "x-agent-ix-semantic-id") == identity)?;
+    enumerated_restrictions(Some(document)).map(|held| schema_literal(&held, ""))
+}
+
+/// Attaches the check of `enum_root_restrictions` to the enumeration class of a
+/// document root: a before-validator in the schema the model gives pydantic,
+/// which refuses a value that breaks a restriction with
+/// `restated_constraint_violated` before the members are looked up.
+#[implements("FR-156-AC-45")]
+fn enum_root_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    literal: &str,
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    if !lines[header].contains("Enum)") {
+        return Err(format!(
+            "the model {} states restrictions beside its values and is not an enumeration",
+            model.class
+        ));
+    }
+    let function = format!("_semantic_restated_{}", snake(&model.class));
+    let end = body_end(&lines, header);
+    lines.splice(
+        end..end,
+        [
+            String::new(),
+            "    @classmethod".to_owned(),
+            "    def __get_pydantic_core_schema__(cls, source, handler):".to_owned(),
+            format!(
+                "        return _SemanticCoreSchema.no_info_before_validator_function({function}, handler(source))"
+            ),
+        ],
+    );
+    let mut text = vec![format!("def {function}(value):")];
+    text.extend(walker("    ", Mode::Restated));
+    text.push(format!(
+        "    walk(value, ('schema', {literal}), {})",
+        string(&model.base)
+    ));
+    text.push("    return value".to_owned());
+    text.extend([String::new(), String::new()]);
+    lines.splice(header..header, text);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    let mut needed = walk_imports(Mode::Restated);
+    needed.insert("from pydantic_core import core_schema as _SemanticCoreSchema".to_owned());
+    add_imports(&mut rewritten, &needed)?;
+    *source = rewritten;
+    Ok(())
 }
 
 /// The effective fields of a record whose document writes the member's own

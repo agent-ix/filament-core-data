@@ -398,6 +398,7 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
 #[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     decide_with_rust(fixture());
@@ -543,6 +544,7 @@ fn decide_with_rust(fixture: Value) {
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
 #[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     decide_with_typescript(fixture());
@@ -650,6 +652,7 @@ fn decide_with_typescript(fixture: Value) {
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
 #[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
@@ -816,6 +819,7 @@ fn decide_with_python(target: &str) {
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
 #[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
     decide_with_python("python-pydantic-v2");
@@ -868,6 +872,7 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
 #[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
+#[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");

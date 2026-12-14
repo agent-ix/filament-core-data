@@ -28811,6 +28811,436 @@
 				"python-pydantic-v2": "reject",
 				"python-dataclass": "reject"
 			}
+		},
+		{
+			"id": "root-cestrenumlength-2-hop-0",
+			"type": "CeStrEnumLength2",
+			"value": "bc",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the length, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": "bc"
+		},
+		{
+			"id": "root-cestrenumlength-2-hop-1",
+			"type": "CeStrEnumLength2",
+			"value": "def",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Over the length, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumlength-2-hop-2",
+			"type": "CeStrEnumLength2",
+			"value": "x",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumlength-3-hop-0",
+			"type": "CeStrEnumLength3",
+			"value": "bc",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the length, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": "bc"
+		},
+		{
+			"id": "root-cestrenumlength-3-hop-1",
+			"type": "CeStrEnumLength3",
+			"value": "def",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Over the length, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumlength-3-hop-2",
+			"type": "CeStrEnumLength3",
+			"value": "x",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumminlength-2-hop-0",
+			"type": "CeStrEnumMinLength2",
+			"value": "bc",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the length, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": "bc"
+		},
+		{
+			"id": "root-cestrenumminlength-2-hop-1",
+			"type": "CeStrEnumMinLength2",
+			"value": "a",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Under the length, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumminlength-2-hop-2",
+			"type": "CeStrEnumMinLength2",
+			"value": "x",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumminlength-3-hop-0",
+			"type": "CeStrEnumMinLength3",
+			"value": "bc",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the length, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": "bc"
+		},
+		{
+			"id": "root-cestrenumminlength-3-hop-1",
+			"type": "CeStrEnumMinLength3",
+			"value": "a",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Under the length, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumminlength-3-hop-2",
+			"type": "CeStrEnumMinLength3",
+			"value": "x",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumpattern-2-hop-0",
+			"type": "CeStrEnumPattern2",
+			"value": "ab",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Matches the pattern, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": "ab"
+		},
+		{
+			"id": "root-cestrenumpattern-2-hop-1",
+			"type": "CeStrEnumPattern2",
+			"value": "zz",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Breaks the pattern, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumpattern-2-hop-2",
+			"type": "CeStrEnumPattern2",
+			"value": "x",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumpattern-3-hop-0",
+			"type": "CeStrEnumPattern3",
+			"value": "ab",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Matches the pattern, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": "ab"
+		},
+		{
+			"id": "root-cestrenumpattern-3-hop-1",
+			"type": "CeStrEnumPattern3",
+			"value": "zz",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Breaks the pattern, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-cestrenumpattern-3-hop-2",
+			"type": "CeStrEnumPattern3",
+			"value": "x",
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-ceintenumbound-2-hop-0",
+			"type": "CeIntEnumBound2",
+			"value": 5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": 5
+		},
+		{
+			"id": "root-ceintenumbound-2-hop-1",
+			"type": "CeIntEnumBound2",
+			"value": 20,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Over the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-ceintenumbound-2-hop-2",
+			"type": "CeIntEnumBound2",
+			"value": 7,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-ceintenumbound-3-hop-0",
+			"type": "CeIntEnumBound3",
+			"value": 5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": 5
+		},
+		{
+			"id": "root-ceintenumbound-3-hop-1",
+			"type": "CeIntEnumBound3",
+			"value": 20,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Over the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-ceintenumbound-3-hop-2",
+			"type": "CeIntEnumBound3",
+			"value": 7,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-chfloatenumbound-2-hop-0",
+			"type": "ChFloatEnumBound2",
+			"value": 5.5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": 5.5
+		},
+		{
+			"id": "root-chfloatenumbound-2-hop-1",
+			"type": "ChFloatEnumBound2",
+			"value": 20.5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Over the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-chfloatenumbound-2-hop-2",
+			"type": "ChFloatEnumBound2",
+			"value": 7.5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-chfloatenumbound-3-hop-0",
+			"type": "ChFloatEnumBound3",
+			"value": 5.5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Within the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": 5.5
+		},
+		{
+			"id": "root-chfloatenumbound-3-hop-1",
+			"type": "ChFloatEnumBound3",
+			"value": 20.5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Over the bound, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "root-chfloatenumbound-3-hop-2",
+			"type": "ChFloatEnumBound3",
+			"value": 7.5,
+			"rule": "FR-156 restated constraints",
+			"rationale": "Off the enumeration, as a document root.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
 		}
 	],
 	"knownDivergences": []
