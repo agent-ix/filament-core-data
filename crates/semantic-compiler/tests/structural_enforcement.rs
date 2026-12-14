@@ -26,47 +26,6 @@ fn document(relative: &str) -> Value {
         .expect("an IR document")
 }
 
-/// The document with each operation result's decimal policy moved onto an alias
-/// the result is typed by: FR-144 admits a policy on a field, an alias or a
-/// decimal scalar, and the walk from a result takes it from the type.
-fn decimal_on_a_type(mut ir: Value) -> Value {
-    let mut added = Vec::new();
-    for node in ir["types"].as_array_mut().unwrap() {
-        let template = node.clone();
-        for (at, operation) in node
-            .get_mut("operations")
-            .and_then(Value::as_array_mut)
-            .into_iter()
-            .flatten()
-            .enumerate()
-        {
-            let Some(policy) = operation
-                .get_mut("returns")
-                .and_then(Value::as_object_mut)
-                .and_then(|returns| returns.remove("decimal"))
-            else {
-                continue;
-            };
-            let identity = format!("{}/result{at}", template["identity"].as_str().unwrap());
-            operation["returns"]["typeRef"] = json!(identity);
-            added.push(json!({
-                "identity": identity,
-                "displayName": format!("Result{at}"),
-                "kind": "alias",
-                "target": "ix://filament/native/Decimal",
-                "decimal": policy,
-                "roles": [],
-                "origin": template["origin"],
-                "constraints": [],
-                "extensions": [],
-                "unknownPolicy": template["unknownPolicy"],
-            }));
-        }
-    }
-    ir["types"].as_array_mut().unwrap().extend(added);
-    ir
-}
-
 fn node_mut<'a>(ir: &'a mut Value, identity: &str) -> &'a mut Value {
     ir["types"]
         .as_array_mut()
@@ -959,7 +918,7 @@ fn the_generated_rust_crate_checks_the_business_transitions() {
 fn the_generated_typescript_checks_the_business_transitions() {
     let scratch = tempfile::tempdir().unwrap();
     assert_business(&run_typescript(
-        &decimal_on_a_type(document(BUSINESS)),
+        &document(BUSINESS),
         "business",
         scratch.path(),
     ));
