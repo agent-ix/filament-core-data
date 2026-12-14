@@ -3182,6 +3182,11 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
                 "origin": origin
             }));
     }
+    // The pattern on `Text` would also constrain the key of the fixture's maps,
+    // which every target refuses by itself, so the maps are keyed by a native.
+    for map in ["Lookup", "Dictionary", "Grouped"] {
+        type_mut(&mut ir, map)["keys"] = json!("ix://filament/native/String");
+    }
     let scratch = tempfile::tempdir().unwrap();
     let diagnostics = generate_diagnostics(&ir, "json-schema", scratch.path());
     assert_eq!(
