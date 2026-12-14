@@ -45,6 +45,7 @@ const KEY_NATIVES: &[&str] = &[
 const INVALID_MAP_KEY: &str = "agent-ix.semantic-ir.INVALID_MAP_KEY";
 const UNRESOLVED_MAP_KEY: &str = "agent-ix.semantic-ir.UNRESOLVED_MAP_KEY";
 const INVALID_OPTION_INNER: &str = "agent-ix.semantic-ir.INVALID_OPTION_INNER";
+const UNRESOLVED_OPTION_INNER: &str = "agent-ix.semantic-ir.UNRESOLVED_OPTION_INNER";
 
 mod operands;
 
@@ -491,15 +492,57 @@ impl<'a> Check<'a> {
         }
     }
 
+    /// A node that carries `decimal` applies it only to a decimal subject: when
+    /// its own walk resolves to anything but a decimal scalar the policy raises
+    /// `DECIMAL_POLICY_CONFLICT` at its own `decimal`. A walk that ends at
+    /// nothing, in a cycle or at a unit is not judged here; a field or parameter
+    /// over the clock is the clock member's, and an operation result over the
+    /// clock is this rule's alone.
+    #[implements("FR-144-AC-48", "FR-144-AC-49", "FR-144-AC-52", "FR-144-AC-53")]
+    fn stray_decimal(&mut self, subject: Subject<'a>, node: &Json, at: &str, result: bool) {
+        if node.get("decimal").is_none() {
+            return;
+        }
+        let stray = match subject {
+            Subject::Native(scalar) => scalar != "decimal",
+            Subject::Defined(definition) => text(definition, "scalar") != Some("decimal"),
+            Subject::Clock => result,
+            Subject::Quantity | Subject::Missing | Subject::Cycle => false,
+        };
+        if stray {
+            self.emit(
+                DECIMAL_POLICY_CONFLICT,
+                child(at, "decimal"),
+                "a decimal policy applies only to a decimal subject",
+            );
+        }
+    }
+
     #[implements(
         "FR-146-AC-29",
         "FR-146-AC-30",
         "FR-146-AC-31",
         "FR-068-AC-55",
-        "FR-148-AC-10"
+        "FR-148-AC-10",
+        "FR-148-AC-11",
+        "FR-148-AC-12",
+        "FR-144-AC-50",
+        "FR-144-AC-51"
     )]
     fn definition(&mut self, node: &'a Json, at: &str) {
         self.claim(node, at);
+        if node.get("decimal").is_some() {
+            if text(node, "kind") == Some("alias") {
+                if let Some(owner) = text(node, "identity") {
+                    let (subject, distance) = self.symbols.resolve(owner);
+                    if distance <= self.limits.max_alias_depth {
+                        self.stray_decimal(subject, node, at, false);
+                    }
+                }
+            } else {
+                self.stray_decimal(Subject::Defined(node), node, at, false);
+            }
+        }
         if text(node, "kind") == Some("sequence") {
             if let Some(items) = text(node, "items") {
                 self.decimal_policy_site(items, None, &child(at, "items"));
@@ -544,12 +587,30 @@ impl<'a> Check<'a> {
         }
         if text(node, "kind") == Some("option") {
             if let Some(inner) = text(node, "inner") {
-                if matches!(self.symbols.resolve(inner).0, Subject::Clock) {
+                if !self.symbols.declares(inner) && !quantity(inner) {
                     self.emit(
-                        INVALID_OPTION_INNER,
+                        UNRESOLVED_OPTION_INNER,
                         child(at, "inner"),
-                        "an option inner is no clock",
+                        "the option inner resolves to no declared type",
                     );
+                } else {
+                    match self.symbols.resolve(inner).0 {
+                        Subject::Clock => self.emit(
+                            INVALID_OPTION_INNER,
+                            child(at, "inner"),
+                            "an option inner is no clock",
+                        ),
+                        Subject::Defined(definition)
+                            if text(definition, "kind") == Some("option") =>
+                        {
+                            self.emit(
+                                INVALID_OPTION_INNER,
+                                child(at, "inner"),
+                                "an option inner is no option",
+                            )
+                        }
+                        _ => {}
+                    }
                 }
             }
         }
@@ -871,7 +932,10 @@ impl<'a> Check<'a> {
                     Subject::Defined(definition) => text(definition, "scalar"),
                     _ => None,
                 };
-                if scalar.is_none() || distance > self.limits.max_alias_depth {
+                // A type reference that ends at nothing or closes a cycle is
+                // reported where it is at fault, not by its unit.
+                let reported = matches!(subject, Subject::Missing | Subject::Cycle);
+                if !reported && (scalar.is_none() || distance > self.limits.max_alias_depth) {
                     self.emit(
                         UNIT_ON_NON_SCALAR,
                         child(at, "unit"),
@@ -891,6 +955,10 @@ impl<'a> Check<'a> {
         if let Some(target) = text(node, "typeRef") {
             self.decimal_policy_site(target, Some((node, at)), at);
             self.default_value(node, target, at);
+            let (subject, distance) = self.symbols.resolve(target);
+            if distance <= self.limits.max_alias_depth {
+                self.stray_decimal(subject, node, at, false);
+            }
         }
         self.constraints(node, at);
     }
@@ -982,6 +1050,10 @@ impl<'a> Check<'a> {
             let at = child(at, "returns");
             if let Some(start) = text(returns, "typeRef") {
                 self.decimal_policy_site(start, Some((returns, &at)), &at);
+                let (subject, distance) = self.symbols.resolve(start);
+                if distance <= self.limits.max_alias_depth {
+                    self.stray_decimal(subject, returns, &at, true);
+                }
             }
             self.named(
                 returns,

@@ -1622,7 +1622,8 @@ mod tests {
     /// A tuple position `typeRef` starts a decimal walk: one naming the native
     /// decimal with no policy is missing a policy, and one naming an alias that
     /// carries a policy over a decimal scalar that carries one is a conflict at the
-    /// nearer node.
+    /// nearer node. The conflict is built from two nodes only the position
+    /// reaches, so no other position or field of the document is judged by it.
     #[test]
     #[trace("TC-2238", "FR-144-AC-47")]
     fn a_tuple_position_starts_a_decimal_walk() {
@@ -1641,20 +1642,137 @@ mod tests {
             )]
         );
         let more = parse(
-            r#"[{"op":"add","path":"/ir/types/10/positions/0/typeRef","value":"ix://agent-ix/conformance/Millis"},
-                {"op":"add","path":"/ir/types/1/scalar","value":"decimal"},
-                {"op":"add","path":"/ir/types/1/decimal","value":{"precision":5,"scale":0}},
-                {"op":"add","path":"/ir/types/2/decimal","value":{"precision":10,"scale":2}}]"#,
+            r#"[{"op":"add","path":"/ir/types/-","value":{"displayName":"Dec","roles":[],"origin":{"source":{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/extra.tsp","startLine":200,"startColumn":1}},
+                  "constraints":[],"extensions":[],"unknownPolicy":"reject",
+                  "identity":"ix://agent-ix/conformance/Dec","kind":"scalar","scalar":"decimal",
+                  "decimal":{"precision":5,"scale":0}}},
+                {"op":"add","path":"/ir/types/-","value":{"displayName":"DecAlias","roles":[],"origin":{"source":{"sourceIdentity":"ix://agent-ix/filament-core-data/source/typespec","path":"model/extra.tsp","startLine":210,"startColumn":1}},
+                  "constraints":[],"extensions":[],"unknownPolicy":"reject",
+                  "identity":"ix://agent-ix/conformance/DecAlias","kind":"alias",
+                  "target":"ix://agent-ix/conformance/Dec","decimal":{"precision":10,"scale":2}}},
+                {"op":"add","path":"/ir/types/10/positions/0/typeRef","value":"ix://agent-ix/conformance/DecAlias"}]"#,
         )
         .expect("conflict ops");
         ops.extend(more.as_array().expect("array").iter().cloned());
         let conflict = apply(&base, &ops).expect("conflict ops apply");
-        assert_eq!(
-            admitted(&conflict),
-            [(
-                "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
-                "/ir/types/2/decimal".to_owned()
-            )]
-        );
+        let want = [(
+            "agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT",
+            "/ir/types/12/decimal".to_owned(),
+        )];
+        assert_eq!(admitted(&conflict), want);
+        let reader: Vec<_> = agent_ix_semantic_ir::decide(&conflict)
+            .diagnostics
+            .into_iter()
+            .map(|row| (row.code, row.pointer))
+            .collect();
+        assert_eq!(reader, want, "the Rust IR reader on the same document");
+    }
+
+    /// The settled cases: map `unique`, a decimal policy whose walk reaches no
+    /// decimal, a unit through a broken alias, option `inner`, map keys, element and
+    /// payload types and defaults each give the admission the diagnostics the case
+    /// states, the ones the Rust IR reader and the oracle give.
+    #[test]
+    #[trace(
+        "TC-2260",
+        "TC-2261",
+        "TC-2262",
+        "TC-2263",
+        "TC-2264",
+        "TC-2265",
+        "TC-2266",
+        "TC-2267",
+        "TC-2268",
+        "TC-2269",
+        "TC-2270",
+        "TC-2271",
+        "TC-2272",
+        "TC-2273",
+        "TC-2274",
+        "TC-2275",
+        "TC-2276",
+        "TC-2277",
+        "TC-2278",
+        "FR-144-AC-48",
+        "FR-144-AC-49",
+        "FR-144-AC-50",
+        "FR-144-AC-51",
+        "FR-144-AC-52",
+        "FR-144-AC-53",
+        "FR-144-AC-54",
+        "FR-144-AC-55",
+        "FR-144-AC-56",
+        "FR-144-AC-57",
+        "FR-144-AC-58",
+        "FR-029-AC-14",
+        "FR-050-AC-34",
+        "FR-068-AC-58",
+        "FR-068-AC-59",
+        "FR-068-AC-60",
+        "FR-068-AC-61",
+        "FR-148-AC-11",
+        "FR-148-AC-12"
+    )]
+    fn the_admission_gives_each_settled_case_its_authored_diagnostics() {
+        let base = parse(CORE).expect("core base");
+        let cases: [&str; 28] = [
+            include_str!("../../../../conformance/cases/constraint/CONS-062.json"),
+            include_str!("../../../../conformance/cases/constraint/CONS-063.json"),
+            include_str!("../../../../conformance/cases/constraint/CONS-064.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-017.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-018.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-019.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-020.json"),
+            include_str!("../../../../conformance/cases/scalar/SCAL-021.json"),
+            include_str!("../../../../conformance/cases/operation/OP-020.json"),
+            include_str!("../../../../conformance/cases/operation/OP-021.json"),
+            include_str!("../../../../conformance/cases/alias/ALIAS-020.json"),
+            include_str!("../../../../conformance/cases/alias/ALIAS-021.json"),
+            include_str!("../../../../conformance/cases/alias/ALIAS-022.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-016.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-017.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-018.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-019.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-020.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-021.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-022.json"),
+            include_str!("../../../../conformance/cases/sequence-map/SEQMAP-023.json"),
+            include_str!("../../../../conformance/cases/union/UNION-014.json"),
+            include_str!("../../../../conformance/cases/union/UNION-015.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-011.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-012.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-013.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-014.json"),
+            include_str!("../../../../conformance/cases/field-default/DEF-015.json"),
+        ];
+        for text in cases {
+            let case = parse(text).expect("case");
+            let id = case.get("id").and_then(Json::as_str).expect("id");
+            let bundle = apply(&base, crate::array(&case, "ops")).expect("case materializes");
+            let mut found: Vec<(String, String)> = admitted(&bundle)
+                .into_iter()
+                .map(|(code, pointer)| (pointer, code.to_owned()))
+                .collect();
+            let mut wanted: Vec<(String, String)> =
+                crate::array(case.get("expected").expect("expected"), "diagnostics")
+                    .iter()
+                    .map(|row| {
+                        (
+                            row.get("pointer")
+                                .and_then(Json::as_str)
+                                .expect("pointer")
+                                .to_owned(),
+                            row.get("diagnostic")
+                                .and_then(|diagnostic| diagnostic.get("code"))
+                                .and_then(Json::as_str)
+                                .expect("code")
+                                .to_owned(),
+                        )
+                    })
+                    .collect();
+            found.sort();
+            wanted.sort();
+            assert_eq!(found, wanted, "{id}");
+        }
     }
 }

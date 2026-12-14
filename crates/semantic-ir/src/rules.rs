@@ -688,12 +688,72 @@ impl<'a> Document<'a> {
                 DECIMAL_POLICY_CONFLICT,
                 "a decimal resolution walk carries more than one policy",
             );
-        } else if resolved.scalar() != "decimal" && policies.count > 0 {
+        }
+    }
+
+    /// A member that carries `decimal` applies it only to a decimal subject:
+    /// when the walk from its `typeRef` ends at anything but a decimal scalar
+    /// the policy raises `DECIMAL_POLICY_CONFLICT` at its own `decimal`. A
+    /// walk that resolves to nothing is the reference rules', and a clock or a
+    /// quantity field or parameter is the member shape's; an operation result
+    /// over the clock raises this conflict and no clock-member code.
+    #[implements("FR-144-AC-48", "FR-144-AC-49", "FR-144-AC-53")]
+    fn stray_member_decimal(&self, position: &TypePosition<'a>, sink: &mut Sink<'_>) {
+        if position.subject.get("decimal").is_none() {
+            return;
+        }
+        let result = position.kind == TypePositionKind::OperationReturn;
+        let stray = match self.special_of(position.identity) {
+            Some(Special::Clock) if result => true,
+            Some(_) => return,
+            None => match self.resolve(position.identity) {
+                Some(resolved) => resolved.scalar() != "decimal",
+                None => return,
+            },
+        };
+        if stray {
             sink.emit(
-                pointer,
+                child(&position.pointer, "decimal"),
                 DECIMAL_POLICY_CONFLICT,
                 "a decimal policy applies only to a decimal subject",
             );
+        }
+    }
+
+    /// A type definition that carries `decimal` applies it only to a decimal
+    /// subject: a scalar definition of another scalar, a kind that is no
+    /// scalar, and an alias whose chain ends at anything but a decimal scalar
+    /// raise `DECIMAL_POLICY_CONFLICT` once at the definition's `decimal`,
+    /// whether or not a position names it. An alias whose chain ends at nothing
+    /// is the alias rule's to report.
+    #[implements("FR-144-AC-50", "FR-144-AC-51", "FR-144-AC-52")]
+    fn stray_type_decimal(&self, sink: &mut Sink<'_>) {
+        for (position, definition) in self.types.iter().enumerate() {
+            if definition.get("decimal").is_none() {
+                continue;
+            }
+            let stray = if self.is_alias_definition(definition) {
+                let Some(target) = definition.get("target").and_then(Json::as_str) else {
+                    continue;
+                };
+                match self.special_of(target) {
+                    Some(Special::Clock) => true,
+                    Some(_) => continue,
+                    None => match self.resolve(target) {
+                        Some(resolved) => resolved.scalar() != "decimal",
+                        None => continue,
+                    },
+                }
+            } else {
+                definition.get("scalar").and_then(Json::as_str) != Some("decimal")
+            };
+            if stray {
+                sink.emit(
+                    child(&index("/ir/types", position), "decimal"),
+                    DECIMAL_POLICY_CONFLICT,
+                    "a decimal policy applies only to a decimal subject",
+                );
+            }
         }
     }
 
@@ -1521,6 +1581,7 @@ fn per_type<'a>(
                 position.subject,
                 &position.pointer,
                 special == Some(Special::Clock),
+                position.kind == TypePositionKind::OperationReturn,
                 sink,
             );
             return;
@@ -1551,6 +1612,7 @@ fn per_type<'a>(
                     position.subject,
                     &position.pointer,
                     position.identity == CLOCK_TYPE_REF,
+                    position.kind == TypePositionKind::OperationReturn,
                     sink,
                 );
             }
@@ -1573,6 +1635,17 @@ fn per_type<'a>(
             );
         }
     });
+    document.type_positions(|position| {
+        if matches!(
+            position.kind,
+            TypePositionKind::FieldType
+                | TypePositionKind::ParameterType
+                | TypePositionKind::OperationReturn
+        ) {
+            document.stray_member_decimal(&position, sink);
+        }
+    });
+    document.stray_type_decimal(sink);
     let mut alias_memo = AliasMemo::new();
     let cycle_members = alias_cycle_members(document);
     for (position, definition) in document.types.iter().enumerate() {
@@ -1965,7 +2038,13 @@ fn key_end(document: &Document<'_>, declared: &HashSet<String>, identity: &str) 
             };
         }
         if !declared.contains(at) {
-            return KeyEnd::Unresolved;
+            // An alias target that names no declared type is the alias
+            // rule's to report; only the `keys` identity itself is unresolved.
+            return if at == identity {
+                KeyEnd::Unresolved
+            } else {
+                KeyEnd::Scalar
+            };
         }
         if !seen.insert(at) {
             return KeyEnd::Scalar;
@@ -2240,7 +2319,7 @@ fn duplicate_names(items: &[Json], items_at: &str, code: &'static str, sink: &mu
 }
 
 /// FR-146 special members carry no scalar value, policy, or constraints.
-fn special_member_shape(member: &Json, at: &str, clock: bool, sink: &mut Sink<'_>) {
+fn special_member_shape(member: &Json, at: &str, clock: bool, result: bool, sink: &mut Sink<'_>) {
     let code = if clock {
         INVALID_CLOCK_MEMBER
     } else {
@@ -2258,7 +2337,9 @@ fn special_member_shape(member: &Json, at: &str, clock: bool, sink: &mut Sink<'_
         invalid.push("defaultKind");
     }
     for forbidden in ["defaultValue", "unit", "decimal", "textProfile"] {
-        if member.has(forbidden) {
+        // A result over the clock carries `decimal` as any result does: the
+        // policy rule reports it (FR-144), the clock-member rule does not.
+        if member.has(forbidden) && !(clock && result && forbidden == "decimal") {
             invalid.push(forbidden);
         }
     }
@@ -2337,9 +2418,14 @@ fn field_rules(
             continue;
         }
         if field.has("unit") {
+            // A reference that resolves to nothing is the reference rules' to
+            // report, an alias that ends at nothing or in a cycle included.
             let scalar = type_ref
-                .and_then(|identity| document.resolve(identity))
-                .map(|resolved| resolved.kind() == "scalar")
+                .map(|identity| {
+                    document
+                        .resolve(identity)
+                        .is_none_or(|resolved| resolved.kind() == "scalar")
+                })
                 .unwrap_or(false);
             if !scalar {
                 sink.emit(
@@ -2431,7 +2517,7 @@ fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
             (kind == "scalar" && matches!(scalar, "string" | "bytes"))
                 || matches!(kind, "sequence" | "map")
         }
-        "unique" => matches!(kind, "sequence" | "map"),
+        "unique" => kind == "sequence",
         _ => true,
     }
 }
@@ -2481,21 +2567,21 @@ fn is_canonical_decimal(text: &str) -> bool {
     fraction.chars().all(|ch| ch.is_ascii_digit()) && !fraction.ends_with('0')
 }
 
-#[implements("FR-144-AC-30", "FR-144-AC-36")]
-fn validate_value_site(
+/// The code of the refusal a value site draws, and `None` when its spelling
+/// is the subject's.
+#[implements("FR-144-AC-55", "FR-144-AC-56")]
+fn value_site_code(
     value: &Json,
     scalar: &str,
     policy: Option<(u32, u32)>,
-    pointer: String,
     default: bool,
-    sink: &mut Sink<'_>,
-) {
-    let code = if default {
-        INVALID_DEFAULT_VALUE
-    } else if scalar == "integer"
+) -> Option<&'static str> {
+    let code = if scalar == "integer"
         && matches!(value, Json::Str(text) if is_canonical_integer(text) && parse_i128(text).is_none())
     {
         INTEGER_OUTSIDE_I128
+    } else if default {
+        INVALID_DEFAULT_VALUE
     } else {
         INVALID_OPERAND
     };
@@ -2513,7 +2599,23 @@ fn validate_value_site(
         "boolean" => default || matches!(value, Json::Bool(_)),
         _ => true,
     };
-    if !valid {
+    if valid {
+        None
+    } else {
+        Some(code)
+    }
+}
+
+#[implements("FR-144-AC-30", "FR-144-AC-36")]
+fn validate_value_site(
+    value: &Json,
+    scalar: &str,
+    policy: Option<(u32, u32)>,
+    pointer: String,
+    default: bool,
+    sink: &mut Sink<'_>,
+) {
+    if let Some(code) = value_site_code(value, scalar, policy, default) {
         sink.emit(
             pointer,
             code,
@@ -2539,8 +2641,17 @@ fn validate_default_value(
         .is_none_or(|upper| upper.as_i64().is_none_or(|value| value > 1));
     if collection {
         if let Json::Array(items) = value {
-            for (position, item) in items.iter().enumerate() {
-                validate_value_site(item, scalar, policy, index(&pointer, position), true, sink);
+            // One defect, one site: the first element that breaks the rule
+            // names the code, at the `defaultValue`.
+            if let Some(code) = items
+                .iter()
+                .find_map(|item| value_site_code(item, scalar, policy, true))
+            {
+                sink.emit(
+                    pointer,
+                    code,
+                    "the numeric value is not spelled for its subject scalar",
+                );
             }
         } else {
             sink.emit(
@@ -2551,7 +2662,13 @@ fn validate_default_value(
         }
         return;
     }
-    validate_value_site(value, scalar, policy, pointer, true, sink);
+    if let Some(code) = value_site_code(value, scalar, policy, true) {
+        sink.emit(
+            pointer,
+            code,
+            "the numeric value is not spelled for its subject scalar",
+        );
+    }
 }
 
 fn float32_exact(value: f64) -> bool {
@@ -3356,7 +3473,7 @@ mod tests {
     /// #199/#200 review finding 1): before the fix this recursed through
     /// `field_of` with no bound and overflowed the stack. `decide` must
     /// return, not abort the process, and the cycle must not resolve to a
-    /// scalar.
+    /// scalar, so the unit is not judged and the typeRef reports once.
     ///
     /// Tracing: TC-1805
     /// ACs: FR-059-AC-11
@@ -3393,8 +3510,8 @@ mod tests {
         assert!(
             diagnostics
                 .iter()
-                .any(|located| located.code == UNIT_ON_NON_SCALAR),
-            "a unit on a field whose typeRef closes a cycle resolves to no scalar: {diagnostics:?}"
+                .all(|located| located.code != UNIT_ON_NON_SCALAR),
+            "a unit on a field whose typeRef closes a cycle is reported by the typeRef alone: {diagnostics:?}"
         );
         assert!(
             diagnostics

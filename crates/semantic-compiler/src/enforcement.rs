@@ -487,17 +487,10 @@ fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<Str
 }
 
 /// The constraints no target can enforce, found once for every target: a
-/// `unique` over a map, a bound over a duration, a `format` outside the
-/// registry, each in a type's list or in a member's own list, at the
+/// bound over a duration, a `format` outside the registry, each in a type's list or in a member's own list, at the
 /// constraint's pointer, a `pattern` the Rust matcher cannot lower, and a map
 /// whose key type carries a constraint, at the map's `keys`.
-#[implements(
-    "FR-100-AC-29",
-    "FR-100-AC-31",
-    "FR-100-AC-32",
-    "FR-100-AC-40",
-    "FR-100-AC-57"
-)]
+#[implements("FR-100-AC-31", "FR-100-AC-32", "FR-100-AC-40", "FR-100-AC-57")]
 fn unsupported(
     ir: &Json,
     constrained: &BTreeMap<&str, Vec<&Json>>,
@@ -543,13 +536,9 @@ fn unsupported(
         }
         for (pointer, entry, subject) in sites {
             let keyword = text(entry, "keyword");
-            let (kind, scalar) = resolved(ir, subject);
+            let (_, scalar) = resolved(ir, subject);
             let identity = text(entry, "identity");
             let refusal = match keyword {
-                "unique" if kind == Some("map") => Some((
-                    "agent-ix.semantic-ir.CONSTRAINT_NOT_APPLICABLE",
-                    format!("names the keyword unique, which does not apply to the map {subject}"),
-                )),
                 "min" | "max" | "exclusiveMin" | "exclusiveMax"
                     if scalar.as_deref() == Some("duration") =>
                 {

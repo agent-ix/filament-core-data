@@ -3470,8 +3470,9 @@ fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
 }
 
 /// `unique` over a map applies to no subject, in a type's list, in a list that
-/// names the map, in an alias's list or in a member's own list: every target
-/// refuses it once, with one code, at the entry's pointer.
+/// names the map, in an alias's list or in a member's own list: the readers
+/// refuse it at admission, so every target gives that one diagnostic, once,
+/// with one code, and generation adds no refusal of its own.
 #[trace("TC-2161", "FR-100-AC-29")]
 #[test]
 fn unique_on_a_map_is_refused_alike_by_every_target() {
@@ -3509,18 +3510,15 @@ fn unique_on_a_map_is_refused_alike_by_every_target() {
                     .push(field);
             }
         }
-        let mut sites = Vec::new();
         for target in FIVE {
             let found = blocking(&ir, target);
             assert_eq!(found.len(), 1, "{target} {site}: {found:#?}");
             assert_eq!(found[0].0, code, "{target} {site}: {found:#?}");
-            sites.push(found[0].1.split(':').next().unwrap().to_owned());
+            assert!(
+                !found[0].1.contains("names the keyword unique"),
+                "{target} {site}: generation adds no refusal of its own: {found:#?}"
+            );
         }
-        assert!(
-            sites.windows(2).all(|pair| pair[0] == pair[1]),
-            "{site}: {sites:?}"
-        );
-        assert!(sites[0].starts_with("/ir/types/"), "{site}: {sites:?}");
     }
 }
 
