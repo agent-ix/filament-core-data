@@ -29,6 +29,15 @@ pub(super) const HELPER: &str = r#"function checkNative(
 		case "bytes":
 			accepted = typeof candidate === "string" && isBase64(candidate);
 			break;
+		case "datetime":
+			accepted = typeof candidate === "string" && isRfc3339DateTime(candidate);
+			break;
+		case "date":
+			accepted = typeof candidate === "string" && isRfc3339Date(candidate);
+			break;
+		case "uuid":
+			accepted = typeof candidate === "string" && isCanonicalUuid(candidate);
+			break;
 		default:
 			accepted = typeof candidate === "string";
 	}

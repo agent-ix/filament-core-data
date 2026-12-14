@@ -701,6 +701,8 @@ fn main() {
                 say("repeat", root("Distinct", r#"["a", "a"]"#));
                 say("distinct", root("Distinct", r#"["a", "b"]"#));
                 say("named", root("Loose", r#"["a", "a"]"#));
+                say("aliased", root("Plainu", r#"["a", "a"]"#));
+                say("aliased_distinct", root("Plainu", r#"["a", "b"]"#));
                 let class = py.import("generated_models.Distinct").unwrap().getattr("Distinct").unwrap();
                 let built = if class.hasattr("model_fields").unwrap() {
                     class.call1((vec!["a", "a"],)).map(|_| "accepted").unwrap_or("refused").to_owned()
@@ -3283,7 +3285,18 @@ fn unique_on_a_map_is_refused_alike_by_every_target() {
 #[trace("TC-2162", "FR-156-AC-39")]
 #[test]
 fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python() {
-    let ir = verdict_fixture();
+    let mut ir = verdict_fixture();
+    let mut plain = type_mut(&mut ir, "Loose").clone();
+    plain["identity"] = json!("ix://agent-ix/verdicts/Plainu");
+    plain["displayName"] = json!("Plainu");
+    plain["kind"] = json!("alias");
+    plain["target"] = json!("ix://agent-ix/verdicts/Loose");
+    plain.as_object_mut().unwrap().remove("items");
+    let mut unique = type_mut(&mut ir, "Distinct")["constraints"][0].clone();
+    unique["identity"] = json!("ix://agent-ix/verdicts/constraint/Plainu/unique");
+    unique["appliesTo"] = json!("ix://agent-ix/verdicts/Plainu");
+    plain["constraints"] = json!([unique]);
+    ir["types"].as_array_mut().unwrap().push(plain);
     for target in ["python-pydantic-v2", "python-dataclass"] {
         let scratch = tempfile::tempdir().unwrap();
         let got = run_python(&ir, target, "unique-root", scratch.path());
@@ -3291,6 +3304,8 @@ fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python
         assert_eq!(answer(&got, "distinct"), "accepted", "{target}");
         assert_eq!(answer(&got, "named"), "refused", "{target}");
         assert_eq!(answer(&got, "built"), "refused", "{target}");
+        assert_eq!(answer(&got, "aliased"), "refused", "{target}");
+        assert_eq!(answer(&got, "aliased_distinct"), "accepted", "{target}");
     }
 }
 
@@ -3342,6 +3357,41 @@ fn every_target_accepts_the_same_format_names() {
                 !accepted.contains(name),
                 "{target} {name}: {diagnostics:#?}"
             );
+        }
+    }
+}
+
+/// A unique named sequence over a record, whose alias in the dataclass profile
+/// wraps over several lines at some name lengths, generates in every target
+/// and in both Python profiles keeps its walk.
+#[trace("TC-2165", "FR-156-AC-39")]
+#[test]
+fn a_unique_named_sequence_generates_in_every_python_profile_at_every_name_length() {
+    for length in 1..=40 {
+        let mut ir = verdict_fixture();
+        let name = format!("Seq{}", "Q".repeat(length));
+        let mut sequence = type_mut(&mut ir, "Distinct").clone();
+        let identity = format!("ix://agent-ix/verdicts/{name}");
+        sequence["identity"] = json!(identity);
+        sequence["displayName"] = json!(name);
+        for (at, entry) in sequence["constraints"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .enumerate()
+        {
+            entry["appliesTo"] = json!(identity);
+            entry["identity"] = json!(format!("{identity}/constraint{at}"));
+        }
+        ir["types"].as_array_mut().unwrap().push(sequence);
+        for target in ["python-pydantic-v2", "python-dataclass"] {
+            let scratch = tempfile::tempdir().unwrap();
+            let diagnostics = generate_diagnostics(&ir, target, scratch.path());
+            let blocking: Vec<_> = diagnostics
+                .iter()
+                .filter(|entry| entry["blocking"] == json!(true))
+                .collect();
+            assert!(blocking.is_empty(), "{target} {length}: {blocking:#?}");
         }
     }
 }

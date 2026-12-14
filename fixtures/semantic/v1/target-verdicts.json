@@ -2830,6 +2830,69 @@
 						}
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Raw",
+				"displayName": "Raw",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/raw.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Raw/at",
+						"name": "at",
+						"typeRef": "ix://filament/native/Timestamp",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/raw.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Raw/id",
+						"name": "id",
+						"typeRef": "ix://filament/native/UUID",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/raw.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -5037,6 +5100,214 @@
 			},
 			"rule": "FR-066 format names",
 			"rationale": "A date that does not exist is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-valid",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A member typed by the native Timestamp and UUID accepts their wire forms.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			}
+		},
+		{
+			"id": "native-date-only",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date alone is not a Timestamp.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-hour-24",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01T24:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "Hour 24 is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-impossible-day",
+			"type": "Raw",
+			"value": {
+				"at": "2023-02-29T00:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A day that does not exist is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-space-separator",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01 00:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A space is not a date-time separator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-offset-without-colon",
+			"type": "Raw",
+			"value": {
+				"at": "2024-01-01T00:00:00+0100",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "An offset needs its colon.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-uuid-braces",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "{123e4567-e89b-42d3-a456-426614174000}"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A braced UUID is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-uuid-urn",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "urn:uuid:123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A urn UUID is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "native-uuid-non-hex",
+			"type": "Raw",
+			"value": {
+				"at": "2024-05-06T07:08:09Z",
+				"id": "123e4567-e89b-42d3-a456-42661417400g"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A non-hexadecimal digit is refused.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-space-separator",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-01-01 00:00:00Z",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A space is not a date-time separator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "stamped-offset-without-colon",
+			"type": "Stamped",
+			"value": {
+				"at": "2024-01-01T00:00:00+0100",
+				"id": "123e4567-e89b-42d3-a456-426614174000"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "An offset needs its colon.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "format-date-with-time",
+			"type": "Addressed",
+			"value": {
+				"day": "2024-01-01T00:00:00Z",
+				"span": "PT1H"
+			},
+			"rule": "FR-032 Timestamp and UUID wire forms",
+			"rationale": "A date-time is not a date.",
 			"verdicts": {
 				"json-schema": "reject",
 				"rust": "reject",
