@@ -7,12 +7,14 @@ use agent_ix_semantic_compiler::{
 };
 use agent_ix_semantic_ir::json::{parse, Json};
 use ix_trace_rs::trace;
+use jsonschema::{Draft, Registry};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::Path,
     process::Command,
+    time::{Duration, Instant},
 };
 
 #[path = "mapping_outcomes/table.rs"]
@@ -123,7 +125,7 @@ fn document(sample: u64) -> Value {
         .iter_mut()
         .find(|node| node["displayName"] == "Text")
         .unwrap();
-    text["constraints"][0]["operands"]["value"] = json!(1 + (sample >> 32) % 13);
+    text["constraints"][0]["operands"]["value"] = json!(Plan::of(sample).text_min);
     let node = types
         .iter_mut()
         .find(|node| node["displayName"] == "Node")
@@ -147,20 +149,174 @@ fn document(sample: u64) -> Value {
     base["typeRef"] = json!("ix://agent-ix/conformance/Node");
     base["multiplicity"]["lower"] = json!(0);
     fields.push(base);
-    bundle["ir"].take()
+    let mut ir = bundle["ir"].take();
+    structure(&mut ir, &Plan::of(sample));
+    ir
+}
+
+/// The structural choices one seeded document makes. The generator builds the
+/// IR from them and `payload_pair` builds the wire values from them, so the
+/// payloads state the intent of the seed and are never read back from the
+/// generated crate or schema.
+struct Plan {
+    text_min: usize,
+    count_min: u32,
+    count_max: u32,
+    ratio_low: u32,
+    extra_statuses: usize,
+    union_arm: usize,
+    map_entries: usize,
+    minor: u32,
+}
+
+impl Plan {
+    fn of(sample: u64) -> Plan {
+        Plan {
+            text_min: 1 + ((sample >> 32) % 13) as usize,
+            count_min: ((sample >> 8) % 5) as u32,
+            count_max: 100 + ((sample >> 16) % 900) as u32,
+            ratio_low: ((sample >> 20) % 3) as u32,
+            extra_statuses: ((sample >> 24) % 3) as usize,
+            union_arm: ((sample >> 28) % 3) as usize,
+            map_entries: 1 + ((sample >> 30) % 3) as usize,
+            minor: 1 + ((sample >> 33) % 50) as u32,
+        }
+    }
+
+    fn version(&self) -> String {
+        format!("1.{}.0", self.minor)
+    }
+
+    fn ratio_min(&self) -> String {
+        format!("{}.25", self.ratio_low)
+    }
+
+    fn ratio_max(&self) -> String {
+        format!("{}.75", self.ratio_low + 6)
+    }
+
+    fn status_names(&self) -> Vec<String> {
+        ["draft".to_owned(), "final".to_owned()]
+            .into_iter()
+            .chain((0..self.extra_statuses).map(|at| format!("extra{at}")))
+            .collect()
+    }
+}
+
+fn conformance_id(name: &str) -> String {
+    format!("ix://agent-ix/conformance/{name}")
+}
+
+fn type_named<'a>(ir: &'a mut Value, name: &str) -> &'a mut Value {
+    ir["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|node| node["displayName"] == name)
+        .unwrap_or_else(|| panic!("no type {name}"))
+}
+
+/// Applies the six structural variants to the core document: a union with one
+/// more payload arm, a map, a constrained integer and a constrained decimal,
+/// an enum with seeded members, an alias of an alias, and a version bump.
+fn structure(ir: &mut Value, plan: &Plan) {
+    // Constrained integer: the declared lower bound moves and an upper bound is added.
+    let count = type_named(ir, "Count").clone();
+    let mut bounded = count.clone();
+    bounded["constraints"][0]["operands"]["value"] = json!(plan.count_min.to_string());
+    let mut upper = bounded["constraints"][0].clone();
+    upper["identity"] = json!(conformance_id("constraint/count-max"));
+    upper["keyword"] = json!("max");
+    upper["operands"]["value"] = json!(plan.count_max.to_string());
+    upper["diagnosticCode"] = json!("agent-ix.conformance.COUNT_MAX");
+    bounded["constraints"].as_array_mut().unwrap().push(upper);
+    *type_named(ir, "Count") = bounded;
+
+    // Constrained decimal.
+    let mut ratio = count;
+    ratio["identity"] = json!(conformance_id("Ratio"));
+    ratio["displayName"] = json!("Ratio");
+    ratio["scalar"] = json!("decimal");
+    ratio["decimal"] = json!({"precision": 12, "scale": 2});
+    let mut lower = ratio["constraints"][0].clone();
+    lower["appliesTo"] = json!(conformance_id("Ratio"));
+    let mut upper = lower.clone();
+    lower["identity"] = json!(conformance_id("constraint/ratio-min"));
+    lower["keyword"] = json!("min");
+    lower["operands"]["value"] = json!(plan.ratio_min());
+    lower["diagnosticCode"] = json!("agent-ix.conformance.RATIO_MIN");
+    upper["identity"] = json!(conformance_id("constraint/ratio-max"));
+    upper["keyword"] = json!("max");
+    upper["operands"]["value"] = json!(plan.ratio_max());
+    upper["diagnosticCode"] = json!("agent-ix.conformance.RATIO_MAX");
+    ratio["constraints"] = json!([lower, upper]);
+
+    // Nested alias: Ticks is an alias of the alias Millis.
+    let mut ticks = type_named(ir, "Millis").clone();
+    ticks["identity"] = json!(conformance_id("Ticks"));
+    ticks["displayName"] = json!("Ticks");
+    ticks["target"] = json!(conformance_id("Millis"));
+
+    // Enum: seeded extra members.
+    let status = type_named(ir, "Status");
+    for (at, name) in plan.status_names().iter().enumerate().skip(2) {
+        let mut variant = status["variants"][0].clone();
+        variant["identity"] = json!(conformance_id(&format!("variant/status-{name}")));
+        variant["name"] = json!(name);
+        variant["origin"]["source"]["startLine"] = json!(2 + at);
+        status["variants"].as_array_mut().unwrap().push(variant);
+    }
+
+    // Union with a payload: a third arm carries the enum.
+    let payload = type_named(ir, "Payload");
+    let mut arm = payload["variants"][0].clone();
+    arm["identity"] = json!(conformance_id("variant/payload-status"));
+    arm["name"] = json!("status");
+    arm["payloadType"] = json!(conformance_id("Status"));
+    arm["origin"]["source"]["startLine"] = json!(4);
+    payload["variants"].as_array_mut().unwrap().push(arm);
+
+    // Map: reached through the existing `attrs` member of Node. Two members join it.
+    let node = type_named(ir, "Node");
+    let fields = node["fields"].as_array_mut().unwrap();
+    let attrs = fields
+        .iter()
+        .find(|field| field["name"] == "attrs")
+        .unwrap()
+        .clone();
+    for (name, type_name, line) in [("ratio", "Ratio", 70), ("ticks", "Ticks", 71)] {
+        let mut field = attrs.clone();
+        field["identity"] = json!(conformance_id(&format!("Node/{name}")));
+        field["name"] = json!(name);
+        field["typeRef"] = json!(conformance_id(type_name));
+        field["origin"]["source"]["startLine"] = json!(line);
+        fields.push(field);
+    }
+    let types = ir["types"].as_array_mut().unwrap();
+    types.push(ratio);
+    types.push(ticks);
+
+    // Version bump.
+    ir["package"]["version"] = json!(plan.version());
 }
 
 fn generate(ir: Json) -> Generation {
+    generate_for(Target::Rust, ir)
+}
+
+fn generate_for(target: Target, ir: Json) -> Generation {
     let mut envelope: Value = serde_json::from_str(REQUEST).unwrap();
     envelope["profile"] = serde_json::from_str(PROFILE).unwrap();
     envelope["mappings"] = json!([]);
-    envelope["backend"] = rust_serde::backend();
+    if target == Target::Rust {
+        envelope["backend"] = rust_serde::backend();
+    }
     let mut envelope = parse(&envelope.to_string()).unwrap();
     let Json::Object(members) = &mut envelope else {
         unreachable!()
     };
     members.iter_mut().find(|(name, _)| name == "ir").unwrap().1 = ir;
-    generate_target(Target::Rust, &envelope, |text, _| text.to_owned()).unwrap()
+    generate_target(target, &envelope, |text, _| text.to_owned()).unwrap()
 }
 
 fn generate_value(ir: &Value) -> Generation {
@@ -453,6 +609,237 @@ fn seeded_schema_fuzz_refuses_without_emitting_artifacts() {
             result.diagnostics
         );
     }
+}
+
+/// Every this-many-th document of the seeded set is built and exercised.
+const BUILD_EVERY: usize = 16;
+/// The documents that are built and exercised.
+const BUILDS: usize = DOCUMENTS / BUILD_EVERY;
+/// The most wall time the builds and payload checks of one run may take.
+const ROUND_TRIP_BUDGET: Duration = Duration::from_secs(600);
+
+/// A wire payload for `Node` that the seed intends to be accepted, and the same
+/// payload with one constraint broken.
+struct Pair {
+    valid: Value,
+    broken: Value,
+    broken_by: &'static str,
+}
+
+/// Built from the plan the document was generated from, so each value states the
+/// seed's intent rather than anything a generated artifact says.
+fn payload_pair(plan: &Plan, case: usize) -> Pair {
+    let status = plan.status_names().pop().unwrap();
+    // A text long enough for the document's own minimum length.
+    let text = |tag: &str| format!("{tag}{}", "_".repeat(plan.text_min));
+    let union = [
+        json!({"kind": "text", "value": text("body")}),
+        json!({"kind": "count", "value": plan.count_min + 1}),
+        json!({"kind": "status", "value": status}),
+    ][plan.union_arm]
+        .clone();
+    let attrs: serde_json::Map<String, Value> = (0..plan.map_entries)
+        .map(|at| (format!("k{at}"), json!(text(&format!("v{at}")))))
+        .collect();
+    let valid = json!({
+        "id": text("node-1"),
+        "label": text("label"),
+        "elapsed": plan.count_min + 3,
+        "status": status,
+        "tags": [text("a"), text("b")],
+        "attrs": attrs,
+        "payload": union,
+        "ratio": format!("{}.50", plan.ratio_low + 2),
+        "ticks": plan.count_min + 1,
+        "one": text("x"),
+        "null_one": text("y"),
+        "many": [text("a"), text("b")],
+        "null_items": [text("a")],
+    });
+    let mut broken = valid.clone();
+    let broken_by = match case % 6 {
+        0 => {
+            broken["payload"] = json!({"kind": "count", "value": plan.count_max + 1});
+            "union arm above its integer maximum"
+        }
+        1 => {
+            broken["attrs"]["k0"] = json!("x".repeat(plan.text_min - 1));
+            "map value below the text minimum"
+        }
+        2 if (case / 6) % 2 == 0 => {
+            broken["elapsed"] = json!(plan.count_max + 1);
+            "integer above its maximum"
+        }
+        2 => {
+            broken["ratio"] = json!(format!("{}.50", plan.ratio_low + 7));
+            "decimal above its maximum"
+        }
+        3 => {
+            broken["status"] = json!("bogus");
+            "enum member the document does not declare"
+        }
+        4 => {
+            broken["ticks"] = json!(i64::from(plan.count_min) - 1);
+            "nested alias below the integer minimum"
+        }
+        _ => {
+            broken["id"] = json!("x".repeat(plan.text_min - 1));
+            "text below its minimum length"
+        }
+    };
+    Pair {
+        valid,
+        broken,
+        broken_by,
+    }
+}
+
+fn schema_validator(generation: &Generation) -> jsonschema::Validator {
+    let mut registry = Registry::new();
+    let mut root = None;
+    for file in &generation.files {
+        let document: Value = serde_json::from_str(&file.text).unwrap();
+        let Some(id) = document["$id"].as_str() else {
+            continue;
+        };
+        if file.path == "Node.json" {
+            root = Some(document.clone());
+        }
+        registry = registry
+            .add(id, Draft::Draft202012.create_resource(document.clone()))
+            .expect("a schema resource");
+    }
+    let registry = registry.prepare().expect("the schema registry");
+    jsonschema::draft202012::options()
+        .should_validate_formats(true)
+        .with_registry(&registry)
+        .build(&root.expect("Node.json is generated"))
+        .expect("the generated schema compiles")
+}
+
+#[trace("FR-062-AC-18", "FR-054-AC-5", "NFR-009-AC-1")]
+#[test]
+#[ignore = "run with make rust-deep"]
+fn seeded_documents_build_and_round_trip_payloads_in_both_targets() {
+    let started = Instant::now();
+    eprintln!(
+        "Rust/Serde round trip seed {SEED:#018x}, every {BUILD_EVERY}th of {DOCUMENTS} documents, {BUILDS} builds"
+    );
+    let scratch = tempfile::tempdir().unwrap();
+    let target = scratch.path().join("target");
+    let mut built = 0;
+    for (at, sample) in samples().enumerate().step_by(BUILD_EVERY) {
+        let context = format!("seed {SEED:#018x}, document {at}, sample {sample:#018x}");
+        let plan = Plan::of(sample);
+        let ir = document(sample);
+        let pair = payload_pair(&plan, at / BUILD_EVERY);
+        let context = format!("{context}, broken by {}", pair.broken_by);
+
+        // JSON Schema cannot enforce a decimal bound, and says so rather than
+        // dropping it. The payloads are compared against the same document
+        // without its decimal member.
+        let refused = generate_for(Target::JsonSchema, parse(&ir.to_string()).unwrap());
+        assert_eq!(refused.state, State::Unsupported, "{context}");
+        assert!(refused.files.is_empty(), "{context}");
+        for bound in ["min", "max"] {
+            let loss = format!(
+                "JSON Schema cannot enforce decimal {bound} on ix://agent-ix/conformance/Ratio"
+            );
+            assert!(
+                refused
+                    .diagnostics
+                    .iter()
+                    .any(|entry| entry.code == "agent-ix.compiler.UNDECLARED_LOSS"
+                        && entry.message == loss),
+                "{context}: no {loss:?} in {:?}",
+                refused.diagnostics
+            );
+        }
+        let mut twin = ir.clone();
+        twin["types"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|node| node["displayName"] != "Ratio");
+        type_named(&mut twin, "Node")["fields"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|field| field["name"] != "ratio");
+        let schema = generate_for(Target::JsonSchema, parse(&twin.to_string()).unwrap());
+        assert_eq!(
+            schema.state,
+            State::Success,
+            "{context}: {:?}",
+            schema.diagnostics
+        );
+        let validator = schema_validator(&schema);
+        let without_ratio = |payload: &Value| {
+            let mut payload = payload.clone();
+            payload.as_object_mut().unwrap().remove("ratio");
+            payload
+        };
+        assert!(
+            validator.is_valid(&without_ratio(&pair.valid)),
+            "{context}: the JSON Schema refuses the valid payload {}: {:?}",
+            pair.valid,
+            validator
+                .iter_errors(&without_ratio(&pair.valid))
+                .map(|error| format!("{} at {}", error, error.instance_path()))
+                .collect::<Vec<_>>()
+        );
+        if pair.broken_by != "decimal above its maximum" {
+            assert!(
+                !validator.is_valid(&without_ratio(&pair.broken)),
+                "{context}: the JSON Schema accepts the broken payload {}",
+                pair.broken
+            );
+        }
+
+        let generated = generate_value(&ir);
+        assert_eq!(
+            generated.state,
+            State::Success,
+            "{context}: {:?}",
+            generated.diagnostics
+        );
+        let manifest = artifact(&generated, "Cargo.toml");
+        assert!(
+            manifest.contains(&format!("version = \"{}\"", plan.version())),
+            "{context}: the bumped package version is not the crate version"
+        );
+        let probes = format!(
+            "//! Seeded payload probes.\n\nconst VALID: &str = r####\"{}\"####;\nconst BROKEN: &str = r####\"{}\"####;\n\n{}",
+            pair.valid,
+            pair.broken,
+            include_str!("fixtures/rust-backend-roundtrip.rs")
+        );
+        let root = scratch.path().join(format!("crate-{at}"));
+        write_crate(&root, &generated, &probes);
+        let output = Command::new(env!("CARGO"))
+            .args(["test", "--offline", "-j", "4", "--test", "wire", "--"])
+            .arg("--test-threads=4")
+            .current_dir(&root)
+            .env("RUSTC", Path::new(env!("CARGO")).with_file_name("rustc"))
+            .env("CARGO_NET_OFFLINE", "true")
+            .env("CARGO_TARGET_DIR", &target)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{context}: valid {}, broken {}\n{}\n{}",
+            pair.valid,
+            pair.broken,
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        built += 1;
+        eprintln!("built document {at} in {:?}", started.elapsed());
+    }
+    assert_eq!(built, BUILDS);
+    assert!(
+        started.elapsed() < ROUND_TRIP_BUDGET,
+        "{BUILDS} builds took {:?}",
+        started.elapsed()
+    );
 }
 
 /// The most sites one operator mutates.
