@@ -13,7 +13,7 @@ use ix_trace_rs::trace;
 
 const BASE: &str = include_str!("../../../conformance/bases/core-2-0.json");
 
-const CASES: [&str; 45] = [
+const CASES: [&str; 46] = [
     include_str!("../../../conformance/cases/constraint/CONS-062.json"),
     include_str!("../../../conformance/cases/constraint/CONS-063.json"),
     include_str!("../../../conformance/cases/constraint/CONS-064.json"),
@@ -59,6 +59,7 @@ const CASES: [&str; 45] = [
     include_str!("../../../conformance/cases/field-default/DEF-023.json"),
     include_str!("../../../conformance/cases/unit/UNIT-006.json"),
     include_str!("../../../conformance/cases/constraint/CONS-065.json"),
+    include_str!("../../../conformance/cases/constraint/CONS-066.json"),
 ];
 
 fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
@@ -119,6 +120,8 @@ fn texts<'a>(node: &'a Json, key: &str) -> &'a [Json] {
     "TC-2292",
     "TC-2293",
     "TC-2294",
+    "TC-2295",
+    "FR-146-AC-23",
     "FR-144-AC-63",
     "FR-144-AC-64",
     "FR-146-AC-34",

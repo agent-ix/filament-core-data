@@ -3106,6 +3106,7 @@ fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: 
     if !expect_object(constraint, at, "a constraint", f) {
         return;
     }
+    let mark = f.items.len();
     require_members(constraint, at, CONSTRAINT_MEMBERS, f);
     forbid_extra(constraint, at, CONSTRAINT_MEMBERS, f);
     for name in ["identity", "appliesTo"] {
@@ -3134,6 +3135,9 @@ fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: 
     let keyword = match constraint.get("keyword").and_then(Json::as_str) {
         Some(keyword) => keyword,
         None => {
+            // No branch is selected, so the combinator yields the constraint
+            // alone and no failure inside a member survives.
+            f.items.truncate(mark);
             f.push(at, "a constraint keyword is a member of the closed set");
             return;
         }

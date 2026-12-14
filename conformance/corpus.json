@@ -952,6 +952,12 @@
 			"class": "positive"
 		},
 		{
+			"id": "CONS-066",
+			"path": "conformance/cases/constraint/CONS-066.json",
+			"family": "constraint",
+			"class": "negative"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",

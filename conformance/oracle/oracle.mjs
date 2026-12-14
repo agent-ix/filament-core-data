@@ -588,8 +588,12 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 	// alias `target` that ends the chain at nothing, or one of the aliases
 	// that close a cycle, carries the finding, and the keyword is judged over
 	// nothing (contracts-v1, "Structural model detail").
-	if (reportedAtAlias(resolved)) return;
-	if (resolved.status !== "resolved") {
+	// A unit subject is a quantity: it takes the clock's rule, with a bound of any sign.
+	const quantity =
+		resolved.status === "unresolved" &&
+		UNIT_REFERENCE.test(String(resolved.chain.at(-1)));
+	if (!quantity && reportedAtAlias(resolved)) return;
+	if (resolved.status !== "resolved" && !quantity) {
 		out.push(
 			diagnostic(
 				"UNRESOLVED_TYPE_REF",
@@ -599,7 +603,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 		);
 		return;
 	}
-	if (resolved.kind === "clock") {
+	if (quantity || resolved.kind === "clock") {
 		// A clock bounds only by `min` and `max`, with a canonical rational.
 		if (keyword !== "min" && keyword !== "max") {
 			out.push(
@@ -612,7 +616,11 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 			return;
 		}
 		const operands = isObject(constraint.operands) ? constraint.operands : {};
-		const code = clockBoundCode(operands.value);
+		const bound =
+			quantity && typeof operands.value === "string"
+				? operands.value.replace(/^-(?=[1-9])/, "")
+				: operands.value;
+		const code = clockBoundCode(bound);
 		if (code !== undefined) {
 			out.push(
 				diagnostic(

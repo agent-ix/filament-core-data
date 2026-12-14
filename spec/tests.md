@@ -2299,3 +2299,4 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2292 | A null default on a member that is not nullable, a collection member and a single-valued integer member, raises no diagnostic in the Rust IR reader and the oracle (corpus case DEF-022) | Integration | P0 | FR-144-AC-64 |
 | TC-2293 | A field, a sequence items, a map values and a variant payloadType typed by a unit are admitted by the Rust IR reader and the oracle (corpus case UNIT-006) | Integration | P0 | FR-146-AC-34 |
 | TC-2294 | A max constraint whose appliesTo is a unit reference is admitted by the Rust IR reader and the oracle (corpus case CONS-065) | Integration | P0 | FR-146-AC-35 |
+| TC-2295 | A max constraint whose appliesTo is a unit reference and whose operand is not a canonical rational raises INVALID_OPERAND at operands/value in the Rust IR reader and the oracle (corpus case CONS-066) | Integration | P0 | FR-146-AC-23 |
