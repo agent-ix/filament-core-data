@@ -53,8 +53,8 @@
 		},
 		{
 			"op": "test",
-			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/Node/label"
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
 		},
 		{
 			"op": "replace",

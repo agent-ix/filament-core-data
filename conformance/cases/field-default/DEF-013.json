@@ -9,8 +9,8 @@
 	"ops": [
 		{
 			"op": "test",
-			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/Node/label"
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/Text"
 		},
 		{
 			"op": "replace",
@@ -19,8 +19,8 @@
 		},
 		{
 			"op": "test",
-			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/Node/label"
+			"path": "/ir/types/8/fields/1/defaultKind",
+			"value": "none"
 		},
 		{
 			"op": "replace",
@@ -29,8 +29,8 @@
 		},
 		{
 			"op": "test",
-			"path": "/ir/types/8/fields/1/identity",
-			"value": "ix://agent-ix/conformance/Node/label"
+			"path": "/ir/types/8/fields/1/multiplicity/upper",
+			"value": 1
 		},
 		{
 			"op": "replace",

@@ -9,8 +9,8 @@
 	"ops": [
 		{
 			"op": "test",
-			"path": "/ir/types/9/operations/0/identity",
-			"value": "ix://agent-ix/conformance/Root/resize"
+			"path": "/ir/types/9/operations/0/returns/typeRef",
+			"value": "ix://agent-ix/conformance/Node"
 		},
 		{
 			"op": "replace",
