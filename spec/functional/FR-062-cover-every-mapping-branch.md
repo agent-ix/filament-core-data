@@ -51,6 +51,10 @@ rather than that the tests were written around it.
 - `crates/semantic-compiler/tests/fixtures/rust-backend-wire.rs` and
   `crates/semantic-compiler/tests/fixtures/rust-backend-constrained-text.rs`:
   the wire probes a compiled mutant of a generated crate must fail
+- `crates/semantic-compiler/tests/fixtures/rust-backend-roundtrip.rs`: the
+  probes of a crate built from a seeded document, which deserializes a valid
+  payload and serializes it back to the same JSON and refuses a payload with one
+  constraint broken
 
 ## Behavior
 
@@ -87,6 +91,18 @@ rather than that the tests were written around it.
   `LANG=tr_TR.UTF-8`.
 - Each property SHALL run at least 256 generated documents, with the seed fixed
   and printed on failure so a counter-example is reproducible.
+- Each generated document SHALL carry six structural variants beside the
+  eight-axis record: a union with a payload arm, a map, a constrained integer
+  and a constrained decimal, an enum with seeded members, an alias of an alias,
+  and a bumped package version. Every sixteenth of the 256 documents SHALL have
+  its generated crate built offline and probed with a payload its seed states
+  valid, which SHALL deserialize and serialize back to the same JSON, and with
+  the same payload broken in one constraint, which SHALL be refused. Both
+  payloads SHALL also be checked against the generated JSON Schema, which SHALL
+  accept the valid one and refuse the broken one, so the two targets are compared
+  with each other and with the intent of the seed. The JSON Schema target
+  refuses a decimal bound it cannot enforce; the comparison then runs on the
+  document without its decimal member and the refusal is asserted by its message.
 
 ### Mutations
 
@@ -149,7 +165,7 @@ rather than that the tests were written around it.
 | FR-062-AC-2 | Withdrawn (the branch register was deleted; see FR-062-AC-16). | - |
 | FR-062-AC-3 | Every mutant is caught by exactly one named detector; the detection score is 1.0. | Test (TC-727) |
 | FR-062-AC-4 | Suppressing the detector that catches a given mutant leaves the mutant uncaught and names it. | Test (TC-727) |
-| FR-062-AC-5 | Each declared property holds over at least 256 generated documents, with the seed printed. | Test (TC-728) |
+| FR-062-AC-5 | Each declared property holds over at least 256 generated documents, with the seed printed; the properties that build a crate hold over every sixteenth of them (FR-062-AC-18). | Test (TC-728) |
 | FR-062-AC-6 | A deliberately broken emitter — one that emits `String` for a constrained scalar — is caught by at least one property and by at least one mutation row. | Test (TC-729) |
 | FR-062-AC-7 | The mutation run leaves `git status --porcelain` empty. | Test (TC-730) |
 | FR-062-AC-8 | Withdrawn (the branch register was deleted; see FR-062-AC-16). | - |
@@ -162,6 +178,7 @@ rather than that the tests were written around it.
 | FR-062-AC-15 | Withdrawn (the register's `support-type` rows were deleted with it; the scalar rows of the mapping table are reached by FR-062-AC-16). | - |
 | FR-062-AC-16 | Every row of `mapping-table.json` and every code of `diagnostics.json` has an outcome table input that reaches it, and each input asserts the outcome it reaches; removing a row or code from the table, or adding one without an input, fails the table. | Test (TC-725) |
 | FR-062-AC-17 | Every mutant of a mapping-table row's `diagnosticCode` or of a diagnostics-register severity or blocking flag is caught by exactly one detector of the outcome table. | Test (TC-726) |
+| FR-062-AC-18 | Over every sixteenth of the 256 seeded documents, 16 builds, the generated crate deserializes a seeded valid payload and serializes it back to the same JSON, refuses the payload with one constraint broken (a union arm, a map value, an integer, a decimal, an enum member, a nested alias, or a text), and the generated JSON Schema, which refuses a decimal bound rather than dropping it, accepts the valid payload and refuses each broken payload that does not break the decimal, within 10 minutes of wall time in `make rust-deep`. | Test |
 
 ## Dependencies
 

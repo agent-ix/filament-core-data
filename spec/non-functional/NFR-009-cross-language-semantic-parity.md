@@ -43,6 +43,12 @@ Execute the same versioned fixture corpus through each runtime validator,
 serializer, and native consumer, normalize their semantic values and diagnostics,
 and require exact per-fixture agreement or an explicitly declared unsupported target.
 
+## Acceptance Criteria
+
+| ID | Criteria | Verification |
+|---|---|---|
+| NFR-009-AC-1 | A payload that the generated Rust types accept deserializes and serializes back to the same JSON, a payload with one constraint broken is refused by those types, and the generated JSON Schema decides the same two payloads the same way (FR-062-AC-18). | Test |
+
 ## Dependencies
 
 - **Upstream**: [FR-020](../functional/FR-020-define-semantic-type-system-and-identity.md), [FR-024](../functional/FR-024-define-compilation-and-generated-target-contracts.md)
