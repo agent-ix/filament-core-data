@@ -730,7 +730,9 @@ function checkMapKey(types, keys, at, out) {
 		seen.add(current);
 		if (current.startsWith("ix://filament/unit/")) return;
 		if (current.startsWith("ix://filament/native/")) {
-			verdict = MAP_KEY_NATIVES.has(current.slice("ix://filament/native/".length))
+			verdict = MAP_KEY_NATIVES.has(
+				current.slice("ix://filament/native/".length),
+			)
 				? undefined
 				: "INVALID_MAP_KEY";
 			break;
@@ -748,7 +750,9 @@ function checkMapKey(types, keys, at, out) {
 		if (typeof definition.kind !== "string") return;
 		const payloadFree =
 			Array.isArray(definition.variants) &&
-			definition.variants.every((variant) => !isObject(variant) || variant.payloadType === undefined);
+			definition.variants.every(
+				(variant) => !isObject(variant) || variant.payloadType === undefined,
+			);
 		const scalarKey =
 			definition.kind === "enum" ||
 			(definition.kind === "scalar" &&
@@ -830,7 +834,12 @@ function checkTypeDefinition(definition, at, types, foreignExports, out) {
 				out,
 			);
 		else if (!(definition.kind === "scalar" && definition.scalar === "decimal"))
-			checkStrayDecimal({ status: "resolved", kind: "other" }, definition, at, out);
+			checkStrayDecimal(
+				{ status: "resolved", kind: "other" },
+				definition,
+				at,
+				out,
+			);
 	}
 
 	if (definition.kind === "map" && typeof definition.keys === "string")
