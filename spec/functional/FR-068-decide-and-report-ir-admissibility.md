@@ -113,7 +113,7 @@ not.
 
 - `admitIr` SHALL decide the uniqueness of an extension `identity` against a set local to the node that carries the `extensions[]` list, so that two entries of one node's `extensions[]`, or two entries of the document-level `extensions[]`, sharing an `identity` raise `DUPLICATE_IDENTITY` at the second entry's `identity` pointer.
 - `admitIr` SHALL NOT enter an extension `identity` into the declaration-identity set it decides `DUPLICATE_IDENTITY` over for `types`, `fields`, `variants`, `operations`, `relationships`, `clauses`, and `occurrences`, because an extension identity names a capability the node carries and not a declaration the document makes; a document whose several definitions each carry `ix://agent-ix/semantic-core/ext/kernel-scalar` is admissible (agent-ix/filament-core-data#88, owner ruling of 2026-09-09).
-- A `map` whose `keys` names a type that is no scalar key type SHALL raise `INVALID_MAP_KEY` at the map's `keys` in every reader and the independent oracle: the Rust IR reader, the TypeScript v1-1 reader, the standalone Python reader and the oracle, and no generation target SHALL accept such a map; the scalar key types are those of the contracts-v1 map-type rule. A `keys` that names no declared type raises `UNRESOLVED_MAP_KEY` in the same five. A `keys` that names a declared alias whose chain ends at nothing or closes a cycle raises neither: the alias `target` at fault raises its own code.
+- A `map` whose `keys` names a type that is no scalar key type SHALL raise `INVALID_MAP_KEY` at the map's `keys` in the Rust IR reader and the independent oracle, and no generation target SHALL accept such a map; the scalar key types are those of the contracts-v1 map-type rule. A `keys` that names no declared type raises `UNRESOLVED_MAP_KEY` in the same two. A `keys` that names a declared alias whose chain ends at nothing or closes a cycle raises neither: the alias `target` at fault raises its own code.
 - Every code in the table SHALL be written with the `agent-ix.semantic-ir.` prefix the register publishes.
 - If an alias chain is both cyclic and deeper than the bound, then `admitIr` SHALL report `ALIAS_CYCLE`, because a cycle is the more specific fact and a depth report would hide it.
 - `admit.mjs` SHALL declare its own closed code register as an exported frozen object, in the manner of `DIAGNOSTIC_CODES`, and SHALL spell a code nowhere else.
@@ -279,7 +279,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-44 | When no node on the path carries an `origin.source` and the addressed node lies inside a clause carrying a valid `sourceSpan`, `locus` equals that clause's span. | Test |
 | FR-068-AC-45 | Withdrawn (the Rust TypeScript admission was deleted in PLAT-2336; see FR-068-AC-46). | - |
 | FR-068-AC-46 | For every row of `fixtures/semantic/v1/reader-contract/schema-sites.json` and every generated bundle, the Rust IR reader's `SCHEMA_VIOLATION` pointers equal the oracle's. | Test |
-| FR-068-AC-47 | A `sourceLocus` whose `sourceIdentity` ends in a line feed is invalid in the Rust IR reader, the oracle and the Python conformance adapter alike (corpus case PROV-026). | Test (TC-2290) |
+| FR-068-AC-47 | A `sourceLocus` whose `sourceIdentity` ends in a line feed is invalid in the Rust IR reader and the oracle alike (corpus case PROV-026). | Test (TC-2290) |
 | FR-068-AC-48 | A `sourceLocus` whose `startLine`, `startColumn`, `endLine` or `endColumn` is an integer of 2^53 or more is a valid locus candidate in the Rust IR reader and the oracle alike. | Test |
 | FR-068-AC-49 | The Rust IR reader refuses a manifest whose `sourceRoots` breaks `package-manifest.schema.json`, at the failing member. | Test |
 | FR-068-AC-50 | The Rust IR reader refuses a manifest whose `profiles[]` `name`, `exports`, `mappings` or `options` breaks `package-manifest.schema.json`, at the failing member. | Test |
@@ -293,7 +293,7 @@ and adapter expectations from the remaining case index.
 | FR-068-AC-58 | A `map` whose `keys` names a declared alias that ends at nothing raises nothing at its `keys` and the alias `target` raises `UNRESOLVED_TYPE_REF`, in the Rust IR reader and the independent oracle. | Test (TC-2273) |
 | FR-068-AC-59 | The independent oracle raises `UNRESOLVED_MAP_KEY` at the `keys` of a map whose `keys` names no declared type, native type or unit, a field included. | Test (TC-2274) |
 | FR-068-AC-60 | The independent oracle raises `INVALID_MAP_KEY` at the `keys` of a map whose `keys` is a declared type or native that is no scalar key type, and admits one that is. | Test (TC-2275) |
-| FR-068-AC-61 | A sequence `items`, a map `values` and a variant `payloadType` that name no declared type raise `UNRESOLVED_ELEMENT_TYPE` and `UNRESOLVED_VARIANT_PAYLOAD` at the member in the TypeScript v1-1 reader and the Python reader, as in the Rust IR reader and the independent oracle. | Test (TC-2278) |
+| FR-068-AC-61 | A sequence `items`, a map `values` and a variant `payloadType` that name no declared type raise `UNRESOLVED_ELEMENT_TYPE` and `UNRESOLVED_VARIANT_PAYLOAD` at the member in the Rust IR reader and the independent oracle. | Test (TC-2278) |
 
 ## Dependencies
 

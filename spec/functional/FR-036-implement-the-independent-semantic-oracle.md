@@ -62,7 +62,7 @@ from no implementation under test.
 - If the oracle is asked for a verdict on a value that is not an input bundle, then it SHALL return `invalid` with exactly one `agent-ix.semantic-ir.INVALID_DOCUMENT` diagnostic at pointer `""`.
 - If a `negative` case yields other than exactly one oracle diagnostic, then the corpus gate SHALL fail and name that case.
 - If an expected diagnostic addresses a node under an `origin.source` and its `locus` differs from the locus the oracle emits, then the corpus gate SHALL fail and name that diagnostic.
-- The oracle SHALL NOT import, execute, or read the output of `spikes/typespec-feasibility/`, `test/semantic-ir-v1-1-reader.ts`, `tests/semantic_ir_reader.py`, `src/`, or any adapter under `conformance/adapters/`.
+- The oracle SHALL NOT import, execute, or read the output of `spikes/typespec-feasibility/`, `src/`, or any adapter under `conformance/adapters/`.
 
 ## Constraints
 

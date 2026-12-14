@@ -79,7 +79,7 @@ and the formal-clause frontends (`agent-ix/filament-contract-ir#52`) consume.
 ## Priority and Risk (Informative)
 
 Priority is P0: every Wave 4 module ticket blocks on these node shapes. The
-principal risk is two independent readers of the IR schema disagreeing about a
+principal risk is the Rust IR reader and the independent oracle disagreeing about a
 new node; fixture-backed agreement is the mitigation.
 
 ## Traceability (Informative)

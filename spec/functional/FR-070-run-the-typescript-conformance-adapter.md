@@ -69,7 +69,7 @@ obliges honesty about how the agreement was reached.
 - The `typescript-backend` row SHALL launch `semantic-compiler conformance-typescript` from the harness's working directory and pass the materialized input directory.
 - The `typescript-backend` row's `rationale` SHALL be rewritten to describe the backend that now exists rather than the absence that used to.
 - The `typescript-backend` row SHALL keep `pointerCompatible: true`, because this backend locates by the same RFC 6901 scheme the oracle uses.
-- No other row of the registry SHALL be changed, so the `compiler-frontend`, `rust-backend`, and `python-backend` slots stay exactly as their owning issues left them.
+- No other row of the registry SHALL be changed, so the `compiler-frontend` and `rust-backend` slots stay exactly as their owning issues left them.
 
 ### The adapter
 
@@ -169,7 +169,7 @@ obliges honesty about how the agreement was reached.
 | FR-070-AC-11 | The harness reports a match for each registered case and zero unsuppressed divergences for the TypeScript adapter. A single seeded backend defect reduces the matched count. | Integration |
 | FR-070-AC-12 | A case the backend refuses on representability produces no generated file and a diagnostic naming the construct. | Test |
 | FR-070-AC-13 | A seeded disagreement, run against an injected divergence register rather than the committed one, appears in the harness report as a divergence with an owner and a verdict; and removing the seeded defect while leaving that injected divergence registered fails the run. | Test |
-| FR-070-AC-14 | The `compiler-frontend`, `rust-backend`, and `python-backend` registry rows and the `rust-serde-backend` inventory component are byte-unchanged. | Analysis |
+| FR-070-AC-14 | The `compiler-frontend` and `rust-backend` registry rows and the `rust-serde-backend` inventory component are byte-unchanged. | Analysis |
 | FR-070-AC-15 | The `typescript-backend` inventory limitation names the discharged conformance clause and retains the property and fuzz, compatibility matrix, and downstream adoption clauses. | Test |
 | FR-070-AC-16 | No package was published to any registry by this work. | Manual |
 | FR-070-AC-17 | `spec/tests.md` records the first-run divergence count, the final divergence count, and the count of FR-068 ledger entries derived from the corpus register rather than from a published clause, each labelled with what it counts. | Analysis |
@@ -182,5 +182,5 @@ obliges honesty about how the agreement was reached.
 - **Upstream**: [FR-037](./FR-037-run-the-differential-conformance-harness.md), [FR-066](./FR-066-generate-runtime-validators.md), [FR-068](./FR-068-decide-and-report-ir-admissibility.md), [FR-069](./FR-069-canonicalize-and-classify-the-ir-surface.md)
 - **Downstream**: issue #11 (publication), issue #52 (the `compiler-frontend` slot, which this requirement neither wires nor blocks)
 - **Constrained by**: [NFR-025](../non-functional/NFR-025-non-disruptive-typescript-backend.md)
-- **Concurrent tickets**: issues #21 and #23 own the `rust-backend` and `python-backend` slots and report rows in the same coverage account, and regenerate `docs/semantic-data-system/compiler-diagnostics.md`. This requirement states every figure as its own slot's delta so that merge order cannot falsify it, and regenerates rather than merges those artifacts on rebase.
+- **Concurrent tickets**: issue #21 owns the `rust-backend` slot and report rows in the same coverage account, and regenerate `docs/semantic-data-system/compiler-diagnostics.md`. This requirement states every figure as its own slot's delta so that merge order cannot falsify it, and regenerates rather than merges those artifacts on rebase.
 - **Open contract questions**: This adapter answers cases REF-001..004 under the `strict` default of [FR-068](./FR-068-decide-and-report-ir-admissibility.md), the reading ADR-0009 rules. The contract-version round-trip rule of [FR-069](./FR-069-canonicalize-and-classify-the-ir-surface.md), recorded as `agent-ix/filament-core-data#64`, is a second point where a measured disagreement is reported to the owner rather than absorbed. `agent-ix/filament-core-data#61` and `agent-ix/filament-core-data#62`, which FR-068 cites, bear on the diagnostic comparison this adapter's answers are keyed on.
