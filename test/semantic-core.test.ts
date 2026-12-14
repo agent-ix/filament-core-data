@@ -1114,7 +1114,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 	});
 
 	/** Traces: TC-271; FR-034-AC-5, US-007-EX-2. */
-	it("lowers a Decimal field with the decimal extension and no loss", () => {
+	it("lowers a Decimal field with the decimal member and no loss", () => {
 		const instance = JSON.parse(
 			readFileSync(
 				resolve(fixtureDir, "positive/config-version-field-decls.json"),
@@ -1146,13 +1146,10 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 		);
 		expect(price.typeRef).toBe("ix://agent-ix/config-service/Decimal");
 		expect(price.unit).toBe("USD");
-		const decimal = array(price.extensions, "ext")
-			.map((e) => object(e, "e"))
-			.find((e) => e.identity === "ix://agent-ix/semantic-core/ext/decimal");
-		expect(decimal).toMatchObject({
-			required: true,
-			payload: { precision: 10, scale: 2 },
-		});
+		expect(price.decimal).toEqual({ precision: 10, scale: 2 });
+		expect(
+			array(price.extensions, "ext").map((e) => object(e, "e").identity),
+		).not.toContain("ix://agent-ix/semantic-core/ext/decimal");
 		expect(
 			lowerRows().find((r) => r.model === "TypeRef" && r.property === "decimal")
 				?.loss,
@@ -1160,7 +1157,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 	});
 
 	/** Traces: TC-271; FR-034-AC-5. */
-	it.fails("reads the lowered Decimal field clean with the Rust IR reader (PLAT-2338)", () => {
+	it("reads the lowered Decimal field clean with the Rust IR reader", () => {
 		const instance = JSON.parse(
 			readFileSync(
 				resolve(fixtureDir, "positive/config-version-field-decls.json"),

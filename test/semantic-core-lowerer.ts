@@ -158,6 +158,7 @@ export function lower(instance: Instance): JsonObject {
 				extensions: [],
 				unknownPolicy: "reject",
 				target: lowered.typeRef,
+				...(lowered.decimal ? { decimal: lowered.decimal } : {}),
 			});
 			typeRef = aliasIdentity;
 		}
@@ -165,7 +166,6 @@ export function lower(instance: Instance): JsonObject {
 			extensions.push(ext("identity", false, { identity: true }));
 		if (typeof field.doc === "string")
 			extensions.push(ext("doc", false, { text: field.doc }));
-		if (lowered.decimal) extensions.push(ext("decimal", true, lowered.decimal));
 		const defaultDecl = isObject(field.default) ? field.default : undefined;
 		const node: JsonObject = {
 			identity: `${base}/${owner}/${name}`,
@@ -180,6 +180,8 @@ export function lower(instance: Instance): JsonObject {
 			extensions,
 		};
 		if (defaultDecl) node.defaultValue = defaultDecl.value ?? null;
+		if (lowered.decimal && constraints.length === 0)
+			node.decimal = lowered.decimal;
 		if (lowered.unit) node.unit = lowered.unit;
 		return node;
 	};
