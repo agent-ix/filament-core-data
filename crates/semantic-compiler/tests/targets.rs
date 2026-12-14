@@ -460,7 +460,8 @@ fn native_sysml_target_preserves_manifest_bytes_and_calls_formatter() {
     "FR-063-AC-4",
     "FR-063-AC-5",
     "FR-063-AC-10",
-    "FR-063-AC-23"
+    "FR-063-AC-23",
+    "FR-068-AC-27"
 )]
 #[test]
 fn native_target_refusals_pass_the_manifest_schema_and_emit_nothing() {

@@ -41,7 +41,7 @@ impl Projection {
     }
 }
 
-#[implements("FR-068-AC-23", "FR-068-AC-27", "FR-068-AC-32")]
+#[implements("FR-068-AC-23", "FR-068-AC-32")]
 pub(crate) fn generate(read: &ReadIr) -> Projection {
     let bundle = &read.bundle;
     let mut diagnostics = read.diagnostics().to_vec();

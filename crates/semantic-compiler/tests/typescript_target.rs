@@ -97,9 +97,15 @@ fn default_typescript_command_refuses_both_inverted_relationship_ends() {
 
     let base = json::parse(include_str!("../../../conformance/bases/core-2-0.json")).unwrap();
     let scratch = tempfile::tempdir().unwrap();
-    for fixture in [
-        include_str!("../../../conformance/cases/relationship/REL-008.json"),
-        include_str!("../../../conformance/cases/relationship/REL-009.json"),
+    for (fixture, end) in [
+        (
+            include_str!("../../../conformance/cases/relationship/REL-008.json"),
+            "sourceEnd",
+        ),
+        (
+            include_str!("../../../conformance/cases/relationship/REL-009.json"),
+            "targetEnd",
+        ),
     ] {
         let case = json::parse(fixture).unwrap();
         let bundle = patch::apply(
@@ -107,6 +113,15 @@ fn default_typescript_command_refuses_both_inverted_relationship_ends() {
             case.get("ops").and_then(json::Json::as_array).unwrap(),
         )
         .unwrap();
+        let read = agent_ix_semantic_compiler::read_ir(
+            json::to_document_string(bundle.get("ir").unwrap()).as_bytes(),
+            agent_ix_semantic_compiler::ImportedExports::Unknown,
+        )
+        .unwrap();
+        assert_eq!(
+            read.diagnostics()[0].pointer,
+            format!("/ir/types/8/relationships/0/{end}/multiplicity/upper")
+        );
         let ir = scratch.path().join("ir.json");
         let output = scratch.path().join("generated");
         fs::write(&ir, json::to_document_string(bundle.get("ir").unwrap())).unwrap();
