@@ -65,9 +65,10 @@ rather than that the tests were written around it.
   row's `diagnosticCode` is not raised by an input that claims the row, and when
   a code is raised with a severity or blocking flag the register does not
   declare.
-- Markers for the scalar and field rows SHALL be derived from the row data, so
-  the generator's output is held against the published row and not against a
-  restatement of it.
+- Markers for the scalar and field rows SHALL state the expected Rust text
+  literally, so a row of `mapping-table.json` that changes what the generator
+  emits fails the table. A marker that begins with `!` asserts the file lacks
+  that text.
 - A register code that no input can raise SHALL be removed from the register
   rather than kept unreached.
 
@@ -91,16 +92,17 @@ rather than that the tests were written around it.
 
 - Each mutation SHALL be a single, semantics-changing edit to one of: the
   emitted source of a seeded document; a generated support routine of a
-  compiled scratch crate; the recorded outcome of one table input; or the
-  published data the backend reads, a row of `mapping-table.json` or a flag of
+  compiled scratch crate; or a field the backend does not read: a row's
+  `diagnosticCode` in `mapping-table.json`, or a severity or blocking flag of
   `diagnostics.json`.
 - The mutation operator set SHALL be declared and closed in
   `rust_backend_deep.rs`, and SHALL contain at least: drop an `Option` wrapper;
   drop a `skip_serializing_if`; drop a `deserialize_with`; invert a bound
-  comparison; flip `deny_unknown_fields`; drop a `serde(rename)`; relax a
-  pattern classification from `unsupported` to `expressible`; substitute `String`
-  for a mapped newtype; drop a `Box` at a cycle edge; widen an applicability
-  row; drop a blocking flag on a diagnostic.
+  comparison; flip `deny_unknown_fields`; drop a `serde(rename)`; substitute
+  `String` for a mapped newtype; drop a `Box` at a cycle edge.
+- The pattern classification, applicability and blocking decisions are covered
+  by the outcome table's refusal inputs and the register flag mutants, not by
+  operators.
 - An operator SHALL apply to every site it finds, in a deterministic order, and
   to at most eight sites.
 - Every mutant SHALL be caught by exactly one named detector, and with that
@@ -158,8 +160,8 @@ rather than that the tests were written around it.
 | FR-062-AC-13 | The identifier derivation produces identical identifiers under `LANG=C` and `LANG=tr_TR.UTF-8` over at least 256 generated documents. | Test (TC-728) |
 | FR-062-AC-14 | Withdrawn (`make lint` reaches no register or catalogue check; see FR-062-AC-16). | - |
 | FR-062-AC-15 | Withdrawn (the register's `support-type` rows were deleted with it; the scalar rows of the mapping table are reached by FR-062-AC-16). | - |
-| FR-062-AC-16 | Every row of `mapping-table.json` and every code of `diagnostics.json` has an outcome table input that reaches it, and each input asserts the outcome it reaches; removing a row or code from the table, or adding one without an input, fails the table. | Test |
-| FR-062-AC-17 | Every mutant of a mapping-table row or a diagnostics-register flag is caught by exactly one detector of the outcome table. | Test |
+| FR-062-AC-16 | Every row of `mapping-table.json` and every code of `diagnostics.json` has an outcome table input that reaches it, and each input asserts the outcome it reaches; removing a row or code from the table, or adding one without an input, fails the table. | Test (TC-725) |
+| FR-062-AC-17 | Every mutant of a mapping-table row's `diagnosticCode` or of a diagnostics-register severity or blocking flag is caught by exactly one detector of the outcome table. | Test (TC-726) |
 
 ## Dependencies
 
