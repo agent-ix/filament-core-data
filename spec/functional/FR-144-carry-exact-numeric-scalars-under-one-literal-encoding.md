@@ -153,15 +153,19 @@ two kinds of place"), so FSL intake and the FCD readers agree by construction:
 - If a walk passes two nodes carrying `decimal`, then each reader SHALL raise
   `agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT` at the nearer node's `decimal`,
   so a field never re-declares the policy its type already holds, whether or not
+  the two agree.
 - The `DECIMAL_POLICY_MISSING` site of a field or operation parameter is the
-  member, of a constraint the constraint, and of a sequence `items` the
-  `items` member. The `DECIMAL_POLICY_CONFLICT` site is the `decimal` member of
-  the nearer node: the field's, or the alias's or scalar definition's.
+  member, of a constraint the constraint, of a sequence `items` the `items`
+  member, of a map `values` the `values` member, of a variant `payloadType` the
+  `payloadType` member, of an operation `returns` the `returns` member and of a
+  reference `target` the `target` member. The `DECIMAL_POLICY_CONFLICT` site is the
+  `decimal` member of the nearer node: the field's, or the alias's or scalar
+  definition's, raised once when two walks share that node. When a walk passes
+  two nodes, the nearer node's policy judges the walk's operands and default
+  values.
 - On a `boolean` subject only `enumValues` applies, and each of its items SHALL
   be a JSON boolean; an item of another type raises
-  `agent-ix.semantic-ir.INVALID_OPERAND` at `operands/values/<i>`. The operand of
-  an inapplicable keyword on a `boolean` subject is not judged.
-  the two agree.
+  `agent-ix.semantic-ir.INVALID_OPERAND` at `operands/values/<i>`.
 - If a node carries `decimal` and its own walk does not reach decimal, then each
   reader SHALL raise `SCHEMA_VIOLATION` at that `decimal`, as FR-141 does for a
   misplaced `textProfile`, because the JSON Schema cannot follow a `typeRef`.
@@ -237,11 +241,7 @@ field whose subject is `any` is not a value site (FR-139).
   `scale` itself (a `maximum` of 38), so those two are schema-violation sites; every
   other counter is refused by a rule the published schema does not state, and that
   refusal applies only to a bundle with no schema-violation site.
-- Open questions: the site of `DECIMAL_POLICY_MISSING` for a map `values`, a variant
-  `payloadType`, an operation `returns` and a `reference` `target`, and whether an
-  alias `target` or an option `inner` starts a walk (the Rust IR reader raises at an
-  alias `target` for an alias reaching `decimal` with no policy), are not stated
-  above and no reader other than the Rust IR reader decides them. PLAT-2324: the TypeScript v1-1 reader and the standalone Python
+- Open questions: PLAT-2328: whether an alias `target` or an option `inner` starts a walk (the Rust IR reader raises at an alias `target` for an alias reaching `decimal` with no policy) is not stated above and no reader other than the Rust IR reader decides it. PLAT-2324: the TypeScript v1-1 reader and the standalone Python
   reader have no schema layer and admit a counter of `9007199254740992`.
 - A reader entry point that receives an already-parsed value SHALL apply every
   rule above except the two exact-number cases, which need the source text.
@@ -538,7 +538,11 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-33 | A sequence whose `items` is `ix://filament/native/Decimal` raises `DECIMAL_POLICY_MISSING` at the `items` member, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2181) |
 | FR-144-AC-34 | A field carrying `decimal` whose `typeRef` names a scalar `decimal` definition carrying one raises `DECIMAL_POLICY_CONFLICT` at the field's `decimal`, whether or not the two policies agree, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2182) |
 | FR-144-AC-35 | A field typed by an alias carrying `decimal` over a scalar `decimal` definition carrying one raises `DECIMAL_POLICY_CONFLICT` at the alias's `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2182) |
-| FR-144-AC-36 | On a `boolean` field, `enumValues` with the items `true` and `false` is accepted, an item that is not a JSON boolean raises `INVALID_OPERAND` at `operands/values/<i>`, and a `min` bound raises `CONSTRAINT_NOT_APPLICABLE` alone, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2183) |
+| FR-144-AC-36 | On a `boolean` field, `enumValues` with the items `true` and `false` is accepted, an item that is not a JSON boolean raises `INVALID_OPERAND` at `operands/values/<i>`, and a `min` bound raises `CONSTRAINT_NOT_APPLICABLE` alone, its operand not judged, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2183) |
+| FR-144-AC-37 | A map `values`, a variant `payloadType`, an operation `returns` and a `reference` `target` whose walk reaches `decimal` with no policy raise `DECIMAL_POLICY_MISSING` at the `values`, the `payloadType`, the `returns` and the `target`, and a walk through a policy-carrying alias or scalar definition raises nothing, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2186) |
+| FR-144-AC-38 | A map `values`, a variant `payloadType`, an operation `returns` and a `reference` `target` whose walk passes two nodes carrying `decimal` raise `DECIMAL_POLICY_CONFLICT` at the nearer node's `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2187) |
+| FR-144-AC-39 | Two walks that share the nearer node carrying `decimal` raise one `DECIMAL_POLICY_CONFLICT` at that node's `decimal`, not two, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2188) |
+| FR-144-AC-40 | When a walk passes two nodes carrying `decimal`, a value or bound operand is judged by the nearer node's policy, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2189) |
 
 ## Dependencies
 
