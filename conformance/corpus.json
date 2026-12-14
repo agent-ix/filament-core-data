@@ -1222,6 +1222,12 @@
 			"class": "negative"
 		},
 		{
+			"id": "ENV-017",
+			"path": "conformance/cases/envelope/ENV-017.json",
+			"family": "envelope",
+			"class": "negative"
+		},
+		{
 			"id": "EXT-001",
 			"path": "conformance/cases/extension/EXT-001.json",
 			"family": "extension",

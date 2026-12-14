@@ -4112,6 +4112,7 @@ const POLICY_MEMBERS: &[&str] = &[
     "identityPlanes",
 ];
 
+#[implements("FR-068-AC-46")]
 fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
     if !expect_object(policy, at, "a consumer policy", f) {
         return;
@@ -4148,7 +4149,7 @@ fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
             f,
         );
     }
-    identity_array(policy.get("exports"), &child(at, "exports"), f);
+    unique_identities(policy.get("exports"), &child(at, "exports"), f);
     if let Some(planes) = policy.get("identityPlanes") {
         let planes_at = child(at, "identityPlanes");
         if expect_array(planes, &planes_at, "identityPlanes", f) {
