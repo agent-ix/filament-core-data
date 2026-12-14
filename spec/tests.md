@@ -335,7 +335,7 @@ active test cases for those criteria.
 | TC-310 | A source analysis of `conformance/runner/` finds no adapter-to-adapter comparison and no import of adapter internals | Static | P0 | FR-037-AC-9, FR-037-CON-2 |
 | TC-311 | An adapter answer for a case the corpus does not declare is rejected | Unit | P0 | FR-037-AC-7 |
 | TC-312 | A `pointerCompatible: false` adapter passes on a different pointer scheme when code, severity, locus, classification, and bytes match, and fails on a wrong locus | Unit | P0 | FR-037-AC-11 |
-| TC-313 | The registry declares the four adapter slots with owning issues, statuses, and the note that supplying a command is the owning issue's obligation | Static | P0 | FR-037-CON-1, FR-037-CON-3 |
+| TC-313 | The registry declares the three adapter slots with owning issues, statuses, and the note that supplying a command is the owning issue's obligation | Static | P0 | FR-037-CON-1, FR-037-CON-3 |
 | TC-314 | Every register row carries four case classes or a justified `notApplicable`; removing a case fails and names the row and class | Unit | P0 | FR-038-AC-1 |
 | TC-315 | Unresolved import, package cycle, unknown mapping, duplicate identity, and undeclared loss each fail at an exact source locus | Unit | P0 | FR-038-AC-2 |
 | TC-316 | Four cases realize the four `presence` by `nullable` combinations and the oracle distinguishes all four normalized forms | Unit | P0 | FR-038-AC-3 |

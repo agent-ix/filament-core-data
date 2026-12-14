@@ -323,7 +323,7 @@ fn tc_1843_clock_nonfield_positions_are_admitted() {
 
 #[test]
 fn tc_1842_through_1852_public_reader_has_exact_clock_quantity_verdicts() {
-    // FR-146-AC-2, FR-146-AC-6, FR-146-AC-9: exact reader assertions below.
+    // FR-146-AC-2, FR-146-AC-6, FR-146-AC-9, FR-146-AC-21, FR-146-AC-23: exact reader assertions below.
     let cases = parse(include_str!(
         "../../../fixtures/semantic/v1/clock-units/clock-cases.json"
     ))

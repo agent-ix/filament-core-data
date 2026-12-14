@@ -1027,11 +1027,13 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 		expect(validate?.(document), JSON.stringify(validate?.errors)).toBe(true);
 		// The relationship target ConfigOverlay lives in another package, whose
 		// exports this single-document read is not given.
-		expect(
-			readSemanticIr(document).filter(
-				(d) => d.code !== "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
-			),
-		).toEqual([]);
+		expect(readSemanticIr(document)).toEqual([
+			{
+				code: "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+				path: "types.6.relationships.0.targetEnd.type",
+				message: expect.any(String),
+			},
+		]);
 	});
 
 	/** Traces: TC-269; FR-034-AC-3. */
@@ -1155,5 +1157,31 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 			lowerRows().find((r) => r.model === "TypeRef" && r.property === "decimal")
 				?.loss,
 		).toBe("none");
+	});
+
+	/** Traces: TC-271; FR-034-AC-5. */
+	it.fails("reads the lowered Decimal field clean with the Rust IR reader (PLAT-2338)", () => {
+		const instance = JSON.parse(
+			readFileSync(
+				resolve(fixtureDir, "positive/config-version-field-decls.json"),
+				"utf8",
+			),
+		) as Instance;
+		(instance.fields as JsonObject[]).push({
+			name: "price",
+			type: {
+				target: { kind: "KernelScalar", value: "Decimal" },
+				multiplicity: { lower: 1, upper: 1, ordered: false, unique: false },
+				decimal: { precision: 10, scale: 2 },
+				unit: "USD",
+			},
+		});
+		expect(readDeclarations(instance)).toEqual([]);
+		const document = lower(instance);
+		expect(
+			readSemanticIr(document).filter(
+				(d) => d.code !== "agent-ix.semantic-ir.UNRESOLVED_RELATIONSHIP_TARGET",
+			),
+		).toEqual([]);
 	});
 });

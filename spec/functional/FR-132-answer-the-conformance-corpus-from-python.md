@@ -12,6 +12,8 @@ relationships:
 
 ## Description
 
+Withdrawn: the Python reader was retired; the Rust IR reader is the reader.
+
 This requirement answers
 [filament-core-data#65](https://github.com/agent-ix/filament-core-data/issues/65).
 
