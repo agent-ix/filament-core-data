@@ -465,6 +465,16 @@
 			"exercisedBy": "test:TC-1843"
 		},
 		{
+			"code": "agent-ix.semantic-ir.INTEGER_OUTSIDE_I128",
+			"severity": "error",
+			"provenance": "minted",
+			"decidedBy": "cross-field",
+			"sources": ["docs/semantic-data-system/contracts-v1.md"],
+			"rule": "An integer bound, an enumerated integer or a part of a clock bound that is spelled canonically but lies outside i128.",
+			"citation": "`i128` raises `INTEGER_OUTSIDE_I128` there.",
+			"exercisedBy": "case"
+		},
+		{
 			"code": "agent-ix.semantic-ir.INVALID_QUANTITY_MEMBER",
 			"severity": "error",
 			"provenance": "minted",
