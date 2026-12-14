@@ -153,6 +153,14 @@ two kinds of place"), so FSL intake and the FCD readers agree by construction:
 - If a walk passes two nodes carrying `decimal`, then each reader SHALL raise
   `agent-ix.semantic-ir.DECIMAL_POLICY_CONFLICT` at the nearer node's `decimal`,
   so a field never re-declares the policy its type already holds, whether or not
+- The `DECIMAL_POLICY_MISSING` site of a field or operation parameter is the
+  member, of a constraint the constraint, and of a sequence `items` the
+  `items` member. The `DECIMAL_POLICY_CONFLICT` site is the `decimal` member of
+  the nearer node: the field's, or the alias's or scalar definition's.
+- On a `boolean` subject only `enumValues` applies, and each of its items SHALL
+  be a JSON boolean; an item of another type raises
+  `agent-ix.semantic-ir.INVALID_OPERAND` at `operands/values/<i>`. The operand of
+  an inapplicable keyword on a `boolean` subject is not judged.
   the two agree.
 - If a node carries `decimal` and its own walk does not reach decimal, then each
   reader SHALL raise `SCHEMA_VIOLATION` at that `decimal`, as FR-141 does for a
@@ -229,7 +237,11 @@ field whose subject is `any` is not a value site (FR-139).
   `scale` itself (a `maximum` of 38), so those two are schema-violation sites; every
   other counter is refused by a rule the published schema does not state, and that
   refusal applies only to a bundle with no schema-violation site.
-- Open questions: PLAT-2324: the TypeScript v1-1 reader and the standalone Python
+- Open questions: the site of `DECIMAL_POLICY_MISSING` for a map `values`, a variant
+  `payloadType`, an operation `returns` and a `reference` `target`, and whether an
+  alias `target` or an option `inner` starts a walk (the Rust IR reader raises at an
+  alias `target` for an alias reaching `decimal` with no policy), are not stated
+  above and no reader other than the Rust IR reader decides them. PLAT-2324: the TypeScript v1-1 reader and the standalone Python
   reader have no schema layer and admit a counter of `9007199254740992`.
 - A reader entry point that receives an already-parsed value SHALL apply every
   rule above except the two exact-number cases, which need the source text.
@@ -521,6 +533,12 @@ round (AGE-2229's same-slice rule). For reference, the mapping is:
 | FR-144-AC-28 | A bundle holding a counter of `9007199254740992` and a schema-violation site elsewhere is refused with the schema-violation sites alone by the Rust IR reader, the Rust TypeScript admission and the Python conformance adapter, as the oracle does (FR-036-AC-26). | Test (TC-2141) |
 | FR-144-AC-29 | The Rust TypeScript admission refuses a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `decimal` subject that is canonical and exceeds the subject's decimal policy, with `INVALID_OPERAND` at `…/operands/value`: more fraction digits than `scale`, or more integer digits than `precision - scale`; it admits an operand at exactly each limit. | Test (TC-2144) |
 | FR-144-AC-30 | The Rust TypeScript admission and the TypeScript v1-1 reader refuse an `enumValues` item outside the wire domain of the subject scalar with `INVALID_OPERAND` at `…/operands/values/<i>` (a non-canonical integer string, a decimal outside the subject's decimal policy, a float that is not a JSON number or not exactly a binary32 value on `float32`), `INTEGER_OUTSIDE_I128` for an integer string outside `i128`, and admit every item inside it. | Test (TC-2145) |
+| FR-144-AC-31 | A field or operation parameter typed `ix://filament/native/Decimal`, or a scalar `decimal` definition carrying no policy, with no `decimal` of its own raises `DECIMAL_POLICY_MISSING` at the member, and one carrying `decimal` is accepted, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2181) |
+| FR-144-AC-32 | A constraint whose `appliesTo` is `ix://filament/native/Decimal` or a scalar `decimal` definition carrying no policy raises `DECIMAL_POLICY_MISSING` at the constraint, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2181) |
+| FR-144-AC-33 | A sequence whose `items` is `ix://filament/native/Decimal` raises `DECIMAL_POLICY_MISSING` at the `items` member, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2181) |
+| FR-144-AC-34 | A field carrying `decimal` whose `typeRef` names a scalar `decimal` definition carrying one raises `DECIMAL_POLICY_CONFLICT` at the field's `decimal`, whether or not the two policies agree, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2182) |
+| FR-144-AC-35 | A field typed by an alias carrying `decimal` over a scalar `decimal` definition carrying one raises `DECIMAL_POLICY_CONFLICT` at the alias's `decimal`, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2182) |
+| FR-144-AC-36 | On a `boolean` field, `enumValues` with the items `true` and `false` is accepted, an item that is not a JSON boolean raises `INVALID_OPERAND` at `operands/values/<i>`, and a `min` bound raises `CONSTRAINT_NOT_APPLICABLE` alone, in the Rust IR reader, the Rust TypeScript admission, the TypeScript v1-1 reader, the Python reader and the independent oracle. | Test (TC-2183) |
 
 ## Dependencies
 
