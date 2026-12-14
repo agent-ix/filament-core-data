@@ -848,3 +848,68 @@ fn hidden_characters_in_defaults_and_comments_are_written_as_escapes() {
         }
     }
 }
+
+/// A wire name the Rust target admits and a format string would read as two words.
+const WIRE_NAME: &str = "na\u{ef}ve size";
+
+/// Wire names the Rust target refuses before they can reach generated source.
+const REFUSED_WIRE_NAMES: [&str; 3] = ["wi\"re", "wi{x}re", "wi\u{202e}re"];
+
+/// The core base with a collection field, named `WIRE_NAME`, that subsets another collection.
+fn subset_document() -> Value {
+    let base: Value = serde_json::from_str(CORE).unwrap();
+    let mut ir = base["ir"].clone();
+    let types = ir["types"].as_array_mut().unwrap();
+    let at = types
+        .iter()
+        .position(|node| node["displayName"] == "Node")
+        .unwrap();
+    let fields = types[at]["fields"].as_array_mut().unwrap();
+    let mut held = fields[1].clone();
+    held["identity"] = json!("ix://agent-ix/conformance/Node/held");
+    held["name"] = json!("held");
+    held["nullable"] = json!(false);
+    held["multiplicity"] = json!({"lower": 0, "upper": 3, "ordered": false, "unique": false});
+    let mut subset = held.clone();
+    subset["identity"] = json!("ix://agent-ix/conformance/Node/subset");
+    subset["name"] = json!(WIRE_NAME);
+    subset["subsets"] = json!(["ix://agent-ix/conformance/Node/held"]);
+    fields.push(held);
+    fields.push(subset);
+    ir
+}
+
+#[trace("FR-055-AC-19", "FR-156-AC-1")]
+#[test]
+fn hidden_characters_in_the_rust_subset_path_are_escaped() {
+    for name in REFUSED_WIRE_NAMES {
+        let mut ir = subset_document();
+        let types = ir["types"].as_array_mut().unwrap();
+        let at = types
+            .iter()
+            .position(|node| node["displayName"] == "Node")
+            .unwrap();
+        types[at]["fields"][9]["name"] = json!(name);
+        let refused = run("rust", &ir, None);
+        assert_ne!(refused.status, 0, "{name:?}");
+        assert!(
+            refused
+                .stderr
+                .contains("agent-ix.rust-backend.UNRENDERABLE_NAME"),
+            "{name:?}: {}",
+            refused.stderr
+        );
+        assert_eq!(refused.entries, planted("rust"), "{name:?}");
+    }
+    let outcome = run("rust", &subset_document(), None);
+    assert_eq!(outcome.status, 0, "{}", outcome.stderr);
+    let text = outcome.text("src/types/node.rs");
+    let path = "&format!(\"{}.{at}\", \"na\u{ef}ve size\")";
+    assert!(text.contains(path), "no escaped path argument {path}");
+    for (path, bytes) in &outcome.entries {
+        assert!(
+            !String::from_utf8_lossy(bytes).chars().any(hidden) || path.ends_with(".json"),
+            "{path} carries a raw hidden character"
+        );
+    }
+}

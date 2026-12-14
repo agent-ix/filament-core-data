@@ -152,6 +152,9 @@ pub(super) fn escape_doc(value: &str) -> String {
     for character in value.chars().take(take) {
         match character {
             '\n' | '\r' | '\u{2028}' | '\u{2029}' => output.push(' '),
+            character if super::names::is_hidden(character) => {
+                let _ = write!(output, "\\u{{{:x}}}", u32::from(character));
+            }
             '\x60' | '\\' => {
                 output.push('\\');
                 output.push(character);
@@ -241,11 +244,20 @@ pub fn lib(identity: &str, types: &[Export<'_>], package_extensions: &[&str]) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{docs, lib, modules, package_files, Export};
+    use super::{docs, escape_doc, lib, modules, package_files, Export};
     use crate::rust_serde::names::{derive, NameCase};
     use ix_trace_rs::trace;
     use serde_json::Value;
     use std::path::Path;
+
+    #[trace("FR-055-AC-19")]
+    #[test]
+    fn a_hidden_character_in_documentation_is_written_as_its_visible_escape() {
+        assert_eq!(
+            escape_doc("a\u{202e}b\u{200b}c\u{61c}d\u{2028}e"),
+            "a\\u{202e}b\\u{200b}c\\u{61c}d e"
+        );
+    }
 
     fn extensions(node: &Value) -> Vec<&str> {
         node["extensions"]

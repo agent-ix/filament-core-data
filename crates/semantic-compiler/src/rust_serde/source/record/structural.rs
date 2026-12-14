@@ -81,7 +81,7 @@ fn violation(
 ) -> Vec<String> {
     let name = subsetting.text("name");
     let path = if subsetting.collection {
-        format!("&format!(\"{name}.{{at}}\")")
+        format!("&format!(\"{{}}.{{at}}\", {})", rust_string(name))
     } else {
         rust_string(name)
     };
