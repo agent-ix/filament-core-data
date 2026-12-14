@@ -189,8 +189,8 @@ not restated here.
 
 - The backend SHALL honour the request's `limits` as
   [FR-058](./FR-058-refuse-unsupported-constructs-with-stable-diagnostics.md)
-  states, raising `agent-ix.rust-backend.LIMIT_EXCEEDED` naming the limit and
-  emitting no file rather than recursing without bound.
+  states, refused by the seam with the matching `agent-ix.compiler.LIMIT_MAX_*`
+  diagnostic naming the limit and emitting no file rather than recursing without bound.
 - The backend SHALL write no path outside the request's `outputRoot`. A root
   that violates the published relative path language in
   [FR-057](./FR-057-enforce-constraints-in-generated-rust.md) is refused before
@@ -233,7 +233,7 @@ that decision requires.
 | FR-056-AC-5 | The output manifest names every emitted file, every named file exists, and no file exists that the manifest does not name. | Test (TC-670) |
 | FR-056-AC-6 | A document that produces a blocking diagnostic emits zero files and at least one diagnostic, and leaves the output root empty. | Test (TC-671) |
 | FR-056-AC-7 | No emitted byte contains a timestamp, hostname, absolute path, user name, or environment value, checked by generating under two different working directories, `TZ` values, `LANG` values, and `HOME` values and comparing bytes. | Test (TC-672) |
-| FR-056-AC-8 | A document exceeding `maxNodes`, one exceeding `maxDepth`, and one exceeding `maxCollectionItems` each raise `LIMIT_EXCEEDED` naming the limit and emit no file. | Test (TC-673) |
+| FR-056-AC-8 | A document exceeding `maxNodes`, one exceeding `maxDepth`, and one exceeding `maxCollectionItems` are each refused with the matching `agent-ix.compiler.LIMIT_MAX_*` code naming the limit and emit no file. | Test (TC-673) |
 | FR-056-AC-9 | The only open-typed members the crate exposes are `SemanticValue`, `UnknownMembers`, and `Extension`, verified by scanning every generated declaration. | Analysis (TC-674) |
 | FR-056-AC-10 | Generation writes no path outside the request's `outputRoot`, and a request whose `outputRoot` contains a `..` segment is refused before any write with the result state `invalid`. | Test (TC-675) |
 | FR-056-AC-11 | The emitted `LICENSE` is byte-identical to the repository `LICENSE`. | Analysis (TC-676) |

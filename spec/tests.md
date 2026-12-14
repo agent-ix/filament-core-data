@@ -1927,8 +1927,8 @@ active test cases for those criteria.
 | ERR-121 | A `typeRef`, `appliesTo`, `items`, `values`, `payloadType` or `target` resolves to nothing | `UNRESOLVED_TYPE_REF`, zero files | TC-690, TC-706 |
 | ERR-122 | A construct would be dropped that the profile does not list as an allowed omission; or a `defaultValue` is not a value the mapped Rust type admits | `UNDECLARED_LOSS` or `INVALID_DEFAULT_VALUE`, zero files | TC-653, TC-695 |
 | ERR-123 | A constraint keyword is not applicable to its resolved subject; a bound names a subject the contract does not order; an operand's JSON type the subject does not admit | `CONSTRAINT_NOT_APPLICABLE`, `UNORDERED_SUBJECT` or `INVALID_OPERAND`, zero files | TC-677, TC-678 |
-| ERR-124 | A document exceeds `maxInputBytes`, `maxNodes`, `maxDepth` or `maxCollectionItems` | `LIMIT_EXCEEDED` naming the limit, zero files | TC-673, TC-692 |
-| ERR-125 | A compiler request's `outputRoot` escapes the repository root or is not traversal-free | `UNSAFE_OUTPUT_ROOT`, refused before any write | TC-675, TC-683 |
+| ERR-124 | A document exceeds `maxInputBytes`, `maxNodes`, `maxDepth` or `maxCollectionItems` | `agent-ix.compiler.LIMIT_MAX_*` naming the limit, zero files | TC-673, TC-692 |
+| ERR-125 | A compiler request's `outputRoot` escapes the repository root or is not traversal-free | `agent-ix.compiler.INVALID_REQUEST` at `/outputRoot`, refused before any write | TC-675, TC-683 |
 | ERR-126 | A generated matcher exceeds its step bound on a pathological subject | Bound-exceeded error, never a hang | TC-684 |
 | ERR-127 | The adapter omits an answer for a manifest case, answers one twice, or truncates its output | `missing-answer` or `duplicate-answer`; the run fails | TC-699, TC-708 |
 | ERR-129 | A crate manifest omits `publish = false`, emitted or hand-written | The publication gate fails | TC-741 |

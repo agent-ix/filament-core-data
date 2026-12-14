@@ -125,7 +125,7 @@ The adapter slot's rationale reads ${rustSlot ? `"${rustSlot.rationale}"` : "not
 \`sourceLocus.path\`, compiler request \`outputRoot\`, and output manifest
 \`files[].path\`. Each field rejects LF, CR, U+2028, and U+2029 anywhere in
 the path. The named traversal query reports the invariant of a constructed
-path. The Rust backend refuses an invalid root with \`UNSAFE_OUTPUT_ROOT\`.
+path. The generation seam refuses an invalid root with \`agent-ix.compiler.INVALID_REQUEST\`.
 
 [#56](https://github.com/agent-ix/filament-core-data/issues/56) records the
 former difference between the two Rust methods. GAP-002 remains open

@@ -102,10 +102,8 @@ visible in the run rather than invisible in the generated source.
 | `UNRENDERABLE_NAME` | error | yes | a name derives no legal Rust identifier |
 | `NAME_COLLISION` | error | yes | two identities derive one identifier in one declared scope |
 | `agent-ix.semantic-ir.UNRESOLVED_TYPE_REF` | error | yes | a `typeRef`, `appliesTo`, `items`, `values`, `payloadType`, or `target` resolves to nothing |
-| `UNSAFE_OUTPUT_ROOT` | error | yes | the request's `outputRoot` violates the FR-057 relative path rule |
 | `agent-ix.semantic-ir.UNDECLARED_LOSS` | error | yes | the backend would drop a construct the profile does not list in `allowedOmissions` |
 | `agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION` | error | yes | a required extension whose identity the generated crate does not declare, or which names a capability it does not admit; the admitted set is empty because GAP-007 records that no published artifact lets a consumer declare one |
-| `LIMIT_EXCEEDED` | error | yes | an input exceeds one of the five NFR-020 limits; the message names which |
 | `DECLARED_LOSS` | warning | no | the backend drops a construct the profile lists in `allowedOmissions` |
 | `UNKNOWN_MEMBER_SURFACED` | warning | no | a `surface` record retained an unknown member at runtime |
 | `DIAGNOSTIC_LIMIT_REACHED` | warning | no | the diagnostic count reached the request limit |
@@ -145,9 +143,12 @@ visible in the run rather than invisible in the generated source.
 - The diagnostic count SHALL be limited by the request's `maxDiagnostics` after
   ordering, so which diagnostics survive truncation does not depend on the order
   in which they were found.
-- The backend SHALL honour `maxInputBytes`, `maxDepth`, `maxNodes`, and
-  `maxCollectionItems`, raising `LIMIT_EXCEEDED` naming the limit and emitting
-  no file rather than recursing without bound.
+- The generation seam SHALL honour `maxInputBytes`, `maxDepth`, `maxNodes`, and
+  `maxCollectionItems` before the backend runs, refusing with the matching
+  `agent-ix.compiler.LIMIT_MAX_*` diagnostic naming the limit and emitting no
+  file rather than recursing without bound. The backend registers no code of
+  its own for a limit or for an unsafe `outputRoot`, which the seam refuses with
+  `agent-ix.compiler.INVALID_REQUEST`.
 
 ### Carried, not enforced
 
@@ -191,7 +192,7 @@ visible in the run rather than invisible in the generated source.
 | FR-058-AC-9 | A message echoing a 10000-character input member is truncated at 120 code points. | Test (TC-696) |
 | FR-058-AC-10 | The published code table and the registry agree exactly in both directions, and every code named in an FR's prose, an error-path row, or an edge-case row of `spec/tests.md` is a member of the generator registry or of `conformance/diagnostic-codes.json`, enforced by a `--check` mode that `make lint` runs through a Make target rather than a `package.json` script. | Analysis (TC-697) |
 | FR-058-AC-11 | Reverting the refusal branch for `UNSUPPORTED_PATTERN` makes at least one test fail, demonstrated by a falsification run. | Test (TC-697) |
-| FR-058-AC-12 | Each of the four size limits raises `LIMIT_EXCEEDED` naming the limit and emits no file. | Test (TC-692) |
+| FR-058-AC-12 | Each of the four size limits is refused by the seam with its `agent-ix.compiler.LIMIT_MAX_*` code naming the limit and emits no file. | Test (TC-692) |
 | FR-058-AC-13 | Generating a `2.0.0` `entity` raises no blocking diagnostic and emits `IDENTITY_FIELDS` and `PartialEq`, `Eq` and `Hash` over its identity fields. | Test (TC-1762) |
 | FR-058-AC-14 | Generating the contract `2.0.0` constructs fixture, which carries every construct kind and model member, raises no blocking diagnostic and emits the constant each carried-not-enforced row names. | Test (TC-1772) |
 

@@ -62,18 +62,6 @@
 			"rule": "two semantic identities derive one identifier in one declared scope"
 		},
 		{
-			"code": "agent-ix.rust-backend.UNSAFE_OUTPUT_ROOT",
-			"severity": "error",
-			"blocking": true,
-			"rule": "the request's outputRoot violates the published relative path rule"
-		},
-		{
-			"code": "agent-ix.rust-backend.LIMIT_EXCEEDED",
-			"severity": "error",
-			"blocking": true,
-			"rule": "an input exceeds one of the five declared limits; the message names which"
-		},
-		{
 			"code": "agent-ix.rust-backend.DECLARED_LOSS",
 			"severity": "warning",
 			"blocking": false,
