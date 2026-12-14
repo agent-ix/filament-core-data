@@ -155,7 +155,9 @@ within `i128::MIN..=i128::MAX`, so `"18446744073709551615"` is exact; a value of
 a `decimal` subject is a canonical decimal string (no exponent, no trailing
 fraction zero) within the subject's decimal policy `{precision, scale}`,
 never a binary float; and a value of a `float32` or `float64` subject is a
-finite JSON number. A document read from bytes holding a JSON number with no
+finite JSON number. Only the members named here are counters: no member inside a free-form
+value (an occurrence `value`, a type-level `unit`, a profile's `options`, an extension `payload`) is a
+counter, whatever it is named. A document read from bytes holding a JSON number with no
 exact RFC 8785 spelling is refused (`INEXACT_INTEGER`, `INEXACT_NUMBER`), the
 condition FSL names `noncanonical_wire`. Each walk from a field or reference to
 a `decimal` scalar passes exactly one node carrying the decimal policy: the
@@ -403,8 +405,7 @@ and preserved, independently of its kind name, for a package that declares a pop
 construct before any type uses it. Every other unused kind is refused. Every declaration is checked
 against the same core vocabulary and declaration requirements regardless of
 use. A type or population whose `kind` names no `constructs` entry is refused with
-`SCHEMA_VIOLATION` at its `kind`; a kind declared twice and an unused kind are refused at the later
-entry's `kind`; a declaration outside the vocabulary or its declaration requirements is refused at the
+`SCHEMA_VIOLATION` at its `kind`; a kind declared twice is refused at the later entry's `kind`, and a kind no type or population is of, other than one carrying the population meaning, at its first entry's `kind`; a declaration outside the vocabulary or its declaration requirements is refused at the
 failing member of the declaration. The Rust IR reader, the Python reader and the independent oracle
 apply all of these rules, and the Rust TypeScript admission applies the kind rules. The Python conformance adapter applies these checks before
 cross-field semantic rules; construct identity axes do not declare semantic
