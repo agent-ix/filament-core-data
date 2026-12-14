@@ -487,11 +487,17 @@ fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<Str
 }
 
 /// The constraints no target can enforce, found once for every target: a
-/// `unique` over a map, a bound over a duration, and a `format` outside the
+/// `unique` over a map, a bound over a duration, a `format` outside the
 /// registry, each in a type's list or in a member's own list, at the
-/// constraint's pointer, and a map whose key type carries a constraint, at
-/// the map's `keys`.
-#[implements("FR-100-AC-29", "FR-100-AC-31", "FR-100-AC-32", "FR-100-AC-40")]
+/// constraint's pointer, a `pattern` the Rust matcher cannot lower, and a map
+/// whose key type carries a constraint, at the map's `keys`.
+#[implements(
+    "FR-100-AC-29",
+    "FR-100-AC-31",
+    "FR-100-AC-32",
+    "FR-100-AC-40",
+    "FR-100-AC-57"
+)]
 fn unsupported(
     ir: &Json,
     constrained: &BTreeMap<&str, Vec<&Json>>,
@@ -558,6 +564,19 @@ fn unsupported(
                         (
                             "agent-ix.rust-backend.UNKNOWN_FORMAT",
                             format!("names the format {name}, which no target enforces"),
+                        )
+                    })
+                }
+                "pattern" => {
+                    let regex = text(get(entry, "operands"), "regex");
+                    let construct = crate::rust_serde::patterns::lower(regex)
+                        .err()
+                        .map(|refusal| refusal.construct)
+                        .or_else(|| crate::json_schema::unspellable_class(regex));
+                    construct.map(|construct| {
+                        (
+                            "agent-ix.rust-backend.UNSUPPORTED_PATTERN",
+                            format!("carries a pattern the backend cannot express: {construct}"),
                         )
                     })
                 }

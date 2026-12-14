@@ -254,6 +254,7 @@ contract itself rather than against an erased TypeScript type.
 | FR-066-AC-42 | The TypeScript validator of a declared `date` scalar, of a `format` `agent-ix:date`, and of a native `Duration`, a declared duration scalar and a `format` `agent-ix:duration` decide the rows of FR-100-AC-33 and FR-100-AC-34 as Rust does, and a `min`, `max`, `exclusiveMin` or `exclusiveMax` over a date or timestamp orders by the key of FR-100-AC-28 without `Date.parse`. | Test (TC-2164, TC-2166) |
 | FR-066-AC-43 | The TypeScript backend refuses a map whose `keys` type carries a constraint (FR-100-AC-40) with `agent-ix.compiler.UNSUPPORTED_MAP_KEY` at the pointer of the map's `keys`, and writes no file. | Test (TC-2203) |
 | FR-066-AC-44 | The TypeScript validators order two date-times that differ only after the eighteenth fraction digit by their fractions (FR-100-AC-39). | Test (TC-2202) |
+| FR-066-AC-45 | The generated TypeScript validators keep a U+FEFF byte order mark that an enumeration value or a pattern holds, by writing it as the escape `\ufeff` in the string literal. | Test (TC-2246) |
 
 ## Dependencies
 

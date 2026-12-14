@@ -392,6 +392,11 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[trace("TC-2200", "FR-054-AC-31")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     decide_with_rust(fixture());
@@ -530,6 +535,12 @@ fn decide_with_rust(fixture: Value) {
     "FR-100-AC-44"
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
+#[trace("TC-2246", "FR-066-AC-45")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     decide_with_typescript(fixture());
@@ -631,6 +642,11 @@ fn decide_with_typescript(fixture: Value) {
     "FR-100-AC-44"
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
@@ -791,6 +807,11 @@ fn decide_with_python(target: &str) {
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[trace("TC-2210", "FR-156-AC-40")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
     decide_with_python("python-pydantic-v2");
@@ -837,7 +858,84 @@ fn the_generated_pydantic_models_decide_every_row() {
 )]
 #[trace("TC-2212", "FR-100-AC-49", "FR-100-AC-50")]
 #[trace("TC-2210", "FR-156-AC-40")]
+#[trace("TC-2240", "FR-054-AC-32", "FR-100-AC-55")]
+#[trace("TC-2242", "FR-100-AC-53")]
+#[trace("TC-2243", "FR-100-AC-54")]
+#[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
+#[trace("TC-2245", "FR-156-AC-44")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");
+}
+
+/// Every target refuses a pattern the Rust matcher cannot lower, once, where
+/// it is declared: on a type and on a member.
+#[trace("TC-2247", "FR-100-AC-57")]
+#[test]
+fn a_pattern_the_rust_matcher_refuses_is_refused_by_every_target_once() {
+    let fixture = fixture();
+    let scratch = tempfile::tempdir().unwrap();
+    for regex in [
+        r"^a\b",
+        r"^(?=a)a$",
+        r"^(a)\1$",
+        r"^\p{L}$",
+        r"^\u{41}$",
+        r"^(?<n>a)$",
+        r"^[^\S x]$",
+        r"^[]$",
+        r"^[]a]$",
+    ] {
+        for (type_name, field) in [("PrefA", None), ("Pinned", Some("code"))] {
+            let mut ir = fixture["ir"].clone();
+            let node = ir["types"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|node| node["displayName"] == type_name)
+                .expect("a type with a pattern");
+            let constraints = match field {
+                None => &mut node["constraints"],
+                Some(name) => {
+                    let member = node["fields"]
+                        .as_array_mut()
+                        .unwrap()
+                        .iter_mut()
+                        .find(|member| member["name"] == name)
+                        .expect("a member with a pattern");
+                    &mut member["constraints"]
+                }
+            };
+            for constraint in constraints.as_array_mut().unwrap() {
+                if constraint["keyword"] == "pattern" {
+                    constraint["operands"]["regex"] = json!(regex);
+                }
+            }
+            let path = scratch.path().join("refused.ir.json");
+            fs::write(&path, serde_json::to_vec(&ir).unwrap()).unwrap();
+            for target in DRIVEN_TARGETS {
+                let out = scratch.path().join(format!("refused-{target}"));
+                let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+                    .args(["generate", "--target", target, "--ir"])
+                    .arg(&path)
+                    .arg("--out-root")
+                    .arg(&out)
+                    .output()
+                    .expect("native compiler invocation");
+                assert!(!result.status.success(), "{target} {regex} {type_name}");
+                let manifest: Value = serde_json::from_slice(&result.stdout).expect("manifest");
+                let codes: Vec<_> = manifest["diagnostics"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|diagnostic| diagnostic["code"].as_str().unwrap().to_owned())
+                    .collect();
+                assert_eq!(
+                    codes,
+                    ["agent-ix.rust-backend.UNSUPPORTED_PATTERN"],
+                    "{target} {regex} {type_name}"
+                );
+            }
+        }
+    }
 }
