@@ -6,7 +6,7 @@
 # =============================================================================
 
 # Keep every Poetry-backed lane on the same repository-local environment. This
-# prevents the Python adapter launched by the Node matrix from resolving a
+# prevents a Python process launched by the Node matrix from resolving a
 # different interpreter than the explicit Python targets.
 export POETRY_VIRTUALENVS_IN_PROJECT := true
 # Poetry also honors an inherited active virtual environment. Pin test targets
@@ -16,8 +16,8 @@ test test-all test-node test-python test-rust sysml-pilot-check: export VIRTUAL_
 .PHONY: install
 install:
 	pnpm install
-# The Node conformance suite starts the `python-backend` adapter as a process
-# (conformance/adapters/registry.json), so the Python environment is a
+# The Node suite starts Python processes (python_backend generation, the SysML
+# pilot), so the Python environment is a
 # prerequisite of `make test-node` and not only of `make test-python`. Before
 # this line `make install` provisioned half of what `make test` runs.
 	poetry install

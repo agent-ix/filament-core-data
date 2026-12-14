@@ -163,10 +163,9 @@ mod tests {
     /// fcd#187: `nullable` materializes to a literal boolean only for the JSON
     /// literal `true`, never by ECMAScript truthiness coercion. This drives
     /// `fixtures/semantic/v1/nullable-truthiness-cases.json`, the same fixture
-    /// the JS (`normalizeIr`), TypeScript (`normalizeIrForTarget`), and Python
-    /// (`semantic_ir_reader.normalize`) tests consume, so a divergence in any
-    /// one language's coercion rule fails that language's own test rather
-    /// than only this one.
+    /// the JS (`normalizeIr`) and TypeScript (`normalizeIrForTarget`) tests
+    /// consume, so a divergence in either coercion rule fails that language's
+    /// own test rather than only this one.
     #[test]
     fn tc_1802_nullable_materializes_only_for_boolean_true_fcd_187() {
         const CASES: &str =
