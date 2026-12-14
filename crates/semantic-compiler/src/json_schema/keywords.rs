@@ -5,6 +5,7 @@ use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use ix_trace_rs::implements;
 
 use super::{get, list, object, string, text, Object};
+use crate::rust_serde::patterns::{code_point_reading, CodePointReading};
 
 const SAFE: i128 = MAX_SAFE_INTEGER as i128;
 
@@ -739,6 +740,10 @@ pub(super) fn writes_pattern(entry: &Json) -> bool {
 }
 
 /// The characters ECMA-262 `\s` matches.
+/// The characters outside the Basic Multilingual Plane, which a pattern that
+/// stands where one character is consumed leaves out of a negated set.
+const ASTRAL: &str = "\u{10000}-\u{10FFFF}";
+
 const ECMA_SPACE: &str =
     "\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
 
@@ -846,6 +851,11 @@ pub(crate) fn unspellable_class(pattern: &str) -> Option<String> {
 /// written, and the shared refusal path refuses it (`unspellable_class`).
 #[implements("FR-100-AC-52")]
 pub(super) fn portable_pattern(pattern: &str) -> String {
+    let outside = if code_point_reading(pattern) == CodePointReading::BmpOnly {
+        ASTRAL
+    } else {
+        ""
+    };
     let characters: Vec<char> = pattern.chars().collect();
     let mut output = String::new();
     let mut at = 0;
@@ -860,7 +870,7 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
                 }
                 Some(escape @ ('D' | 'W' | 'S')) => {
                     at += 1;
-                    output.push_str(&format!("[^{}]", class_members(escape)));
+                    output.push_str(&format!("[^{}{outside}]", class_members(escape)));
                 }
                 Some(other) => {
                     at += 1;
@@ -872,12 +882,12 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
             '[' => match read_class(&characters, at) {
                 Some((negated, members, end)) => {
                     let span: String = characters[at - 1..end].iter().collect();
-                    output.push_str(&portable_class(negated, &members, span));
+                    output.push_str(&portable_class(negated, &members, span, outside));
                     at = end;
                 }
                 None => output.push(character),
             },
-            '.' => output.push_str("[^\\n\\r\\u2028\\u2029]"),
+            '.' => output.push_str(&format!("[^\\n\\r\\u2028\\u2029{outside}]")),
             _ => output.push(character),
         }
     }
@@ -885,7 +895,12 @@ pub(super) fn portable_pattern(pattern: &str) -> String {
 }
 
 /// A character class, with the escapes of its members spelled out.
-fn portable_class(negated: bool, members: &[Member], written: String) -> String {
+fn portable_class(
+    negated: bool,
+    members: &[Member],
+    written: String,
+    outside: &str,
+) -> String {
     let body: String = members
         .iter()
         .map(|member| match member {
@@ -902,6 +917,9 @@ fn portable_class(negated: bool, members: &[Member], written: String) -> String 
         })
         .collect();
     let caret = if negated { "^" } else { "" };
+    if negated && members.is_empty() && !outside.is_empty() {
+        return format!("[^{outside}]");
+    }
     if negated && members.is_empty() {
         return format!("(?:[{ECMA_SPACE}]|[^{ECMA_SPACE}])");
     }
@@ -911,13 +929,13 @@ fn portable_class(negated: bool, members: &[Member], written: String) -> String 
         None => body,
     };
     match (negated, complements.as_slice()) {
-        (_, []) => format!("[{caret}{body}]"),
+        (_, []) => format!("[{caret}{body}{}]", if negated { outside } else { "" }),
         (false, _) => {
             let mut alternatives = Vec::new();
             if !body.is_empty() {
                 alternatives.push(format!("[{body}]"));
             }
-            alternatives.extend(complements.iter().map(|set| format!("[^{set}]")));
+            alternatives.extend(complements.iter().map(|set| format!("[^{set}{outside}]")));
             format!("(?:{})", alternatives.join("|"))
         }
         (true, [set]) if body.is_empty() => format!("[{set}]"),

@@ -243,26 +243,30 @@ fn a_pattern_spells_its_classes_as_the_characters_ecmascript_gives_them() {
     for (written, spelled) in [
         (r"^\d$", r"^[0-9]$"),
         (r"^\w+$", r"^[A-Za-z0-9_]+$"),
-        (r"^\D$", r"^[^0-9]$"),
-        (r"^\W$", r"^[^A-Za-z0-9_]$"),
+        (r"^\D$", "^[^0-9§]$"),
+        (r"^\W$", "^[^A-Za-z0-9_§]$"),
         (r"^[\d.]$", r"^[0-9.]$"),
         (r"^[\w-]$", r"^[A-Za-z0-9_-]$"),
-        (r"^a.b$", r"^a[^\n\r\u2028\u2029]b$"),
+        (r"^a.b$", "^a[^\\n\\r\\u2028\\u2029§]b$"),
         (r"^a\.b$", r"^a\.b$"),
         (r"^[.]$", r"^[.]$"),
-        (r"^[\D]$", r"^(?:[^0-9])$"),
-        (r"^[\s\S]$", "^(?:[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]|[^\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff])$"),
-        (r"^[a\W]$", r"^(?:[a]|[^A-Za-z0-9_])$"),
+        (r"^[\D]$", "^(?:[^0-9§])$"),
+        (r"^[\s\S]$", "^(?:[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]|[^\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff§])$"),
+        (r"^[a\W]$", "^(?:[a]|[^A-Za-z0-9_§])$"),
         (r"^[\w-x]$", r"^[A-Za-z0-9_\-x]$"),
         (r"^[\w-]$", r"^[A-Za-z0-9_-]$"),
         (r"^[^\D]$", r"^[0-9]$"),
         (r"^[^\D x]$", r"^[^\D x]$"),
-        (r"^[\S^x]$", r"^(?:[\^x]|[^\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff])$"),
+        (r"^[\S^x]$", r"^(?:[\^x]|[^\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff§])$"),
         (r"^[\b]$", r"^[\x08]$"),
         (r"^[[\d]$", r"^[\[0-9]$"),
         (r"^\\d$", r"^\\d$"),
     ] {
-        assert_eq!(portable_pattern(written), spelled, "{written}");
+        assert_eq!(
+            portable_pattern(written),
+            spelled.replace('§', "\u{10000}-\u{10FFFF}"),
+            "{written}"
+        );
     }
     assert_eq!(
         portable_pattern(r"^\s$"),

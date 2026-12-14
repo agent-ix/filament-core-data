@@ -14630,6 +14630,655 @@
 						]
 					}
 				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/AstralPlainRec",
+				"displayName": "AstralPlainRec",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/pattern-class2.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/any-star",
+						"name": "any-star",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/any-star/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^.*$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/any-star",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/not-quote-plus",
+						"name": "not-quote-plus",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/not-quote-plus/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^\"]+$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/not-quote-plus",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/between-letters",
+						"name": "between-letters",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/between-letters/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a.*b$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/between-letters",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/mailbox",
+						"name": "mailbox",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/mailbox/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^@]+@[^@]+$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/mailbox",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/lower-star",
+						"name": "lower-star",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/lower-star/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[a-z]*$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/lower-star",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/digits",
+						"name": "digits",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/digits/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^\\d+$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/digits",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/astral-literal",
+						"name": "astral-literal",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/astral-literal/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^😀$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/astral-literal",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/astral-search",
+						"name": "astral-search",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/astral-search/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "😀",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/astral-search",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/star-then-astral",
+						"name": "star-then-astral",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/star-then-astral/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^.*😀$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/star-then-astral",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/single-dot",
+						"name": "single-dot",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/single-dot/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^.$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/single-dot",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/dot-between",
+						"name": "dot-between",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/dot-between/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^a.b$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/dot-between",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/not-digit",
+						"name": "not-digit",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/not-digit/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^\\D$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/not-digit",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/not-x",
+						"name": "not-x",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/not-x/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[^x]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/not-x",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/optional-dot",
+						"name": "optional-dot",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/optional-dot/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^.?$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/optional-dot",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/AstralPlainRec/any-pair-class",
+						"name": "any-pair-class",
+						"typeRef": "ix://agent-ix/verdicts/Text",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/pattern-class2.tsp",
+								"startLine": 1,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/AstralPlainRec/any-pair-class/pattern0",
+								"keyword": "pattern",
+								"operands": {
+									"regex": "^[\\s\\S]$",
+									"dialect": "ecma-262"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/AstralPlainRec/any-pair-class",
+								"diagnosticCode": "agent-ix.verdicts.MERGED",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/pattern-class2.tsp",
+										"startLine": 1,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
 			}
 		],
 		"occurrences": [],
@@ -27397,6 +28046,770 @@
 			},
 			"canonicalSemanticValue": {
 				"any-character": "a"
+			}
+		},
+		{
+			"id": "pattern-astral-any-star-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"any-star": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The empty text.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-star": ""
+			}
+		},
+		{
+			"id": "pattern-astral-any-star-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"any-star": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-star": "a"
+			}
+		},
+		{
+			"id": "pattern-astral-any-star-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"any-star": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is two units, each matched.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-star": "😀"
+			}
+		},
+		{
+			"id": "pattern-astral-any-star-3",
+			"type": "AstralPlainRec",
+			"value": {
+				"any-star": "a😀b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Letters around an astral character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-star": "a😀b"
+			}
+		},
+		{
+			"id": "pattern-astral-any-star-4",
+			"type": "AstralPlainRec",
+			"value": {
+				"any-star": "a\nb"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A line feed is a line terminator.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-not-quote-plus-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-quote-plus": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is not a quote.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-quote-plus": "😀"
+			}
+		},
+		{
+			"id": "pattern-astral-not-quote-plus-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-quote-plus": "a\"b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A quote.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-not-quote-plus-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-quote-plus": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The empty text needs one character.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-between-letters-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"between-letters": "a😀b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character between a and b.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"between-letters": "a😀b"
+			}
+		},
+		{
+			"id": "pattern-astral-between-letters-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"between-letters": "a😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "No closing b.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-mailbox-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"mailbox": "😀@😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Astral characters either side of the at sign.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"mailbox": "😀@😀"
+			}
+		},
+		{
+			"id": "pattern-astral-mailbox-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"mailbox": "😀@"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "No domain.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-mailbox-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"mailbox": "😀😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "No at sign.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-lower-star-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"lower-star": "ab"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Letters.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"lower-star": "ab"
+			}
+		},
+		{
+			"id": "pattern-astral-lower-star-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"lower-star": "a😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is not a lower-case letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-lower-star-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"lower-star": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Not a lower-case letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-digits-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"digits": "12"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Digits.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"digits": "12"
+			}
+		},
+		{
+			"id": "pattern-astral-digits-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"digits": "1😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is not a digit.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-astral-literal-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"astral-literal": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The same astral character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"astral-literal": "😀"
+			}
+		},
+		{
+			"id": "pattern-astral-astral-literal-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"astral-literal": "😁"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Another astral character.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-astral-literal-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"astral-literal": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-astral-search-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"astral-search": "a😀b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The astral character is found.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"astral-search": "a😀b"
+			}
+		},
+		{
+			"id": "pattern-astral-astral-search-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"astral-search": "ab"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "It is absent.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-star-then-astral-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"star-then-astral": "x😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Ends in the astral character.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"star-then-astral": "x😀"
+			}
+		},
+		{
+			"id": "pattern-astral-star-then-astral-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"star-then-astral": "😀😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Two of them.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"star-then-astral": "😀😀"
+			}
+		},
+		{
+			"id": "pattern-astral-star-then-astral-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"star-then-astral": "😁"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Another one.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-single-dot-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"single-dot": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "One letter.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"single-dot": "a"
+			}
+		},
+		{
+			"id": "pattern-astral-single-dot-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"single-dot": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is two units.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-single-dot-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"single-dot": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Nothing.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-dot-between-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"dot-between": "axb"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "One letter between.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"dot-between": "axb"
+			}
+		},
+		{
+			"id": "pattern-astral-dot-between-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"dot-between": "a😀b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is two units.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-dot-between-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"dot-between": "a😀😀b"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Two of them.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-not-digit-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-digit": "x"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-digit": "x"
+			}
+		},
+		{
+			"id": "pattern-astral-not-digit-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-digit": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is two units.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-not-digit-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-digit": "5"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A digit.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-not-x-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-x": "y"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Another letter.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"not-x": "y"
+			}
+		},
+		{
+			"id": "pattern-astral-not-x-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-x": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is two units.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-not-x-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"not-x": "x"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "The letter x.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-optional-dot-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"optional-dot": ""
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Nothing.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"optional-dot": ""
+			}
+		},
+		{
+			"id": "pattern-astral-optional-dot-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"optional-dot": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"optional-dot": "a"
+			}
+		},
+		{
+			"id": "pattern-astral-optional-dot-2",
+			"type": "AstralPlainRec",
+			"value": {
+				"optional-dot": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is two units.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-optional-dot-3",
+			"type": "AstralPlainRec",
+			"value": {
+				"optional-dot": "ab"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "Two letters.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
+			}
+		},
+		{
+			"id": "pattern-astral-any-pair-class-0",
+			"type": "AstralPlainRec",
+			"value": {
+				"any-pair-class": "a"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "A letter.",
+			"verdicts": {
+				"json-schema": "accept",
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept"
+			},
+			"canonicalSemanticValue": {
+				"any-pair-class": "a"
+			}
+		},
+		{
+			"id": "pattern-astral-any-pair-class-1",
+			"type": "AstralPlainRec",
+			"value": {
+				"any-pair-class": "😀"
+			},
+			"rule": "FR-100 pattern dialect",
+			"rationale": "An astral character is two units.",
+			"verdicts": {
+				"json-schema": "reject",
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject"
 			}
 		}
 	],

@@ -7,6 +7,7 @@
 //! the occurrence pointers the advisories of [`crate::json_schema`] consult.
 
 use std::collections::{BTreeMap, BTreeSet};
+use crate::rust_serde::patterns::CodePointReading;
 
 use agent_ix_semantic_ir::json::Json;
 use agent_ix_semantic_ir::vocabulary::Shape;
@@ -572,7 +573,13 @@ fn unsupported(
                     let construct = crate::rust_serde::patterns::lower(regex)
                         .err()
                         .map(|refusal| refusal.construct)
-                        .or_else(|| crate::json_schema::unspellable_class(regex));
+                        .or_else(|| crate::json_schema::unspellable_class(regex))
+                        .or_else(|| {
+                            match crate::rust_serde::patterns::code_point_reading(regex) {
+                                CodePointReading::Refused(construct) => Some(construct.to_owned()),
+                                _ => None,
+                            }
+                        });
                     construct.map(|construct| {
                         (
                             "agent-ix.rust-backend.UNSUPPORTED_PATTERN",

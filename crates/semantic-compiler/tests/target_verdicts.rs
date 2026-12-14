@@ -397,6 +397,7 @@ fn every_diagnostic_code_the_fixture_names_is_registered() {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
 #[test]
 fn the_generated_rust_crate_decides_every_row() {
     decide_with_rust(fixture());
@@ -541,6 +542,7 @@ fn decide_with_rust(fixture: Value) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
 #[test]
 fn the_generated_typescript_validators_decide_every_row() {
     decide_with_typescript(fixture());
@@ -647,6 +649,7 @@ fn decide_with_typescript(fixture: Value) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
 #[test]
 fn the_generated_json_schema_decides_every_row() {
     let fixture = fixture();
@@ -812,6 +815,7 @@ fn decide_with_python(target: &str) {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
     decide_with_python("python-pydantic-v2");
@@ -863,6 +867,7 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-2243", "FR-100-AC-54")]
 #[trace("TC-2244", "FR-100-AC-56", "FR-156-AC-43")]
 #[trace("TC-2245", "FR-156-AC-44")]
+#[trace("TC-2251", "FR-100-AC-59", "FR-100-AC-60", "FR-100-AC-61")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
     decide_with_python("python-dataclass");
@@ -966,5 +971,41 @@ fn a_quantifier_with_no_atom_is_refused_by_every_target_once() {
             r"^(?:ab){2}{3}$",
         ],
         "a quantifier with no atom",
+    );
+}
+
+#[trace("TC-2252", "FR-100-AC-62")]
+#[test]
+fn a_wide_atom_that_counts_astral_characters_differently_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            r"^.{2}$",
+            r"^.+.+$",
+            r"^[\s\S]{3}$",
+            r"^.?.?$",
+            r"^.{0,5}$",
+            r"^(?:a|.)*$",
+            r"^(?:.*a)+$",
+            r"^.*a.$",
+            r"^a.",
+            r"^.$|^.*$",
+        ],
+        "outside the Basic Multilingual Plane",
+    );
+}
+
+#[trace("TC-2253", "FR-100-AC-63")]
+#[test]
+fn a_surrogate_or_a_split_astral_character_is_refused_by_every_target_once() {
+    assert_refused_by_every_target_once(
+        &[
+            "^\u{1F600}+$",
+            "^[\u{1F600}]$",
+            r"^\ud83d$",
+            r"^[\ud83d]$",
+            r"^[\ud800-\udfff]$",
+            r"^😀+$",
+        ],
+        "outside the Basic Multilingual Plane",
     );
 }
