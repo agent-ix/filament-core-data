@@ -30,7 +30,7 @@ downstream generators.
 
 ## Inputs
 
-- `compile --package <dir> [--entrypoint <file>] [--package-path <dir>]... [--profile <name>] --out <file> [--diagnostics <file>] [--dialect <dialect>] [--limits <file>]`
+- `compile --package <dir> [--entrypoint <file>] [--package-path <dir>]... [--module <dir>]... [--profile <name>] --out <file> [--diagnostics <file>] [--dialect <dialect>] [--limits <file>]`
 - Native `compile --dialect spec-bundle --package <bundle root> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]`
 - `inspect --ir <file> [--json] [--package <dir>]`
 - `diff --old <ir> --new <ir> --out <file> [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...`

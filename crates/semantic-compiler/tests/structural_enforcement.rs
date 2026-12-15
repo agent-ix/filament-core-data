@@ -4792,7 +4792,7 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
         assert!(!current.is_valid(&invalid));
         refused(&invalid, "SCHEMA_VIOLATION");
     }
-    let mut old_schema = root;
+    let mut old_schema = root.clone();
     old_schema["$defs"]["typeDefinition"]["properties"].as_object_mut().unwrap().remove("stateField");
     let old = make(&old_schema);
     assert!(old.is_valid(&unbound));
