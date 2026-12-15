@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping as _SemanticMapping
 from pydantic import model_validator as _semantic_model_validator
 from pydantic_core import PydanticCustomError as _SemanticCustomError
 
@@ -24,7 +25,7 @@ class ClauseRef(BaseModel):
     @_semantic_model_validator(mode='before')
     @classmethod
     def _semantic_nulls(cls, value: object) -> object:
-        if isinstance(value, dict):
+        if isinstance(value, _SemanticMapping):
             for name in ('sourceSpan',):
                 if name in value and value[name] is None:
                     raise _SemanticCustomError(
