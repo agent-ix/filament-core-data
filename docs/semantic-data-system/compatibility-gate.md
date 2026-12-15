@@ -1,0 +1,111 @@
+# Compatibility gate evidence for PLAT-293
+
+Measured on 2026-12-14. **Promotion holds.** The candidate's four kernel
+emitters agreed on all 115 payloads. The strict gate refused the published
+kernel v0.3.1 predecessor under current IR admission. An exploratory diff
+also found structural breaks, including the new requirement for
+`OperationDecl.params` and the change of `DefaultDeclValue` from record to scalar.
+
+## Locked inputs
+
+| Input | Revision or version |
+|---|---|
+| Published baseline | [`semantic-kernel-v0.3.1`](https://github.com/agent-ix/filament-core-data/tree/semantic-kernel-v0.3.1), commit `aa03bc4cfb19773e037df979a43161fd8fa5491d` |
+| Candidate packages and fixtures | [`81c10c4492584ccdbb46865eddba4aaf3c15e1ee`](https://github.com/agent-ix/filament-core-data/tree/81c10c4492584ccdbb46865eddba4aaf3c15e1ee), kernel package 0.3.1 and IR contract 2.0.0 |
+| Semantic schemas | `schema/semantic/v1` Git tree `015731640726baf6fb9d36f8a29f063642d947ad`, Rust schema crate 0.3.1 and npm schema package 0.6.0 |
+| Generated kernel inputs | `packages/semantic-kernel` Git tree `4b93af7f70de98b6e46e8eb16d30aae094f56798`, semantic-core 0.4.4 |
+| Compiler and gate implementation | [`2204541b7735bbbae6d58d8b864e9dc21536fe74`](https://github.com/agent-ix/filament-core-data/tree/2204541b7735bbbae6d58d8b864e9dc21536fe74), native compiler 0.1.0, extraction frontend 0.2.2, semantic IR crate 0.1.2, Quire 0.68.1 at `600f80c33a09757a7f81e466966a086ed5e15696` |
+| Rust and codecs | Rust/Cargo 1.100.0, `aarch64-apple-darwin`, serde 1.0.228, serde_json 1.0.151 and apache-avro 0.20.0 |
+| TypeScript and JSON Schema | Node 26.13.1, pnpm 10.33.4, TypeSpec compiler and JSON Schema emitter 1.15.0, Ajv 8.20.0 |
+| Python | CPython 3.13.13, Poetry 2.5.1, Pydantic 2.12.5 and datamodel-code-generator `0.83.1.dev61+g8ea978daa` at `8ea978daa62097e23885b34e4003ea38edf35319` |
+
+| File | SHA-256 |
+|---|---|
+| Published `packages/semantic-kernel/semantic-ir.json` | `84796a9081440b74226c2282c609719bd27cde2afccbfacffb8e9dacbd24cd0e` |
+| Candidate `packages/semantic-kernel/semantic-ir.json` | `5cfab0eab5f0bf645c4ca3369751fff32ea1b765dcc19dc8ebc903b21b8efdeb` |
+| Candidate `packages/semantic-kernel/bundle.json` | `b0d1817659e8cdaf461c51e4a6118ed2868d27e304ee5cbbfdccd1b3ff56d5d0` |
+| `Cargo.lock` | `3e52875c7e7839ae011441fed576063c981f952bd1f0fb155c6adaddcafca79a` |
+| `pnpm-lock.yaml` | `010826fae94c58c2d463dc9dae7e3d3ed40b98da3ee8ed5fbf290242375c6945` |
+| `poetry.lock` | `eafe33c214fc7081caa370fbdab94195ed01d7431e18cf8eafa75443798a7e71` |
+| `packages/semantic-kernel/parity/emitters/rust/Cargo.lock` | `dd62f4c93056dfa1a15fbfb5b0ad179d7c95e292402c9654c7feb74a8577f0c2` |
+
+## Gate results and reproduction
+
+Install the Node and Python test environments from their checked-in lockfiles,
+using the same `.venv` setup as `make test-python`. Run from the checkout
+containing this record with the pinned Rust toolchain and local published tag.
+Choose an unused run directory with an existing parent. The gate creates the
+directory, resolves and records the tag's commit, and extracts the IR from that
+commit. The retained run used the published commit and IR digest listed above.
+
+```sh
+ix-build run --class point --units 4 --memory 16GiB -- make compatibility-gate BASELINE_TAG=semantic-kernel-v0.3.1 RUN_DIR=/tmp/plat-293-replay
+cat /tmp/plat-293-replay/baseline-commit.txt
+shasum -a 256 /tmp/plat-293-replay/baseline.json
+```
+
+| Check | Observation |
+|---|---|
+| Live kernel parity | 115/115 on Rust, TypeScript, JSON Schema and Pydantic BaseModel. Zero divergence rows or unadjudicated outcomes. The kernel goldens exercise rejection and cases without a record policy. |
+| Generated target verdicts | Rust, TypeScript, JSON Schema, Pydantic BaseModel and Pydantic dataclass matched the checked-in expectations for 853 fixture rows with zero registered differences. Four subset-violation diagnostics matched across targets. The unknown-required-extension diagnostic belongs to the Rust envelope check. |
+| Schema diff and diagnostic fixtures | All 39 published diff cases retained their dispositions and families. The CLI held conditional and unknown comparisons, rejected inadmissible inputs on both sides, and refused existing reports in strict mode. TC-298 retained the extension and package-dependent diagnostic codes. |
+| Record unknown policy (GAP-010) | The compiler and Rust IR reader agree on all ordered policy pairs, matching the TypeScript and oracle rule. A move to `reject` is breaking. Other moves between distinct policies are conditional. The corpus verdicts and corpus version remain applicable. |
+| Governed Avro projection | The active projection fixture verifies field mapping, old-writer/new-reader resolution and the declared reader default. It refuses incompatible schemas and an omitted required correspondence. |
+| Legacy Avro package bridge | The removal check passed. The [retirement record](legacy-avro-retirement.md) carries the historical census and owner decision. Two downstream repositories still declare the retired package and import its bindings in contract tests. Their runtime Avro use and cutover remain unverified. |
+| Published baseline admission | A separate admission check accepted the candidate. The strict diff exited 1 with seven [baseline schema violations](evidence/plat-293-baseline-admission.json), including removed digest members and the disallowed `number` scalar. The fresh run directory contains no `kernel.json`. |
+| Exploratory comparison | General diff on those exact inputs retained a [structural report](evidence/plat-293-kernel-diff.json). Consumer evidence was `unknown`. Of 48 changes, 29 were breaking and 19 unknown. |
+
+The diff report records unresolved gates for profiles and authority, mappings
+and loss, constraint vocabulary and kernel scalars, generated APIs, and Protobuf
+reservations. The kernel comparison supplies no observed downstream consumer
+policies or per-target release-diff dispositions. The GAP-014 optional-payload
+policy discrepancy still requires the corpus owner's amendment. An admitted
+patch or additive pair would pass the bounded structural check. Promotion
+also requires disposition of the remaining consumer and representation gates.
+
+## Serialization sample
+
+The measurement command uses the existing governed projection fixture.
+
+```sh
+ix-build run --class point --units 4 --memory 16GiB -- make compatibility-measure MEASUREMENT_OUT=/tmp/plat-293-codec-replay.json
+ix-build run --class point --units 4 --memory 16GiB -- make compatibility-measure-check
+```
+
+The sample is the mapped ConfigRevision record `{"name":"doc","revision":12}`,
+measured on macOS 26.4.1 arm64 with an optimized Rust build. The test confirms
+both decoded values and compares the bare Avro datum to the actual projection
+output byte for byte. It measures compact serde_json bytes and bare apache-avro
+datum bytes using the fixture writer schema. The Avro encode path copies its
+owned datum. Schema parsing, projection startup, validation, and I/O are
+outside the timed section. Each operation warms up 100 times. The result is
+the median of 15 batches of 1,000 operations divided by 1,000.
+The [retained measurement](evidence/plat-293-codec-measurement.json) records
+the criterion, exact implementation revision and measurement input digests.
+The check compares those digests with the current measurement inputs.
+
+| Encoding | Bytes | Encode (ns/op) | Decode (ns/op) |
+|---|---:|---:|---:|
+| Compact JSON | 28 | 35 | 125 |
+| Bare Avro datum | 5 | 353 | 159 |
+
+## Consumer locks for PLAT-301
+
+These are observed canary candidates and lock inputs for the downstream
+exercise. Each needs a named owner, an exact candidate package and lock set,
+and an upgrade and rollback result before the human freeze decision.
+
+| Consumer and boundary | Observed lock inputs |
+|---|---|
+| [Filament Contract Codegen](https://github.com/agent-ix/filament-contract-codegen/tree/c222a3a14be00459750a78c9842e650e6f35c8bf), Rust compiler frontend and IR | At `c222a3a14be00459750a78c9842e650e6f35c8bf`, `Cargo.lock` pins the frontend and IR to FCD `08e65e0d78730908016665e979fabb0b12d84bb4`, schema crate to FCD `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`, and Quire 0.67.1 at `222970fb32c7aaed30296240b0d907293953272e`. |
+| [Quire](https://github.com/agent-ix/quire-rs/tree/600f80c33a09757a7f81e466966a086ed5e15696), Rust schema consumer | Quire 0.68.1 at `600f80c33a09757a7f81e466966a086ed5e15696` pins the schema crate 0.3.1 to FCD `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. The candidate compiler consumes this Quire release. |
+| [Quoin](https://github.com/agent-ix/quoin/tree/08b5ab848b4e8c526db022edff86ef318795b30d), package install and catalog | At `08b5ab848b4e8c526db022edff86ef318795b30d`, `pnpm-lock.yaml` pins semantic-core 0.4.3 and semantic-schema 0.5.0. `rust/Cargo.lock` pins Quire 0.67.0 at `22d03c0992ea3248822ae32f76656b5f2d250126` and the shared schema to FCD `850129fa6b8499de5d61e6cf916c00838df18953`. Retain the installed package/export digests and the resolved module lock in the exercise. |
+| [Business spec objects](https://github.com/agent-ix/spec-objects-business/tree/61d9f5898c7248a28a28abe7d9d9a83ac99f5b0a), generated semantic-core consumer | At `61d9f5898c7248a28a28abe7d9d9a83ac99f5b0a`, `package-lock.json` names semantic-core 0.4.5, ahead of this candidate's 0.4.4. The business manifest references `agent-ix/spec-objects-enterprise/enterprise@1.0.0`. Use the resolved transitive module dependencies and exact registry artifact integrity when selecting the pair to rehearse. |
+| [Filament Core Service](https://github.com/agent-ix/filament-core-service/tree/2fe1142c87a6e73b62ede3fcc46d19d5488cafa7), legacy shared records | At `2fe1142c87a6e73b62ede3fcc46d19d5488cafa7`, `pyproject.toml` declares internal PyPI `agent-ix-core-data ^0.1.0` and `tests/test_core_data_contract.py` imports the bindings. The checked-in Poetry lock has no matching package entry. |
+| [Sync Filament](https://github.com/agent-ix/sync-filament/tree/5752d1c64c37e544bf0080d126a41faad7655598), legacy graph and sync records | At `5752d1c64c37e544bf0080d126a41faad7655598`, `pyproject.toml` declares internal PyPI `agent-ix-core-data ^0.1.0` and `tests/test_core_data_contract.py` imports the bindings. The checked-in Poetry lock has no matching package entry. |
+
+[FR-135](../../spec/functional/FR-135-freeze-the-first-contract-major.md)
+requires the package and schema set, the consumer census, migration order,
+rehearsed rollback, recorded exceptions, and a human decision for that same
+candidate. PLAT-303 is complete. PLAT-280 and PLAT-283 were canceled and the
+PLAT-283 disposition leaves readiness undecided.

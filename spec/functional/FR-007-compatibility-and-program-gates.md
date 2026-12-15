@@ -28,6 +28,26 @@ satisfy before disruptive changes merge.
   provisional.
 - The corpus-review method SHALL require machine-readable inventories,
   evidence-backed findings, type-fit dispositions, and repo impact bands.
+- The compatibility gate SHALL require full agreement on the kernel instance
+  corpus, the expected schema-diff classifications and negative diagnostics,
+  and a passing check for each selected format projection.
+- When a boundary is retired, the compatibility gate SHALL require the
+  retirement evidence.
+- When the gate evaluates release compatibility, it SHALL use the published
+  predecessor's IR at the immutable release commit identified in the evidence
+  and SHALL require both comparison inputs to pass current IR admission.
+- For an admitted pair, the gate SHALL retain the diff report in a fresh run
+  directory and SHALL pass the structural check only for a patch or additive
+  disposition.
+- If the requested run directory already exists, then the gate SHALL refuse
+  to run.
+- The bounded structural result is one input to promotion. If consumer
+  evidence is missing, a representation gate is open, or a retirement
+  consumer is unresolved, then the program gate SHALL hold promotion.
+- The gate evidence SHALL retain serialization size and codec latency for a
+  named, locked candidate.
+- The evidence record SHALL name the payload, tool and runtime versions, and
+  measurement procedure. Timing is observational.
 
 ## Constraints
 
@@ -43,6 +63,8 @@ satisfy before disruptive changes merge.
 | FR-007-AC-1 | Compatibility rules cover required fields, removals, renames, enums, unknown fields, and Protobuf reservations. | Inspection (TC-025) |
 | FR-007-AC-2 | The TypeSpec pass/fail criteria are explicit and the recorded decision (ADR-0005) cites them. | Inspection (TC-026) |
 | FR-007-AC-3 | The review method accounts for every canonical repo, declared type, and repeated contract family in scope. | Analysis (TC-027) |
+| FR-007-AC-4 | The bounded compatibility command checks live kernel agreement, published diff cases, stable negative verdicts, the governed Avro projection, and the retired package boundary. It refuses inadmissible IR and reused run directories. An admitted pair leaves its report available even when the structural disposition calls for a hold. | Test |
+| FR-007-AC-5 | The retained candidate record names the source and implementation revisions and locks, codec and runtime versions, sample and repeatable procedure, and observed wire bytes and encoding and decoding latency. The retained measurement records its criterion and measurement-input digests. | Test |
 
 ## Dependencies
 

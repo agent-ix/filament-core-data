@@ -168,6 +168,7 @@ fn compare_extensions(before: &Document<'_>, after: &Document<'_>, report: &mut 
     }
 }
 
+#[implements("FR-051-AC-41")]
 fn compare_type(
     before: &Document<'_>,
     earlier: &Json,
@@ -191,19 +192,14 @@ fn compare_type(
             report.note(Classification::Breaking);
         }
     }
-    // "unknown-policy tightening [is] breaking"; loosening it is not.
-    let rank = |policy: Option<&str>| match policy {
-        Some("preserve") => 0,
-        Some("surface") => 1,
-        Some("reject") => 2,
-        _ => -1,
-    };
-    let was = rank(earlier.get("unknownPolicy").and_then(Json::as_str));
-    let is = rank(later.get("unknownPolicy").and_then(Json::as_str));
-    if is > was {
-        report.note(Classification::Breaking);
-    } else if is < was {
-        report.note(Classification::Additive);
+    let old_policy = earlier.get("unknownPolicy").and_then(Json::as_str);
+    let new_policy = later.get("unknownPolicy").and_then(Json::as_str);
+    if old_policy != new_policy {
+        report.note(if new_policy == Some("reject") {
+            Classification::Breaking
+        } else {
+            Classification::Conditional
+        });
     }
 
     compare_constraints(earlier, later, report);

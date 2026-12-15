@@ -1,4 +1,4 @@
-use std::{fs, process::Command};
+use std::{fs, path::Path, process::Command};
 
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
@@ -8,6 +8,166 @@ const ADDITIVE: &str = include_str!(
 );
 const BREAKING: &str =
     include_str!("../../../test/fixtures/compiler/compatibility/cases/required-field.json");
+
+#[trace("FR-007-AC-4")]
+#[test]
+fn strict_diff_holds_conditional_and_unknown_comparisons() {
+    let directory = tempfile::tempdir().unwrap();
+    let old = directory.path().join("old.json");
+    let new = directory.path().join("new.json");
+    let pair: Value = serde_json::from_str(ADDITIVE).unwrap();
+    fs::write(&old, pair["old"].to_string()).unwrap();
+    fs::write(&new, pair["new"].to_string()).unwrap();
+    let invoke = |after: &Path, output: &Path, flags: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .args(["diff", "--old"])
+            .arg(&old)
+            .arg("--new")
+            .arg(after)
+            .arg("--out")
+            .arg(output)
+            .args(flags)
+            .output()
+            .unwrap()
+    };
+    for (index, (after, flags, status, disposition)) in [
+        (new.as_path(), &[][..], 0, "conditional"),
+        (&new, &["--require-compatible"], 1, "conditional"),
+        (
+            &new,
+            &["--consumer-evidence", "unknown", "--require-compatible"],
+            1,
+            "unknown",
+        ),
+        (&old, &["--require-compatible"], 0, "patch"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let output = directory.path().join(format!("report-{index}.json"));
+        let result = invoke(after, &output, flags);
+        assert_eq!(result.status.code(), Some(status), "{result:?}");
+        let report: Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+        assert_eq!(report["aggregateDisposition"], disposition);
+    }
+}
+
+#[trace("FR-007-AC-4")]
+#[test]
+fn strict_diff_refuses_invalid_inputs_and_existing_reports() {
+    let directory = tempfile::tempdir().unwrap();
+    let valid = directory.path().join("valid.json");
+    let invalid = directory.path().join("invalid.json");
+    let malformed = directory.path().join("malformed.json");
+    let report = directory.path().join("report.json");
+    let pair: Value = serde_json::from_str(ADDITIVE).unwrap();
+    fs::write(&valid, pair["old"].to_string()).unwrap();
+    fs::write(&invalid, r#"{"contractVersion":"2.0.0"}"#).unwrap();
+    fs::write(&malformed, "{").unwrap();
+    let invoke = |old: &Path, new: &Path| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .args(["diff", "--old"])
+            .arg(old)
+            .arg("--new")
+            .arg(new)
+            .arg("--out")
+            .arg(&report)
+            .arg("--require-compatible")
+            .output()
+            .unwrap()
+    };
+    for (old, new, diagnostic) in [(&invalid, &invalid, "--old"), (&valid, &invalid, "--new")] {
+        let result = invoke(old, new);
+        let stderr = String::from_utf8(result.stderr).unwrap();
+        assert_eq!(result.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains(diagnostic), "{stderr}");
+        assert!(
+            stderr.contains("agent-ix.semantic-ir.SCHEMA_VIOLATION"),
+            "{stderr}"
+        );
+        assert!(!report.exists());
+    }
+    let result = invoke(&malformed, &valid);
+    assert_eq!(result.status.code(), Some(2));
+    assert!(!report.exists());
+
+    assert!(invoke(&valid, &valid).status.success());
+    let previous = fs::read(&report).unwrap();
+    let result = invoke(&malformed, &valid);
+    let stderr = String::from_utf8(result.stderr).unwrap();
+    assert_eq!(result.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.contains("strict diff requires a fresh report path"),
+        "{stderr}"
+    );
+    assert_eq!(fs::read(report).unwrap(), previous);
+}
+
+#[trace("FR-007-AC-4")]
+#[test]
+fn make_gate_keeps_its_checks_and_strict_comparison() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let plan = Command::new("make")
+        .current_dir(root)
+        .env_remove("MAKEFLAGS")
+        .args([
+            "-n",
+            "compatibility-gate",
+            "RUN_DIR=dist/test-run",
+            "BASELINE_TAG=published-tag",
+        ])
+        .output()
+        .unwrap();
+    assert!(plan.status.success(), "{plan:?}");
+    let commands = String::from_utf8(plan.stdout).unwrap();
+    let mut tail = commands.as_str();
+    for expected in [
+        "mkdir \"dist/test-run\"",
+        "git rev-parse --verify \"refs/tags/published-tag^{commit}\"",
+        "git show \"$(cat \"dist/test-run/baseline-commit.txt\"):packages/semantic-kernel/semantic-ir.json\"",
+        "Python test prerequisite missing",
+        "packages/semantic-kernel/parity/run.mjs --check",
+        "test/legacy-avro-retirement.test.ts",
+        "test/conformance-corpus.test.ts -t TC-298",
+        "published_cases_keep_their_dispositions_families_and_schema",
+        "projection_avro_compatibility",
+        "--test target_verdicts -- every_row",
+        "diff --old \"dist/test-run/baseline.json\" --new packages/semantic-kernel/semantic-ir.json",
+        "--out \"dist/test-run/kernel.json\" --consumer-evidence unknown --require-compatible",
+    ] {
+        let (_, remaining) = tail
+            .split_once(expected)
+            .unwrap_or_else(|| panic!("missing or out-of-order command: {expected}\n{commands}"));
+        tail = remaining;
+    }
+
+    let scratch = tempfile::tempdir().unwrap();
+    let run = scratch.path().join("run");
+    let retry = || {
+        Command::new("make")
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .env_remove("MAKEFLAGS")
+            .args([
+                "compatibility-gate",
+                "BASELINE_TAG=missing-release-for-gate-test",
+            ])
+            .arg(format!("RUN_DIR={}", run.display()))
+            .output()
+            .unwrap()
+    };
+    let result = retry();
+    assert!(!result.status.success(), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("fatal:"));
+    assert!(!run.join("kernel.json").exists());
+    fs::write(run.join("kernel.json"), "prior run").unwrap();
+    let result = retry();
+    assert!(!result.status.success(), "{result:?}");
+    assert!(String::from_utf8_lossy(&result.stderr).contains("mkdir:"));
+    assert_eq!(
+        fs::read_to_string(run.join("kernel.json")).unwrap(),
+        "prior run"
+    );
+}
 
 #[trace("FR-052-AC-10", "FR-051-AC-5", "FR-051-AC-11")]
 #[test]

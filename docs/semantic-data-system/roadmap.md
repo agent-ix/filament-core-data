@@ -20,6 +20,8 @@ advisory gate to pause or hold; the contract is not weakened automatically.
 
 Cross-language golden fixtures and every selected active target reader agree,
 and any retired boundary carries a zero-reader census.
+The [PLAT-293 evidence](compatibility-gate.md) gives the command, locked
+candidate, published-baseline comparison, and measured codec results.
 
 ## Database gate: rollback contract
 

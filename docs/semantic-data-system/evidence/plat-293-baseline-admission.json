@@ -1,0 +1,71 @@
+{
+	"contractVersion": "2.0.0",
+	"diagnostics": [
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"message": "the member manifestDigest is not one this schema admits",
+			"pointer": "/ir/package"
+		},
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"message": "the member digest is not one this schema admits",
+			"pointer": "/ir/source"
+		},
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"locus": {
+				"path": "packages/semantic-core/generated/json-schema/EnumValuesConstraint.json",
+				"sourceIdentity": "ix://agent-ix/semantic-core",
+				"startColumn": 1,
+				"startLine": 1
+			},
+			"message": "scalar is a closed enumeration and number is not a member",
+			"pointer": "/ir/types/16/scalar"
+		},
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"locus": {
+				"path": "packages/semantic-core/generated/json-schema/ExclusiveMaxConstraint.json",
+				"sourceIdentity": "ix://agent-ix/semantic-core",
+				"startColumn": 1,
+				"startLine": 1
+			},
+			"message": "scalar is a closed enumeration and number is not a member",
+			"pointer": "/ir/types/21/scalar"
+		},
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"locus": {
+				"path": "packages/semantic-core/generated/json-schema/ExclusiveMinConstraint.json",
+				"sourceIdentity": "ix://agent-ix/semantic-core",
+				"startColumn": 1,
+				"startLine": 1
+			},
+			"message": "scalar is a closed enumeration and number is not a member",
+			"pointer": "/ir/types/26/scalar"
+		},
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"locus": {
+				"path": "packages/semantic-core/generated/json-schema/MaxConstraint.json",
+				"sourceIdentity": "ix://agent-ix/semantic-core",
+				"startColumn": 1,
+				"startLine": 1
+			},
+			"message": "scalar is a closed enumeration and number is not a member",
+			"pointer": "/ir/types/40/scalar"
+		},
+		{
+			"code": "agent-ix.semantic-ir.SCHEMA_VIOLATION",
+			"locus": {
+				"path": "packages/semantic-core/generated/json-schema/MinConstraint.json",
+				"sourceIdentity": "ix://agent-ix/semantic-core",
+				"startColumn": 1,
+				"startLine": 1
+			},
+			"message": "scalar is a closed enumeration and number is not a member",
+			"pointer": "/ir/types/48/scalar"
+		}
+	],
+	"suppressed": []
+}

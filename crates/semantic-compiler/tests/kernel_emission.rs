@@ -58,6 +58,37 @@ fn assert_matches(root: &Path, expected: &Tree) {
     }
 }
 
+#[trace("FR-007-AC-4")]
+#[test]
+fn compatibility_gate_requires_full_package_agreement() {
+    // The preceding parity check reproduces both reports from the four packages.
+    let agreement: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../packages/semantic-kernel/parity/agreement.json"
+    ))
+    .unwrap();
+    let divergences: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../packages/semantic-kernel/parity/divergences.json"
+    ))
+    .unwrap();
+    let packages = serde_json::json!(["json-schema", "typescript", "python", "rust"]);
+    assert_eq!(agreement["packages"], packages);
+    let rows = agreement["rows"].as_array().expect("kernel agreement rows");
+    assert!(!rows.is_empty(), "the kernel corpus is empty");
+    assert_eq!(agreement["documents"], rows.len());
+    assert_eq!(agreement["agreeing"], rows.len());
+    for row in rows {
+        assert_eq!(row["agreement"], true, "{}", row["document"]);
+        assert_eq!(row["decidedBy"], 4, "{}", row["document"]);
+    }
+    assert_eq!(divergences["rows"], serde_json::json!([]));
+
+    let target_verdicts: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../fixtures/semantic/v1/target-verdicts.json"
+    ))
+    .unwrap();
+    assert_eq!(target_verdicts["knownDivergences"], serde_json::json!([]));
+}
+
 #[trace("TC-1064", "FR-087-AC-13")]
 #[trace("TC-1065", "FR-087-AC-14")]
 #[trace("FR-087-AC-20", "FR-090-AC-5")]

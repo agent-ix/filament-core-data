@@ -123,7 +123,7 @@ Classification is the half that depends on admissibility, and only for the
 - `classifySurface` SHALL classify a removed extension as `breaking`.
 - `classifySurface` SHALL classify a changed package identity as `breaking`.
 - `classifySurface` SHALL classify a move of `unknownPolicy` to `reject` as `breaking`.
-- `classifySurface` SHALL classify any other change of `unknownPolicy` as `conditional`, because `docs/semantic-data-system/contracts-v1.md` leaves the tightening direction unordered, which `conformance/contract-gaps.json` records as GAP-010 against `agent-ix/filament-core-data#25`.
+- `classifySurface` SHALL classify any other change of `unknownPolicy` as `conditional`, following the compatibility contract's distinction between rejection and changes to preservation or reporting.
 - If a change falls under no rule above, then `classifySurface` SHALL classify it as `unknown`, so an unclassifiable change cannot pass as compatible.
 - Where a consumer policy admits unknown members, `classifySurface` SHALL soften an added optional field from `conditional` to `additive`, reading the softening from the policy rather than assuming it.
 - `classifySurface` SHALL record, for every change, its classification, its RFC 6901 pointer, and a message naming what moved.

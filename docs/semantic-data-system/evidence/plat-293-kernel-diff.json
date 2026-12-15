@@ -1,0 +1,447 @@
+{
+	"contractVersion": "1.0.0",
+	"consumerEvidenceStatus": "unknown",
+	"changes": [
+		{
+			"identity": "ix://agent-ix/semantic-core",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a package's lockDigest, manifestDigest changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/ClauseLanguage/constraint/pattern",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the pattern constraint was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/ConstraintDecl",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a type's extensions changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/DecimalPolicyPrecision/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/DecimalPolicyPrecision/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/DecimalPolicyScale/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/DecimalPolicyScale/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/DefaultDecl/value",
+			"family": "field",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the field became nullable",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/DefaultDeclValue",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the structural kind changed from record to scalar",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/DefaultDeclValue",
+			"family": "unknown-policy",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the unknown policy changed from preserve to reject",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/EnumValue/value",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the field's type reference changed from ix://agent-ix/semantic-core/Identifier to ix://agent-ix/semantic-core/EnumValueName",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/EnumValueName",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the type EnumValueName was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/EnumValuesConstraintValues",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a type's extensions changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/EnumValuesConstraintValuesNumber",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the scalar domain changed from number to float64",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/ExclusiveMaxConstraintValue",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a type's extensions changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/ExclusiveMaxConstraintValueNumber",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the scalar domain changed from number to float64",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/ExclusiveMinConstraintValue",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a type's extensions changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/ExclusiveMinConstraintValueNumber",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the scalar domain changed from number to float64",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/FormatConstraintName/constraint/pattern",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the pattern constraint was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/Identifier/constraint/pattern",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the pattern constraint was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/KernelScalar/variant/Float32",
+			"family": "enum",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the variant Float32 was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/KernelScalar/variant/Float64",
+			"family": "enum",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the variant Float64 was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MaxConstraintValue",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a type's extensions changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MaxConstraintValueNumber",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the scalar domain changed from number to float64",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MaxLengthConstraintValue/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MaxLengthConstraintValue/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MinConstraintValue",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a type's extensions changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MinConstraintValueNumber",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the scalar domain changed from number to float64",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MinLengthConstraintValue/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MinLengthConstraintValue/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MultiplicityLower/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MultiplicityLower/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MultiplicityUpper/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/MultiplicityUpper/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/OperationDecl/params",
+			"family": "field",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "presence changed from optional to required",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/PatternConstraintRegex/constraint/minLength",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the minLength constraint was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SemanticId/constraint/pattern",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the pattern constraint was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusEndColumn/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusEndColumn/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusEndLine/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusEndLine/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusPath/constraint/minLength",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the minLength constraint was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusStartColumn/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusStartColumn/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusStartLine/constraint/max",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the max operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/SourceLocusStartLine/constraint/min",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "breaking",
+			"rationale": "the min operands changed",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/TypeRefTarget",
+			"family": "type",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "a type's extensions changed and no classification row reads it",
+			"affectedConsumers": [],
+			"targetResults": []
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/UnitSymbol/constraint/pattern",
+			"family": "constraint",
+			"surface": "semantic",
+			"disposition": "unknown",
+			"rationale": "the pattern constraint was added",
+			"affectedConsumers": [],
+			"targetResults": []
+		}
+	],
+	"aggregateDisposition": "breaking",
+	"requiredGates": [
+		"mapping and loss families need mapping documents",
+		"profile and authority families need profile documents",
+		"the constraint-vocabulary and kernel-scalar families need a declared constraint vocabulary",
+		"the generated-api family needs per-target dispositions",
+		"the protobuf-reservation family needs a Protobuf reservation registry"
+	],
+	"retainedBridges": []
+}

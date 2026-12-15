@@ -701,6 +701,10 @@ Open/closed enum behavior is consumer policy, not a language default. Authority,
 and lifetime changes may break an unchanged structural schema. Reuse of a
 reserved Protobuf name or number is breaking and invalid.
 
+Changing a record's unknown-member policy to `reject` is breaking. Other
+changes between these policies are conditional because they can change
+preservation or reporting without removing accepted input.
+
 ## Dynamic and legacy consumers
 
 Dynamic validation and finite generated exports share package, type, field,

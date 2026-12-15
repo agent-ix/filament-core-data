@@ -123,7 +123,7 @@ pub(super) fn diff(
     Ok(())
 }
 
-#[implements("FR-051-AC-25", "FR-051-AC-33")]
+#[implements("FR-051-AC-25", "FR-051-AC-33", "FR-051-AC-41")]
 fn changed_type(
     identity: &str,
     previous: &Value,
@@ -248,11 +248,10 @@ fn changed_type(
     if previous.get("unknownPolicy") != next.get("unknownPolicy") {
         let before = show(previous.get("unknownPolicy"));
         let after = show(next.get("unknownPolicy"));
-        let tightened = before == "preserve" && after == "reject";
         recorder.record(
             identity,
             "unknown-policy",
-            if tightened {
+            if after == "reject" {
                 Disposition::Breaking
             } else {
                 Disposition::Conditional

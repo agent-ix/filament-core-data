@@ -1,0 +1,26 @@
+{
+	"avroDatum": {
+		"bytes": 5,
+		"decodeMedianNsPerOperation": 159,
+		"encodeMedianNsPerOperation": 353
+	},
+	"batches": 15,
+	"compactJson": {
+		"bytes": 28,
+		"decodeMedianNsPerOperation": 125,
+		"encodeMedianNsPerOperation": 35
+	},
+	"criterion": "FR-007-AC-5",
+	"implementationRevision": "2204541b7735bbbae6d58d8b864e9dc21536fe74",
+	"measurementInputs": {
+		"cargoLockSha256": "3e52875c7e7839ae011441fed576063c981f952bd1f0fb155c6adaddcafca79a",
+		"projectionSourceFixtureSha256": "728c005281c1456d8c5a097936b10552f233c2652fd423be77049613c917d87b",
+		"projectionTestSha256": "49cdc0bf30ee41f5fc19f32e5273c34e75cb432fe50033408e470f863fb61e22"
+	},
+	"operationsPerBatch": 1000,
+	"record": {
+		"name": "doc",
+		"revision": 12
+	},
+	"warmupOperations": 100
+}

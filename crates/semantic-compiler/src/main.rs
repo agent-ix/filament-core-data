@@ -19,7 +19,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "Usage: semantic-compiler project --request <file> --out-root <dir>\n       semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --package <dir> --out <file> [--entrypoint <file>] [--package-path <dir>]... [--profile <name>] [--limits <file>] [--diagnostics <file>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]\n       semantic-compiler generate --ir <file> --out-root <dir> [--target <target>] [--profile <file>] [--limits <file>] [--manifest <file>]\n       semantic-compiler diff --old <ir> --new <ir> --out <file> [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]...";
+const USAGE: &str = "Usage: semantic-compiler project --request <file> --out-root <dir>\n       semantic-compiler inspect --ir <file> [--json] [--package <dir>]\n       semantic-compiler compile --package <dir> --out <file> [--entrypoint <file>] [--package-path <dir>]... [--profile <name>] [--limits <file>] [--diagnostics <file>]\n       semantic-compiler compile --dialect spec-bundle --package <dir> --module <dir> [--module <dir>]... --out <file> [--diagnostics <file>]\n       semantic-compiler generate --ir <file> --out-root <dir> [--target <target>] [--profile <file>] [--limits <file>] [--manifest <file>]\n       semantic-compiler diff --old <ir> --new <ir> --out <file> [--consumer-policy <file>]... [--consumer-evidence <status>] [--target-result <target>=<disposition>]... [--require-compatible]";
 
 struct InspectArgs {
     path: PathBuf,
