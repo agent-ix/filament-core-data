@@ -76,7 +76,7 @@ fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
         "---\nid: FR-002\ntitle: SaveRejected\nobject: entity\ntype: entity\n---\n\n\
          # SaveRejected\n\n## Properties\n\n\
          | Field | Type | Multiplicity | Constraints |\n\
-         |---|---|---|---|\n| reason | String | 1 | |\n",
+         |---|---|---|---|\n| id | String | 1 | identity |\n| reason | String | 1 | |\n",
     )
     .unwrap();
     let plain = compile_package("spec-bundle", &bundle, &scratch.path().join("plain.json"));
@@ -98,7 +98,10 @@ fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
         typespec.join("types/main.tsp"),
         format!(
             r#"{note_model}
-model SaveRejected {{ reason: string; }}
+model SaveRejected {{
+  @identityField id: string;
+  reason: string;
+}}
 
 @operations("Note")
 interface NoteOps {{
