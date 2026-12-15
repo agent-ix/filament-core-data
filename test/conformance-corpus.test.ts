@@ -384,6 +384,28 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		}
 	});
 
+	it("the corpus gate rejects the former conditional variant expectations", () => {
+		const revertedIds = new Set(["ENUM-004", "UNION-004"]);
+		const failures = corpus.corpusGates({
+			readCase: (row: { id: string; path: string }) => {
+				const entry = read(join(REPO, row.path));
+				if (!revertedIds.has(row.id)) return entry;
+				return {
+					...entry,
+					expected: {
+						...(entry.expected as Json),
+						classification: "conditional",
+					},
+				};
+			},
+		});
+		expect(failures).toEqual(
+			Array.from(revertedIds, (subject) =>
+				expect.objectContaining({ gate: "oracle-agreement", subject }),
+			),
+		);
+	});
+
 	it("TC-291 two oracle runs over the corpus are byte-identical", () => {
 		const once = cases.map((entry) => canonical(corpus.oracleVerdict(entry)));
 		const twice = cases.map((entry) => canonical(corpus.oracleVerdict(entry)));

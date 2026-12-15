@@ -401,7 +401,7 @@ fn fields(
             let disposition = if required {
                 Disposition::Breaking
             } else {
-                evidence.member_addition()
+                evidence.member_addition(Disposition::Conditional)
             };
             recorder.record(
                 identity,
@@ -700,7 +700,7 @@ fn variants(
             recorder.record(
                 identity,
                 family,
-                evidence.member_addition(),
+                evidence.member_addition(Disposition::Breaking),
                 format!("the variant {} was added", show(variant.get("name"))),
             );
         }

@@ -2135,7 +2135,7 @@ export function classify(beforeBundle, afterBundle) {
 		).entries()) {
 			if (isObject(variant) && !priorVariants.has(variant.identity)) {
 				record(
-					"conditional",
+					preservesUnknown ? "additive" : "breaking",
 					`${at}/variants/${v}`,
 					`variant ${variant.identity} was added`,
 				);

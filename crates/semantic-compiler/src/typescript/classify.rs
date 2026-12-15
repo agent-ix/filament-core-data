@@ -29,13 +29,6 @@ impl Classification {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(super) enum VariantPolicy {
-    Corpus,
-    #[cfg(test)]
-    Contract,
-}
-
 type Declarations<'a> = BTreeMap<&'a str, &'a Json>;
 
 struct Context<'a> {
@@ -76,13 +69,12 @@ const FIELD_MEMBERS: &[&str] = &[
     "extensions",
 ];
 
-#[implements("FR-069-AC-28")]
+#[implements("FR-069-AC-17", "FR-069-AC-28")]
 pub(super) fn classify(
     before: &Json,
     after: &Json,
     consumer: Option<&Json>,
     blocked: bool,
-    variants: VariantPolicy,
 ) -> Classification {
     if blocked {
         return Classification::Invalid;
@@ -97,10 +89,10 @@ pub(super) fn classify(
     } else {
         Classification::Conditional
     };
-    let variant = match (variants, accepts_unknown) {
-        #[cfg(test)]
-        (VariantPolicy::Contract, false) => Classification::Breaking,
-        _ => optional,
+    let variant = if accepts_unknown {
+        Classification::Additive
+    } else {
+        Classification::Breaking
     };
     let context = Context {
         before_types: indexed(array(&before, "types")),
@@ -451,13 +443,13 @@ mod tests {
     use agent_ix_semantic_ir::{json::parse, patch::apply};
     use ix_trace_rs::trace;
 
-    use super::{classify, Classification, VariantPolicy};
+    use super::{classify, Classification};
     use crate::array;
     use agent_ix_semantic_ir::decide_with;
     use agent_ix_semantic_ir::rules::RuleLimits;
 
     #[test]
-    #[trace("FR-069-AC-17", "FR-069-AC-25", "FR-069-AC-28")]
+    #[trace("FR-069-AC-17", "FR-069-AC-28")]
     fn independent_type_script_classifier_covers_all_published_pairs() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let manifest =
@@ -496,7 +488,6 @@ mod tests {
                 after.get("ir").unwrap(),
                 policy,
                 refused,
-                VariantPolicy::Corpus,
             );
             let expected = case
                 .get("expected")
@@ -511,31 +502,28 @@ mod tests {
                 ));
             }
             if path.ends_with("ENUM-004.json") || path.ends_with("UNION-004.json") {
-                assert_eq!(
-                    classify(
-                        before.get("ir").unwrap(),
-                        after.get("ir").unwrap(),
-                        None,
-                        refused,
-                        VariantPolicy::Contract
-                    ),
-                    Classification::Breaking
-                );
-                let soft = parse(r#"{"unknownExtensions":"preserve"}"#).unwrap();
-                assert_eq!(
-                    classify(
-                        before.get("ir").unwrap(),
-                        after.get("ir").unwrap(),
-                        Some(&soft),
-                        refused,
-                        VariantPolicy::Contract
-                    ),
-                    Classification::Additive
-                );
+                for (policy, expected) in [
+                    ("reject", Classification::Breaking),
+                    ("preserve", Classification::Additive),
+                    ("surface", Classification::Additive),
+                ] {
+                    let consumer = parse(&format!(r#"{{"unknownExtensions":"{policy}"}}"#))
+                        .expect("consumer policy");
+                    assert_eq!(
+                        classify(
+                            before.get("ir").unwrap(),
+                            after.get("ir").unwrap(),
+                            Some(&consumer),
+                            refused,
+                        ),
+                        expected,
+                        "{path}, unknownExtensions: {policy}",
+                    );
+                }
             }
             compared += 1;
         }
-        assert!(compared >= 24, "{compared} compatibility pairs");
+        assert!(compared >= 25, "{compared} compatibility pairs");
         assert!(differences.is_empty(), "{}", differences.join("\n"));
     }
 
@@ -554,7 +542,6 @@ mod tests {
                 &document(r#"[{"identity":"a"}]"#),
                 None,
                 false,
-                VariantPolicy::Corpus
             ),
             Classification::Patch
         );

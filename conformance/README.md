@@ -93,6 +93,14 @@ content. A minor version adds cases and changes no expected result of an
 existing case, and it may tighten the oracle's verdict on inputs outside the
 corpus.
 
+In 5.0.0 the corpus owner recorded a `corpus-defect` verdict for `ENUM-004`
+and `UNION-004` under [PLAT-200](https://linear.app/agent-ix/issue/PLAT-200).
+Their expectations move from `conditional` to `breaking` because
+[ARCH-008](../docs/semantic-data-system/compatibility.md#required-evolution-rules)
+permits `additive` only for consumers that admit the new variant. `ENUM-007`
+applies the same enum addition under a policy that surfaces unknown members
+and expects `additive`.
+
 ## Running it
 
 ```bash

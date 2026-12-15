@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.13.1",
+	"corpusVersion": "5.0.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -1119,6 +1119,12 @@
 			"path": "conformance/cases/enum/ENUM-006.json",
 			"family": "enum",
 			"class": "boundary"
+		},
+		{
+			"id": "ENUM-007",
+			"path": "conformance/cases/enum/ENUM-007.json",
+			"family": "enum",
+			"class": "evolution"
 		},
 		{
 			"id": "ENV-001",

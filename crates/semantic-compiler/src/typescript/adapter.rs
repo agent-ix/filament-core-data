@@ -3,7 +3,7 @@ use agent_ix_semantic_ir::rules::RuleLimits;
 use agent_ix_semantic_ir::{decide_with, ResultState};
 use ix_trace_rs::implements;
 
-use super::classify::{classify, VariantPolicy};
+use super::classify::classify;
 use super::normalized::comparison_bytes;
 use crate::NULL;
 
@@ -29,7 +29,6 @@ pub fn conformance_answer(
             bundle.get("ir").unwrap_or(&NULL),
             bundle.get("consumerPolicy"),
             before_blocked || blocked,
-            VariantPolicy::Corpus,
         ))
     } else {
         None

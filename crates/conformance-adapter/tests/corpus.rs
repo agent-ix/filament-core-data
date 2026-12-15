@@ -251,6 +251,7 @@ fn tc_701_every_case_matches_its_authored_expectation() {
 
 /// TC-702: the classification of every compatibility case equals the corpus's.
 #[test]
+#[trace("TC-702", "FR-059-AC-5")]
 fn tc_702_every_compatibility_case_classifies_as_authored() {
     let mut seen = 0usize;
     let mut failures: Vec<String> = Vec::new();
@@ -280,9 +281,7 @@ fn tc_702_every_compatibility_case_classifies_as_authored() {
             ));
         }
     }
-    // fcd#179: VER-004 ("moving a document from 1.0.0 to 1.1.0 is
-    // conditional") is removed with the contract it tested.
-    assert_eq!(seen, 24, "the corpus declares 24 compatibility cases");
+    assert_eq!(seen, 25, "the corpus declares 25 compatibility cases");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

@@ -1,6 +1,6 @@
 {
 	"id": "UNION-004",
-	"title": "Adding a union variant is conditional on consumer policy",
+	"title": "Adding a union variant without an open consumer policy is breaking",
 	"family": "union",
 	"class": "evolution",
 	"kind": "compatibility",
@@ -36,9 +36,9 @@
 	"decidedBy": "compatibility",
 	"derivedFrom": [
 		{
-			"artifact": "docs/semantic-data-system/contracts-v1.md",
-			"locator": "Compatibility",
-			"quote": "changes, and unknown-policy tightening are breaking. Optional additions are"
+			"artifact": "docs/semantic-data-system/compatibility.md",
+			"locator": "Change classes",
+			"quote": "New optional field/type/variant or capability that old readers can preserve or ignore safely"
 		}
 	],
 	"provenance": {
@@ -48,6 +48,6 @@
 	"expected": {
 		"resultState": "success",
 		"diagnostics": [],
-		"classification": "conditional"
+		"classification": "breaking"
 	}
 }
