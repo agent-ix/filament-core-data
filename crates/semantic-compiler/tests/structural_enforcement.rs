@@ -4758,13 +4758,16 @@ fn state_field_transition_advisories_follow_concrete_receiver_coverage() {
     );
 
     let mut with_orphan = ir.clone();
-    let mut orphan: Value = serde_json::from_str(
-        &node_mut(&mut with_orphan, STATE_BASE)
-            .to_string()
-            .replace(STATE_BASE, "ix://agent-ix/orders/SM-004"),
-    )
-    .unwrap();
-    orphan["displayName"] = json!("AbstractLifecycle");
+    let base = node_mut(&mut with_orphan, STATE_BASE);
+    let orphan_id = "ix://agent-ix/orders/SM-004";
+    let orphan = json!({
+        "identity": orphan_id, "displayName": "AbstractLifecycle", "kind": base["kind"],
+        "roles": base["roles"], "origin": base["origin"], "unknownPolicy": "reject",
+        "abstract": true, "constraints": [], "extensions": [],
+        "states": [{"identity": format!("{orphan_id}/stopped"), "name": "stopped", "origin": base["origin"]}],
+        "operations": [{"identity": format!("{orphan_id}/stop"), "name": "stop", "origin": base["origin"], "params": [], "pre": [], "post": []}],
+        "transitions": [{"identity": format!("{orphan_id}/transition0"), "from": format!("{orphan_id}/stopped"), "to": format!("{orphan_id}/stopped"), "trigger": format!("{orphan_id}/stop"), "emits": [], "origin": base["origin"]}]
+    });
     let position = with_orphan["types"].as_array().unwrap().len();
     with_orphan["types"].as_array_mut().unwrap().push(orphan);
     let (_, manifest) = generate(&with_orphan, "rust", &scratch.path().join("abstract"));

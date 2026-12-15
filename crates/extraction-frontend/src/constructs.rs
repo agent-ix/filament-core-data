@@ -1374,9 +1374,12 @@ pub(crate) fn authored_state_field(extraction: &SemanticExtraction) -> Option<(S
     Some((field.to_owned(), Locus::from_span(&source.source_span)))
 }
 
-/// Bind projected names to fields after the frontends have lowered the type inventory.
+/// Bind projected names to fields before dependency refusals run to a fixed point.
 #[implements("FR-143-AC-18")]
-pub(crate) fn bind_state_fields(pending: &mut [Pending]) -> Vec<Diagnostic> {
+pub(crate) fn bind_state_fields(
+    pending: &mut Vec<Pending>,
+    refused: &mut BTreeSet<String>,
+) -> Vec<Diagnostic> {
     let definitions: BTreeMap<_, _> = pending
         .iter()
         .map(|item| {
@@ -1420,19 +1423,24 @@ pub(crate) fn bind_state_fields(pending: &mut [Pending]) -> Vec<Diagnostic> {
         })
         .collect();
     let mut diagnostics = Vec::new();
-    for (item, binding) in pending
-        .iter_mut()
-        .zip(bindings)
-        .filter_map(|(item, binding)| Some((item, binding?)))
-    {
+    let mut kept = Vec::with_capacity(pending.len());
+    for (mut item, binding) in pending.drain(..).zip(bindings) {
         match binding {
-            Ok((identity, locus)) => {
+            Some(Ok((identity, locus))) => {
                 item.lowering.definition.construct.state_field = Some(identity);
                 item.lowering.definition.construct.state_field_locus = Some(locus);
             }
-            Err(diagnostic) => diagnostics.push(diagnostic),
+            Some(Err(diagnostic)) => {
+                refused.insert(item.lowering.definition.identity);
+                diagnostics.extend(item.lowering.diagnostics);
+                diagnostics.push(diagnostic);
+                continue;
+            }
+            None => {}
         }
+        kept.push(item);
     }
+    *pending = kept;
     diagnostics
 }
 

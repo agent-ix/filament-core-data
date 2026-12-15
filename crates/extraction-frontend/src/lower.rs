@@ -1446,8 +1446,8 @@ pub fn lower_bundle(
             Err(LowerError::NotLowered) | Err(LowerError::Unresolved { .. }) => {}
         }
     }
+    own.extend(bind_state_fields(&mut pending, &mut lowered_to_nothing));
     let refusals = assign_owners(&mut pending, lowered_to_nothing);
-    own.extend(bind_state_fields(&mut pending));
     let mut constructs: BTreeMap<ConstructKind, Construct> = BTreeMap::new();
     for construct in pending.iter().filter_map(|item| item.construct.as_ref()) {
         constructs
