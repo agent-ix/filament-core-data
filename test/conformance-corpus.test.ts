@@ -670,22 +670,15 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		).toBe(true);
 	});
 
-	it("TC-296 the same optional addition is additive under a preserving policy and conditional without one", () => {
-		expect(
-			(
-				corpus.oracleVerdict(corpus.loadCase("COMP-004")) as {
-					classification: string;
-				}
-			).classification,
-		).toBe("additive");
-		expect(
-			(
-				corpus.oracleVerdict(corpus.loadCase("COMP-005")) as {
-					classification: string;
-				}
-			).classification,
-		).toBe("conditional");
-	});
+	it.each(["COMP-004", "COMP-005", "COMP-006"])(
+		"TC-296 %s optional addition stays conditional without payload evidence",
+		(id) => {
+			const verdict = corpus.oracleVerdict(corpus.loadCase(id)) as {
+				classification: string;
+			};
+			expect(verdict.classification).toBe("conditional");
+		},
+	);
 
 	/** Trace: FR-057-AC-7. */
 	it("TC-683 the oracle omits a source locus that fails the published path rule", () => {

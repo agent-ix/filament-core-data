@@ -58,10 +58,12 @@ shasum -a 256 /tmp/plat-293-replay/baseline.json
 The diff report records unresolved gates for profiles and authority, mappings
 and loss, constraint vocabulary and kernel scalars, generated APIs, and Protobuf
 reservations. The kernel comparison supplies no observed downstream consumer
-policies or per-target release-diff dispositions. The GAP-014 optional-payload
-policy discrepancy still requires the corpus owner's amendment. An admitted
-patch or additive pair would pass the bounded structural check. Promotion
-also requires disposition of the remaining consumer and representation gates.
+policies or per-target release-diff dispositions. The corpus 6.0.0 amendment
+settles GAP-014's optional-payload rule. Constraint tightening and constrained
+alias equivalence remain open in the [gap register](../../conformance/contract-gaps.json).
+An admitted patch or additive pair would pass the bounded structural check.
+Promotion also requires disposition of the remaining consumer and
+representation gates.
 
 ## Serialization sample
 

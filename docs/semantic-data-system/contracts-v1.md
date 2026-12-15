@@ -693,10 +693,10 @@ compatible promotion.
 Required additions, removals, incompatible meaning/type changes, stable identity
 changes, and unknown-policy tightening are breaking. Optional additions are
 additive only when every target and known consumer preserves, ignores, or
-surfaces them as declared. With no known consumer policy, an optional addition
-is conditional. A relationship added to an existing type is conditional in every
-case, because an existing consumer of the type sees a member it may not
-preserve. A change to clause text is unclassifiable and is reported unknown.
+surfaces them as declared. A relationship added to an existing type is
+conditional in every case, because an existing consumer of the type sees a
+member it may not preserve. A change to clause text is unclassifiable and is
+reported unknown.
 Open/closed enum behavior is consumer policy, not a language default. Authority, edit direction, preservation, loss, provenance,
 and lifetime changes may break an unchanged structural schema. Reuse of a
 reserved Protobuf name or number is breaking and invalid.

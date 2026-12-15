@@ -9,8 +9,8 @@
 		"id": "optional-field-all-open",
 		"family": "field",
 		"required": false,
-		"allConsumersPreserve": true,
-		"expected": "additive"
+		"unknownExtensions": "preserve",
+		"expected": "conditional"
 	},
 	{
 		"id": "optional-field-stale-consumer",

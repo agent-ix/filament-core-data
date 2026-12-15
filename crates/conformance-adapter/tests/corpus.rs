@@ -281,7 +281,7 @@ fn tc_702_every_compatibility_case_classifies_as_authored() {
             ));
         }
     }
-    assert_eq!(seen, 25, "the corpus declares 25 compatibility cases");
+    assert_eq!(seen, 26, "the corpus declares 26 compatibility cases");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 

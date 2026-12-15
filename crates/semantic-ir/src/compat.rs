@@ -203,14 +203,7 @@ fn compare_type(
     }
 
     compare_constraints(earlier, later, report);
-    compare_fields(
-        before,
-        earlier,
-        after,
-        later,
-        accepts_unknown_members,
-        report,
-    );
+    compare_fields(before, earlier, after, later, report);
     compare_variants(
         before,
         earlier,
@@ -370,12 +363,12 @@ fn effective_multiplicity(field: &Json) -> (i64, Option<i64>, bool, bool) {
     }
 }
 
+#[implements("FR-059-AC-5")]
 fn compare_fields(
     before_doc: &Document<'_>,
     earlier: &Json,
     after_doc: &Document<'_>,
     later: &Json,
-    accepts_unknown_members: bool,
     report: &mut Report,
 ) {
     let before = members(earlier, "fields");
@@ -397,8 +390,6 @@ fn compare_fields(
         if lower >= 1 {
             // "Required additions ... are breaking."
             report.note(Classification::Breaking);
-        } else if accepts_unknown_members {
-            report.note(Classification::Additive);
         } else {
             report.note(Classification::Conditional);
         }

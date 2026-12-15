@@ -237,6 +237,7 @@ impl Recorder {
         });
     }
 
+    #[implements("FR-051-AC-3", "FR-051-AC-42")]
     fn finish(self, evidence: &evidence::Evidence<'_>) -> Result<Vec<Change>, DiffError> {
         static MAP: OnceLock<Result<FamilyMap, serde_json::Error>> = OnceLock::new();
         let map = MAP

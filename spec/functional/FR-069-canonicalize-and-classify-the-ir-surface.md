@@ -173,7 +173,7 @@ the backend reports disagreements to the corpus owner.
 | FR-069-AC-9 | A pair carrying one `breaking` and one `additive` change aggregates to `breaking`; a pair carrying only `patch` changes aggregates to `patch`. | Unit |
 | FR-069-AC-10 | A pair whose `before` is inadmissible aggregates to `invalid`, and so does a pair whose `after` is. | Unit |
 | FR-069-AC-11 | A change the rules do not model aggregates to `unknown` rather than to `patch`. | Unit |
-| FR-069-AC-12 | An added optional field classifies `conditional` with no policy or with a policy that preserves or rejects unknown extensions. | Test |
+| FR-069-AC-12 | An added optional field classifies `conditional` with no policy or with a policy that surfaces or rejects unknown extensions. | Test |
 | FR-069-AC-13 | Every `kind: "compatibility"` case of the conformance corpus receives the classification the oracle records for it, and a divergence is reported rather than absorbed. | Integration testing |
 | FR-069-AC-14 | `canonical.mjs` and `classify.mjs` contain no import of the compiler's normalization, canonicalization, or diff modules, and none of any module under `conformance/`. | Static |
 | FR-069-AC-15 | `pnpm-lock.yaml` gains no entry from this requirement, and neither module imports a package outside the Node standard library. | Analysis |

@@ -3,9 +3,11 @@ use std::{fs, path::Path, process::Command};
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
 
-const ADDITIVE: &str = include_str!(
+const OPTIONAL: &str = include_str!(
     "../../../test/fixtures/compiler/compatibility/cases/optional-field-all-open.json"
 );
+const ADDITIVE: &str =
+    include_str!("../../../test/fixtures/compiler/compatibility/cases/open-enum-addition.json");
 const BREAKING: &str =
     include_str!("../../../test/fixtures/compiler/compatibility/cases/required-field.json");
 
@@ -15,7 +17,7 @@ fn strict_diff_holds_conditional_and_unknown_comparisons() {
     let directory = tempfile::tempdir().unwrap();
     let old = directory.path().join("old.json");
     let new = directory.path().join("new.json");
-    let pair: Value = serde_json::from_str(ADDITIVE).unwrap();
+    let pair: Value = serde_json::from_str(OPTIONAL).unwrap();
     fs::write(&old, pair["old"].to_string()).unwrap();
     fs::write(&new, pair["new"].to_string()).unwrap();
     let invoke = |after: &Path, output: &Path, flags: &[&str]| {
@@ -60,7 +62,7 @@ fn strict_diff_refuses_invalid_inputs_and_existing_reports() {
     let invalid = directory.path().join("invalid.json");
     let malformed = directory.path().join("malformed.json");
     let report = directory.path().join("report.json");
-    let pair: Value = serde_json::from_str(ADDITIVE).unwrap();
+    let pair: Value = serde_json::from_str(OPTIONAL).unwrap();
     fs::write(&valid, pair["old"].to_string()).unwrap();
     fs::write(&invalid, r#"{"contractVersion":"2.0.0"}"#).unwrap();
     fs::write(&malformed, "{").unwrap();

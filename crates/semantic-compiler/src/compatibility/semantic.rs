@@ -260,7 +260,7 @@ fn changed_type(
         );
     }
 
-    fields(previous, next, old_types, new_types, evidence, recorder)?;
+    fields(previous, next, old_types, new_types, recorder)?;
     variants(previous, next, old_types, new_types, evidence, recorder);
     positions(identity, previous, next, old_types, new_types, recorder);
     constraints(
@@ -366,19 +366,12 @@ fn numeric_bounds_subject(scalar: Option<&str>) -> bool {
     matches!(scalar, Some("integer" | "decimal"))
 }
 
-#[implements(
-    "FR-051-AC-20",
-    "FR-051-AC-21",
-    "FR-051-AC-22",
-    "FR-051-AC-23",
-    "FR-051-AC-27"
-)]
+#[implements("FR-051-AC-20", "FR-051-AC-27", "FR-051-AC-42")]
 fn fields(
     previous: &Value,
     next: &Value,
     old_types: &Types<'_>,
     new_types: &Types<'_>,
-    evidence: &Evidence<'_>,
     recorder: &mut Recorder,
 ) -> Result<(), DiffError> {
     let before = by_identity(&previous["fields"]);
@@ -400,7 +393,7 @@ fn fields(
             let disposition = if required {
                 Disposition::Breaking
             } else {
-                evidence.member_addition(Disposition::Conditional)
+                Disposition::Conditional
             };
             recorder.record(
                 identity,
@@ -699,7 +692,7 @@ fn variants(
             recorder.record(
                 identity,
                 family,
-                evidence.member_addition(Disposition::Breaking),
+                evidence.variant_addition(),
                 format!("the variant {} was added", show(variant.get("name"))),
             );
         }

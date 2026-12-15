@@ -72,7 +72,7 @@ fn oracle_classifies_variant_additions_using_the_after_policy() {
 }
 
 #[test]
-#[trace("FR-069-AC-13")]
+#[trace("FR-069-AC-12", "FR-069-AC-13")]
 fn native_typescript_adapter_agrees_with_the_oracle() {
     let report = node_json(
         r#"

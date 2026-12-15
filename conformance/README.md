@@ -101,6 +101,15 @@ permits `additive` only for consumers that admit the new variant. `ENUM-007`
 applies the same enum addition under a policy that surfaces unknown members
 and expects `additive`.
 
+In 6.0.0 the corpus owner recorded a `corpus-defect` verdict for `COMP-004`
+under [PLAT-293](https://linear.app/agent-ix/issue/PLAT-293). Its expectation
+changes from `additive` to `conditional` because a surfacing extension policy
+supplies no evidence about acceptance of an added payload field. `COMP-006`
+pins the same result under a rejecting extension policy. `COMP-005` covers
+an optional addition without a policy. The IR-only corpus cannot establish
+acceptance for every affected reader. The full report can consume an existing
+target result for the field, including evidence of rejection.
+
 ## Running it
 
 ```bash

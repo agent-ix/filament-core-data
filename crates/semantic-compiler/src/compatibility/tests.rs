@@ -846,7 +846,8 @@ fn package_identity_extensions_and_clause_text_have_their_rows() {
     "FR-051-AC-21",
     "FR-051-AC-22",
     "FR-051-AC-23",
-    "FR-051-AC-33"
+    "FR-051-AC-33",
+    "FR-051-AC-42"
 )]
 #[test]
 fn member_additions_read_the_policy() {
@@ -939,12 +940,43 @@ fn member_additions_read_the_policy() {
         for (case, policies, status, wanted) in &cases {
             let request = json!({"consumerPolicies": policies, "consumerEvidenceStatus": status});
             let wanted = match key {
-                "relationships" if *wanted != Disposition::Unknown => Disposition::Conditional,
+                "fields" | "relationships" if *wanted != Disposition::Unknown => {
+                    Disposition::Conditional
+                }
                 "variants" if policies.is_empty() && *status == "current" => Disposition::Breaking,
                 _ => *wanted,
             };
             assert_eq!(aggregate(&old, &new, &request), wanted, "{label}: {case}");
         }
+    }
+}
+
+#[trace("FR-051-AC-42")]
+#[test]
+fn optional_payload_uses_field_scoped_target_dispositions() {
+    let pair: Value = serde_json::from_str(include_str!(
+        "../../../../test/fixtures/compiler/compatibility/cases/optional-field-all-open.json"
+    ))
+    .unwrap();
+    let field = "ix://agent-ix/assurance/Artifact/summary";
+    for (identity, result, expected, attached) in [
+        (field, "breaking", Disposition::Breaking, true),
+        (field, "additive", Disposition::Conditional, true),
+        (
+            "ix://agent-ix/assurance/Artifact/name",
+            "breaking",
+            Disposition::Conditional,
+            false,
+        ),
+    ] {
+        let mut request = pair["request"].clone();
+        request["targetResults"] = json!({identity: [{"target": "reader", "disposition": result}]});
+        let report = diff(&pair["old"], &pair["new"], &request).unwrap();
+        assert_eq!(report.aggregate_disposition, expected);
+        assert_eq!(report.changes.len(), 1);
+        let change = &report.changes[0];
+        assert_eq!(change.identity, field);
+        assert_eq!(change.target_results.len(), usize::from(attached));
     }
 }
 
