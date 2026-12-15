@@ -101,6 +101,20 @@ permits `additive` only for consumers that admit the new variant. `ENUM-007`
 applies the same enum addition under a policy that surfaces unknown members
 and expects `additive`.
 
+In 6.0.0 the corpus owner recorded a `corpus-defect` verdict for `COMP-004`
+under [PLAT-293](https://linear.app/agent-ix/issue/PLAT-293). Its expectation
+changes from `additive` to `conditional` because a surfacing extension policy
+supplies no evidence about acceptance of an added payload field. `COMP-006`
+pins the same result under a rejecting extension policy. `COMP-005` covers
+an optional addition without a policy. The IR-only corpus cannot establish
+acceptance for every affected reader. The full report can consume an existing
+target result for the field, including evidence of rejection. `COMP-007` and
+`COMP-008` exercise an optional field with lower multiplicity 1 and a required
+field with lower multiplicity 0, respectively.
+The Pydantic BaseModel reader in the [published kernel v0.3.1](https://github.com/agent-ix/filament-core-data/tree/aa03bc4cfb19773e037df979a43161fd8fa5491d)
+accepted `FieldDecl` in `PAR-0023` and rejected `PAR-0026`, which adds only
+`undeclared: 1` to that payload.
+
 ## Running it
 
 ```bash

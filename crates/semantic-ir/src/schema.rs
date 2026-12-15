@@ -1465,6 +1465,7 @@ const TYPE_MEMBERS: &[&str] = &[
     "owner",
     "members",
     "occurrenceField",
+    "stateField",
     "states",
     "transitions",
     "steps",
@@ -1497,7 +1498,7 @@ const TYPE_REQUIRED: &[&str] = &[
 ];
 
 /// Implements: FR-142-AC-18.
-#[implements("FR-068-AC-46")]
+#[implements("FR-068-AC-46", "FR-141-AC-12")]
 fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, f: &mut Findings) {
     if !expect_object(definition, at, "a type definition", f) {
         return;
@@ -1662,6 +1663,7 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
     for name in [
         "owner",
         "occurrenceField",
+        "stateField",
         "interfaceType",
         "declaredType",
         "sourceElement",
@@ -1747,7 +1749,7 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
 ///
 /// The requirements a type's construct declaration places on it: each
 /// member's presence, and the cardinality each `nonEmpty` rule states.
-#[implements("FR-068-AC-46")]
+#[implements("FR-068-AC-46", "FR-141-AC-12")]
 fn construct_schema(
     definition: &Json,
     at: &str,
@@ -1755,6 +1757,16 @@ fn construct_schema(
     declaration: &Declaration,
     f: &mut Findings,
 ) {
+    if definition.has("stateField")
+        && (declaration.shape != Shape::StateMachine
+            || declaration.immutable
+            || definition.get("abstract").and_then(Json::as_bool) == Some(true))
+    {
+        f.rule(
+            &child(at, "stateField"),
+            "a state field belongs to a concrete mutable state machine",
+        );
+    }
     let value_type = declaration.shape != Shape::Alias && declaration.meaning == VALUE_TYPE_MEANING;
     if declaration.shape == Shape::Alias || value_type {
         if let Some(target) = definition.get("target") {
@@ -1849,6 +1861,7 @@ fn kind_conditionals(definition: &Json, at: &str, f: &mut Findings) {
         "owner",
         "members",
         "occurrenceField",
+        "stateField",
         "states",
         "transitions",
         "steps",

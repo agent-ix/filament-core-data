@@ -1,6 +1,6 @@
 {
 	"id": "COMP-004",
-	"title": "An optional addition is additive only under a preserving consumer policy",
+	"title": "Surfacing unknown extensions leaves an optional payload addition conditional",
 	"family": "compatibility",
 	"class": "evolution",
 	"kind": "compatibility",
@@ -47,7 +47,7 @@
 		{
 			"artifact": "docs/semantic-data-system/contracts-v1.md",
 			"locator": "Compatibility",
-			"quote": "changes, and unknown-policy tightening are breaking. Optional additions are"
+			"quote": "It supplies no evidence about payload acceptance."
 		}
 	],
 	"provenance": {
@@ -57,6 +57,6 @@
 	"expected": {
 		"resultState": "success",
 		"diagnostics": [],
-		"classification": "additive"
+		"classification": "conditional"
 	}
 }

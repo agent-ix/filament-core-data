@@ -94,10 +94,10 @@ fn to_value<T: serde::Serialize>(node: &T) -> Value {
     serde_json::to_value(node).unwrap_or(Value::Null)
 }
 
-/// `semantic-ir.schema.json#/$defs/construct`: one `constructs` entry. The
+/// Renders one `constructs` entry for either authoring frontend. The
 /// declaration is the reader's own rendering of it, so the table carries
 /// exactly what the reader reads back.
-fn construct_entry(construct: &Construct) -> Result<Value, serde_json::Error> {
+pub fn construct_entry(construct: &Construct) -> Result<Value, serde_json::Error> {
     let declaration = serde_json::from_str(&to_canonical_string(&construct.declaration.to_json()))?;
     let mut entry = Map::new();
     entry.insert("kind".to_string(), to_value(&construct.kind));

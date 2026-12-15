@@ -59,6 +59,30 @@ jobs:
           CARGO_NET_OFFLINE: "false"
         run: cargo test --offline --locked -j 4 -p agent-ix-extraction-frontend --test dependency_features tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rejected -- --exact --test-threads=4
 
+      - name: Check out the released business module
+        uses: actions/checkout@v4
+        with:
+          repository: agent-ix/spec-objects-business
+          ref: 0638c41059d51dabf18efa1de7f471dfb0da50ce # v0.13.0
+          path: node_modules/.cache/state-field-business
+          sparse-checkout: spec_objects_business
+          persist-credentials: false
+
+      - name: Check out the released process module
+        uses: actions/checkout@v4
+        with:
+          repository: agent-ix/spec-artifacts-process
+          ref: 56578e38dd867e96aee0a04f9295a84d2b6fb6b0 # v0.41.0
+          path: node_modules/.cache/state-field-process
+          sparse-checkout: spec_artifacts_process
+          persist-credentials: false
+
+      - name: Qualify public state-field authoring
+        env:
+          FCD_STATE_FIELD_BUSINESS_MODULE: ${{ github.workspace }}/node_modules/.cache/state-field-business/spec_objects_business
+          FCD_STATE_FIELD_PROCESS_MODULE: ${{ github.workspace }}/node_modules/.cache/state-field-process/spec_artifacts_process
+        run: make state-field-authoring
+
       - name: Rust gates
         env:
           FSPEC_REPO: ${{ github.workspace }}/node_modules/.cache/fspec-vectors

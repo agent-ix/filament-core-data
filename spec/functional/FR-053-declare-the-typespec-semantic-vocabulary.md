@@ -44,10 +44,10 @@ no semantic value is inferred from a declaration's spelling.
 
 ### Vocabulary and delivery
 
-- The library SHALL declare exactly these decorators: `@role`, `@unknownPolicy`, `@unit`, `@multiplicity`, `@presence`, `@collection`, `@defaultKind`, `@identityField`, `@decimal`, `@relationship`, `@operations`, `@pre`, `@post`, `@clause`, `@semanticReference`, and `@semanticExtension`.
+- The library SHALL declare exactly these decorators: `@role`, `@unknownPolicy`, `@unit`, `@multiplicity`, `@presence`, `@collection`, `@defaultKind`, `@identityField`, `@decimal`, `@relationship`, `@operations`, `@pre`, `@post`, `@clause`, `@fails`, `@semanticReference`, `@semanticExtension`, `@stateMachine`, and `@transition`.
 - `@presence` SHALL accept exactly `"required"` or `"optional"` and override syntactic optionality for presence alone (FR-046 and FR-106).
 - The frontend SHALL make the library available by passing its absolute `main.tsp` path in the TypeSpec compiler's `additionalImports`, so that a compiled package neither imports the library nor names a path outside its own root.
-- `@role`, `@relationship`, `@clause`, `@pre`, `@post`, and `@semanticExtension` SHALL be repeatable.
+- `@role`, `@relationship`, `@clause`, `@pre`, `@post`, `@semanticExtension`, and `@transition` SHALL be repeatable.
 - If a single-valued decorator is applied twice to one target, then the frontend SHALL raise `agent-ix.compiler.DUPLICATE_DECORATOR` at the second application's locus, carrying the first application's locus as a related locus.
 - If a decorator argument does not satisfy the declared shape or pattern for its parameter, then the frontend SHALL raise `agent-ix.compiler.INVALID_DECORATOR_ARGUMENT` at that decorator's locus, naming the parameter and the expected form.
 - The declared argument patterns SHALL be: a `@role` name and a `@semanticExtension` capability matching `^[a-z0-9][a-z0-9.-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$`; an `@unknownPolicy` value in `preserve`/`reject`/`surface`; a `@unit` symbol matching `^[!-~]+$`; `@multiplicity` bounds that are non-negative integers with `upper >= lower` where `upper` is given; a `@defaultKind` value in `semantic`/`representation`/`migration`; a `@relationship` category in the FR-028 set, verb matching `^[A-Za-z_][A-Za-z0-9_]*$`, and target matching the `semanticIdentity` pattern; a `@clause` language matching the FR-028 language pattern and a `clauseId` matching `^[A-Za-z_][A-Za-z0-9_]*$`; a `@semanticReference` and `@semanticExtension` identity matching the `semanticIdentity` pattern; and a `@decimal` precision in `1..=38` and scale in `0..=precision`.
@@ -79,8 +79,9 @@ no semantic value is inferred from a declaration's spelling.
 ### Relationships, operations, and clauses
 
 - The frontend SHALL lower each `@relationship(verb, category, target, lower, upper?, composite?)` on a `record` declaration to one IR relationship, with `composite` defaulting to `false` and multiplicity defaulting to `{ lower: 0, upper: 1 }`, matching FR-034.
-- If `@relationship` or `@operations` names a declaration whose kind is not `record`, then the frontend SHALL raise `agent-ix.semantic-ir.NODES_ON_NON_RECORD` at the decorator's locus.
-- The frontend SHALL lower each TypeSpec `op` declared in an interface carrying `@operations(<record>)` to one IR operation of that record, with `params` lowered as fields, `returns` lowered as `{ typeRef, multiplicity, nullable: false }`, and `pre`/`post` taken from the `@pre` and `@post` applications on the `op`.
+- If `@relationship` names a declaration other than a record, or `@operations` names a declaration other than a record or a model carrying `@stateMachine`, then the frontend SHALL raise `agent-ix.semantic-ir.NODES_ON_NON_RECORD` at the decorator's locus.
+- The frontend SHALL lower each TypeSpec `op` declared in an interface carrying `@operations(<owner>)` to one IR operation of the named record or state machine, with `params` lowered as fields, `returns` lowered as `{ typeRef, multiplicity, nullable: false }`, and `pre`/`post` taken from the `@pre` and `@post` applications on the `op`.
+- The single-valued `@stateMachine(module, kind, field)` on a model SHALL accept the module's package identity, the construct's identifier and the field's authored member name. `@transition(from, trigger, to, guard?)` on that model SHALL accept the exact nonempty state names, the trigger operation's member name and an optional clause id. The frontend SHALL refuse a `@transition` applied to a model without `@stateMachine` at the application locus.
 - The frontend SHALL lower each `@clause(language, clauseId, text)` to one IR clause carrying a `sourceSpan` at the decorator's locus, and SHALL NOT parse `text`.
 - If a `@pre` or `@post` argument names a `clauseId` the owning record does not declare, then the frontend SHALL raise `agent-ix.semantic-ir.DANGLING_CLAUSE_REF` at the decorator's locus.
 - If two `@clause` applications on one declaration carry the same `clauseId`, then the frontend SHALL raise `agent-ix.semantic-ir.DUPLICATE_CLAUSE_ID` at the second application's locus.
@@ -102,7 +103,7 @@ no semantic value is inferred from a declaration's spelling.
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
 | FR-053-CON-1 | The minted identities and the constraint-alias rule SHALL equal those of FR-034, so the TypeSpec frontend and the semantic-core lowering cannot disagree about what a declaration is called. | Consistency | Differential test |
-| FR-053-CON-2 | The library SHALL declare no decorator beyond the fifteen named here; adding one is a compatibility change under FR-051. | Portability | Test |
+| FR-053-CON-2 | The library SHALL declare no decorator beyond the named vocabulary. A vocabulary addition is a compatibility change under FR-051. | Portability | Test |
 | FR-053-CON-3 | The frontend SHALL reach the library by the absolute path it supplies to `additionalImports`, so the library enters neither `package.json` nor a `file:` or `link:` specifier. | Maintainability | Dependency inspection |
 | FR-053-CON-4 | The library SHALL declare no decorator that overrides a minted identity or that lets an IR value be derived from a declaration's name, namespace, or file path. | Correctness | Metamorphic test |
 | FR-053-CON-5 | Every manifest this requirement adds SHALL declare `"license": "AGPL-3.0-or-later"`. | Legal | Licence inspection |
@@ -111,7 +112,7 @@ no semantic value is inferred from a declaration's spelling.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-053-AC-1 | The library declares exactly the sixteen named decorators, including `@presence`. | Test |
+| FR-053-AC-1 | The library declares exactly the named decorators, including `@presence`, `@fails`, `@stateMachine` and `@transition`. | Test |
 | FR-053-AC-2 | A package compiles against the library with no `import` statement of its own and no path containing `..`, driven through `additionalImports`. | Test |
 | FR-053-AC-3 | A second application of each single-valued decorator raises `DUPLICATE_DECORATOR` at the second locus with the first as a related locus. | Test |
 | FR-053-AC-4 | Every declared argument pattern rejects at least one malformed value with `INVALID_DECORATOR_ARGUMENT` at the decorator's line and column, and accepts at least one well-formed value. | Test |
@@ -131,6 +132,7 @@ no semantic value is inferred from a declaration's spelling.
 | FR-053-AC-18 | Direct integer-width TypeSpec union payloads and integer or string indexer values reference package-local aliases named for their value sites. Each alias carries both exact bound operands and targets the package-local `Integer`. A generated alias colliding with an authored declaration is refused before emission, with the later source locus primary and the earlier claimant related. | Test |
 | FR-053-AC-19 | Direct integer-width operation parameter items reference the nested parameter width alias. Explicit parameter bounds retain a field constraint and narrow the alias at a separate nested constraint identity. A bound on a parameter typed directly as unbounded `integer` stays on the parameter. | Test |
 | FR-053-AC-20 | Direct integer-width operation returns and collection items reference a package-local `<Name><Operation>Return` alias with exact bounds in min/max order and operation provenance. A generated operation width alias with a duplicate identity is refused before emission at the later claimant, citing the earlier claimant. | Test |
+| FR-053-AC-21 | A decorated model and its `@operations` interface emit the same state-field binding, states and transitions as the spec-bundle route, using the exact loaded construct entry of FR-052-AC-22. Repeated transition triples have distinct FR-095 ordinal identities in source order. A duplicate binding, malformed argument, missing field, state or trigger, or transition on an undecorated model is refused at the application. A model with a base and `@stateMachine` refuses there with `UNSUPPORTED_DECLARATION`. | Test (TC-2392) |
 
 ## Dependencies
 

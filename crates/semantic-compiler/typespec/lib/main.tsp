@@ -80,7 +80,7 @@ extern dec relationship(
   sourceUpper?: valueof int32
 );
 
-/** Binds an interface's operations to the record they belong to. */
+/** Binds an interface's operations to its record or state machine. */
 extern dec operations(
   target: TypeSpec.Reflection.Interface,
   owner: valueof string
@@ -94,6 +94,23 @@ extern dec post(target: TypeSpec.Reflection.Operation, clauseId: valueof string)
 
 /** The one type an operation fails with. Not repeatable; several failures are authored as one union or enumeration. */
 extern dec fails(target: TypeSpec.Reflection.Operation, failure: unknown);
+
+/** Selects a state-machine construct from the supplied module and binds its state field. */
+extern dec stateMachine(
+  target: TypeSpec.Reflection.Model,
+  module: valueof string,
+  kind: valueof string,
+  field: valueof string,
+);
+
+/** Declares a transition of a model's state machine. */
+extern dec transition(
+  target: TypeSpec.Reflection.Model,
+  from: valueof string,
+  trigger: valueof string,
+  to: valueof string,
+  guard?: valueof string,
+);
 
 /** One formal clause. The text is opaque and is never parsed. Repeatable. */
 extern dec clause(

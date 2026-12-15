@@ -163,19 +163,20 @@ pub fn diff(old: &Value, new: &Value, evidence: &Value) -> Result<CompatibilityR
     let new_bytes = normalized_bytes(new)?;
     let mut observations = Recorder::default();
     let evidence = evidence::Evidence::new(evidence)?;
+    let artifact = new["source"]["identity"].as_str().unwrap_or(UNKNOWN_SOURCE);
     if old_bytes != new_bytes {
         semantic::diff(old, new, &evidence, &mut observations)?;
     }
     let mut required_gates = evidence::diff(&evidence, &mut observations);
     if observations.entries.is_empty() {
         observations.record(
-            new["source"]["identity"].as_str().unwrap_or(UNKNOWN_SOURCE),
+            artifact,
             "documentation",
             Disposition::Patch,
             "the two contracts have no classified surface changes",
         );
     }
-    let changes = observations.finish(&evidence)?;
+    let changes = observations.finish(&evidence, artifact)?;
     required_gates.sort_by(|left, right| compare_text(left, right));
     let mut retained_bridges = evidence.retained_bridges()?;
     retained_bridges.sort_by(|left, right| compare_text(left, right));
@@ -237,7 +238,12 @@ impl Recorder {
         });
     }
 
-    fn finish(self, evidence: &evidence::Evidence<'_>) -> Result<Vec<Change>, DiffError> {
+    #[implements("FR-051-AC-3", "FR-051-AC-42")]
+    fn finish(
+        self,
+        evidence: &evidence::Evidence<'_>,
+        artifact: &str,
+    ) -> Result<Vec<Change>, DiffError> {
         static MAP: OnceLock<Result<FamilyMap, serde_json::Error>> = OnceLock::new();
         let map = MAP
             .get_or_init(|| serde_json::from_str(FAMILY_MAP))
@@ -262,6 +268,18 @@ impl Recorder {
                 surface: mapped.surface.clone(),
                 disposition,
                 rationale: observation.rationale,
+                affected_consumers: evidence.consumers().to_vec(),
+                target_results: targets.to_vec(),
+            });
+        }
+        let targets = evidence.artifact_target_results();
+        if let Some(disposition) = targets.iter().map(|result| result.disposition).max() {
+            changes.push(Change {
+                identity: artifact.to_owned(),
+                family: "generated-api".to_owned(),
+                surface: "target".to_owned(),
+                disposition,
+                rationale: "target results apply to the artifact as a whole".to_owned(),
                 affected_consumers: evidence.consumers().to_vec(),
                 target_results: targets.to_vec(),
             });

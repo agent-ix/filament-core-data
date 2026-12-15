@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use ix_trace_rs::implements;
 use quire_rs::semantic::{
     extract_semantic, RelationVocabulary, RequiredSections, SemanticContext, SemanticExtraction,
-    LOCATED_RELATIONSHIPS_TOKEN, RELATIONSHIPS_TOKEN,
+    LOCATED_RELATIONSHIPS_TOKEN, RECORD_SECTIONS_TOKEN, RELATIONSHIPS_TOKEN,
 };
 
 use crate::bundle::{Bundle, Document, ObjectType};
@@ -59,16 +59,22 @@ pub(crate) fn context_for(
     )
     .with_source_identity(bundle.package().source_identity());
     let mappings = &object_type.semantic.mappings;
-    if [RELATIONSHIPS_TOKEN, LOCATED_RELATIONSHIPS_TOKEN]
+    let located_relationships = [RELATIONSHIPS_TOKEN, LOCATED_RELATIONSHIPS_TOKEN]
         .iter()
-        .all(|&token| mappings.iter().any(|mapping| mapping == token))
-    {
+        .all(|&token| mappings.iter().any(|mapping| mapping == token));
+    if located_relationships {
         context = context
             .with_object_type(&object_type.archetype.name)
             .with_relation_vocabulary(RelationVocabulary::from_registry(
                 bundle.registry(),
                 &object_type.archetype,
             ));
+    }
+    if located_relationships
+        || mappings
+            .iter()
+            .any(|mapping| mapping == RECORD_SECTIONS_TOKEN)
+    {
         if let Some(schema) = object_type.archetype.data_schema.as_deref() {
             let empty = BTreeMap::new();
             context = context.with_data_schema(schema).with_record_schema(
@@ -88,6 +94,7 @@ pub(crate) fn context_for(
 }
 
 /// Extract every document whose `object` a loaded module declares.
+#[implements("FR-143-AC-18")]
 pub fn extract(bundle: &Bundle) -> Extractions {
     let source_identity = bundle.package().source_identity();
     let mut out = Extractions::default();
@@ -114,7 +121,21 @@ pub fn extract(bundle: &Bundle) -> Extractions {
         let context = context_for(bundle, document, object_type);
         let extraction = extract_semantic(document.raw(), &context, &required);
         for diagnostic in &extraction.diagnostics {
-            if diagnostic.code == "agent-ix.semantic-core.MISSING_DECIMAL_POLICY" {
+            if diagnostic.code == "semantic.record-key-no-block"
+                && diagnostic.section.as_ref().is_some_and(|section| {
+                    section
+                        .chars()
+                        .filter(|c| !matches!(c, ' ' | '-' | '_'))
+                        .flat_map(char::to_lowercase)
+                        .eq("statefield".chars())
+                })
+            {
+                out.diagnostics.push(Diagnostic::frontend(
+                    Code::ArtifactNotLowered,
+                    "State Field requires one inline-code property identifier",
+                    diagnostic.source_span.as_ref().map(Locus::from_span),
+                ));
+            } else if diagnostic.code == "agent-ix.semantic-core.MISSING_DECIMAL_POLICY" {
                 let locus = diagnostic.line.map(|line| {
                     Locus::new(
                         &source_identity,

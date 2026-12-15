@@ -47,21 +47,23 @@ impl ValidDocument {
 /// returns success with no diagnostic. The caller sorts the node lists
 /// first; [`validate`] does both.
 pub fn validate_document(document: &Value) -> Vec<Diagnostic> {
-    validate_document_with_failure_loci(document, &BTreeMap::new())
+    validate_document_with_member_loci(document, &BTreeMap::new())
 }
 
-#[implements("FR-096-AC-16", "FR-157-AC-28")]
-fn validate_document_with_failure_loci(
+#[implements("FR-096-AC-16", "FR-157-AC-28", "FR-143-AC-18")]
+fn validate_document_with_member_loci(
     document: &Value,
-    failure_loci: &BTreeMap<&str, &Locus>,
+    member_loci: &BTreeMap<&str, &Locus>,
 ) -> Vec<Diagnostic> {
     let verdict = decide(&bundle_of(document));
     let mut out: Vec<Diagnostic> = verdict
         .diagnostics
         .iter()
         .map(|reader| {
-            let locus = if reader.pointer.ends_with("/fails/typeRef") {
-                failure_loci.get(reader.owner.as_str()).copied()
+            let locus = if reader.pointer.ends_with("/fails/typeRef")
+                || reader.pointer.ends_with("/stateField")
+            {
+                member_loci.get(reader.owner.as_str()).copied()
             } else {
                 None
             };
@@ -87,15 +89,15 @@ fn validate_document_with_failure_loci(
 /// [`ValidDocument`] with its canonical bytes — or the `INVALID_IR`
 /// diagnostics that refuse it.
 pub fn validate(document: Value) -> Result<ValidDocument, Vec<Diagnostic>> {
-    validate_with_failure_loci(document, &BTreeMap::new())
+    validate_with_member_loci(document, &BTreeMap::new())
 }
 
-pub(crate) fn validate_with_failure_loci(
+pub(crate) fn validate_with_member_loci(
     mut document: Value,
-    failure_loci: &BTreeMap<&str, &Locus>,
+    member_loci: &BTreeMap<&str, &Locus>,
 ) -> Result<ValidDocument, Vec<Diagnostic>> {
     sort_node_lists(&mut document);
-    let diagnostics = validate_document_with_failure_loci(&document, failure_loci);
+    let diagnostics = validate_document_with_member_loci(&document, member_loci);
     if !diagnostics.is_empty() {
         return Err(diagnostics);
     }

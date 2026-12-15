@@ -22,6 +22,7 @@ status: normative
 | [ADR-0010: Reserved-namespace resolution](0010-reserved-namespace-resolution.md) | normative | — | ruled under agent-ix/filament-core-data#80 |
 | [ADR-0011: Domain packages: construct kinds are module data](0011-domain-packages-construct-kinds-are-module-data.md) | normative | — | ruled under agent-ix/filament-core-data#172 |
 | [ADR-0012: Lift dependency feature selection](0012-lift-dependency-feature-selection.md) | normative | — | IR-640 implementation and qualification planned |
+| [ADR-0013: Bind a state machine to its state field](0013-bind-a-state-machine-to-its-state-field.md) | proposed | — | PLAT-2290 independent contract review |
 
 Accepted decisions remain normative until an indexed successor explicitly
 supersedes them. A historical decision links exactly one current successor. The

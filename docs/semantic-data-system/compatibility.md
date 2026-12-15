@@ -42,6 +42,13 @@ An operation's `fails` is part of its signature. Adding, removing or changing it
 breaking change in every classifier: callers that handled the old outcome no longer
 handle the new one.
 
+## State-field binding
+
+Adding, removing, or retargeting a `stateField` on an existing state-machine
+type is breaking. The Rust projection changes access to the bound field and
+the available mutations. Readers that predate this member reject bound IR;
+updated readers retain unbound `2.0.0` documents. [ADR-0013](adr/0013-bind-a-state-machine-to-its-state-field.md)
+
 ## Representation-specific checks
 
 | Target | Mandatory check |

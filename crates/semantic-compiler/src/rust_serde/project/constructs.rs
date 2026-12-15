@@ -368,6 +368,7 @@ pub(super) struct StateItems {
     /// The `transitions_from` and `check_transition` functions, indented for
     /// the record's `impl` block; empty where the type has no transition check.
     pub methods: Vec<String>,
+    pub mutation: Option<crate::rust_serde::source::StateMutation>,
 }
 
 fn variant_error(entry: &Entry<'_>, error: crate::rust_serde::names::NameRefusal) -> Box<Located> {
@@ -430,13 +431,23 @@ fn enumeration_lines(
     "FR-156-AC-13",
     "FR-156-AC-14",
     "FR-156-AC-15",
-    "FR-156-AC-16"
+    "FR-156-AC-16",
+    "FR-156-AC-48"
 )]
-pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResult<StateItems> {
-    let Some(name) = state_type_name(types, entry) else {
+pub(super) fn states<'a>(context: &Context<'a>, entry: &Entry<'a>) -> ProjectionResult<StateItems> {
+    let types = &context.types;
+    let bound = crate::enforcement::state_field(types, entry.node);
+    let name = if let Some(field) = bound {
+        let edge = format!("{}#typeRef", text(field, "identity"));
+        Some(context.reference(text(field, "typeRef"), &edge, "stateField", entry)?)
+    } else {
+        state_type_name(types, entry)
+    };
+    let Some(name) = name else {
         return Ok(StateItems {
             items: Vec::new(),
             methods: Vec::new(),
+            mutation: None,
         });
     };
     let record = &entry.name;
@@ -448,17 +459,24 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             .map_err(|error| variant_error(entry, error))?;
         variants.push((variant, wire, Some(identity.to_owned())));
     }
-    let mut items = enumeration_lines(
-        entry,
-        &name,
-        &format!("/// The states of \x60{record}\x60, in the order the contract declares them."),
-        &variants,
-        "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]",
-    )?;
+    let mut items = if bound.is_some() {
+        Vec::new()
+    } else {
+        enumeration_lines(
+            entry,
+            &name,
+            &format!(
+                "/// The states of \x60{record}\x60, in the order the contract declares them."
+            ),
+            &variants,
+            "#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]",
+        )?
+    };
     let Some(machine) = crate::enforcement::machine(types, entry.node) else {
         return Ok(StateItems {
             items,
             methods: Vec::new(),
+            mutation: None,
         });
     };
     let state_variant = |state: &Json| {
@@ -483,6 +501,11 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
     )?);
     let guarded = !machine.guards.is_empty();
     let guard = format!("{record}Guard");
+    let state_parameter = if bound.is_some() {
+        format!("&{name}")
+    } else {
+        name.clone()
+    };
     let wires: Vec<String> = machine
         .guards
         .iter()
@@ -541,7 +564,10 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
     methods.extend(crate::rust_serde::literals::call(
         "    ",
         "pub fn transitions_from",
-        &[format!("from: {name}"), format!("trigger: {trigger}")],
+        &[
+            format!("from: {state_parameter}"),
+            format!("trigger: {trigger}"),
+        ],
         &format!(" -> &'static [{target}] {{"),
     ));
     methods.push("        match (from, trigger) {".to_owned());
@@ -627,9 +653,9 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
         "    /// Refuses a change of state that no declared transition makes.".to_owned(),
     ]);
     let mut parameters = vec![
-        format!("from: {name}"),
+        format!("from: {state_parameter}"),
         format!("trigger: {trigger}"),
-        format!("to: {name}"),
+        format!("to: {state_parameter}"),
     ];
     if guarded {
         parameters.push(format!("guard: impl Fn({guard}) -> bool"));
@@ -645,7 +671,12 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             "        let declared = Self::transitions_from(from, trigger)".to_owned(),
             "            .iter()".to_owned(),
             "            .any(|(target, key)| {".to_owned(),
-            "                *target == to".to_owned(),
+            if bound.is_some() {
+                "                target == to"
+            } else {
+                "                *target == to"
+            }
+            .to_owned(),
             "                    && match key {".to_owned(),
             "                        Some(key) => guard(*key),".to_owned(),
             "                        None => true,".to_owned(),
@@ -654,7 +685,10 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
             "        if declared {".to_owned(),
         ]);
     } else {
-        methods.push("        if Self::transitions_from(from, trigger).contains(&to) {".to_owned());
+        let target = if bound.is_some() { "to" } else { "&to" };
+        methods.push(format!(
+            "        if Self::transitions_from(from, trigger).contains({target}) {{"
+        ));
     }
     methods.extend([
         "            return Ok(());".to_owned(),
@@ -672,7 +706,15 @@ pub(super) fn states<'a>(types: &Types<'a>, entry: &Entry<'a>) -> ProjectionResu
         ")",
     ));
     methods.push("    }".to_owned());
-    Ok(StateItems { items, methods })
+    let mutation = bound.map(|_| crate::rust_serde::source::StateMutation {
+        trigger,
+        guard: guarded.then_some(guard),
+    });
+    Ok(StateItems {
+        items,
+        methods,
+        mutation,
+    })
 }
 
 pub(super) fn identity_tail(ir: &Json, has_construct_members: bool) -> String {

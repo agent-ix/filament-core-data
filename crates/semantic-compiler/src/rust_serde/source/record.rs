@@ -119,6 +119,14 @@ pub(crate) struct ConstructRecord<'a> {
     pub(crate) frames: &'a [FrameCheck],
     /// Further associated functions, already rendered.
     pub(crate) methods: &'a [String],
+    pub(crate) state_field: Option<&'a str>,
+    pub(crate) mutation: Option<&'a StateMutation>,
+}
+
+/// Names of the generated trigger and optional guard used by checked mutation.
+pub(crate) struct StateMutation {
+    pub(crate) trigger: String,
+    pub(crate) guard: Option<String>,
 }
 
 const MAX_WIDTH: usize = 100;
@@ -344,12 +352,14 @@ fn metadata(model: &Record<'_>, output: &mut Vec<String>) {
     }
 }
 
+#[implements("FR-156-AC-48")]
 fn rust_struct(
     model: &Record<'_>,
     output: &mut Vec<String>,
     retained: bool,
     empty: bool,
     immutable: bool,
+    state_field: Option<&str>,
 ) {
     comments(output, model.docs, "");
     if model.identity_members.is_empty() {
@@ -361,6 +371,11 @@ fn rust_struct(
     let visibility = if immutable { "" } else { "pub " };
     output.extend(struct_header("pub struct", model.name, open));
     for field in model.fields {
+        let visibility = if state_field == Some(field.identifier) {
+            ""
+        } else {
+            visibility
+        };
         comments(output, field.docs, "    ");
         field_attributes(output, field, None);
         output.extend(declaration(
@@ -385,6 +400,82 @@ fn rust_struct(
         output.push("}".to_owned());
     }
     output.push(String::new());
+}
+
+#[implements("FR-156-AC-48")]
+fn render_state_field(
+    model: &Record<'_>,
+    field: &RecordField<'_>,
+    mutation: Option<&StateMutation>,
+    retained: bool,
+    output: &mut Vec<String>,
+) {
+    let name = field.identifier;
+    let ty = &field.mapping.rust_type;
+    output.extend([
+        String::new(),
+        "    /// The receiver's current state.".to_owned(),
+        format!("    pub fn {name}(&self) -> &{ty} {{"),
+        format!("        &self.{name}"),
+        "    }".to_owned(),
+    ]);
+    let Some(mutation) = mutation else {
+        return;
+    };
+    output.extend([
+        String::new(),
+        "    /// Checks the declared edge and validates the candidate before changing state."
+            .to_owned(),
+    ]);
+    let mut parameters = vec![
+        "&mut self".to_owned(),
+        format!("trigger: {}", mutation.trigger),
+        format!("to: {ty}"),
+    ];
+    let mut checks = vec![
+        format!("&self.{name}"),
+        "trigger".to_owned(),
+        "&to".to_owned(),
+    ];
+    if let Some(guard) = &mutation.guard {
+        parameters.push(format!("guard: impl Fn({guard}) -> bool"));
+        checks.push("guard".to_owned());
+    }
+    output.extend(super::super::literals::call(
+        "    ",
+        "pub fn try_transition",
+        &parameters,
+        " -> Result<(), crate::support::ValidationError> {",
+    ));
+    output.extend(super::super::literals::call(
+        "        ",
+        "Self::check_transition",
+        &checks,
+        "?;",
+    ));
+    let candidates = model
+        .fields
+        .iter()
+        .map(|field| {
+            if field.identifier == name {
+                "to".to_owned()
+            } else {
+                format!("Clone::clone(&self.{})", field.identifier)
+            }
+        })
+        .chain(retained.then(|| "Clone::clone(&self.unknown_members)".to_owned()))
+        .collect::<Vec<_>>();
+    output.extend(super::super::literals::call(
+        "        ",
+        "let candidate = Self::try_new",
+        &candidates,
+        "?;",
+    ));
+    output.extend([
+        format!("        self.{name} = candidate.{name};"),
+        "        Ok(())".to_owned(),
+        "    }".to_owned(),
+    ]);
 }
 
 fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, empty: bool) {
@@ -737,7 +828,14 @@ pub(crate) fn render_construct_record(
         ));
     }
     default_functions(model, &mut output);
-    rust_struct(model, &mut output, retained, empty, construct.immutable);
+    rust_struct(
+        model,
+        &mut output,
+        retained,
+        empty,
+        construct.immutable,
+        construct.state_field,
+    );
     identity_equality(model, &mut output);
     output.extend_from_slice(construct.implementations);
     wire_struct(model, &mut output, retained, empty);
@@ -751,6 +849,13 @@ pub(crate) fn render_construct_record(
     if !construct.methods.is_empty() {
         output.push(String::new());
         output.extend(construct.methods.iter().cloned());
+    }
+    if let Some(field) = model
+        .fields
+        .iter()
+        .find(|field| construct.state_field == Some(field.identifier))
+    {
+        render_state_field(model, field, construct.mutation, retained, &mut output);
     }
     lines(&mut output, &["}", ""]);
     if structural::needs_decimal_helper(model.fields, construct.frames) {

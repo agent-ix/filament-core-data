@@ -1,0 +1,62 @@
+{
+	"id": "COMP-008",
+	"title": "An authored required field can permit zero values",
+	"family": "compatibility",
+	"class": "evolution",
+	"kind": "compatibility",
+	"contractVersion": "2.0.0",
+	"base": "package-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/8/identity",
+			"value": "ix://agent-ix/conformance/Node"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/8/fields/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/Node/note",
+				"name": "note",
+				"typeRef": "ix://agent-ix/conformance/Text",
+				"presence": "required",
+				"nullable": false,
+				"defaultKind": "none",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/node.tsp",
+						"startLine": 20,
+						"startColumn": 1
+					}
+				},
+				"multiplicity": {
+					"lower": 0,
+					"upper": 1,
+					"ordered": false,
+					"unique": false
+				}
+			}
+		}
+	],
+	"beforeBase": "package-2-0",
+	"beforeOps": [],
+	"covers": ["CR-compatibility"],
+	"decidedBy": "compatibility",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a required field with `lower: 0` and an optional field with `lower` at least `1` are both valid"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": [],
+		"classification": "breaking"
+	}
+}

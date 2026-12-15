@@ -44,6 +44,7 @@ codes! {
     INVALID_TUPLE => "agent-ix.semantic-ir.INVALID_TUPLE",
     INVALID_TUPLE_POSITION => "agent-ix.semantic-ir.INVALID_TUPLE_POSITION",
     INVALID_FAILURE_TYPE => "agent-ix.semantic-ir.INVALID_FAILURE_TYPE",
+    INVALID_STATE_FIELD => "agent-ix.semantic-ir.INVALID_STATE_FIELD",
 }
 
 /// The one clause language a reader checks; every other admitted language is
@@ -246,6 +247,9 @@ pub(crate) fn decide(document: &Document<'_>, sink: &mut Sink<'_>) {
         }
         if definition.has("transitions") {
             transitions(document, definition, &type_at, sink);
+        }
+        if let Some(name) = definition.get("stateField").and_then(Json::as_str) {
+            state_field(document, &declarations, definition, name, &type_at, sink);
         }
         if definition.has("identityFields") {
             identity_fields(document, definition, &type_at, sink);
@@ -493,6 +497,113 @@ fn identity_fields(document: &Document<'_>, definition: &Json, type_at: &str, si
                 "an identity field names a field of this type or of a supertype",
             );
         }
+    }
+}
+
+#[implements("FR-141-AC-12", "FR-141-AC-13")]
+fn state_field(
+    document: &Document<'_>,
+    declarations: &Declarations,
+    definition: &Json,
+    name: &str,
+    type_at: &str,
+    sink: &mut Sink<'_>,
+) {
+    let at = child(type_at, "stateField");
+    let lineage: Vec<&Json> = std::iter::once(definition)
+        .chain(ancestors(document, definition))
+        .collect();
+    let fields: Vec<&Json> = lineage
+        .iter()
+        .flat_map(|node| items(node, "fields"))
+        .collect();
+    let field = fields
+        .iter()
+        .copied()
+        .find(|field| identity_of(field) == Some(name));
+    let superseded = fields
+        .iter()
+        .any(|field| field.get("redefines").and_then(Json::as_str) == Some(name));
+    let Some(field) = field.filter(|_| !superseded) else {
+        sink.emit(
+            at,
+            UNRESOLVED_CONSTRUCT_REF,
+            "a state field names one effective field of the machine",
+        );
+        return;
+    };
+    // A redefinition of an identity field still contributes to the receiver's identity.
+    let mut identities = BTreeSet::from([name]);
+    let mut current = field;
+    while let Some(previous) = current.get("redefines").and_then(Json::as_str) {
+        if !identities.insert(previous) {
+            break;
+        }
+        let Some(target) = fields
+            .iter()
+            .find(|candidate| identity_of(candidate) == Some(previous))
+        else {
+            break;
+        };
+        current = target;
+    }
+    let identity_field = lineage.iter().any(|node| {
+        strings(node.get("identityFields"))
+            .iter()
+            .any(|(_, id)| identities.contains(id))
+    });
+    let multiplicity = field.get("multiplicity");
+    let bound = |key| multiplicity.and_then(|m| m.get(key)).and_then(Json::as_i64);
+    if identity_field
+        || field.get("presence").and_then(Json::as_str) != Some("required")
+        || field.get("nullable").and_then(Json::as_bool) != Some(false)
+        || bound("lower") != Some(1)
+        || bound("upper") != Some(1)
+        || field.get("defaultKind").and_then(Json::as_str) == Some("semantic")
+    {
+        sink.emit(at, INVALID_STATE_FIELD, "a state field is required, non-null and 1..1, has no semantic default and contributes no identity");
+        return;
+    }
+    let enumeration = field
+        .get("typeRef")
+        .and_then(Json::as_str)
+        .and_then(|name| document.type_of(name));
+    let cases = enumeration.filter(|node| {
+        (node.get("kind").and_then(Json::as_str) == Some("enum")
+            || declarations
+                .of(node)
+                .is_some_and(|construct| construct.shape == Shape::Enumeration))
+            && node.get("unknownPolicy").and_then(Json::as_str) == Some("reject")
+    });
+    let Some(cases) = cases.map(|node| items(node, "variants")) else {
+        sink.emit(
+            at,
+            INVALID_STATE_FIELD,
+            "a state field's type is a local closed enumeration",
+        );
+        return;
+    };
+    let state_names: Vec<&str> = lineage
+        .iter()
+        .flat_map(|node| items(node, "states"))
+        .filter_map(|state| state.get("name").and_then(Json::as_str))
+        .collect();
+    let states: BTreeSet<&str> = state_names.iter().copied().collect();
+    let variant_names: BTreeSet<&str> = cases
+        .iter()
+        .filter(|case| !case.has("payloadType"))
+        .filter_map(|case| case.get("name").and_then(Json::as_str))
+        .collect();
+    if states.is_empty()
+        || states.len() != state_names.len()
+        || variant_names.len() != cases.len()
+        || states != variant_names
+    {
+        sink.emit(
+            at,
+            INVALID_STATE_FIELD,
+            "the closed enum's nullary cases match the machine's effective states one-to-one",
+        );
     }
 }
 
