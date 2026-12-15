@@ -1943,6 +1943,7 @@ const MODELLED_TYPE_MEMBERS = [
 	"kind",
 	"operations",
 	"origin",
+	"positions",
 	"relationships",
 	"scalar",
 	"target",
@@ -2026,6 +2027,12 @@ function constraintInterval(subject) {
 	let upper;
 	for (const constraint of subject.constraints) {
 		const keyword = constraint.keyword;
+		if (
+			!isObject(constraint.operands) ||
+			Object.keys(constraint.operands).length !==
+				(keyword === "nonEmpty" ? 0 : 1)
+		)
+			return;
 		const operand = constraint.operands?.value;
 		let value;
 		if (scalar === "string") {
@@ -2131,6 +2138,21 @@ function aliasChange(before, after) {
 	return onlyDropped ? "additive" : "conditional";
 }
 
+function keywordChanged(before, after) {
+	const byIdentity = new Map(
+		(Array.isArray(before) ? before : [])
+			.filter(isObject)
+			.map((constraint) => [constraint.identity, constraint.keyword]),
+	);
+	return (Array.isArray(after) ? after : [])
+		.filter(isObject)
+		.some(
+			(constraint) =>
+				byIdentity.has(constraint.identity) &&
+				byIdentity.get(constraint.identity) !== constraint.keyword,
+		);
+}
+
 /**
  * Classifies the IR-visible change between two documents (FR-036).
  *
@@ -2156,6 +2178,13 @@ export function classify(beforeBundle, afterBundle) {
 	const afterIndexed = indexTypes(after);
 	const afterTypes = afterIndexed.byIdentity;
 	const afterIndex = afterIndexed.indexOf;
+	const referenceChange = (old, next, member) =>
+		old[member] === next[member]
+			? "patch"
+			: aliasChange(
+					constraintSubject(beforeTypes, old[member], old),
+					constraintSubject(afterTypes, next[member], next),
+				);
 
 	for (const identity of beforeTypes.keys()) {
 		if (!afterTypes.has(identity)) {
@@ -2173,7 +2202,7 @@ export function classify(beforeBundle, afterBundle) {
 			record("additive", at, `type ${identity} was added`);
 			continue;
 		}
-		if (prior.kind !== definition.kind) {
+		if (canonical(prior.kind ?? null) !== canonical(definition.kind ?? null)) {
 			record("breaking", `${at}/kind`, `type ${identity} changed kind`);
 		}
 		if (prior.scalar !== definition.scalar) {
@@ -2186,10 +2215,39 @@ export function classify(beforeBundle, afterBundle) {
 		for (const member of ["target", "items", "values"]) {
 			if (prior[member] !== definition[member]) {
 				record(
-					"breaking",
+					member === "target" && prior.kind === "reference"
+						? "breaking"
+						: referenceChange(prior, definition, member),
 					`${at}/${member}`,
 					`type ${identity} changed ${member} from ${String(prior[member])} to ${String(definition[member])}`,
 				);
+			}
+		}
+		const oldPositions = Array.isArray(prior.positions) ? prior.positions : [];
+		const newPositions = Array.isArray(definition.positions)
+			? definition.positions
+			: [];
+		if (oldPositions.length !== newPositions.length) {
+			record(
+				"breaking",
+				`${at}/positions`,
+				`type ${identity} changed position count`,
+			);
+		} else {
+			for (const [p, position] of newPositions.entries()) {
+				const previous = oldPositions[p];
+				if (
+					previous.identity !== position.identity ||
+					previous.typeRef !== position.typeRef
+				) {
+					record(
+						previous.identity === position.identity
+							? referenceChange(previous, position, "typeRef")
+							: "breaking",
+						`${at}/positions/${p}`,
+						`type ${identity} changed position ${position.identity}`,
+					);
+				}
 			}
 		}
 		const priorRelationships = new Map(
@@ -2287,20 +2345,33 @@ export function classify(beforeBundle, afterBundle) {
 				`type ${identity} was renamed for display`,
 			);
 		}
-		const priorVariants = new Set(
+		const priorVariants = new Map(
 			(Array.isArray(prior.variants) ? prior.variants : [])
 				.filter(isObject)
-				.map((variant) => variant.identity),
+				.map((variant) => [variant.identity, variant]),
 		);
 		for (const [v, variant] of (Array.isArray(definition.variants)
 			? definition.variants
 			: []
 		).entries()) {
-			if (isObject(variant) && !priorVariants.has(variant.identity)) {
+			if (!isObject(variant)) continue;
+			const previous = priorVariants.get(variant.identity);
+			if (!previous) {
 				record(
 					preservesUnknown ? "additive" : "breaking",
 					`${at}/variants/${v}`,
 					`variant ${variant.identity} was added`,
+				);
+			} else if (
+				previous.name !== variant.name ||
+				previous.payloadType !== variant.payloadType
+			) {
+				record(
+					previous.name === variant.name
+						? referenceChange(previous, variant, "payloadType")
+						: "breaking",
+					`${at}/variants/${v}`,
+					`variant ${variant.identity} changed`,
 				);
 			}
 		}
@@ -2324,6 +2395,12 @@ export function classify(beforeBundle, afterBundle) {
 					bounds ?? "conditional",
 					`${at}/constraints/${c}`,
 					`constraint ${constraint.identity} was added`,
+				);
+			} else if (priorConstraint.keyword !== constraint.keyword) {
+				record(
+					"breaking",
+					`${at}/constraints/${c}/keyword`,
+					`constraint ${constraint.identity} changed its keyword`,
 				);
 			} else if (
 				canonical(priorConstraint.operands) !== canonical(constraint.operands)
@@ -2412,10 +2489,12 @@ export function classify(beforeBundle, afterBundle) {
 			canonical(field.constraints ?? [])
 		) {
 			record(
-				boundedChange(
-					constraintSubject(beforeTypes, prior.field.typeRef, prior.field),
-					constraintSubject(afterTypes, field.typeRef, field),
-				) ?? "conditional",
+				keywordChanged(prior.field.constraints, field.constraints)
+					? "breaking"
+					: (boundedChange(
+							constraintSubject(beforeTypes, prior.field.typeRef, prior.field),
+							constraintSubject(afterTypes, field.typeRef, field),
+						) ?? "conditional"),
 				at,
 				`field ${identity} changed its constraints`,
 			);

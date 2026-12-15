@@ -5,7 +5,7 @@ use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
 use agent_ix_semantic_ir::{
     compat::{bounded_domain_change, Classification},
     json::{parse, Json},
-    rules::{is_canonical_integer, NATIVE_PREFIX},
+    rules::{is_canonical_integer, native_scalar},
 };
 use ix_trace_rs::implements;
 use serde_json::Value;
@@ -27,13 +27,9 @@ impl<'a> Subject<'a> {
         let mut current = identity;
         while let Some(identity) = current.filter(|name| visited.insert(*name)) {
             let Some(declaration) = types.get(identity) else {
-                result.scalar = match identity.strip_prefix(NATIVE_PREFIX) {
-                    Some("Integer") => Some("integer"),
-                    Some("Decimal") => Some("decimal"),
-                    Some("Float32") => Some("float32"),
-                    Some("Float64") => Some("float64"),
-                    _ => None,
-                };
+                if identity != "ix://filament/native/Rational" {
+                    result.scalar = native_scalar(identity);
+                }
                 break;
             };
             result

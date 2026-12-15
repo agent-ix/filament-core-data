@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 pub(super) use agent_ix_semantic_ir::compat::Classification;
-use agent_ix_semantic_ir::compat::{alias_domain_change, referenced_bounds_change};
+use agent_ix_semantic_ir::compat::{
+    alias_domain_change, constraint_keyword_changed, referenced_bounds_change,
+};
 use agent_ix_semantic_ir::json::{try_to_canonical_string, Json};
 use ix_trace_rs::implements;
 
@@ -33,6 +35,7 @@ const TYPE_MEMBERS: &[&str] = &[
     "relationships",
     "operations",
     "fields",
+    "positions",
     "stateField",
 ];
 const FIELD_MEMBERS: &[&str] = &[
@@ -131,17 +134,15 @@ impl Context<'_> {
         if changed(
             before,
             after,
-            &[
-                "displayName",
-                "kind",
-                "scalar",
-                "target",
-                "items",
-                "values",
-                "stateField",
-            ],
+            &["displayName", "kind", "scalar", "stateField"],
         ) {
             return Classification::Breaking;
+        }
+        if text(before, "kind") == Some("reference") && changed(before, after, &["target"]) {
+            return Classification::Breaking;
+        }
+        for member in ["target", "items", "values"] {
+            rank = rank.max(self.reference_move(before, after, member));
         }
         if changed(before, after, &["unknownPolicy"]) {
             rank = rank.max(if text(after, "unknownPolicy") == Some("reject") {
@@ -149,6 +150,9 @@ impl Context<'_> {
             } else {
                 Classification::Conditional
             });
+        }
+        if constraint_keyword_changed(array(before, "constraints"), array(after, "constraints")) {
+            return Classification::Breaking;
         }
         let bounds = changed(before, after, &["constraints"])
             .then(|| {
@@ -185,10 +189,10 @@ impl Context<'_> {
             None,
             self.variant_addition,
             |left, right| {
-                if changed(left, right, &["name", "payloadType"]) {
+                if changed(left, right, &["name"]) {
                     Classification::Breaking
                 } else {
-                    Classification::Patch
+                    self.reference_move(left, right, "payloadType")
                 }
             },
         );
@@ -219,7 +223,47 @@ impl Context<'_> {
             .max(variants)
             .max(relationships)
             .max(operations)
+            .max(self.positions(before, after))
             .max(self.fields(before, after, "fields"))
+    }
+
+    fn reference_move(&self, before: &Json, after: &Json, member: &str) -> Classification {
+        if !changed(before, after, &[member]) {
+            return Classification::Patch;
+        }
+        text(before, member)
+            .zip(text(after, member))
+            .and_then(|(left, right)| {
+                alias_domain_change(
+                    left,
+                    right,
+                    |id| self.before_types.get(id).copied(),
+                    |id| self.after_types.get(id).copied(),
+                    &array(before, "constraints").iter().collect::<Vec<_>>(),
+                    &array(after, "constraints").iter().collect::<Vec<_>>(),
+                )
+            })
+            .unwrap_or(Classification::Breaking)
+    }
+
+    fn positions(&self, before: &Json, after: &Json) -> Classification {
+        let before = array(before, "positions");
+        let after = array(after, "positions");
+        if before.len() != after.len() {
+            return Classification::Breaking;
+        }
+        before
+            .iter()
+            .zip(after)
+            .map(|(left, right)| {
+                if changed(left, right, &["identity"]) {
+                    Classification::Breaking
+                } else {
+                    self.reference_move(left, right, "typeRef")
+                }
+            })
+            .max()
+            .unwrap_or(Classification::Patch)
     }
 
     fn fields(&self, before: &Json, after: &Json, member: &str) -> Classification {
@@ -267,18 +311,9 @@ impl Context<'_> {
         let next_constraints = array(after, "constraints");
         let before_bounds: Vec<_> = previous_constraints.iter().collect();
         let after_bounds: Vec<_> = next_constraints.iter().collect();
-        if changed(before, after, &["typeRef"]) {
-            let moved = references.and_then(|(left, right)| {
-                alias_domain_change(
-                    left,
-                    right,
-                    |id| self.before_types.get(id).copied(),
-                    |id| self.after_types.get(id).copied(),
-                    &before_bounds,
-                    &after_bounds,
-                )
-            });
-            rank = rank.max(moved.unwrap_or(Classification::Breaking));
+        rank = rank.max(self.reference_move(before, after, "typeRef"));
+        if constraint_keyword_changed(previous_constraints, next_constraints) {
+            return Classification::Breaking;
         }
         if previous_constraints != next_constraints {
             let bounds = references.and_then(|(left, right)| {

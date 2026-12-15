@@ -160,33 +160,30 @@ fn changed_type(
             recorder.record(identity, "type", disposition, "the decimal policy changed");
         }
         if previous["target"] != next["target"] {
-            if matches!(previous["kind"].as_str(), Some("alias"))
-                && old_subject.scalar == new_subject.scalar
-                && numeric_bounds_subject(old_subject.scalar)
-            {
-                recorder.record(
-                    identity,
-                    "type",
-                    numbers::reference_change(
-                        &Value::Null,
-                        &Value::Null,
-                        &old_subject,
-                        &new_subject,
-                    ),
-                    "the alias target changed its effective numeric domain",
-                );
+            let disposition = if previous["kind"] == "alias" {
+                let fallback =
+                    numbers::reference_change(previous, next, &old_subject, &new_subject);
+                type_move(
+                    old_types,
+                    previous["target"].as_str(),
+                    new_types,
+                    next["target"].as_str(),
+                    (previous, next),
+                    fallback,
+                )
             } else {
-                recorder.record(
-                    identity,
-                    "type",
-                    Disposition::Breaking,
-                    format!(
-                        "the target changed from {} to {}",
-                        show(previous.get("target")),
-                        show(next.get("target"))
-                    ),
-                );
-            }
+                Disposition::Breaking
+            };
+            recorder.record(
+                identity,
+                "type",
+                disposition,
+                format!(
+                    "the target changed from {} to {}",
+                    show(previous.get("target")),
+                    show(next.get("target"))
+                ),
+            );
         }
         for member in ["items", "values"] {
             if previous[member] != next[member] {

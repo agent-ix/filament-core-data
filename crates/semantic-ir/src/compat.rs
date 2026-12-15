@@ -18,7 +18,10 @@ use crate::json::{to_canonical_string, Json};
 use crate::rules::Document;
 
 mod domain;
-pub use domain::{alias_domain_change, bounded_domain_change, referenced_bounds_change};
+pub use domain::{
+    alias_domain_change, bounded_domain_change, constraint_keyword_changed,
+    referenced_bounds_change,
+};
 
 /// One of the six dispositions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -269,6 +272,10 @@ fn compare_constraints(
 ) {
     let before = members(earlier, "constraints");
     let after = members(later, "constraints");
+    if constraint_keyword_changed(before, after) {
+        report.note(Classification::Breaking);
+        return;
+    }
     if before != after {
         if let Some(disposition) = referenced_bounds_change(
             identity_of(earlier),
@@ -456,7 +463,9 @@ fn compare_field(
         &old_bounds,
         &new_bounds,
     ));
-    if old_local != new_local {
+    if constraint_keyword_changed(old_local, new_local) {
+        report.note(Classification::Breaking);
+    } else if old_local != new_local {
         let bounds = old_ref.zip(new_ref).and_then(|(old, new)| {
             referenced_bounds_change(
                 old,

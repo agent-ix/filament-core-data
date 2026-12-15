@@ -16,6 +16,20 @@ struct Interval {
     wide: bool,
 }
 
+/// A constraint keyword change retains its own compatibility rule even if
+/// the new predicate admits exactly the same values.
+pub fn constraint_keyword_changed(before: &[Json], after: &[Json]) -> bool {
+    before.iter().any(|old| {
+        let Some(identity) = old.get("identity").and_then(Json::as_str) else {
+            return false;
+        };
+        after.iter().any(|new| {
+            new.get("identity").and_then(Json::as_str) == Some(identity)
+                && old.get("keyword") != new.get("keyword")
+        })
+    })
+}
+
 /// Compares the complete constraint sets for a supported scalar. An unknown
 /// predicate can exclude the apparent witness, so it leaves the change undecided.
 #[implements("FR-051-AC-44")]
@@ -64,9 +78,15 @@ fn interval(scalar: &str, decimal: Option<&Json>, constraints: &[&Json]) -> Opti
     };
     let mut lower = None::<i128>;
     let mut upper = None::<i128>;
+    let mut empty = false;
     for constraint in constraints {
         let keyword = constraint.get("keyword")?.as_str()?;
-        let operand = constraint.get("operands")?.get("value");
+        let operands = constraint.get("operands")?;
+        let operand = operands.get("value");
+        let operand_count = operands.as_object()?.len();
+        if operand_count != usize::from(keyword != "nonEmpty") {
+            return None;
+        }
         let (minimum, value) = match (scalar, keyword) {
             ("string", "nonEmpty") => (true, 1),
             ("string", "minLength" | "maxLength") => {
@@ -85,8 +105,20 @@ fn interval(scalar: &str, decimal: Option<&Json>, constraints: &[&Json]) -> Opti
                 match keyword {
                     "min" => (true, value),
                     "max" => (false, value),
-                    "exclusiveMin" => (true, value.checked_add(1)?),
-                    _ => (false, value.checked_sub(1)?),
+                    "exclusiveMin" => {
+                        let Some(successor) = value.checked_add(1) else {
+                            empty = true;
+                            continue;
+                        };
+                        (true, successor)
+                    }
+                    _ => {
+                        let Some(predecessor) = value.checked_sub(1) else {
+                            empty = true;
+                            continue;
+                        };
+                        (false, predecessor)
+                    }
                 }
             }
             _ => return None,
@@ -96,6 +128,13 @@ fn interval(scalar: &str, decimal: Option<&Json>, constraints: &[&Json]) -> Opti
         } else {
             upper = Some(upper.map_or(value, |bound| bound.min(value)));
         }
+    }
+    if empty {
+        return Some(Interval {
+            lower: 1,
+            upper: 0,
+            wide: scalar == "integer",
+        });
     }
     let wide = scalar == "integer"
         && [lower, upper]
