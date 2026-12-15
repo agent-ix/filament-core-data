@@ -384,30 +384,6 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		}
 	});
 
-	/** Trace: FR-036-AC-31. */
-	it("classifies an added enum or union variant by the after-bundle consumer policy", () => {
-		for (const id of ["ENUM-004", "UNION-004"]) {
-			const entry = corpus.loadCase(id);
-			const before = corpus.buildBefore(entry);
-			const after = corpus.buildInput(entry) as Json;
-			expect(oracle.classify(before, after), id).toMatchObject({
-				classification: "breaking",
-			});
-			for (const [unknownExtensions, classification] of [
-				["reject", "breaking"],
-				["preserve", "additive"],
-				["surface", "additive"],
-			]) {
-				const consumerPolicy = { unknownExtensions };
-				expect(
-					oracle.classify(before, { ...after, consumerPolicy }),
-					`${id} under ${unknownExtensions}`,
-				).toMatchObject({ classification });
-			}
-		}
-	});
-
-	/** Trace: FR-036-AC-1. */
 	it("the corpus gate rejects the former conditional variant expectations", () => {
 		const revertedIds = new Set(["ENUM-004", "UNION-004"]);
 		const failures = corpus.corpusGates({

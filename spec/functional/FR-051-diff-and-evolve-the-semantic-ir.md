@@ -68,7 +68,8 @@ artefacts rather than asserted in a pull-request description.
 | Constraint operand corrected with no semantic value change | `constraint` | `semantic` | `patch` |
 | Enum member or union variant added, no consumer policy supplied, evidence current | `enum` | `semantic` | `breaking` |
 | Enum member or union variant added, a supplied policy's `unknownExtensions` `reject` | `enum` | `semantic` | `breaking` |
-| Enum member or union variant added, every supplied policy's `unknownExtensions` `surface` or `preserve` | `enum` | `semantic` | `additive` |
+| Enum member or union variant added, every supplied policy's `unknownExtensions` `surface` or `preserve`, evidence current | `enum` | `semantic` | `additive` |
+| Enum member or union variant added, evidence stale and no supplied policy's `unknownExtensions` rejects | `enum` | `semantic` | `conditional` |
 | `unknownPolicy` tightened toward `reject` | `unknown-policy` | `semantic` | `breaking` |
 | Multiplicity widened; narrowed; `ordered` or `unique` flipped | `field` | `semantic` | `additive`; `breaking`; `breaking` |
 | `unit` changed | `field` | `semantic` | `breaking` |

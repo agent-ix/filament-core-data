@@ -68,8 +68,7 @@ Classification is the half that depends on admissibility, and only for the
 
 - `src/compiler/backends/typescript-v1/canonical.mjs`: `canonicalize(value)`, `normalizeIr(document)` returning the materialized document, `normalizeIrForTarget(document)` returning the corpus-comparable canonical string, `KEY_ORDER`, `MAX_CANONICAL_DEPTH`, and `CanonicalError`
 - `src/compiler/backends/typescript-v1/canonical.d.mts` declaring that surface
-- `src/compiler/backends/typescript-v1/classify.mjs`: `classifySurface(before, after, { consumerPolicy })` returning `{ classification, changes }`, `CLASSIFICATION_ORDER`, `MODELLED_CHANGES`, and `VARIANT_ADDITION_POLICY`
-- `src/compiler/backends/typescript-v1/classify.d.mts` declaring that surface
+- `crates/semantic-compiler/src/typescript/classify.rs`: the native TypeScript adapter's aggregate IR-surface classification, receiving the pair, the after-bundle consumer policy and the reader's admission result
 
 ## Behavior
 
@@ -176,7 +175,7 @@ the backend reports disagreements to the corpus owner.
 | FR-069-AC-10 | A pair whose `before` is inadmissible aggregates to `invalid`, and so does a pair whose `after` is. | Unit |
 | FR-069-AC-11 | A change the rules do not model aggregates to `unknown` rather than to `patch`. | Unit |
 | FR-069-AC-12 | An added optional field classifies `conditional` with no consumer policy and `additive` with a policy admitting unknown members, which is the same edit judged twice and is what the two committed compatibility bases discriminate. | Unit |
-| FR-069-AC-13 | Every `kind: "compatibility"` case of the conformance corpus receives the classification the oracle records for it, and a divergence is reported rather than absorbed. | Integration |
+| FR-069-AC-13 | Every `kind: "compatibility"` case of the conformance corpus receives the classification the oracle records for it, and a divergence is reported rather than absorbed. | Integration testing |
 | FR-069-AC-14 | `canonical.mjs` and `classify.mjs` contain no import of the compiler's normalization, canonicalization, or diff modules, and none of any module under `conformance/`. | Static |
 | FR-069-AC-15 | `pnpm-lock.yaml` gains no entry from this requirement, and neither module imports a package outside the Node standard library. | Analysis |
 | FR-069-AC-22 | `normalizeIrForTarget` reproduces the oracle's `normalized` string byte for byte for all 114 corpus cases, measured with no admissibility answer computed. | Snapshot |
