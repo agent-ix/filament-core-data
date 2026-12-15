@@ -38,10 +38,12 @@ satisfy before disruptive changes merge.
   and SHALL require both comparison inputs to pass current IR admission.
 - For an admitted pair, the gate SHALL retain the diff report in a fresh run
   directory and SHALL pass the structural check only for a patch or additive
-  disposition. A reused run directory SHALL be refused.
-- The bounded structural result is one input to promotion. Missing consumer
-  evidence, open representation gates, or unresolved retirement consumers
-  SHALL hold promotion under the program roadmap.
+  disposition.
+- If the requested run directory already exists, then the gate SHALL refuse
+  to run.
+- The bounded structural result is one input to promotion. If consumer
+  evidence is missing, a representation gate is open, or a retirement
+  consumer is unresolved, then the program gate SHALL hold promotion.
 - The gate evidence SHALL retain serialization size and codec latency for a
   named, locked candidate.
 - The evidence record SHALL name the payload, tool and runtime versions, and

@@ -1,10 +1,10 @@
 # Compatibility gate evidence for PLAT-293
 
-Measured on 2026-12-14. **Promotion: hold.** The candidate's four kernel
-emitters agreed on all 115 payloads. Its IR changes from the published
-kernel v0.3.1 are breaking, including the new requirement for
-`OperationDecl.params`, the change of `DefaultDeclValue` from record to scalar,
-and multiple numeric bound changes.
+Measured on 2026-12-14. **Promotion holds.** The candidate's four kernel
+emitters agreed on all 115 payloads. The strict gate refused the published
+kernel v0.3.1 predecessor under current IR admission. An exploratory diff
+also found structural breaks, including the new requirement for
+`OperationDecl.params` and the change of `DefaultDeclValue` from record to scalar.
 
 ## Locked inputs
 
@@ -14,7 +14,7 @@ and multiple numeric bound changes.
 | Candidate packages and fixtures | [`81c10c4492584ccdbb46865eddba4aaf3c15e1ee`](https://github.com/agent-ix/filament-core-data/tree/81c10c4492584ccdbb46865eddba4aaf3c15e1ee), kernel package 0.3.1 and IR contract 2.0.0 |
 | Semantic schemas | `schema/semantic/v1` Git tree `015731640726baf6fb9d36f8a29f063642d947ad`, Rust schema crate 0.3.1 and npm schema package 0.6.0 |
 | Generated kernel inputs | `packages/semantic-kernel` Git tree `4b93af7f70de98b6e46e8eb16d30aae094f56798`, semantic-core 0.4.4 |
-| Compiler | Native compiler 0.1.0, extraction frontend 0.2.2, semantic IR crate 0.1.2, Quire 0.68.1 at `600f80c33a09757a7f81e466966a086ed5e15696`. The gate and record-policy classifier changes are in the PR that adds this record. |
+| Compiler and gate implementation | [`2204541b7735bbbae6d58d8b864e9dc21536fe74`](https://github.com/agent-ix/filament-core-data/tree/2204541b7735bbbae6d58d8b864e9dc21536fe74), native compiler 0.1.0, extraction frontend 0.2.2, semantic IR crate 0.1.2, Quire 0.68.1 at `600f80c33a09757a7f81e466966a086ed5e15696` |
 | Rust and codecs | Rust/Cargo 1.100.0, `aarch64-apple-darwin`, serde 1.0.228, serde_json 1.0.151 and apache-avro 0.20.0 |
 | TypeScript and JSON Schema | Node 26.13.1, pnpm 10.33.4, TypeSpec compiler and JSON Schema emitter 1.15.0, Ajv 8.20.0 |
 | Python | CPython 3.13.13, Poetry 2.5.1, Pydantic 2.12.5 and datamodel-code-generator `0.83.1.dev61+g8ea978daa` at `8ea978daa62097e23885b34e4003ea38edf35319` |
@@ -32,38 +32,44 @@ and multiple numeric bound changes.
 ## Gate results and reproduction
 
 Install the Node and Python test environments from their checked-in lockfiles,
-using the same `.venv` setup as `make test-python`. From the checkout containing
-this record, extract the published IR and run the gate. Use the repository's
-pinned Rust toolchain.
+using the same `.venv` setup as `make test-python`. Run from the checkout
+containing this record with the pinned Rust toolchain and local published tag.
+Choose an unused run directory with an existing parent. The gate creates the
+directory, resolves and records the tag's commit, and extracts the IR from that
+commit. The retained run used the published commit and IR digest listed above.
 
 ```sh
-git show aa03bc4cfb19773e037df979a43161fd8fa5491d:packages/semantic-kernel/semantic-ir.json > /tmp/plat-293-kernel-v031-old.json
-ix-build run --class point --units 4 --memory 16GiB -- make compatibility-gate OLD=/tmp/plat-293-kernel-v031-old.json DIFF_OUT=dist/compatibility/kernel.json
+ix-build run --class point --units 4 --memory 16GiB -- make compatibility-gate BASELINE_TAG=semantic-kernel-v0.3.1 RUN_DIR=/tmp/plat-293-replay
+cat /tmp/plat-293-replay/baseline-commit.txt
+shasum -a 256 /tmp/plat-293-replay/baseline.json
 ```
 
 | Check | Observation |
 |---|---|
 | Live kernel parity | 115/115 on Rust, TypeScript, JSON Schema and Pydantic BaseModel. Zero divergence rows or unadjudicated outcomes. The kernel goldens exercise rejection and cases without a record policy. |
 | Generated target verdicts | Rust, TypeScript, JSON Schema, Pydantic BaseModel and Pydantic dataclass matched the checked-in expectations for 853 fixture rows with zero registered differences. Four subset-violation diagnostics matched across targets. The unknown-required-extension diagnostic belongs to the Rust envelope check. |
-| Schema diff and diagnostic fixtures | All 39 published diff cases retained their dispositions and families. The CLI held conditional and unknown comparisons in strict mode. TC-298 retained the extension and package-dependent diagnostic codes. |
+| Schema diff and diagnostic fixtures | All 39 published diff cases retained their dispositions and families. The CLI held conditional and unknown comparisons, rejected inadmissible inputs on both sides, and refused existing reports in strict mode. TC-298 retained the extension and package-dependent diagnostic codes. |
 | Record unknown policy (GAP-010) | The compiler and Rust IR reader agree on all ordered policy pairs, matching the TypeScript and oracle rule. A move to `reject` is breaking. Other moves between distinct policies are conditional. The corpus verdicts and corpus version remain applicable. |
 | Governed Avro projection | The active projection fixture verifies field mapping, old-writer/new-reader resolution and the declared reader default. It refuses incompatible schemas and an omitted required correspondence. |
 | Legacy Avro package bridge | The removal check passed. The [retirement record](legacy-avro-retirement.md) carries the historical census and owner decision. Two downstream repositories still declare the retired package and import its bindings in contract tests. Their runtime Avro use and cutover remain unverified. |
-| Published baseline diff | The diff command wrote the [report](evidence/plat-293-kernel-diff.json) and exited 1. Consumer evidence was `unknown`. Of 48 changes, 29 were breaking and 19 unknown. |
+| Published baseline admission | A separate admission check accepted the candidate. The strict diff exited 1 with seven [baseline schema violations](evidence/plat-293-baseline-admission.json), including removed digest members and the disallowed `number` scalar. The fresh run directory contains no `kernel.json`. |
+| Exploratory comparison | General diff on those exact inputs retained a [structural report](evidence/plat-293-kernel-diff.json). Consumer evidence was `unknown`. Of 48 changes, 29 were breaking and 19 unknown. |
 
 The diff report records unresolved gates for profiles and authority, mappings
 and loss, constraint vocabulary and kernel scalars, generated APIs, and Protobuf
 reservations. The kernel comparison supplies no observed downstream consumer
 policies or per-target release-diff dispositions. The GAP-014 optional-payload
-policy discrepancy still requires the corpus owner's amendment. The strict
-gate keeps the promotion hold.
+policy discrepancy still requires the corpus owner's amendment. An admitted
+patch or additive pair would pass the bounded structural check. Promotion
+also requires disposition of the remaining consumer and representation gates.
 
 ## Serialization sample
 
 The measurement command uses the existing governed projection fixture.
 
 ```sh
-ix-build run --class point --units 4 --memory 16GiB -- make compatibility-measure
+ix-build run --class point --units 4 --memory 16GiB -- make compatibility-measure MEASUREMENT_OUT=/tmp/plat-293-codec-replay.json
+ix-build run --class point --units 4 --memory 16GiB -- make compatibility-measure-check
 ```
 
 The sample is the mapped ConfigRevision record `{"name":"doc","revision":12}`,
@@ -74,11 +80,14 @@ datum bytes using the fixture writer schema. The Avro encode path copies its
 owned datum. Schema parsing, projection startup, validation, and I/O are
 outside the timed section. Each operation warms up 100 times. The result is
 the median of 15 batches of 1,000 operations divided by 1,000.
+The [retained measurement](evidence/plat-293-codec-measurement.json) records
+the criterion, exact implementation revision and measurement input digests.
+The check compares those digests with the current measurement inputs.
 
 | Encoding | Bytes | Encode (ns/op) | Decode (ns/op) |
 |---|---:|---:|---:|
-| Compact JSON | 28 | 39 | 135 |
-| Bare Avro datum | 5 | 415 | 198 |
+| Compact JSON | 28 | 35 | 125 |
+| Bare Avro datum | 5 | 353 | 159 |
 
 ## Consumer locks for PLAT-301
 
