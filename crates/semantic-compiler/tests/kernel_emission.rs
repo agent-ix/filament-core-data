@@ -58,6 +58,7 @@ fn assert_matches(root: &Path, expected: &Tree) {
     }
 }
 
+#[trace("FR-007-AC-4")]
 #[test]
 fn compatibility_gate_requires_full_package_agreement() {
     // The preceding parity check reproduces both reports from the four packages.

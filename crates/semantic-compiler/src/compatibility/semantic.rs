@@ -123,7 +123,7 @@ pub(super) fn diff(
     Ok(())
 }
 
-#[implements("FR-051-AC-25", "FR-051-AC-33")]
+#[implements("FR-051-AC-25", "FR-051-AC-33", "FR-051-AC-41")]
 fn changed_type(
     identity: &str,
     previous: &Value,

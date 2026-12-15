@@ -168,6 +168,7 @@ fn compare_extensions(before: &Document<'_>, after: &Document<'_>, report: &mut 
     }
 }
 
+#[implements("FR-051-AC-41")]
 fn compare_type(
     before: &Document<'_>,
     earlier: &Json,

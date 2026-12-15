@@ -9,6 +9,7 @@ const ADDITIVE: &str = include_str!(
 const BREAKING: &str =
     include_str!("../../../test/fixtures/compiler/compatibility/cases/required-field.json");
 
+#[trace("FR-007-AC-4")]
 #[test]
 fn strict_diff_holds_conditional_and_unknown_comparisons() {
     let directory = tempfile::tempdir().unwrap();

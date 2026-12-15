@@ -313,6 +313,7 @@ fn projection_avro_compatibility() {
 }
 
 /// Measures the same writer record in both encodings, without schema setup or file I/O.
+#[trace("FR-007-AC-5")]
 #[test]
 #[ignore = "run explicitly for observational release measurements"]
 fn measure_projected_avro_and_json_serialization() {

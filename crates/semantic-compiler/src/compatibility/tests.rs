@@ -12,6 +12,7 @@ fn pair_document() -> Value {
     json!({"contractVersion": "2.0.0", "source": {"identity": SOURCE}, "types": []})
 }
 
+#[trace("FR-051-AC-41")]
 #[test]
 fn unknown_record_policy_transitions_agree() {
     let document = |policy: &str| {

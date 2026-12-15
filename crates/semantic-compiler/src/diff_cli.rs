@@ -22,7 +22,7 @@ pub(crate) struct DiffArgs {
     require_compatible: bool,
 }
 
-#[implements("FR-052-AC-10")]
+#[implements("FR-052-AC-10", "FR-007-AC-4")]
 pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<DiffArgs, String> {
     let mut old = None;
     let mut new = None;
@@ -76,7 +76,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Dif
     })
 }
 
-#[implements("FR-052-AC-10")]
+#[implements("FR-052-AC-10", "FR-007-AC-4")]
 pub(crate) fn run(arguments: DiffArgs) -> Result<u8, (u8, String)> {
     let old = read_json_flag(&arguments.old, "--old")?;
     let new = read_json_flag(&arguments.new, "--new")?;
