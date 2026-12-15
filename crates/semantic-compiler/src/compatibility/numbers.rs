@@ -1,8 +1,12 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-use agent_ix_semantic_ir::rules::{is_canonical_integer, NATIVE_PREFIX};
 use agent_ix_semantic_ir::schema::MAX_SAFE_INTEGER;
+use agent_ix_semantic_ir::{
+    compat::{bounded_domain_change, Classification},
+    json::{parse, Json},
+    rules::{is_canonical_integer, native_scalar},
+};
 use ix_trace_rs::implements;
 use serde_json::Value;
 
@@ -23,13 +27,9 @@ impl<'a> Subject<'a> {
         let mut current = identity;
         while let Some(identity) = current.filter(|name| visited.insert(*name)) {
             let Some(declaration) = types.get(identity) else {
-                result.scalar = match identity.strip_prefix(NATIVE_PREFIX) {
-                    Some("Integer") => Some("integer"),
-                    Some("Decimal") => Some("decimal"),
-                    Some("Float32") => Some("float32"),
-                    Some("Float64") => Some("float64"),
-                    _ => None,
-                };
+                if identity != "ix://filament/native/Rational" {
+                    result.scalar = native_scalar(identity);
+                }
                 break;
             };
             result
@@ -60,6 +60,47 @@ impl<'a> Subject<'a> {
             .copied()
             .chain(array(&local["constraints"]))
     }
+}
+
+pub(super) fn bounds_change(
+    before: &Subject<'_>,
+    after: &Subject<'_>,
+    original: &Value,
+    changed: &Value,
+) -> Option<Disposition> {
+    let before_policy = original
+        .get("decimal")
+        .filter(|policy| !policy.is_null())
+        .or(before.decimal);
+    let after_policy = changed
+        .get("decimal")
+        .filter(|policy| !policy.is_null())
+        .or(after.decimal);
+    if before.scalar != after.scalar || before_policy != after_policy {
+        return None;
+    }
+    let parse_constraints = |constraints: Vec<&Value>| -> Option<Vec<Json>> {
+        constraints
+            .iter()
+            .map(|constraint| parse(&constraint.to_string()).ok())
+            .collect()
+    };
+    let previous = parse_constraints(before.with_local(original).collect())?;
+    let next = parse_constraints(after.with_local(changed).collect())?;
+    let decimal = before_policy.and_then(|policy| parse(&policy.to_string()).ok());
+    Some(
+        match bounded_domain_change(
+            before.scalar?,
+            decimal.as_ref(),
+            &previous.iter().collect::<Vec<_>>(),
+            &next.iter().collect::<Vec<_>>(),
+        )? {
+            Classification::Breaking => Disposition::Breaking,
+            Classification::Additive => Disposition::Additive,
+            Classification::Patch => Disposition::Patch,
+            _ => return None,
+        },
+    )
 }
 
 pub(super) fn scalar_change(before: Option<&str>, after: Option<&str>) -> Option<Disposition> {
@@ -270,18 +311,6 @@ impl<'a> Decimal<'a> {
                 }
             }
         }
-    }
-}
-
-pub(super) fn bound_direction(
-    before: &Value,
-    after: &Value,
-    scalar: Option<&str>,
-) -> Option<Ordering> {
-    match scalar {
-        Some("integer") => Some(integer_bound(before)?.cmp(&integer_bound(after)?)),
-        Some("decimal") => Some(Decimal::read(before)?.compare(Decimal::read(after)?)),
-        _ => None,
     }
 }
 

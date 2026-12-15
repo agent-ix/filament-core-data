@@ -1823,12 +1823,30 @@ export function admitInstance(bundle, typeIdentity, record, options = {}) {
 			if (typeof value !== scalar)
 				return { ok: false, code: structural("SHAPE_MISMATCH") };
 		}
+		let length = 0;
+		if (scalar === "string") {
+			for (const _ of value) length += 1;
+		}
 		for (const definition of [field, ...definitions]) {
 			const constraints = Array.isArray(definition.constraints)
 				? definition.constraints
 				: [];
 			let firstFailure;
 			for (const constraint of constraints) {
+				if (scalar === "string") {
+					const minimum =
+						constraint?.keyword === "nonEmpty"
+							? 1
+							: constraint?.keyword === "minLength"
+								? constraint.operands?.value
+								: 0;
+					const maximum =
+						constraint?.keyword === "maxLength"
+							? constraint.operands?.value
+							: Infinity;
+					if (length < minimum || length > maximum)
+						return { ok: false, code: constraint.diagnosticCode };
+				}
 				if (
 					!isObject(constraint) ||
 					!["min", "max", "exclusiveMin", "exclusiveMax"].includes(
@@ -1925,6 +1943,7 @@ const MODELLED_TYPE_MEMBERS = [
 	"kind",
 	"operations",
 	"origin",
+	"positions",
 	"relationships",
 	"scalar",
 	"target",
@@ -1935,6 +1954,7 @@ const MODELLED_TYPE_MEMBERS = [
 
 /** Members of a field the classifier models change-by-change. */
 const MODELLED_FIELD_MEMBERS = [
+	"constraints",
 	"defaultKind",
 	"defaultValue",
 	"identity",
@@ -1968,6 +1988,171 @@ function moreRestrictive(left, right) {
 		: right;
 }
 
+function constraintSubject(types, identity, local) {
+	const shape = resolve(types, identity);
+	if (shape.status !== "resolved" || shape.kind === "reference") return;
+	const chain = shape.chain.map((name) => types.get(name)).filter(isObject);
+	const terminal = shape.chain.at(-1);
+	return {
+		terminal,
+		scalar:
+			terminal === "ix://filament/native/Rational" ? undefined : shape.scalar,
+		decimal: [local, ...chain].find((node) => node?.decimal)?.decimal,
+		unit: [local, ...chain].find((node) => node?.unit)?.unit,
+		constraints: [local, ...chain].flatMap((node) =>
+			Array.isArray(node?.constraints) ? node.constraints : [],
+		),
+	};
+}
+
+function constraintInterval(subject) {
+	const safe = BigInt(Number.MAX_SAFE_INTEGER);
+	const scalar = subject.scalar;
+	const policy = subject.decimal;
+	if (
+		scalar !== "string" &&
+		scalar !== "integer" &&
+		!(
+			scalar === "decimal" &&
+			Number.isInteger(policy?.precision) &&
+			Number.isInteger(policy?.scale) &&
+			policy.precision >= 1 &&
+			policy.precision <= 38 &&
+			policy.scale >= 0 &&
+			policy.scale <= policy.precision
+		)
+	)
+		return;
+	let lower;
+	let upper;
+	for (const constraint of subject.constraints) {
+		const keyword = constraint.keyword;
+		if (
+			!isObject(constraint.operands) ||
+			Object.keys(constraint.operands).length !==
+				(keyword === "nonEmpty" ? 0 : 1)
+		)
+			return;
+		const operand = constraint.operands?.value;
+		let value;
+		if (scalar === "string") {
+			if (keyword === "nonEmpty") value = 1n;
+			else if (
+				(keyword === "minLength" || keyword === "maxLength") &&
+				Number.isSafeInteger(operand) &&
+				operand >= 0
+			)
+				value = BigInt(operand);
+			else return;
+		} else {
+			if (
+				!["min", "max", "exclusiveMin", "exclusiveMax"].includes(keyword) ||
+				typeof operand !== "string"
+			)
+				return;
+			const [whole, fraction = ""] = operand.split(".");
+			const scale = scalar === "decimal" ? policy.scale : 0;
+			if (
+				!/^-?(0|[1-9][0-9]*)$/.test(whole) ||
+				!/^\d*$/.test(fraction) ||
+				fraction.length > scale
+			)
+				return;
+			value = BigInt(whole) * 10n ** BigInt(scale);
+			const tail = BigInt(fraction.padEnd(scale, "0") || "0");
+			value += operand.startsWith("-") ? -tail : tail;
+		}
+		if (["min", "exclusiveMin", "minLength", "nonEmpty"].includes(keyword)) {
+			if (keyword === "exclusiveMin") value += 1n;
+			if (lower === undefined || value > lower) lower = value;
+		} else {
+			if (keyword === "exclusiveMax") value -= 1n;
+			if (upper === undefined || value < upper) upper = value;
+		}
+	}
+	const wide =
+		scalar === "integer" &&
+		[lower, upper].some(
+			(value) => value !== undefined && (value < -safe || value > safe),
+		);
+	const max =
+		scalar === "decimal" ? 10n ** BigInt(policy.precision) - 1n : safe;
+	const min = scalar === "string" ? 0n : -max;
+	if (scalar === "decimal") {
+		if (lower === undefined || lower < min) lower = min;
+		if (upper === undefined || upper > max) upper = max;
+	}
+	if (scalar === "string")
+		return { lower: lower ?? 0n, upper: upper ?? 2n ** 127n - 1n, wide };
+	return { lower: lower ?? min, upper: upper ?? max, wide };
+}
+
+function boundedChange(before, after) {
+	if (
+		!before ||
+		!after ||
+		before.scalar !== after.scalar ||
+		canonical(before.decimal ?? null) !== canonical(after.decimal ?? null)
+	)
+		return;
+	const old = constraintInterval(before);
+	const next = constraintInterval(after);
+	if (!old || !next) return;
+	const oldEmpty = old.lower > old.upper;
+	const nextEmpty = next.lower > next.upper;
+	if (oldEmpty) return nextEmpty ? "patch" : "additive";
+	if (
+		nextEmpty ||
+		old.wide !== next.wide ||
+		next.lower > old.lower ||
+		next.upper < old.upper
+	)
+		return "breaking";
+	return next.lower < old.lower || next.upper > old.upper
+		? "additive"
+		: "patch";
+}
+
+function aliasChange(before, after) {
+	if (
+		!before ||
+		!after ||
+		before.terminal !== after.terminal ||
+		before.scalar !== after.scalar ||
+		canonical(before.decimal ?? null) !== canonical(after.decimal ?? null) ||
+		canonical(before.unit ?? null) !== canonical(after.unit ?? null)
+	)
+		return "breaking";
+	const keys = (subject) =>
+		new Set(
+			subject.constraints.map((constraint) =>
+				canonical([constraint.keyword, constraint.operands]),
+			),
+		);
+	const old = keys(before);
+	const next = keys(after);
+	const onlyDropped = [...next].every((key) => old.has(key));
+	if (onlyDropped && old.size === next.size) return "patch";
+	const bounded = boundedChange(before, after);
+	if (bounded === "breaking" || bounded === "additive") return bounded;
+	return onlyDropped ? "additive" : "conditional";
+}
+
+function keywordChanged(before, after) {
+	const byIdentity = new Map(
+		(Array.isArray(before) ? before : [])
+			.filter(isObject)
+			.map((constraint) => [constraint.identity, constraint.keyword]),
+	);
+	return (Array.isArray(after) ? after : [])
+		.filter(isObject)
+		.some(
+			(constraint) =>
+				byIdentity.has(constraint.identity) &&
+				byIdentity.get(constraint.identity) !== constraint.keyword,
+		);
+}
+
 /**
  * Classifies the IR-visible change between two documents (FR-036).
  *
@@ -1993,6 +2178,13 @@ export function classify(beforeBundle, afterBundle) {
 	const afterIndexed = indexTypes(after);
 	const afterTypes = afterIndexed.byIdentity;
 	const afterIndex = afterIndexed.indexOf;
+	const referenceChange = (old, next, member) =>
+		old[member] === next[member]
+			? "patch"
+			: aliasChange(
+					constraintSubject(beforeTypes, old[member], old),
+					constraintSubject(afterTypes, next[member], next),
+				);
 
 	for (const identity of beforeTypes.keys()) {
 		if (!afterTypes.has(identity)) {
@@ -2010,7 +2202,7 @@ export function classify(beforeBundle, afterBundle) {
 			record("additive", at, `type ${identity} was added`);
 			continue;
 		}
-		if (prior.kind !== definition.kind) {
+		if (canonical(prior.kind ?? null) !== canonical(definition.kind ?? null)) {
 			record("breaking", `${at}/kind`, `type ${identity} changed kind`);
 		}
 		if (prior.scalar !== definition.scalar) {
@@ -2023,10 +2215,39 @@ export function classify(beforeBundle, afterBundle) {
 		for (const member of ["target", "items", "values"]) {
 			if (prior[member] !== definition[member]) {
 				record(
-					"breaking",
+					member === "target" && prior.kind === "reference"
+						? "breaking"
+						: referenceChange(prior, definition, member),
 					`${at}/${member}`,
 					`type ${identity} changed ${member} from ${String(prior[member])} to ${String(definition[member])}`,
 				);
+			}
+		}
+		const oldPositions = Array.isArray(prior.positions) ? prior.positions : [];
+		const newPositions = Array.isArray(definition.positions)
+			? definition.positions
+			: [];
+		if (oldPositions.length !== newPositions.length) {
+			record(
+				"breaking",
+				`${at}/positions`,
+				`type ${identity} changed position count`,
+			);
+		} else {
+			for (const [p, position] of newPositions.entries()) {
+				const previous = oldPositions[p];
+				if (
+					previous.identity !== position.identity ||
+					previous.typeRef !== position.typeRef
+				) {
+					record(
+						previous.identity === position.identity
+							? referenceChange(previous, position, "typeRef")
+							: "breaking",
+						`${at}/positions/${p}`,
+						`type ${identity} changed position ${position.identity}`,
+					);
+				}
 			}
 		}
 		const priorRelationships = new Map(
@@ -2124,20 +2345,33 @@ export function classify(beforeBundle, afterBundle) {
 				`type ${identity} was renamed for display`,
 			);
 		}
-		const priorVariants = new Set(
+		const priorVariants = new Map(
 			(Array.isArray(prior.variants) ? prior.variants : [])
 				.filter(isObject)
-				.map((variant) => variant.identity),
+				.map((variant) => [variant.identity, variant]),
 		);
 		for (const [v, variant] of (Array.isArray(definition.variants)
 			? definition.variants
 			: []
 		).entries()) {
-			if (isObject(variant) && !priorVariants.has(variant.identity)) {
+			if (!isObject(variant)) continue;
+			const previous = priorVariants.get(variant.identity);
+			if (!previous) {
 				record(
 					preservesUnknown ? "additive" : "breaking",
 					`${at}/variants/${v}`,
 					`variant ${variant.identity} was added`,
+				);
+			} else if (
+				previous.name !== variant.name ||
+				previous.payloadType !== variant.payloadType
+			) {
+				record(
+					previous.name === variant.name
+						? referenceChange(previous, variant, "payloadType")
+						: "breaking",
+					`${at}/variants/${v}`,
+					`variant ${variant.identity} changed`,
 				);
 			}
 		}
@@ -2145,6 +2379,10 @@ export function classify(beforeBundle, afterBundle) {
 			(Array.isArray(prior.constraints) ? prior.constraints : [])
 				.filter(isObject)
 				.map((entry) => [entry.identity, entry]),
+		);
+		const bounds = boundedChange(
+			constraintSubject(beforeTypes, identity),
+			constraintSubject(afterTypes, identity),
 		);
 		for (const [c, constraint] of (Array.isArray(definition.constraints)
 			? definition.constraints
@@ -2154,15 +2392,21 @@ export function classify(beforeBundle, afterBundle) {
 			const priorConstraint = priorConstraints.get(constraint.identity);
 			if (!priorConstraint) {
 				record(
-					"conditional",
+					bounds ?? "conditional",
 					`${at}/constraints/${c}`,
 					`constraint ${constraint.identity} was added`,
+				);
+			} else if (priorConstraint.keyword !== constraint.keyword) {
+				record(
+					"breaking",
+					`${at}/constraints/${c}/keyword`,
+					`constraint ${constraint.identity} changed its keyword`,
 				);
 			} else if (
 				canonical(priorConstraint.operands) !== canonical(constraint.operands)
 			) {
 				record(
-					"conditional",
+					bounds ?? "conditional",
 					`${at}/constraints/${c}/operands`,
 					`constraint ${constraint.identity} changed its operands`,
 				);
@@ -2186,7 +2430,7 @@ export function classify(beforeBundle, afterBundle) {
 				.some((entry) => entry.identity === identityOfConstraint);
 			if (!still) {
 				record(
-					"additive",
+					bounds ?? "additive",
 					`${at}/constraints`,
 					`constraint ${identityOfConstraint} was relaxed away`,
 				);
@@ -2230,19 +2474,29 @@ export function classify(beforeBundle, afterBundle) {
 			continue;
 		}
 		if (prior.field.typeRef !== field.typeRef) {
-			const was = resolve(beforeTypes, prior.field.typeRef);
-			const now = resolve(afterTypes, field.typeRef);
-			const equivalent =
-				was.status === "resolved" &&
-				now.status === "resolved" &&
-				was.kind === now.kind &&
-				was.scalar === now.scalar;
+			const disposition = aliasChange(
+				constraintSubject(beforeTypes, prior.field.typeRef, prior.field),
+				constraintSubject(afterTypes, field.typeRef, field),
+			);
 			record(
-				equivalent ? "patch" : "breaking",
+				disposition,
 				at,
-				equivalent
-					? `field ${identity} moved to an alias resolving to the same ${String(now.kind)}`
-					: `field ${identity} changed type`,
+				`field ${identity} moved from ${prior.field.typeRef} to ${field.typeRef}`,
+			);
+		}
+		if (
+			canonical(prior.field.constraints ?? []) !==
+			canonical(field.constraints ?? [])
+		) {
+			record(
+				keywordChanged(prior.field.constraints, field.constraints)
+					? "breaking"
+					: (boundedChange(
+							constraintSubject(beforeTypes, prior.field.typeRef, prior.field),
+							constraintSubject(afterTypes, field.typeRef, field),
+						) ?? "conditional"),
+				at,
+				`field ${identity} changed its constraints`,
 			);
 		}
 		if (prior.field.unit !== field.unit) {
