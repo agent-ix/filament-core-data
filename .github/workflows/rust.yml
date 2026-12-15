@@ -59,11 +59,6 @@ jobs:
           CARGO_NET_OFFLINE: "false"
         run: cargo test --offline --locked -j 4 -p agent-ix-extraction-frontend --test dependency_features tc_1841_lift_graph_excludes_parsers_and_restoring_defaults_at_its_edge_is_rejected -- --exact --test-threads=4
 
-      - name: Rust gates
-        env:
-          FSPEC_REPO: ${{ github.workspace }}/node_modules/.cache/fspec-vectors
-        run: make test-rust
-
       - name: Check out the released business module
         uses: actions/checkout@v4
         with:
@@ -87,6 +82,11 @@ jobs:
           FCD_STATE_FIELD_BUSINESS_MODULE: ${{ github.workspace }}/node_modules/.cache/state-field-business/spec_objects_business
           FCD_STATE_FIELD_PROCESS_MODULE: ${{ github.workspace }}/node_modules/.cache/state-field-process/spec_artifacts_process
         run: make state-field-authoring
+
+      - name: Rust gates
+        env:
+          FSPEC_REPO: ${{ github.workspace }}/node_modules/.cache/fspec-vectors
+        run: make test-rust
 
       - name: Deep Rust/Serde checks
         if: ${{ inputs.deep }}
