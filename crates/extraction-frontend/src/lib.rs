@@ -52,7 +52,9 @@ pub mod write;
 
 pub use bundle::{ArtifactInput, Bundle, Document, ObjectType, Package, Refusal};
 pub use canonical::{canonical_bytes, reader_json, sort_node_lists};
-pub use clauses::{lower_clauses, lower_operations, Clause, Operation, Returns, SourceSpan};
+pub use clauses::{
+    lower_clauses, lower_operations, Clause, Operation, OperationFailure, Returns, SourceSpan,
+};
 pub use diagnostics::{
     is_blocked, message_with_token, render_registry_doc, sort_diagnostics, Code, Diagnostic,
     Disposition, Locus, NotLoweredReason, Severity, WireCode,

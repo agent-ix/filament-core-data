@@ -8,8 +8,9 @@ mod parity;
 use fixtures::{fixture, module_roots, positive_lifts, read_json, workspace_dir};
 use ix_trace_rs::trace;
 use parity::{identities, project, projected_bytes, SHARED_PREFIX};
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{
+    fs,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -18,10 +19,14 @@ const COMPILER: &str = env!("CARGO_BIN_EXE_semantic-compiler");
 const SHARED_CASE: &str = "records-and-scalars";
 
 fn compile_shared(dialect: &str, out: &Path) -> Value {
+    compile_package(dialect, &shared_dir(dialect), out)
+}
+
+fn compile_package(dialect: &str, package: &Path, out: &Path) -> Value {
     let mut compiler = Command::new(COMPILER);
     compiler
         .args(["compile", "--dialect", dialect, "--package"])
-        .arg(shared_dir(dialect));
+        .arg(package);
     if dialect == "typespec" {
         compiler.args(["--entrypoint", "types/main.tsp"]);
     } else {
@@ -48,6 +53,86 @@ fn shared_dir(dialect: &str) -> PathBuf {
         .join("test/fixtures/compiler/shared")
         .join(dialect)
         .join(SHARED_CASE)
+}
+
+#[trace("TC-2380", "FR-157-AC-27")]
+#[test]
+fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
+    let scratch = tempfile::tempdir().unwrap();
+    let bundle = scratch.path().join("bundle");
+    let typespec = scratch.path().join("typespec");
+    let artifact = "spec/functional/FR-001-note.md";
+    fs::create_dir_all(bundle.join("spec/functional")).unwrap();
+    fs::copy(
+        shared_dir("spec-bundle").join("spec/spec.md"),
+        bundle.join("spec/spec.md"),
+    )
+    .unwrap();
+    let note = fs::read_to_string(shared_dir("spec-bundle").join(artifact)).unwrap();
+    let baseline = format!("{note}\n## Operations\n\n### save\n\n### report\n\n### load\n");
+    fs::write(bundle.join(artifact), &baseline).unwrap();
+    fs::write(bundle.join("spec/functional/FR-002-rejected.md"), "---\nid: FR-002\ntitle: SaveRejected\nobject: entity\ntype: entity\n---\n\n# SaveRejected\n\n## Properties\n\n| Field | Type | Multiplicity | Constraints |\n|---|---|---|---|\n| reason | String | 1 | |\n").unwrap();
+    let plain = compile_package("spec-bundle", &bundle, &scratch.path().join("plain.json"));
+
+    let with_fails = baseline
+        .replace("### save\n", "### save\n\nFails: SaveRejected\n")
+        .replace("### report\n", "### report\n\nFails: String\n");
+    fs::write(bundle.join(artifact), with_fails).unwrap();
+    let from_bundle = compile_package("spec-bundle", &bundle, &scratch.path().join("bundle.json"));
+
+    fs::create_dir_all(typespec.join("types")).unwrap();
+    fs::copy(
+        shared_dir("typespec").join("package-manifest.json"),
+        typespec.join("package-manifest.json"),
+    )
+    .unwrap();
+    let note_model = fs::read_to_string(shared_dir("typespec").join("types/main.tsp")).unwrap();
+    fs::write(typespec.join("types/main.tsp"), format!("{note_model}\nmodel SaveRejected {{ reason: string; }}\n\n@operations(\"Note\")\ninterface NoteOps {{\n  @fails(SaveRejected) save(): void;\n  @fails(string) report(): void;\n  load(): void;\n}}\n")).unwrap();
+    let from_typespec =
+        compile_package("typespec", &typespec, &scratch.path().join("typespec.json"));
+
+    fn note_operations(document: &Value) -> &Vec<Value> {
+        document["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|ty| ty["displayName"] == "Note")
+            .unwrap()["operations"]
+            .as_array()
+            .unwrap()
+    }
+    let projected_bundle = project(&from_bundle);
+    assert_eq!(
+        note_operations(&projected_bundle),
+        note_operations(&project(&from_typespec))
+    );
+    let operations = note_operations(&projected_bundle);
+    assert_eq!(
+        operations.iter().find(|op| op["name"] == "save").unwrap()["fails"],
+        json!({"typeRef": "ix://shared/SaveRejected"})
+    );
+    assert_eq!(
+        operations.iter().find(|op| op["name"] == "report").unwrap()["fails"],
+        json!({"typeRef": "ix://filament/native/String"})
+    );
+
+    let before = note_operations(&plain)
+        .iter()
+        .find(|op| op["name"] == "load")
+        .unwrap();
+    let after = note_operations(&from_bundle)
+        .iter()
+        .find(|op| op["name"] == "load")
+        .unwrap();
+    for operation in [before, after] {
+        assert!(operation.get("fails").is_none());
+    }
+    // The authored rows shift the heading, the only difference on this operation.
+    let mut before = before.clone();
+    let mut after = after.clone();
+    before.as_object_mut().unwrap().remove("origin");
+    after.as_object_mut().unwrap().remove("origin");
+    assert_eq!(before, after);
 }
 
 /// The first node at which two projections differ, named by its path of

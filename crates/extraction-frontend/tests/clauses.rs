@@ -142,6 +142,75 @@ const FR_006: &str = "spec/functional/FR-006-snapshot-entity.md";
 const FR_001: &str = "spec/functional/FR-001-order.md";
 const OPERATIONS: &str = "spec/functional/operations.md";
 
+#[trace("TC-2381", "FR-157-AC-28")]
+#[test]
+fn invalid_failure_types_point_to_the_authored_type_in_the_sidecar() {
+    use agent_ix_extraction_frontend::{lift as lift_request, LiftOutcome, LiftRequest};
+    use agent_ix_semantic_ir::{constructs::INVALID_FAILURE_TYPE, rules::UNRESOLVED_TYPE_REF};
+
+    let original = std::fs::read_to_string(fixture("business").join(OPERATIONS)).unwrap();
+    for (type_name, code) in [
+        ("MissingFailure", UNRESOLVED_TYPE_REF),
+        ("Clock", UNRESOLVED_TYPE_REF),
+        ("RP_001", INVALID_FAILURE_TYPE),
+        ("DM_001", INVALID_FAILURE_TYPE),
+    ] {
+        let scratch = tempfile::tempdir().unwrap();
+        let bundle_root = scratch.path().join("bundle");
+        common::copy_tree(&fixture("business"), &bundle_root);
+        let raw = original.replace(
+            "### clear\n",
+            &format!("### clear\n\n  Fails: \t{type_name}\n"),
+        );
+        let failure_line = line_starting_with(&raw, "  Fails:");
+        std::fs::write(bundle_root.join(OPERATIONS), raw).unwrap();
+        let request = LiftRequest {
+            bundle_root,
+            module_roots: vec![business_module(), edge_vocabulary()],
+            out: scratch.path().join("out.json"),
+            diagnostics: None,
+        };
+        let outcome = lift_request(&request);
+        assert!(
+            matches!(&outcome, LiftOutcome::Blocked { .. }),
+            "{type_name}: {outcome:?}"
+        );
+        assert!(!request.out.exists());
+        let sidecar: Value = serde_json::from_slice(
+            &std::fs::read(scratch.path().join("out.json.diagnostics.json")).unwrap(),
+        )
+        .unwrap();
+        let [diagnostic] = sidecar.as_array().unwrap().as_slice() else {
+            panic!("{type_name}: expected one diagnostic, got {sidecar}");
+        };
+        assert_eq!(
+            diagnostic["code"],
+            "agent-ix.extraction-frontend.INVALID_IR"
+        );
+        assert!(diagnostic.get("locus").is_none());
+        assert_eq!(
+            diagnostic["causes"][0]["code"], code,
+            "{type_name}: {diagnostic}"
+        );
+        assert!(diagnostic["message"]
+            .as_str()
+            .unwrap()
+            .contains("/fails/typeRef"));
+        assert_eq!(
+            diagnostic["causes"][0]["locus"],
+            json!({
+                "sourceIdentity": "ix://agent-ix/orders/spec",
+                "path": OPERATIONS,
+                "startLine": failure_line,
+                "startColumn": 11,
+                "endLine": failure_line,
+                "endColumn": 11 + type_name.len(),
+            }),
+            "{type_name}"
+        );
+    }
+}
+
 #[trace("TC-1931", "FR-094-AC-17", "FR-094-CON-3")]
 #[test]
 fn tc_1931_filament_fence_lowers_verbatim_and_old_quire_fences_block_the_public_lift() {

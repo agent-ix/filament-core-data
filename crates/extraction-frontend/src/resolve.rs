@@ -23,6 +23,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use ix_trace_rs::implements;
 use quire_rs::semantic::decl::is_identifier;
 use quire_rs::semantic::{extract_fields, AvailabilityState, SemanticContext, SemanticDiagnostic};
 
@@ -45,9 +46,10 @@ const REASON_IMPORT_UNRESOLVED: &str = "import-unresolved";
 /// The identity scheme prefix and the two segments the engine mints.
 const SCHEME: &str = "ix://";
 const TYPE_SEGMENT: &str = "type";
-const UNRESOLVED_SEGMENT: &str = "unresolved";
+pub(crate) const UNRESOLVED_SEGMENT: &str = "unresolved";
 /// The name the engine gives a `Returns:` row (quire-rs `parse_returns`).
 pub const RETURNS: &str = "returns";
+const FAILS: &str = "fails";
 
 /// One bundle artifact a resolved token names: what the definition it
 /// lowers to is identified by.
@@ -210,6 +212,10 @@ pub enum Site {
     Returns {
         operation: String,
     },
+    /// A `Fails:` type token, whose resolution is decided by the IR reader.
+    Fails {
+        operation: String,
+    },
 }
 
 /// One classified token.
@@ -338,6 +344,7 @@ fn state_name(state: AvailabilityState) -> &'static str {
 /// under the completed pass-one `outcomes`, and raise one diagnostic per
 /// `Unresolved` at the row's line and column: `UNRESOLVED_TYPE_TOKEN`,
 /// `IMPORT_UNSUPPORTED`, or `STALE_TYPE_TOKEN` with `related` at the cause.
+#[implements("FR-157-AC-27", "FR-157-AC-28")]
 pub fn pass_two(bundle: &Bundle, extractions: &Extractions, outcomes: &Outcomes) -> PassTwo {
     let source_identity = bundle.package().source_identity();
     let mut out = PassTwo::default();
@@ -360,15 +367,18 @@ pub fn pass_two(bundle: &Bundle, extractions: &Extractions, outcomes: &Outcomes)
                 if let Resolution::KernelScalar(scalar) = &resolution {
                     out.scalars_used.insert(*scalar);
                 }
-                if let Resolution::Unresolved(unresolved) = &resolution {
-                    out.diagnostics.push(unresolved_diagnostic(
-                        unresolved,
-                        target,
-                        &extracted.path,
-                        locus.clone(),
-                        &source_identity,
-                        outcomes,
-                    ));
+                match &resolution {
+                    Resolution::Unresolved(unresolved) if !matches!(site, Site::Fails { .. }) => {
+                        out.diagnostics.push(unresolved_diagnostic(
+                            unresolved,
+                            target,
+                            &extracted.path,
+                            locus.clone(),
+                            &source_identity,
+                            outcomes,
+                        ));
+                    }
+                    _ => {}
                 }
                 out.resolutions.push(Resolved {
                     artifact: id.clone(),
@@ -432,11 +442,11 @@ pub fn pass_two(bundle: &Bundle, extractions: &Extractions, outcomes: &Outcomes)
             }
         }
         // FR-147: an enumeration's `Payload` cells and a tuple's `Type`
-        // cells are type tokens, resolved by the engine as a `Type` cell is.
+        // cells and a `Fails:` name are type tokens resolved by the engine.
         if let (Some(document), Some(object_type)) =
             (document, bundle.object_type(&extracted.object))
         {
-            let cells = if bundle.is_enumeration(document) {
+            let mut cells = if bundle.is_enumeration(document) {
                 let mut seen: BTreeSet<String> = BTreeSet::new();
                 payload_rows(document)
                     .into_iter()
@@ -463,10 +473,32 @@ pub fn pass_two(bundle: &Bundle, extractions: &Extractions, outcomes: &Outcomes)
             } else {
                 Vec::new()
             };
+            cells.extend(extracted.extraction.operations.iter().flatten().filter_map(
+                |operation| {
+                    let failure = operation.fails.as_ref()?;
+                    Some((
+                        FAILS.to_string(),
+                        Site::Fails {
+                            operation: operation.name.clone(),
+                        },
+                        failure.type_name.clone(),
+                        failure.source_span.start_line,
+                        failure.source_span.start_column,
+                    ))
+                },
+            ));
             if !cells.is_empty() {
                 let context = context_for(bundle, document, object_type);
                 for (field, site, token, line, column) in cells {
-                    let (target, advisory) = engine_target(&token, &context);
+                    // A failure reference has no decimal policy. Native names
+                    // take precedence, as they do for an ordinary type token.
+                    let (target, advisory) = if matches!(site, Site::Fails { .. })
+                        && KernelScalar::from_name(&token).is_some()
+                    {
+                        (None, None)
+                    } else {
+                        engine_target(&token, &context)
+                    };
                     let row = RowLocus {
                         name: field.clone(),
                         line,

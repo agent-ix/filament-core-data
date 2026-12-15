@@ -495,6 +495,10 @@ impl Diagnostic {
     /// message, and the reader's diagnostic reproduced in `causes[0]` with
     /// its own code, severity, message, owner, blocking and locus.
     pub fn reader(reader: &Located) -> Self {
+        Self::reader_with_locus(reader, None)
+    }
+
+    pub(crate) fn reader_with_locus(reader: &Located, locus: Option<&Locus>) -> Self {
         let pointer = if reader.pointer.is_empty() {
             "the document root".to_string()
         } else {
@@ -505,10 +509,11 @@ impl Diagnostic {
             severity: Severity::from_reader(reader.severity),
             message: reader.message.clone(),
             owner: reader.owner.clone(),
-            locus: reader
-                .locus
-                .as_ref()
-                .and_then(|locus| serde_json::from_str::<Locus>(&to_canonical_string(locus)).ok()),
+            locus: locus.cloned().or_else(|| {
+                reader.locus.as_ref().and_then(|locus| {
+                    serde_json::from_str::<Locus>(&to_canonical_string(locus)).ok()
+                })
+            }),
             blocking: reader.blocking,
             causes: Vec::new(),
             related: Vec::new(),
