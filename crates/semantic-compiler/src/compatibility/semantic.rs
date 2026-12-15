@@ -1322,24 +1322,30 @@ fn type_move(
     (old_local, new_local): (&Value, &Value),
     fallback: Disposition,
 ) -> Disposition {
+    if old == new {
+        return Disposition::Patch;
+    }
     let (Some(old), Some(new)) = (old, new) else {
-        return if old == new {
-            Disposition::Patch
-        } else {
-            fallback
-        };
+        return fallback;
     };
     let before = alias_chain(old_types, old);
     let after = alias_chain(new_types, new);
+    if [
+        old_types.get(before.terminal.as_str()),
+        new_types.get(after.terminal.as_str()),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|node| node["kind"] == "reference")
+    {
+        return fallback;
+    }
     if before == after {
         return Disposition::Patch;
     }
     if before.terminal == after.terminal
         && before.decimal == after.decimal
         && before.unit == after.unit
-        && !new_types
-            .get(after.terminal.as_str())
-            .is_some_and(|node| node["kind"] == "reference")
     {
         let old_subject = Subject::resolve(old_types, Some(old));
         let new_subject = Subject::resolve(new_types, Some(new));

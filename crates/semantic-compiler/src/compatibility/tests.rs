@@ -1046,7 +1046,7 @@ fn type_reference_moves_resolve_through_aliases_only() {
             {"identity": named("PatternText"), "displayName": "PatternText", "kind": "alias",
              "target": named("Text"), "constraints": [{
                 "identity": "ix://agent-ix/assurance/constraint/text-pattern",
-                "keyword": "pattern", "operands": {"expression": "^a+$", "dialect": "ecmascript"},
+                "keyword": "pattern", "operands": {"regex": "^a+$", "dialect": "ecma-262"},
                 "appliesTo": named("PatternText")
             }]},
             constrained.clone(),
