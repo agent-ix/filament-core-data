@@ -106,7 +106,7 @@ downstream generators.
 | FR-052-AC-19 | Native `inspect --package` supplies the resolved graph's exports to admission. A valid package with no imports makes a foreign relationship fail instead of suppressing the check. A refused package reports its path and exits 1. | Test |
 | FR-052-AC-20 | Native TypeSpec `compile` admits the checked records-and-scalars package and writes identical normalized IR bytes when the package is relocated and invoked by its relative path outside the repository. An authored empty identity slug reports `UNSLUGGABLE_NAME` at its source span and leaves the output unchanged. | Test |
 | FR-052-AC-21 | Invoking native `emit-ir` exits 2 and writes no output. The committed `spikes/typespec-feasibility/generated/custom/semantic-ir.json` remains readable as the frozen 1.0 prototype artifact. | Test |
-| FR-052-AC-22 | TypeSpec compilation using an explicitly supplied state-machine module emits its module-qualified kind. Omitting the required module or selecting a different kind refuses at the decorator, and an undecorated package compiled without module roots retains its previous IR. | Test (TC-2392) |
+| FR-052-AC-22 | Public TypeSpec and spec-bundle compilation with the same released state-machine module emit identical normalized used `constructs` entries, including `kind`, `moduleVersion` and the complete declaration. Both entries reflect a valid test variation that changes the module version and stops selecting `min_operations`. Omitting the required module or selecting a different kind refuses at the decorator. An undecorated package compiled without module roots retains its previous IR. | Test (TC-2392) |
 
 ## PLAT-1205 retirement
 

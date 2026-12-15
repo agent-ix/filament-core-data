@@ -130,8 +130,9 @@ resolves to a type of construct shape `interface` or `namespace` has no instance
 that declares no `fails` is unaffected, and `contractVersion` stays `2.0.0`.
 
 A concrete mutable state machine may declare `stateField` as the identity of
-its effective field holding one current state. The field is required and
-non-null, and its closed local enum matches the effective state names exactly.
+its effective field holding one explicitly supplied current state. The field is
+required and non-null and has no semantic default. Its closed local enum matches
+the effective state names exactly.
 A construct's `shape` selects the rule. The current `2.0.0` schema preserves
 unbound documents. Older sealed readers refuse the new member. The member's
 admission, authoring, and checked-mutation rules are defined in FR-141,
