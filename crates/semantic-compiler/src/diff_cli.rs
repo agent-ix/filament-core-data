@@ -19,6 +19,7 @@ pub(crate) struct DiffArgs {
     consumer_policies: Vec<PathBuf>,
     evidence: ConsumerEvidence,
     target_results: Vec<TargetResult>,
+    require_compatible: bool,
 }
 
 #[implements("FR-052-AC-10")]
@@ -29,11 +30,13 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Dif
     let mut consumer_policies = Vec::new();
     let mut evidence = ConsumerEvidence::default();
     let mut target_results = Vec::new();
+    let mut require_compatible = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--old") => old = Some(value(&mut args, "--old")?.into()),
             Some("--new") => new = Some(value(&mut args, "--new")?.into()),
             Some("--out") => output = Some(value(&mut args, "--out")?.into()),
+            Some("--require-compatible") => require_compatible = true,
             Some("--consumer-policy") => {
                 consumer_policies.push(value(&mut args, "--consumer-policy")?.into())
             }
@@ -69,6 +72,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Dif
         consumer_policies,
         evidence,
         target_results,
+        require_compatible,
     })
 }
 
@@ -115,8 +119,10 @@ pub(crate) fn run(arguments: DiffArgs) -> Result<u8, (u8, String)> {
     }
     write_atomic(&arguments.output, &bytes)
         .map_err(|error| (1, format!("{}: {error}", arguments.output.display())))?;
-    Ok(u8::from(matches!(
-        report.aggregate_disposition,
-        Disposition::Breaking | Disposition::Invalid
-    )))
+    let hold = match report.aggregate_disposition {
+        Disposition::Patch | Disposition::Additive => false,
+        Disposition::Conditional | Disposition::Unknown => arguments.require_compatible,
+        Disposition::Breaking | Disposition::Invalid => true,
+    };
+    Ok(u8::from(hold))
 }

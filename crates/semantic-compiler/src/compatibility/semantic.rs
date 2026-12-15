@@ -248,11 +248,10 @@ fn changed_type(
     if previous.get("unknownPolicy") != next.get("unknownPolicy") {
         let before = show(previous.get("unknownPolicy"));
         let after = show(next.get("unknownPolicy"));
-        let tightened = before == "preserve" && after == "reject";
         recorder.record(
             identity,
             "unknown-policy",
-            if tightened {
+            if after == "reject" {
                 Disposition::Breaking
             } else {
                 Disposition::Conditional

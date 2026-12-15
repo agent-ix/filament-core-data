@@ -12,6 +12,49 @@ fn pair_document() -> Value {
     json!({"contractVersion": "2.0.0", "source": {"identity": SOURCE}, "types": []})
 }
 
+#[test]
+fn unknown_record_policy_transitions_agree() {
+    let document = |policy: &str| {
+        let mut document = pair_document();
+        document["types"] = json!([{
+            "identity": "ix://agent-ix/assurance/source/Record",
+            "kind": "record",
+            "fields": [],
+            "unknownPolicy": policy
+        }]);
+        document
+    };
+    let reader = |document: &Value| {
+        agent_ix_semantic_ir::json::parse(&json!({"ir": document}).to_string()).unwrap()
+    };
+    for old in ["preserve", "surface", "reject"] {
+        for new in ["preserve", "surface", "reject"] {
+            let old_document = document(old);
+            let new_document = document(new);
+            let expected = if old == new {
+                Disposition::Patch
+            } else if new == "reject" {
+                Disposition::Breaking
+            } else {
+                Disposition::Conditional
+            };
+            let report = diff(&old_document, &new_document, &Value::Null).unwrap();
+            assert_eq!(report.aggregate_disposition, expected, "{old} to {new}");
+            let reader_result = agent_ix_semantic_ir::compat::classify(
+                &reader(&old_document),
+                &reader(&new_document),
+                true,
+                true,
+            );
+            assert_eq!(
+                serde_json::to_value(expected).unwrap(),
+                reader_result.as_str(),
+                "{old} to {new}"
+            );
+        }
+    }
+}
+
 #[trace(
     "FR-051-AC-1",
     "FR-051-AC-2",

@@ -261,10 +261,7 @@ fn projection_markdown_loci_are_unique() {
     run(tmp.path(), &req, "invalid");
 }
 
-#[trace("FR-151-AC-8")]
-#[test]
-fn projection_avro_compatibility() {
-    let tmp = tempdir().unwrap();
+fn avro_request() -> Value {
     let mut req = request("avro");
     columns(&mut req);
     req["profile"]["authority"] = json!("compatibility-bridge");
@@ -275,6 +272,14 @@ fn projection_avro_compatibility() {
         .unwrap()
         .push(json!({"name":"added","type":"boolean","default":true}));
     req["fixture"] = json!({"writer":schema,"reader":reader,"record":{"key":"doc","revision":12},"expected":{"name":"doc","revision":12,"added":true}});
+    req
+}
+
+#[trace("FR-151-AC-8")]
+#[test]
+fn projection_avro_compatibility() {
+    let tmp = tempdir().unwrap();
+    let mut req = avro_request();
     let result = run(tmp.path(), &req, "success");
     assert_eq!(result["authority"], "compatibility-bridge");
     assert_eq!(result["evidence"]["decoded"], req["fixture"]["expected"]);
@@ -305,6 +310,81 @@ fn projection_avro_compatibility() {
     assert_eq!(fs::read(datum).unwrap(), before);
     req["fixture"]["reader"]["fields"][1]["type"] = json!("boolean");
     run(tmp.path(), &req, "invalid");
+}
+
+/// Measures the same writer record in both encodings, without schema setup or file I/O.
+#[test]
+#[ignore = "run explicitly for observational release measurements"]
+fn measure_projected_avro_and_json_serialization() {
+    use apache_avro::{from_avro_datum, to_avro_datum, types::Value as Datum, Schema};
+    use std::{hint::black_box, time::Instant};
+
+    const WARMUP: usize = 100;
+    const BATCHES: usize = 15;
+    const OPERATIONS: usize = 1_000;
+
+    fn median_ns<T>(mut operation: impl FnMut() -> T) -> u128 {
+        for _ in 0..WARMUP {
+            black_box(operation());
+        }
+        let mut elapsed = [0; BATCHES];
+        for batch in &mut elapsed {
+            let start = Instant::now();
+            for _ in 0..OPERATIONS {
+                black_box(operation());
+            }
+            *batch = start.elapsed().as_nanos();
+        }
+        elapsed.sort_unstable();
+        elapsed[BATCHES / 2] / OPERATIONS as u128
+    }
+
+    let request = avro_request();
+    let fixture = &request["fixture"];
+    let writer = Schema::parse(&fixture["writer"]).unwrap();
+    let record =
+        json!({"name": fixture["record"]["key"], "revision": fixture["record"]["revision"]});
+    let datum = Datum::from(record.clone()).resolve(&writer).unwrap();
+    let encode_json = || serde_json::to_vec(black_box(&record)).unwrap();
+    let encode_avro = || to_avro_datum(black_box(&writer), black_box(datum.clone())).unwrap();
+    let json_bytes = encode_json();
+    let avro_bytes = encode_avro();
+    let decode_json = || serde_json::from_slice::<Value>(black_box(&json_bytes)).unwrap();
+    let decode_avro = || {
+        from_avro_datum(
+            black_box(&writer),
+            &mut black_box(avro_bytes.as_slice()),
+            None,
+        )
+        .unwrap()
+    };
+
+    assert_eq!(decode_json(), record);
+    assert_eq!(Value::try_from(decode_avro()).unwrap(), record);
+    let tmp = tempdir().unwrap();
+    run(tmp.path(), &request, "success");
+    assert_eq!(
+        fs::read(tmp.path().join("out/record.datum")).unwrap(),
+        avro_bytes
+    );
+
+    let measurements = json!({
+        "record": record,
+        "warmupOperations": WARMUP,
+        "batches": BATCHES,
+        "operationsPerBatch": OPERATIONS,
+        "compactJson": {
+            "bytes": json_bytes.len(),
+            "encodeMedianNsPerOperation": median_ns(encode_json),
+            "decodeMedianNsPerOperation": median_ns(decode_json)
+        },
+        "avroDatum": {
+            "bytes": avro_bytes.len(),
+            "encodeMedianNsPerOperation": median_ns(encode_avro),
+            "decodeMedianNsPerOperation": median_ns(decode_avro)
+        }
+    });
+    println!("{}", serde_json::to_string_pretty(&measurements).unwrap());
 }
 
 fn sdk_installed(package: &str) -> bool {
