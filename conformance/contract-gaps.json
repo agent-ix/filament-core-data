@@ -96,16 +96,16 @@
 		},
 		{
 			"id": "GAP-014",
-			"title": "Compatibility classification of an addition under a rejecting consumer policy and of constraint tightening is read differently by FR-051, FR-036 and FR-069",
+			"title": "Compatibility classifiers differ for optional fields under rejecting policies, constraint tightening, and alias-equivalent type changes",
 			"artifacts": [
 				"docs/semantic-data-system/contracts-v1.md",
 				"spec/functional/FR-051-diff-and-evolve-the-semantic-ir.md",
 				"spec/functional/FR-036-implement-the-independent-semantic-oracle.md",
 				"spec/functional/FR-069-canonicalize-and-classify-the-ir-surface.md"
 			],
-			"finding": "FR-051 classifies an optional field or union variant added under a consumer policy whose unknownExtensions rejects as breaking, where FR-036 classifies it conditional. The direction of a numeric bound tightening (breaking, FR-051) and of a string length tightening (conditional) is also stated by no contract sentence, and the compiler resolves a type reference move to alias-equivalence under equal accumulated constraints where the oracle compares kind and scalar only.",
+			"finding": "FR-051 classifies an optional field added under a consumer policy whose unknownExtensions rejects as breaking, where FR-036 classifies it conditional. The direction of a numeric bound tightening (breaking, FR-051) and of a string length tightening (conditional) is also stated by no contract sentence, and the compiler resolves a type reference move to alias-equivalence under equal accumulated constraints where the oracle compares kind and scalar only.",
 			"consequence": "The four classifiers agree on every corpus case, but they can differ on an input the corpus does not carry, so a consumer can read a different disposition from the compiler, the oracle, the TypeScript classifier and the Rust reader.",
-			"corpusDisposition": "No case pins the disagreement. The corpus keeps the dispositions its cases state, and the compiler follows FR-051 for the recorded disagreement until the compatibility gate states one reading.",
+			"corpusDisposition": "The corpus keeps its current dispositions for the open questions, and the compiler follows FR-051. PLAT-200 settled the variant-addition portion as a corpus-defect in corpus version 5.0.0: ENUM-004 and UNION-004 are breaking without a consumer policy, and ENUM-007 is additive under an open policy.",
 			"owningIssue": "PLAT-293",
 			"discoveredBy": "PLAT-2248",
 			"status": "open"

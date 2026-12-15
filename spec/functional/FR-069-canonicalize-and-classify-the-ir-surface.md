@@ -68,8 +68,7 @@ Classification is the half that depends on admissibility, and only for the
 
 - `src/compiler/backends/typescript-v1/canonical.mjs`: `canonicalize(value)`, `normalizeIr(document)` returning the materialized document, `normalizeIrForTarget(document)` returning the corpus-comparable canonical string, `KEY_ORDER`, `MAX_CANONICAL_DEPTH`, and `CanonicalError`
 - `src/compiler/backends/typescript-v1/canonical.d.mts` declaring that surface
-- `src/compiler/backends/typescript-v1/classify.mjs`: `classifySurface(before, after, { consumerPolicy })` returning `{ classification, changes }`, `CLASSIFICATION_ORDER`, `MODELLED_CHANGES`, and `VARIANT_ADDITION_POLICY`
-- `src/compiler/backends/typescript-v1/classify.d.mts` declaring that surface
+- `crates/semantic-compiler/src/typescript/classify.rs`: the native TypeScript adapter's aggregate IR-surface classification, receiving the pair, the after-bundle consumer policy and the reader's admission result
 
 ## Behavior
 
@@ -116,7 +115,7 @@ Classification is the half that depends on admissibility, and only for the
 - `classifySurface` SHALL classify a change to a field's `nullable` as `breaking`, in either direction, because each direction breaks one side of the contract.
 - `classifySurface` SHALL classify a change to a field's `defaultKind` or `defaultValue` as `conditional`.
 - `classifySurface` SHALL classify a removed enum or union variant as `breaking`.
-- `classifySurface` SHALL classify an added enum or union variant as `additive` where a consumer policy admits unknown members, and, where none does, as the single named `VARIANT_ADDITION_POLICY` constant decides.
+- `classifySurface` SHALL classify an added enum or union variant as `additive` when the consumer policy sets `unknownExtensions` to `preserve` or `surface`, and as `breaking` when the policy is absent or sets `unknownExtensions` to `reject`.
 - `classifySurface` SHALL classify an added relationship as `conditional`.
 - `classifySurface` SHALL classify a removed relationship as `breaking`, because `docs/semantic-data-system/compatibility.md` names a removal breaking; an *added* relationship stays `conditional`.
 - `classifySurface` SHALL classify an added extension whose `required` is true as `breaking`.
@@ -131,61 +130,17 @@ Classification is the half that depends on admissibility, and only for the
 - `classifySurface` SHALL order recorded changes by pointer, then by classification, comparing both by code point.
 - `classifySurface` SHALL NOT override `schema/semantic/v1/compatibility-report.schema.json`, which stays the authority for the profile, mapping, representation, target, and consumer surfaces this classification does not read.
 
-### The variant addition
-
-- `docs/semantic-data-system/compatibility.md` SHALL be the authority for how an
-  added enum or union variant classifies, because it is the document the rule
-  above cites and the only one that states an answer rather than an owner.
-- That document states that an enum addition is "additive only for open-enum
-  consumers", that a closed generated enum requires "an unknown variant or
-  coordinated breaking release", and it names "closed-enum expansion" in its
-  **Breaking** change class. It declares three classes — patch, additive and
-  breaking — and `conditional` is not one of them, so softening a closed-enum
-  expansion into something a consumer may ignore is a reading the cited
-  authority does not carry.
-- The contract's reading of a variant addition is therefore `additive` where a
-  consumer policy admits unknown members and `breaking` where none does.
-- `docs/semantic-data-system/contracts-v1.md` says only "Open/closed enum
-  behavior is consumer policy, not a language default", which states who decides
-  and not what the answer is when nobody has; the conformance corpus reads the
-  absent policy as `conditional` and cites that weaker sentence.
-- The disagreement was measured rather than predicted: under the contract's
-  reading the corpus cases `ENUM-004` and `UNION-004` — both on the base
-  `core-2-0`, which carries no consumer policy — answer `breaking` against an
-  expected `conditional`, and the compatibility family is 22 of 24. Under the
-  corpus's reading both answer `conditional` and the family is 24 of 24. No
-  other case's answer moves between the two settings.
-- `classify.mjs` SHALL carry a single named `VARIANT_ADDITION_POLICY` constant
-  with exactly two admissible settings, `corpus` and `contract`, in the manner
-  of the `REFERENCE_POLICY` of
-  [FR-068](./FR-068-decide-and-report-ir-admissibility.md).
-- `VARIANT_ADDITION_POLICY` SHALL default to the corpus's published reading, so
-  that the backend conforms to the yardstick the acceptance criteria name.
-- The default SHALL be recorded as conformance with the published corpus rather
-  than as a ruling on the contract. It is not open to this requirement to settle
-  it the other way by moving the corpus:
-  [FR-070](./FR-070-run-the-typescript-conformance-adapter.md) states that a
-  disagreement "SHALL NOT be resolved by editing a corpus case, a base, the
-  oracle, the harness, or a threshold", and
-  [NFR-025](../non-functional/NFR-025-non-disruptive-typescript-backend.md)
-  makes `conformance/cases/**`, `conformance/corpus.json`,
-  `conformance/contract-gaps.json` and `conformance/divergences.json` prohibited
-  paths, for the reason `conformance/README.md` gives — a backend that edits the
-  corpus it is judged against has arranged its own verdict.
-- The disagreement SHALL therefore be reported to the corpus's owner under
-  [FR-070](./FR-070-run-the-typescript-conformance-adapter.md)'s Disagreement
-  rule rather than absorbed, and when `ENUM-004` and `UNION-004` move under a
-  `corpus-defect` verdict and a major `corpusVersion` bump, flipping this
-  constant SHALL be one edit in one place.
-- [FR-070](./FR-070-run-the-typescript-conformance-adapter.md) SHALL report the
-  disagreement in the pull request whichever way the constant is set, so that a
-  green conformance run does not make the open question invisible.
+The variant-addition rule follows
+[ARCH-008](../../docs/semantic-data-system/compatibility.md#required-evolution-rules).
+The corpus owner adjudicated the prior disagreement under PLAT-200.
+[FR-070](./FR-070-run-the-typescript-conformance-adapter.md) still governs how
+the backend reports disagreements to the corpus owner.
 
 ### The modelled-change set
 
 - `MODELLED_CHANGES` SHALL be the declared list of change kinds the rules above name, exported as data.
 - `MODELLED_CHANGES` SHALL be part of what the corpus agreement tests, because the `unknown` fallback makes the boundary of the modelled set observable: a backend that models one change kind more than the oracle turns an `unknown` verdict into a specific one and diverges.
-- The corpus carries twenty-four `kind: "compatibility"` cases, one of which expects `unknown`, so the boundary is exercised rather than hypothetical.
+- The corpus carries a `kind: "compatibility"` case that expects `unknown`, so the boundary is exercised.
 - Where modelling a change kind the oracle does not model produces a divergence, [FR-070](./FR-070-run-the-typescript-conformance-adapter.md) SHALL report it rather than narrowing `MODELLED_CHANGES` to make the run green, because narrowing a rule set to match a yardstick is the tuning this bundle exists to prevent.
 
 ### Independence
@@ -220,12 +175,11 @@ Classification is the half that depends on admissibility, and only for the
 | FR-069-AC-10 | A pair whose `before` is inadmissible aggregates to `invalid`, and so does a pair whose `after` is. | Unit |
 | FR-069-AC-11 | A change the rules do not model aggregates to `unknown` rather than to `patch`. | Unit |
 | FR-069-AC-12 | An added optional field classifies `conditional` with no consumer policy and `additive` with a policy admitting unknown members, which is the same edit judged twice and is what the two committed compatibility bases discriminate. | Unit |
-| FR-069-AC-13 | The twenty-four `kind: "compatibility"` cases of the conformance corpus receive the classification the oracle records for them, and a divergence is reported rather than absorbed. | Integration |
+| FR-069-AC-13 | Every `kind: "compatibility"` case of the conformance corpus receives the classification the oracle records for it, and a divergence is reported rather than absorbed. | Integration testing |
 | FR-069-AC-14 | `canonical.mjs` and `classify.mjs` contain no import of the compiler's normalization, canonicalization, or diff modules, and none of any module under `conformance/`. | Static |
 | FR-069-AC-15 | `pnpm-lock.yaml` gains no entry from this requirement, and neither module imports a package outside the Node standard library. | Analysis |
 | FR-069-AC-22 | `normalizeIrForTarget` reproduces the oracle's `normalized` string byte for byte for all 114 corpus cases, measured with no admissibility answer computed. | Snapshot |
-| FR-069-AC-17 | A removed field, an added required field, a removed variant, and a removed relationship each classify `breaking`; an added optional field classifies `conditional` with no consumer policy; and an added variant classifies `additive` under a policy admitting unknown members, `breaking` with no policy under the `contract` setting of `VARIANT_ADDITION_POLICY`, and `conditional` with no policy under its default `corpus` setting. | Unit |
-| FR-069-AC-25 | `VARIANT_ADDITION_POLICY` is the only place in the backend that decides how a variant addition with no consumer policy classifies; under `contract` an added variant classifies `breaking` with no policy and `additive` under a policy admitting unknown members; and flipping it changes the answer for the corpus cases `ENUM-004` and `UNION-004` and for no other case. | Static |
+| FR-069-AC-17 | A removed field, an added required field, a removed variant, and a removed relationship each classify `breaking`. An added optional field classifies `conditional` with no consumer policy. An added enum or union variant classifies `breaking` without a consumer policy or under a rejecting policy, and `additive` under a policy that preserves or surfaces unknown members. | Unit |
 | FR-069-AC-19 | `MODELLED_CHANGES` is exported as data, and a rule stated in this requirement but absent from that list fails the module's own contract test. | Test |
 | FR-069-AC-20 | `canonicalize` and `normalizeIrForTarget` run over every corpus case with no admissibility answer computed, demonstrating that canonicalization depends on nothing from FR-068. | Unit |
 | FR-069-AC-21 | The number negative zero canonicalizes to the same bytes as positive zero, and a document differing only in that sign yields one canonical form. | Unit |
@@ -235,6 +189,11 @@ Classification is the half that depends on admissibility, and only for the
 ## PLAT-1205 retirement
 
 `FR-069-CON-2`, `FR-069-CON-3`, `FR-069-AC-16`, `FR-069-AC-23`, and `FR-069-AC-26` are retired with the generated/CLI IR fingerprint and its identity-sorted-set digest vectors. No separate failure was identified that those values detect beyond direct comparison of the normalized bytes, while they duplicate the document in another representation.
+
+## PLAT-200 retirement
+
+`FR-069-AC-25` is retired with the temporary variant-addition policy switch.
+FR-069-AC-17 covers the resulting classification rule.
 
 ## Dependencies
 

@@ -85,19 +85,20 @@ impl<'a> Evidence<'a> {
     /// Classifies a member added inside an existing type's instances: an
     /// optional field, an enum member or a union variant.
     ///
-    /// Only `unknownExtensions` decides the answer; a policy's `unknownModules`
-    /// concerns packages, not members. With no policy nothing establishes that
-    /// a consumer preserves the new member.
+    /// Only `unknownExtensions` decides whether a policy admits a new member.
+    /// With current evidence and no policy, the kind of member sets the default.
     #[implements("FR-051-AC-20", "FR-051-AC-21", "FR-051-AC-22", "FR-051-AC-23")]
-    pub(super) fn member_addition(&self) -> Disposition {
+    pub(super) fn member_addition(&self, without_policy: Disposition) -> Disposition {
         if self.status == ConsumerEvidence::Unknown {
             Disposition::Unknown
         } else if self.rejects_extensions {
             Disposition::Breaking
-        } else if self.status == ConsumerEvidence::Stale || !self.preserves_extensions {
+        } else if self.status == ConsumerEvidence::Stale {
             Disposition::Conditional
-        } else {
+        } else if self.preserves_extensions {
             Disposition::Additive
+        } else {
+            without_policy
         }
     }
 

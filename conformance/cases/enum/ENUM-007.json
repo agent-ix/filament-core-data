@@ -1,0 +1,72 @@
+{
+	"id": "ENUM-007",
+	"title": "Adding an enum variant is additive when the consumer surfaces unknown members",
+	"family": "enum",
+	"class": "evolution",
+	"kind": "compatibility",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/consumerPolicy",
+			"value": {
+				"contractVersion": "1.0.0",
+				"consumer": "ix://agent-ix/conformance/consumer/open-enum",
+				"mode": "generated",
+				"exports": [],
+				"unknownModules": "reject",
+				"unknownExtensions": "surface",
+				"identityPlanes": [
+					"package",
+					"type",
+					"field",
+					"profile",
+					"mapping",
+					"fingerprint"
+				]
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/3/identity",
+			"value": "ix://agent-ix/conformance/Status"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/3/variants/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/variant/status-void",
+				"name": "void",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/status.tsp",
+						"startLine": 4,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"beforeBase": "core-2-0",
+	"beforeOps": [],
+	"covers": ["CR-enum"],
+	"decidedBy": "compatibility",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/compatibility.md",
+			"locator": "Required evolution rules",
+			"quote": "addition is additive only for open-enum consumers"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-200",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": [],
+		"classification": "additive"
+	}
+}

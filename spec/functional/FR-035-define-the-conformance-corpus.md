@@ -65,6 +65,8 @@ the contract clause it was derived from.
 - A `positive` case SHALL declare `expected.resultState` as `success` and an empty expected diagnostic list.
 - A case SHALL declare `expected.diagnostics` as an ordered list whose entries each carry `pointer` (an RFC 6901 pointer into the input bundle) and `diagnostic` (a `common.schema.json#/$defs/diagnostic` document), so that the judged diagnostic is the contract's diagnostic and the pointer is corpus metadata beside it.
 - The corpus manifest SHALL record `corpusVersion` as SemVer.
+- When the corpus owner changes an existing expected result under a `corpus-defect` verdict, the manifest SHALL increment the major version.
+- When the corpus owner issues a `corpus-defect` verdict, the corpus README SHALL record the verdict, the affected cases, and the adjudicating issue.
 - The corpus SHALL keep every case at or below a declared minimization budget of 64 JSON nodes in `ops`, counting each scalar, array, and object once.
 - The corpus SHALL NOT delete a case that reproduces a discovered defect after that defect is fixed.
 - If a case that a `defect` register row names is absent, then the corpus gate SHALL fail and name that row.

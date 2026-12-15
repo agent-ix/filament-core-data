@@ -66,9 +66,10 @@ artefacts rather than asserted in a pull-request description.
 | An `integer` subject moved between safe and wide ([FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md)), in either direction and by any change (a widened or added bound can only move it safe to wide, a tightened or removed bound only wide to safe), which changes its instance wire form and generated types; this row takes precedence over "Scalar domain widened" | `type` | `semantic` | `breaking` |
 | Union variant removed | `union` | `semantic` | `breaking` |
 | Constraint operand corrected with no semantic value change | `constraint` | `semantic` | `patch` |
-| Enum member or union variant added, no consumer policy supplied | `enum` | `semantic` | `conditional` |
+| Enum member or union variant added, no consumer policy supplied, evidence current | `enum` | `semantic` | `breaking` |
 | Enum member or union variant added, a supplied policy's `unknownExtensions` `reject` | `enum` | `semantic` | `breaking` |
-| Enum member or union variant added, every supplied policy's `unknownExtensions` `surface` or `preserve` | `enum` | `semantic` | `additive` |
+| Enum member or union variant added, every supplied policy's `unknownExtensions` `surface` or `preserve`, evidence current | `enum` | `semantic` | `additive` |
+| Enum member or union variant added, evidence stale and no supplied policy's `unknownExtensions` rejects | `enum` | `semantic` | `conditional` |
 | `unknownPolicy` tightened toward `reject` | `unknown-policy` | `semantic` | `breaking` |
 | Multiplicity widened; narrowed; `ordered` or `unique` flipped | `field` | `semantic` | `additive`; `breaking`; `breaking` |
 | `unit` changed | `field` | `semantic` | `breaking` |
@@ -139,7 +140,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-17 | A construct table entry whose `identity`, `shape`, `members`, `rules`, `references`, or `immutable` changed, with `meaning` unchanged, is classified `breaking`; it is never absorbed into the document's own "equal normalized bytes" `patch`. | Test (TC-1804) |
 | FR-051-AC-18 | A revision changing a subject from `float32` to `float64` is `conditional`, from `integer` to `decimal` or `float64` to `float32` is `breaking`, a decimal policy `(5, 2)` to `(7, 3)` is `conditional` and `(5, 2)` to `(5, 3)` is `breaking`, and integer and decimal bounds are compared by exact value, so `"18446744073709551615"` to `"18446744073709551614"` is a tightening. | Test |
 | FR-051-AC-19 | A revision widening an `integer` subject's `max` from `"100"` to `"18446744073709551615"`, one removing the `max` `"18446744073709551615"` of a subject whose `min` is `"0"` (wide to safe), and one tightening a `max` from `"18446744073709551615"` to `"100"` on a subject with `min` `"0"` are each classified `breaking`; widening `max` from `"100"` to `"200"` is classified by the "Scalar domain widened" row. | Test |
-| FR-051-AC-20 | Where no consumer policy is supplied, an added optional field, enum member or union variant is classified `conditional`. | Test |
+| FR-051-AC-20 | Where no consumer policy is supplied and evidence is current, an added optional field is classified `conditional` and an added enum member or union variant is classified `breaking`. | Test |
 | FR-051-AC-21 | Where every supplied policy's `unknownExtensions` is `preserve` or `surface` and evidence is current, an added optional field, enum member or union variant is classified `additive`. | Test |
 | FR-051-AC-22 | Where a supplied policy's `unknownExtensions` is `reject`, an added optional field, enum member or union variant is classified `breaking`. | Test |
 | FR-051-AC-23 | A policy whose `unknownModules` is `reject` and whose `unknownExtensions` is `surface` does not make an added optional field, enum member or union variant `breaking`. | Test |
