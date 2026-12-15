@@ -39,6 +39,7 @@ maps a single type.
 - A semantic IR document at `contractVersion` `2.0.0` whose operations carry an
   optional `fails` member holding a `typeRef`.
 - A TypeSpec source whose operations carry `@fails(T)`.
+- A spec bundle whose operations carry `Fails: <Type>` under `## Operations`.
 
 ## Outputs
 
@@ -57,6 +58,8 @@ maps a single type.
 - Python has no checked exceptions, so the Python mapping is a runtime convention that no type checker enforces.
 - A failure type is a type with instances a caller can receive: a record, union, enumeration, alias or native scalar. A native clock reference, a unit reference, an interface and a namespace are refused.
 - The Rust reader, the TypeScript target reader and the oracle decide resolution, and the Rust reader decides `INVALID_FAILURE_TYPE`.
+- For a spec bundle, the extraction frontend SHALL lower a quire-rs `Fails:` declaration to `fails.typeRef` using the bundle's existing type-token resolution and native scalar names. An operation without a `Fails:` declaration omits `fails`.
+- When the IR reader refuses a spec-bundle failure type, the extraction frontend SHALL attach the authored type's source span to the diagnostic in the `INVALID_IR` cause. The operation's origin is its heading.
 - A generated name that a document type or a name the Python package binds already holds is refused rather than shadowed.
 
 ## Acceptance Criteria
@@ -89,6 +92,12 @@ maps a single type.
 | FR-157-AC-24 | The Python target returns state `invalid` with `BACKEND_CONTRACT_VIOLATION` and no files when the name of a generated exception class or of `OPERATION_FAILURES` is already bound by the generated construct module or the package root, including as an import. | Test (TC-1986) |
 | FR-157-AC-25 | The Python package root exports `OPERATION_FAILURES` and each `<F>Failure` class beside the other construct tables. | Test (TC-1986) |
 | FR-157-AC-26 | The Rust reader, the TypeScript target reader and the oracle each raise `UNRESOLVED_TYPE_REF` at the `typeRef` pointer of `fails` when `fails.typeRef` is the native clock reference or a unit reference. | Test (TC-1987) |
+| FR-157-AC-27 | Spec-bundle `Fails:` rows for `SaveRejected`, `Float32` and `Float64` lower the same `fails` members as the equivalent TypeSpec `@fails(T)` decorators. A failure-bearing operation retains its heading as its source origin. An operation without a `Fails:` row has the same IR as before. | Test (TC-2380) |
+| FR-157-AC-28 | A spec-bundle lift with an unknown or non-instantiable `Fails:` type writes only diagnostics. The `INVALID_IR` cause has `UNRESOLVED_TYPE_REF` for an unknown type or `INVALID_FAILURE_TYPE` for an interface or namespace, with the byte span of the authored type name. | Test (TC-2381) |
+
+## Change record
+
+PLAT-2280 adds the spec-bundle route in FR-157-AC-27 and FR-157-AC-28.
 
 ## Dependencies
 

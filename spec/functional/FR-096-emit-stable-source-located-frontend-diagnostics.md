@@ -76,6 +76,7 @@ raised by the limit checks NFR-031 owns.
 ### Reader diagnostics
 
 - The frontend SHALL turn each diagnostic `agent_ix_semantic_ir::decide` returns at lift time into one `INVALID_IR` whose message names the reader's code and instance pointer and whose `causes[0]` reproduces the reader's diagnostic.
+- For a failure-type diagnostic addressed to `fails.typeRef`, the cause's `locus` SHALL be the authored type's source span, as specified by [FR-157](./FR-157-declare-typed-operation-failures.md).
 - The frontend SHALL emit `INVALID_IR` with no `locus`.
 
 ### Locus

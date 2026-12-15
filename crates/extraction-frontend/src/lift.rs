@@ -8,6 +8,7 @@
 //! reader, because its document is not a candidate; a document the reader
 //! rejects blocks with one `INVALID_IR` per reader diagnostic.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use agent_ix_semantic_ir::ResultState;
@@ -15,7 +16,7 @@ use ix_trace_rs::implements;
 use serde_json::Value;
 
 use crate::bundle::{parsed_manifest, Bundle, Refusal};
-use crate::diagnostics::{is_blocked, sort_diagnostics, Code, Diagnostic};
+use crate::diagnostics::{is_blocked, sort_diagnostics, Code, Diagnostic, Locus};
 use crate::document::assemble;
 use crate::envelope::{Envelope, ModuleManifest};
 use crate::extract::extract;
@@ -23,7 +24,7 @@ use crate::limits::Limits;
 use crate::lower::lower_bundle;
 use crate::resolve::resolve;
 use crate::scalars::check_library;
-use crate::validate::validate;
+use crate::validate::validate_with_failure_loci;
 use crate::write::{check_output, read_manifest, write_lift, Emission, OutputPaths};
 
 /// One lift as the command line names it.
@@ -155,14 +156,33 @@ pub fn lift(request: &LiftRequest) -> LiftOutcome {
             )));
         }
     };
-    emit(&paths, document, diagnostics)
+    let failure_loci = lowered
+        .types
+        .iter()
+        .flat_map(|definition| definition.operations.iter().flatten())
+        .filter_map(|op| {
+            op.fails
+                .as_ref()
+                .map(|failure| (op.identity.as_str(), &failure.source_span))
+        })
+        .collect();
+    emit_with_failure_loci(&paths, document, diagnostics, &failure_loci)
 }
 
 /// The FR-097 tail of a lift over an assembled `document`: sort, decide,
 /// write. `diagnostics` are the frontend's own findings so far;
 /// when one blocks, the document is not a candidate and only the
 /// diagnostics sidecar is written.
-pub fn emit(paths: &OutputPaths, document: Value, mut diagnostics: Vec<Diagnostic>) -> LiftOutcome {
+pub fn emit(paths: &OutputPaths, document: Value, diagnostics: Vec<Diagnostic>) -> LiftOutcome {
+    emit_with_failure_loci(paths, document, diagnostics, &BTreeMap::new())
+}
+
+fn emit_with_failure_loci(
+    paths: &OutputPaths,
+    document: Value,
+    mut diagnostics: Vec<Diagnostic>,
+    failure_loci: &BTreeMap<&str, &Locus>,
+) -> LiftOutcome {
     if is_blocked(&diagnostics) {
         sort_diagnostics(&mut diagnostics);
         return match write_lift(paths, Emission::Blocked, &diagnostics) {
@@ -170,7 +190,7 @@ pub fn emit(paths: &OutputPaths, document: Value, mut diagnostics: Vec<Diagnosti
             Err(refusal) => LiftOutcome::Refused(refusal),
         };
     }
-    let valid = match validate(document) {
+    let valid = match validate_with_failure_loci(document, failure_loci) {
         Ok(valid) => valid,
         Err(invalid) => {
             diagnostics.extend(invalid);

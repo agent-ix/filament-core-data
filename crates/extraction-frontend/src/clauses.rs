@@ -24,6 +24,8 @@
 //! return token FR-092 left unresolved has already raised its diagnostic
 //! at the row (`Returns:` line for a return, FR-094-AC-12); the operation
 //! is then not lowered ([`LowerError::Unresolved`]).
+//! A `Fails:` token carries its resolved type or an unresolved placeholder to
+//! the IR reader, with the authored span available for diagnostics (FR-157).
 //!
 //! A parameter row's constraints have no IR home — `operation.params` are
 //! `field`s and `constraints[]` is the definition's — and FR-094 says
@@ -40,7 +42,7 @@ use serde::Serialize;
 
 use crate::diagnostics::{Diagnostic, Locus};
 use crate::lower::{lower_field, ArtifactContext, Field, LowerError, Origin, Sink};
-use crate::resolve::{Resolved, Site, RETURNS};
+use crate::resolve::{Resolved, Site, RETURNS, UNRESOLVED_SEGMENT};
 use crate::rows::{locate, OperationLocus};
 
 /// `common.schema.json#/$defs/sourceLocus` with its end position: a clause's
@@ -105,6 +107,17 @@ pub struct Returns {
     pub nullable: bool,
 }
 
+/// `semantic-ir.schema.json#/$defs/operation/properties/fails` and its source locus.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OperationFailure {
+    /// The failure type's IR identity.
+    pub type_ref: String,
+    /// The authored type name's span for a reader diagnostic.
+    #[serde(skip)]
+    pub source_span: Locus,
+}
+
 /// `semantic-ir.schema.json#/$defs/operation`.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -114,6 +127,9 @@ pub struct Operation {
     pub params: Vec<Field>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub returns: Option<Returns>,
+    /// The operation's declared failure type, when authored.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fails: Option<OperationFailure>,
     pub pre: Vec<String>,
     pub post: Vec<String>,
     pub origin: Origin,
@@ -173,11 +189,11 @@ fn clause_ids(refs: &[ClauseRef]) -> Vec<String> {
 }
 
 /// Lower every `OperationDecl` of `extraction` to an operation (FR-094
-/// "Operations"). `resolutions` are the FR-092 classifications of the
-/// record's parameter and return tokens; `rows` are the operations'
+/// "Operations"). `resolutions` are the classifications of the record's
+/// parameter, return, and failure tokens; `rows` are the operations'
 /// loci re-read from the document. The result carries any non-blocking
 /// parameter diagnostics with the operations.
-#[implements("FR-093-AC-8")]
+#[implements("FR-093-AC-8", "FR-157-AC-27")]
 pub fn lower_operations(
     extraction: &SemanticExtraction,
     resolutions: &[Resolved],
@@ -231,11 +247,34 @@ pub fn lower_operations(
             }
             None => None,
         };
+        let fails = decl.fails.as_ref().map(|failure| {
+            let type_ref = resolutions
+                .iter()
+                .find(|r| {
+                    r.artifact == ctx.id
+                        && matches!(&r.site, Site::Fails { operation } if operation == &decl.name)
+                })
+                .and_then(|r| r.resolution.type_ref(ctx.package))
+                // Bundle type identities have only one segment after the package.
+                // This placeholder cannot name a type and the reader must refuse it.
+                .unwrap_or_else(|| {
+                    format!(
+                        "ix://{}/{UNRESOLVED_SEGMENT}/{}",
+                        ctx.package.package(),
+                        failure.type_name
+                    )
+                });
+            OperationFailure {
+                type_ref,
+                source_span: Locus::from_span(&failure.source_span),
+            }
+        });
         out.push(Operation {
             identity,
             name: decl.name.clone(),
             params,
             returns,
+            fails,
             pre: clause_ids(&decl.pre),
             post: clause_ids(&decl.post),
             origin: Origin::Source(heading),
