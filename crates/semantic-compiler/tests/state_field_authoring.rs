@@ -281,8 +281,8 @@ fn state_field_round_trips_through_the_released_module() {
             .iter()
             .any(
                 |entry| entry["causes"][0]["code"] == "agent-ix.semantic-ir.INVALID_STATE_FIELD"
-                    && entry["locus"]["startLine"] == heading
-                    && entry["locus"]["endLine"] == heading + 2
+                    && entry["causes"][0]["locus"]["startLine"] == heading
+                    && entry["causes"][0]["locus"]["endLine"] == heading + 2
             ),
         "{inadmissible:#}"
     );
