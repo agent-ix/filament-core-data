@@ -37,6 +37,7 @@ enum Command {
     ConformanceTypeScript(PathBuf),
     KernelIr(kernel_cli::KernelArgs),
     KernelLosses,
+    KernelPythonNullability(PathBuf),
 }
 
 #[implements("FR-052-AC-11")]
@@ -73,6 +74,13 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
         Some("diff") => diff_cli::parse_args(args).map(Command::Diff),
         Some("kernel-ir") => kernel_cli::parse_args(args).map(Command::KernelIr),
         Some("kernel-losses") if args.next().is_none() => Ok(Command::KernelLosses),
+        Some("kernel-python-nullability") => {
+            let ir = value(&mut args, "kernel IR file")?;
+            if args.next().is_some() {
+                return Err("kernel-python-nullability takes one kernel IR file".to_owned());
+            }
+            Ok(Command::KernelPythonNullability(ir.into()))
+        }
         Some("conformance") => {
             let directory = value(&mut args, "conformance input directory")?;
             if args.next().is_some() {
@@ -240,6 +248,11 @@ fn main() -> ExitCode {
             command_exit(kernel_cli::run(&arguments, &mut io::stdout().lock()))
         }
         Command::KernelLosses => command_exit(kernel_cli::losses(&mut io::stdout().lock())),
+        Command::KernelPythonNullability(ir) => command_exit(kernel_cli::python_nullability(
+            &ir,
+            io::stdin().lock(),
+            &mut io::stdout().lock(),
+        )),
     }
 }
 

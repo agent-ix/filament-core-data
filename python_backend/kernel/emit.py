@@ -4,9 +4,9 @@ This orchestrates a measured route; it does not build a second one. The issue
 #23 pipeline — the pinned MIT `datamodel-code-generator`, the
 immutable profiles, the closed refusal register, the sandboxed runner, the
 `enforce`-mode inspection and the byte-compared emitter — is reached by import
-and edited nowhere. Exactly one component is new: the pure reference
-localization of `python_backend/kernel/localize.py`, which rewrites the *input*
-so the existing guard admits it unmodified.
+and edited nowhere. The pure reference localization in
+`python_backend/kernel/localize.py` rewrites the input so the existing guard
+admits it unmodified. The compiler binds Pydantic nullability after inspection.
 
 The pipeline, in order, because the order is the property:
 
@@ -17,6 +17,7 @@ The pipeline, in order, because the order is the property:
       -> assert_argv_safe         (inside `generate`)
       -> generate                 (sandboxed subprocess)
       -> inspect_generated(enforce)
+      -> bind Pydantic nullability (semantic-compiler)
       -> write
 
 Localization runs before preparation and therefore before the guard-facing
@@ -38,7 +39,9 @@ import argparse
 import ast
 import json
 import shutil
+import subprocess
 import sys
+from os import getenv
 from pathlib import Path
 from typing import Any
 
@@ -357,7 +360,40 @@ def build(profile_id: str) -> dict[str, str]:
         inspect=lambda files, docs: inspect_generated(files, docs, "enforce"),
     )
 
-    files = dict(result.files)
+    compiler = getenv("SEMANTIC_COMPILER_BIN")
+    command = (
+        [compiler]
+        if compiler
+        else [
+            "cargo",
+            "run",
+            "--quiet",
+            "--offline",
+            "--locked",
+            "-j",
+            "4",
+            "-p",
+            "agent-ix-semantic-compiler",
+            "--bin",
+            "semantic-compiler",
+            "--",
+        ]
+    )
+    files: dict[str, str] = json.loads(
+        subprocess.run(
+            [
+                *command,
+                "kernel-python-nullability",
+                "packages/semantic-kernel/semantic-ir.json",
+            ],
+            cwd=REPOSITORY,
+            input=json.dumps({"profileId": profile_id, "files": result.files}),
+            text=True,
+            encoding="utf-8",
+            stdout=subprocess.PIPE,
+            check=True,
+        ).stdout
+    )
     exports = module_exports(files)
     shared = collisions(exports)
     identity = bundle_identity()

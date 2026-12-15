@@ -156,6 +156,25 @@ impl Package<'_> {
     }
 }
 
+/// Applies the shared nullability checks to the separately qualified kernel models.
+#[implements("FR-087-AC-20")]
+pub(super) fn bind_nullability(
+    ir: &Json,
+    request: &Json,
+    files: &mut BTreeMap<String, String>,
+) -> Result<(), String> {
+    let types = Types::new(ir);
+    let mut package = Package { request, files };
+    for node in list(ir, "types") {
+        let optional = not_nullable(&types, node);
+        if !optional.is_empty() {
+            let model = package.model(text(node, "identity"))?;
+            null_validator(&mut package, &model, &optional)?;
+        }
+    }
+    Ok(())
+}
+
 /// Adds the structural checks of the document to the generated files and
 /// returns the occurrences they cover.
 #[implements("FR-156-AC-1", "FR-156-AC-8", "FR-156-AC-17", "FR-156-AC-25")]
@@ -825,7 +844,7 @@ fn not_nullable<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a str> {
 
 /// Inserts the model validator that refuses a written `null` for an optional
 /// field that is not nullable, which the producer types as `T | None`.
-#[implements("FR-066-AC-38")]
+#[implements("FR-066-AC-38", "FR-087-AC-20")]
 fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> Result<(), String> {
     let source = package
         .files
@@ -848,7 +867,7 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
         String::new(),
         "    @_semantic_model_validator(mode='before')".to_owned(),
         "    @classmethod".to_owned(),
-        format!("    def {NULL_VALIDATOR}(cls, value):"),
+        format!("    def {NULL_VALIDATOR}(cls, value: object) -> object:"),
         "        if isinstance(value, dict):".to_owned(),
         format!("            for name in ({},):", listed.join(", ")),
         "                if name in value and value[name] is None:".to_owned(),

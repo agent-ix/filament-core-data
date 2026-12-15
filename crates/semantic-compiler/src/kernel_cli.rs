@@ -1,16 +1,19 @@
 use agent_ix_semantic_compiler::{
     frontend::kernel::{artifact_json, check_inventory, loss_artifact, lower_bundle, Diagnostic},
-    IrLimits,
+    read_ir,
+    targets::bind_kernel_nullability,
+    ImportedExports, IrLimits, MAX_IR_BYTES,
 };
 use agent_ix_semantic_ir::json::Json;
 use ix_trace_rs::implements;
 use std::{
+    collections::BTreeMap,
     ffi::OsString,
-    io::Write,
+    io::{Read, Write},
     path::{Path, PathBuf},
 };
 
-use crate::{read_wire_flag, value};
+use crate::{read_file, read_wire_flag, value};
 
 pub(crate) struct KernelArgs {
     bundle: PathBuf,
@@ -84,6 +87,44 @@ pub(crate) fn losses(output: &mut impl Write) -> Result<u8, (u8, String)> {
     output
         .write_all(artifact.as_bytes())
         .map_err(|error| (1, error.to_string()))?;
+    Ok(0)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct KernelPythonFiles {
+    profile_id: String,
+    files: BTreeMap<String, String>,
+}
+
+#[implements("FR-087-AC-20")]
+pub(crate) fn python_nullability(
+    path: &Path,
+    input: impl Read,
+    output: &mut impl Write,
+) -> Result<u8, (u8, String)> {
+    let bytes = read_file(path).map_err(|error| (2, format!("{}: {error}", path.display())))?;
+    let ir = read_ir(&bytes, ImportedExports::Unknown)
+        .map_err(|error| (2, format!("{}: {error}", path.display())))?;
+    if let Some(finding) = ir.diagnostics().iter().find(|finding| finding.blocking) {
+        return Err((1, format!("{}: {}", finding.pointer, finding.message)));
+    }
+    let mut request = Vec::new();
+    input
+        .take(MAX_IR_BYTES as u64 + 1)
+        .read_to_end(&mut request)
+        .map_err(|error| (2, error.to_string()))?;
+    if request.len() > MAX_IR_BYTES {
+        return Err((
+            2,
+            "kernel Python file map exceeds the input limit".to_owned(),
+        ));
+    }
+    let mut request: KernelPythonFiles =
+        serde_json::from_slice(&request).map_err(|error| (2, error.to_string()))?;
+    bind_kernel_nullability(ir.document(), &request.profile_id, &mut request.files)
+        .map_err(|error| (1, error))?;
+    serde_json::to_writer(output, &request.files).map_err(|error| (1, error.to_string()))?;
     Ok(0)
 }
 

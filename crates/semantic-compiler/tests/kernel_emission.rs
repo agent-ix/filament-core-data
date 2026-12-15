@@ -60,6 +60,7 @@ fn assert_matches(root: &Path, expected: &Tree) {
 
 #[trace("TC-1064", "FR-087-AC-13")]
 #[trace("TC-1065", "FR-087-AC-14")]
+#[trace("FR-087-AC-20", "FR-090-AC-5")]
 #[test]
 fn kernel_emission_and_drift_checks_are_confined_to_scratch() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -76,9 +77,15 @@ fn kernel_emission_and_drift_checks_are_confined_to_scratch() {
     );
     stage(&root.join(CORE), &core);
     stage(&root.join(KERNEL), &kernel);
+    let kernel_ir = "packages/semantic-kernel/semantic-ir.json";
+    fs::copy(repo.join(kernel_ir), root.join(kernel_ir)).unwrap();
     let run = |options: &[&str], args: &[&str]| {
         Command::new(&python)
             .current_dir(root)
+            .env(
+                "SEMANTIC_COMPILER_BIN",
+                env!("CARGO_BIN_EXE_semantic-compiler"),
+            )
             .args(["-E", "-s", "-B"])
             .args(options)
             .args(["-m", "python_backend.kernel.emit"])
@@ -102,6 +109,32 @@ fn kernel_emission_and_drift_checks_are_confined_to_scratch() {
     assert!(generated.status.success(), "{generated:?}");
     assert_matches(&root.join(KERNEL), &kernel);
     assert_matches(&root.join(CORE), &core);
+
+    let parity = Path::new("packages/semantic-kernel/parity");
+    stage(&root.join(parity), &snapshot(&repo.join(parity)));
+    for checkout in [repo.as_path(), root] {
+        let measured = Command::new(&python)
+            .current_dir(checkout)
+            .arg(parity.join("emitters/python.py"))
+            .output()
+            .unwrap();
+        assert!(measured.status.success(), "{measured:?}");
+        let answers: Vec<serde_json::Value> = serde_json::from_slice(&measured.stdout).unwrap();
+        for case in ["PAR-0018", "PAR-0019", "PAR-0022", "PAR-0023", "PAR-0024"] {
+            let golden = fs::read(
+                checkout
+                    .join(parity)
+                    .join("golden")
+                    .join(format!("{case}.json")),
+            )
+            .unwrap();
+            let golden: serde_json::Value = serde_json::from_slice(&golden).unwrap();
+            let answer = answers.iter().find(|row| row["id"] == case).unwrap();
+            let expected = &golden["expected"];
+            assert_eq!(answer["resultState"], expected["resultState"], "{case}");
+            assert_eq!(answer.get("wire"), expected.get("wire"), "{case}");
+        }
+    }
 
     let relative = Path::new("pydantic_v2_basemodel/README.md");
     let victim = root.join(KERNEL).join(relative);
