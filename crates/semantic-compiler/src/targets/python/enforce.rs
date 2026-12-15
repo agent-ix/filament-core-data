@@ -868,7 +868,7 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
         "    @_semantic_model_validator(mode='before')".to_owned(),
         "    @classmethod".to_owned(),
         format!("    def {NULL_VALIDATOR}(cls, value: object) -> object:"),
-        "        if isinstance(value, dict):".to_owned(),
+        "        if isinstance(value, _SemanticMapping):".to_owned(),
         format!("            for name in ({},):", listed.join(", ")),
         "                if name in value and value[name] is None:".to_owned(),
         "                    raise _SemanticCustomError(".to_owned(),
@@ -883,7 +883,11 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
     rewritten.push('\n');
     add_imports(
         &mut rewritten,
-        &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+        &BTreeSet::from([
+            "from collections.abc import Mapping as _SemanticMapping".to_owned(),
+            VALIDATOR_IMPORT.to_owned(),
+            ERROR_IMPORT.to_owned(),
+        ]),
     )?;
     *source = rewritten;
     Ok(())

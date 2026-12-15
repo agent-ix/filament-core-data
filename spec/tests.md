@@ -598,7 +598,7 @@ active test cases for those criteria.
 | TC-622 | A union variant whose `payloadType` no type declares is rejected at that variant's locus; two variants sharing one payload type are accepted | Unit | P0 | FR-038-AC-7 |
 | TC-623 | An export added and removed produces the stated result | Unit | P0 | FR-038-AC-8 |
 | TC-624 | Every register row's `sources` resolve, and every listed issue #19 criterion is quoted in its row and covered by a case | Unit | P0 | FR-038-AC-9, FR-038-CON-1, FR-038-CON-2 |
-| TC-625 | The register omits the closed serialization parity area and the closure evidence records the measurement | Static | P0 | FR-038-CON-3 |
+| TC-625 | The register omits the closed serialization parity area and its linked closure evidence matches the agreement and divergence reports for all 115 kernel documents | Static | P0 | FR-038-CON-3 |
 | TC-626 | Adding a case to the corpus raises the coverage account's `totalCases` by one | Unit | P0 | FR-039-AC-1 |
 | TC-627 | `thresholds.json` declares a `proposed` row for each of issues #19, #21, #22, and #23 with all four thresholds and an owning issue | Unit | P0 | FR-039-AC-2 |
 | TC-628 | Every catalogued mutation is detected by at least one case; suppressing a detecting case drops the score and fails the gate | Unit | P0 | FR-039-AC-3, FR-039-CON-3 |
@@ -606,7 +606,7 @@ active test cases for those criteria.
 | TC-630 | A consumer importing `conformance/oracle/index.mjs` from another working directory loads the corpus, builds an input, and obtains a verdict | Integration | P0 | FR-039-AC-5 |
 | TC-631 | `loadCase` on an unknown id throws naming the id and the corpus version; mutating a returned case does not affect a later load | Unit | P0 | FR-039-AC-6, FR-039-CON-2 |
 | TC-632 | A registry adapter with no threshold row, and a threshold row with no registry adapter, each fail the gate | Unit | P0 | FR-039-AC-7 |
-| TC-633 | `package.json` gains no `exports` or `files` entry for `conformance/`, and the coverage account names the unmet serialization area | Static | P0 | FR-039-AC-8 |
+| TC-633 | `package.json` gains no `exports` or `files` entry for `conformance/`, and the coverage account reports the manifest's remaining unmet areas with their owning issues | Unit | P0 | FR-039-AC-8 |
 | TC-634 | The coverage account is byte-identical when computed from a different working directory | Property | P0 | FR-039-AC-9 |
 | TC-635 | No case is blessed from a run and every `derivedFrom` quote occurs verbatim in the named contract artifact | Unit | P0 | NFR-015-AC-1 |
 | TC-636 | Oracle verdicts, the harness report, and the coverage account are byte-identical across two runs, two locales, and two working directories | Property | P0 | NFR-015-AC-2 |

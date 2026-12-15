@@ -782,6 +782,18 @@ fn main() {
                 say("constructor-optional-null", built("plain_prices"));
                 say("constructor-nullable-null", built("opt_prices"));
                 say("validated-optional-null", show(validate(py, "OrderLifecycle", "OrderLifecycle", r#"{"current": "draft", "req_prices": [], "plain_prices": null}"#), py));
+                if class.hasattr("model_fields").unwrap() {
+                    let proxy = py.import("types").unwrap().getattr("MappingProxyType").unwrap();
+                    let members = PyDict::new(py);
+                    members.set_item("current", "draft").unwrap();
+                    members.set_item("req_prices", Vec::<String>::new()).unwrap();
+                    let validate_proxy = || show(class.call_method1("model_validate", (proxy.call1((&members,)).unwrap(),)), py);
+                    say("proxy-optional-absent", validate_proxy());
+                    members.set_item("opt_prices", py.None()).unwrap();
+                    say("proxy-nullable-null", validate_proxy());
+                    members.set_item("plain_prices", py.None()).unwrap();
+                    say("proxy-optional-null", validate_proxy());
+                }
             }
             "keywords" => {
                 let module = "OrderLifecycle";
@@ -2746,6 +2758,9 @@ fn the_python_profiles_refuse_a_written_null_where_the_wire_is_read() {
     assert_eq!(answer(&got, "constructor-optional-null"), "refused");
     assert_eq!(answer(&got, "constructor-nullable-null"), "accepted");
     refused(&got, "validated-optional-null", "null_not_permitted");
+    accepted(&got, "proxy-optional-absent");
+    accepted(&got, "proxy-nullable-null");
+    refused(&got, "proxy-optional-null", "null_not_permitted");
     let scratch = tempfile::tempdir().unwrap();
     let got = run_python(
         &frame_state_document(),

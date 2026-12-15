@@ -69,9 +69,9 @@ performs a publication or contacts a registry.
   names under "Consuming it" and whose loaders each return a deep copy and
   resolve paths relative to the module, so no particular working directory is
   needed
-- `conformance/corpus.json` read, never written: `corpusVersion`, the
-  twenty-two-row `constructRegister`, the `unmetAreas` register carrying
-  `UA-serialization-parity`, the four bases, and the one hundred and eleven cases
+- `conformance/corpus.json`, the read-only manifest for the IR conformance
+  corpus, including its version, construct register, outstanding unmet areas,
+  bases, and cases
 - The corpus comparison form `rfc8785-v1`: RFC 8785 object members ordered by
   UTF-16 code unit, no insignificant whitespace, array order preserved, and the
   normalized document carrying its `canonicalization` descriptor.
