@@ -56,6 +56,12 @@ check drift, regeneration and missing tooling. To repeat that check alone,
 run `cargo test --locked -j 4 -p agent-ix-semantic-compiler --test kernel_emission -- --test-threads=4`
 after `make install`.
 
+The Rust workflow runs `make state-field-authoring` on both platforms. To
+run it locally, set `FCD_STATE_FIELD_BUSINESS_MODULE` to the
+`spec_objects_business/` directory from business release `v0.13.0` and
+`FCD_STATE_FIELD_PROCESS_MODULE` to `spec_artifacts_process/` from process
+release `v0.41.0`. The Rust workflow pins both release commits.
+
 ## Quire record
 
 The [Quire record package](packages/quire-record/README.md) carries shared

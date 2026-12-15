@@ -83,7 +83,7 @@ declaration raw as the engine loaded it; nothing else reads the key.
 - The frontend SHALL lower a construct whose meaning is `filament.meaning.model.population/v1` to one document-level `populations` entry from the engine's typed population declaration (FR-141). The entry SHALL retain the artifact identity and display name, use the module-declared construct kind, and carry the single authored `extent` with its source locus. It SHALL emit no type definition for the population artifact.
 - A population has its own document-level members and extent. If its construct requires a type-definition member or selects a rule that requires one, then the frontend SHALL raise one blocking `ARTIFACT_NOT_LOWERED` naming the member or rule and emit no population entry.
 - Each engine-extracted `Members` row SHALL resolve its `Type` through FR-092 to a type emitted in the same lift. The frontend SHALL sort those identities as a set. An unresolved member, a member that lowers to nothing or resolves to a native instead of a declared type, and a later row that resolves to the same type as an earlier row SHALL block the population at the offending member with no population entry emitted. Blocking semantic extraction findings also prevent the population entry.
-- A state SHALL be minted `state/<artifact id>-<state>`, a transition `transition/<artifact id>-<from>-<to>-<trigger>`, and a step `step/<artifact id>-<step>` (FR-095).
+- The frontend SHALL mint states, transitions and steps with the shared FR-095 identity rules. Transition identities use the declaring type and source row ordinal, including for repeated `from`, `to` and `trigger` triples.
 - A transition's `from` and `to` SHALL be the identities of the states it names, its `trigger` the identity of the artifact's operation it names, and its `guard` the clause id it names.
 - A transition's `emits` and a step's `consumes` and `emits` SHALL name artifacts of the bundle, carrying a role the reference admits, by artifact id, and SHALL lower to those artifacts' type identities.
 - A term SHALL carry the `Ubiquitous Language` row's term and definition.
@@ -119,6 +119,12 @@ declaration raw as the engine loaded it; nothing else reads the key.
 - The frontend SHALL apply refusals to a fixed point before it emits any type, so that an owner lost to a refusal refuses the artifact it owns and no emitted `owner` or relationship names a refused artifact.
 - The frontend SHALL NOT emit a construct with a declared rule approximated.
 
+### State-field binding
+
+- When Quire projects the `## State Field` section as `record.stateField`, the frontend SHALL resolve its one inline-code property identifier against the type's effective fields and emit the chosen field's IR identity in `stateField`. The frontend SHALL attach a refusal for an unknown, ambiguous or inadmissible field to the matching Quire `recordSources` span. The state-field admission rules are in [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md).
+- When the module declares the property and Quire reports `semantic.record-key-no-block` for an empty `State Field` section, the frontend SHALL refuse the artifact with `ARTIFACT_NOT_LOWERED` at the reported heading span. A malformed section SHALL retain the blocking extraction finding at its authored span. When the section is absent the frontend SHALL omit `stateField`.
+- The module's `stateField` record property SHALL admit an identifier and be optional. The production `agent-ix/spec-objects-business` module SHALL project this property through its existing `record-sections` mapping and sealed `StateMachine` record schema. Earlier releases without the property handle the section as prose. A public lift of a release that declares the property SHALL exercise the authored section, state enum, operations, states and transitions together.
+
 ## Constraints
 
 | ID | Constraint | Type | Validation |
@@ -147,6 +153,7 @@ declaration raw as the engine loaded it; nothing else reads the key.
 | FR-143-AC-15 | The public lift emits reader-admitted Rational value types with exact signed 64-bit bound operands, Text value types with numeric length bounds and each of the six profile names, and strict exact Float32 and Float64 aliases. A reversed Text pair with `minLength` above the intake ceiling retains both operands for FSL. Rational and Text constraints carry their binding row and target their own type. Invalid or out-of-range Rational or Text operands, a Decimal binding and a non-exact Float binding each block the lift with one `ARTIFACT_NOT_LOWERED` at the row. | Test (TC-1913) |
 | FR-143-AC-16 | On a located module, distinct composite rows to the same target yield a single aggregate member. An aggregate's authored frontmatter edge adds no member. | Test (TC-1920) |
 | FR-143-AC-17 | Located namespace and persistence rows populate their declared identity lists in first-occurrence order, exclude targets with the wrong meaning or role, and never act as composite owners. A target refused after pass one causes a refusal at the referring projected row. | Test (TC-1927, TC-1928) |
+| FR-143-AC-18 | Lifting a spec bundle against the released business module with the sealed `stateField` property emits the field identity declared by `## State Field` and the states and transitions minted by FR-095. The control with no section omits the binding and preserves its IR. Unknown, ambiguous and inadmissible fields refuse at the projected value span. An empty section raises `ARTIFACT_NOT_LOWERED` at its heading and a malformed section retains a blocking extraction finding at its authored span. Each refusal suppresses IR. | Test (TC-2393) |
 
 ## Dependencies
 

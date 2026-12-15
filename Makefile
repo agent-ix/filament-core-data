@@ -343,6 +343,10 @@ rust: rust-check rust-build rust-clippy rust-test rust-conformance rust-install-
 test-rust: python-test-env-check
 	$(MAKE) rust extraction-frontend-test spec-to-targets
 
+.PHONY: state-field-authoring
+state-field-authoring: rust-toolchain-check
+	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --features module-qualification --test state_field_authoring -- --test-threads=4
+
 .PHONY: rust-deep
 rust-deep: rust-toolchain-check
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test rust_backend_deep -- --include-ignored --test-threads=4 --nocapture

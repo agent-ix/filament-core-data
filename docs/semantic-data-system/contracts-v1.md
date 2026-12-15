@@ -129,6 +129,17 @@ resolves to a type of construct shape `interface` or `namespace` has no instance
 `INVALID_FAILURE_TYPE`. Several failures are authored as one union or enumeration type. A document
 that declares no `fails` is unaffected, and `contractVersion` stays `2.0.0`.
 
+A concrete mutable state machine may declare `stateField` as the identity of
+its effective field holding one explicitly supplied current state. The field is
+required and non-null and has no semantic default. Its closed local enum matches
+the effective state names exactly. An ineffective field identity raises
+`UNRESOLVED_CONSTRUCT_REF`. An effective field that fails the binding's value
+rules raises `INVALID_STATE_FIELD`.
+A construct's `shape` selects the rule. The current `2.0.0` schema preserves
+unbound documents. Older sealed readers refuse the new member. The member's
+admission, authoring, and checked-mutation rules are defined in FR-141,
+FR-143, FR-053, and FR-156. [ADR-0013](adr/0013-bind-a-state-machine-to-its-state-field.md)
+
 The constraint `keyword` is a closed set (`min`, `max`, `exclusiveMin`,
 `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `nonEmpty`,
 `unique`, `format`) with typed operands per keyword and an applicability table

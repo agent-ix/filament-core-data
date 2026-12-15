@@ -621,6 +621,16 @@
 			"rule": "An operation whose fails names a type of construct shape interface or namespace.",
 			"citation": "INVALID_FAILURE_TYPE",
 			"exercisedBy": "test:TC-1974"
+		},
+		{
+			"code": "agent-ix.semantic-ir.INVALID_STATE_FIELD",
+			"severity": "error",
+			"provenance": "minted",
+			"decidedBy": "cross-field",
+			"sources": ["docs/semantic-data-system/contracts-v1.md"],
+			"rule": "A stateField names an effective field that cannot hold one explicitly supplied case of the machine's closed state domain.",
+			"citation": "INVALID_STATE_FIELD",
+			"exercisedBy": "test:TC-2390"
 		}
 	]
 }

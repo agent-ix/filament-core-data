@@ -168,7 +168,7 @@ fn compare_extensions(before: &Document<'_>, after: &Document<'_>, report: &mut 
     }
 }
 
-#[implements("FR-051-AC-41")]
+#[implements("FR-051-AC-43")]
 fn compare_type(
     before: &Document<'_>,
     earlier: &Json,
@@ -177,7 +177,7 @@ fn compare_type(
     accepts_unknown_members: bool,
     report: &mut Report,
 ) {
-    for member in ["kind", "scalar"] {
+    for member in ["kind", "scalar", "stateField"] {
         if earlier.get(member) != later.get(member) {
             report.note(Classification::Breaking);
         }

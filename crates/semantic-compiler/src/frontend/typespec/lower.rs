@@ -12,6 +12,8 @@ use crate::{
     read_ir_with_limits, ImportedExports, IrLimits, ReadIr,
 };
 use agent_ix_extraction_frontend::{
+    bundle::{load_constructs, Construct, ConstructKind},
+    document::construct_entry,
     identity::alias_display_name,
     lower::{diagnostic_code, screaming},
     slug, PackageIdentity,
@@ -22,6 +24,7 @@ use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::Path};
 
 mod behavior;
+mod state_machine;
 
 const DECORATORS: &str = "AgentIx.Semantic.Decorators";
 const UNSUPPORTED: &str = "agent-ix.compiler.UNSUPPORTED_DECLARATION";
@@ -71,6 +74,18 @@ pub fn compile(
     entrypoint: &Path,
     limits: IrLimits,
 ) -> Result<ReadIr, CompileError> {
+    compile_with_modules(graph, profile, entrypoint, limits, &[])
+}
+
+/// Compile TypeSpec with explicit module roots for module-declared constructs.
+#[implements("FR-052-AC-22")]
+pub fn compile_with_modules(
+    graph: &ResolvedPackages,
+    profile: Option<&SelectedProfile>,
+    entrypoint: &Path,
+    limits: IrLimits,
+    module_roots: &[&Path],
+) -> Result<ReadIr, CompileError> {
     let root = graph
         .packages
         .get(graph.root)
@@ -106,7 +121,7 @@ pub fn compile(
     {
         return Err(CompileError::TypeSpec(packet.diagnostics));
     }
-    lower(&packet, graph, profile, limits)
+    lower(&packet, graph, profile, limits, module_roots)
 }
 
 fn lower(
@@ -114,6 +129,7 @@ fn lower(
     graph: &ResolvedPackages,
     profile: Option<&SelectedProfile>,
     limits: IrLimits,
+    module_roots: &[&Path],
 ) -> Result<ReadIr, CompileError> {
     let root = graph
         .packages
@@ -125,14 +141,23 @@ fn lower(
         .ok_or(CompileError::Request("invalid selected package identity"))?;
     let package = PackageIdentity::new(org, name);
     let plan = plan_identities(packet, &package).map_err(CompileError::Identity)?;
+    let source = format!("ix://{}/source/typespec", root.identity);
+    let constructs = if module_roots.is_empty() {
+        Ok(BTreeMap::new())
+    } else {
+        load_constructs(module_roots, &source).map_err(|error| error.diagnostic.message)
+    };
     let mut lower = Lowerer {
         packet,
-        source: format!("ix://{}/source/typespec", root.identity),
+        source,
         plan,
         package,
         generated: BTreeMap::new(),
         operations: BTreeMap::new(),
         diagnostics: Vec::new(),
+        constructs,
+        used_constructs: BTreeMap::new(),
+        state_field_spans: BTreeMap::new(),
     };
     let mut types = Vec::new();
     let mut declarations: Vec<_> = packet
@@ -184,7 +209,7 @@ fn lower(
         "canonicalization": {"algorithm": "rfc8785-v1"},
         "source": {"identity": lower.source, "version": root.version, "dialect": "typespec"},
         "package": {"identity": root.identity, "version": root.version, "mappingVersions": mapping_versions, "profileVersions": profile_versions},
-        "constructs": [],
+        "constructs": lower.used_constructs.into_values().collect::<Vec<_>>(),
         "types": types,
         "occurrences": [],
         "extensions": []
@@ -197,7 +222,15 @@ fn lower(
     )
     .map_err(CompileError::Parse)?;
     if read.diagnostics().iter().any(|finding| finding.blocking) {
-        return Err(CompileError::Admission(read.diagnostics().to_vec()));
+        let mut diagnostics = read.diagnostics().to_vec();
+        for diagnostic in &mut diagnostics {
+            if diagnostic.pointer.ends_with("/stateField") {
+                if let Some(locus) = lower.state_field_spans.get(&diagnostic.owner) {
+                    diagnostic.locus = Some(agent_ix_extraction_frontend::reader_json(locus));
+                }
+            }
+        }
+        return Err(CompileError::Admission(diagnostics));
     }
     Ok(read)
 }
@@ -210,9 +243,13 @@ struct Lowerer<'a> {
     generated: BTreeMap<String, Value>,
     operations: BTreeMap<String, Vec<&'a Node>>,
     diagnostics: Vec<Finding>,
+    constructs: Result<BTreeMap<ConstructKind, Construct>, String>,
+    used_constructs: BTreeMap<ConstructKind, Value>,
+    state_field_spans: BTreeMap<String, Value>,
 }
 
 impl Lowerer<'_> {
+    #[implements("FR-053-AC-21")]
     fn definition(&mut self, node: &Node, identity: &str) -> Option<Value> {
         let origin = self.origin(node.span.as_ref()?);
         let name = node.name.as_deref()?;
@@ -220,6 +257,8 @@ impl Lowerer<'_> {
             "@role",
             "@unknownPolicy",
             "@semanticReference",
+            "@stateMachine",
+            "@transition",
             "@relationship",
             "@clause",
             "@doc",
@@ -235,6 +274,31 @@ impl Lowerer<'_> {
             "@format",
         ];
         let uses = self.decorators(node, &allowed);
+        let state_machine = uses
+            .get("@stateMachine")
+            .map(|applications| applications[0]);
+        if let Some(application) = state_machine {
+            if node.kind != "Model"
+                || node.base.is_some()
+                || node.indexer.is_some()
+                || uses.contains_key("@semanticReference")
+            {
+                self.refuse(
+                    application.span.as_ref(),
+                    UNSUPPORTED,
+                    "@stateMachine requires a non-indexed, non-reference model with no base",
+                );
+                return None;
+            }
+        } else if let Some(transitions) = uses.get("@transition") {
+            for application in transitions {
+                self.refuse(
+                    application.span.as_ref(),
+                    UNSUPPORTED,
+                    "@transition requires @stateMachine on the same model",
+                );
+            }
+        }
         let mut roles = uses
             .get("@role")
             .into_iter()
@@ -293,10 +357,6 @@ impl Lowerer<'_> {
                 sort_identities(&mut fields);
                 result["kind"] = "record".into();
                 result["fields"] = fields.into();
-                let relationships = self.relationships(node, identity, &uses);
-                if !relationships.is_empty() {
-                    result["relationships"] = relationships.into();
-                }
                 let operations = self.operations_for(node, &result["clauses"]);
                 if !operations.is_empty() {
                     result["operations"] = operations.into();
@@ -350,14 +410,34 @@ impl Lowerer<'_> {
                 return None;
             }
         }
-        if result["kind"] != "record"
-            && (uses.contains_key("@relationship") || self.operations.contains_key(name))
-        {
-            self.refuse(
-                node.span.as_ref(),
-                "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
-                "relationships and operations require a record",
-            );
+        if let Some(application) = state_machine {
+            self.lower_state_machine(
+                node,
+                application,
+                uses.get("@transition").map_or(&[], Vec::as_slice),
+                &mut result,
+            )?;
+        }
+        if result["kind"] == "record" {
+            let relationships = self.relationships(node, identity, &uses);
+            if !relationships.is_empty() {
+                result["relationships"] = relationships.into();
+            }
+        } else {
+            for application in uses.get("@relationship").into_iter().flatten() {
+                self.refuse(
+                    application.span.as_ref(),
+                    "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
+                    "@relationship requires a record",
+                );
+            }
+            if state_machine.is_none() && self.operations.contains_key(name) {
+                self.refuse(
+                    node.span.as_ref(),
+                    "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
+                    "operations require a record or a state machine",
+                );
+            }
         }
         let scalar = self.scalar(node);
         result["constraints"] = self
@@ -997,7 +1077,13 @@ impl Lowerer<'_> {
             applications.sort_by(|left, right| left.span.cmp(&right.span));
             if !matches!(
                 *name,
-                "@role" | "@relationship" | "@clause" | "@pre" | "@post" | "@semanticExtension"
+                "@role"
+                    | "@relationship"
+                    | "@clause"
+                    | "@pre"
+                    | "@post"
+                    | "@semanticExtension"
+                    | "@transition"
             ) {
                 for repeated in applications.iter().skip(1) {
                     self.diagnostics.push(Finding {

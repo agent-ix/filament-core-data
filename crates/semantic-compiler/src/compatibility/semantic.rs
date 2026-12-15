@@ -123,7 +123,7 @@ pub(super) fn diff(
     Ok(())
 }
 
-#[implements("FR-051-AC-25", "FR-051-AC-33", "FR-051-AC-41")]
+#[implements("FR-051-AC-25", "FR-051-AC-33", "FR-051-AC-43")]
 fn changed_type(
     identity: &str,
     previous: &Value,
@@ -1020,7 +1020,7 @@ const FIELD: Rule = Rule {
     non_semantic: &["origin", "displayName"],
 };
 const TYPE: Rule = Rule {
-    breaking: &[],
+    breaking: &["stateField"],
     handled: &[
         "kind",
         "scalar",
