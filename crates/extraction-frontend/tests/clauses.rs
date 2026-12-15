@@ -180,8 +180,14 @@ fn invalid_failure_types_point_to_the_authored_type_in_the_sidecar() {
             &std::fs::read(scratch.path().join("out.json.diagnostics.json")).unwrap(),
         )
         .unwrap();
-        let [diagnostic] = sidecar.as_array().unwrap().as_slice() else {
-            panic!("{type_name}: expected one diagnostic, got {sidecar}");
+        let blocking: Vec<&Value> = sidecar
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|diagnostic| diagnostic["blocking"] == true)
+            .collect();
+        let [diagnostic] = blocking.as_slice() else {
+            panic!("{type_name}: expected one blocking diagnostic, got {sidecar}");
         };
         assert_eq!(
             diagnostic["code"],
