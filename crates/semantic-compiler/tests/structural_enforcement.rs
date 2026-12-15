@@ -4523,7 +4523,7 @@ fn state_field_document() -> Value {
     ir
 }
 
-const RUST_STATE_FIELD: &str = r#"
+const RUST_STATE_FIELD: &str = r#"//! Exercises the checked mutation of the generated machine.
 use agent_ix_orders::types::child_lifecycle::{ChildLifecycle as Machine, ChildLifecycleTrigger as Trigger};
 use agent_ix_orders::OrderStatus as State;
 use serde_json::json;
@@ -4561,7 +4561,7 @@ fn main() {
 }
 "#;
 
-const RUST_STATE_SNAPSHOT: &str = r#"
+const RUST_STATE_SNAPSHOT: &str = r#"//! Admits standalone snapshots through the generated Serde and Rust APIs.
 use agent_ix_orders::types::child_lifecycle::ChildLifecycle as Machine;
 use agent_ix_orders::OrderStatus;
 use serde_json::json;
@@ -4596,7 +4596,7 @@ fn state_field_mutation_uses_the_actual_receiver_and_preserves_it_on_refusal() {
         ("borrow", "let _: &mut OrderStatus = value.current();", "types differ in mutability"),
     ] {
         let probe = format!(
-            "use agent_ix_orders::{{ChildLifecycle, OrderStatus}}; fn probe(value: &mut ChildLifecycle) {{ {statement} }} fn main() {{}}"
+            "//! This consumer deliberately crosses the state-field boundary.\nuse agent_ix_orders::{{ChildLifecycle, OrderStatus}}; fn probe(value: &mut ChildLifecycle) {{ {statement} }} fn main() {{}}"
         );
         fs::write(root.join(format!("examples/{name}.rs")), probe).unwrap();
         let build = Command::new(env!("CARGO"))
