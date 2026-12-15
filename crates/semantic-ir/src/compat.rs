@@ -91,6 +91,11 @@ pub fn classify(
 
     compare_extensions(&before_doc, &after_doc, &mut report);
 
+    let accepts_unknown_members = after
+        .get("consumerPolicy")
+        .and_then(|policy| policy.get("unknownExtensions"))
+        .and_then(Json::as_str)
+        .is_some_and(|policy| matches!(policy, "preserve" | "surface"));
     for definition in before_doc.types {
         let identity = match definition.get("identity").and_then(Json::as_str) {
             Some(identity) => identity,
@@ -103,7 +108,7 @@ pub fn classify(
                 definition,
                 &after_doc,
                 later,
-                after,
+                accepts_unknown_members,
                 &mut report,
             ),
         }
@@ -168,7 +173,7 @@ fn compare_type(
     earlier: &Json,
     after: &Document<'_>,
     later: &Json,
-    after_bundle: &Json,
+    accepts_unknown_members: bool,
     report: &mut Report,
 ) {
     for member in ["kind", "scalar"] {
@@ -202,8 +207,22 @@ fn compare_type(
     }
 
     compare_constraints(earlier, later, report);
-    compare_fields(before, earlier, after, later, after_bundle, report);
-    compare_variants(before, earlier, after, later, report);
+    compare_fields(
+        before,
+        earlier,
+        after,
+        later,
+        accepts_unknown_members,
+        report,
+    );
+    compare_variants(
+        before,
+        earlier,
+        after,
+        later,
+        accepts_unknown_members,
+        report,
+    );
     compare_positions(before, earlier, after, later, report);
     compare_relationships(earlier, later, report);
     compare_operations(before, earlier, after, later, report);
@@ -360,7 +379,7 @@ fn compare_fields(
     earlier: &Json,
     after_doc: &Document<'_>,
     later: &Json,
-    after_bundle: &Json,
+    accepts_unknown_members: bool,
     report: &mut Report,
 ) {
     let before = members(earlier, "fields");
@@ -382,23 +401,11 @@ fn compare_fields(
         if lower >= 1 {
             // "Required additions ... are breaking."
             report.note(Classification::Breaking);
+        } else if accepts_unknown_members {
+            report.note(Classification::Additive);
         } else {
-            report.note(optional_addition(after_bundle));
+            report.note(Classification::Conditional);
         }
-    }
-}
-
-/// An optional field addition is `additive` only when the bundle's consumer
-/// policy preserves or surfaces unknown members, and `conditional` otherwise or
-/// when no consumer policy is supplied.
-fn optional_addition(bundle: &Json) -> Classification {
-    let policy = bundle
-        .get("consumerPolicy")
-        .and_then(|policy| policy.get("unknownExtensions"))
-        .and_then(Json::as_str);
-    match policy {
-        Some("preserve") | Some("surface") => Classification::Additive,
-        _ => Classification::Conditional,
     }
 }
 
@@ -462,11 +469,13 @@ fn compare_field(
     }
 }
 
+#[implements("FR-059-AC-5")]
 fn compare_variants(
     before_doc: &Document<'_>,
     earlier: &Json,
     after_doc: &Document<'_>,
     later: &Json,
+    accepts_unknown_members: bool,
     report: &mut Report,
 ) {
     let before = members(earlier, "variants");
@@ -492,9 +501,11 @@ fn compare_variants(
     for variant in after {
         let identity = identity_of(variant);
         if !before.iter().any(|other| identity_of(other) == identity) {
-            // "an added enum or union variant as conditional"; open and closed
-            // behaviour is consumer policy, not a language default.
-            report.note(Classification::Conditional);
+            report.note(if accepts_unknown_members {
+                Classification::Additive
+            } else {
+                Classification::Breaking
+            });
         }
     }
 }

@@ -1,6 +1,6 @@
 {
 	"id": "ENUM-004",
-	"title": "Adding an enum variant is consumer policy, not a language default",
+	"title": "Adding an enum variant without an open consumer policy is breaking",
 	"family": "enum",
 	"class": "evolution",
 	"kind": "compatibility",
@@ -35,9 +35,9 @@
 	"decidedBy": "compatibility",
 	"derivedFrom": [
 		{
-			"artifact": "docs/semantic-data-system/contracts-v1.md",
-			"locator": "Compatibility",
-			"quote": "changes, and unknown-policy tightening are breaking. Optional additions are"
+			"artifact": "docs/semantic-data-system/compatibility.md",
+			"locator": "Change classes",
+			"quote": "closed-enum expansion"
 		}
 	],
 	"provenance": {
@@ -47,6 +47,6 @@
 	"expected": {
 		"resultState": "success",
 		"diagnostics": [],
-		"classification": "conditional"
+		"classification": "breaking"
 	}
 }

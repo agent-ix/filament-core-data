@@ -824,16 +824,10 @@ fn member_additions_read_the_policy() {
         "identity": NODE, "category": "association", "composite": false, "direction": "forward"
     });
     let subjects = [
-        ("optional field", "record", "fields", optional_field, false),
-        ("enum member", "enum", "variants", variant.clone(), false),
-        ("union variant", "union", "variants", variant, false),
-        (
-            "relationship",
-            "record",
-            "relationships",
-            relationship,
-            true,
-        ),
+        ("optional field", "record", "fields", optional_field),
+        ("enum member", "enum", "variants", variant.clone()),
+        ("union variant", "union", "variants", variant),
+        ("relationship", "record", "relationships", relationship),
     ];
     let cases: [(&str, Vec<Value>, &str, Disposition); 10] = [
         ("no policy", vec![], "current", Disposition::Conditional),
@@ -895,15 +889,15 @@ fn member_additions_read_the_policy() {
             Disposition::Unknown,
         ),
     ];
-    for (label, kind, key, member, relationship_added) in subjects {
+    for (label, kind, key, member) in subjects {
         let old = host(kind, key, json!([]));
         let new = host(kind, key, json!([member]));
         for (case, policies, status, wanted) in &cases {
             let request = json!({"consumerPolicies": policies, "consumerEvidenceStatus": status});
-            let wanted = match (relationship_added, wanted) {
-                (true, Disposition::Unknown) => Disposition::Unknown,
-                (true, _) => Disposition::Conditional,
-                (false, wanted) => *wanted,
+            let wanted = match key {
+                "relationships" if *wanted != Disposition::Unknown => Disposition::Conditional,
+                "variants" if policies.is_empty() && *status == "current" => Disposition::Breaking,
+                _ => *wanted,
             };
             assert_eq!(aggregate(&old, &new, &request), wanted, "{label}: {case}");
         }
