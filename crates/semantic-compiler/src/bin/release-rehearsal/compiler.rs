@@ -326,17 +326,17 @@ fn complete_corpus(report: &Value, manifest: &Value, registered: &[Value]) -> Re
     let rows = report["adapters"]
         .as_array()
         .ok_or_else(|| invalid("missing corpus adapter results"))?;
-    let stats = |items: &[Value]| {
+    let names = |items: &[Value], key: &str| {
         items
             .iter()
-            .map(|row| row["id"].as_str().unwrap_or("").to_owned())
+            .map(|row| row[key].as_str().unwrap_or("").to_owned())
             .collect::<std::collections::BTreeSet<_>>()
     };
     if cases == 0
         || report["corpusVersion"] != manifest["corpusVersion"]
         || report["cases"] != cases
         || rows.len() != registered.len()
-        || stats(rows) != stats(registered)
+        || names(rows, "adapter") != names(registered, "id")
         || rows
             .iter()
             .any(|row| row["failed"] != 0 || row["unmet"] != 0 || row["matched"] != cases)
@@ -382,7 +382,7 @@ mod tests {
         let manifest = json!({"corpusVersion":"6.0.0","cases":[{}]});
         let mut report = json!({
             "corpusVersion":"6.0.0", "cases":1, "exitCode":0,
-            "adapters":[{"id":"compiler-frontend","matched":1,"unmet":0,"failed":0}]
+            "adapters":[{"adapter":"compiler-frontend","matched":1,"unmet":0,"failed":0}]
         });
         complete_corpus(&report, &manifest, &roster)?;
         report["adapters"][0]["unmet"] = json!(1);
