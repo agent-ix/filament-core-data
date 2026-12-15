@@ -45,9 +45,9 @@
 	"decidedBy": "compatibility",
 	"derivedFrom": [
 		{
-			"artifact": "spec/functional/FR-106-author-field-presence-independently.md",
-			"locator": "Description",
-			"quote": "independently of the field's `multiplicity`."
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Structural model detail (issue #34)",
+			"quote": "a required field with `lower: 0` and an optional field with `lower` at least `1` are both valid"
 		}
 	],
 	"provenance": {
