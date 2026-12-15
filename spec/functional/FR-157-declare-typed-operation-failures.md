@@ -92,7 +92,7 @@ maps a single type.
 | FR-157-AC-24 | The Python target returns state `invalid` with `BACKEND_CONTRACT_VIOLATION` and no files when the name of a generated exception class or of `OPERATION_FAILURES` is already bound by the generated construct module or the package root, including as an import. | Test (TC-1986) |
 | FR-157-AC-25 | The Python package root exports `OPERATION_FAILURES` and each `<F>Failure` class beside the other construct tables. | Test (TC-1986) |
 | FR-157-AC-26 | The Rust reader, the TypeScript target reader and the oracle each raise `UNRESOLVED_TYPE_REF` at the `typeRef` pointer of `fails` when `fails.typeRef` is the native clock reference or a unit reference. | Test (TC-1987) |
-| FR-157-AC-27 | A spec bundle with `Fails: SaveRejected` lowers the same `fails` member as TypeSpec `@fails(SaveRejected)`. Its operation without a `Fails:` row has the same IR as before. | Test (TC-2380) |
+| FR-157-AC-27 | Spec-bundle `Fails:` rows for `SaveRejected`, `Float32` and `Float64` lower the same `fails` members as the equivalent TypeSpec `@fails(T)` decorators. A failure-bearing operation retains its heading as its source origin. An operation without a `Fails:` row has the same IR as before. | Test (TC-2380) |
 | FR-157-AC-28 | A spec-bundle lift with an unknown or non-instantiable `Fails:` type writes only diagnostics. The `INVALID_IR` cause has `UNRESOLVED_TYPE_REF` for an unknown type or `INVALID_FAILURE_TYPE` for an interface or namespace, with the byte span of the authored type name. | Test (TC-2381) |
 
 ## Change record
