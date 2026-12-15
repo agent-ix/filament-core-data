@@ -959,17 +959,20 @@ fn optional_payload_uses_field_scoped_target_dispositions() {
     ))
     .unwrap();
     let field = "ix://agent-ix/assurance/Artifact/summary";
-    for (identity, result, expected, attached) in [
-        (field, "breaking", Disposition::Breaking, true),
-        (field, "additive", Disposition::Conditional, true),
+    for (identity, result, freshness, expected, attached) in [
+        (field, "breaking", "current", Disposition::Breaking, true),
+        (field, "breaking", "unknown", Disposition::Breaking, true),
+        (field, "additive", "current", Disposition::Conditional, true),
         (
             "ix://agent-ix/assurance/Artifact/name",
             "breaking",
+            "current",
             Disposition::Conditional,
             false,
         ),
     ] {
         let mut request = pair["request"].clone();
+        request["consumerEvidenceStatus"] = json!(freshness);
         request["targetResults"] = json!({identity: [{"target": "reader", "disposition": result}]});
         let report = diff(&pair["old"], &pair["new"], &request).unwrap();
         assert_eq!(report.aggregate_disposition, expected);
