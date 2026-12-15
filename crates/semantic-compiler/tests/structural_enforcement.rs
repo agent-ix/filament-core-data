@@ -4595,7 +4595,7 @@ fn state_field_mutation_uses_the_actual_receiver_and_preserves_it_on_refusal() {
         (
             "direct",
             "value.current = OrderStatus::Draft;",
-            "field `current` of struct `ChildLifecycle` is private",
+            "error[E0616]",
         ),
         (
             "borrow",
@@ -4616,7 +4616,10 @@ fn state_field_mutation_uses_the_actual_receiver_and_preserves_it_on_refusal() {
             .unwrap();
         assert!(!build.status.success());
         let diagnostic = String::from_utf8_lossy(&build.stderr);
-        assert!(diagnostic.contains(reason), "{diagnostic}");
+        assert!(
+            diagnostic.contains(reason) && diagnostic.contains("current"),
+            "{diagnostic}"
+        );
     }
 }
 
@@ -4754,15 +4757,21 @@ fn state_field_transition_advisories_follow_concrete_receiver_coverage() {
         "{remaining:?}"
     );
 
-    let mut abstract_only = ir.clone();
-    let child = node_mut(&mut abstract_only, STATE_CHILD);
-    child.as_object_mut().unwrap().remove("stateField");
-    child["abstract"] = json!(true);
-    let (_, manifest) = generate(&abstract_only, "rust", &scratch.path().join("abstract"));
+    let mut with_orphan = ir.clone();
+    let mut orphan: Value = serde_json::from_str(
+        &node_mut(&mut with_orphan, STATE_BASE)
+            .to_string()
+            .replace(STATE_BASE, "ix://agent-ix/orders/SM-004"),
+    )
+    .unwrap();
+    orphan["displayName"] = json!("AbstractLifecycle");
+    let position = with_orphan["types"].as_array().unwrap().len();
+    with_orphan["types"].as_array_mut().unwrap().push(orphan);
+    let (_, manifest) = generate(&with_orphan, "rust", &scratch.path().join("abstract"));
     let remaining = transitions(&manifest);
     assert_eq!(remaining.len(), 1);
     assert!(
-        remaining[0].starts_with(&expected_pointer(&abstract_only)),
+        remaining[0].starts_with(&format!("/ir/types/{position}/transitions/0:")),
         "{remaining:?}"
     );
 }
@@ -5062,17 +5071,22 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
         ),
     ] {
         let (out, manifest) = generate(&ir, target, &scratch.path().join(target));
-        let mut files = walk(&out);
-        files.sort_unstable();
+        let mut files = walk(&out)
+            .into_iter()
+            .map(|file| {
+                let relative = file
+                    .strip_prefix(&out)
+                    .unwrap()
+                    .components()
+                    .map(|part| part.as_os_str().to_str().unwrap())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                (relative, file)
+            })
+            .collect::<Vec<_>>();
+        files.sort_unstable_by(|left, right| left.0.cmp(&right.0));
         let mut tree = Sha256::new();
-        for file in files {
-            let relative = file
-                .strip_prefix(&out)
-                .unwrap()
-                .components()
-                .map(|part| part.as_os_str().to_str().unwrap())
-                .collect::<Vec<_>>()
-                .join("/");
+        for (relative, file) in files {
             let digest = Sha256::digest(fs::read(file).unwrap());
             tree.update(format!("{digest:x}  {relative}\n"));
         }

@@ -59,10 +59,10 @@ pub(crate) fn context_for(
     )
     .with_source_identity(bundle.package().source_identity());
     let mappings = &object_type.semantic.mappings;
-    if [RELATIONSHIPS_TOKEN, LOCATED_RELATIONSHIPS_TOKEN]
+    let located_relationships = [RELATIONSHIPS_TOKEN, LOCATED_RELATIONSHIPS_TOKEN]
         .iter()
-        .all(|&token| mappings.iter().any(|mapping| mapping == token))
-    {
+        .all(|&token| mappings.iter().any(|mapping| mapping == token));
+    if located_relationships {
         context = context
             .with_object_type(&object_type.archetype.name)
             .with_relation_vocabulary(RelationVocabulary::from_registry(
@@ -70,9 +70,10 @@ pub(crate) fn context_for(
                 &object_type.archetype,
             ));
     }
-    if [LOCATED_RELATIONSHIPS_TOKEN, RECORD_SECTIONS_TOKEN]
-        .iter()
-        .any(|&token| mappings.iter().any(|mapping| mapping == token))
+    if located_relationships
+        || mappings
+            .iter()
+            .any(|mapping| mapping == RECORD_SECTIONS_TOKEN)
     {
         if let Some(schema) = object_type.archetype.data_schema.as_deref() {
             let empty = BTreeMap::new();

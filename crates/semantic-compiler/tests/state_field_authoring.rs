@@ -230,8 +230,8 @@ fn state_field_round_trips_through_the_released_module() {
         .to_string()
         .contains("min_operations"));
 
-    let blocked = |name, body: &str| {
-        fs::write(&machine_path, format!("{MACHINE}\n## State Field\n{body}")).unwrap();
+    let blocked = |name: &str, machine: &str, body: &str| {
+        fs::write(&machine_path, format!("{machine}\n## State Field\n{body}")).unwrap();
         let ir_path = out(name);
         let result = run("spec-bundle", &bundle, &roots, &ir_path);
         assert_eq!(result.status.code(), Some(1), "{result:?}");
@@ -254,7 +254,7 @@ fn state_field_round_trips_through_the_released_module() {
             heading + 2,
         ),
     ] {
-        let diagnostics = blocked(name, body);
+        let diagnostics = blocked(name, MACHINE, body);
         assert!(
             diagnostics
                 .as_array()
@@ -264,15 +264,59 @@ fn state_field_round_trips_through_the_released_module() {
                     && diagnostic["code"]
                         .as_str()
                         .is_some_and(|actual| actual.ends_with(code))
-                    && diagnostic["locus"]["startLine"] == line),
+                    && diagnostic["locus"]["startLine"] == line
+                    && (name != "unknown.json" || diagnostic["locus"]["endLine"] == heading + 2)),
             "{diagnostics:#}"
         );
     }
+    let inadmissible = blocked(
+        "inadmissible.json",
+        &MACHINE.replace("OrderStatus | 1 |", "OrderStatus | 0..1 |"),
+        "\n`current`\n",
+    );
+    assert!(
+        inadmissible
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(
+                |entry| entry["causes"][0]["code"] == "agent-ix.semantic-ir.INVALID_STATE_FIELD"
+                    && entry["locus"]["startLine"] == heading
+                    && entry["locus"]["endLine"] == heading + 2
+            ),
+        "{inadmissible:#}"
+    );
+    let ancestor = bundle.join("spec/functional/SM-004-ancestor.md");
+    fs::write(
+        &ancestor,
+        MACHINE
+            .replace("SM-001", "SM-004")
+            .replace("OrderLifecycle", "AncestorLifecycle"),
+    )
+    .unwrap();
+    let specializes = MACHINE.replace(
+        "relationships:\n",
+        "relationships:\n  - target: SM-004\n    type: specializes\n",
+    );
+    let ambiguous = blocked("ambiguous.json", &specializes, "\n`current`\n");
+    assert!(
+        ambiguous
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["message"]
+                .as_str()
+                .is_some_and(|message| message.contains("must name exactly one effective field"))
+                && entry["locus"]["startLine"] == heading + 2
+                && entry["locus"]["endLine"] == heading + 4),
+        "{ambiguous:#}"
+    );
+    fs::remove_file(ancestor).unwrap();
     fs::write(&machine_path, MACHINE).unwrap();
     let unbound = compile("spec-bundle", &bundle, &roots, &out("unbound.json"));
     assert!(machine(&unbound).get("stateField").is_none());
 
-    let refused_tsp = |name: &str, source_text: &str, loaded: &[&Path], code: &str| {
+    let refused_tsp = |name: &str, source_text: &str, loaded: &[&Path], code: &str, line: usize| {
         fs::write(&source, source_text).unwrap();
         let ir_path = out(name);
         let result = run("typespec", &tsp, loaded, &ir_path);
@@ -287,7 +331,7 @@ fn state_field_round_trips_through_the_released_module() {
                 .any(|diagnostic| diagnostic["code"]
                     .as_str()
                     .is_some_and(|actual| actual.ends_with(code))
-                    && diagnostic["locus"]["startLine"] == 6),
+                    && diagnostic["locus"]["startLine"] == line),
             "{diagnostics:#}"
         );
     };
@@ -296,12 +340,14 @@ fn state_field_round_trips_through_the_released_module() {
         SOURCE,
         &[],
         "INVALID_DECORATOR_ARGUMENT",
+        6,
     );
     refused_tsp(
         "wrong-kind.json",
         &SOURCE.replace("\"state_machine\"", "\"enumeration\""),
         &roots,
         "INVALID_DECORATOR_ARGUMENT",
+        6,
     );
     refused_tsp(
         "subtype.json",
@@ -310,5 +356,30 @@ fn state_field_round_trips_through_the_released_module() {
             .replace("model SM_001 {", "model SM_001 extends Parent {"),
         &roots,
         "UNSUPPORTED_DECLARATION",
+        6,
+    );
+    refused_tsp(
+        "missing-field.json",
+        &SOURCE.replace("\"current\"", "\"absent\""),
+        &roots,
+        "INVALID_DECORATOR_ARGUMENT",
+        6,
+    );
+    refused_tsp(
+        "unknown-trigger.json",
+        &SOURCE.replace("\"advance\"", "\"absent\""),
+        &roots,
+        "INVALID_DECORATOR_ARGUMENT",
+        7,
+    );
+    refused_tsp(
+        "undeclared-machine.json",
+        &SOURCE.replace(
+            "@stateMachine(\"agent-ix/spec-objects-business\", \"state_machine\", \"current\")",
+            "",
+        ),
+        &roots,
+        "UNSUPPORTED_DECLARATION",
+        7,
     );
 }
