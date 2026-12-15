@@ -56,6 +56,7 @@ impl Compiler {
         let workspace: Value = serde_json::from_slice(&fs::read(&metadata)?)?;
         let compiler_version = compiler_version(&workspace)?;
         let install = root.join("installed");
+        let target = root.join("compiler-target");
         logged(
             runner
                 .cargo(&source, &[])?
@@ -72,11 +73,12 @@ impl Compiler {
                     "crates/semantic-compiler",
                     "--root",
                 ])
-                .arg(&install),
+                .arg(&install)
+                .env("CARGO_TARGET_DIR", &target),
             &root.join("install.log"),
         )?;
         let binary = Subject::new(install.join("bin/semantic-compiler"))?;
-        Ok(Self {
+        let compiler = Self {
             revision: revision.to_owned(),
             archive,
             binary,
@@ -84,11 +86,13 @@ impl Compiler {
             root,
             compiler_version,
             workspace_dependencies: metadata,
-        })
+        };
+        compiler.prepare_frontend(runner)?;
+        Ok(compiler)
     }
 
-    #[implements("FR-158-AC-3", "FR-158-AC-9", "NFR-040-AC-3")]
-    pub(super) fn prepare_generators(&self, runner: &Runner) -> Result<()> {
+    #[implements("FR-158-AC-1", "FR-158-AC-9")]
+    fn prepare_frontend(&self, runner: &Runner) -> Result<()> {
         logged(
             runner.command(&self.source, "pnpm", &[])?.args([
                 "install",
@@ -104,7 +108,11 @@ impl Compiler {
                 .command(&self.source, "pnpm", &[])?
                 .args(["list", "--depth", "0", "--json"]),
             &self.root.join("generator-npm-dependencies.json"),
-        )?;
+        )
+    }
+
+    #[implements("FR-158-AC-3", "FR-158-AC-9", "NFR-040-AC-3")]
+    pub(super) fn prepare_generators(&self, runner: &Runner) -> Result<()> {
         logged(
             runner
                 .command(&self.source, "poetry", &[])?
@@ -186,21 +194,25 @@ impl Compiler {
 
     #[implements("FR-158-AC-4", "FR-158-CON-3", "NFR-040-AC-2")]
     pub(super) fn corpus(&self, runner: &Runner) -> Result<PathBuf> {
+        let target = self.root.join("compiler-target");
         logged(
-            runner.cargo(&self.source, &[])?.args([
-                "build",
-                "--offline",
-                "--locked",
-                "-j",
-                "4",
-                "-p",
-                "agent-ix-conformance-adapter",
-            ]),
+            runner
+                .cargo(&self.source, &[])?
+                .args([
+                    "build",
+                    "--offline",
+                    "--locked",
+                    "-j",
+                    "4",
+                    "-p",
+                    "agent-ix-conformance-adapter",
+                ])
+                .env("CARGO_TARGET_DIR", &target),
             &self.root.join("build-reader.log"),
         )?;
         let adapter_path = self.root.join("installed/bin/rust-reader");
         fs::copy(
-            runner.target.join("debug/agent-ix-conformance-adapter"),
+            target.join("debug/agent-ix-conformance-adapter"),
             &adapter_path,
         )?;
         let reader = Subject::new(adapter_path)?;

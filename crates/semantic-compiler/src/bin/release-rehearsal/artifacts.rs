@@ -98,7 +98,7 @@ impl Subject {
 pub(super) struct Runner {
     source_checkout: PathBuf,
     state: PathBuf,
-    pub(super) target: PathBuf,
+    target: PathBuf,
 }
 
 impl Runner {
@@ -137,6 +137,8 @@ impl Runner {
             .env_remove("PYTHONPATH")
             .env_remove("VIRTUAL_ENV")
             .env_remove("NODE_PATH")
+            .env_remove("RUSTC_WRAPPER")
+            .env_remove("RUSTC_WORKSPACE_WRAPPER")
             .env_remove("RUSTFLAGS")
             .env_remove("CARGO_ENCODED_RUSTFLAGS");
         Ok(command)
