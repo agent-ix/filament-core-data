@@ -204,6 +204,11 @@ pub(super) fn render(
         .as_str()
         .and_then(|identity| fields.iter().find(|field| field.identity == identity))
         .map(|field| field.identifier.as_str());
+    let frames = frame_checks(context, entry, generated)?;
+    let getter_frame_claims = frames
+        .iter()
+        .filter(|frame| state_field == Some(frame.function.as_str()))
+        .map(|frame| (frame.function.as_str(), frame.identity.as_str()));
     let claims = fields
         .iter()
         .map(|field| (field.identifier.as_str(), field.identity))
@@ -241,7 +246,8 @@ pub(super) fn render(
                 ])
                 .into_iter()
                 .flatten(),
-        );
+        )
+        .chain(getter_frame_claims);
     if let Some(collision) = names::collisions(claims).first() {
         return Err(rust_error!(
             "NAME_COLLISION",
@@ -309,7 +315,6 @@ pub(super) fn render(
             })
             .collect()
     };
-    let frames = frame_checks(context, entry, generated)?;
     let fields = fields.iter().map(Mapped::declaration).collect::<Vec<_>>();
 
     Ok(render_construct_record(

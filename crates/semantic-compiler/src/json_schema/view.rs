@@ -948,11 +948,7 @@ pub(crate) fn advisories(ir: &Json, backend: &str, generated: &Generated) -> Vec
                 .iter()
                 .filter(|pointer| !generated.admitted.contains(*pointer))
                 .collect();
-            let bare = if member == "transitions" && generated.checked_mutation {
-                open.first().filter(|pointer| !generated.callable.contains_key(**pointer))
-            } else {
-                open.iter().find(|pointer| !generated.callable.contains_key(**pointer))
-            };
+            let bare = open.iter().find(|pointer| !generated.callable.contains_key(**pointer));
             let pointer = (*bare.or(open.first())?).clone();
             let issue = 159 + offset;
             let message = match (bare, generated.callable.get(&pointer)) {

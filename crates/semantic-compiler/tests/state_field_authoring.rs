@@ -169,7 +169,6 @@ fn copy_module(from: &Path, to: &Path) {
 
 #[trace("TC-2392", "TC-2393", "FR-052-AC-22", "FR-053-AC-21", "FR-143-AC-18")]
 #[test]
-#[ignore = "requires the explicitly pinned business and process module releases"]
 fn state_field_round_trips_through_the_released_module() {
     let root = |name| {
         PathBuf::from(
@@ -382,4 +381,28 @@ fn state_field_round_trips_through_the_released_module() {
         "UNSUPPORTED_DECLARATION",
         7,
     );
+    let relationship =
+        r#"@relationship("references", "traceability", "ix://agent-ix/orders/EN-001")"#;
+    let bound_with_relationship =
+        SOURCE.replace("model SM_001", &format!("{relationship}\nmodel SM_001"));
+    refused_tsp(
+        "bound-relationship.json",
+        &bound_with_relationship,
+        &roots,
+        "NODES_ON_NON_RECORD",
+        9,
+    );
+    let record_with_relationship = bound_with_relationship
+        .lines()
+        .filter(|line| !line.starts_with("@stateMachine") && !line.starts_with("@transition"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    fs::write(&source, record_with_relationship).unwrap();
+    let record = compile("typespec", &tsp, &roots, &out("record-relationship.json"));
+    assert_eq!(machine(&record)["kind"], "record");
+    assert_eq!(
+        machine(&record)["relationships"][0]["targetEnd"]["type"],
+        "ix://agent-ix/orders/EN-001"
+    );
+    assert_eq!(machine(&record)["operations"][0]["name"], "advance");
 }

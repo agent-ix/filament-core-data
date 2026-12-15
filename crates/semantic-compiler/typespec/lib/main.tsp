@@ -80,7 +80,7 @@ extern dec relationship(
   sourceUpper?: valueof int32
 );
 
-/** Binds an interface's operations to the record they belong to. */
+/** Binds an interface's operations to its record or state machine. */
 extern dec operations(
   target: TypeSpec.Reflection.Interface,
   owner: valueof string

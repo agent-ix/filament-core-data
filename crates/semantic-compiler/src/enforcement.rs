@@ -415,8 +415,6 @@ pub(crate) struct Generated {
     pub admitted: BTreeSet<String>,
     /// The occurrences a callable check covers, with the check's name.
     pub callable: BTreeMap<String, String>,
-    /// This target projects a bound state field and reports the first transition it leaves open.
-    pub checked_mutation: bool,
 }
 
 impl Generated {

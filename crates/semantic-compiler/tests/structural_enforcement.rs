@@ -4623,6 +4623,37 @@ fn state_field_mutation_uses_the_actual_receiver_and_preserves_it_on_refusal() {
     }
 }
 
+#[trace("TC-2395", "FR-156-AC-48")]
+#[test]
+fn state_field_getter_and_frame_method_cannot_share_a_rust_name() {
+    let scratch = tempfile::tempdir().unwrap();
+    let mut ir = document(CONSTRUCTS);
+    node_mut(&mut ir, ORDER_STATUS)["variants"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|variant| matches!(variant["name"].as_str(), Some("placed" | "shipped")));
+    let machine = node_mut(&mut ir, STATE_BASE);
+    let field_id = format!("{STATE_BASE}/check_advance_frame");
+    machine["fields"][0]["name"] = json!("check_advance_frame");
+    machine["fields"][0]["identity"] = json!(field_id);
+    machine["operations"][0]["frame"]["modifies"] = json!([field_id]);
+    let (root, _) = generate(&ir, "rust", &scratch.path().join("no-getter"));
+    let source = fs::read_to_string(root.join("src/types/order_lifecycle.rs")).unwrap();
+    assert_eq!(source.matches("pub fn check_advance_frame").count(), 1);
+
+    node_mut(&mut ir, STATE_BASE)["stateField"] = json!(field_id);
+    let blocked = scratch.path().join("blocked");
+    let diagnostics = generate_diagnostics(&ir, "rust", &blocked);
+    let collision = refusals(&diagnostics, "agent-ix.rust-backend.NAME_COLLISION");
+    assert_eq!(collision.len(), 1, "{diagnostics:#?}");
+    let message = collision[0]["message"].as_str().unwrap();
+    assert!(
+        message.contains(&field_id) && message.contains(&format!("{STATE_BASE}/advance")),
+        "{message}"
+    );
+    assert!(!blocked.join("rust/src/types/order_lifecycle.rs").exists());
+}
+
 fn state_snapshot_cases() -> [(bool, Value); 5] {
     [
         (true, json!({"current":"draft","allowed":["draft"]})),
@@ -4759,22 +4790,39 @@ fn state_field_transition_advisories_follow_concrete_receiver_coverage() {
 
     let mut with_orphan = ir.clone();
     let base = node_mut(&mut with_orphan, STATE_BASE);
-    let orphan_id = "ix://agent-ix/orders/SM-004";
-    let orphan = json!({
-        "identity": orphan_id, "displayName": "AbstractLifecycle", "kind": base["kind"],
-        "roles": base["roles"], "origin": base["origin"], "unknownPolicy": "reject",
-        "abstract": true, "constraints": [], "extensions": [],
-        "states": [{"identity": format!("{orphan_id}/stopped"), "name": "stopped", "origin": base["origin"]}],
-        "operations": [{"identity": format!("{orphan_id}/stop"), "name": "stop", "origin": base["origin"], "params": [], "pre": [], "post": []}],
-        "transitions": [{"identity": format!("{orphan_id}/transition0"), "from": format!("{orphan_id}/stopped"), "to": format!("{orphan_id}/stopped"), "trigger": format!("{orphan_id}/stop"), "emits": [], "origin": base["origin"]}]
-    });
-    let position = with_orphan["types"].as_array().unwrap().len();
+    let machine = |id, name, abstract_type| {
+        json!({
+            "identity": id, "displayName": name, "kind": base["kind"],
+            "roles": base["roles"], "origin": base["origin"], "unknownPolicy": "reject",
+            "abstract": abstract_type, "constraints": [], "extensions": [],
+            "states": [{"identity": format!("{id}/stopped"), "name": "stopped", "origin": base["origin"]}],
+            "operations": [{"identity": format!("{id}/stop"), "name": "stop", "origin": base["origin"], "params": [], "pre": [], "post": []}],
+            "transitions": [{"identity": format!("{id}/transition0"), "from": format!("{id}/stopped"), "to": format!("{id}/stopped"), "trigger": format!("{id}/stop"), "emits": [], "origin": base["origin"]}]
+        })
+    };
+    let callable = machine("ix://agent-ix/orders/SM-004", "CallableLifecycle", false);
+    let orphan = machine("ix://agent-ix/orders/SM-005", "AbstractLifecycle", true);
+    let callable_at = with_orphan["types"].as_array().unwrap().len();
+    with_orphan["types"].as_array_mut().unwrap().push(callable);
+    let (_, manifest) = generate(&with_orphan, "rust", &scratch.path().join("callable-only"));
+    let remaining = transitions(&manifest);
+    assert_eq!(remaining.len(), 1);
+    assert!(
+        remaining[0].starts_with(&format!("/ir/types/{callable_at}/transitions/0:")),
+        "{remaining:?}"
+    );
+    assert!(
+        remaining[0].contains("CallableLifecycle::check_transition"),
+        "{remaining:?}"
+    );
+
     with_orphan["types"].as_array_mut().unwrap().push(orphan);
     let (_, manifest) = generate(&with_orphan, "rust", &scratch.path().join("abstract"));
     let remaining = transitions(&manifest);
     assert_eq!(remaining.len(), 1);
     assert!(
-        remaining[0].starts_with(&format!("/ir/types/{position}/transitions/0:")),
+        remaining[0].starts_with(&format!("/ir/types/{}/transitions/0:", callable_at + 1))
+            && !remaining[0].contains("generated check"),
         "{remaining:?}"
     );
 }
@@ -4961,7 +5009,7 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
     );
 }
 
-#[trace("TC-2391", "FR-051-AC-41")]
+#[trace("TC-2391", "FR-051-AC-43")]
 #[test]
 fn state_field_binding_moves_are_breaking_for_semantic_and_typescript_consumers() {
     use agent_ix_semantic_compiler::compatibility::{diff, Disposition};

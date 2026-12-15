@@ -357,10 +357,6 @@ impl Lowerer<'_> {
                 sort_identities(&mut fields);
                 result["kind"] = "record".into();
                 result["fields"] = fields.into();
-                let relationships = self.relationships(node, identity, &uses);
-                if !relationships.is_empty() {
-                    result["relationships"] = relationships.into();
-                }
                 let operations = self.operations_for(node, &result["clauses"]);
                 if !operations.is_empty() {
                     result["operations"] = operations.into();
@@ -414,15 +410,6 @@ impl Lowerer<'_> {
                 return None;
             }
         }
-        if result["kind"] != "record"
-            && (uses.contains_key("@relationship") || self.operations.contains_key(name))
-        {
-            self.refuse(
-                node.span.as_ref(),
-                "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
-                "relationships and operations require a record",
-            );
-        }
         if let Some(application) = state_machine {
             self.lower_state_machine(
                 node,
@@ -430,6 +417,27 @@ impl Lowerer<'_> {
                 uses.get("@transition").map_or(&[], Vec::as_slice),
                 &mut result,
             )?;
+        }
+        if result["kind"] == "record" {
+            let relationships = self.relationships(node, identity, &uses);
+            if !relationships.is_empty() {
+                result["relationships"] = relationships.into();
+            }
+        } else {
+            for application in uses.get("@relationship").into_iter().flatten() {
+                self.refuse(
+                    application.span.as_ref(),
+                    "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
+                    "@relationship requires a record",
+                );
+            }
+            if state_machine.is_none() && self.operations.contains_key(name) {
+                self.refuse(
+                    node.span.as_ref(),
+                    "agent-ix.semantic-ir.NODES_ON_NON_RECORD",
+                    "operations require a record or a state machine",
+                );
+            }
         }
         let scalar = self.scalar(node);
         result["constraints"] = self

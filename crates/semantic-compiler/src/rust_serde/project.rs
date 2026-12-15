@@ -724,7 +724,6 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         })
         .map(|entry| entry.identity)
         .collect();
-    generated.checked_mutation = emitted.iter().any(|entry| entry.node.has("stateField"));
     generated
         .admitted
         .extend(crate::enforcement::mutation_pointers(
