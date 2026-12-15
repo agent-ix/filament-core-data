@@ -1,4 +1,3 @@
-use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use ix_trace_rs::implements;
@@ -196,6 +195,7 @@ fn changed_type(
                     previous[member].as_str(),
                     new_types,
                     next[member].as_str(),
+                    (previous, next),
                     Disposition::Breaking,
                 );
                 recorder.record(
@@ -263,13 +263,7 @@ fn changed_type(
     fields(previous, next, old_types, new_types, recorder)?;
     variants(previous, next, old_types, new_types, evidence, recorder);
     positions(identity, previous, next, old_types, new_types, recorder);
-    constraints(
-        previous,
-        next,
-        old_subject.scalar,
-        new_subject.scalar,
-        recorder,
-    );
+    constraints(previous, next, &old_subject, &new_subject, recorder);
     for (collection, family, added, rule) in [
         (
             "relationships",
@@ -416,13 +410,7 @@ fn fields(
                 "the field's integer wire form changed between safe and wide",
             );
         }
-        constraints(
-            original,
-            field,
-            old_subject.scalar,
-            new_subject.scalar,
-            recorder,
-        );
+        constraints(original, field, &old_subject, &new_subject, recorder);
 
         if let Some(disposition) =
             multiplicity_change(&original["multiplicity"], &field["multiplicity"])
@@ -456,6 +444,7 @@ fn fields(
                 original["typeRef"].as_str(),
                 new_types,
                 field["typeRef"].as_str(),
+                (original, field),
                 numbers::reference_change(original, field, &old_subject, &new_subject),
             );
             recorder.record(
@@ -605,6 +594,7 @@ fn positions(
             old["typeRef"].as_str(),
             new_types,
             new["typeRef"].as_str(),
+            (old, new),
             Disposition::Breaking,
         );
         record_members(
@@ -675,6 +665,7 @@ fn variants(
                     original["payloadType"].as_str(),
                     new_types,
                     variant["payloadType"].as_str(),
+                    (original, variant),
                     Disposition::Breaking,
                 );
                 recorder.record(
@@ -703,20 +694,39 @@ fn variants(
 fn constraints(
     previous: &Value,
     next: &Value,
-    before_scalar: Option<&str>,
-    after_scalar: Option<&str>,
+    old_subject: &Subject<'_>,
+    new_subject: &Subject<'_>,
     recorder: &mut Recorder,
 ) {
     let before = by_identity(&previous["constraints"]);
     let after = by_identity(&next["constraints"]);
-    let numeric = before_scalar == after_scalar && numeric_bounds_subject(after_scalar);
+    if previous["constraints"] == next["constraints"] {
+        return;
+    }
+    let bounded = numbers::bounds_change(old_subject, new_subject, previous, next);
+    let numeric =
+        old_subject.scalar == new_subject.scalar && numeric_bounds_subject(new_subject.scalar);
+    let scope = |keyword: &Value| {
+        let bound = numeric && numbers::is_bound(keyword)
+            || new_subject.scalar == Some("string")
+                && matches!(
+                    keyword.as_str(),
+                    Some("minLength" | "maxLength" | "nonEmpty")
+                );
+        if bound {
+            bounded
+        } else {
+            None
+        }
+    };
+    let disposition_for_bound = |keyword: &Value, default: Disposition| match scope(keyword) {
+        Some(Disposition::Additive) if numeric => Disposition::Conditional,
+        Some(disposition) => disposition,
+        None => default,
+    };
     for (identity, constraint) in &before {
         if !after.contains_key(identity) {
-            let disposition = if numeric && numbers::is_bound(&constraint["keyword"]) {
-                Disposition::Conditional
-            } else {
-                Disposition::Additive
-            };
+            let disposition = disposition_for_bound(&constraint["keyword"], Disposition::Additive);
             recorder.record(
                 *identity,
                 "constraint",
@@ -731,11 +741,7 @@ fn constraints(
     for (identity, constraint) in after {
         let keyword = &constraint["keyword"];
         let Some(original) = before.get(identity) else {
-            let disposition = if numeric && numbers::is_bound(keyword) {
-                Disposition::Breaking
-            } else {
-                Disposition::Conditional
-            };
+            let disposition = disposition_for_bound(keyword, Disposition::Conditional);
             recorder.record(
                 identity,
                 "constraint",
@@ -780,32 +786,7 @@ fn constraints(
             }
             continue;
         }
-        let mut disposition = Disposition::Conditional;
-        if numeric && numbers::is_bound(keyword) {
-            disposition = Disposition::Breaking;
-            if original["operands"]
-                .as_object()
-                .is_some_and(|operands| operands.len() == 1)
-                && constraint["operands"]
-                    .as_object()
-                    .is_some_and(|operands| operands.len() == 1)
-            {
-                disposition = match numbers::bound_direction(
-                    &original["operands"]["value"],
-                    &constraint["operands"]["value"],
-                    after_scalar,
-                ) {
-                    Some(Ordering::Equal) => Disposition::Patch,
-                    Some(Ordering::Greater) if numbers::is_lower_bound(keyword) => {
-                        Disposition::Conditional
-                    }
-                    Some(Ordering::Less) if !numbers::is_lower_bound(keyword) => {
-                        Disposition::Conditional
-                    }
-                    _ => Disposition::Breaking,
-                };
-            }
-        }
+        let disposition = disposition_for_bound(keyword, Disposition::Conditional);
         recorder.record(
             identity,
             "constraint",
@@ -1299,7 +1280,7 @@ fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
     let mut current = start;
     while visited.insert(current) {
         chain.terminal = current.to_owned();
-        let Some(definition) = types.get(current).filter(|item| item["kind"] == "alias") else {
+        let Some(definition) = types.get(current) else {
             break;
         };
         for constraint in array(&definition["constraints"]) {
@@ -1315,6 +1296,9 @@ fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
                     .cloned();
             }
         }
+        if definition["kind"] != "alias" {
+            break;
+        }
         match definition["target"].as_str() {
             Some(target) => current = target,
             None => break,
@@ -1327,17 +1311,15 @@ fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
 ///
 /// References that resolve through alias definitions alone to one terminal
 /// type under equal accumulated constraints, decimal policy and unit denote the
-/// same type, a `patch`. Where only the accumulated constraints differ on a
-/// non-numeric type, the move is the constraint change it amounts to:
-/// `additive` when constraints were dropped and `conditional` otherwise. Every
-/// other move, including one through a `reference`-kind definition, is
-/// `fallback`.
+/// same type. Otherwise a supported domain change is classified before using the
+/// fallback for a different type or an unresolved move.
 #[implements("FR-051-AC-27", "FR-051-AC-28", "FR-051-AC-40")]
 fn type_move(
     old_types: &Types<'_>,
     old: Option<&str>,
     new_types: &Types<'_>,
     new: Option<&str>,
+    (old_local, new_local): (&Value, &Value),
     fallback: Disposition,
 ) -> Disposition {
     let (Some(old), Some(new)) = (old, new) else {
@@ -1352,16 +1334,20 @@ fn type_move(
     if before == after {
         return Disposition::Patch;
     }
-    let numeric = numeric_bounds_subject(Subject::resolve(new_types, Some(new)).scalar);
     if before.terminal == after.terminal
         && before.decimal == after.decimal
         && before.unit == after.unit
-        && !numeric
+        && !new_types
+            .get(after.terminal.as_str())
+            .is_some_and(|node| node["kind"] == "reference")
     {
-        return if before.constraints.is_superset(&after.constraints) {
-            Disposition::Additive
-        } else {
-            Disposition::Conditional
+        let old_subject = Subject::resolve(old_types, Some(old));
+        let new_subject = Subject::resolve(new_types, Some(new));
+        return match numbers::bounds_change(&old_subject, &new_subject, old_local, new_local) {
+            Some(Disposition::Breaking) => Disposition::Breaking,
+            Some(Disposition::Additive) => Disposition::Additive,
+            _ if before.constraints.is_superset(&after.constraints) => Disposition::Additive,
+            _ => Disposition::Conditional,
         };
     }
     fallback

@@ -15,7 +15,10 @@
 use ix_trace_rs::implements;
 
 use crate::json::{to_canonical_string, Json};
-use crate::rules::{Document, Resolved};
+use crate::rules::Document;
+
+mod domain;
+pub use domain::{alias_domain_change, bounded_domain_change, referenced_bounds_change};
 
 /// One of the six dispositions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -188,9 +191,14 @@ fn compare_type(
         if earlier_ref.is_none() && later_ref.is_none() {
             continue;
         }
-        if resolved_key(before, earlier_ref) != resolved_key(after, later_ref) {
-            report.note(Classification::Breaking);
-        }
+        report.note(compare_reference(
+            before,
+            earlier_ref,
+            after,
+            later_ref,
+            &[],
+            &[],
+        ));
     }
     let old_policy = earlier.get("unknownPolicy").and_then(Json::as_str);
     let new_policy = later.get("unknownPolicy").and_then(Json::as_str);
@@ -202,7 +210,7 @@ fn compare_type(
         });
     }
 
-    compare_constraints(earlier, later, report);
+    compare_constraints(before, earlier, after, later, report);
     compare_fields(before, earlier, after, later, report);
     compare_variants(
         before,
@@ -218,18 +226,28 @@ fn compare_type(
     compare_clauses(earlier, later, report);
 }
 
-fn resolved_key(document: &Document<'_>, identity: Option<&str>) -> String {
-    let identity = match identity {
-        Some(identity) => identity,
-        None => return String::new(),
-    };
-    match document.resolve(identity) {
-        Some(Resolved::Node(resolved)) => resolved
-            .get("identity")
-            .and_then(Json::as_str)
-            .unwrap_or(identity)
-            .to_string(),
-        Some(Resolved::Native(_)) | None => identity.to_string(),
+fn compare_reference<'a>(
+    before: &Document<'a>,
+    earlier: Option<&'a str>,
+    after: &Document<'a>,
+    later: Option<&'a str>,
+    before_constraints: &[&'a Json],
+    after_constraints: &[&'a Json],
+) -> Classification {
+    if earlier == later {
+        return Classification::Patch;
+    }
+    match (earlier, later) {
+        (Some(earlier), Some(later)) => alias_domain_change(
+            earlier,
+            later,
+            |id| before.type_of(id),
+            |id| after.type_of(id),
+            before_constraints,
+            after_constraints,
+        )
+        .unwrap_or(Classification::Breaking),
+        _ => Classification::Breaking,
     }
 }
 
@@ -241,9 +259,26 @@ fn identity_of(node: &Json) -> &str {
     node.get("identity").and_then(Json::as_str).unwrap_or("")
 }
 
-fn compare_constraints(earlier: &Json, later: &Json, report: &mut Report) {
+fn compare_constraints(
+    before_doc: &Document<'_>,
+    earlier: &Json,
+    after_doc: &Document<'_>,
+    later: &Json,
+    report: &mut Report,
+) {
     let before = members(earlier, "constraints");
     let after = members(later, "constraints");
+    if before != after {
+        if let Some(disposition) = referenced_bounds_change(
+            identity_of(earlier),
+            identity_of(later),
+            |id| before_doc.type_of(id),
+            |id| after_doc.type_of(id),
+        ) {
+            report.note(disposition);
+            return;
+        }
+    }
     for constraint in before {
         let identity = identity_of(constraint);
         match after.iter().find(|other| identity_of(other) == identity) {
@@ -404,11 +439,14 @@ fn compare_field(
     if earlier.get("name") != later.get("name") {
         report.note(Classification::Breaking);
     }
-    if resolved_key(before_doc, earlier.get("typeRef").and_then(Json::as_str))
-        != resolved_key(after_doc, later.get("typeRef").and_then(Json::as_str))
-    {
-        report.note(Classification::Breaking);
-    }
+    report.note(compare_reference(
+        before_doc,
+        earlier.get("typeRef").and_then(Json::as_str),
+        after_doc,
+        later.get("typeRef").and_then(Json::as_str),
+        &members(earlier, "constraints").iter().collect::<Vec<_>>(),
+        &members(later, "constraints").iter().collect::<Vec<_>>(),
+    ));
     if earlier
         .get("nullable")
         .and_then(Json::as_bool)
@@ -473,13 +511,14 @@ fn compare_variants(
                 if variant.get("name") != other.get("name") {
                     report.note(Classification::Breaking);
                 }
-                if resolved_key(
+                report.note(compare_reference(
                     before_doc,
                     variant.get("payloadType").and_then(Json::as_str),
-                ) != resolved_key(after_doc, other.get("payloadType").and_then(Json::as_str))
-                {
-                    report.note(Classification::Breaking);
-                }
+                    after_doc,
+                    other.get("payloadType").and_then(Json::as_str),
+                    &[],
+                    &[],
+                ));
             }
         }
     }
@@ -511,17 +550,17 @@ fn compare_positions(
         report.note(Classification::Breaking);
     }
     for (earlier_position, later_position) in before.iter().zip(after.iter()) {
-        if identity_of(earlier_position) != identity_of(later_position)
-            || resolved_key(
-                before_doc,
-                earlier_position.get("typeRef").and_then(Json::as_str),
-            ) != resolved_key(
-                after_doc,
-                later_position.get("typeRef").and_then(Json::as_str),
-            )
-        {
+        if identity_of(earlier_position) != identity_of(later_position) {
             report.note(Classification::Breaking);
         }
+        report.note(compare_reference(
+            before_doc,
+            earlier_position.get("typeRef").and_then(Json::as_str),
+            after_doc,
+            later_position.get("typeRef").and_then(Json::as_str),
+            &[],
+            &[],
+        ));
     }
 }
 

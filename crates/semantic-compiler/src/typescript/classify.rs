@@ -1,33 +1,12 @@
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
+pub(super) use agent_ix_semantic_ir::compat::Classification;
+use agent_ix_semantic_ir::compat::{alias_domain_change, referenced_bounds_change};
 use agent_ix_semantic_ir::json::{try_to_canonical_string, Json};
 use ix_trace_rs::implements;
 
 use super::normalized::materialize;
 use crate::{array, NULL};
-
-#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
-pub(super) enum Classification {
-    Patch,
-    Additive,
-    Conditional,
-    Unknown,
-    Breaking,
-    Invalid,
-}
-
-impl Classification {
-    pub(super) const fn as_str(self) -> &'static str {
-        match self {
-            Self::Patch => "patch",
-            Self::Additive => "additive",
-            Self::Conditional => "conditional",
-            Self::Unknown => "unknown",
-            Self::Breaking => "breaking",
-            Self::Invalid => "invalid",
-        }
-    }
-}
 
 type Declarations<'a> = BTreeMap<&'a str, &'a Json>;
 
@@ -170,20 +149,32 @@ impl Context<'_> {
                 Classification::Conditional
             });
         }
-        let constraints = compare_members(
-            before,
-            after,
-            "constraints",
-            Some(Classification::Conditional),
-            Classification::Conditional,
-            |left, right| {
-                if same(Some(left), Some(right)) {
-                    Classification::Patch
-                } else {
-                    Classification::Conditional
-                }
-            },
-        );
+        let bounds = changed(before, after, &["constraints"])
+            .then(|| {
+                referenced_bounds_change(
+                    text(before, "identity")?,
+                    text(after, "identity")?,
+                    |id| self.before_types.get(id).copied(),
+                    |id| self.after_types.get(id).copied(),
+                )
+            })
+            .flatten();
+        let constraints = bounds.unwrap_or_else(|| {
+            compare_members(
+                before,
+                after,
+                "constraints",
+                Some(Classification::Conditional),
+                Classification::Conditional,
+                |left, right| {
+                    if same(Some(left), Some(right)) {
+                        Classification::Patch
+                    } else {
+                        Classification::Conditional
+                    }
+                },
+            )
+        });
         let variants = compare_members(
             before,
             after,
@@ -269,11 +260,19 @@ impl Context<'_> {
             rank = rank.max(Classification::Conditional);
         }
         if changed(before, after, &["typeRef"]) {
-            let left = representation(&self.before_types, text(before, "typeRef"));
-            let right = representation(&self.after_types, text(after, "typeRef"));
-            if !left.same(right) {
-                return Classification::Breaking;
-            }
+            let moved = text(before, "typeRef")
+                .zip(text(after, "typeRef"))
+                .and_then(|(left, right)| {
+                    alias_domain_change(
+                        left,
+                        right,
+                        |id| self.before_types.get(id).copied(),
+                        |id| self.after_types.get(id).copied(),
+                        &array(before, "constraints").iter().collect::<Vec<_>>(),
+                        &array(after, "constraints").iter().collect::<Vec<_>>(),
+                    )
+                });
+            rank = rank.max(moved.unwrap_or(Classification::Breaking));
         }
         let lower = get(before, "multiplicity");
         let upper = get(after, "multiplicity");
@@ -357,45 +356,6 @@ fn indexed(nodes: &[Json]) -> Declarations<'_> {
         }
     }
     index
-}
-
-#[derive(Clone, Copy)]
-enum Representation<'a> {
-    Defined(&'a Json),
-    Missing,
-    Cycle,
-}
-
-impl Representation<'_> {
-    fn same(self, other: Self) -> bool {
-        match (self, other) {
-            (Self::Defined(left), Self::Defined(right)) => !changed(
-                left,
-                right,
-                &["kind", "scalar", "target", "items", "values"],
-            ),
-            (Self::Missing, Self::Missing) | (Self::Cycle, Self::Cycle) => true,
-            _ => false,
-        }
-    }
-}
-
-fn representation<'a>(types: &Declarations<'a>, first: Option<&str>) -> Representation<'a> {
-    let mut seen = HashSet::new();
-    let mut identity = first;
-    while let Some(current) = identity {
-        if !seen.insert(current) {
-            return Representation::Cycle;
-        }
-        let Some(node) = types.get(current) else {
-            return Representation::Missing;
-        };
-        if text(node, "kind") != Some("alias") {
-            return Representation::Defined(node);
-        }
-        identity = text(node, "target");
-    }
-    Representation::Missing
 }
 
 fn residue_changed(before: &Json, after: &Json, modeled: &[&str]) -> bool {

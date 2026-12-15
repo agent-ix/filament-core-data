@@ -1,0 +1,94 @@
+{
+	"id": "CONS-068",
+	"title": "Tightening a redundant length operand preserves the effective interval",
+	"family": "constraint",
+	"class": "evolution",
+	"kind": "compatibility",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/0/identity",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/0/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/text-effective-min",
+				"keyword": "minLength",
+				"operands": {
+					"value": 5
+				},
+				"appliesTo": "ix://agent-ix/conformance/Text",
+				"diagnosticCode": "agent-ix.conformance.TEXT_MIN_LENGTH",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 2,
+						"startColumn": 3
+					}
+				}
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/0/constraints/0/operands/value",
+			"value": 1
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/0/constraints/0/operands/value",
+			"value": 3
+		}
+	],
+	"beforeBase": "core-2-0",
+	"beforeOps": [
+		{
+			"op": "test",
+			"path": "/ir/types/0/identity",
+			"value": "ix://agent-ix/conformance/Text"
+		},
+		{
+			"op": "add",
+			"path": "/ir/types/0/constraints/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/constraint/text-effective-min",
+				"keyword": "minLength",
+				"operands": {
+					"value": 5
+				},
+				"appliesTo": "ix://agent-ix/conformance/Text",
+				"diagnosticCode": "agent-ix.conformance.TEXT_MIN_LENGTH",
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 2,
+						"startColumn": 3
+					}
+				}
+			}
+		}
+	],
+	"covers": ["CR-constraint"],
+	"decidedBy": "compatibility",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Compatibility",
+			"quote": "Required additions, removals, incompatible meaning/type changes, stable identity"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": [],
+		"classification": "patch"
+	}
+}

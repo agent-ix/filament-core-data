@@ -1089,7 +1089,7 @@ fn type_reference_moves_resolve_through_aliases_only() {
             ("Words", Disposition::Patch, "alias of the same type"),
             (
                 "Strict",
-                Disposition::Conditional,
+                Disposition::Breaking,
                 "alias adding a constraint",
             ),
             ("Ref", Disposition::Breaking, "reference-kind definition"),

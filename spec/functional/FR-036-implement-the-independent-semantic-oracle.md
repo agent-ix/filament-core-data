@@ -111,6 +111,7 @@ from no implementation under test.
 | FR-036-AC-29 | The oracle admits a `date-time` with a leap second at 23:59:60 UTC (with `Z` or with an offset), with a fraction, in the year 0000, and with a lower-case `t` or `z`. | Test |
 | FR-036-AC-30 | No corpus case builds a bundle whose `constructs` declare a construct of the alias shape, the one construct shape the oracle does not model, so no case depends on it. | Test |
 | FR-036-AC-31 | An added enum or union variant classifies `breaking` with no after-bundle consumer policy or with `unknownExtensions: reject`, and `additive` with `unknownExtensions: preserve` or `surface`. | Test |
+| FR-036-AC-32 | The oracle rejects formerly admitted payloads after supported bounds narrow, classifies that change `breaking`, and keeps a redundant length edit `patch`. Moving between equivalent aliases is `patch`; moving to a stricter alias that rejects the same payload is `breaking`. | Test |
 
 ## Dependencies
 
