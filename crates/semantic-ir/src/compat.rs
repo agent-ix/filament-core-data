@@ -274,6 +274,8 @@ fn compare_constraints(
             identity_of(later),
             |id| before_doc.type_of(id),
             |id| after_doc.type_of(id),
+            &[],
+            &[],
         ) {
             report.note(disposition);
             return;
@@ -439,14 +441,33 @@ fn compare_field(
     if earlier.get("name") != later.get("name") {
         report.note(Classification::Breaking);
     }
+    let old_ref = earlier.get("typeRef").and_then(Json::as_str);
+    let new_ref = later.get("typeRef").and_then(Json::as_str);
+    let old_local = members(earlier, "constraints");
+    let new_local = members(later, "constraints");
+    let old_bounds: Vec<_> = old_local.iter().collect();
+    let new_bounds: Vec<_> = new_local.iter().collect();
     report.note(compare_reference(
         before_doc,
-        earlier.get("typeRef").and_then(Json::as_str),
+        old_ref,
         after_doc,
-        later.get("typeRef").and_then(Json::as_str),
-        &members(earlier, "constraints").iter().collect::<Vec<_>>(),
-        &members(later, "constraints").iter().collect::<Vec<_>>(),
+        new_ref,
+        &old_bounds,
+        &new_bounds,
     ));
+    if old_local != new_local {
+        let bounds = old_ref.zip(new_ref).and_then(|(old, new)| {
+            referenced_bounds_change(
+                old,
+                new,
+                |id| before_doc.type_of(id),
+                |id| after_doc.type_of(id),
+                &old_bounds,
+                &new_bounds,
+            )
+        });
+        report.note(bounds.unwrap_or(Classification::Conditional));
+    }
     if earlier
         .get("nullable")
         .and_then(Json::as_bool)

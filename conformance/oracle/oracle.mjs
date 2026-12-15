@@ -1953,6 +1953,7 @@ const MODELLED_TYPE_MEMBERS = [
 
 /** Members of a field the classifier models change-by-change. */
 const MODELLED_FIELD_MEMBERS = [
+	"constraints",
 	"defaultKind",
 	"defaultValue",
 	"identity",
@@ -1990,9 +1991,11 @@ function constraintSubject(types, identity, local) {
 	const shape = resolve(types, identity);
 	if (shape.status !== "resolved" || shape.kind === "reference") return;
 	const chain = shape.chain.map((name) => types.get(name)).filter(isObject);
+	const terminal = shape.chain.at(-1);
 	return {
-		terminal: shape.chain.at(-1),
-		scalar: shape.scalar,
+		terminal,
+		scalar:
+			terminal === "ix://filament/native/Rational" ? undefined : shape.scalar,
 		decimal: [local, ...chain].find((node) => node?.decimal)?.decimal,
 		unit: [local, ...chain].find((node) => node?.unit)?.unit,
 		constraints: [local, ...chain].flatMap((node) =>
@@ -2402,6 +2405,19 @@ export function classify(beforeBundle, afterBundle) {
 				disposition,
 				at,
 				`field ${identity} moved from ${prior.field.typeRef} to ${field.typeRef}`,
+			);
+		}
+		if (
+			canonical(prior.field.constraints ?? []) !==
+			canonical(field.constraints ?? [])
+		) {
+			record(
+				boundedChange(
+					constraintSubject(beforeTypes, prior.field.typeRef, prior.field),
+					constraintSubject(afterTypes, field.typeRef, field),
+				) ?? "conditional",
+				at,
+				`field ${identity} changed its constraints`,
 			);
 		}
 		if (prior.field.unit !== field.unit) {

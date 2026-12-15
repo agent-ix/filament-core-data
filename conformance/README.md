@@ -115,6 +115,17 @@ The Pydantic BaseModel reader in the [published kernel v0.3.1](https://github.co
 accepted `FieldDecl` in `PAR-0023` and rejected `PAR-0026`, which adds only
 `undeclared: 1` to that payload.
 
+In 7.0.0 the corpus owner recorded a `corpus-defect` verdict for `CONS-004`
+under [PLAT-293](https://linear.app/agent-ix/issue/PLAT-293). Its expectation
+changes from `conditional` to `breaking`. Increasing `Text.minLength` from 1
+to 5 rejects an old one-code-point payload in generated JSON Schema and in
+the independent instance oracle. `CONS-067` verifies that increasing the
+integer minimum from 0 to 1 rejects 0. `CONS-068` covers an unchanged
+interval when a redundant length bound changes. `CONS-069` verifies that a
+field-local bound narrows the inherited text type. `COMP-009` and `COMP-010`
+distinguish an alias with equal constraints from an alias that refuses a
+payload formerly accepted by the field.
+
 ## Running it
 
 ```bash

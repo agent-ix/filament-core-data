@@ -146,6 +146,9 @@ fn alias<'a>(start: &'a str, lookup: impl Fn(&str) -> Option<&'a Json>) -> Optio
     let mut visited = BTreeSet::new();
     while visited.insert(result.terminal) {
         let Some(node) = lookup(result.terminal) else {
+            if result.terminal == "ix://filament/native/Rational" {
+                return Some(result);
+            }
             result.scalar = native_scalar(result.terminal);
             return result.scalar.map(|_| result);
         };
@@ -172,12 +175,16 @@ pub fn referenced_bounds_change<'a>(
     after: &'a str,
     old_lookup: impl Fn(&str) -> Option<&'a Json>,
     new_lookup: impl Fn(&str) -> Option<&'a Json>,
+    before_local: &[&'a Json],
+    after_local: &[&'a Json],
 ) -> Option<Classification> {
-    let before = alias(before, old_lookup)?;
-    let after = alias(after, new_lookup)?;
+    let mut before = alias(before, old_lookup)?;
+    let mut after = alias(after, new_lookup)?;
     if before.scalar != after.scalar || before.decimal != after.decimal {
         return None;
     }
+    before.constraints.extend(before_local);
+    after.constraints.extend(after_local);
     bounded_domain_change(
         before.scalar?,
         before.decimal,

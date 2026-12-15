@@ -36,6 +36,7 @@ const TYPE_MEMBERS: &[&str] = &[
     "stateField",
 ];
 const FIELD_MEMBERS: &[&str] = &[
+    "constraints",
     "identity",
     "name",
     "typeRef",
@@ -156,6 +157,8 @@ impl Context<'_> {
                     text(after, "identity")?,
                     |id| self.before_types.get(id).copied(),
                     |id| self.after_types.get(id).copied(),
+                    &[],
+                    &[],
                 )
             })
             .flatten();
@@ -259,20 +262,36 @@ impl Context<'_> {
         if changed(before, after, &["defaultKind", "defaultValue"]) {
             rank = rank.max(Classification::Conditional);
         }
+        let references = text(before, "typeRef").zip(text(after, "typeRef"));
+        let previous_constraints = array(before, "constraints");
+        let next_constraints = array(after, "constraints");
+        let before_bounds: Vec<_> = previous_constraints.iter().collect();
+        let after_bounds: Vec<_> = next_constraints.iter().collect();
         if changed(before, after, &["typeRef"]) {
-            let moved = text(before, "typeRef")
-                .zip(text(after, "typeRef"))
-                .and_then(|(left, right)| {
-                    alias_domain_change(
-                        left,
-                        right,
-                        |id| self.before_types.get(id).copied(),
-                        |id| self.after_types.get(id).copied(),
-                        &array(before, "constraints").iter().collect::<Vec<_>>(),
-                        &array(after, "constraints").iter().collect::<Vec<_>>(),
-                    )
-                });
+            let moved = references.and_then(|(left, right)| {
+                alias_domain_change(
+                    left,
+                    right,
+                    |id| self.before_types.get(id).copied(),
+                    |id| self.after_types.get(id).copied(),
+                    &before_bounds,
+                    &after_bounds,
+                )
+            });
             rank = rank.max(moved.unwrap_or(Classification::Breaking));
+        }
+        if previous_constraints != next_constraints {
+            let bounds = references.and_then(|(left, right)| {
+                referenced_bounds_change(
+                    left,
+                    right,
+                    |id| self.before_types.get(id).copied(),
+                    |id| self.after_types.get(id).copied(),
+                    &before_bounds,
+                    &after_bounds,
+                )
+            });
+            rank = rank.max(bounds.unwrap_or(Classification::Conditional));
         }
         let lower = get(before, "multiplicity");
         let upper = get(after, "multiplicity");

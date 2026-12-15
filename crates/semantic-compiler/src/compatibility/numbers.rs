@@ -72,8 +72,14 @@ pub(super) fn bounds_change(
     original: &Value,
     changed: &Value,
 ) -> Option<Disposition> {
-    let before_policy = original.get("decimal").or(before.decimal);
-    let after_policy = changed.get("decimal").or(after.decimal);
+    let before_policy = original
+        .get("decimal")
+        .filter(|policy| !policy.is_null())
+        .or(before.decimal);
+    let after_policy = changed
+        .get("decimal")
+        .filter(|policy| !policy.is_null())
+        .or(after.decimal);
     if before.scalar != after.scalar || before_policy != after_policy {
         return None;
     }
@@ -95,7 +101,8 @@ pub(super) fn bounds_change(
         )? {
             Classification::Breaking => Disposition::Breaking,
             Classification::Additive => Disposition::Additive,
-            _ => Disposition::Patch,
+            Classification::Patch => Disposition::Patch,
+            _ => return None,
         },
     )
 }

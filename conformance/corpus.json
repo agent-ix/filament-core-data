@@ -989,6 +989,12 @@
 			"class": "evolution"
 		},
 		{
+			"id": "CONS-069",
+			"path": "conformance/cases/constraint/CONS-069.json",
+			"family": "constraint",
+			"class": "evolution"
+		},
+		{
 			"id": "DEF-001",
 			"path": "conformance/cases/field-default/DEF-001.json",
 			"family": "field-default",
