@@ -158,7 +158,7 @@ cross-language gate.
 | Decision | What the contract says | What this backend does | Filed as |
 |---|---|---|---|
 | `format` names | `agent-ix:plain-text` is the only published format name, and no artifact states its language | Refuses with `UNKNOWN_FORMAT`. Registering a check would be inventing a cross-language rule | [#58](https://github.com/agent-ix/filament-core-data/issues/58) |
-| Source licence expression | `target-contract.schema.json` fixes `customSourceLicense` as a `const` of `AGPL-3.0-or-later`; since the relicensing of #140 the program's licence clause and `package.json` agree | Emits `AGPL-3.0-or-later`, so the contract and the emitted crate no longer diverge | [#57](https://github.com/agent-ix/filament-core-data/issues/57), [#140](https://github.com/agent-ix/filament-core-data/issues/140) |
+| Source licence expression | The [generated package contract](generated-packages.md#source-license) defines the target contract's `customSourceLicense` | The generated `Cargo.toml` declares the same SPDX expression | [PLAT-229](https://linear.app/agent-ix/issue/PLAT-229) |
 
 ## GAP-002 — the locus path pattern under RE2
 
@@ -172,7 +172,7 @@ engine reading the pattern out of `schema/semantic/v1/common.schema.json`
 rather than a retyped copy.
 
 The corpus once budgeted this slot one divergence for exactly this gap. The
-budget is withdrawn: `conformance/thresholds.json` says "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none.", and
+budget is withdrawn: `conformance/thresholds.json` says "No divergence is permitted. FR-057 answers the GAP-002 pattern exactly and the adapter registers none. `mutationDetectionScore` is the score `make rust-deep` measures: 46 mutants (23 in emitted source, 23 in published data), each caught by exactly one named detector.", and
 `conformance/divergences.json` carries no row for this adapter, because the
 validator decides the published language exactly rather than approximating it.
 

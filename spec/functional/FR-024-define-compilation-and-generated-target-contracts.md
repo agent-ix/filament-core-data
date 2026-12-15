@@ -30,6 +30,8 @@ TypeScript, and Python without selecting an unqualified backend implementation.
 
 - Compiler orchestration SHALL validate and normalize the complete locked input before any backend writes output.
 - Every backend SHALL declare the IR contract versions and features it supports.
+- The published target contract SHALL require `customSourceLicense: AGPL-3.0-only` for generated package source.
+- When a backend emits a package manifest with a license field, the field SHALL equal the target contract's `customSourceLicense`.
 - Every diagnostic SHALL carry a stable namespaced code, severity, message, source locus, owning input identity, causal chain, related loci, and emission-blocking disposition.
 - JSON Schema output SHALL preserve modular stable identities, references, constraints, and explicit unknown-field policies.
 - Rust output SHALL expose native structs, enums, newtypes, unions, Serde behavior, and framework-neutral validation/conversion surfaces.
@@ -52,6 +54,8 @@ TypeScript, and Python without selecting an unqualified backend implementation.
 | FR-024-AC-5 | Backend selection evidence distinguishes qualified upstream generation from retained custom implementation. | Analysis |
 | FR-024-AC-6 | The contract requires AGPL-3.0-or-later licensing for Agent IX custom compiler and codegen sources. | Inspection |
 | FR-024-AC-7 | Independent source adapters and backends report equivalent failures through the same diagnostic envelope and stable code family. | Test |
+| FR-024-AC-8 | Every published target fixture validates with `customSourceLicense: AGPL-3.0-only`. The schema refuses the former `AGPL-3.0-or-later` expression on the same fixture. | Test |
+| FR-024-AC-9 | The emitted Rust `Cargo.toml` and TypeScript `package.json` each carry a `license` equal to the corresponding published target contract's `customSourceLicense`. | Test |
 
 ## Dependencies
 

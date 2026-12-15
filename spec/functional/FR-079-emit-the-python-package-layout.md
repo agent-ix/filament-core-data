@@ -42,6 +42,7 @@ example, and SHALL publish none of it.
 
 - The emitter SHALL run the inspection in `enforce` mode before it writes anything under `python_backend/generated/`, so no package that degrades a constraint is ever written and then imported.
 - The layout SHALL be one package directory per demonstrated profile, with one module per input document and an `__init__.py`.
+- Each emitted package README SHALL declare the generated source license required by [FR-024](./FR-024-define-compilation-and-generated-target-contracts.md).
 - Each `__init__.py` SHALL export a stable, sorted `__all__`, so an added type is a visible diff rather than a re-ordering.
 - If one module declares a type name twice, then the emitter SHALL raise naming the module and the name, because one declaration would shadow the other inside a single namespace.
 - Where two modules each declare a type of the same name, the emitter SHALL exclude that name from `__all__`, keep both reachable as `<module>.<Name>`, and record the collision in the README. This is the measured case and not a hypothetical: the pinned generator mints a class from an inline enum's *property* name, so two documents that each declare a `preservation` enum both emit a `Preservation`, and they are different types. Seven such names arise across the thirteen published documents. A flat namespace cannot hold both, and re-exporting one would hide the other silently, which is the failure this layout exists to prevent.

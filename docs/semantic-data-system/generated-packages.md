@@ -109,6 +109,13 @@ and deployment policy. A consumer-specific adapter package may depend on both a
 semantic package and one of those frameworks; the semantic package may not
 depend back on the adapter.
 
+## Source license
+
+Generated package source uses `AGPL-3.0-only`. A generated package manifest's
+`license` field carries the same SPDX expression as the published target
+contract's `customSourceLicense`. Third-party dependencies retain their upstream
+licenses and attribution.
+
 ## Determinism and publication
 
 Given the same accepted source, package metadata, profile, and compiler version,

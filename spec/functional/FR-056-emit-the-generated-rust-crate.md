@@ -78,7 +78,7 @@ not restated here.
 
 ### Crate manifest
 
-- `Cargo.toml` SHALL declare `license = "AGPL-3.0-or-later"`, `publish = false`,
+- `Cargo.toml` SHALL declare `license = "AGPL-3.0-only"`, `publish = false`,
   `edition` and the backend's declared `rust-version`, and exactly one
   `[dependencies]` entry, `serde` with `features = ["derive"]` at an exact
   `=` version.
@@ -103,9 +103,8 @@ not restated here.
   exact version and declared as the generated crate's only runtime dependency;
   and `serde_json`, pinned to an exact version and declared as a
   dev-dependency of the consumer crates alone.
-- Both crates are published under `MIT OR Apache-2.0`, which is compatible with
-  `AGPL-3.0-or-later`, so an AGPL-3.0-or-later distribution of this work carries them
-  lawfully.
+- Both crates are published under `MIT OR Apache-2.0` and keep their upstream
+  license declarations and attribution.
 - `THIRD-PARTY-NOTICES.md` SHALL carry one entry per third-party crate naming
   its exact version, its SPDX licence identifier, and the location of its
   preserved upstream licence text.
@@ -217,7 +216,7 @@ that decision requires.
 | FR-056-CON-1 | `emitCrate` SHALL be pure — it returns bytes and touches no filesystem — and `generateRust` SHALL be the only module that writes. | Purity | Analysis |
 | FR-056-CON-2 | No emitted byte SHALL depend on the clock, the environment, the hostname, the working directory, the locale, or any absolute path. | Determinism | Analysis and test |
 | FR-056-CON-3 | Every crate manifest this work produces, emitted or hand-written, SHALL carry `publish = false`. | Safety | Analysis and test |
-| FR-056-CON-4 | The emitted `LICENSE` SHALL be the repository's `LICENSE` verbatim, and the crate SHALL declare `AGPL-3.0-or-later` with no carve-out. | Compliance | Byte comparison |
+| FR-056-CON-4 | The emitted `LICENSE` SHALL be the repository's `LICENSE` verbatim, and the crate SHALL declare the source license that FR-024 requires. | Compliance | Byte comparison |
 | FR-056-CON-5 | Generation SHALL write no file into the repository working tree outside the request's `outputRoot`. | Safety | Test |
 | FR-056-CON-6 | This work SHALL use only third-party crates that are pinned to an exact version, carry an SPDX identifier compatible with `AGPL-3.0-or-later`, and have an entry in `THIRD-PARTY-NOTICES.md` preserving the upstream licence text location. | Compliance | Analysis |
 | FR-056-CON-7 | Every diagnostic this requirement raises SHALL name a code the FR-058 registry declares. | Correctness | Analysis |
@@ -228,7 +227,7 @@ that decision requires.
 | ID | Criteria | Verification |
 |---|---|---|
 | FR-056-AC-1 | Generating from each of the four corpus bases produces a crate that `cargo build --offline` compiles with no warning under `-D warnings`, with `#![deny(missing_docs)]` in force. | Test (TC-666) |
-| FR-056-AC-2 | The emitted `Cargo.toml` declares `AGPL-3.0-or-later`, `publish = false`, exactly one dependency (`serde`) pinned with `=`, and the `rust-version` the backend declares. | Analysis (TC-667) |
+| FR-056-AC-2 | The emitted `Cargo.toml` declares `AGPL-3.0-only`, `publish = false`, exactly one dependency (`serde`) pinned with `=`, and the `rust-version` the backend declares. | Analysis (TC-667) |
 | FR-056-AC-4 | `SemanticType` has exactly one variant per generated type, and a consumer matching exhaustively over it fails to compile when a type is added. | Test (TC-669) |
 | FR-056-AC-5 | The output manifest names every emitted file, every named file exists, and no file exists that the manifest does not name. | Test (TC-670) |
 | FR-056-AC-6 | A document that produces a blocking diagnostic emits zero files and at least one diagnostic, and leaves the output root empty. | Test (TC-671) |

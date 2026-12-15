@@ -275,7 +275,7 @@ function manifestGate() {
 		}
 	}
 	for (const [key, value] of [
-		["license", "AGPL-3.0-or-later"],
+		["license", "AGPL-3.0-only"],
 		["edition", "2021"],
 	]) {
 		if (!new RegExp(`^${key}\\s*=\\s*"${value}"$`, "m").test(text)) {
