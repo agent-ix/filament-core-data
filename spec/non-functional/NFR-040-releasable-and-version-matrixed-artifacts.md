@@ -1,100 +1,72 @@
 ---
 id: NFR-040
-title: "Releasable and version-matrixed artifacts"
+title: "Reproducible and attributable compiler release artifacts"
 type: NFR
 relationships:
   - target: "ix://agent-ix/filament-core-data/NFR-019"
     type: "depends_on"
 ---
-# NFR-040: Releasable and version-matrixed artifacts
+# NFR-040: Reproducible and attributable compiler release artifacts
 
 ## Statement
 
-The release process SHALL publish only artifacts that identify the source, compiler, IR, backend and schema they were produced from.
+The compiler release rehearsal SHALL preserve evidence of the exact artifacts, producer inputs, and tests the owner evaluated.
 
-The release process SHALL declare a version combination as supported only where that combination has been measured against the conformance corpus.
+The compiler release process SHALL qualify Semantic IR 2.0.0 using the registered conformance corpus and installed language consumers.
 
 ## Scope
 
-- Applies to: the compiler, the semantic IR, each generation backend, and each
-  generated package, which version independently and are consumed independently.
-- Applies to: the declared support matrix over source format, compiler version,
-  IR contract version, backend version, runtime language version and generated
-  package version.
-- Out of scope: where artifacts are published. Nothing here publishes to any
-  public registry, and release remains manual — that policy is settled elsewhere
-  and this requirement does not reopen it.
-- Out of scope: the decision to release at all, which is a human go/no-go.
+- Applies to the semantic compiler source release and its generated target
+  packages used as install canaries.
+- Semantic IR 2.0.0 is the only supported contract in this rehearsal.
+- Production publication, registry configuration and consumer migration are
+  outside the rehearsal. The owner decides release readiness.
 
 ## Rationale
 
-This requirement answers [filament-core-data#26](https://github.com/agent-ix/filament-core-data/issues/26).
+This requirement follows the September 18 scope amendment in
+[PLAT-254](https://linear.app/agent-ix/issue/PLAT-254).
+The historical IR contracts were retired. An earlier compiler artifact used
+for a local rollback is rehearsal evidence, with no additional support claim.
 
-Four things version independently here and are consumed independently: the
-compiler, the IR contract, each backend, and each generated package. A consumer
-holds some combination of them, and today nothing states which combinations are
-supported — so every combination is either implicitly supported, which no
-evidence backs, or implicitly unsupported, which would make the artifacts
-unusable. Neither is a position this repository has taken deliberately.
-
-A generated package that does not carry its own provenance cannot be diagnosed
-after the fact. When a consumer reports that a type is wrong, the first question
-is which compiler, which IR version and which backend produced it; an artifact
-that cannot answer turns a bounded investigation into an unbounded one. The
-generated crates already carry compiler, IR-version and backend provenance for
-exactly this reason — this requirement generalises the property rather than
-inventing it.
-
-"Supported" is only meaningful if it is measured. A matrix that lists
-combinations nobody ran is a claim, and the conformance corpus is the thing that
-turns it into evidence. So the matrix is derived from what was measured rather
-than asserted alongside it, which also means a combination cannot quietly remain
-listed after it stops passing.
-
-Rollback is included because a release process that cannot be reversed is one
-that has to be right first time. Rehearsing it matters more than documenting it:
-a procedure nobody has executed is an assumption.
+The same-candidate corpus run establishes what the compiler did against the
+contract. Install canaries exercise the delivered artifacts. A rollback that
+reselects an earlier artifact must succeed without rebuilding or deleting it.
+These tests give the owner separate evidence for installation, compatibility
+and operational recovery.
 
 ## Measurement and Evaluation
 
 | Metric | Target | Threshold | Method |
 |--------|--------|-----------|--------|
-| Published artifacts identifying source, compiler, IR, backend and schema | all | all | Inspection |
-| Declared supported combinations measured against the conformance corpus | all | all | Test |
-| Supported combinations listed but unmeasured | 0 | 0 | Analysis |
-| Rehearsed rollback procedures | 1 | 1 | Demonstration |
-| Artifacts published to a public registry | 0 | 0 | Inspection |
-| Release workflows with a trigger other than manual dispatch | 0 | 0 | Inspection |
+| Rehearsed artifacts carrying verifiable provenance | All | All | Test |
+| Supported IR contract versions qualified by a complete corpus run | One | One | Test |
+| Byte differences between independent staging runs for the same source and toolchain | 0 | 0 | Test |
+| Successful restores of a previously staged artifact | One | One | Demonstration |
+| External publishing actions in the rehearsal | 0 | 0 | Inspection |
 
 ## Verification
 
-Read each published artifact and confirm it names the source identity and
-version, the compiler version, the IR contract version, the backend identity and
-version, and the schema version it was produced against. Confirm the support
-matrix names only combinations for which a corpus run exists, and that removing
-a combination's evidence removes it from the matrix rather than leaving it
-listed.
-
-Rehearse a rollback: publish, roll back, and confirm the previously published
-compatible artifacts remain retrievable — a rollback that removes them is a
-withdrawal, which is a different operation with different consequences.
-
-Confirm by inspection that no workflow publishes to a public registry and that
-every release workflow is manually dispatched.
+Run [FR-158](../functional/FR-158-rehearse-the-semantic-compiler-release.md)
+in two staging directories with one source revision and toolchain. Compare
+the compiler and canary package archive bytes. Verify the provenance and
+record the compiler, backend, IR and schema material against the actual
+artifacts exercised. Inspect the local rollback and release assessment. Keep
+the artifact results together with the candidate's compatibility evidence.
 
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
 |----|----------|--------------|
-| NFR-040-AC-1 | Every published artifact identifies its source identity and version, compiler version, IR contract version, backend identity and version, and schema version. | Inspection |
-| NFR-040-AC-2 | Every combination the version matrix declares carries a conformance corpus run, and removing a combination's run removes its row | Test |
-| NFR-040-AC-3 | Two builds of one artifact from one source produce identical bytes, so a published artifact can be reproduced rather than trusted | Test |
-| NFR-040-AC-4 | A rollback is rehearsed, and previously published compatible artifacts remain retrievable afterwards | Demonstration |
-| NFR-040-AC-5 | No artifact is published to any public registry, and every release workflow is manually dispatched | Inspection |
-| NFR-040-AC-6 | An install-from-artifact consumer exists for each generated language and builds against the published artifact rather than the working tree | Test |
-| NFR-040-AC-7 | The first supported version and its downstream canaries are named by a recorded human decision, not derived | Inspection |
+| NFR-040-AC-1 | Every staged artifact is identified in verifiable provenance with its source revision, compiler version, IR contract, relevant backend and schema material. | Test |
+| NFR-040-AC-2 | The support evidence names Semantic IR 2.0.0 and ties the complete corpus result to the compiler artifact under evaluation. | Test |
+| NFR-040-AC-3 | Two staging runs with the same source and toolchain produce byte-identical compiler source archives and generated canary package archives. | Test |
+| NFR-040-AC-4 | After rehearsed local rollback, the earlier compatible compiler artifact can still be retrieved and run without rebuilding. | Demonstration |
+| NFR-040-AC-5 | The rehearsal performs no registry publish or yank and requests no publication permissions. | Inspection |
+| NFR-040-AC-6 | Each generated language's canary runs from its installed package artifact in an independent consumer environment. | Integration testing |
+| NFR-040-AC-7 | First supported compiler version and downstream canaries remain pending until a recorded human decision names them. | Inspection |
 
 ## Dependencies
 
 - **Upstream**: [NFR-019](./NFR-019-deterministic-contract-compilation.md), without which "reproduce the artifact" is not a well-defined operation
-- **Downstream**: the downstream migration gate, which cannot name a first supported version before the matrix says which versions are supported
+- **Downstream**: [FR-158](../functional/FR-158-rehearse-the-semantic-compiler-release.md) and the owner decision before any downstream migration.
