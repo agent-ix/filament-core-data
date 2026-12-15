@@ -171,7 +171,7 @@ fn compare_extensions(before: &Document<'_>, after: &Document<'_>, report: &mut 
     }
 }
 
-#[implements("FR-051-AC-43")]
+#[implements("FR-051-AC-41", "FR-051-AC-43")]
 fn compare_type(
     before: &Document<'_>,
     earlier: &Json,
@@ -259,6 +259,7 @@ fn identity_of(node: &Json) -> &str {
     node.get("identity").and_then(Json::as_str).unwrap_or("")
 }
 
+#[implements("FR-051-AC-44")]
 fn compare_constraints(
     before_doc: &Document<'_>,
     earlier: &Json,

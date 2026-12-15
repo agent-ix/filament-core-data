@@ -121,7 +121,7 @@ pub(super) fn classify(
 }
 
 impl Context<'_> {
-    #[implements("FR-051-AC-43")]
+    #[implements("FR-051-AC-43", "FR-051-AC-44")]
     fn definition(&self, before: &Json, after: &Json) -> Classification {
         let mut rank = if residue_changed(before, after, TYPE_MEMBERS) {
             Classification::Unknown

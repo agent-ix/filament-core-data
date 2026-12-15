@@ -122,7 +122,7 @@ pub(super) fn diff(
     Ok(())
 }
 
-#[implements("FR-051-AC-25", "FR-051-AC-33", "FR-051-AC-43")]
+#[implements("FR-051-AC-25", "FR-051-AC-33", "FR-051-AC-41", "FR-051-AC-43")]
 fn changed_type(
     identity: &str,
     previous: &Value,
@@ -690,7 +690,7 @@ fn variants(
     }
 }
 
-#[implements("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32", "FR-051-AC-43")]
+#[implements("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32", "FR-051-AC-44")]
 fn constraints(
     previous: &Value,
     next: &Value,

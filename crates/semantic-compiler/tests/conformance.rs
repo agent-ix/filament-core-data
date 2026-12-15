@@ -36,7 +36,7 @@ fn every_authored_result_passes_the_corpus_gate() {
 }
 
 #[test]
-#[trace("FR-036-AC-32", "FR-051-AC-43")]
+#[trace("FR-036-AC-32", "FR-051-AC-44")]
 fn bounded_compatibility_uses_observed_payload_acceptance() {
     let cases = node_json(
         r#"

@@ -18,7 +18,7 @@ struct Interval {
 
 /// Compares the complete constraint sets for a supported scalar. An unknown
 /// predicate can exclude the apparent witness, so it leaves the change undecided.
-#[implements("FR-051-AC-43")]
+#[implements("FR-051-AC-44")]
 pub fn bounded_domain_change(
     scalar: &str,
     decimal: Option<&Json>,
