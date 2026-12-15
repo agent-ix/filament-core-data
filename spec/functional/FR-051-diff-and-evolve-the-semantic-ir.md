@@ -70,7 +70,7 @@ artefacts rather than asserted in a pull-request description.
 | Enum member or union variant added, a supplied policy's `unknownExtensions` `reject` | `enum` | `semantic` | `breaking` |
 | Enum member or union variant added, every supplied policy's `unknownExtensions` `surface` or `preserve`, evidence current | `enum` | `semantic` | `additive` |
 | Enum member or union variant added, evidence stale and no supplied policy's `unknownExtensions` rejects | `enum` | `semantic` | `conditional` |
-| `unknownPolicy` tightened toward `reject` | `unknown-policy` | `semantic` | `breaking` |
+| `unknownPolicy` changed to `reject`; changed in any other direction | `unknown-policy` | `semantic` | `breaking`; `conditional` |
 | Multiplicity widened; narrowed; `ordered` or `unique` flipped | `field` | `semantic` | `additive`; `breaking`; `breaking` |
 | `unit` changed | `field` | `semantic` | `breaking` |
 | Dimension added; removed; or, under an unchanged identity, `name`, `base` or `terms` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
@@ -161,6 +161,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-38 | A change to a relationship's `category`, `composite`, `direction`, `sourceEnd` or `targetEnd` is classified `breaking`. | Test |
 | FR-051-AC-39 | A change to a clause's `language` or `clauseId` is classified `breaking`. | Test |
 | FR-051-AC-40 | A field, element, tuple-position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type, is classified `conditional`, or `additive` when constraints were only dropped. | Test |
+| FR-051-AC-41 | An unknown-member policy change to `reject` is `breaking` from either admitting policy. Other policy changes are `conditional`. | Test |
 
 ## Dependencies
 
