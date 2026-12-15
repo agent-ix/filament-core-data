@@ -122,8 +122,11 @@ pub fn extract(bundle: &Bundle) -> Extractions {
         for diagnostic in &extraction.diagnostics {
             if diagnostic.code == "semantic.record-key-no-block"
                 && diagnostic.section.as_ref().is_some_and(|section| {
-                    section.chars().filter(|c| !matches!(c, ' ' | '-' | '_'))
-                        .flat_map(char::to_lowercase).eq("statefield".chars())
+                    section
+                        .chars()
+                        .filter(|c| !matches!(c, ' ' | '-' | '_'))
+                        .flat_map(char::to_lowercase)
+                        .eq("statefield".chars())
                 })
             {
                 out.diagnostics.push(Diagnostic::frontend(

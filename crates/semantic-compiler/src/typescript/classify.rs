@@ -151,7 +151,15 @@ impl Context<'_> {
         if changed(
             before,
             after,
-            &["displayName", "kind", "scalar", "target", "items", "values", "stateField"],
+            &[
+                "displayName",
+                "kind",
+                "scalar",
+                "target",
+                "items",
+                "values",
+                "stateField",
+            ],
         ) {
             return Classification::Breaking;
         }

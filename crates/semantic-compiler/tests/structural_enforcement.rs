@@ -4592,8 +4592,16 @@ fn state_field_mutation_uses_the_actual_receiver_and_preserves_it_on_refusal() {
     accepted(&run_rust(&ir, RUST_STATE_FIELD, scratch.path()), "mutation");
     let root = scratch.path().join("rust");
     for (name, statement, reason) in [
-        ("direct", "value.current = OrderStatus::Draft;", "field `current` of struct `ChildLifecycle` is private"),
-        ("borrow", "let _: &mut OrderStatus = value.current();", "types differ in mutability"),
+        (
+            "direct",
+            "value.current = OrderStatus::Draft;",
+            "field `current` of struct `ChildLifecycle` is private",
+        ),
+        (
+            "borrow",
+            "let _: &mut OrderStatus = value.current();",
+            "types differ in mutability",
+        ),
     ] {
         let probe = format!(
             "//! This consumer deliberately crosses the state-field boundary.\nuse agent_ix_orders::{{ChildLifecycle, OrderStatus}}; fn probe(value: &mut ChildLifecycle) {{ {statement} }} fn main() {{}}"
@@ -4604,7 +4612,8 @@ fn state_field_mutation_uses_the_actual_receiver_and_preserves_it_on_refusal() {
             .current_dir(&root)
             .env("RUSTC", Path::new(env!("CARGO")).with_file_name("rustc"))
             .env("CARGO_TARGET_DIR", scratch.path().join("target"))
-            .output().unwrap();
+            .output()
+            .unwrap();
         assert!(!build.status.success());
         let diagnostic = String::from_utf8_lossy(&build.stderr);
         assert!(diagnostic.contains(reason), "{diagnostic}");
@@ -4622,7 +4631,9 @@ fn state_snapshot_cases() -> [(bool, Value); 5] {
 }
 
 fn assert_snapshot_answers(answers: &[String]) {
-    for name in ["nonterminal", "terminal"] { accepted(answers, name); }
+    for name in ["nonterminal", "terminal"] {
+        accepted(answers, name);
+    }
     for name in ["absent", "null", "unknown"] {
         assert_eq!(answer(answers, name), "refused");
     }
@@ -4633,23 +4644,47 @@ fn assert_snapshot_answers(answers: &[String]) {
 fn state_field_snapshot_admission_in_every_target() {
     let scratch = tempfile::tempdir().unwrap();
     let ir = state_field_document();
-    assert_snapshot_answers(&run_rust(&ir, RUST_STATE_SNAPSHOT, &scratch.path().join("serde")));
-    assert_snapshot_answers(&run_typescript(&ir, "bound-snapshot", &scratch.path().join("ts")));
+    assert_snapshot_answers(&run_rust(
+        &ir,
+        RUST_STATE_SNAPSHOT,
+        &scratch.path().join("serde"),
+    ));
+    assert_snapshot_answers(&run_typescript(
+        &ir,
+        "bound-snapshot",
+        &scratch.path().join("ts"),
+    ));
     for target in ["python-pydantic-v2", "python-dataclass"] {
-        assert_snapshot_answers(&run_python(&ir, target, "bound-snapshot", &scratch.path().join(target)));
+        assert_snapshot_answers(&run_python(
+            &ir,
+            target,
+            "bound-snapshot",
+            &scratch.path().join(target),
+        ));
     }
     let (out, _) = generate(&ir, "json-schema", &scratch.path().join("schema"));
     let read = |file: &Path| serde_json::from_slice::<Value>(&fs::read(file).unwrap()).unwrap();
     let mut registry = jsonschema::Registry::new();
-    for file in walk(&out).iter().filter(|file| file.extension().is_some_and(|ext| ext == "json")) {
+    for file in walk(&out)
+        .iter()
+        .filter(|file| file.extension().is_some_and(|ext| ext == "json"))
+    {
         let schema = read(file);
         if let Some(identity) = schema["$id"].as_str() {
-            registry = registry.add(identity.to_owned(), jsonschema::Draft::Draft202012.create_resource(schema)).unwrap();
+            registry = registry
+                .add(
+                    identity.to_owned(),
+                    jsonschema::Draft::Draft202012.create_resource(schema),
+                )
+                .unwrap();
         }
     }
     let registry = registry.prepare().unwrap();
     let schema = read(&out.join("ChildLifecycle.json"));
-    let validator = jsonschema::draft202012::options().with_registry(&registry).build(&schema).unwrap();
+    let validator = jsonschema::draft202012::options()
+        .with_registry(&registry)
+        .build(&schema)
+        .unwrap();
     for (expected, instance) in state_snapshot_cases() {
         assert_eq!(validator.is_valid(&instance), expected, "{instance}");
     }
@@ -4660,23 +4695,46 @@ fn state_field_snapshot_admission_in_every_target() {
 fn state_field_transition_advisories_follow_concrete_receiver_coverage() {
     let scratch = tempfile::tempdir().unwrap();
     let ir = state_field_document();
-    let transitions = |manifest: &Value| advisories(manifest).into_iter().filter(|msg| msg.contains("carries transitions")).collect::<Vec<_>>();
+    let transitions = |manifest: &Value| {
+        advisories(manifest)
+            .into_iter()
+            .filter(|msg| msg.contains("carries transitions"))
+            .collect::<Vec<_>>()
+    };
     let (_, checked) = generate(&ir, "rust", &scratch.path().join("checked"));
     assert!(transitions(&checked).is_empty());
-    assert!(advisories(&checked).iter().any(|msg| msg.contains("carries guards")));
-    for target in ["typescript", "json-schema", "python-pydantic-v2", "python-dataclass"] {
+    assert!(advisories(&checked)
+        .iter()
+        .any(|msg| msg.contains("carries guards")));
+    for target in [
+        "typescript",
+        "json-schema",
+        "python-pydantic-v2",
+        "python-dataclass",
+    ] {
         let (_, manifest) = generate(&ir, target, &scratch.path().join(target));
         assert_eq!(transitions(&manifest).len(), 1, "{target}");
     }
 
     let expected_pointer = |ir: &Value| {
-        let index = ir["types"].as_array().unwrap().iter().position(|node| node["identity"] == STATE_BASE).unwrap();
+        let index = ir["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|node| node["identity"] == STATE_BASE)
+            .unwrap();
         format!("/ir/types/{index}/transitions/0:")
     };
     let mut mixed = ir.clone();
     let mut other = node_mut(&mut mixed, STATE_CHILD).clone();
     let members = other.as_object_mut().unwrap();
-    for name in ["stateField", "states", "transitions", "operations", "clauses"] {
+    for name in [
+        "stateField",
+        "states",
+        "transitions",
+        "operations",
+        "clauses",
+    ] {
         members.remove(name);
     }
     other["identity"] = json!("ix://agent-ix/orders/SM-003");
@@ -4691,7 +4749,10 @@ fn state_field_transition_advisories_follow_concrete_receiver_coverage() {
     let (_, manifest) = generate(&mixed, "rust", &scratch.path().join("mixed"));
     let remaining = transitions(&manifest);
     assert_eq!(remaining.len(), 1);
-    assert!(remaining[0].starts_with(&expected_pointer(&mixed)), "{remaining:?}");
+    assert!(
+        remaining[0].starts_with(&expected_pointer(&mixed)),
+        "{remaining:?}"
+    );
 
     let mut abstract_only = ir.clone();
     let child = node_mut(&mut abstract_only, STATE_CHILD);
@@ -4700,7 +4761,10 @@ fn state_field_transition_advisories_follow_concrete_receiver_coverage() {
     let (_, manifest) = generate(&abstract_only, "rust", &scratch.path().join("abstract"));
     let remaining = transitions(&manifest);
     assert_eq!(remaining.len(), 1);
-    assert!(remaining[0].starts_with(&expected_pointer(&abstract_only)), "{remaining:?}");
+    assert!(
+        remaining[0].starts_with(&expected_pointer(&abstract_only)),
+        "{remaining:?}"
+    );
 }
 
 fn reader_bundle(ir: &Value) -> agent_ix_semantic_ir::json::Json {
@@ -4716,23 +4780,41 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
     let check = |value: &Value| decide(&reader_bundle(value));
     let admitted = |value: &Value| {
         let report = check(value);
-        assert_eq!(report.result_state, ResultState::Success, "{:?}", report.diagnostics);
+        assert_eq!(
+            report.result_state,
+            ResultState::Success,
+            "{:?}",
+            report.diagnostics
+        );
     };
     let refused = |value: &Value, code: &str| {
         let report = check(value);
-        assert!(report.diagnostics.iter().any(|diagnostic|
-            diagnostic.code.ends_with(code) && diagnostic.pointer.ends_with("/stateField")),
-            "expected {code}, got {:?}", report.diagnostics);
+        assert!(
+            report
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code.ends_with(code)
+                    && diagnostic.pointer.ends_with("/stateField")),
+            "expected {code}, got {:?}",
+            report.diagnostics
+        );
     };
     admitted(&bound);
     let mut unbound = bound.clone();
-    node_mut(&mut unbound, STATE_CHILD).as_object_mut().unwrap().remove("stateField");
+    node_mut(&mut unbound, STATE_CHILD)
+        .as_object_mut()
+        .unwrap()
+        .remove("stateField");
     admitted(&unbound);
 
     type Edit = fn(&mut Value);
     let cases: [(&str, Edit); 16] = [
-        ("UNRESOLVED_CONSTRUCT_REF", |ir| node_mut(ir, STATE_CHILD)["stateField"] = json!(format!("{STATE_BASE}/missing"))),
-        ("UNRESOLVED_CONSTRUCT_REF", |ir| node_mut(ir, STATE_CHILD)["stateField"] = json!(format!("{STATE_BASE}/advance"))),
+        ("UNRESOLVED_CONSTRUCT_REF", |ir| {
+            node_mut(ir, STATE_CHILD)["stateField"] = json!(format!("{STATE_BASE}/missing"))
+        }),
+        ("UNRESOLVED_CONSTRUCT_REF", |ir| {
+            node_mut(ir, STATE_CHILD)["stateField"] = json!(format!("{STATE_BASE}/advance"))
+        }),
         ("UNRESOLVED_CONSTRUCT_REF", |ir| {
             let mut field = node_mut(ir, STATE_BASE)["fields"][0].clone();
             field["identity"] = json!(format!("{STATE_CHILD}/current"));
@@ -4744,24 +4826,58 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
             field["presence"] = json!("optional");
             field["multiplicity"]["lower"] = json!(0);
         }),
-        ("INVALID_STATE_FIELD", |ir| node_mut(ir, STATE_BASE)["fields"][0]["nullable"] = json!(true)),
-        ("INVALID_STATE_FIELD", |ir| node_mut(ir, STATE_BASE)["fields"][0]["multiplicity"]["upper"] = json!(2)),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, STATE_BASE)["fields"][0]["nullable"] = json!(true)
+        }),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, STATE_BASE)["fields"][0]["multiplicity"]["upper"] = json!(2)
+        }),
         ("INVALID_STATE_FIELD", |ir| {
             let kind = node_mut(ir, STATE_CHILD)["kind"].clone();
-            ir["constructs"].as_array_mut().unwrap().iter_mut().find(|entry| entry["kind"] == kind).unwrap()["construct"]["members"]["identityFields"] = json!("optional");
+            ir["constructs"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|entry| entry["kind"] == kind)
+                .unwrap()["construct"]["members"]["identityFields"] = json!("optional");
             node_mut(ir, STATE_CHILD)["identityFields"] = json!([format!("{STATE_BASE}/current")]);
         }),
-        ("INVALID_STATE_FIELD", |ir| node_mut(ir, STATE_BASE)["fields"][0]["typeRef"] = json!("ix://agent-ix/orders/String")),
-        ("INVALID_STATE_FIELD", |ir| node_mut(ir, ORDER_STATUS)["unknownPolicy"] = json!("surface")),
-        ("INVALID_STATE_FIELD", |ir| node_mut(ir, ORDER_STATUS)["variants"][0]["payloadType"] = json!("ix://agent-ix/orders/String")),
-        ("INVALID_STATE_FIELD", |ir| { node_mut(ir, ORDER_STATUS)["variants"].as_array_mut().unwrap().pop(); }),
-        ("INVALID_STATE_FIELD", |ir| node_mut(ir, ORDER_STATUS)["variants"][0]["name"] = json!("unlisted")),
-        ("INVALID_STATE_FIELD", |ir| node_mut(ir, ORDER_STATUS)["variants"][0]["name"] = json!("placed")),
-        ("SCHEMA_VIOLATION", |ir| node_mut(ir, STATE_CHILD)["stateField"] = json!(7)),
-        ("SCHEMA_VIOLATION", |ir| node_mut(ir, STATE_CHILD)["abstract"] = json!(true)),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, STATE_BASE)["fields"][0]["typeRef"] = json!("ix://agent-ix/orders/String")
+        }),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, ORDER_STATUS)["unknownPolicy"] = json!("surface")
+        }),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, ORDER_STATUS)["variants"][0]["payloadType"] =
+                json!("ix://agent-ix/orders/String")
+        }),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, ORDER_STATUS)["variants"]
+                .as_array_mut()
+                .unwrap()
+                .pop();
+        }),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, ORDER_STATUS)["variants"][0]["name"] = json!("unlisted")
+        }),
+        ("INVALID_STATE_FIELD", |ir| {
+            node_mut(ir, ORDER_STATUS)["variants"][0]["name"] = json!("placed")
+        }),
+        ("SCHEMA_VIOLATION", |ir| {
+            node_mut(ir, STATE_CHILD)["stateField"] = json!(7)
+        }),
+        ("SCHEMA_VIOLATION", |ir| {
+            node_mut(ir, STATE_CHILD)["abstract"] = json!(true)
+        }),
         ("SCHEMA_VIOLATION", |ir| {
             let kind = node_mut(ir, STATE_CHILD)["kind"].clone();
-            ir["constructs"].as_array_mut().unwrap().iter_mut().find(|entry| entry["kind"] == kind).unwrap()["construct"]["immutable"] = json!(true);
+            ir["constructs"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|entry| entry["kind"] == kind)
+                .unwrap()["construct"]["immutable"] = json!(true);
         }),
     ];
     for (code, edit) in cases {
@@ -4774,15 +4890,34 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
     field["defaultKind"] = json!("semantic");
     field["defaultValue"] = json!("draft");
     refused(&defaulted, "INVALID_STATE_FIELD");
-    node_mut(&mut defaulted, STATE_CHILD).as_object_mut().unwrap().remove("stateField");
+    node_mut(&mut defaulted, STATE_CHILD)
+        .as_object_mut()
+        .unwrap()
+        .remove("stateField");
     admitted(&defaulted);
 
-    let common: Value = serde_json::from_str(include_str!("../../../schema/semantic/v1/common.schema.json")).unwrap();
-    let root: Value = serde_json::from_str(include_str!("../../../schema/semantic/v1/semantic-ir.schema.json")).unwrap();
+    let common: Value = serde_json::from_str(include_str!(
+        "../../../schema/semantic/v1/common.schema.json"
+    ))
+    .unwrap();
+    let root: Value = serde_json::from_str(include_str!(
+        "../../../schema/semantic/v1/semantic-ir.schema.json"
+    ))
+    .unwrap();
     let registry = jsonschema::Registry::new()
-        .add(common["$id"].as_str().unwrap().to_owned(), jsonschema::Draft::Draft202012.create_resource(common))
-        .unwrap().prepare().unwrap();
-    let make = |schema| jsonschema::draft202012::options().with_registry(&registry).build(schema).unwrap();
+        .add(
+            common["$id"].as_str().unwrap().to_owned(),
+            jsonschema::Draft::Draft202012.create_resource(common),
+        )
+        .unwrap()
+        .prepare()
+        .unwrap();
+    let make = |schema| {
+        jsonschema::draft202012::options()
+            .with_registry(&registry)
+            .build(schema)
+            .unwrap()
+    };
     let current = make(&root);
     assert!(current.is_valid(&bound));
     assert!(current.is_valid(&unbound));
@@ -4793,15 +4928,25 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
         refused(&invalid, "SCHEMA_VIOLATION");
     }
     let mut old_schema = root.clone();
-    old_schema["$defs"]["typeDefinition"]["properties"].as_object_mut().unwrap().remove("stateField");
+    old_schema["$defs"]["typeDefinition"]["properties"]
+        .as_object_mut()
+        .unwrap()
+        .remove("stateField");
     let old = make(&old_schema);
     assert!(old.is_valid(&unbound));
     assert!(!old.is_valid(&bound));
 
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(BUSINESS);
     let original = fs::read(&path).unwrap();
-    let read = agent_ix_semantic_compiler::read_ir(&original, agent_ix_semantic_compiler::ImportedExports::Unknown).unwrap();
-    assert_eq!(read.normalized().unwrap(), String::from_utf8(original).unwrap().trim_end());
+    let read = agent_ix_semantic_compiler::read_ir(
+        &original,
+        agent_ix_semantic_compiler::ImportedExports::Unknown,
+    )
+    .unwrap();
+    assert_eq!(
+        read.normalized().unwrap(),
+        String::from_utf8(original).unwrap().trim_end()
+    );
 }
 
 #[trace("TC-2391", "FR-051-AC-41")]
@@ -4812,7 +4957,10 @@ fn state_field_binding_moves_are_breaking_for_semantic_and_typescript_consumers(
 
     let bound = state_field_document();
     let mut unbound = bound.clone();
-    node_mut(&mut unbound, STATE_CHILD).as_object_mut().unwrap().remove("stateField");
+    node_mut(&mut unbound, STATE_CHILD)
+        .as_object_mut()
+        .unwrap()
+        .remove("stateField");
     let mut retargeted = bound.clone();
     let mut next = node_mut(&mut retargeted, STATE_BASE)["fields"][0].clone();
     next["identity"] = json!(format!("{STATE_CHILD}/next"));
@@ -4821,25 +4969,130 @@ fn state_field_binding_moves_are_breaking_for_semantic_and_typescript_consumers(
     node["fields"] = json!([next]);
     node["stateField"] = json!(format!("{STATE_CHILD}/next"));
     let mut before_retarget = retargeted.clone();
-    node_mut(&mut before_retarget, STATE_CHILD)["stateField"] = json!(format!("{STATE_BASE}/current"));
-    for (old, new) in [(&unbound, &bound), (&bound, &unbound), (&before_retarget, &retargeted)] {
+    node_mut(&mut before_retarget, STATE_CHILD)["stateField"] =
+        json!(format!("{STATE_BASE}/current"));
+    for (old, new) in [
+        (&unbound, &bound),
+        (&bound, &unbound),
+        (&before_retarget, &retargeted),
+    ] {
         let report = diff(old, new, &json!({})).unwrap();
         assert_eq!(report.changes.len(), 1, "{:?}", report.changes);
         let change = &report.changes[0];
         assert_eq!(change.family, "type");
         assert_eq!(change.identity, STATE_CHILD);
         assert_eq!(change.disposition, Disposition::Breaking);
-        assert_eq!(classify(&reader_bundle(old), &reader_bundle(new), true, true), Classification::Breaking);
+        assert_eq!(
+            classify(&reader_bundle(old), &reader_bundle(new), true, true),
+            Classification::Breaking
+        );
 
         let case = json!({"input": {"ir":new}, "before": {"ir":old}});
         let case = agent_ix_semantic_ir::json::parse(&case.to_string()).unwrap();
         let mut output = String::new();
-        agent_ix_semantic_compiler::typescript::conformance_answer("binding", &case, Default::default(), &mut output).unwrap();
-        assert!(output.contains("\"classification\":\"breaking\""), "{output}");
+        agent_ix_semantic_compiler::typescript::conformance_answer(
+            "binding",
+            &case,
+            Default::default(),
+            &mut output,
+        )
+        .unwrap();
+        assert!(
+            output.contains("\"classification\":\"breaking\""),
+            "{output}"
+        );
     }
     let mut without_child = bound.clone();
-    without_child["types"].as_array_mut().unwrap().retain(|node| node["identity"] != STATE_CHILD);
+    without_child["types"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|node| node["identity"] != STATE_CHILD);
     let addition = diff(&without_child, &bound, &json!({})).unwrap();
-    assert!(addition.changes.iter().any(|change| change.identity == STATE_CHILD && change.family == "type" && change.disposition == Disposition::Additive));
-    assert!(diff(&bound, &bound, &json!({})).unwrap().changes.iter().all(|change| change.disposition == Disposition::Patch));
+    assert!(addition
+        .changes
+        .iter()
+        .any(|change| change.identity == STATE_CHILD
+            && change.family == "type"
+            && change.disposition == Disposition::Additive));
+    assert!(diff(&bound, &bound, &json!({}))
+        .unwrap()
+        .changes
+        .iter()
+        .all(|change| change.disposition == Disposition::Patch));
+}
+
+#[trace("TC-2396", "FR-156-AC-50")]
+#[test]
+fn state_field_unbound_package_matches_the_pre_binding_generation() {
+    use sha2::{Digest, Sha256};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let ir = document(BUSINESS);
+    // The tree digests were taken from the compiler at the reviewed, spec-only revision.
+    for (target, label, callable, expected) in [
+        (
+            "rust",
+            "Rust",
+            Some("OrderLifecycle::check_transition"),
+            "bf3c813463079708c719e36db2684959da9a16043bc9013763eb2332b8ae6894",
+        ),
+        (
+            "typescript",
+            "TypeScript",
+            Some("checkOrderLifecycleTransition"),
+            "2716f9b8c78d45b51bd8e294e7c58db02526c53c79e3ab356d28c9d73d81972b",
+        ),
+        (
+            "json-schema",
+            "JSON Schema",
+            None,
+            "e471a41eefb33b34015a8f5ff8395e3b1eb47edda43631a4ac67be5f114a3955",
+        ),
+        (
+            "python-pydantic-v2",
+            "python-pydantic-v2",
+            Some("check_order_lifecycle_transition"),
+            "3557b03701ab291470a401c679470e142c5022d16bf64c9579cead485fb1094d",
+        ),
+        (
+            "python-dataclass",
+            "python-dataclass",
+            Some("check_order_lifecycle_transition"),
+            "e612328d6178989f75ec71115ecafd04b5327b61684fbb1387e3b6db2e033910",
+        ),
+    ] {
+        let (out, manifest) = generate(&ir, target, &scratch.path().join(target));
+        let mut files = walk(&out);
+        files.sort_unstable();
+        let mut tree = Sha256::new();
+        for file in files {
+            let relative = file
+                .strip_prefix(&out)
+                .unwrap()
+                .components()
+                .map(|part| part.as_os_str().to_str().unwrap())
+                .collect::<Vec<_>>()
+                .join("/");
+            let digest = Sha256::digest(fs::read(file).unwrap());
+            tree.update(format!("{digest:x}  {relative}\n"));
+        }
+        assert_eq!(
+            format!("{:x}", tree.finalize()),
+            expected,
+            "{target} package bytes"
+        );
+        let detail = callable.map_or_else(String::new, |check| {
+            format!(
+                " at admission; the generated check `{check}` refuses a violation only when called"
+            )
+        });
+        let expected = format!(
+            "/ir/types/9/transitions/0: the {label} backend carries transitions as data and enforces none{detail} (declared loss, agent-ix/filament-core-data#161)"
+        );
+        let found = advisories(&manifest)
+            .into_iter()
+            .filter(|msg| msg.contains("carries transitions"))
+            .collect::<Vec<_>>();
+        assert_eq!(found, [expected], "{target} transitions advisory");
+    }
 }
