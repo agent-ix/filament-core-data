@@ -123,6 +123,8 @@ author.
   zero, and the corpus's canonical form is produced by `JSON.stringify`.
 - The reader SHALL classify a compatibility pair into `patch`, `additive`,
   `conditional`, `breaking`, `unknown`, or `invalid`.
+- When an enum or union gains a variant, the reader SHALL apply the after-bundle
+  consumer policy rule of [FR-036](./FR-036-implement-the-independent-semantic-oracle.md).
 - The reader SHALL terminate on a cyclic alias chain, a cyclic composite
   relationship graph, and an oversized document, returning a diagnostic rather
   than recursing without bound.
