@@ -155,7 +155,7 @@ fn state_field_round_trips_through_the_released_module() {
     let source = tsp.join("types/main.tsp");
     fs::write(tsp.join("package-manifest.json"), MANIFEST.replace("agent-ix/records-and-scalars", "agent-ix/orders")).unwrap();
     fs::write(&source, SOURCE).unwrap();
-    let out = |name| scratch.path().join(name);
+    let out = |name: &str| scratch.path().join(name);
     fs::write(&machine_path, format!("{MACHINE}\n## State Field\n\n`current`\n")).unwrap();
     let bundle_ir = compile("spec-bundle", &bundle, &roots, &out("bundle.json"));
     let tsp_ir = compile("typespec", &tsp, &roots, &out("tsp.json"));
