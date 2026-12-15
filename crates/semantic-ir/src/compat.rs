@@ -194,6 +194,13 @@ fn compare_type(
         if earlier_ref.is_none() && later_ref.is_none() {
             continue;
         }
+        if member == "target"
+            && earlier.get("kind").and_then(Json::as_str) == Some("reference")
+            && earlier_ref != later_ref
+        {
+            report.note(Classification::Breaking);
+            continue;
+        }
         report.note(compare_reference(
             before,
             earlier_ref,

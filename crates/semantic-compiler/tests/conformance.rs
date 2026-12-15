@@ -272,6 +272,13 @@ fn bounded_compatibility_review_controls_use_the_same_inputs_across_routes() {
         add("non-field-aliases", before, after, "patch");
 
         before = base();
+        const plainNode = alias(before, "PlainReviewNode");
+        type(before, "PlainReviewNode").target = type(before, "Node").identity;
+        after = structuredClone(before);
+        type(after, "NodeRef").target = plainNode;
+        add("reference-target", before, after, "breaking");
+
+        before = base();
         type(before, "Text").constraints[0].operands.value = 6;
         const redundant = alias(before, "RedundantReviewText", [
             { ...annotated(before, "minLength", {value: 5}),
