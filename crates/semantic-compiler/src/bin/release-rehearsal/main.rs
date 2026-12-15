@@ -155,6 +155,9 @@ impl Rehearsal<'_> {
         }
         let second = self.install(&compiler.revision, "repeat")?;
         *repeated = self.stage_canaries(&second)?;
+        let original_canary_ir = Subject::new(compiler.root.join("canary-ir.json"))?;
+        let repeated_canary_ir = Subject::new(second.root.join("canary-ir.json"))?;
+        original_canary_ir.verify(&repeated_canary_ir.path)?;
         let mut comparisons = Vec::new();
         same_artifact(&compiler.archive, &second.archive, &mut comparisons)?;
         if canaries.len() == repeated.len() {
@@ -163,6 +166,10 @@ impl Rehearsal<'_> {
             }
         }
         json_file(&self.output.join("reproducibility.json"), &comparisons)?;
+        json_file(
+            &self.output.join("repeated-canary-input.json"),
+            &[original_canary_ir, repeated_canary_ir],
+        )?;
         if comparisons.len() != 4 || comparisons.iter().any(|row| row["equal"] != true) {
             failures
                 .push("Independent stages did not produce all four byte-identical archives".into());
@@ -295,6 +302,7 @@ impl Rehearsal<'_> {
             .ok_or_else(|| invalid("unresolved source Rust toolchain"))?;
         let mut tools = Vec::new();
         for (program, arguments) in [
+            ("git", vec!["--version"]),
             ("rustup", vec!["run", channel, "rustc", "-vV"]),
             ("rustup", vec!["run", channel, "cargo", "--version"]),
             ("node", vec!["--version"]),

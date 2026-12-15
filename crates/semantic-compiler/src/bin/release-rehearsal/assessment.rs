@@ -264,11 +264,7 @@ mod tests {
         program.open_findings.push("open consumer evidence".into());
         assert!(!program_pass(&program, &boundary));
 
-        let mut publication: PublicationReview = serde_json::from_value(json!({
-            "candidateRevision":"candidate", "route":"compiler publisher",
-            "trustedIssuer":"unused"
-        }))
-        .unwrap_or_else(|_| PublicationReview {
+        let mut publication = PublicationReview {
             candidate_revision: "candidate".into(),
             route: "compiler publisher".into(),
             needed_operations: vec!["publish".into()],
@@ -276,7 +272,7 @@ mod tests {
             trust_scope: "release branch and artifact repository".into(),
             approved: true,
             review_record: "release decision".into(),
-        });
+        };
         assert!(publication_pass(&publication, "candidate"));
         publication
             .effective_permissions

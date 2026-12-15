@@ -308,6 +308,13 @@ impl Canaries<'_> {
             ))
             .into());
         }
+        let mut modules = fs::read_dir(&installed)?
+            .collect::<std::result::Result<Vec<_>, _>>()?
+            .into_iter()
+            .map(|module| module.path())
+            .filter(|path| path.extension() == Some(std::ffi::OsStr::new("ts")))
+            .collect::<Vec<_>>();
+        modules.sort();
         logged(
             self.runner
                 .command(consumer, "node", &[generated])?
@@ -323,7 +330,7 @@ impl Canaries<'_> {
                     "--outDir",
                     "compiled",
                 ])
-                .arg(installed.join("index.ts")),
+                .args(modules),
             &consumer.join("compile.log"),
         )?;
         fs::write(consumer.join("probe.mjs"), TYPESCRIPT_PROBE)?;
