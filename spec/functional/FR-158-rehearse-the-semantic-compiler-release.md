@@ -1,0 +1,154 @@
+---
+id: FR-158
+title: "Rehearse the semantic compiler release"
+type: FR
+relationships:
+  - target: "ix://agent-ix/filament-core-data/US-009"
+    type: "implements"
+  - target: "ix://agent-ix/filament-core-data/FR-052"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-061"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-037"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-007"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-136"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/NFR-044"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/NFR-040"
+    type: "constrained_by"
+---
+# FR-158: Rehearse the semantic compiler release
+
+## Description
+
+The release rehearsal SHALL qualify an installable semantic compiler source
+artifact for Semantic IR 2.0.0 before an owner considers the first supported
+compiler release. The September 18 owner amendment to
+[PLAT-254](https://linear.app/agent-ix/issue/PLAT-254) limits the rehearsal to
+the compiler release and its consumers.
+
+## Inputs
+
+- A candidate compiler source revision and a separate local rollback baseline
+  revision. Both accept Semantic IR 2.0.0.
+- The repository's locked compiler and generator dependencies and the
+  installed Rust, npm, and Python toolchains used for the canaries.
+- The registered conformance corpus and the PLAT-293 program disposition
+  for the candidate and its applicable published comparison boundary.
+
+## Outputs
+
+- A reproducible compiler source archive and install-from-artifact results.
+- Locally generated Rust, npm, and Python canary packages from that compiler.
+- A software bill of materials, verifiable rehearsal provenance, changes from the
+  rehearsal baseline, and install and rollback evidence.
+- An owner-facing release assessment with a recommendation, open blockers,
+  affected consumers, and the decisions needed before release.
+
+## Behavior
+
+### Stage and install
+
+- A local rehearsal command SHALL stage the named source revision as a
+  compiler archive in caller-selected scratch storage.
+- The rehearsal SHALL build and run the compiler from the extracted source
+  artifact with the locked toolchain and dependencies. The extracted tree
+  supplies the required workspace crates, schemas, and generator sources.
+  The original checkout is unavailable to the build and generation commands.
+- The rehearsal SHALL use the installed compiler's public generation command
+  to produce one canary per target. The staged artifacts are a Rust crate
+  archive, an npm tarball carrying the TypeScript package, and a Python wheel.
+  The Python route uses
+  `semantic-compiler generate --target python-pydantic-v2` with the qualified
+  producer and its registered profile under [FR-136](./FR-136-register-the-python-backends-in-the-generation-seam.md).
+- For each canary, the rehearsal SHALL install the staged artifact into an
+  independent consumer environment and exercise a conforming value plus a
+  contract refusal through the target's native API. Imports and package
+  paths resolve through the installed artifact and its declared dependencies.
+- The rehearsal SHALL run the complete registered differential corpus with the
+  candidate compiler. Each compiler-dependent adapter calls the executable
+  installed from the extracted candidate archive. The run records each of
+  these adapter invocations with the executable's path and SHA-256 and the
+  source archive's SHA-256. An unavailable or failed required adapter leaves
+  the corpus run incomplete.
+- The rehearsal SHALL verify that the compiler refuses both historical IR
+  versions 1.0.0 and 1.1.0 under [NFR-044](../non-functional/NFR-044-preserve-semantic-ir-revision-compatibility.md).
+
+### Record the rehearsal
+
+- The rehearsal SHALL derive its software bill of materials from the
+  resolved build and package dependency data.
+- The rehearsal SHALL record provenance that identifies the staged contents,
+  source revision, compiler version, IR contract, schema material, relevant
+  backend and toolchain.
+- Before extraction or installation, the rehearsal SHALL verify each
+  compiler and canary archive against its own retained staging-time SHA-256.
+  The baseline archive is checked again before rollback. A mismatch blocks
+  use of that artifact and fails the rehearsal check.
+- The rehearsal SHALL record the change range between its baseline and
+  candidate from repository history.
+
+### Exercise rollback
+
+- The rehearsal SHALL install and run the baseline compiler through a local
+  release selection before selecting the candidate in the same store.
+- When the candidate's check completes or fails after selection, the rehearsal
+  SHALL restore the previous selection and run the baseline canary again from
+  the retained artifact. Candidate and rollback outcomes are recorded separately.
+- The rehearsal SHALL withdraw the candidate from new selections in the
+  local store and clear any active candidate selection during recovery while
+  retaining its exact bytes for investigation.
+- If the previous compatible artifact cannot be retrieved and run after
+  rollback, then the rehearsal SHALL report a failed rollback.
+
+### Report the publication decision
+
+- The release assessment SHALL check that the [PLAT-293](https://linear.app/agent-ix/issue/PLAT-293)
+  program disposition covers the exact staged candidate source revision and
+  affected comparison artifacts, including the applicable published predecessor.
+  The rehearsal's local rollback baseline serves a separate purpose.
+- When the applicable program disposition is missing, stale, failed or has open
+  findings, the assessment SHALL recommend hold. A structural diff alone
+  cannot establish program readiness. A recorded owner exception must identify
+  the exact candidate, comparison boundary, and disposition it resolves.
+- When a required conformance, install, provenance or rollback check has no
+  passing evidence, the release assessment SHALL recommend hold.
+- For an owner-approved compiler publication route, the release assessment
+  SHALL compare the operations needed to publish with the route's effective
+  permissions and trust scope. If the route or its least-privilege review is
+  pending, the publication recommendation is hold. Local staging can proceed.
+- When the applicable PLAT-293 program disposition and all required technical
+  checks pass and the approved publication route passes least-privilege
+  review, the release assessment SHALL recommend go for the owner's decision.
+- The release assessment SHALL mark the first supported compiler version and
+  production downstream canaries as pending until the owner records them.
+
+## Constraints
+
+| ID | Constraint | Type | Validation |
+|---|---|---|---|
+| FR-158-CON-1 | The rehearsal SHALL write only local staging and evidence artifacts. | Safety | Inspection |
+| FR-158-CON-2 | The release assessment SHALL distinguish a local rollback or withdrawal from a registry operation. | Integrity | Inspection |
+| FR-158-CON-3 | The rehearsal SHALL use the registered conformance comparisons without modifying their expected results. | Integrity | Inspection |
+
+## Acceptance Criteria
+
+| ID | Criteria | Verification |
+|---|---|---|
+| FR-158-AC-1 | With the original checkout unavailable, the compiler builds from the extracted archive and locked dependencies and compiles a representative package to IR 2.0.0. Generation, including the qualified Python producer, uses inputs from the extracted tree. | Test |
+| FR-158-AC-2 | The installed compiler admits an IR 2.0.0 input. With only `contractVersion` changed to `1.0.0` or `1.1.0`, it reports `SCHEMA_VIOLATION` at `contractVersion` for each input. | Test |
+| FR-158-AC-3 | Independent consumers install the Rust crate archive, npm tarball and Pydantic wheel. Each accepts the expected value and reports the expected refusal through the installed API. The consumers have no access to the generator output tree. | Test |
+| FR-158-AC-4 | The recorded corpus run accounts for every registered comparison and required adapter. Each compiler-dependent adapter uses the extracted candidate's installed executable, whose path and SHA-256 match the rehearsal record. A checkout-built stand-in is refused and an unavailable required adapter yields an incomplete result. | Test |
+| FR-158-AC-5 | Candidate and baseline compiler archives and all three canary archives are checked against their separate staging-time SHA-256 subjects before use. Swapping each archive in turn refuses extraction or installation. Swapping the baseline before rollback refuses that restore. | Test |
+| FR-158-AC-6 | After a successful candidate check and again after a failed check following candidate selection, rollback reselects and runs the original baseline without rebuilding or deleting either artifact. Both exact archives remain retrievable and fresh selection of the withdrawn candidate is refused. A failed restore reports rollback failure separately from the candidate outcome. | Test |
+| FR-158-AC-7 | The assessment recommends go when the applicable PLAT-293 program disposition, all required technical checks, and the approved publication route review pass. It recommends hold for missing, failed, conditional, unknown or otherwise unresolved program evidence, a mismatched candidate or predecessor, or a required technical check without passing evidence. | Test |
+| FR-158-AC-8 | The assessment records the proposed publication route, required operations, effective permissions and trust scope, and the least-privilege review or explicit publication hold. It lists the local canaries, downstream decisions and rollback steps. | Inspection |
+| FR-158-AC-9 | The bill of materials names the compiler build dependencies and the dependencies of each packaged canary with the versions used in the rehearsal. | Test |
+
+## Dependencies
+
+- **Upstream**: [FR-052](./FR-052-provide-the-compiler-command-line.md), [FR-061](./FR-061-consume-the-generated-crate.md), [FR-037](./FR-037-run-the-differential-conformance-harness.md), [FR-007](./FR-007-compatibility-and-program-gates.md), [FR-136](./FR-136-register-the-python-backends-in-the-generation-seam.md), [NFR-040](../non-functional/NFR-040-releasable-and-version-matrixed-artifacts.md), [NFR-044](../non-functional/NFR-044-preserve-semantic-ir-revision-compatibility.md), and [PLAT-293](https://linear.app/agent-ix/issue/PLAT-293).
+- **Downstream**: the compiler publication decision and the first-major freeze in [FR-135](./FR-135-freeze-the-first-contract-major.md).

@@ -417,6 +417,7 @@ Authority is assigned by concern:
 | Non-functional | [NFR-001](./non-functional/NFR-001-traceable-record.md) through [NFR-034](./non-functional/NFR-034-deterministic-json-schema-generation.md), and [NFR-038](./non-functional/NFR-038-runnable-rust-gates-on-two-platforms.md) through [NFR-044](./non-functional/NFR-044-preserve-semantic-ir-revision-compatibility.md) | Traceability, readability, reproducibility, isolation, evidence honesty, parity, security, portability, non-disruption, additive revision, kernel discipline, deterministic and hermetic kernel generation, portable dependency-free kernel packages, non-disruptive kernel packaging, deterministic and hermetic lifting, non-disruptive extraction frontend, qualified toolchain and licensed dependencies, deterministic JSON Schema generation, runnable and releasable gates, single-owner regeneration, one gate entry point, and refusal of retired semantic IR contract versions |
 | Functional | [FR-155](./functional/FR-155-generate-module-declaration-types.md) | Module declaration types and per-language record round trips |
 | Functional | [FR-157](./functional/FR-157-declare-typed-operation-failures.md) | Optional typed operation failures and their per-language mapping |
+| Functional | [FR-158](./functional/FR-158-rehearse-the-semantic-compiler-release.md) | Local compiler release rehearsal, artifact canaries, and rollback |
 
 ## 6. Decision Status Model
 
@@ -517,7 +518,7 @@ bundle's first requirement and the bundle's own dependencies carry the rest.
 | #21 | FR-054 |
 | #22 | FR-063 |
 | #23 | FR-072 |
-| #26 | NFR-040 |
+| #26 | FR-158, NFR-040 |
 | #37 | FR-138 |
 | #51 | NFR-039 |
 | #52 | FR-140 |
