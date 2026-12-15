@@ -3,9 +3,6 @@
 
 from __future__ import annotations
 
-from pydantic import model_validator as _semantic_model_validator
-from pydantic_core import PydanticCustomError as _SemanticCustomError
-
 from pydantic import ConfigDict
 from pydantic.dataclasses import dataclass
 
@@ -19,15 +16,3 @@ class ClauseRef:
     clauseId: Identifier
     language: ClauseLanguage
     sourceSpan: SourceLocus | None = None
-
-    @_semantic_model_validator(mode='before')
-    @classmethod
-    def _semantic_nulls(cls, value: object) -> object:
-        if isinstance(value, dict):
-            for name in ('sourceSpan',):
-                if name in value and value[name] is None:
-                    raise _SemanticCustomError(
-                        'null_not_permitted',
-                        'an optional field that is not nullable is written null',
-                    )
-        return value

@@ -59,7 +59,7 @@ node --experimental-strip-types \
 | Case | Package | Repair | Owner issue |
 | --- | --- | --- | --- |
 | PAR-0019 | Python | Serialize with `exclude_unset=True` to preserve an explicit null while omitting an absent field. | agent-ix/filament-core-data#129 |
-| PAR-0024 | Python | Run the Rust compiler's Pydantic nullability pass when emitting the kernel package. | agent-ix/filament-core-data#129 |
+| PAR-0024 | Python | Run the Rust compiler's Pydantic nullability pass when emitting the kernel BaseModel package. | agent-ix/filament-core-data#129 |
 
 The starting measurement was 113/115 with those two Python differences.
 PLAT-172 had already restored Rust's unconstrained `DefaultDecl.value`, and
@@ -71,7 +71,7 @@ PLAT-2298 had already restored Rust's rejection of `FieldDecl.doc: null`.
 | --- | --- |
 | `#21` Rust/Serde backend | The Rust kernel crate agrees on all 115 documents. |
 | `#22` TypeScript backend | The TypeScript kernel package agrees on all 115 documents. |
-| `#23` Python backend | The Pydantic BaseModel kernel package agrees on all 115 documents. The other Python families are covered by their own qualification. |
+| `#23` Python backend | The Pydantic BaseModel kernel package agrees on all 115 documents. The Pydantic dataclass and msgspec families retain their existing qualification records, which document their absent-versus-null limitations. |
 | `#11` semantic-core packages | All four generated kernel packages are available to measure. The JSON Schema package also supplies the schemas from which the expectations are derived. |
 
 ## Publication

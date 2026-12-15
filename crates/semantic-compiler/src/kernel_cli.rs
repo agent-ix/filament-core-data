@@ -90,13 +90,6 @@ pub(crate) fn losses(output: &mut impl Write) -> Result<u8, (u8, String)> {
     Ok(0)
 }
 
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct KernelPythonFiles {
-    profile_id: String,
-    files: BTreeMap<String, String>,
-}
-
 #[implements("FR-087-AC-20")]
 pub(crate) fn python_nullability(
     path: &Path,
@@ -120,11 +113,10 @@ pub(crate) fn python_nullability(
             "kernel Python file map exceeds the input limit".to_owned(),
         ));
     }
-    let mut request: KernelPythonFiles =
+    let mut files: BTreeMap<String, String> =
         serde_json::from_slice(&request).map_err(|error| (2, error.to_string()))?;
-    bind_kernel_nullability(ir.document(), &request.profile_id, &mut request.files)
-        .map_err(|error| (1, error))?;
-    serde_json::to_writer(output, &request.files).map_err(|error| (1, error.to_string()))?;
+    bind_kernel_nullability(ir.document(), &mut files).map_err(|error| (1, error))?;
+    serde_json::to_writer(output, &files).map_err(|error| (1, error.to_string()))?;
     Ok(0)
 }
 

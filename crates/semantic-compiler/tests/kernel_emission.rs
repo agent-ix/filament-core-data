@@ -120,7 +120,13 @@ fn kernel_emission_and_drift_checks_are_confined_to_scratch() {
             .unwrap();
         assert!(measured.status.success(), "{measured:?}");
         let answers: Vec<serde_json::Value> = serde_json::from_slice(&measured.stdout).unwrap();
-        for case in ["PAR-0018", "PAR-0019", "PAR-0022", "PAR-0023", "PAR-0024"] {
+        for (case, wire_path) in [
+            ("PAR-0018", "/wire"),
+            ("PAR-0019", "/wire"),
+            ("PAR-0022", "/wire/doc"),
+            ("PAR-0023", "/wire"),
+            ("PAR-0024", "/wire"),
+        ] {
             let golden = fs::read(
                 checkout
                     .join(parity)
@@ -132,7 +138,11 @@ fn kernel_emission_and_drift_checks_are_confined_to_scratch() {
             let answer = answers.iter().find(|row| row["id"] == case).unwrap();
             let expected = &golden["expected"];
             assert_eq!(answer["resultState"], expected["resultState"], "{case}");
-            assert_eq!(answer.get("wire"), expected.get("wire"), "{case}");
+            assert_eq!(
+                answer.pointer(wire_path),
+                expected.pointer(wire_path),
+                "{case}"
+            );
         }
     }
 

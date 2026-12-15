@@ -129,18 +129,12 @@ fn failure(message: String) -> Located {
     diagnostic(String::new(), PRODUCER_FAILURE, message)
 }
 
-/// Bind a qualified kernel Pydantic file map to the kernel IR's nullability rules.
+/// Bind the qualified kernel BaseModel file map to the kernel IR's nullability rules.
 #[implements("FR-087-AC-20")]
 pub fn bind_kernel_nullability(
     ir: &Json,
-    profile: &str,
     files: &mut BTreeMap<String, String>,
 ) -> Result<(), String> {
-    match profile {
-        "msgspec_struct" => return Ok(()),
-        "pydantic_v2_basemodel" | "pydantic_v2_dataclass" => {}
-        _ => return Err(format!("unknown kernel Python profile {profile:?}")),
-    }
     let projected = json_schema::project(ir);
     if let Some(finding) = projected
         .diagnostics
@@ -149,7 +143,7 @@ pub fn bind_kernel_nullability(
     {
         return Err(format!("{}: {}", finding.pointer, finding.message));
     }
-    let request = producer_input(projected.files, profile)?;
+    let request = producer_input(projected.files, "pydantic_v2_basemodel")?;
     enforce::bind_nullability(ir, &request, files)
 }
 
