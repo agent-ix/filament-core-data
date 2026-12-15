@@ -403,20 +403,27 @@ semantic-kernel-parity:
 semantic-kernel-parity-check:
 	$(PARITY_RUN) --check
 
-# Retain the measured diff even when the release comparison calls for a hold.
-.PHONY: compatibility-gate compatibility-checks compatibility-measure
-compatibility-gate: compatibility-checks
-	$(SEMANTIC_COMPILER) diff --old "$(OLD)" --new packages/semantic-kernel/semantic-ir.json --out "$(or $(DIFF_OUT),dist/compatibility/kernel.json)" --consumer-evidence unknown --require-compatible
+# Reserve the run directory before any step can produce evidence.
+.PHONY: compatibility-gate compatibility-checks compatibility-measure compatibility-measure-check
+compatibility-gate:
+	mkdir "$(RUN_DIR)"
+	git rev-parse --verify "refs/tags/$(BASELINE_TAG)^{commit}" > "$(RUN_DIR)/baseline-commit.txt"
+	git show "$$(cat "$(RUN_DIR)/baseline-commit.txt"):packages/semantic-kernel/semantic-ir.json" > "$(RUN_DIR)/baseline.json"
+	$(MAKE) compatibility-checks
+	$(SEMANTIC_COMPILER) diff --old "$(RUN_DIR)/baseline.json" --new packages/semantic-kernel/semantic-ir.json --out "$(RUN_DIR)/kernel.json" --consumer-evidence unknown --require-compatible
 
 compatibility-checks: python-test-env-check semantic-kernel-parity-check
 	pnpm exec vitest run test/legacy-avro-retirement.test.ts
 	pnpm exec vitest run test/conformance-corpus.test.ts -t TC-298
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --lib -- compatibility::tests::published_cases_keep_their_dispositions_families_and_schema compatibility::tests::unknown_record_policy_transitions_agree --exact --test-threads=4
-	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test kernel_emission --test diff_cli --test projection -- compatibility_gate_requires_full_package_agreement native_diff_accepts_repeated_evidence_and_preserves_exit_codes projection_avro_compatibility strict_diff_holds_conditional_and_unknown_comparisons --exact --test-threads=4
+	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test kernel_emission --test diff_cli --test projection -- compatibility_gate_requires_full_package_agreement native_diff_accepts_repeated_evidence_and_preserves_exit_codes projection_avro_compatibility strict_diff_holds_conditional_and_unknown_comparisons strict_diff_refuses_invalid_inputs_and_existing_reports make_gate_keeps_its_checks_and_strict_comparison retained_measurement_carries_locked_inputs_and_observations --exact --test-threads=4
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test target_verdicts -- every_row --test-threads=4
 
 compatibility-measure:
-	cargo test --release --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- measure_projected_avro_and_json_serialization --ignored --exact --test-threads=4 --nocapture
+	FCD_MEASUREMENT_OUT="$(MEASUREMENT_OUT)" cargo test --release --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- measure_projected_avro_and_json_serialization --ignored --exact --test-threads=4 --nocapture
+
+compatibility-measure-check:
+	FCD_CHECK_MEASUREMENT_INPUTS=1 cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- retained_measurement_carries_locked_inputs_and_observations --exact --test-threads=4
 
 # -----------------------------------------------------------------------------
 # Spec-bundle extraction frontend (issue #36)

@@ -369,7 +369,17 @@ fn measure_projected_avro_and_json_serialization() {
         avro_bytes
     );
 
+    let revision = Command::new("git")
+        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .unwrap();
+    assert!(revision.status.success(), "{revision:?}");
+    let revision = String::from_utf8(revision.stdout).unwrap();
     let measurements = json!({
+        "criterion": "FR-007-AC-5",
+        "implementationRevision": revision.trim(),
+        "measurementInputs": measurement_input_digests(),
         "record": record,
         "warmupOperations": WARMUP,
         "batches": BATCHES,
@@ -385,7 +395,78 @@ fn measure_projected_avro_and_json_serialization() {
             "decodeMedianNsPerOperation": median_ns(decode_avro)
         }
     });
-    println!("{}", serde_json::to_string_pretty(&measurements).unwrap());
+    use serde::Serialize as _;
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"\t");
+    let mut bytes = Vec::new();
+    measurements
+        .serialize(&mut serde_json::Serializer::with_formatter(
+            &mut bytes, formatter,
+        ))
+        .unwrap();
+    bytes.push(b'\n');
+    if let Some(output) = std::env::var_os("FCD_MEASUREMENT_OUT").filter(|path| !path.is_empty()) {
+        use std::io::Write as _;
+        fs::File::create_new(output)
+            .unwrap()
+            .write_all(&bytes)
+            .unwrap();
+    }
+    print!("{}", String::from_utf8(bytes).unwrap());
+}
+
+fn measurement_input_digests() -> Value {
+    json!({
+        "cargoLockSha256": format!("{:x}", Sha256::digest(include_bytes!("../../../Cargo.lock"))),
+        "projectionTestSha256": format!("{:x}", Sha256::digest(include_bytes!("projection.rs"))),
+        "projectionSourceFixtureSha256": format!("{:x}", Sha256::digest(DOMAIN))
+    })
+}
+
+#[trace("FR-007-AC-5")]
+#[test]
+fn retained_measurement_carries_locked_inputs_and_observations() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let bytes =
+        fs::read(root.join("docs/semantic-data-system/evidence/plat-293-codec-measurement.json"))
+            .unwrap();
+    let measurement: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(measurement["criterion"], "FR-007-AC-5");
+    let revision = measurement["implementationRevision"].as_str().unwrap();
+    assert_eq!(revision.len(), 40);
+    assert!(revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    for name in measurement_input_digests().as_object().unwrap().keys() {
+        let digest = measurement["measurementInputs"][name].as_str().unwrap();
+        assert_eq!(digest.len(), 64, "{name}");
+        assert!(
+            digest.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "{name}"
+        );
+    }
+    if std::env::var_os("FCD_CHECK_MEASUREMENT_INPUTS").is_some() {
+        assert_eq!(
+            measurement["measurementInputs"],
+            measurement_input_digests()
+        );
+    }
+    for field in ["batches", "operationsPerBatch", "warmupOperations"] {
+        assert!(
+            measurement[field].as_u64().unwrap_or_default() > 0,
+            "{field}"
+        );
+    }
+    for encoding in ["compactJson", "avroDatum"] {
+        let codec = &measurement[encoding];
+        assert!(
+            codec["bytes"].as_u64().unwrap_or_default() > 0,
+            "{encoding}"
+        );
+        assert!(codec["encodeMedianNsPerOperation"].is_u64(), "{encoding}");
+        assert!(codec["decodeMedianNsPerOperation"].is_u64(), "{encoding}");
+    }
+    assert_eq!(
+        measurement["compactJson"]["bytes"],
+        serde_json::to_vec(&measurement["record"]).unwrap().len()
+    );
 }
 
 fn sdk_installed(package: &str) -> bool {
