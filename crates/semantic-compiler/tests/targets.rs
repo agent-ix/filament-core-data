@@ -421,6 +421,42 @@ fn generated_package_manifests_agree_with_the_target_contract() {
     }
 }
 
+#[test]
+#[trace("NFR-029-AC-9")]
+fn generated_python_readmes_agree_with_the_target_contract() {
+    use std::{fs, path::Path};
+
+    let schema: serde_json::Value =
+        serde_json::from_str(TARGET_CONTRACT).expect("published target-contract schema");
+    let expected = schema["properties"]["customSourceLicense"]["const"]
+        .as_str()
+        .expect("the published source license");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for packages in [
+        "python_backend/generated",
+        "packages/semantic-kernel/python",
+    ] {
+        for profile in [
+            "pydantic_v2_basemodel",
+            "pydantic_v2_dataclass",
+            "msgspec_struct",
+        ] {
+            let path = root.join(packages).join(profile).join("README.md");
+            let readme = fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+            let declared = readme
+                .lines()
+                .find_map(|line| line.strip_prefix("The generated source is "))
+                .and_then(|line| {
+                    line.split_once(". ")
+                        .map(|(license, _)| license)
+                        .or_else(|| line.strip_suffix('.'))
+                });
+            assert_eq!(declared, Some(expected), "{}", path.display());
+        }
+    }
+}
+
 #[trace("FR-063-AC-1", "FR-063-AC-2", "FR-063-AC-19")]
 #[test]
 fn native_registry_matches_published_target_vocabulary() {
