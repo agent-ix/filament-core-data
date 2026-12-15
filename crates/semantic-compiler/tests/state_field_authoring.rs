@@ -108,7 +108,7 @@ fn compare(bundle: &Value, typespec: &Value, version: &str) {
     let left = entry(bundle);
     assert_eq!(left, entry(typespec));
     assert_eq!(left["moduleVersion"], version);
-    assert_eq!(left["construct"]["references"]["transitions"], serde_json::json!(["spec-objects-business:event-like"]));
+    assert_eq!(left["construct"]["references"]["transitions"], serde_json::json!(["business:event-like"]));
     let owner = "ix://agent-ix/orders/SM-001";
     for ir in [bundle, typespec] {
         let one = machine(ir);
