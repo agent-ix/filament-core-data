@@ -54,6 +54,7 @@ const TYPE_MEMBERS: &[&str] = &[
     "relationships",
     "operations",
     "fields",
+    "stateField",
 ];
 const FIELD_MEMBERS: &[&str] = &[
     "identity",
@@ -140,6 +141,7 @@ pub(super) fn classify(
 }
 
 impl Context<'_> {
+    #[implements("FR-051-AC-41")]
     fn definition(&self, before: &Json, after: &Json) -> Classification {
         let mut rank = if residue_changed(before, after, TYPE_MEMBERS) {
             Classification::Unknown
@@ -149,7 +151,7 @@ impl Context<'_> {
         if changed(
             before,
             after,
-            &["displayName", "kind", "scalar", "target", "items", "values"],
+            &["displayName", "kind", "scalar", "target", "items", "values", "stateField"],
         ) {
             return Classification::Breaking;
         }
