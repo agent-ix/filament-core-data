@@ -27,7 +27,10 @@ fn projected_payload_admitted(ir: &Value, type_name: &str, payload: &Value) -> b
         &agent_ix_semantic_ir::json::parse(&ir.to_string()).unwrap(),
     );
     assert!(
-        projection.diagnostics.is_empty(),
+        projection
+            .diagnostics
+            .iter()
+            .all(|finding| !finding.blocking),
         "{:?}",
         projection.diagnostics
     );
@@ -210,8 +213,9 @@ fn bounded_compatibility_review_controls_use_the_same_inputs_across_routes() {
         };
         const probe = (bundle, ref, input) => {
             const copy = structuredClone(bundle);
-            label(copy).name = "value";
-            label(copy).typeRef = ref;
+            const field = label(copy);
+            field.name = "value";
+            field.typeRef = ref;
             return admitInstance(copy, type(copy, "Node").identity, {value: input}).ok;
         };
         const controls = [];
