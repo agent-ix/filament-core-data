@@ -36,9 +36,8 @@ through the conformance corpus and oracle that already exist rather than through
 a comparison invented here, and every one of the four SHALL remain unpublished
 behind `agent-ix/quoin#290`.
 
-`conformance/README.md` records cross-language generated-package serialization
-parity as an unmet area under "What this corpus does not do", and
-`conformance/corpus.json` carries it as `UA-serialization-parity` naming
+The corpus originally recorded cross-language generated-package serialization
+parity as `UA-serialization-parity` naming
 `agent-ix/filament-core-data#21`, `#22`, `#23`, and `#11` as its owning issues.
 Its recorded rationale is exact: "No generated Rust, TypeScript, or Python
 package exists to serialize." That reason has now expired, because those three
@@ -70,9 +69,9 @@ performs a publication or contacts a registry.
   names under "Consuming it" and whose loaders each return a deep copy and
   resolve paths relative to the module, so no particular working directory is
   needed
-- `conformance/corpus.json` read, never written: `corpusVersion`, the
-  twenty-two-row `constructRegister`, the `unmetAreas` register carrying
-  `UA-serialization-parity`, the four bases, and the one hundred and eleven cases
+- `conformance/corpus.json`, the read-only manifest for the IR conformance
+  corpus, including its version, construct register, outstanding unmet areas,
+  bases, and cases
 - The corpus comparison form `rfc8785-v1`: RFC 8785 object members ordered by
   UTF-16 code unit, no insignificant whitespace, array order preserved, and the
   normalized document carrying its `canonicalization` descriptor.
@@ -323,7 +322,7 @@ following, and a disagreement on any one is a disagreement:
 | FR-090-AC-12 | An injected disagreement — one package's emitted member name changed by one character — produces a row in `packages/semantic-kernel/parity/divergences.json` naming the document, the property, both decisions, the wrong side, and an adjudicating issue, and the run fails rather than passing with the row present. | Test |
 | FR-090-AC-13 | A divergence row without an adjudicating owner is rejected by the gate, and a row the run does not reproduce fails the run, exercised by leaving a row in place after the injected disagreement is reverted. | Test |
 | FR-090-AC-14 | `packages/semantic-kernel/parity/unmet-area-evidence.md` states the measured agreement, names which of `UA-serialization-parity`'s owning issues it discharges and which remain, and records the identifier of the issue filed against `agent-ix/filament-core-data#20` asking that owner to close the row. | Inspection |
-| FR-090-AC-15 | The `UA-serialization-parity` row of `conformance/corpus.json` and the "What this corpus does not do" section of `conformance/README.md` are byte-unchanged by this requirement, and no branch of this issue closes or rewords either. | Inspection |
+| FR-090-AC-15 | A parity run leaves the corpus register and its README unchanged. The Layer 4 corpus amendment records the disposition of `UA-serialization-parity` separately. | Inspection |
 | FR-090-AC-16 | No file under `schema/semantic/v1/` or `docs/semantic-data-system/` differs before and after this requirement's run. | Test |
 | FR-090-AC-17 | The recorded command list for this requirement contains no `cargo publish`, no `npm publish`, no PyPI upload, no tag push, no `--registry`, no `--index`, and no publish `--dry-run`. | Inspection |
 | FR-090-AC-18 | Every generated kernel manifest carries its non-publishable marker; removing `publish = false` from the Rust crate's `Cargo.toml`, or adding a registry entry to any other manifest, fails the gate naming the manifest. | Analysis |

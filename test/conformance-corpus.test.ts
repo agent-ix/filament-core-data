@@ -1689,18 +1689,34 @@ describe("TC-314..319 and TC-622..401 the construct register and the defect regi
 		}
 	});
 
-	it("TC-625 the unmet serialization area is recorded with its owning issues", () => {
+	it("TC-625 the closed serialization area has measurement evidence", () => {
 		const area = manifest.unmetAreas.find(
 			(one) => one.id === "UA-serialization-parity",
 		);
-		expect(area).toBeDefined();
-		expect(area?.owningIssues).toEqual(
-			expect.arrayContaining([
-				"agent-ix/filament-core-data#21",
-				"agent-ix/filament-core-data#22",
-				"agent-ix/filament-core-data#23",
-				"agent-ix/filament-core-data#11",
-			]),
+		expect(area).toBeUndefined();
+		const evidencePath =
+			"packages/semantic-kernel/parity/unmet-area-evidence.md";
+		const readme = readFileSync(join(CONF, "README.md"), "utf8");
+		expect(readme).toContain("PLAT-80 closed `UA-serialization-parity`");
+		expect(readme).toContain(`(../${evidencePath})`);
+
+		const parity = join(REPO, dirname(evidencePath));
+		const agreement = read(join(parity, "agreement.json")) as {
+			documents: number;
+			agreeing: number;
+			rows: { agreement: boolean }[];
+		};
+		const divergences = read(join(parity, "divergences.json"));
+		expect(agreement.documents).toBe(115);
+		expect(agreement.agreeing).toBe(agreement.documents);
+		expect(agreement.rows).toHaveLength(agreement.documents);
+		expect(agreement.rows.filter((row) => row.agreement)).toHaveLength(
+			agreement.agreeing,
+		);
+		expect(divergences.rows).toEqual([]);
+		expect(divergences.adjudication).toEqual([]);
+		expect(readFileSync(join(REPO, evidencePath), "utf8")).toContain(
+			`${agreement.agreeing}/${agreement.documents} documents agree; 0 divergence rows, 0 unadjudicated`,
 		);
 	});
 });
@@ -1864,11 +1880,14 @@ describe("TC-626..410 coverage, thresholds, mutations, and the import API (FR-03
 		).toBe(true);
 	});
 
-	// TC-633 ("package.json gains no exports or files entry for the corpus") is
-	// deleted with its subject. `737824e` retired the Avro publish path and
-	// removed `exports` and `files`; reading `Object.keys(pkg.exports)` on the
-	// `private: true` manifest throws. There is no publish surface for the corpus
-	// to leak into (#226).
+	it("TC-633 the coverage account reports the remaining unmet areas and owners", () => {
+		const pkg = read(join(REPO, "package.json"));
+		expect(JSON.stringify([pkg.exports ?? {}, pkg.files ?? []])).not.toMatch(
+			/["/]conformance[/"]/,
+		);
+		const coverage = buildCoverage(manifest, cases, [], []) as Json;
+		expect(coverage.unmetAreas).toEqual(manifest.unmetAreas);
+	});
 
 	it("TC-634 the coverage account is byte-identical from another working directory", () => {
 		const script = `

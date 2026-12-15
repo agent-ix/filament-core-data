@@ -38,7 +38,7 @@ def accepts() -> FieldDecl:
 
     field = FieldDecl.model_validate(CONFORMING_FIELD)
     restored = FieldDecl.model_validate(
-        field.model_dump(mode="json", by_alias=True, exclude_none=True)
+        field.model_dump(mode="json", by_alias=True, exclude_unset=True)
     )
     assert restored == field
     return field

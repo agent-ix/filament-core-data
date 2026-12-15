@@ -2,7 +2,7 @@
 
 The generated model for the golden document's declaration validates it, and the
 family's own documented serialization — `model_dump(mode="json",
-by_alias=True, exclude_none=True)`, the call
+by_alias=True, exclude_unset=True)`, the call
 `packages/semantic-kernel/examples/python/pydantic_v2_basemodel.py` makes — is
 the wire form it answers with.
 
@@ -77,7 +77,7 @@ def _answers() -> list[dict]:
                 }
             )
             continue
-        wire = value.model_dump(mode="json", by_alias=True, exclude_none=True)
+        wire = value.model_dump(mode="json", by_alias=True, exclude_unset=True)
         fate = _fate(document)
         if exercised:
             declared = set(document["instance"]) - set(

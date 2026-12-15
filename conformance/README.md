@@ -119,11 +119,14 @@ conformance milestone may amend that row. The amendment re-owns the row to an
 open Linear ticket, or deletes it with its evidence in the same change. No case
 expectation, base or oracle rule changes under this rule.
 
+PLAT-80 closed `UA-serialization-parity` after its four owning issues closed.
+The FR-090 [kernel parity measurement](../packages/semantic-kernel/parity/unmet-area-evidence.md)
+records the scope and results.
+
 ## What this corpus does not do
 
-- It judges the IR document layer. Cross-language generated-package
-  serialization parity has no package to serialize until issues #21, #22, and
-  #23 ship, and is recorded as an unmet area, not claimed.
+- It judges the IR document layer. FR-090 measures generated-package
+  serialization and deserialization against the kernel instance corpus.
 - It repairs nothing. Where it disagrees with the published contract or with a
   merged artifact, it records the disagreement in `contract-gaps.json` with the
   issue that owns the decision.

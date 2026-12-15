@@ -3,6 +3,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping as _SemanticMapping
+from pydantic import model_validator as _semantic_model_validator
+from pydantic_core import PydanticCustomError as _SemanticCustomError
+
 from pydantic import BaseModel, ConfigDict
 
 from .DecimalPolicy import DecimalPolicy
@@ -19,3 +23,15 @@ class TypeRef(BaseModel):
     multiplicity: Multiplicity | None = None
     target: TypeRefTarget
     unit: UnitSymbol | None = None
+
+    @_semantic_model_validator(mode='before')
+    @classmethod
+    def _semantic_nulls(cls, value: object) -> object:
+        if isinstance(value, _SemanticMapping):
+            for name in ('multiplicity', 'unit', 'decimal',):
+                if name in value and value[name] is None:
+                    raise _SemanticCustomError(
+                        'null_not_permitted',
+                        'an optional field that is not nullable is written null',
+                    )
+        return value

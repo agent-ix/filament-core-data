@@ -62,7 +62,7 @@ that register, or a written justification for a class that row cannot carry.
 |---|---|---|---|
 | FR-038-CON-1 | Every register row SHALL name at least one `source` that resolves to an existing path under `schema/semantic/v1/`, `docs/semantic-data-system/`, or `fixtures/semantic/v1/`. | Traceability | Test |
 | FR-038-CON-2 | Every issue #19 acceptance criterion the register lists SHALL be covered by at least one case, with the criterion quoted in the row so the register does not silently follow a re-specification. | Traceability | Test |
-| FR-038-CON-3 | Cross-language generated-package serialization parity SHALL be recorded as an unmet register area owned by issues #21, #22, #23, and #11, because no generated package exists to serialize. | Completeness | Analysis |
+| FR-038-CON-3 | The corpus SHALL remove an unmet-area row only after its owning issues close and a Layer 4 amendment records evidence that the area has been covered. The evidence for closing `UA-serialization-parity` is the FR-090 kernel parity measurement. | Completeness | Analysis |
 
 ## Acceptance Criteria
 
