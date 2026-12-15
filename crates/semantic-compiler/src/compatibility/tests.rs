@@ -111,6 +111,22 @@ fn published_cases_keep_their_dispositions_families_and_schema() {
                 }),
             "{id}: {report:?}"
         );
+        if id == "target-disagreement" {
+            let field = report
+                .changes
+                .iter()
+                .find(|change| change.family == "field")
+                .unwrap();
+            assert_eq!(field.disposition, Disposition::Conditional);
+            assert!(field.target_results.is_empty());
+            let artifact = report
+                .changes
+                .iter()
+                .find(|change| change.family == "generated-api")
+                .unwrap();
+            assert_eq!(artifact.disposition, Disposition::Breaking);
+            assert_eq!(artifact.target_results.len(), 3);
+        }
         families.extend(report.changes.iter().map(|change| change.family.clone()));
         assert!(report_value.get("oldFingerprint").is_none());
         assert!(report_value.get("newFingerprint").is_none());
@@ -172,9 +188,18 @@ fn evidence_and_required_gates_are_explicit() {
         "retainedBridges": ["quoin-manifest-legacy-v1", "avro-v1"]
     });
     let report = diff(&old, &next, &options).expect("target disagreement");
-    assert_eq!(report.aggregate_disposition, Disposition::Breaking);
-    assert_eq!(report.changes[0].target_results[0].target, "typescript");
-    assert_eq!(report.changes[0].affected_consumers, ["client"]);
+    assert_eq!(report.aggregate_disposition, Disposition::Invalid);
+    assert_eq!(report.changes.len(), 2);
+    let [artifact, declaration] = &report.changes[..] else {
+        unreachable!("the report contains the artifact and declaration changes");
+    };
+    assert_eq!(artifact.identity, SOURCE);
+    assert_eq!(artifact.family, "generated-api");
+    assert_eq!(artifact.disposition, Disposition::Invalid);
+    assert_eq!(artifact.target_results[0].target, "rust");
+    assert_eq!(declaration.disposition, Disposition::Breaking);
+    assert_eq!(declaration.target_results[0].target, "typescript");
+    assert_eq!(declaration.affected_consumers, ["client"]);
     assert_eq!(
         report.retained_bridges,
         ["avro-v1", "quoin-manifest-legacy-v1"]
@@ -846,7 +871,8 @@ fn package_identity_extensions_and_clause_text_have_their_rows() {
     "FR-051-AC-21",
     "FR-051-AC-22",
     "FR-051-AC-23",
-    "FR-051-AC-33"
+    "FR-051-AC-33",
+    "FR-051-AC-42"
 )]
 #[test]
 fn member_additions_read_the_policy() {
@@ -939,12 +965,46 @@ fn member_additions_read_the_policy() {
         for (case, policies, status, wanted) in &cases {
             let request = json!({"consumerPolicies": policies, "consumerEvidenceStatus": status});
             let wanted = match key {
-                "relationships" if *wanted != Disposition::Unknown => Disposition::Conditional,
+                "fields" | "relationships" if *wanted != Disposition::Unknown => {
+                    Disposition::Conditional
+                }
                 "variants" if policies.is_empty() && *status == "current" => Disposition::Breaking,
                 _ => *wanted,
             };
             assert_eq!(aggregate(&old, &new, &request), wanted, "{label}: {case}");
         }
+    }
+}
+
+#[trace("FR-051-AC-42")]
+#[test]
+fn optional_payload_uses_field_scoped_target_dispositions() {
+    let pair: Value = serde_json::from_str(include_str!(
+        "../../../../test/fixtures/compiler/compatibility/cases/optional-field-all-open.json"
+    ))
+    .unwrap();
+    let field = "ix://agent-ix/assurance/Artifact/summary";
+    for (identity, result, freshness, expected, attached) in [
+        (field, "breaking", "current", Disposition::Breaking, true),
+        (field, "breaking", "unknown", Disposition::Breaking, true),
+        (field, "additive", "current", Disposition::Conditional, true),
+        (
+            "ix://agent-ix/assurance/Artifact/name",
+            "breaking",
+            "current",
+            Disposition::Conditional,
+            false,
+        ),
+    ] {
+        let mut request = pair["request"].clone();
+        request["consumerEvidenceStatus"] = json!(freshness);
+        request["targetResults"] = json!({identity: [{"target": "reader", "disposition": result}]});
+        let report = diff(&pair["old"], &pair["new"], &request).unwrap();
+        assert_eq!(report.aggregate_disposition, expected);
+        assert_eq!(report.changes.len(), 1);
+        let change = &report.changes[0];
+        assert_eq!(change.identity, field);
+        assert_eq!(change.target_results.len(), usize::from(attached));
     }
 }
 

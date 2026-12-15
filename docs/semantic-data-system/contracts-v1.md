@@ -693,13 +693,21 @@ compatible promotion.
 Required additions, removals, incompatible meaning/type changes, stable identity
 changes, and unknown-policy tightening are breaking. Optional additions are
 additive only when every target and known consumer preserves, ignores, or
-surfaces them as declared. With no known consumer policy, an optional addition
-is conditional. A relationship added to an existing type is conditional in every
-case, because an existing consumer of the type sees a member it may not
-preserve. A change to clause text is unclassifiable and is reported unknown.
+surfaces them as declared. A relationship added to an existing type is
+conditional in every case, because an existing consumer of the type sees a
+member it may not preserve. A change to clause text is unclassifiable and is
+reported unknown.
 Open/closed enum behavior is consumer policy, not a language default. Authority, edit direction, preservation, loss, provenance,
 and lifetime changes may break an unchanged structural schema. Reuse of a
 reserved Protobuf name or number is breaking and invalid.
+
+For an added optional payload field, `unknownExtensions` says how a consumer
+handles extensions. It supplies no evidence about payload acceptance. A
+field-scoped target result showing that a consumer rejects the added field
+makes the change breaking. Without payload evidence, the change is conditional
+with current consumer evidence and unknown when consumer evidence is unknown.
+An additive claim requires positive payload evidence for every affected target
+and known consumer.
 
 Changing a record's unknown-member policy to `reject` is breaking. Other
 changes between these policies are conditional because they can change

@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "5.0.0",
+	"corpusVersion": "6.0.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -547,6 +547,24 @@
 		{
 			"id": "COMP-005",
 			"path": "conformance/cases/compatibility/COMP-005.json",
+			"family": "compatibility",
+			"class": "evolution"
+		},
+		{
+			"id": "COMP-006",
+			"path": "conformance/cases/compatibility/COMP-006.json",
+			"family": "compatibility",
+			"class": "evolution"
+		},
+		{
+			"id": "COMP-007",
+			"path": "conformance/cases/compatibility/COMP-007.json",
+			"family": "compatibility",
+			"class": "evolution"
+		},
+		{
+			"id": "COMP-008",
+			"path": "conformance/cases/compatibility/COMP-008.json",
 			"family": "compatibility",
 			"class": "evolution"
 		},

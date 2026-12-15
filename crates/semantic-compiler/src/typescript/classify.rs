@@ -34,7 +34,7 @@ type Declarations<'a> = BTreeMap<&'a str, &'a Json>;
 struct Context<'a> {
     before_types: Declarations<'a>,
     after_types: Declarations<'a>,
-    optional_addition: Classification,
+    optional_parameter_addition: Classification,
     variant_addition: Classification,
 }
 
@@ -69,7 +69,7 @@ const FIELD_MEMBERS: &[&str] = &[
     "extensions",
 ];
 
-#[implements("FR-069-AC-17", "FR-069-AC-28")]
+#[implements("FR-069-AC-12", "FR-069-AC-17", "FR-069-AC-28")]
 pub(super) fn classify(
     before: &Json,
     after: &Json,
@@ -84,11 +84,6 @@ pub(super) fn classify(
     let accepts_unknown = consumer
         .and_then(|policy| text(policy, "unknownExtensions"))
         .is_some_and(|policy| matches!(policy, "preserve" | "surface"));
-    let optional = if accepts_unknown {
-        Classification::Additive
-    } else {
-        Classification::Conditional
-    };
     let variant = if accepts_unknown {
         Classification::Additive
     } else {
@@ -97,7 +92,11 @@ pub(super) fn classify(
     let context = Context {
         before_types: indexed(array(&before, "types")),
         after_types: indexed(array(&after, "types")),
-        optional_addition: optional,
+        optional_parameter_addition: if accepts_unknown {
+            Classification::Additive
+        } else {
+            Classification::Conditional
+        },
         variant_addition: variant,
     };
     let mut rank = Classification::Patch;
@@ -220,6 +219,11 @@ impl Context<'_> {
     }
 
     fn fields(&self, before: &Json, after: &Json, member: &str) -> Classification {
+        let optional_addition = if member == "fields" {
+            Classification::Conditional
+        } else {
+            self.optional_parameter_addition
+        };
         walk(
             &indexed(array(before, member)),
             &indexed(array(after, member)),
@@ -227,7 +231,7 @@ impl Context<'_> {
                 (Some(left), Some(right)) => self.field(left, right, member == "fields"),
                 (Some(_), None) => Classification::Breaking,
                 (None, Some(added)) if text(added, "presence") == Some("optional") => {
-                    self.optional_addition
+                    optional_addition
                 }
                 (None, Some(_)) => Classification::Breaking,
                 (None, None) => Classification::Patch,

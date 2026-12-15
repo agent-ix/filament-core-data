@@ -2219,16 +2219,13 @@ export function classify(beforeBundle, afterBundle) {
 		const at = `${typeAt}/fields`;
 		const prior = beforeFields.get(identity);
 		if (!prior) {
-			const required =
-				isObject(field.multiplicity) && Number(field.multiplicity.lower) >= 1;
+			const required = field.presence === "required";
 			record(
-				required ? "breaking" : preservesUnknown ? "additive" : "conditional",
+				required ? "breaking" : "conditional",
 				at,
 				required
 					? `required field ${identity} was added`
-					: preservesUnknown
-						? `optional field ${identity} was added and the consumer policy preserves unknown members`
-						: `optional field ${identity} was added with no consumer policy that preserves unknown members`,
+					: `optional field ${identity} was added without payload acceptance evidence`,
 			);
 			continue;
 		}
