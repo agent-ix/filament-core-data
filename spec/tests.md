@@ -598,7 +598,7 @@ active test cases for those criteria.
 | TC-622 | A union variant whose `payloadType` no type declares is rejected at that variant's locus; two variants sharing one payload type are accepted | Unit | P0 | FR-038-AC-7 |
 | TC-623 | An export added and removed produces the stated result | Unit | P0 | FR-038-AC-8 |
 | TC-624 | Every register row's `sources` resolve, and every listed issue #19 criterion is quoted in its row and covered by a case | Unit | P0 | FR-038-AC-9, FR-038-CON-1, FR-038-CON-2 |
-| TC-625 | Cross-language generated-package serialization parity is recorded as an unmet area with issues #21, #22, #23, and #11 as owners | Static | P0 | FR-038-CON-3 |
+| TC-625 | The register omits the closed serialization parity area and the closure evidence records the measurement | Static | P0 | FR-038-CON-3 |
 | TC-626 | Adding a case to the corpus raises the coverage account's `totalCases` by one | Unit | P0 | FR-039-AC-1 |
 | TC-627 | `thresholds.json` declares a `proposed` row for each of issues #19, #21, #22, and #23 with all four thresholds and an owning issue | Unit | P0 | FR-039-AC-2 |
 | TC-628 | Every catalogued mutation is detected by at least one case; suppressing a detecting case drops the score and fails the gate | Unit | P0 | FR-039-AC-3, FR-039-CON-3 |

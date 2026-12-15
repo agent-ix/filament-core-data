@@ -23,16 +23,16 @@ the already-qualified issue #23 route — the pinned MIT `datamodel-code-generat
 refusal register of `python_backend/refusals.json`, the sandboxed runner, the
 `enforce`-mode inspection, and the byte-compared emitter — over the declared
 committed kernel JSON Schema documents of
-`packages/semantic-core/generated/json-schema/`, adding exactly one new
-component: a pure reference-localization pass that rewrites the *input* so the
-existing guard admits it unmodified. This requirement orchestrates a measured
-route; it does not build a second one, it edits no byte of the route it calls,
-and it publishes nothing.
+`packages/semantic-core/generated/json-schema/`. A pure reference-localization
+pass rewrites the input so the existing guard admits it unmodified. The kernel
+emitter also uses the compiler's Pydantic nullability check from
+[FR-066](./FR-066-generate-runtime-validators.md). Publication remains gated.
 
 ## Inputs
 
 - Every committed document of `packages/semantic-core/generated/json-schema/` declared by the FR-031 inventory, produced by the pinned official `@typespec/json-schema` emitter under [FR-033](./FR-033-emit-semantic-core-json-schema.md), byte-gated by `make semantic-core-check`, and indexed by [FR-088](./FR-088-ship-the-modular-kernel-json-schema.md)
 - The kernel bundle declaration and generation manifest of FR-081, which names this bundle as the Python route's input set
+- The lowered kernel Semantic IR from FR-082, which supplies the Pydantic models' presence and nullability rules
 - `python_backend/profiles.json`, `python_backend/refusals.json` and `python_backend/limits.json`, all read and none edited
 - `python_backend/qualification/report.json`: the measured verdicts that decide which families emit
 
@@ -94,6 +94,7 @@ and it publishes nothing.
 ### Type checking, regeneration, and publication
 
 - The emitter SHALL run the `enforce`-mode inspection before writing anything under `packages/semantic-kernel/python/`, so no package that degrades a constraint is written and then imported.
+- After the qualified producer returns its inspected file map, the kernel emitter SHALL use the Rust compiler's FR-066-AC-38 rule to bind the Pydantic models' optional non-nullable fields from the lowered kernel IR. This step is downstream of localization and the qualified producer. The BaseModel serialization path used by the kernel example and parity emitter SHALL omit unset fields and preserve explicitly supplied nulls where the contract allows them.
 - Each emitted package SHALL import under the declared interpreter with no exception and no warning, with every forward reference resolved and no unresolved `ForwardRef` on any model.
 - The pinned `mypy` at the version the `python-backend` Poetry group resolves SHALL report zero errors over every emitted kernel module and every kernel example under `--strict`. The gate SHALL reach that tree by invoking the pinned checker on the path explicitly, so no `pyproject.toml` member, mypy override, or ruff exclusion is added. There SHALL be no per-module override, no relaxation of `strict`, and no `type: ignore` in generated or example source; a type the checker rejects is a finding, not a configuration problem.
 - Regenerating from the unchanged committed bundle SHALL reproduce the committed kernel tree byte-for-byte, and the `--check` form SHALL fail naming the first differing path when any committed byte is mutated.
@@ -132,6 +133,7 @@ and it publishes nothing.
 | FR-087-AC-17 | `python_backend/kernel/emit.py` reaches the issue #23 route only by import, and for one file map its `__init__.py` text is identical to what `python_backend/runner/emit.py` produces. | Test |
 | FR-087-AC-18 | No generated kernel file contains a date, a time, an absolute path from the generating host, a user name, or a hostname, and no socket is opened during a kernel generation. | Integration |
 | FR-087-AC-19 | The F1 record names the blocked criterion, evidence and disposition. Its affected families match the strict TC-1064 measurement exactly, with one `ConstraintKeyword.format` assignment error per family and no other errors. | Test |
+| FR-087-AC-20 | The generated kernel Pydantic profiles refuse a mapped `FieldDecl` with `doc: null` and admit omission or a string. The BaseModel wire form omits an unset `DefaultDecl.value` and preserves a supplied `DefaultDecl.value: null`. | Integration |
 
 ## Findings
 
