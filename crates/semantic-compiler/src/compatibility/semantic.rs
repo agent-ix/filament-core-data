@@ -690,7 +690,7 @@ fn variants(
     }
 }
 
-#[implements("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32")]
+#[implements("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32", "FR-051-AC-43")]
 fn constraints(
     previous: &Value,
     next: &Value,

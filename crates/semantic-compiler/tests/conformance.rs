@@ -3,6 +3,7 @@
 use std::{path::Path, process::Command};
 
 use ix_trace_rs::trace;
+use jsonschema::{Draft, Registry};
 use serde_json::{json, Value};
 
 fn node_json(program: &str, args: &[&str]) -> Value {
@@ -32,6 +33,100 @@ fn every_authored_result_passes_the_corpus_gate() {
         &[],
     );
     assert_eq!(gate_failures, json!([]), "{gate_failures:#}");
+}
+
+#[test]
+#[trace("FR-036-AC-32", "FR-051-AC-43")]
+fn bounded_compatibility_uses_observed_payload_acceptance() {
+    let cases = node_json(
+        r#"
+        import { buildBefore, buildInput, loadCase, oracleVerdict } from "./conformance/corpus.mjs";
+        import { admitInstance } from "./conformance/oracle/oracle.mjs";
+        const witnesses = [
+            ["CONS-004", "Text", "Text", "😀", "agent-ix.conformance.TEXT_MIN_LENGTH"],
+            ["CONS-067", "Count", "Count", 0, "agent-ix.conformance.COUNT_MIN"],
+            ["CONS-068", "Text", "Text", "abcde", "OK"],
+            ["COMP-009", "Text", "PlainText", "x", "OK"],
+            ["COMP-010", "Text", "StrictText", "x", "agent-ix.conformance.TEXT_MIN_LENGTH"],
+        ];
+        const probe = (bundle, type, value) => {
+            const copy = structuredClone(bundle);
+            const node = copy.ir.types.find(node => node.displayName === "Node");
+            const field = node.fields.find(field => field.name === "label");
+            field.name = "value";
+            field.typeRef = "ix://agent-ix/conformance/" + type;
+            return admitInstance(copy, node.identity, { value });
+        };
+        console.log(JSON.stringify(witnesses.map(([id, oldType, newType, value, expectedCode]) => {
+            const entry = loadCase(id);
+            const before = buildBefore(entry);
+            const after = buildInput(entry);
+            return { id, before: before.ir, after: after.ir, oldType, newType, value, expectedCode,
+                oldVerdict: probe(before, oldType, value),
+                newVerdict: probe(after, newType, value), classification: oracleVerdict(entry).classification };
+        })));
+        "#,
+        &[],
+    );
+    for case in cases.as_array().unwrap() {
+        let code = case["expectedCode"].as_str().unwrap();
+        let survives = code == "OK";
+        assert_eq!(case["oldVerdict"], json!({"ok": true, "code": "OK"}));
+        assert_eq!(case["newVerdict"], json!({"ok": survives, "code": code}));
+        assert_eq!(
+            case["classification"],
+            if survives { "patch" } else { "breaking" },
+            "{}",
+            case["id"]
+        );
+        for (side, pass, type_name) in [
+            ("before", true, case["oldType"].as_str().unwrap()),
+            ("after", survives, case["newType"].as_str().unwrap()),
+        ] {
+            let mut ir = case[side].clone();
+            ir["types"].as_array_mut().unwrap().retain(|node| {
+                matches!(
+                    node["displayName"].as_str(),
+                    Some("Text" | "Count" | "PlainText" | "StrictText")
+                )
+            });
+            let projection = agent_ix_semantic_compiler::json_schema::project(
+                &agent_ix_semantic_ir::json::parse(&ir.to_string()).unwrap(),
+            );
+            assert!(
+                projection.diagnostics.is_empty(),
+                "{:?}",
+                projection.diagnostics
+            );
+            let mut registry = Registry::new();
+            let mut target = Value::Null;
+            for output in projection.files {
+                let schema: Value = serde_json::from_str(&output.text).unwrap();
+                if let Some(identity) = schema["$id"].as_str() {
+                    registry = registry
+                        .add(
+                            identity.to_owned(),
+                            Draft::Draft202012.create_resource(schema.clone()),
+                        )
+                        .unwrap();
+                }
+                if output.path == format!("{type_name}.json") {
+                    target = schema;
+                }
+            }
+            let registry = registry.prepare().unwrap();
+            let validator = jsonschema::draft202012::options()
+                .with_registry(&registry)
+                .build(&target)
+                .unwrap();
+            assert_eq!(
+                validator.is_valid(&case["value"]),
+                pass,
+                "{} {side}",
+                case["id"]
+            );
+        }
+    }
 }
 
 #[test]
