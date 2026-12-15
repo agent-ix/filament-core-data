@@ -69,7 +69,9 @@ fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
     )
     .unwrap();
     let note = fs::read_to_string(shared_dir("spec-bundle").join(artifact)).unwrap();
-    let baseline = format!("{note}\n## Operations\n\n### load\n\n### save\n\n### report\n");
+    let baseline = format!(
+        "{note}\n## Operations\n\n### load\n\n### save\n\n### report\n\n### report32\n\n### report64\n"
+    );
     fs::write(bundle.join(artifact), &baseline).unwrap();
     fs::write(
         bundle.join("spec/functional/FR-002-rejected.md"),
@@ -83,8 +85,10 @@ fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
 
     let with_fails = baseline
         .replace("### save\n", "### save\n\nFails: SaveRejected\n")
-        .replace("### report\n", "### report\n\nFails: String\n");
-    fs::write(bundle.join(artifact), with_fails).unwrap();
+        .replace("### report\n", "### report\n\nFails: String\n")
+        .replace("### report32\n", "### report32\n\nFails: Float32\n")
+        .replace("### report64\n", "### report64\n\nFails: Float64\n");
+    fs::write(bundle.join(artifact), &with_fails).unwrap();
     let from_bundle = compile_package("spec-bundle", &bundle, &scratch.path().join("bundle.json"));
 
     fs::create_dir_all(typespec.join("types")).unwrap();
@@ -107,6 +111,8 @@ model SaveRejected {{
 interface NoteOps {{
   @fails(SaveRejected) save(): void;
   @fails(string) report(): void;
+  @fails(float32) report32(): void;
+  @fails(float64) report64(): void;
   load(): void;
 }}
 "#
@@ -131,15 +137,34 @@ interface NoteOps {{
         note_operations(&projected_bundle),
         note_operations(&project(&from_typespec))
     );
-    let operations = note_operations(&projected_bundle);
-    assert_eq!(
-        operations.iter().find(|op| op["name"] == "save").unwrap()["fails"],
-        json!({"typeRef": "ix://shared/SaveRejected"})
-    );
-    assert_eq!(
-        operations.iter().find(|op| op["name"] == "report").unwrap()["fails"],
-        json!({"typeRef": "ix://filament/native/String"})
-    );
+    for (name, identity) in [
+        ("save", "ix://shared/SaveRejected"),
+        ("report", "ix://filament/native/String"),
+        ("report32", "ix://filament/native/Float32"),
+        ("report64", "ix://filament/native/Float64"),
+    ] {
+        let projected = note_operations(&projected_bundle)
+            .iter()
+            .find(|op| op["name"] == name)
+            .unwrap();
+        assert_eq!(projected["fails"], json!({"typeRef": identity}), "{name}");
+        let emitted = note_operations(&from_bundle)
+            .iter()
+            .find(|op| op["name"] == name)
+            .unwrap();
+        let heading = format!("### {name}");
+        let heading = with_fails.lines().position(|line| line == heading).unwrap() + 1;
+        assert_eq!(
+            emitted["origin"]["source"],
+            json!({
+                "sourceIdentity": "ix://agent-ix/records-and-scalars/spec",
+                "path": artifact,
+                "startLine": heading,
+                "startColumn": 1,
+            }),
+            "{name}"
+        );
+    }
 
     let before = note_operations(&plain)
         .iter()

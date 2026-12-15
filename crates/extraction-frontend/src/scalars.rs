@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+use ix_trace_rs::implements;
 use serde::Deserialize;
 
 /// The FR-032 table, byte for byte.
@@ -21,13 +22,15 @@ const LIBRARY: &str = include_str!("../../../packages/semantic-core/kernel-scala
 /// The package a native type reference names (`ix://filament/native/<Name>`).
 pub const NATIVE_PACKAGE: &str = "filament";
 
-/// The nine members of the FR-032 kernel scalar library, in library order.
+/// The members of the FR-032 kernel scalar library, in library order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum KernelScalar {
     Uuid,
     Boolean,
     Integer,
     Decimal,
+    Float32,
+    Float64,
     String,
     Timestamp,
     Duration,
@@ -95,11 +98,13 @@ fn library() -> &'static Library {
 
 impl KernelScalar {
     /// Every member, in library order.
-    pub const ALL: [KernelScalar; 9] = [
+    pub const ALL: [KernelScalar; 11] = [
         KernelScalar::Uuid,
         KernelScalar::Boolean,
         KernelScalar::Integer,
         KernelScalar::Decimal,
+        KernelScalar::Float32,
+        KernelScalar::Float64,
         KernelScalar::String,
         KernelScalar::Timestamp,
         KernelScalar::Duration,
@@ -115,6 +120,8 @@ impl KernelScalar {
             KernelScalar::Boolean => "Boolean",
             KernelScalar::Integer => "Integer",
             KernelScalar::Decimal => "Decimal",
+            KernelScalar::Float32 => "Float32",
+            KernelScalar::Float64 => "Float64",
             KernelScalar::String => "String",
             KernelScalar::Timestamp => "Timestamp",
             KernelScalar::Duration => "Duration",
@@ -126,6 +133,7 @@ impl KernelScalar {
     /// The member named `name`, when the library declares it. The enum and
     /// the file agree by construction; a name in one and not the other is
     /// no kernel scalar.
+    #[implements("FR-092-AC-1", "FR-157-AC-27")]
     pub fn from_name(name: &str) -> Option<Self> {
         let member = Self::ALL.into_iter().find(|k| k.name() == name)?;
         library().scalars.contains_key(name).then_some(member)
