@@ -18,6 +18,9 @@ the Node and Python generator dependencies from the archived lockfiles.
 Run from the compiler checkout. Set `CANDIDATE`, `ROLLBACK_BASELINE`, and
 `PUBLISHED_PREDECESSOR` to Git refs. Set `REHEARSAL_OUT` to a new directory whose
 parent exists outside the checkout.
+The reviewed published predecessor for this rehearsal is
+`semantic-kernel-v0.3.1` at `aa03bc4cfb19773e037df979a43161fd8fa5491d`.
+The tag and archived IR bytes must match the publication recorded by PLAT-293.
 
 ```sh
 ix-build run --class point --units 4 --memory 16GiB -- \
@@ -38,11 +41,23 @@ of `pass`, `hold`, `conditional` or `unknown`, an `openFindings` array, and the
 that program disposition.
 
 The optional `--publication-review FILE` takes a `candidateRevision`, `route`,
-`neededOperations` and `effectivePermissions` arrays, `trustScope`, `approved`
-boolean, and `reviewRecord` reference. Use the recorded review of the compiler
-publication route. The schema and kernel release workflows serve separate
-artifacts. Without the compiler route and its permissions review, release
-remains on hold.
+`neededOperations` and `effectivePermissions` arrays, `requiredTrustScope`,
+`effectiveTrustScope`, `approved` boolean, and `reviewRecord` reference. Each
+scope names an `issuer`, `sourceRepository`, `sourceRef`, `workflow`,
+`artifactRegistry`, and `artifact`. The effective scope must match the required
+scope for one exact compiler artifact and execution route. Without the compiler
+route and its permissions review, release remains on hold.
+
+The trace-bound integration test runs the same CLI and checks its evidence.
+Set `FCD_REHEARSAL_CANDIDATE`, `FCD_REHEARSAL_BASELINE`, and
+`FCD_REHEARSAL_OUTPUT` to the matching run inputs, then run it explicitly.
+
+```sh
+ix-build run --class point --units 4 --memory 16GiB -- \
+  rustup run 1.100.0 cargo test --locked --offline -j 4 \
+  -p agent-ix-semantic-compiler --test release_rehearsal -- \
+  --ignored --test-threads=4
+```
 
 ## Evidence
 
@@ -52,13 +67,14 @@ remains on hold.
 - `candidate/corpus-bindings.json` identifies the binaries the registered
   adapters ran. `candidate/differential.json` and `candidate/schema-sites.json`
   carry the independent comparisons.
-- `reproducibility.json` compares the final compiler source archive, Rust
-  crate, npm tarball and Pydantic wheel across two staging directories. Native
+- `repeatability-inputs.json` checks the effective tools and resolved package
+  inputs before `reproducibility.json` credits equal archives across stages. Native
   consumer logs live under each candidate package's `consumer/` directory.
-- `rollback.json` records restoration after both candidate checks, including
-  the forced command failure. The selection records end at the runnable
-  baseline. Withdrawal prevents fresh candidate selection and keeps both
-  archive subjects available.
+- `rollback.json` records each completed recovery before starting the next
+  control. It records restoration after the successful and failed candidate
+  commands and refusal when the rollback archive is substituted. Withdrawal
+  prevents fresh candidate selection and keeps both original archive subjects
+  available.
 - `changes.txt` captures the Git change range across the local release pair.
   `strict-comparison.stderr` records predecessor admission errors when the
   current reader refuses the published artifact.

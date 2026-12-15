@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 
-use crate::artifacts::{invalid, sha256, Result, Runner, Subject};
+use crate::artifacts::{invalid, sha256, DigestMismatch, Result, Runner, Subject};
 use crate::compiler::Compiler;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
@@ -82,6 +82,7 @@ pub(super) struct Recovery {
     pub(super) candidate_failure: Option<String>,
     pub(super) baseline_restored: bool,
     pub(super) rollback_failure: Option<String>,
+    pub(super) rollback_digest_refused: bool,
     pub(super) candidate_withdrawn: bool,
     pub(super) original_archives_retrievable: bool,
 }
@@ -93,6 +94,7 @@ pub(super) fn exercise<T>(
     baseline: &Compiler,
     candidate: &Compiler,
     name: &str,
+    restore_input: Option<&Path>,
     check: impl FnOnce(&Compiler) -> Result<T>,
 ) -> Result<(Result<T>, Recovery)> {
     let store = Store {
@@ -111,7 +113,10 @@ pub(super) fn exercise<T>(
     });
 
     let restored = store
-        .restore(&baseline.archive, &baseline.archive.path)
+        .restore(
+            &baseline.archive,
+            restore_input.unwrap_or(&baseline.archive.path),
+        )
         .and_then(|()| {
             if store.active()? != Slot::Baseline {
                 return Err(invalid("rollback did not select the original baseline").into());
@@ -122,8 +127,8 @@ pub(super) fn exercise<T>(
             }
             Ok(())
         });
-    let withdrawn =
-        !store.read()?.candidate_available && store.choose_candidate(&candidate.archive).is_err();
+    let withdrawn = store.read().is_ok_and(|state| !state.candidate_available)
+        && store.choose_candidate(&candidate.archive).is_err();
     let retained = baseline.archive.verify(&baseline.archive.path).is_ok()
         && candidate.archive.verify(&candidate.archive.path).is_ok();
     let recovery = Recovery {
@@ -132,11 +137,35 @@ pub(super) fn exercise<T>(
         candidate_passed: result.is_ok(),
         candidate_failure: result.as_ref().err().map(ToString::to_string),
         baseline_restored: restored.is_ok(),
+        rollback_digest_refused: restored
+            .as_ref()
+            .err()
+            .is_some_and(|error| error.is::<DigestMismatch>()),
         rollback_failure: restored.err().map(|error| error.to_string()),
         candidate_withdrawn: withdrawn,
         original_archives_retrievable: retained,
     };
     Ok((result, recovery))
+}
+
+#[implements("FR-158-AC-6")]
+pub(super) fn record_control(root: &Path, name: &str, control: &Result<Recovery>) -> Result<()> {
+    let path = root.join("rollback.json");
+    let mut records: serde_json::Map<String, serde_json::Value> = match fs::read(&path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => serde_json::Map::new(),
+        Err(error) => return Err(error.into()),
+    };
+    let record = match control {
+        Ok(recovery) => serde_json::to_value(recovery)?,
+        Err(error) => serde_json::json!({"controlStartFailure": error.to_string()}),
+    };
+    records.insert(name.into(), record);
+    let mut file = tempfile::NamedTempFile::new_in(root)?;
+    serde_json::to_writer_pretty(&mut file, &records)?;
+    file.write_all(b"\n")?;
+    file.persist(path)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -167,6 +196,41 @@ mod tests {
         candidate.verify(&candidate.path)?;
         store.restore(&baseline, &baseline.path)?;
         assert_eq!(store.active()?, Slot::Baseline);
+        Ok(())
+    }
+
+    #[test]
+    #[trace("FR-158-AC-6", "TC-1424")]
+    fn failed_restore_record_survives_a_later_control_that_cannot_start() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let qualification = Ok(Recovery {
+            selected_compiler: root.path().join("compiler"),
+            baseline_compiler_sha256: "original".into(),
+            candidate_passed: true,
+            candidate_failure: None,
+            baseline_restored: false,
+            rollback_failure: Some("baseline archive missing during restore".into()),
+            rollback_digest_refused: false,
+            candidate_withdrawn: true,
+            original_archives_retrievable: false,
+        });
+        record_control(root.path(), "qualification", &qualification)?;
+        record_control(
+            root.path(),
+            "failedCandidateControl",
+            &Err(invalid("baseline archive missing before selection").into()),
+        )?;
+        let records: serde_json::Value =
+            serde_json::from_slice(&fs::read(root.path().join("rollback.json"))?)?;
+        assert_eq!(records["qualification"]["candidatePassed"], true);
+        assert_eq!(
+            records["qualification"]["rollbackFailure"],
+            "baseline archive missing during restore"
+        );
+        assert_eq!(
+            records["failedCandidateControl"]["controlStartFailure"],
+            "baseline archive missing before selection"
+        );
         Ok(())
     }
 }

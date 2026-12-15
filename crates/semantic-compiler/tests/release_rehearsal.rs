@@ -1,0 +1,248 @@
+//! Release qualification against the native CLI and its retained artifact evidence.
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use ix_trace_rs::trace;
+use serde_json::Value;
+use sha2::{Digest, Sha256};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+fn document(run: &Path, path: &str) -> Result<Value> {
+    Ok(serde_json::from_slice(&fs::read(run.join(path))?)?)
+}
+
+#[test]
+#[ignore = "builds three independent source archives and requires host isolation plus pinned packaging tools"]
+#[trace(
+    "TC-1422",
+    "TC-1423",
+    "TC-1424",
+    "TC-1425",
+    "TC-2440",
+    "TC-2441",
+    "TC-2442",
+    "FR-158-AC-1",
+    "FR-158-AC-2",
+    "FR-158-AC-3",
+    "FR-158-AC-4",
+    "FR-158-AC-5",
+    "FR-158-AC-6",
+    "FR-158-AC-7",
+    "FR-158-AC-9",
+    "NFR-040-AC-1",
+    "NFR-040-AC-2",
+    "NFR-040-AC-3",
+    "NFR-040-AC-4",
+    "NFR-040-AC-6"
+)]
+fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()?;
+    let candidate = env::var("FCD_REHEARSAL_CANDIDATE")?;
+    let baseline = env::var("FCD_REHEARSAL_BASELINE")?;
+    let run = PathBuf::from(env::var_os("FCD_REHEARSAL_OUTPUT").ok_or("set FCD_REHEARSAL_OUTPUT")?);
+    let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
+        .current_dir(checkout)
+        .args([&candidate, &baseline, "semantic-kernel-v0.3.1"])
+        .arg(&run)
+        .status()?;
+    assert!(status.success(), "rehearsal failed: {}", run.display());
+
+    let provenance = document(&run, "provenance.json")?;
+    assert_eq!(provenance["candidate"]["revision"], candidate);
+    assert_eq!(provenance["baseline"]["revision"], baseline);
+    assert_eq!(provenance["repeatCompiler"]["revision"], candidate);
+    assert_eq!(provenance["irContract"], "2.0.0");
+    for (directory, compiler) in [
+        ("baseline", &provenance["baseline"]),
+        ("candidate", &provenance["candidate"]),
+        ("repeat", &provenance["repeatCompiler"]),
+    ] {
+        let isolation = document(&run, &format!("{directory}/source-isolation.json"))?;
+        assert_eq!(isolation["checkoutReadDenied"], true);
+        assert_eq!(isolation["extractedManifestReadable"], true);
+        assert_eq!(isolation["archiveSha256"], compiler["archive"]["sha256"]);
+        let schema = compiler["schemaSubjects"]
+            .as_array()
+            .ok_or("missing archived schemas")?;
+        let archived_schema = run
+            .join(directory)
+            .join("unpacked/source/schema/semantic/v1/semantic-ir.schema.json");
+        let digest = format!("{:x}", Sha256::digest(fs::read(&archived_schema)?));
+        assert!(schema.iter().any(|row| {
+            row["path"]
+                .as_str()
+                .is_some_and(|path| Path::new(path) == archived_schema)
+                && row["sha256"] == digest
+        }));
+        let refusal = document(&run, &format!("{directory}/source-substitution.json"))?;
+        assert!(refusal["refusal"]
+            .as_str()
+            .is_some_and(|message| message.starts_with("SHA-256 mismatch")));
+        assert!(!run.join(directory).join("substituted-unpacked").exists());
+    }
+    assert_eq!(
+        document(&run, "candidate/admitted.json")?["contractVersion"],
+        "2.0.0"
+    );
+    assert_eq!(
+        document(&run, "candidate/inspection-2.0.0.json")?["diagnostics"],
+        serde_json::json!([])
+    );
+    for version in ["1.0.0", "1.1.0"] {
+        let report = document(&run, &format!("candidate/inspection-{version}.json"))?;
+        assert_eq!(report["diagnostics"][0]["pointer"], "/ir/contractVersion");
+        assert_eq!(
+            report["diagnostics"][0]["code"],
+            "agent-ix.semantic-ir.SCHEMA_VIOLATION"
+        );
+    }
+
+    let canaries = provenance["canaries"]
+        .as_array()
+        .ok_or("missing canaries")?;
+    assert_eq!(canaries.len(), 3);
+    for canary in canaries {
+        let language = canary["language"]
+            .as_str()
+            .ok_or("missing canary language")?;
+        assert_eq!(
+            canary["compilerArchiveSha256"],
+            provenance["candidate"]["archive"]["sha256"]
+        );
+        assert_eq!(
+            canary["compilerSha256"],
+            provenance["candidate"]["binary"]["sha256"]
+        );
+        assert!(Path::new(
+            canary["installedDependencies"]
+                .as_str()
+                .ok_or("no installed dependencies")?
+        )
+        .is_file());
+        let log = fs::read_to_string(run.join(format!("candidate/{language}/consumer/run.log")))?;
+        assert!(
+            log.contains("admitted Note and refused an empty id"),
+            "{log}"
+        );
+        if language == "rust" {
+            assert_eq!(
+                canary["packagingInputs"]["packager"],
+                provenance["candidate"]["tools"]["cargo"]
+            );
+        }
+    }
+    let refusal = document(&run, "candidate/canary-substitution.json")?;
+    let rejected = refusal
+        .as_array()
+        .ok_or("missing native substitution results")?;
+    assert_eq!(rejected.len(), 3);
+    for result in rejected {
+        assert!(result["refusal"]
+            .as_str()
+            .is_some_and(|message| message.starts_with("SHA-256 mismatch")));
+    }
+    let inventory = document(&run, "bill-of-materials.json")?;
+    assert!(inventory["candidateCompilerBuild"]["packages"]
+        .as_array()
+        .ok_or("no Cargo inventory")?
+        .iter()
+        .any(|package| package["name"] == "agent-ix-semantic-compiler"
+            && package["version"].is_string()));
+    let dependencies = inventory["installedCanaryDependencies"]
+        .as_array()
+        .ok_or("no installed inventories")?;
+    assert_eq!(dependencies.len(), 3);
+    assert!(dependencies
+        .iter()
+        .all(|entry| entry["dependencies"].is_object() || entry["dependencies"].is_array()));
+
+    let input = document(&run, "repeatability-inputs.json")?;
+    assert_eq!(input["stageToolsAndLocksMatch"], true);
+    assert_eq!(input["canaryPackagingInputsMatch"], true);
+    let reproducibility = document(&run, "reproducibility.json")?;
+    let pairs = reproducibility
+        .as_array()
+        .ok_or("missing archive comparisons")?;
+    assert_eq!(pairs.len(), 4);
+    assert!(pairs.iter().all(
+        |entry| entry["equal"] == true && entry["first"]["sha256"] == entry["second"]["sha256"]
+    ));
+
+    let corpus = document(&run, "candidate/differential.json")?;
+    assert_eq!(corpus["exitCode"], 0);
+    let bindings = document(&run, "candidate/corpus-bindings.json")?;
+    let bindings = bindings.as_array().ok_or("missing adapter bindings")?;
+    let exercised = corpus["adapters"]
+        .as_array()
+        .ok_or("missing corpus adapters")?;
+    assert_eq!(bindings.len(), exercised.len());
+    for adapter in exercised {
+        assert_eq!(adapter["matched"], corpus["cases"]);
+        assert_eq!(adapter["unmet"], 0);
+        assert_eq!(adapter["failed"], 0);
+        let command = bindings
+            .iter()
+            .find(|record| record["adapter"] == adapter["adapter"])
+            .ok_or("adapter was not bound")?;
+        assert_eq!(
+            command["compilerArchiveSha256"],
+            provenance["candidate"]["archive"]["sha256"]
+        );
+        if adapter["adapter"] != "rust-backend" {
+            assert_eq!(
+                command["command"][0],
+                provenance["candidate"]["binary"]["path"]
+            );
+            assert_eq!(
+                command["executableSha256"],
+                provenance["candidate"]["binary"]["sha256"]
+            );
+        }
+    }
+
+    let rollback = document(&run, "rollback.json")?;
+    for (key, name) in [
+        ("qualification", "qualification"),
+        ("failedCandidateControl", "failure-control"),
+    ] {
+        let check = &rollback[key];
+        assert_eq!(check["candidatePassed"], name == "qualification");
+        assert_eq!(check["baselineRestored"], true);
+        assert_eq!(check["candidateWithdrawn"], true);
+        assert_eq!(check["originalArchivesRetrievable"], true);
+        assert_eq!(
+            check["baselineCompilerSha256"],
+            provenance["baseline"]["binary"]["sha256"]
+        );
+        let before = run.join(format!("baseline/{name}-before.json"));
+        let after = run.join(format!("baseline/{name}-after.json"));
+        assert_eq!(fs::read(before)?, fs::read(after)?);
+    }
+    let substituted = &rollback["substitutedBaselineControl"];
+    assert_eq!(substituted["candidatePassed"], true);
+    assert_eq!(substituted["baselineRestored"], false);
+    assert_eq!(substituted["rollbackDigestRefused"], true);
+    assert_eq!(substituted["candidateWithdrawn"], true);
+    assert!(!run
+        .join("baseline/substituted-baseline-after.json")
+        .exists());
+
+    let assessment = document(&run, "assessment.json")?;
+    assert_eq!(
+        assessment["comparisonBoundary"]["candidateRevision"],
+        candidate
+    );
+    assert_eq!(
+        assessment["comparisonBoundary"]["publishedPredecessor"],
+        "aa03bc4cfb19773e037df979a43161fd8fa5491d"
+    );
+    assert_eq!(assessment["strictComparisonExit"], 1);
+    assert_eq!(assessment["recommendation"], "hold");
+    Ok(())
+}

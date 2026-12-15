@@ -55,6 +55,35 @@ pub(super) struct Subject {
     pub(super) sha256: String,
 }
 
+#[derive(Debug)]
+pub(super) struct DigestMismatch {
+    input: PathBuf,
+    expected: String,
+    actual: String,
+}
+
+impl std::fmt::Display for DigestMismatch {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "SHA-256 mismatch for {}: expected {}, got {}",
+            self.input.display(),
+            self.expected,
+            self.actual
+        )
+    }
+}
+
+impl std::error::Error for DigestMismatch {}
+
+pub(super) fn substitution_refusal<T>(result: Result<T>) -> Result<String> {
+    match result {
+        Err(error) if error.is::<DigestMismatch>() => Ok(error.to_string()),
+        Err(error) => Err(error),
+        Ok(_) => Err(invalid("substituted archive passed a use boundary").into()),
+    }
+}
+
 impl Subject {
     pub(super) fn new(path: PathBuf) -> Result<Self> {
         let sha256 = sha256(&path)?;
@@ -65,29 +94,11 @@ impl Subject {
     pub(super) fn verify(&self, input: &Path) -> Result<()> {
         let actual = sha256(input)?;
         if self.sha256 != actual {
-            return Err(invalid(format!(
-                "SHA-256 mismatch for {}: expected {}, got {actual}",
-                input.display(),
-                self.sha256
-            ))
-            .into());
-        }
-        Ok(())
-    }
-
-    #[implements("FR-158-AC-5")]
-    pub(super) fn verify_substitution(&self, substitute: &Path) -> Result<()> {
-        if self.verify(&self.path).is_err() || !substitute.is_file() {
-            return Err(invalid(
-                "the substitution control requires the original and the substitute",
-            )
-            .into());
-        }
-        if self.verify(substitute).is_ok() {
-            return Err(invalid(format!(
-                "substituted bytes passed the subject check for {}",
-                self.path.display()
-            ))
+            return Err(DigestMismatch {
+                input: input.to_owned(),
+                expected: self.sha256.clone(),
+                actual,
+            }
             .into());
         }
         Ok(())
@@ -144,19 +155,14 @@ impl Runner {
         Ok(command)
     }
 
-    pub(super) fn cargo(&self, directory: &Path, hidden: &[&Path]) -> Result<Command> {
+    pub(super) fn cargo(
+        &self,
+        directory: &Path,
+        hidden: &[&Path],
+        channel: &str,
+    ) -> Result<Command> {
         let mut command = self.command(directory, "rustup", hidden)?;
-        let toolchain = fs::read_to_string(directory.join("rust-toolchain.toml"))
-            .ok()
-            .and_then(|content| channel(&content).map(str::to_owned));
-        if let Some(toolchain) = toolchain {
-            command.args(["run", toolchain.as_str()]);
-        } else {
-            let pinned = std::env::var("RUSTUP_TOOLCHAIN")
-                .map_err(|_| invalid("consumer Cargo requires the selected RUSTUP_TOOLCHAIN"))?;
-            command.args(["run", pinned.as_str()]);
-        }
-        command.arg("cargo");
+        command.args(["run", channel, "cargo"]);
         Ok(command)
     }
 
@@ -320,26 +326,19 @@ mod tests {
 
     #[test]
     #[trace("FR-158-AC-5", "NFR-040-AC-1", "TC-1422")]
-    fn each_archive_rejects_substitution() -> Result<()> {
+    fn compiler_extraction_refuses_substitution_before_creating_a_destination() -> Result<()> {
         let dir = tempfile::tempdir()?;
-        let substitute = dir.path().join("substitute");
-        fs::write(&substitute, b"not the staged archive")?;
-        let mut subjects = Vec::new();
-        for artifact in ["baseline", "candidate", "rust", "npm", "python"] {
-            let archive = dir.path().join(artifact);
-            fs::write(&archive, artifact)?;
-            let subject = Subject::new(archive)?;
-            subject.verify_substitution(&substitute)?;
-            subjects.push(subject);
-        }
-        for subject in &subjects {
-            for other in &subjects {
-                assert_eq!(
-                    subject.verify(&other.path).is_ok(),
-                    subject.path == other.path
-                );
-            }
-        }
+        let baseline = dir.path().join("baseline.tar");
+        let candidate = dir.path().join("candidate.tar");
+        fs::write(&baseline, "baseline")?;
+        fs::write(&candidate, "candidate")?;
+        let baseline = Subject::new(baseline)?;
+        let candidate = Subject::new(candidate)?;
+        let runner = Runner::new(dir.path().join("checkout"), dir.path().join("state"))?;
+        let destination = dir.path().join("unpacked");
+        substitution_refusal(extract(&runner, &baseline, &candidate.path, &destination))?;
+        substitution_refusal(extract(&runner, &candidate, &baseline.path, &destination))?;
+        assert!(!destination.exists());
         Ok(())
     }
 }

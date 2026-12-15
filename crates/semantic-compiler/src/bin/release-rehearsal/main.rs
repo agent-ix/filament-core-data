@@ -8,7 +8,7 @@ mod compiler;
 mod selection;
 
 use std::env;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
@@ -107,9 +107,7 @@ impl Rehearsal<'_> {
         let epoch = compiler::repository_epoch(self.checkout, &compiler.revision)?;
         Canaries {
             runner: &self.runner,
-            root: &compiler.root,
-            source: &compiler.source,
-            compiler: &compiler.binary.path,
+            compiler,
             epoch: &epoch,
         }
         .package(&ir)
@@ -121,6 +119,7 @@ impl Rehearsal<'_> {
         compiler: &Compiler,
         canaries: &mut Vec<Canary>,
         repeated: &mut Vec<Canary>,
+        repeated_compiler: &mut Option<Compiler>,
         failures: &mut Vec<String>,
     ) -> Result<()> {
         let ir = compiler.compile_probe(&self.runner, "admitted")?;
@@ -136,34 +135,61 @@ impl Rehearsal<'_> {
         let epoch = compiler::repository_epoch(self.checkout, &compiler.revision)?;
         let installer = Canaries {
             runner: &self.runner,
-            root: &compiler.root,
-            source: &compiler.source,
-            compiler: &compiler.binary.path,
+            compiler,
             epoch: &epoch,
         };
+        let mut rejected_archives = Vec::new();
         for canary in canaries.iter_mut() {
-            let result = canary
-                .subject
-                .verify_substitution(&self.substitute)
-                .and_then(|()| installer.install(canary));
-            if let Err(error) = result {
-                failures.push(error.to_string());
+            let result = artifacts::substitution_refusal(installer.install(canary, &self.substitute))
+                .and_then(|refusal| {
+                    rejected_archives.push(json!({"language": canary.language, "subject": canary.subject, "refusal": refusal}));
+                    installer.install(canary, &canary.subject.path)
+                });
+            match result {
+                Ok(dependencies) => canary.installed_dependencies = Some(dependencies),
+                Err(error) => failures.push(error.to_string()),
             }
         }
+        json_file(
+            &compiler.root.join("canary-substitution.json"),
+            &rejected_archives,
+        )?;
         if let Err(error) = compiler.corpus(&self.runner) {
             failures.push(error.to_string());
         }
-        let second = self.install(&compiler.revision, "repeat")?;
-        *repeated = self.stage_canaries(&second)?;
+        let second = repeated_compiler.insert(self.install(&compiler.revision, "repeat")?);
+        *repeated = self.stage_canaries(second)?;
         let original_canary_ir = Subject::new(compiler.root.join("canary-ir.json"))?;
         let repeated_canary_ir = Subject::new(second.root.join("canary-ir.json"))?;
         original_canary_ir.verify(&repeated_canary_ir.path)?;
         let mut comparisons = Vec::new();
         same_artifact(&compiler.archive, &second.archive, &mut comparisons)?;
-        if canaries.len() == repeated.len() {
+        let stage_inputs_match = compiler.tools == second.tools
+            && compiler
+                .build_inputs
+                .iter()
+                .map(|input| &input.sha256)
+                .eq(second.build_inputs.iter().map(|input| &input.sha256));
+        let packaging_inputs_match = canaries.len() == 3
+            && repeated.len() == 3
+            && canaries.iter().zip(repeated.iter()).all(|(first, second)| {
+                first.target == second.target
+                    && first.backend == second.backend
+                    && first.packaging_inputs == second.packaging_inputs
+            });
+        json_file(
+            &self.output.join("repeatability-inputs.json"),
+            &json!({
+                "stageToolsAndLocksMatch": stage_inputs_match,
+                "canaryPackagingInputsMatch": packaging_inputs_match,
+            }),
+        )?;
+        if stage_inputs_match && packaging_inputs_match {
             for (original, another) in canaries.iter().zip(repeated.iter()) {
                 same_artifact(&original.subject, &another.subject, &mut comparisons)?;
             }
+        } else {
+            failures.push("Repeat stages used different resolved packaging inputs or tools".into());
         }
         json_file(&self.output.join("reproducibility.json"), &comparisons)?;
         json_file(
@@ -182,12 +208,13 @@ impl Rehearsal<'_> {
     }
 
     fn rollback_controls(&self, baseline: &Compiler, candidate: &Compiler) -> Result<Recovery> {
-        let (outcome, record) = selection::exercise(
+        let (_, record) = selection::exercise(
             &self.runner,
             self.output,
             baseline,
             candidate,
             "failure-control",
+            None,
             |selected| {
                 let mut compiler =
                     self.runner
@@ -208,11 +235,6 @@ impl Rehearsal<'_> {
                 Err(invalid(format!("candidate command returned {}", result.status)).into())
             },
         )?;
-        if outcome.is_ok() {
-            return Err(
-                invalid("the post-selection candidate failure control did not fail").into(),
-            );
-        }
         Ok(record)
     }
 
@@ -229,35 +251,84 @@ impl Rehearsal<'_> {
         let candidate = self.install(&candidate_revision, "candidate")?;
         let mut canaries = Vec::new();
         let mut repeated = Vec::new();
+        let mut repeated_compiler = None;
         let mut failures = Vec::new();
         log_range(self.checkout, self.output, &baseline, &candidate)?;
-        let (exercised, regular) = selection::exercise(
+        let regular = selection::exercise(
             &self.runner,
             self.output,
             &baseline,
             &candidate,
             "qualification",
-            |selected| self.qualify(selected, &mut canaries, &mut repeated, &mut failures),
-        )?;
-        if let Err(error) = exercised {
-            failures.push(error.to_string());
+            None,
+            |selected| {
+                self.qualify(
+                    selected,
+                    &mut canaries,
+                    &mut repeated,
+                    &mut repeated_compiler,
+                    &mut failures,
+                )
+            },
+        )
+        .map(|(outcome, record)| {
+            if let Err(error) = outcome {
+                failures.push(error.to_string());
+            }
+            record
+        });
+        selection::record_control(self.output, "qualification", &regular)?;
+        let negative = self.rollback_controls(&baseline, &candidate);
+        selection::record_control(self.output, "failedCandidateControl", &negative)?;
+        if negative
+            .as_ref()
+            .is_ok_and(|record| record.candidate_passed)
+        {
+            failures.push("The post-selection candidate failure control did not fail".into());
         }
-        let negative = self.rollback_controls(&baseline, &candidate)?;
         for record in [&regular, &negative] {
-            if !record.baseline_restored
-                || !record.candidate_withdrawn
-                || !record.original_archives_retrievable
-            {
-                failures.push("Local rollback did not restore a runnable retained baseline".into());
+            match record {
+                Ok(record)
+                    if record.baseline_restored
+                        && record.candidate_withdrawn
+                        && record.original_archives_retrievable => {}
+                Ok(_) => failures
+                    .push("Local rollback did not restore a runnable retained baseline".into()),
+                Err(error) => {
+                    failures.push(format!("Rollback control could not complete: {error}"))
+                }
             }
         }
-        json_file(
-            &self.output.join("rollback.json"),
-            &json!({
-                "qualification": regular, "failedCandidateControl": negative,
-            }),
+        let substituted = selection::exercise(
+            &self.runner,
+            self.output,
+            &baseline,
+            &candidate,
+            "substituted-baseline",
+            Some(&self.substitute),
+            |selected| selected.compile_probe(&self.runner, "substitution-control"),
+        )
+        .map(|(_, record)| record);
+        selection::record_control(self.output, "substitutedBaselineControl", &substituted)?;
+        if !substituted.is_ok_and(|record| {
+            record.candidate_passed
+                && !record.baseline_restored
+                && record.rollback_digest_refused
+                && record.candidate_withdrawn
+                && record.original_archives_retrievable
+        }) {
+            failures.push(
+                "Recovery did not refuse the substituted baseline and withdraw the candidate"
+                    .into(),
+            );
+        }
+        self.record_material(
+            &baseline,
+            &candidate,
+            &canaries,
+            &repeated,
+            repeated_compiler.as_ref(),
         )?;
-        self.record_material(&baseline, &candidate, &canaries, &repeated)?;
         assessment::report(AssessmentInputs {
             runner: &self.runner,
             checkout: self.checkout,
@@ -278,54 +349,14 @@ impl Rehearsal<'_> {
         candidate: &Compiler,
         canaries: &[Canary],
         repeated: &[Canary],
+        repeated_compiler: Option<&Compiler>,
     ) -> Result<()> {
-        let schemas = candidate.source.join("schema/semantic/v1");
-        let mut schema_subjects = fs::read_dir(schemas)?
-            .collect::<std::result::Result<Vec<_>, _>>()?
-            .into_iter()
-            .filter(|entry| entry.path().extension() == Some(OsStr::new("json")))
-            .map(|entry| Subject::new(entry.path()))
-            .collect::<Result<Vec<_>>>()?;
-        schema_subjects.sort_by(|left, right| left.path.cmp(&right.path));
-        let inputs = [
-            "Cargo.lock",
-            "pnpm-lock.yaml",
-            "poetry.lock",
-            "rust-toolchain.toml",
-            "python_backend/profiles.json",
-        ]
-        .into_iter()
-        .map(|path| Subject::new(candidate.source.join(path)))
-        .collect::<Result<Vec<_>>>()?;
-        let toolchain = fs::read_to_string(candidate.source.join("rust-toolchain.toml"))?;
-        let channel = artifacts::channel(&toolchain)
-            .ok_or_else(|| invalid("unresolved source Rust toolchain"))?;
-        let mut tools = Vec::new();
-        for (program, arguments) in [
-            ("git", vec!["--version"]),
-            ("rustup", vec!["run", channel, "rustc", "-vV"]),
-            ("rustup", vec!["run", channel, "cargo", "--version"]),
-            ("node", vec!["--version"]),
-            ("npm", vec!["--version"]),
-            ("pnpm", vec!["--version"]),
-            ("poetry", vec!["--version"]),
-            ("python3.13", vec!["--version"]),
-            ("tar", vec!["--version"]),
-        ] {
-            let result = self
-                .runner
-                .command(&candidate.source, program, &[])?
-                .args(&arguments)
-                .output()?;
-            tools.push(json!({"program": program, "arguments": arguments, "version": text(result, program)?}));
-        }
         json_file(
             &self.output.join("provenance.json"),
             &json!({
                 "candidate": candidate, "baseline": baseline,
                 "canaries": canaries, "repeatedCanaries": repeated,
-                "irContract": "2.0.0", "schemaSubjects": schema_subjects,
-                "candidateInputs": inputs, "tools": tools,
+                "repeatCompiler": repeated_compiler, "irContract": "2.0.0",
             }),
         )?;
         let installs = canaries

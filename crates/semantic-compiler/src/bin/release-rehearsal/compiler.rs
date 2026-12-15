@@ -9,7 +9,8 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::artifacts::{
-    extract, invalid, json_file, logged, stage_archive, text, Result, Runner, Subject,
+    channel, extract, invalid, json_file, logged, stage_archive, substitution_refusal, text,
+    Result, Runner, Subject,
 };
 
 const FIXTURE: &str = "test/fixtures/compiler/shared/typespec/scalars-and-records";
@@ -24,6 +25,10 @@ pub(super) struct Compiler {
     pub(super) root: PathBuf,
     pub(super) compiler_version: String,
     pub(super) workspace_dependencies: PathBuf,
+    pub(super) rust_channel: String,
+    pub(super) schema_subjects: Vec<Subject>,
+    pub(super) build_inputs: Vec<Subject>,
+    pub(super) tools: Value,
 }
 
 impl Compiler {
@@ -37,14 +42,48 @@ impl Compiler {
     ) -> Result<Self> {
         fs::create_dir(&root)?;
         let archive = stage_archive(checkout, revision, root.join("compiler-source.tar"))?;
-        archive.verify_substitution(substitute)?;
+        let substituted = root.join("substituted-unpacked");
+        let message = substitution_refusal(extract(runner, &archive, substitute, &substituted))?;
+        json_file(
+            &root.join("source-substitution.json"),
+            &json!({"subject": archive, "refusal": message}),
+        )?;
         let unpacked = root.join("unpacked");
         extract(runner, &archive, &archive.path, &unpacked)?;
         let source = unpacked.join("source");
         runner.check_isolation(&source)?;
+        json_file(
+            &root.join("source-isolation.json"),
+            &json!({
+                "checkoutReadDenied": true, "extractedManifestReadable": true, "archiveSha256": archive.sha256,
+            }),
+        )?;
+        let config = fs::read_to_string(source.join("rust-toolchain.toml"))?;
+        let rust_channel = channel(&config)
+            .ok_or_else(|| invalid("unresolved source Rust toolchain"))?
+            .to_owned();
+        let tools = tool_versions(runner, &source, &rust_channel)?;
+        let build_inputs = [
+            "Cargo.lock",
+            "pnpm-lock.yaml",
+            "poetry.lock",
+            "rust-toolchain.toml",
+            "python_backend/profiles.json",
+        ]
+        .into_iter()
+        .map(|path| Subject::new(source.join(path)))
+        .collect::<Result<Vec<_>>>()?;
+        let mut schema_subjects = fs::read_dir(source.join("schema/semantic/v1"))?
+            .collect::<std::io::Result<Vec<_>>>()?
+            .into_iter()
+            .map(|entry| entry.path())
+            .filter(|path| path.extension().is_some_and(|suffix| suffix == "json"))
+            .map(Subject::new)
+            .collect::<Result<Vec<_>>>()?;
+        schema_subjects.sort_by(|left, right| left.path.cmp(&right.path));
         let metadata = root.join("cargo-metadata.json");
         logged(
-            runner.cargo(&source, &[])?.args([
+            runner.cargo(&source, &[], &rust_channel)?.args([
                 "metadata",
                 "--offline",
                 "--locked",
@@ -59,7 +98,7 @@ impl Compiler {
         let target = root.join("compiler-target");
         logged(
             runner
-                .cargo(&source, &[])?
+                .cargo(&source, &[], &rust_channel)?
                 .args([
                     "install",
                     "--offline",
@@ -86,6 +125,10 @@ impl Compiler {
             root,
             compiler_version,
             workspace_dependencies: metadata,
+            rust_channel,
+            schema_subjects,
+            build_inputs,
+            tools,
         };
         compiler.prepare_frontend(runner)?;
         Ok(compiler)
@@ -197,7 +240,7 @@ impl Compiler {
         let target = self.root.join("compiler-target");
         logged(
             runner
-                .cargo(&self.source, &[])?
+                .cargo(&self.source, &[], &self.rust_channel)?
                 .args([
                     "build",
                     "--offline",
@@ -302,6 +345,32 @@ fn compiler_version(workspace: &Value) -> Result<String> {
         .as_str()
         .ok_or_else(|| invalid("the compiler package has no version"))?
         .to_owned())
+}
+
+fn tool_versions(runner: &Runner, source: &Path, channel: &str) -> Result<Value> {
+    let mut tools = serde_json::Map::new();
+    for (name, program, arguments) in [
+        ("rustc", "rustup", vec!["run", channel, "rustc", "-vV"]),
+        (
+            "cargo",
+            "rustup",
+            vec!["run", channel, "cargo", "--version"],
+        ),
+        ("git", "git", vec!["--version"]),
+        ("node", "node", vec!["--version"]),
+        ("npm", "npm", vec!["--version"]),
+        ("pnpm", "pnpm", vec!["--version"]),
+        ("poetry", "poetry", vec!["--version"]),
+        ("python", "python3.13", vec!["--version"]),
+        ("tar", "tar", vec!["--version"]),
+    ] {
+        let result = runner
+            .command(source, program, &[])?
+            .args(&arguments)
+            .output()?;
+        tools.insert(name.into(), json!(text(result, name)?));
+    }
+    Ok(Value::Object(tools))
 }
 
 #[implements("FR-158-AC-4")]

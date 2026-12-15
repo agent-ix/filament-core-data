@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::artifacts::{extract, invalid, json_file, logged, text, Result, Runner, Subject};
+use crate::compiler::Compiler;
 
 const RUST_PACKAGE: &str = "agent-ix-shared-scalars-1.0.0.crate";
 const NPM_NAME: &str = "@agent-ix/semantic-agent-ix__shared-scalars";
@@ -86,13 +87,14 @@ pub(super) struct Canary {
     pub(super) backend: String,
     pub(super) target: &'static str,
     pub(super) installed_dependencies: Option<PathBuf>,
+    pub(super) compiler_archive_sha256: String,
+    pub(super) compiler_sha256: String,
+    pub(super) packaging_inputs: Value,
 }
 
 pub(super) struct Canaries<'a> {
     pub(super) runner: &'a Runner,
-    pub(super) root: &'a Path,
-    pub(super) source: &'a Path,
-    pub(super) compiler: &'a Path,
+    pub(super) compiler: &'a Compiler,
     pub(super) epoch: &'a str,
 }
 
@@ -107,7 +109,7 @@ impl Canaries<'_> {
             let manifest = stage.join("manifest.json");
             logged(
                 self.runner
-                    .command(self.source, self.compiler, &[])?
+                    .command(&self.compiler.source, &self.compiler.binary.path, &[])?
                     .args(["generate", "--ir"])
                     .arg(ir)
                     .args(["--target", language.target(), "--out-root"])
@@ -130,43 +132,98 @@ impl Canaries<'_> {
                 Language::Npm => self.package_npm(&stage, &generated)?,
                 Language::Python => self.package_python(&stage, &generated)?,
             };
+            let subject = Subject::new(archive)?;
+            let packaging_inputs = self.packaging_inputs(language, &stage, &generated, &subject)?;
             results.push(Canary {
                 language,
-                subject: Subject::new(archive)?,
+                subject,
                 backend: backend.to_owned(),
                 target: language.target(),
                 installed_dependencies: None,
+                compiler_archive_sha256: self.compiler.archive.sha256.clone(),
+                compiler_sha256: self.compiler.binary.sha256.clone(),
+                packaging_inputs,
             });
         }
         Ok(results)
     }
 
     #[implements("FR-158-AC-3", "FR-158-AC-5", "FR-158-AC-9", "NFR-040-AC-6")]
-    pub(super) fn install(&self, canary: &mut Canary) -> Result<()> {
+    pub(super) fn install(&self, canary: &Canary, input: &Path) -> Result<PathBuf> {
+        canary.subject.verify(input)?;
         let stage = self.stage(canary.language);
         let generated = stage.join("generated");
         let consumer = stage.join("consumer");
         fs::create_dir(&consumer)?;
-        let digest = &canary.subject;
-        digest.verify(&digest.path)?;
-        let dependencies = match canary.language {
-            Language::Rust => self.install_rust(digest, &generated, &consumer)?,
-            Language::Npm => self.install_npm(digest, &generated, &consumer)?,
-            Language::Python => self.install_python(digest, &generated, &consumer)?,
-        };
-        canary.installed_dependencies = Some(dependencies);
-        Ok(())
+        match canary.language {
+            Language::Rust => self.install_rust(&canary.subject, input, &generated, &consumer),
+            Language::Npm => self.install_npm(input, &generated, &consumer),
+            Language::Python => self.install_python(input, &generated, &consumer),
+        }
     }
 
     fn stage(&self, language: Language) -> PathBuf {
-        self.root.join(language.directory())
+        self.compiler.root.join(language.directory())
+    }
+
+    #[implements("NFR-040-AC-3")]
+    fn packaging_inputs(
+        &self,
+        language: Language,
+        stage: &Path,
+        generated: &Path,
+        archive: &Subject,
+    ) -> Result<Value> {
+        match language {
+            Language::Rust => {
+                let version = self
+                    .runner
+                    .cargo(generated, &[], &self.compiler.rust_channel)?
+                    .arg("--version")
+                    .output()?;
+                archive.verify(&archive.path)?;
+                let lock = self
+                    .runner
+                    .command(stage, "tar", &[])?
+                    .arg("-xOf")
+                    .arg(&archive.path)
+                    .arg("agent-ix-shared-scalars-1.0.0/Cargo.lock")
+                    .output()?;
+                Ok(json!({"packager": text(version, "Cargo package version")?,
+                    "rustChannel": self.compiler.rust_channel,
+                    "resolvedLock": text(lock, "packaged crate lockfile")?}))
+            }
+            Language::Npm => {
+                let version = self
+                    .runner
+                    .command(generated, "npm", &[])?
+                    .arg("--version")
+                    .output()?;
+                let manifest: Value =
+                    serde_json::from_slice(&fs::read(generated.join("package.json"))?)?;
+                Ok(json!({"packager": text(version, "npm pack version")?, "package": manifest}))
+            }
+            Language::Python => {
+                let version = self
+                    .runner
+                    .command(&stage.join("wheel-source"), "poetry", &[])?
+                    .arg("--version")
+                    .output()?;
+                let dependencies: Value =
+                    serde_json::from_slice(&fs::read(stage.join("generator-dependencies.json"))?)?;
+                Ok(
+                    json!({"packager": text(version, "Poetry wheel packager version")?,
+                    "resolvedProducerDependencies": dependencies, "sourceDateEpoch": self.epoch}),
+                )
+            }
+        }
     }
 
     fn package_rust(&self, stage: &Path, generated: &Path) -> Result<PathBuf> {
         let package = stage.join("crate-target");
         logged(
             self.runner
-                .cargo(generated, &[])?
+                .cargo(generated, &[], &self.compiler.rust_channel)?
                 .args(["package", "--offline", "--no-verify", "--target-dir"])
                 .arg(&package),
             &stage.join("pack.log"),
@@ -216,7 +273,7 @@ impl Canaries<'_> {
                 .command(&package, "poetry", &[])?
                 .args(["build", "--format", "wheel", "--output"])
                 .arg(stage)
-                .env("VIRTUAL_ENV", self.source.join(".venv"))
+                .env("VIRTUAL_ENV", self.compiler.source.join(".venv"))
                 .env("SOURCE_DATE_EPOCH", self.epoch),
             &stage.join("pack.log"),
         )?;
@@ -227,14 +284,15 @@ impl Canaries<'_> {
     fn install_rust(
         &self,
         subject: &Subject,
+        input: &Path,
         generated: &Path,
         consumer: &Path,
     ) -> Result<PathBuf> {
         let installed = consumer.join("installed");
-        extract(self.runner, subject, &subject.path, &installed)?;
+        extract(self.runner, subject, input, &installed)?;
         fs::create_dir(consumer.join("src"))?;
         fs::copy(
-            self.source.join("rust-toolchain.toml"),
+            self.compiler.source.join("rust-toolchain.toml"),
             consumer.join("rust-toolchain.toml"),
         )?;
         fs::write(
@@ -244,35 +302,27 @@ impl Canaries<'_> {
         fs::write(consumer.join("src/main.rs"), RUST_PROBE)?;
         logged(
             self.runner
-                .cargo(consumer, &[generated])?
+                .cargo(consumer, &[generated], &self.compiler.rust_channel)?
                 .args(["generate-lockfile", "--offline"]),
             &consumer.join("resolve.log"),
         )?;
         let dependencies = consumer.join("cargo-metadata.json");
         logged(
-            self.runner.cargo(consumer, &[generated])?.args([
-                "metadata",
-                "--offline",
-                "--locked",
-                "--format-version",
-                "1",
-            ]),
+            self.runner
+                .cargo(consumer, &[generated], &self.compiler.rust_channel)?
+                .args(["metadata", "--offline", "--locked", "--format-version", "1"]),
             &dependencies,
         )?;
         logged(
-            self.runner.cargo(consumer, &[generated])?.args([
-                "run",
-                "--offline",
-                "--locked",
-                "-j",
-                "4",
-            ]),
+            self.runner
+                .cargo(consumer, &[generated], &self.compiler.rust_channel)?
+                .args(["run", "--offline", "--locked", "-j", "4"]),
             &consumer.join("run.log"),
         )?;
         Ok(dependencies)
     }
 
-    fn install_npm(&self, subject: &Subject, generated: &Path, consumer: &Path) -> Result<PathBuf> {
+    fn install_npm(&self, input: &Path, generated: &Path, consumer: &Path) -> Result<PathBuf> {
         fs::write(
             consumer.join("package.json"),
             r#"{"private":true,"type":"module"}"#,
@@ -287,7 +337,7 @@ impl Canaries<'_> {
                     "--no-audit",
                     "--no-fund",
                 ])
-                .arg(&subject.path),
+                .arg(input),
             &consumer.join("install.log"),
         )?;
         let resolution = text(
@@ -318,7 +368,7 @@ impl Canaries<'_> {
         logged(
             self.runner
                 .command(consumer, "node", &[generated])?
-                .arg(self.source.join("node_modules/typescript/bin/tsc"))
+                .arg(self.compiler.source.join("node_modules/typescript/bin/tsc"))
                 .args([
                     "--strict",
                     "--target",
@@ -353,7 +403,7 @@ impl Canaries<'_> {
     fn python_dependencies(&self) -> Result<Value> {
         let output = self
             .runner
-            .command(self.source, "poetry", &[])?
+            .command(&self.compiler.source, "poetry", &[])?
             .args(["run", "python", "-m", "pip", "list", "--format", "json"])
             .output()?;
         Ok(serde_json::from_str(&text(
@@ -362,14 +412,9 @@ impl Canaries<'_> {
         )?)?)
     }
 
-    fn install_python(
-        &self,
-        subject: &Subject,
-        generated: &Path,
-        consumer: &Path,
-    ) -> Result<PathBuf> {
+    fn install_python(&self, input: &Path, generated: &Path, consumer: &Path) -> Result<PathBuf> {
         let wheel_source = generated.with_file_name("wheel-source");
-        let generator_environment = self.source.join(".venv");
+        let generator_environment = self.compiler.source.join(".venv");
         let hidden = &[wheel_source.as_path(), generator_environment.as_path()];
         logged(
             self.runner.command(consumer, "python3.13", hidden)?.args([
@@ -405,7 +450,7 @@ impl Canaries<'_> {
                     "--constraint",
                     "constraints.txt",
                 ])
-                .arg(&subject.path),
+                .arg(input),
             &consumer.join("install.log"),
         )?;
         fs::write(consumer.join("probe.py"), PYTHON_PROBE)?;
