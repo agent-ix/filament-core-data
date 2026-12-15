@@ -24,7 +24,7 @@ use crate::limits::Limits;
 use crate::lower::lower_bundle;
 use crate::resolve::resolve;
 use crate::scalars::check_library;
-use crate::validate::validate_with_failure_loci;
+use crate::validate::validate_with_member_loci;
 use crate::write::{check_output, read_manifest, write_lift, Emission, OutputPaths};
 
 /// One lift as the command line names it.
@@ -156,7 +156,7 @@ pub fn lift(request: &LiftRequest) -> LiftOutcome {
             )));
         }
     };
-    let failure_loci = lowered
+    let member_loci = lowered
         .types
         .iter()
         .flat_map(|definition| definition.operations.iter().flatten())
@@ -165,8 +165,15 @@ pub fn lift(request: &LiftRequest) -> LiftOutcome {
                 .as_ref()
                 .map(|failure| (op.identity.as_str(), &failure.source_span))
         })
+        .chain(lowered.types.iter().filter_map(|definition| {
+            definition
+                .construct
+                .state_field_locus
+                .as_ref()
+                .map(|locus| (definition.identity.as_str(), locus))
+        }))
         .collect();
-    emit_with_failure_loci(&paths, document, diagnostics, &failure_loci)
+    emit_with_member_loci(&paths, document, diagnostics, &member_loci)
 }
 
 /// The FR-097 tail of a lift over an assembled `document`: sort, decide,
@@ -174,14 +181,14 @@ pub fn lift(request: &LiftRequest) -> LiftOutcome {
 /// when one blocks, the document is not a candidate and only the
 /// diagnostics sidecar is written.
 pub fn emit(paths: &OutputPaths, document: Value, diagnostics: Vec<Diagnostic>) -> LiftOutcome {
-    emit_with_failure_loci(paths, document, diagnostics, &BTreeMap::new())
+    emit_with_member_loci(paths, document, diagnostics, &BTreeMap::new())
 }
 
-fn emit_with_failure_loci(
+fn emit_with_member_loci(
     paths: &OutputPaths,
     document: Value,
     mut diagnostics: Vec<Diagnostic>,
-    failure_loci: &BTreeMap<&str, &Locus>,
+    member_loci: &BTreeMap<&str, &Locus>,
 ) -> LiftOutcome {
     if is_blocked(&diagnostics) {
         sort_diagnostics(&mut diagnostics);
@@ -190,7 +197,7 @@ fn emit_with_failure_loci(
             Err(refusal) => LiftOutcome::Refused(refusal),
         };
     }
-    let valid = match validate_with_failure_loci(document, failure_loci) {
+    let valid = match validate_with_member_loci(document, member_loci) {
         Ok(valid) => valid,
         Err(invalid) => {
             diagnostics.extend(invalid);

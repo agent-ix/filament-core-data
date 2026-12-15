@@ -95,6 +95,23 @@ extern dec post(target: TypeSpec.Reflection.Operation, clauseId: valueof string)
 /** The one type an operation fails with. Not repeatable; several failures are authored as one union or enumeration. */
 extern dec fails(target: TypeSpec.Reflection.Operation, failure: unknown);
 
+/** Selects a state-machine construct from the supplied module and binds its state field. */
+extern dec stateMachine(
+  target: TypeSpec.Reflection.Model,
+  module: valueof string,
+  kind: valueof string,
+  field: valueof string,
+);
+
+/** Declares a transition of a model's state machine. */
+extern dec transition(
+  target: TypeSpec.Reflection.Model,
+  from: valueof string,
+  trigger: valueof string,
+  to: valueof string,
+  guard?: valueof string,
+);
+
 /** One formal clause. The text is opaque and is never parsed. Repeatable. */
 extern dec clause(
   target: unknown,

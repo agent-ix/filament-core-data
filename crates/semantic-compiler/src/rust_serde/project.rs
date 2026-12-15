@@ -396,12 +396,14 @@ fn check_state_names<'a>(types: &Types<'a>, entries: &[Entry<'a>], diagnostics: 
         names.insert(entry.name.clone(), entry.identity);
     }
     for entry in entries {
-        let Some(name) = constructs::state_type_name(types, entry) else {
+        let name = constructs::state_type_name(types, entry);
+        let bound = entry.node.has("stateField");
+        if name.is_none() && !bound {
             continue;
-        };
+        }
         let machine = crate::enforcement::machine(types, entry.node);
         let generated = [
-            Some(name),
+            name.filter(|_| !bound),
             machine.as_ref().map(|_| format!("{}Trigger", entry.name)),
         ]
         .into_iter()
@@ -589,13 +591,16 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
     let mut files = Vec::new();
     let mut construct_members = false;
     let mut generated = Generated::default();
+    let mut checked_mutation = BTreeSet::new();
     for entry in &emitted {
         let mut items = constructs::items(&context.types, entry);
         let mut machine = Vec::new();
-        match constructs::states(&context.types, entry) {
+        let mut mutation = None;
+        match constructs::states(&context, entry) {
             Ok(states) => {
                 items.extend(states.items);
                 machine = states.methods;
+                mutation = states.mutation;
             }
             Err(diagnostic) => diagnostics.push(*diagnostic),
         }
@@ -611,7 +616,19 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             "scalar" | "alias" | "sequence" | "map" | "reference" => {
                 scalar::render(&context, entry)
             }
-            "record" => fields::render(&context, entry, &items, &machine, &mut generated),
+            "record" => {
+                if mutation.is_some() {
+                    checked_mutation.insert(entry.identity);
+                }
+                fields::render(
+                    &context,
+                    entry,
+                    &items,
+                    &machine,
+                    mutation.as_ref(),
+                    &mut generated,
+                )
+            }
             "enum" | "union" | "enumeration" => enumeration(&context, entry),
             "interface" => constructs::interface(&context, entry, &items),
             "namespace" => Ok(constructs::namespace(entry, &items)),
@@ -700,6 +717,21 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
         .filter(|entry| entry.rendering == "record")
         .map(|entry| entry.identity)
         .collect();
+    let concrete: BTreeSet<_> = emitted
+        .iter()
+        .filter(|entry| {
+            entry.rendering == "record" && get(entry.node, "abstract").as_bool() != Some(true)
+        })
+        .map(|entry| entry.identity)
+        .collect();
+    generated.checked_mutation = emitted.iter().any(|entry| entry.node.has("stateField"));
+    generated
+        .admitted
+        .extend(crate::enforcement::mutation_pointers(
+            ir,
+            &concrete,
+            &checked_mutation,
+        ));
     generated
         .admitted
         .extend(crate::enforcement::subset_pointers(ir, &|identity| {

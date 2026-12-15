@@ -83,7 +83,8 @@ use serde_json::Value;
 use crate::bundle::{Bundle, Construct, ConstructKind, Document};
 use crate::clauses::{lower_clauses, lower_operations, Clause, Operation};
 use crate::constructs::{
-    assign_owners, refusal, shape, unlowered_declaration, ConstructMembers, Pending,
+    assign_owners, authored_state_field, bind_state_fields, refusal, shape, unlowered_declaration,
+    ConstructMembers, Pending,
 };
 use crate::diagnostics::{Code, Diagnostic, Disposition, Locus, NotLoweredReason};
 use crate::edges::{lower_relationship_rows, Relationship};
@@ -1438,6 +1439,7 @@ pub fn lower_bundle(
                     construct: object_type.construct.clone(),
                     projections,
                     owner_from_model,
+                    state_field: authored_state_field(&extracted.extraction),
                 });
             }
             Err(LowerError::Blocked(diagnostics)) => own.extend(diagnostics),
@@ -1445,6 +1447,7 @@ pub fn lower_bundle(
         }
     }
     let refusals = assign_owners(&mut pending, lowered_to_nothing);
+    own.extend(bind_state_fields(&mut pending));
     let mut constructs: BTreeMap<ConstructKind, Construct> = BTreeMap::new();
     for construct in pending.iter().filter_map(|item| item.construct.as_ref()) {
         constructs

@@ -71,6 +71,10 @@ pub struct ConstructMembers {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub occurrence_field: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub state_field: Option<String>,
+    #[serde(skip)]
+    pub(crate) state_field_locus: Option<Locus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub states: Option<Vec<State>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transitions: Option<Vec<Transition>>,
@@ -1356,6 +1360,80 @@ pub(crate) struct Pending {
     /// composite-relationship assignment (which also sets `owner`, from
     /// inside [`assign_owners`]'s own loop) can never be mistaken for it.
     pub owner_from_model: bool,
+    pub state_field: Option<(String, Locus)>,
+}
+
+/// The typed section and its Quire source projection travel together.
+pub(crate) fn authored_state_field(extraction: &SemanticExtraction) -> Option<(String, Locus)> {
+    let field = extraction.record.as_ref()?.get("stateField")?.as_str()?;
+    let source = extraction
+        .record_sources
+        .iter()
+        .flatten()
+        .find(|source| source.key == "stateField")?;
+    Some((field.to_owned(), Locus::from_span(&source.source_span)))
+}
+
+/// Bind projected names to fields after the frontends have lowered the type inventory.
+#[implements("FR-143-AC-18")]
+pub(crate) fn bind_state_fields(pending: &mut [Pending]) -> Vec<Diagnostic> {
+    let definitions: BTreeMap<_, _> = pending
+        .iter()
+        .map(|item| {
+            let definition = &item.lowering.definition;
+            (definition.identity.as_str(), definition)
+        })
+        .collect();
+    let bindings: Vec<_> = pending
+        .iter()
+        .map(|item| {
+            let (name, locus) = item.state_field.as_ref()?;
+            let mut found = Vec::new();
+            let mut seen = BTreeSet::new();
+            let mut visit = vec![&item.lowering.definition];
+            while let Some(definition) = visit.pop() {
+                if !seen.insert(definition.identity.as_str()) {
+                    continue;
+                }
+                found.extend(
+                    fields(definition)
+                        .iter()
+                        .filter(|field| field.name == *name),
+                );
+                visit.extend(
+                    definition
+                        .construct
+                        .supertypes
+                        .iter()
+                        .flatten()
+                        .filter_map(|identity| definitions.get(identity.as_str()).copied()),
+                );
+            }
+            Some(match found.as_slice() {
+                [field] => Ok((field.identity.clone(), locus.clone())),
+                _ => Err(Diagnostic::frontend(
+                    Code::ArtifactNotLowered,
+                    format!("State Field `{name}` must name exactly one effective field"),
+                    Some(locus.clone()),
+                )),
+            })
+        })
+        .collect();
+    let mut diagnostics = Vec::new();
+    for (item, binding) in pending
+        .iter_mut()
+        .zip(bindings)
+        .filter_map(|(item, binding)| Some((item, binding?)))
+    {
+        match binding {
+            Ok((identity, locus)) => {
+                item.lowering.definition.construct.state_field = Some(identity);
+                item.lowering.definition.construct.state_field_locus = Some(locus);
+            }
+            Err(diagnostic) => diagnostics.push(diagnostic),
+        }
+    }
+    diagnostics
 }
 
 /// Assign every construct that carries `owner` its owner and apply refusals

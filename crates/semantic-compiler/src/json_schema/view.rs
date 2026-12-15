@@ -902,7 +902,7 @@ fn annotated(schema: &mut Object, node: &Json) {
 /// The advisory sits at the first occurrence of the kind that no generated
 /// check covers. When every occurrence admission does not enforce has a
 /// callable check, it sits at the first such occurrence and names that check.
-#[implements("FR-142-AC-8", "FR-156-AC-26")]
+#[implements("FR-142-AC-8", "FR-156-AC-26", "FR-156-AC-49")]
 pub(crate) fn advisories(ir: &Json, backend: &str, generated: &Generated) -> Vec<Located> {
     let mut occurrences: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     let mut add = |member: &'static str, pointer: String| {
@@ -948,7 +948,11 @@ pub(crate) fn advisories(ir: &Json, backend: &str, generated: &Generated) -> Vec
                 .iter()
                 .filter(|pointer| !generated.admitted.contains(*pointer))
                 .collect();
-            let bare = open.iter().find(|pointer| !generated.callable.contains_key(**pointer));
+            let bare = if member == "transitions" && generated.checked_mutation {
+                open.first().filter(|pointer| !generated.callable.contains_key(**pointer))
+            } else {
+                open.iter().find(|pointer| !generated.callable.contains_key(**pointer))
+            };
             let pointer = (*bare.or(open.first())?).clone();
             let issue = 159 + offset;
             let message = match (bare, generated.callable.get(&pointer)) {

@@ -135,6 +135,14 @@ fn changed_type(
 ) -> Result<(), DiffError> {
     let old_subject = Subject::resolve(old_types, Some(identity));
     let new_subject = Subject::resolve(new_types, Some(identity));
+    if previous["stateField"] != next["stateField"] {
+        recorder.record(
+            identity,
+            "type",
+            Disposition::Breaking,
+            "the state-field binding changed",
+        );
+    }
     let old_kind = kind_label(previous.get("kind"));
     let new_kind = kind_label(next.get("kind"));
     if old_kind != new_kind {

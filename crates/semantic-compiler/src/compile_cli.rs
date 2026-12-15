@@ -24,6 +24,7 @@ pub(crate) enum CompileArgs {
 
 pub(crate) struct TypeSpecArgs {
     root: PathBuf,
+    module_roots: Vec<PathBuf>,
     search_paths: Vec<PathBuf>,
     profile: Option<String>,
     entrypoint: PathBuf,
@@ -32,7 +33,7 @@ pub(crate) struct TypeSpecArgs {
     diagnostics: Option<PathBuf>,
 }
 
-#[implements("FR-052-AC-11", "FR-052-AC-18")]
+#[implements("FR-052-AC-11", "FR-052-AC-18", "FR-052-AC-22")]
 pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<CompileArgs, String> {
     let mut dialect = Dialect::default();
     let mut root = None;
@@ -89,11 +90,9 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Com
             out,
             diagnostics,
         })),
-        Dialect::TypeSpec if !module_roots.is_empty() => {
-            Err("--module requires the spec-bundle dialect".to_owned())
-        }
         Dialect::TypeSpec => Ok(CompileArgs::TypeSpec(TypeSpecArgs {
             root,
+            module_roots,
             search_paths,
             profile,
             entrypoint: entrypoint.unwrap_or_else(|| "main.tsp".into()),
@@ -184,7 +183,14 @@ fn run_typespec(request: TypeSpecArgs) -> Result<u8, (u8, String)> {
             )
         }
     };
-    let compiled = match lower::compile(&graph, profile.as_ref(), &request.entrypoint, limits) {
+    let module_roots: Vec<_> = request.module_roots.iter().map(PathBuf::as_path).collect();
+    let compiled = match lower::compile_with_modules(
+        &graph,
+        profile.as_ref(),
+        &request.entrypoint,
+        limits,
+        &module_roots,
+    ) {
         Ok(compiled) => compiled,
         Err(error) => {
             return refused(

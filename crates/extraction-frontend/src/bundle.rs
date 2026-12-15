@@ -292,13 +292,7 @@ impl Bundle {
         let package = identify(&documents)?;
         let source_identity = package.source_identity();
 
-        let registry = Registry::load_module_set(module_roots).map_err(|error| {
-            Refusal::new(Diagnostic::frontend(
-                Code::ModuleRefused,
-                format!("the engine could not load the supplied modules: {error}"),
-                None,
-            ))
-        })?;
+        let registry = load_registry(module_roots)?;
         let modules = accepted_modules(&registry, &source_identity)?;
         let object_type_names: BTreeSet<&str> = registry
             .active_archetypes()
@@ -325,36 +319,7 @@ impl Bundle {
                 .filter_map(|document| Some((document.frontmatter()?, document.raw()))),
             modules.values(),
         );
-        let module_names = declared_module_names(module_roots)?;
-        let active: Vec<(&CompiledArchetype, &SemanticModule)> = registry
-            .active_archetypes()
-            .filter_map(|archetype| Some((archetype, modules.get(&archetype.module)?)))
-            .collect();
-        let carriers = role_carriers(active.iter().map(|(archetype, _)| *archetype));
-        let mut object_types = BTreeMap::new();
-        for (archetype, semantic) in active {
-            let construct = archetype
-                .construct()
-                .map(|raw| {
-                    let loaded = Loaded {
-                        registry: &registry,
-                        module_names: &module_names,
-                        carriers: &carriers,
-                        source_identity: &source_identity,
-                    };
-                    loaded.construct(archetype, semantic, raw)
-                })
-                .transpose()?;
-            object_types.insert(
-                archetype.name.clone(),
-                ObjectType {
-                    module: archetype.module.clone(),
-                    semantic: semantic.clone(),
-                    archetype: archetype.clone(),
-                    construct,
-                },
-            );
-        }
+        let object_types = load_object_types(&registry, &modules, module_roots, &source_identity)?;
 
         Ok(Self {
             root,
@@ -433,6 +398,71 @@ impl Bundle {
     pub fn index(&self) -> &BundleIndex {
         &self.index
     }
+}
+
+fn load_registry(module_roots: &[&Path]) -> Result<Registry, Refusal> {
+    Registry::load_module_set(module_roots).map_err(|error| {
+        Refusal::new(Diagnostic::frontend(
+            Code::ModuleRefused,
+            format!("the engine could not load the supplied modules: {error}"),
+            None,
+        ))
+    })
+}
+
+/// Read the same role-qualified declarations as a bundle, without an artifact inventory.
+#[implements("FR-052-AC-22")]
+pub fn load_constructs(
+    module_roots: &[&Path],
+    source_identity: &str,
+) -> Result<BTreeMap<ConstructKind, Construct>, Refusal> {
+    let registry = load_registry(module_roots)?;
+    let modules = accepted_modules(&registry, source_identity)?;
+    Ok(
+        load_object_types(&registry, &modules, module_roots, source_identity)?
+            .into_values()
+            .filter_map(|object| object.construct)
+            .map(|construct| (construct.kind.clone(), construct))
+            .collect(),
+    )
+}
+
+fn load_object_types(
+    registry: &Registry,
+    modules: &BTreeMap<String, SemanticModule>,
+    module_roots: &[&Path],
+    source_identity: &str,
+) -> Result<BTreeMap<String, ObjectType>, Refusal> {
+    let active: Vec<_> = registry
+        .active_archetypes()
+        .filter_map(|archetype| Some((archetype, modules.get(&archetype.module)?)))
+        .collect();
+    let module_names = declared_module_names(module_roots)?;
+    let carriers = role_carriers(active.iter().map(|(archetype, _)| *archetype));
+    let loaded = Loaded {
+        registry,
+        module_names: &module_names,
+        carriers: &carriers,
+        source_identity,
+    };
+    active
+        .into_iter()
+        .map(|(archetype, semantic)| {
+            let construct = archetype
+                .construct()
+                .map(|raw| loaded.construct(archetype, semantic, raw))
+                .transpose()?;
+            Ok((
+                archetype.name.clone(),
+                ObjectType {
+                    module: archetype.module.clone(),
+                    semantic: semantic.clone(),
+                    archetype: archetype.clone(),
+                    construct,
+                },
+            ))
+        })
+        .collect()
 }
 
 /// `path` relative to `root`, `/`-separated, as the bundle names it.

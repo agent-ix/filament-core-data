@@ -177,7 +177,7 @@ fn compare_type(
     accepts_unknown_members: bool,
     report: &mut Report,
 ) {
-    for member in ["kind", "scalar"] {
+    for member in ["kind", "scalar", "stateField"] {
         if earlier.get(member) != later.get(member) {
             report.note(Classification::Breaking);
         }

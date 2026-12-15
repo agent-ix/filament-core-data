@@ -239,6 +239,53 @@ pub(crate) fn effective_states<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a
         .collect()
 }
 
+/// The field selected by an admitted state-field binding.
+pub(crate) fn state_field<'a>(types: &Types<'a>, node: &'a Json) -> Option<&'a Json> {
+    let identity = get(node, "stateField").as_str()?;
+    types
+        .fields(node)
+        .into_iter()
+        .find(|field| text(field, "identity") == identity)
+}
+
+/// Transition occurrences enforced by every generated concrete receiver.
+#[implements("FR-156-AC-49")]
+pub(crate) fn mutation_pointers(
+    ir: &Json,
+    concrete: &BTreeSet<&str>,
+    checked: &BTreeSet<&str>,
+) -> BTreeSet<String> {
+    let types = Types::new(ir);
+    let nodes = list(ir, "types");
+    let mut covered = BTreeSet::new();
+    for (index, owner) in nodes.iter().enumerate() {
+        let transitions = list(owner, "transitions");
+        if transitions.is_empty() {
+            continue;
+        }
+        let mut receivers = nodes
+            .iter()
+            .filter(|node| {
+                concrete.contains(text(node, "identity"))
+                    && (std::ptr::eq(*node, owner)
+                        || types
+                            .ancestors(node)
+                            .iter()
+                            .any(|ancestor| std::ptr::eq(*ancestor, owner)))
+            })
+            .peekable();
+        if receivers.peek().is_some()
+            && receivers.all(|node| checked.contains(text(node, "identity")))
+        {
+            covered.extend(
+                (0..transitions.len())
+                    .map(|position| format!("/ir/types/{index}/transitions/{position}")),
+            );
+        }
+    }
+    covered
+}
+
 /// The machine of a type of shape `state_machine` with at least one
 /// transition; none for any other type.
 #[implements(
@@ -368,6 +415,8 @@ pub(crate) struct Generated {
     pub admitted: BTreeSet<String>,
     /// The occurrences a callable check covers, with the check's name.
     pub callable: BTreeMap<String, String>,
+    /// This target projects a bound state field and reports the first transition it leaves open.
+    pub checked_mutation: bool,
 }
 
 impl Generated {

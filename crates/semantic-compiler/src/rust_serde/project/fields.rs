@@ -8,6 +8,7 @@ use crate::rust_serde::names::{self, NameCase};
 use crate::rust_serde::rows::{self, FieldMapping, FieldRefusal};
 use crate::rust_serde::source::{
     render_construct_record, Constraint, ConstructRecord, FrameCheck, Record, RecordField,
+    StateMutation,
 };
 use agent_ix_semantic_ir::json::Json;
 use ix_trace_rs::implements;
@@ -179,11 +180,13 @@ fn map<'a>(
     })
 }
 
+#[implements("FR-156-AC-48")]
 pub(super) fn render(
     context: &Context<'_>,
     entry: &Entry<'_>,
     items: &[String],
     machine: &[String],
+    mutation: Option<&StateMutation>,
     generated: &mut Generated,
 ) -> ProjectionResult<String> {
     let fields: Vec<_> = context
@@ -197,11 +200,15 @@ pub(super) fn render(
         .types
         .declaration(entry.node)
         .is_some_and(|declaration| declaration.immutable);
+    let state_field = get(entry.node, "stateField")
+        .as_str()
+        .and_then(|identity| fields.iter().find(|field| field.identity == identity))
+        .map(|field| field.identifier.as_str());
     let claims = fields
         .iter()
         .map(|field| (field.identifier.as_str(), field.identity))
         .chain(
-            immutable
+            (immutable || state_field.is_some())
                 .then_some([
                     (
                         "try_new",
@@ -210,6 +217,26 @@ pub(super) fn render(
                     (
                         "validate",
                         "ix://agent-ix/filament-core-data/rust-backend/reserved/validate",
+                    ),
+                ])
+                .into_iter()
+                .flatten(),
+        )
+        .chain(
+            mutation
+                .is_some()
+                .then_some([
+                    (
+                        "try_transition",
+                        "ix://agent-ix/filament-core-data/rust-backend/reserved/try_transition",
+                    ),
+                    (
+                        "check_transition",
+                        "ix://agent-ix/filament-core-data/rust-backend/reserved/check_transition",
+                    ),
+                    (
+                        "transitions_from",
+                        "ix://agent-ix/filament-core-data/rust-backend/reserved/transitions_from",
                     ),
                 ])
                 .into_iter()
@@ -306,6 +333,8 @@ pub(super) fn render(
             subsets: &subsets,
             frames: &frames,
             methods: machine,
+            state_field,
+            mutation,
         },
     ))
 }

@@ -1047,6 +1047,9 @@
 				"occurrenceField": {
 					"$ref": "common.schema.json#/$defs/semanticIdentity"
 				},
+				"stateField": {
+					"$ref": "common.schema.json#/$defs/semanticIdentity"
+				},
 				"states": {
 					"type": "array",
 					"items": {
@@ -1386,6 +1389,7 @@
 							"owner": false,
 							"members": false,
 							"occurrenceField": false,
+							"stateField": false,
 							"states": false,
 							"transitions": false,
 							"steps": false,
