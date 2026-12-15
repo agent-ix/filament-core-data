@@ -2,6 +2,7 @@
 
 use super::literals::{const_item, rust_string, Literal};
 use super::names::{crate_name, NameRefusal};
+use crate::targets::GENERATED_SOURCE_LICENSE;
 use ix_trace_rs::implements;
 use std::collections::BTreeSet;
 use std::fmt::Write;
@@ -26,13 +27,20 @@ pub struct Export<'a> {
 
 fn render_template(template: &str, identity: &str, name: &str, version: &str) -> String {
     template
+        .replace("@LICENSE@", GENERATED_SOURCE_LICENSE)
         .replace("@NAME@", name)
         .replace("@VERSION@", version)
         .replace("@IDENTITY@", identity)
 }
 
 /// Renders the files independent of the list of types.
-#[implements("FR-056-AC-2", "FR-056-AC-11", "FR-056-AC-15", "FR-056-AC-17")]
+#[implements(
+    "FR-024-AC-9",
+    "FR-056-AC-2",
+    "FR-056-AC-11",
+    "FR-056-AC-15",
+    "FR-056-AC-17"
+)]
 pub fn package_files(
     identity: &str,
     version: &str,

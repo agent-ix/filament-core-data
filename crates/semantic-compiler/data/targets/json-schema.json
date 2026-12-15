@@ -19,5 +19,5 @@
 	"securityFindings": [],
 	"backendQualification": "upstream-qualified",
 	"qualificationEvidence": "spikes/typespec-feasibility/evidence/official.json",
-	"customSourceLicense": "AGPL-3.0-or-later"
+	"customSourceLicense": "AGPL-3.0-only"
 }

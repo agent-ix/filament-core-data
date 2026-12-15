@@ -123,7 +123,7 @@
 			"minLength": 1
 		},
 		"customSourceLicense": {
-			"const": "AGPL-3.0-or-later"
+			"const": "AGPL-3.0-only"
 		},
 		"pythonAuthoring": {
 			"enum": [

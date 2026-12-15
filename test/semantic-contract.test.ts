@@ -897,7 +897,14 @@ describe("semantic package contract v1", () => {
 				validates("target-contract.schema.json", target),
 				String(target.target),
 			).toBe(true);
-			expect(target.customSourceLicense).toBe("AGPL-3.0-or-later");
+			expect(target.customSourceLicense).toBe("AGPL-3.0-only");
+			expect(
+				validates("target-contract.schema.json", {
+					...target,
+					customSourceLicense: "AGPL-3.0-or-later",
+				}),
+				String(target.target),
+			).toBe(false);
 			expect(target.nativeApi).not.toContain("any");
 			expect(target.nativeApi).not.toContain("untyped map");
 			expect(target.nativeApi).not.toContain("empty model");

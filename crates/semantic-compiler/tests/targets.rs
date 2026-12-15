@@ -3,7 +3,7 @@ use agent_ix_semantic_compiler::{
     targets::{generate_target, generate_with_producer, State, Target},
 };
 use agent_ix_semantic_ir::json::{parse, to_document_string, Json};
-use agent_ix_semantic_schema::{COMMON, OUTPUT_MANIFEST};
+use agent_ix_semantic_schema::{COMMON, OUTPUT_MANIFEST, TARGET_CONTRACT};
 use ix_trace_rs::trace;
 use jsonschema::{Draft, Registry};
 
@@ -313,7 +313,7 @@ fn native_generate_preserves_existing_outputs_when_staging_a_later_file_fails() 
     assert_eq!(files, ["ConfigVersion.json", "index.json.tmp"]);
 }
 
-fn manifest_validator() -> jsonschema::Validator {
+fn published_validator(schema: &str) -> jsonschema::Validator {
     let common: serde_json::Value = serde_json::from_str(COMMON).expect("common schema");
     let identity = common["$id"].as_str().expect("common id").to_owned();
     let registry = Registry::new()
@@ -323,8 +323,102 @@ fn manifest_validator() -> jsonschema::Validator {
         .expect("schema registry");
     jsonschema::draft202012::options()
         .with_registry(&registry)
-        .build(&serde_json::from_str(OUTPUT_MANIFEST).expect("manifest schema"))
-        .expect("manifest validator")
+        .build(&serde_json::from_str(schema).expect("published schema"))
+        .expect("schema validator")
+}
+
+fn manifest_validator() -> jsonschema::Validator {
+    published_validator(OUTPUT_MANIFEST)
+}
+
+fn target_contracts() -> Vec<serde_json::Value> {
+    serde_json::from_str(include_str!(
+        "../../../fixtures/semantic/v1/positive/target-contracts.json"
+    ))
+    .expect("published target contracts")
+}
+
+#[test]
+#[trace("FR-024-AC-8", "FR-063-AC-11")]
+fn target_contracts_accept_only_the_approved_source_license() {
+    let contracts = target_contracts();
+    let validator = published_validator(TARGET_CONTRACT);
+    for contract in &contracts {
+        let target = &contract["target"];
+        assert_eq!(contract["customSourceLicense"], "AGPL-3.0-only", "{target}");
+        validator.validate(contract).unwrap_or_else(|error| {
+            panic!("{target}: {error}");
+        });
+        let mut old = contract.clone();
+        old["customSourceLicense"] = "AGPL-3.0-or-later".into();
+        let error = validator
+            .validate(&old)
+            .expect_err("the former expression must fail validation");
+        assert_eq!(
+            error.instance_path().as_str(),
+            "/customSourceLicense",
+            "{target}"
+        );
+    }
+    for embedded in [
+        include_str!("../data/targets/typescript.json"),
+        include_str!("../data/targets/json-schema.json"),
+    ] {
+        let declaration: serde_json::Value = serde_json::from_str(embedded).unwrap();
+        let target = &declaration["target"];
+        let published = contracts
+            .iter()
+            .find(|contract| &contract["target"] == target)
+            .expect("the declaration has a published target contract");
+        assert_eq!(&declaration, published, "{target}");
+    }
+}
+
+#[test]
+#[trace("FR-024-AC-9")]
+fn generated_package_manifests_agree_with_the_target_contract() {
+    use std::{fs, process::Command};
+
+    let scratch = tempfile::tempdir().expect("generation scratch");
+    let input = scratch.path().join("ir.json");
+    let bundle: serde_json::Value =
+        serde_json::from_str(include_str!("../../../conformance/bases/minimal-2-0.json"))
+            .expect("valid conformance base");
+    fs::write(&input, bundle["ir"].to_string()).expect("write valid IR");
+
+    for (target, file) in [("rust", "Cargo.toml"), ("typescript", "package.json")] {
+        let contract = target_contracts()
+            .into_iter()
+            .find(|contract| contract["target"] == target)
+            .expect("published target contract");
+        let declared_license = contract["customSourceLicense"]
+            .as_str()
+            .expect("declared source license");
+        let out = scratch.path().join(target);
+        let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+            .args(["generate", "--target", target, "--ir"])
+            .arg(&input)
+            .arg("--out-root")
+            .arg(&out)
+            .output()
+            .expect("run native package generation");
+        assert!(result.status.success(), "{target}: {result:?}");
+        let manifest = fs::read_to_string(out.join(file)).expect("generated manifest");
+        let license = if target == "rust" {
+            manifest
+                .lines()
+                .find_map(|line| line.strip_prefix("license = \"")?.strip_suffix('"'))
+                .expect("Cargo package license")
+                .to_owned()
+        } else {
+            let data: serde_json::Value = serde_json::from_str(&manifest).unwrap();
+            data["license"]
+                .as_str()
+                .expect("npm package license")
+                .to_owned()
+        };
+        assert_eq!(license, declared_license, "{target}/{file}");
+    }
 }
 
 #[trace("FR-063-AC-1", "FR-063-AC-2", "FR-063-AC-19")]

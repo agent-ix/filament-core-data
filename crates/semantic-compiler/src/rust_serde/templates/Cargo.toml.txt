@@ -22,7 +22,7 @@ name = "@NAME@"
 version = "@VERSION@"
 edition = "2021"
 rust-version = "1.85.0"
-license = "AGPL-3.0-or-later"
+license = "@LICENSE@"
 publish = false
 
 [workspace]
