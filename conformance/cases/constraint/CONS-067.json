@@ -1,0 +1,41 @@
+{
+	"id": "CONS-067",
+	"title": "Increasing Count minimum from zero to one rejects zero",
+	"family": "constraint",
+	"class": "evolution",
+	"kind": "compatibility",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "test",
+			"path": "/ir/types/1/constraints/0/operands/value",
+			"value": "0"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/1/constraints/0/operands/value",
+			"value": "1"
+		}
+	],
+	"beforeBase": "core-2-0",
+	"beforeOps": [],
+	"covers": ["CR-constraint"],
+	"decidedBy": "compatibility",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Compatibility",
+			"quote": "Required additions, removals, incompatible meaning/type changes, stable identity"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": [],
+		"classification": "breaking"
+	}
+}

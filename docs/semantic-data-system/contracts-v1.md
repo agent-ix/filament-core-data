@@ -724,6 +724,15 @@ Changing a record's unknown-member policy to `reject` is breaking. Other
 changes between these policies are conditional because they can change
 preservation or reporting without removing accepted input.
 
+A constraint change is breaking when a value admitted before the change is
+refused afterward. Compare effective bounds together, including inherited
+constraints, before attributing a refusal to a changed operand. An unchanged
+supported interval preserves its accepted values. If a predicate prevents
+establishing whether the change removes a value, the disposition is conditional.
+A reference move through aliases is a patch when the terminal type and its
+accumulated constraints, decimal policy, and unit are equal. A move to a
+different constraint set follows the demonstrated domain change.
+
 ## Dynamic and legacy consumers
 
 Dynamic validation and finite generated exports share package, type, field,

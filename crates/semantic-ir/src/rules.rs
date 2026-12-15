@@ -89,7 +89,7 @@ const NATIVE_SCALARS: &[(&str, &str)] = &[
 
 /// The `irScalar` value a native type reference names, when `identity` is
 /// one and the library declares its name.
-pub(crate) fn native_scalar(identity: &str) -> Option<&'static str> {
+pub fn native_scalar(identity: &str) -> Option<&'static str> {
     let name = identity.strip_prefix(NATIVE_PREFIX)?;
     NATIVE_SCALARS
         .iter()

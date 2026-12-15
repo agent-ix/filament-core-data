@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "6.0.0",
+	"corpusVersion": "7.0.0",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -569,6 +569,18 @@
 			"class": "evolution"
 		},
 		{
+			"id": "COMP-009",
+			"path": "conformance/cases/compatibility/COMP-009.json",
+			"family": "compatibility",
+			"class": "evolution"
+		},
+		{
+			"id": "COMP-010",
+			"path": "conformance/cases/compatibility/COMP-010.json",
+			"family": "compatibility",
+			"class": "evolution"
+		},
+		{
 			"id": "CONS-001",
 			"path": "conformance/cases/constraint/CONS-001.json",
 			"family": "constraint",
@@ -963,6 +975,24 @@
 			"path": "conformance/cases/constraint/CONS-066.json",
 			"family": "constraint",
 			"class": "negative"
+		},
+		{
+			"id": "CONS-067",
+			"path": "conformance/cases/constraint/CONS-067.json",
+			"family": "constraint",
+			"class": "evolution"
+		},
+		{
+			"id": "CONS-068",
+			"path": "conformance/cases/constraint/CONS-068.json",
+			"family": "constraint",
+			"class": "evolution"
+		},
+		{
+			"id": "CONS-069",
+			"path": "conformance/cases/constraint/CONS-069.json",
+			"family": "constraint",
+			"class": "evolution"
 		},
 		{
 			"id": "DEF-001",

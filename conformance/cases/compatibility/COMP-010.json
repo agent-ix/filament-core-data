@@ -1,0 +1,122 @@
+{
+	"id": "COMP-010",
+	"title": "Moving a field to a stricter alias rejects previously accepted payloads",
+	"family": "compatibility",
+	"class": "evolution",
+	"kind": "compatibility",
+	"contractVersion": "2.0.0",
+	"base": "core-2-0",
+	"ops": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/StrictText",
+				"displayName": "StrictText",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 9,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/conformance/constraint/strict-text-min",
+						"keyword": "minLength",
+						"operands": {
+							"value": 5
+						},
+						"appliesTo": "ix://agent-ix/conformance/StrictText",
+						"diagnosticCode": "agent-ix.conformance.TEXT_MIN_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 2,
+								"startColumn": 3
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/conformance/Text"
+			}
+		},
+		{
+			"op": "test",
+			"path": "/ir/types/8/fields/1/identity",
+			"value": "ix://agent-ix/conformance/Node/label"
+		},
+		{
+			"op": "replace",
+			"path": "/ir/types/8/fields/1/typeRef",
+			"value": "ix://agent-ix/conformance/StrictText"
+		}
+	],
+	"beforeBase": "core-2-0",
+	"beforeOps": [
+		{
+			"op": "add",
+			"path": "/ir/types/-",
+			"value": {
+				"identity": "ix://agent-ix/conformance/StrictText",
+				"displayName": "StrictText",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/scalars.tsp",
+						"startLine": 9,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/conformance/constraint/strict-text-min",
+						"keyword": "minLength",
+						"operands": {
+							"value": 5
+						},
+						"appliesTo": "ix://agent-ix/conformance/StrictText",
+						"diagnosticCode": "agent-ix.conformance.TEXT_MIN_LENGTH",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/scalars.tsp",
+								"startLine": 2,
+								"startColumn": 3
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/conformance/Text"
+			}
+		}
+	],
+	"covers": ["CR-compatibility"],
+	"decidedBy": "compatibility",
+	"derivedFrom": [
+		{
+			"artifact": "docs/semantic-data-system/contracts-v1.md",
+			"locator": "Compatibility",
+			"quote": "Required additions, removals, incompatible meaning/type changes, stable identity"
+		}
+	],
+	"provenance": {
+		"authoredFor": "PLAT-293",
+		"blessedFromRun": false
+	},
+	"expected": {
+		"resultState": "success",
+		"diagnostics": [],
+		"classification": "breaking"
+	}
+}

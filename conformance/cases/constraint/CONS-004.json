@@ -1,6 +1,6 @@
 {
 	"id": "CONS-004",
-	"title": "Tightening a constraint operand is conditional",
+	"title": "Increasing Text minimum length from one to five rejects formerly accepted strings",
 	"family": "constraint",
 	"class": "evolution",
 	"kind": "compatibility",
@@ -36,6 +36,6 @@
 	"expected": {
 		"resultState": "success",
 		"diagnostics": [],
-		"classification": "conditional"
+		"classification": "breaking"
 	}
 }

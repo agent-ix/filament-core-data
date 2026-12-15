@@ -282,6 +282,7 @@ fn exact_bounds_and_normalization_preserve_authored_array_order() {
             "displayName": name,
             "kind": "scalar",
             "scalar": scalar,
+            "decimal": (scalar == "decimal").then(|| json!({"precision": 38, "scale": 21})),
             "constraints": [{
                 "identity": format!("ix://agent-ix/assurance/constraint/{name}/max"),
                 "keyword": "max",
@@ -312,6 +313,10 @@ fn exact_bounds_and_normalization_preserve_authored_array_order() {
     assert_eq!(report.changes.len(), 2);
     assert_eq!(report.changes[0].disposition, Disposition::Conditional);
     assert_eq!(report.changes[1].disposition, Disposition::Breaking);
+    let mut decimal_only = old.clone();
+    decimal_only["types"][0] = changed["types"][0].clone();
+    let narrower = diff(&decimal_only, &old, &Value::Null).unwrap();
+    assert_eq!(narrower.aggregate_disposition, Disposition::Breaking);
     changed["types"][1]["constraints"][0]["operands"]["value"] = json!("100");
     let report = diff(&old, &changed, &Value::Null).unwrap();
     assert!(report
@@ -1038,6 +1043,12 @@ fn type_reference_moves_resolve_through_aliases_only() {
             }]},
             {"identity": named("Words"), "displayName": "Words", "kind": "alias",
              "target": named("Text"), "constraints": []},
+            {"identity": named("PatternText"), "displayName": "PatternText", "kind": "alias",
+             "target": named("Text"), "constraints": [{
+                "identity": "ix://agent-ix/assurance/constraint/text-pattern",
+                "keyword": "pattern", "operands": {"regex": "^a+$", "dialect": "ecma-262"},
+                "appliesTo": named("PatternText")
+            }]},
             constrained.clone(),
             {"identity": named("Ref"), "displayName": "Ref", "kind": "reference",
              "target": named("Text"), "constraints": []},
@@ -1087,10 +1098,11 @@ fn type_reference_moves_resolve_through_aliases_only() {
         let old = types(host(&named("Text")));
         for (to, wanted, label) in [
             ("Words", Disposition::Patch, "alias of the same type"),
+            ("Strict", Disposition::Breaking, "alias adding a constraint"),
             (
-                "Strict",
+                "PatternText",
                 Disposition::Conditional,
-                "alias adding a constraint",
+                "alias adding an opaque predicate",
             ),
             ("Ref", Disposition::Breaking, "reference-kind definition"),
             ("Other", Disposition::Breaking, "a different type"),
