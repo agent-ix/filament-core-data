@@ -670,15 +670,16 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 		).toBe(true);
 	});
 
-	it.each(["COMP-004", "COMP-005", "COMP-006"])(
-		"TC-296 %s optional addition stays conditional without payload evidence",
-		(id) => {
-			const verdict = corpus.oracleVerdict(corpus.loadCase(id)) as {
-				classification: string;
-			};
-			expect(verdict.classification).toBe("conditional");
-		},
-	);
+	it.each([
+		"COMP-004",
+		"COMP-005",
+		"COMP-006",
+	])("TC-296 %s optional addition stays conditional without payload evidence", (id) => {
+		const verdict = corpus.oracleVerdict(corpus.loadCase(id)) as {
+			classification: string;
+		};
+		expect(verdict.classification).toBe("conditional");
+	});
 
 	/** Trace: FR-057-AC-7. */
 	it("TC-683 the oracle omits a source locus that fails the published path rule", () => {
