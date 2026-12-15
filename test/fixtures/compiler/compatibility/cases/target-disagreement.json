@@ -1,7 +1,7 @@
 {
 	"$comment": "Constructed input pair for the published compatibility case target-disagreement (FR-051-AC-1). Built by scripts/build-compatibility-cases.mjs; the expected disposition is the published case's, never restated here.",
 	"id": "target-disagreement",
-	"observedFamily": "field",
+	"observedFamily": "generated-api",
 	"old": {
 		"contractVersion": "2.0.0",
 		"canonicalization": {

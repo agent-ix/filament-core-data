@@ -171,7 +171,13 @@ fn make_gate_keeps_its_checks_and_strict_comparison() {
     );
 }
 
-#[trace("FR-052-AC-10", "FR-051-AC-5", "FR-051-AC-11")]
+#[trace(
+    "FR-052-AC-10",
+    "FR-051-AC-3",
+    "FR-051-AC-5",
+    "FR-051-AC-11",
+    "FR-051-AC-42"
+)]
 #[test]
 fn native_diff_accepts_repeated_evidence_and_preserves_exit_codes() {
     let directory = tempfile::tempdir().unwrap();
@@ -209,6 +215,9 @@ fn native_diff_accepts_repeated_evidence_and_preserves_exit_codes() {
         assert_eq!(invoke().status.code(), Some(status));
         assert_eq!(bytes, fs::read(&output).unwrap());
     }
+    let pair: Value = serde_json::from_str(OPTIONAL).unwrap();
+    fs::write(&old, pair["old"].to_string()).unwrap();
+    fs::write(&new, pair["new"].to_string()).unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
         .args(["diff", "--old"])
         .arg(&old)
@@ -217,6 +226,8 @@ fn native_diff_accepts_repeated_evidence_and_preserves_exit_codes() {
         .arg("--out")
         .arg(&output)
         .args([
+            "--consumer-evidence",
+            "unknown",
             "--target-result",
             "rust=additive",
             "--target-result",
@@ -226,11 +237,24 @@ fn native_diff_accepts_repeated_evidence_and_preserves_exit_codes() {
         .unwrap();
     assert_eq!(result.status.code(), Some(1), "{result:?}");
     let report: Value = serde_json::from_slice(&fs::read(output).unwrap()).unwrap();
+    let changes = report["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 2);
+    let artifact = changes
+        .iter()
+        .find(|change| change["family"] == "generated-api")
+        .unwrap();
+    assert_eq!(artifact["identity"], pair["new"]["source"]["identity"]);
+    assert_eq!(artifact["surface"], "target");
+    assert_eq!(artifact["disposition"], "breaking");
+    assert_eq!(artifact["targetResults"].as_array().unwrap().len(), 2);
+    let field = changes
+        .iter()
+        .find(|change| change["family"] == "field")
+        .unwrap();
     assert_eq!(
-        report["changes"][0]["targetResults"]
-            .as_array()
-            .unwrap()
-            .len(),
-        2
+        field["identity"],
+        "ix://agent-ix/assurance/Artifact/summary"
     );
+    assert_eq!(field["disposition"], "unknown");
+    assert_eq!(field["targetResults"], json!([]));
 }

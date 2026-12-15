@@ -2219,8 +2219,7 @@ export function classify(beforeBundle, afterBundle) {
 		const at = `${typeAt}/fields`;
 		const prior = beforeFields.get(identity);
 		if (!prior) {
-			const required =
-				isObject(field.multiplicity) && Number(field.multiplicity.lower) >= 1;
+			const required = field.presence === "required";
 			record(
 				required ? "breaking" : "conditional",
 				at,

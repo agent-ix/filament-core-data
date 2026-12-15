@@ -35,6 +35,40 @@ fn every_authored_result_passes_the_corpus_gate() {
 }
 
 #[test]
+#[trace("TC-296", "FR-036-AC-7")]
+fn oracle_classifies_field_additions_from_authored_presence() {
+    let verdicts = node_json(
+        r#"
+        import { loadCase, oracleVerdict } from "./conformance/corpus.mjs";
+        const verdicts = ["COMP-003", "COMP-004", "COMP-005", "COMP-006", "COMP-007", "COMP-008"]
+            .map(id => oracleVerdict(loadCase(id)));
+        console.log(JSON.stringify(verdicts));
+        "#,
+        &[],
+    );
+    let expected = [
+        "breaking",
+        "conditional",
+        "conditional",
+        "conditional",
+        "conditional",
+        "breaking",
+    ];
+    let verdicts = verdicts.as_array().unwrap();
+    assert_eq!(verdicts.len(), expected.len());
+    for (verdict, classification) in verdicts.iter().zip(expected) {
+        assert_eq!(verdict["resultState"], "success", "{verdict}");
+        assert_eq!(verdict["classification"], classification, "{verdict}");
+    }
+    let mixed = verdicts[0]["changes"].as_array().unwrap();
+    for prefix in ["required field ", "optional field "] {
+        assert!(mixed.iter().any(|change| change["message"]
+            .as_str()
+            .is_some_and(|message| message.starts_with(prefix))));
+    }
+}
+
+#[test]
 #[trace("FR-036-AC-31")]
 fn oracle_classifies_variant_additions_using_the_after_policy() {
     let verdicts = node_json(

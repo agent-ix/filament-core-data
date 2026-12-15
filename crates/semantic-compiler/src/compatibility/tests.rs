@@ -111,6 +111,22 @@ fn published_cases_keep_their_dispositions_families_and_schema() {
                 }),
             "{id}: {report:?}"
         );
+        if id == "target-disagreement" {
+            let field = report
+                .changes
+                .iter()
+                .find(|change| change.family == "field")
+                .unwrap();
+            assert_eq!(field.disposition, Disposition::Conditional);
+            assert!(field.target_results.is_empty());
+            let artifact = report
+                .changes
+                .iter()
+                .find(|change| change.family == "generated-api")
+                .unwrap();
+            assert_eq!(artifact.disposition, Disposition::Breaking);
+            assert_eq!(artifact.target_results.len(), 3);
+        }
         families.extend(report.changes.iter().map(|change| change.family.clone()));
         assert!(report_value.get("oldFingerprint").is_none());
         assert!(report_value.get("newFingerprint").is_none());
@@ -172,9 +188,18 @@ fn evidence_and_required_gates_are_explicit() {
         "retainedBridges": ["quoin-manifest-legacy-v1", "avro-v1"]
     });
     let report = diff(&old, &next, &options).expect("target disagreement");
-    assert_eq!(report.aggregate_disposition, Disposition::Breaking);
-    assert_eq!(report.changes[0].target_results[0].target, "typescript");
-    assert_eq!(report.changes[0].affected_consumers, ["client"]);
+    assert_eq!(report.aggregate_disposition, Disposition::Invalid);
+    assert_eq!(report.changes.len(), 2);
+    let [artifact, declaration] = &report.changes[..] else {
+        unreachable!("the report contains the artifact and declaration changes");
+    };
+    assert_eq!(artifact.identity, SOURCE);
+    assert_eq!(artifact.family, "generated-api");
+    assert_eq!(artifact.disposition, Disposition::Invalid);
+    assert_eq!(artifact.target_results[0].target, "rust");
+    assert_eq!(declaration.disposition, Disposition::Breaking);
+    assert_eq!(declaration.target_results[0].target, "typescript");
+    assert_eq!(declaration.affected_consumers, ["client"]);
     assert_eq!(
         report.retained_bridges,
         ["avro-v1", "quoin-manifest-legacy-v1"]

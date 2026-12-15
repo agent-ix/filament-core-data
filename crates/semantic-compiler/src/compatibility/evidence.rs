@@ -68,10 +68,12 @@ impl<'a> Evidence<'a> {
 
     #[implements("FR-051-AC-3")]
     pub(super) fn target_results(&self, identity: &str) -> &[TargetResult] {
-        self.targets
-            .get(identity)
-            .or_else(|| self.targets.get("*"))
-            .map_or(&[], Vec::as_slice)
+        self.targets.get(identity).map_or(&[], Vec::as_slice)
+    }
+
+    #[implements("FR-051-AC-3")]
+    pub(super) fn artifact_target_results(&self) -> &[TargetResult] {
+        self.target_results("*")
     }
 
     pub(super) fn retained_bridges(&self) -> Result<Vec<String>, DiffError> {

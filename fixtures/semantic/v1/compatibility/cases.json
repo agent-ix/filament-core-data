@@ -106,7 +106,7 @@
 	},
 	{
 		"id": "target-disagreement",
-		"family": "field",
+		"family": "generated-api",
 		"targetResults": ["additive", "breaking", "patch"],
 		"expected": "breaking"
 	},

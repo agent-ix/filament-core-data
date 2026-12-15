@@ -386,9 +386,7 @@ fn compare_fields(
         if before.iter().any(|other| identity_of(other) == identity) {
             continue;
         }
-        let (lower, _, _, _) = effective_multiplicity(field);
-        if lower >= 1 {
-            // "Required additions ... are breaking."
+        if field.get("presence").and_then(Json::as_str) == Some("required") {
             report.note(Classification::Breaking);
         } else {
             report.note(Classification::Conditional);

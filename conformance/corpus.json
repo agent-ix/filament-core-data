@@ -557,6 +557,18 @@
 			"class": "evolution"
 		},
 		{
+			"id": "COMP-007",
+			"path": "conformance/cases/compatibility/COMP-007.json",
+			"family": "compatibility",
+			"class": "evolution"
+		},
+		{
+			"id": "COMP-008",
+			"path": "conformance/cases/compatibility/COMP-008.json",
+			"family": "compatibility",
+			"class": "evolution"
+		},
+		{
 			"id": "CONS-001",
 			"path": "conformance/cases/constraint/CONS-001.json",
 			"family": "constraint",
