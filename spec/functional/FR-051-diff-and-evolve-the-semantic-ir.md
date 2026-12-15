@@ -54,10 +54,9 @@ artefacts rather than asserted in a pull-request description.
 | Observed change | Report `family` | `surface` | Disposition |
 |---|---|---|---|
 | Documentation or rationale only, no semantic value changed | `documentation` | `semantic` | `patch` |
-| Optional field added, no consumer policy supplied | `field` | `semantic` | `conditional` |
-| Optional field added, every supplied policy's `unknownExtensions` preserves or surfaces, evidence current | `field` | `semantic` | `additive` |
-| Optional field added, a supplied policy's `unknownExtensions` rejects | `field` | `semantic` | `breaking` |
-| Optional field added, consumer evidence stale | `field` | `semantic` | `conditional` |
+| Optional field added, consumer evidence current or stale, no more restrictive target result | `field` | `semantic` | `conditional` |
+| Optional field added, consumer evidence unknown, no more restrictive target result | `field` | `semantic` | `unknown` |
+| Optional field added, a field-scoped target result reports rejection | `field` | `semantic` | `breaking` |
 | Required field added or any field removed | `field` | `semantic` | `breaking` |
 | Stable identity changed outside the FR-146 dimension, unit-definition and dimension-equivalence graph observations | `identity` | `semantic` | `breaking` |
 | Scalar domain widened | `type` | `semantic` | `conditional` |
@@ -141,9 +140,9 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-18 | A revision changing a subject from `float32` to `float64` is `conditional`, from `integer` to `decimal` or `float64` to `float32` is `breaking`, a decimal policy `(5, 2)` to `(7, 3)` is `conditional` and `(5, 2)` to `(5, 3)` is `breaking`, and integer and decimal bounds are compared by exact value, so `"18446744073709551615"` to `"18446744073709551614"` is a tightening. | Test |
 | FR-051-AC-19 | A revision widening an `integer` subject's `max` from `"100"` to `"18446744073709551615"`, one removing the `max` `"18446744073709551615"` of a subject whose `min` is `"0"` (wide to safe), and one tightening a `max` from `"18446744073709551615"` to `"100"` on a subject with `min` `"0"` are each classified `breaking`; widening `max` from `"100"` to `"200"` is classified by the "Scalar domain widened" row. | Test |
 | FR-051-AC-20 | Where no consumer policy is supplied and evidence is current, an added optional field is classified `conditional` and an added enum member or union variant is classified `breaking`. | Test |
-| FR-051-AC-21 | Where every supplied policy's `unknownExtensions` is `preserve` or `surface` and evidence is current, an added optional field, enum member or union variant is classified `additive`. | Test |
-| FR-051-AC-22 | Where a supplied policy's `unknownExtensions` is `reject`, an added optional field, enum member or union variant is classified `breaking`. | Test |
-| FR-051-AC-23 | A policy whose `unknownModules` is `reject` and whose `unknownExtensions` is `surface` does not make an added optional field, enum member or union variant `breaking`. | Test |
+| FR-051-AC-21 | Where every supplied policy's `unknownExtensions` is `preserve` or `surface` and evidence is current, an added enum member or union variant is classified `additive`. | Test |
+| FR-051-AC-22 | Where a supplied policy's `unknownExtensions` is `reject`, an added enum member or union variant is classified `breaking`. | Test |
+| FR-051-AC-23 | A policy whose `unknownModules` is `reject` and whose `unknownExtensions` is `surface` does not make an added enum member or union variant `breaking`. | Test |
 | FR-051-AC-24 | If two documents' normalized bytes differ in a member of a population, dimension, unit, dimension equivalence, type, field or any other node that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
 | FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items` or a map's `values` is classified `breaking`, except where a numeric alias row applies, the move is alias-equivalent, or it is a move to a constrained alias of the same type that FR-051-AC-40 classifies. | Test |
 | FR-051-AC-26 | A document extension added with `required` true, removed, or made required is classified `breaking`; one added with `required` false is classified `additive`. | Test |
@@ -162,6 +161,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-39 | A change to a clause's `language` or `clauseId` is classified `breaking`. | Test |
 | FR-051-AC-40 | A field, element, tuple-position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type, is classified `conditional`, or `additive` when constraints were only dropped. | Test |
 | FR-051-AC-41 | An unknown-member policy change to `reject` is `breaking` from either admitting policy. Other policy changes are `conditional`. | Test |
+| FR-051-AC-42 | For the same optional field addition, any extension-only policy leaves a `conditional` result when consumer evidence is current or stale. Unknown evidence yields `unknown`. A `breaking` target result for that field makes the result `breaking`. An `additive` target result alone does not establish complete payload acceptance. | Test |
 
 ## Dependencies
 

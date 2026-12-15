@@ -109,7 +109,7 @@ Classification is the half that depends on admissibility, and only for the
 - `classifySurface` SHALL classify a changed `scalar`, `target`, `items`, or `values` as `breaking`.
 - `classifySurface` SHALL classify a removed field as `breaking`, because `docs/semantic-data-system/compatibility.md` names a field removal breaking.
 - `classifySurface` SHALL classify an added required field as `breaking`, because `docs/semantic-data-system/compatibility.md` admits a new required field only where every representation already carried an unambiguous compatible default.
-- `classifySurface` SHALL classify an added optional field as `conditional` where no consumer policy is supplied, because `docs/semantic-data-system/compatibility.md` says an optional addition is additive "only when every target and known consumer preserves, ignores, or surfaces them as declared", which an absent policy does not establish.
+- `classifySurface` SHALL classify an added optional field as `conditional` on the IR surface. The bundle's extension policy carries no payload-field acceptance evidence.
 - `classifySurface` SHALL classify a field that became required as `breaking`.
 - `classifySurface` SHALL classify a field that became optional as `additive`.
 - `classifySurface` SHALL classify a change to a field's `nullable` as `breaking`, in either direction, because each direction breaks one side of the contract.
@@ -125,7 +125,6 @@ Classification is the half that depends on admissibility, and only for the
 - `classifySurface` SHALL classify a move of `unknownPolicy` to `reject` as `breaking`.
 - `classifySurface` SHALL classify any other change of `unknownPolicy` as `conditional`, following the compatibility contract's distinction between rejection and changes to preservation or reporting.
 - If a change falls under no rule above, then `classifySurface` SHALL classify it as `unknown`, so an unclassifiable change cannot pass as compatible.
-- Where a consumer policy admits unknown members, `classifySurface` SHALL soften an added optional field from `conditional` to `additive`, reading the softening from the policy rather than assuming it.
 - `classifySurface` SHALL record, for every change, its classification, its RFC 6901 pointer, and a message naming what moved.
 - `classifySurface` SHALL order recorded changes by pointer, then by classification, comparing both by code point.
 - `classifySurface` SHALL NOT override `schema/semantic/v1/compatibility-report.schema.json`, which stays the authority for the profile, mapping, representation, target, and consumer surfaces this classification does not read.
@@ -174,7 +173,7 @@ the backend reports disagreements to the corpus owner.
 | FR-069-AC-9 | A pair carrying one `breaking` and one `additive` change aggregates to `breaking`; a pair carrying only `patch` changes aggregates to `patch`. | Unit |
 | FR-069-AC-10 | A pair whose `before` is inadmissible aggregates to `invalid`, and so does a pair whose `after` is. | Unit |
 | FR-069-AC-11 | A change the rules do not model aggregates to `unknown` rather than to `patch`. | Unit |
-| FR-069-AC-12 | An added optional field classifies `conditional` with no consumer policy and `additive` with a policy admitting unknown members, which is the same edit judged twice and is what the two committed compatibility bases discriminate. | Unit |
+| FR-069-AC-12 | An added optional field classifies `conditional` with no policy or with a policy that preserves or rejects unknown extensions. | Test |
 | FR-069-AC-13 | Every `kind: "compatibility"` case of the conformance corpus receives the classification the oracle records for it, and a divergence is reported rather than absorbed. | Integration testing |
 | FR-069-AC-14 | `canonical.mjs` and `classify.mjs` contain no import of the compiler's normalization, canonicalization, or diff modules, and none of any module under `conformance/`. | Static |
 | FR-069-AC-15 | `pnpm-lock.yaml` gains no entry from this requirement, and neither module imports a package outside the Node standard library. | Analysis |
