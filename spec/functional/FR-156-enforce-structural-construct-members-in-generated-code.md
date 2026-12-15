@@ -31,13 +31,14 @@ is built through the target's construction or deserialization path: the Rust
 `try_new` and `Deserialize`, the TypeScript `validate<Name>`, and the Python
 model constructor and `model_validate*`. A check is **callable** when the
 generated code offers it and a consumer must call it. Only an admission check
-withdraws the `CONSTRUCT_MEMBER_UNENFORCED` advisory of
+or an unavoidable generated mutation check withdraws the
+`CONSTRUCT_MEMBER_UNENFORCED` advisory of
 [FR-142](./FR-142-declare-one-construct-per-object-type.md) for an occurrence.
 
 | Member | Rust, TypeScript, Python | JSON Schema |
 |---|---|---|
 | `subsets` | enforced at admission, where the two fields have one element type | carried as data |
-| `transitions` and guards | callable: `check_transition` and `transitions_from` for a `state_machine` | carried as data |
+| `transitions` and guards | callable `check_transition` and `transitions_from`; checked Rust mutation for a bound state field | carried as data |
 | operation `frame` | callable: `check_<operation>_frame` for an operation of a `record` or `state_machine` | carried as data |
 | clauses, `pre` and `post` | carried as data | carried as data |
 | populations | declared loss | declared loss |
@@ -46,13 +47,13 @@ Clauses and populations are not generated, so their advisories stay: no
 generated code evaluates Filament clause or guard text, and generated code holds
 no population store.
 
-A transition cannot be enforced at admission. A transition relates two states
-and an admission check sees one value, and no IR member names the field of an
-instance that holds a state machine's state. The transition check is therefore
-one a consumer calls. A frame states what an operation changes, which needs a
-value before and after the operation, so the frame check also takes both. The
-residual gaps are that Rust public fields and TypeScript object literals bypass
-admission, and that Python assignment is not re-validated.
+A transition relates two states. Construction and deserialization admit a
+snapshot containing one state. A Rust instance with a `stateField` has a
+generated mutator that validates both endpoints against the effective transitions.
+An unbound machine keeps its callable transition check. A frame states what an
+operation changes, and the frame check takes a value before and after the
+operation. TypeScript object literals and Python assignment remain independent
+of their callable transition checks.
 
 Instance refusals are registered in `conformance/instance-codes.json`, under the
 `agent-ix.instance.` namespace, separate from the reader diagnostics of
@@ -62,12 +63,14 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 
 - A semantic IR document at `contractVersion` `2.0.0` declaring `subsets` on a
   field, `transitions` on a type whose construct shape is `state_machine`, or a
-  `frame` on an operation.
+  `frame` on an operation. A concrete state machine may also declare a
+  `stateField` as [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) defines it.
 
 ## Outputs
 
 - Rust, TypeScript and Python output that refuses a subset violation at
   admission and offers a transition check, a transition table and a frame check.
+- Rust output with checked mutation for a concrete state machine that binds its state field.
 - One `conformance/instance-codes.json` row per instance code.
 
 ## Behavior
@@ -80,6 +83,10 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
   target reads or evaluates guard text.
 - Equality in a subset or frame check is the equality each target already uses
   for the uniqueness of a multiplicity.
+- A bound state field SHALL read as its declared enum at Rust `try_new` and `Deserialize`, TypeScript validation, JSON Schema validation and both Python profile admissions. A snapshot contains one admitted state case. Admission checks the state domain and existing instance constraints against that snapshot.
+- Rust generation SHALL make the bound field private, expose it by shared reference, and expose `try_transition` as the only generated public path for mutating that field of a continuing instance. The method SHALL use the instance's current state, the supplied trigger and next state, and the existing guard hook when a transition of the receiver or an ancestor has a guard. It SHALL call the existing transition check before validating the proposed instance against its ordinary admission rules. It SHALL update the bound field only after both checks pass. On `TRANSITION_NOT_DECLARED`, a false guard, or a failed ordinary constraint, the caller receives the corresponding refusal and the receiver keeps its previous value.
+- The generated checks SHALL resolve the declared state field as in FR-141 and resolve triggers and guards as in the callable checks. The generated Rust API SHALL preserve the field's declared wire name and enum representation. Generation SHALL refuse reserved public names or unmappable variants through the existing target collision or projection diagnostics.
+- Each target SHALL keep the `transitions` advisory when a transition has only callable checks or has no check. The Rust target SHALL withdraw it when every transition declaration has at least one generated concrete receiver and all of its generated concrete receivers enforce it through checked mutation. A bound receiver and an unbound receiver sharing a transition leave the advisory at that occurrence. TypeScript, JSON Schema and both Python profiles SHALL keep the advisory. Guard advisories remain subject to the existing callable rule.
 - A member whose JSON Schema is an `allOf` of its type's `$ref` and an object of
   its own restrictions (FR-100) is read by the Python producer as its type alone,
   so the pydantic and dataclass targets SHALL hold the member's own object in a
@@ -136,14 +143,17 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-44 | In the pydantic and dataclass targets, a member of a safe integer or float subject refuses a JSON string or a JSON boolean, and a member of a boolean subject refuses any other value, with the pydantic error `wire_malformed`, as the other targets do. | Test (TC-2245) |
 | FR-156-AC-45 | In the pydantic and dataclass targets, a document root that is an enumeration, or an alias of one, stating a length, a pattern or a bound in its chain refuses a value that breaks it with `restated_constraint_violated`, as the producer's enumeration does not carry it. | Test (TC-2254) |
 | FR-156-AC-46 | In the pydantic and dataclass targets, the validator of FR-156-AC-45 holds only the restrictions stated beside the values, not the values, so a value that is not a member fails with the profile's own enumeration error, and an enumeration whose only other restrictions are the implied safe-integer bounds gets no validator. | Test (TC-2258) |
-
+| FR-156-AC-47 | Each current target admits a snapshot with an in-domain state, including a terminal state, and refuses an unknown, absent or null state. Rust admission retains the same wire field and state names and accepts the snapshot without a predecessor. | Test (TC-2394) |
+| FR-156-AC-48 | A generated Rust consumer cannot write the state field directly or borrow it mutably through the accessor. The checked mutator commits a declared transition, including an inherited transition, with the actual receiver state as `from`. An undeclared trigger or target, false guard, or invalid candidate under ordinary admission leaves the receiver unchanged. | Test (TC-2395) |
+| FR-156-AC-49 | Rust withdraws the transitions advisory only for full checked-mutation coverage. In a mixed set with a shared inherited transition it retains the advisory at the first uncovered occurrence. TypeScript, JSON Schema and both Python profiles retain the advisory for the bound machine. Guard advisories remain when a guard is evaluated through the consumer hook. | Test (TC-2396) |
+| FR-156-AC-50 | A document with transitions and without a state-field binding retains its existing generated package bytes and transition advisory in every target. | Test (TC-2396) |
 
 ## Constraints
 
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
 | FR-156-CON-1 | No target SHALL evaluate clause or guard text. | Correctness | Analysis |
-| FR-156-CON-2 | For a declared construct every generated target SHALL enforce it alike, or every target SHALL refuse generation with one diagnostic; no target enforces it while another silently drops it, and no target generates code that cannot work. | Correctness | Test |
+| FR-156-CON-2 | Every target SHALL enforce a declared construct alike or refuse generation with one diagnostic. For a `stateField` binding, mutation enforcement follows FR-156-AC-49 and unsupported mutation surfaces retain their advisory. | Correctness | Test |
 
 ## Dependencies
 

@@ -60,6 +60,7 @@ downstream generators.
 - `compile` SHALL write sorted diagnostics as a JSON array to `--diagnostics` when given, and to standard error as one line per diagnostic otherwise.
 - `compile` SHALL default `--dialect` to `typespec` and `--profile` to the manifest's single profile.
 - Native `compile --dialect spec-bundle` SHALL take a bundle directory as its `--package` and require at least one explicit `--module` root. It SHALL pass repeated module flags in command-line order and report the same byte outputs, refusals, diagnostics and status codes as the [FR-099](./FR-099-provide-the-extraction-frontend-command-line.md) lift. TypeSpec package profile, search-path, entrypoint and limits flags are inapplicable to this route.
+- Native `compile --dialect typespec` SHALL accept explicit repeated `--module` roots for a module-backed state machine under FR-046. With no `@stateMachine` application the compiler SHALL produce the existing IR without introducing a construct. If `@stateMachine` names a construct no supplied root declares, compilation SHALL refuse the application at its authored locus.
 - If the manifest declares more than one profile and the caller names none, then `compile` SHALL raise `agent-ix.compiler.AMBIGUOUS_PROFILE`.
 - `compile` SHALL apply `DEFAULT_LIMITS` where `--limits` is absent, and the file's values where it is present.
 - `inspect` SHALL print a deterministic summary — contract version, package identity and version, source dialect and per-kind type counts, followed by one line per type giving identity, kind, and the counts of its fields, constraints, relationships, operations, and clauses — sorted by identity.
@@ -105,6 +106,7 @@ downstream generators.
 | FR-052-AC-19 | Native `inspect --package` supplies the resolved graph's exports to admission. A valid package with no imports makes a foreign relationship fail instead of suppressing the check. A refused package reports its path and exits 1. | Test |
 | FR-052-AC-20 | Native TypeSpec `compile` admits the checked records-and-scalars package and writes identical normalized IR bytes when the package is relocated and invoked by its relative path outside the repository. An authored empty identity slug reports `UNSLUGGABLE_NAME` at its source span and leaves the output unchanged. | Test |
 | FR-052-AC-21 | Invoking native `emit-ir` exits 2 and writes no output. The committed `spikes/typespec-feasibility/generated/custom/semantic-ir.json` remains readable as the frozen 1.0 prototype artifact. | Test |
+| FR-052-AC-22 | TypeSpec compilation using an explicitly supplied state-machine module emits its module-qualified kind. Omitting the required module or selecting a different kind refuses at the decorator, and an undecorated package compiled without module roots retains its previous IR. | Test (TC-2392) |
 
 ## PLAT-1205 retirement
 

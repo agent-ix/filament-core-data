@@ -126,6 +126,11 @@ declaration raw as the engine loaded it; nothing else reads the key.
 | FR-143-CON-1 | No type identity SHALL be minted from an artifact's declared name. | Correctness | Test |
 | FR-143-CON-2 | Every emitted construct SHALL pass the FR-142 reader rules at lift time. | Integrity | Test |
 
+### State-field binding
+
+- When Quire projects the `## State Field` section as `record.stateField`, the frontend SHALL resolve its one inline-code property identifier against the type's effective fields and emit the chosen field's IR identity in `stateField`. The frontend SHALL attach a refusal for an unknown, ambiguous or inadmissible field to the matching Quire `recordSources` span. The frontend SHALL omit `stateField` when the record has no authored binding. The state-field admission rules are in [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md).
+- The module's `stateField` record property SHALL admit an identifier and be optional. The production `agent-ix/spec-objects-business` module SHALL project this property through its existing `record-sections` mapping and sealed `StateMachine` record schema. A public lift of the production release SHALL exercise the authored section, state enum, operations, states and transitions together.
+
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
@@ -147,6 +152,7 @@ declaration raw as the engine loaded it; nothing else reads the key.
 | FR-143-AC-15 | The public lift emits reader-admitted Rational value types with exact signed 64-bit bound operands, Text value types with numeric length bounds and each of the six profile names, and strict exact Float32 and Float64 aliases. A reversed Text pair with `minLength` above the intake ceiling retains both operands for FSL. Rational and Text constraints carry their binding row and target their own type. Invalid or out-of-range Rational or Text operands, a Decimal binding and a non-exact Float binding each block the lift with one `ARTIFACT_NOT_LOWERED` at the row. | Test (TC-1913) |
 | FR-143-AC-16 | On a located module, distinct composite rows to the same target yield a single aggregate member. An aggregate's authored frontmatter edge adds no member. | Test (TC-1920) |
 | FR-143-AC-17 | Located namespace and persistence rows populate their declared identity lists in first-occurrence order, exclude targets with the wrong meaning or role, and never act as composite owners. A target refused after pass one causes a refusal at the referring projected row. | Test (TC-1927, TC-1928) |
+| FR-143-AC-18 | Lifting a spec bundle against the released business module emits the field identity declared by `## State Field`, reuses the existing `states` and `transitions`, and omits the binding on the unchanged control. An unknown, ambiguous or inadmissible field refuses at the authored section and emits no IR. | Test (TC-2393) |
 
 ## Dependencies
 

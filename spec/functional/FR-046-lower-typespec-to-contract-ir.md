@@ -65,6 +65,7 @@ type's spelling.
 
 | # | TypeSpec declaration | IR `kind` | Additional IR members |
 |---|---|---|---|
+| 0 | Non-indexed model carrying `@stateMachine` | The supplied module's `state_machine` construct kind | `fields`, `stateField`, `states`, `transitions` |
 | 1 | `model X {}` carrying `@semanticReference` | `reference` | `target` = the decorator's argument |
 | 2 | `scalar X extends Y`, `Y` declared in the package | `alias` | `target` = identity of `Y` |
 | 3 | `scalar X extends <built-in>` | `scalar` | `scalar` from the built-in mapping |
@@ -75,6 +76,8 @@ type's spelling.
 | 8 | `union X { … }` | `union` | `variants`, one per variant, `payloadType` = identity of the variant type |
 
 - If `@semanticReference` is applied to a model that declares a property or an indexer, then the frontend SHALL raise `agent-ix.compiler.UNSUPPORTED_DECLARATION` at the model's locus.
+- When a model carries `@stateMachine`, the frontend SHALL load its selected module and construct from the explicit module roots (FR-052), validate the declaration as the spec-bundle loader does, and embed the used declaration once in `constructs`. It SHALL refuse a missing or wrong-shape kind at the decorator. It SHALL refuse a state-machine application on a reference model or indexed model at that decorator.
+- When the state field resolves, the frontend SHALL emit the existing field identity in `stateField`, derive `states` from the field's declared enum in declaration order, and mint states and transitions with the FR-095 identity rules. Each `@transition` on the model declares `from`, `trigger` and `to` against those states and the model's `@operations`, with `guard` resolving against the owner's clause ids when supplied. It SHALL emit an empty `emits` list for each such transition.
 - The built-in scalar mapping SHALL be the closed table `boolean→boolean`, `int8|int16|int32|int64|integer|safeint|uint8|uint16|uint32|uint64→integer` (each width also writing its bounds as constraints, on the scalar definition of a declaration whose base it is, or on the FR-053 alias minted for a member typed by it directly, which targets the package-local `Integer` definition), `float32→float32`, `float64|float→float64`, `decimal|decimal128→decimal` (with the FR-053 `@decimal` policy), and `numeric` refused with `AMBIGUOUS_NUMERIC`, as [FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md)'s lifting table states, `string|url→string`, `bytes→bytes`, `plainDate→date`, `utcDateTime|offsetDateTime|plainTime→datetime`, `duration→duration`, resolved by walking the declaration's `baseScalar` chain and taking the first name the table names.
 - If a declaration's built-in base is outside that table, then the frontend SHALL raise `agent-ix.compiler.UNSUPPORTED_SCALAR_BASE` at the declaration's locus and SHALL NOT substitute a nearest match.
 - If a declaration matches no row of the classification table, then the frontend SHALL raise `agent-ix.compiler.UNSUPPORTED_DECLARATION` at its locus.

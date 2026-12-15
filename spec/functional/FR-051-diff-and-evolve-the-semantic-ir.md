@@ -94,6 +94,7 @@ artefacts rather than asserted in a pull-request description.
 | Constraint keyword added to the vocabulary; removed; operands retyped | `constraint` | `semantic` | `additive`; `breaking`; `breaking` |
 | Kernel scalar member added; removed; re-represented | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | A type's `supertypes` changed | `type` | `semantic` | `breaking` |
+| A type's `stateField` added, removed, or retargeted at the same type identity | `type` | `semantic` | `breaking` |
 | A type's `abstract` flag set; cleared | `type` | `semantic` | `breaking`; `additive` |
 | A field's `subsets` changed | `field` | `semantic` | `breaking` |
 | A field's `redefines` target changed | `field` | `semantic` | `breaking` |
@@ -164,6 +165,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-40 | A field, element, tuple-position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type, is classified `conditional`, or `additive` when constraints were only dropped. | Test |
 | FR-051-AC-41 | An unknown-member policy change to `reject` is `breaking` from either admitting policy. Other policy changes are `conditional`. | Test |
 | FR-051-AC-42 | For the same optional field addition, any extension-only policy leaves a `conditional` result when consumer evidence is current or stale. Unknown evidence yields `unknown`. A `breaking` target result for that field makes the result `breaking`. An `additive` target result alone does not establish complete payload acceptance. | Test |
+| FR-051-AC-43 | Adding, removing or retargeting `stateField` on the same type yields one breaking semantic type change. Adding a new state-machine type with a binding follows the type-addition rule. An unchanged binding contributes no change. | Test (TC-2391) |
 
 ## Dependencies
 
