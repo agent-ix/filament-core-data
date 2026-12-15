@@ -86,8 +86,9 @@ artefacts rather than asserted in a pull-request description.
 | A document extension added with `required` true; removed; made required | `type` | `semantic` | `breaking` |
 | A document extension added with `required` false | `type` | `semantic` | `additive` |
 | A field, element, tuple position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit | `type` | `semantic` | `patch` |
-| A field, element, tuple position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type; constraints only dropped; otherwise | `type` | `semantic` | `additive`; `conditional` |
-| A constraint outside the numeric rows above added; its operands changed; removed | `constraint` | `semantic` | `conditional`; `conditional`; `additive` |
+| A field, element, tuple position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ | `type` | `semantic` | `breaking` if the move refuses a formerly admitted value; `additive` if the move widens the supported domain or only drops constraints; `conditional` otherwise |
+| A change to supported integer, fixed-policy decimal or string length bounds | `constraint` | `semantic` | `breaking` if a previously admitted value is refused; `patch` if the effective domain is unchanged; widening follows the existing scalar or constraint rule |
+| A constraint whose effect cannot be established from supported bounds added; its operands changed; removed | `constraint` | `semantic` | `conditional`; `conditional`; `additive` |
 | A constraint's `keyword` changed | `constraint` | `semantic` | `breaking` |
 | A package's `version`, `mappingVersions` or `profileVersions`; a document's `source`, `canonicalization` or `occurrences`; a constraint's `diagnosticCode`; `origin`, `sourceSpan` or a documentation extension at any depth; a type's, field's or population's `displayName` | `documentation` | `semantic` | `patch` |
 | A member that no row above reads and that is not named by the positions and release metadata row | `type` | `semantic` | `unknown` |
@@ -152,8 +153,8 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-27 | A field, element, tuple-position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit is classified `patch`. | Test |
 | FR-051-AC-28 | A type reference moved through a `reference`-kind definition is not classified `patch`. | Test |
 | FR-051-AC-29 | A clause whose `text` changed with its identity and `language` unchanged is classified `unknown`. | Test |
-| FR-051-AC-30 | A constraint outside the numeric-bound rows that was added, or whose operands changed, is classified `conditional`. | Test |
-| FR-051-AC-31 | A constraint outside the numeric-bound rows that was removed is classified `additive`. | Test |
+| FR-051-AC-30 | Adding or editing an opaque constraint is `conditional` when the report cannot establish loss of a formerly accepted value. | Test |
+| FR-051-AC-31 | A constraint whose acceptance effect is opaque and was only removed is classified `additive`. | Test |
 | FR-051-AC-32 | A constraint whose `keyword` changed is classified `breaking`. | Test |
 | FR-051-AC-33 | An added relationship is classified `conditional`. | Test |
 | FR-051-AC-34 | A difference confined to `origin`, `sourceSpan` or a documentation extension, at any depth of a member, is classified `patch`. | Test |
@@ -162,10 +163,11 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-37 | A change to an operation's `name`, `params`, `returns`, `fails`, `pre`, `post`, `frame` or `redefines` is classified `breaking`, as one change of the operation. | Test |
 | FR-051-AC-38 | A change to a relationship's `category`, `composite`, `direction`, `sourceEnd` or `targetEnd` is classified `breaking`. | Test |
 | FR-051-AC-39 | A change to a clause's `language` or `clauseId` is classified `breaking`. | Test |
-| FR-051-AC-40 | A field, element, tuple-position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ, on a non-numeric type, is classified `conditional`, or `additive` when constraints were only dropped. | Test |
+| FR-051-AC-40 | A field, element, tuple-position or payload reference move to an alias of the same terminal type classifies `breaking` when accumulated bounds prove a loss, `additive` when constraints only drop or the supported domain widens, and `conditional` when the effect of the changed constraints is unknown. | Test |
 | FR-051-AC-41 | An unknown-member policy change to `reject` is `breaking` from either admitting policy. Other policy changes are `conditional`. | Test |
 | FR-051-AC-42 | For the same optional field addition, any extension-only policy leaves a `conditional` result when consumer evidence is current or stale. Unknown evidence yields `unknown`. A `breaking` target result for that field makes the result `breaking`. An `additive` target result alone does not establish complete payload acceptance. | Test |
 | FR-051-AC-43 | Adding, removing or retargeting `stateField` on the same type yields one breaking semantic type change. Adding a new state-machine type with a binding follows the type-addition rule. An unchanged binding contributes no change. | Test (TC-2391) |
+| FR-051-AC-44 | Tightening integer, fixed-policy decimal, or string length bounds classifies `breaking` when the old domain contains a value the new one refuses. An edit to a redundant supported bound that leaves the domain unchanged classifies `patch`. An opaque predicate that prevents the comparison leaves the assessment `conditional`. | Test |
 
 ## Dependencies
 
