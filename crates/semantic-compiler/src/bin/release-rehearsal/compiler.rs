@@ -1,0 +1,380 @@
+//! Compiler staging, installation, version admission, and corpus binding.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use ix_trace_rs::implements;
+use serde::Serialize;
+use serde_json::{json, Value};
+
+use crate::artifacts::{
+    extract, invalid, json_file, logged, stage_archive, text, Result, Runner, Subject,
+};
+
+const FIXTURE: &str = "test/fixtures/compiler/shared/typespec/scalars-and-records";
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Compiler {
+    pub(super) revision: String,
+    pub(super) archive: Subject,
+    pub(super) binary: Subject,
+    pub(super) source: PathBuf,
+    pub(super) root: PathBuf,
+    pub(super) compiler_version: String,
+    pub(super) workspace_dependencies: PathBuf,
+}
+
+impl Compiler {
+    #[implements("FR-158-AC-1", "FR-158-AC-5", "FR-158-AC-9")]
+    pub(super) fn install(
+        runner: &Runner,
+        checkout: &Path,
+        revision: &str,
+        root: PathBuf,
+        substitute: &Path,
+    ) -> Result<Self> {
+        fs::create_dir(&root)?;
+        let archive = stage_archive(checkout, revision, root.join("compiler-source.tar"))?;
+        archive.verify_substitution(substitute)?;
+        let unpacked = root.join("unpacked");
+        extract(runner, &archive, &archive.path, &unpacked)?;
+        let source = unpacked.join("source");
+        runner.check_isolation(&source)?;
+        let metadata = root.join("cargo-metadata.json");
+        logged(
+            runner.cargo(&source, &[])?.args([
+                "metadata",
+                "--offline",
+                "--locked",
+                "--format-version",
+                "1",
+            ]),
+            &metadata,
+        )?;
+        let workspace: Value = serde_json::from_slice(&fs::read(&metadata)?)?;
+        let compiler_version = compiler_version(&workspace)?;
+        let install = root.join("installed");
+        logged(
+            runner
+                .cargo(&source, &[])?
+                .args([
+                    "install",
+                    "--offline",
+                    "--locked",
+                    "--debug",
+                    "-j",
+                    "4",
+                    "--bin",
+                    "semantic-compiler",
+                    "--path",
+                    "crates/semantic-compiler",
+                    "--root",
+                ])
+                .arg(&install),
+            &root.join("install.log"),
+        )?;
+        let binary = Subject::new(install.join("bin/semantic-compiler"))?;
+        Ok(Self {
+            revision: revision.to_owned(),
+            archive,
+            binary,
+            source,
+            root,
+            compiler_version,
+            workspace_dependencies: metadata,
+        })
+    }
+
+    #[implements("FR-158-AC-3", "FR-158-AC-9", "NFR-040-AC-3")]
+    pub(super) fn prepare_generators(&self, runner: &Runner) -> Result<()> {
+        logged(
+            runner.command(&self.source, "pnpm", &[])?.args([
+                "install",
+                "--frozen-lockfile",
+                "--ignore-scripts",
+                "--registry",
+                "https://registry.npmjs.org",
+            ]),
+            &self.root.join("pnpm-install.log"),
+        )?;
+        logged(
+            runner
+                .command(&self.source, "pnpm", &[])?
+                .args(["list", "--depth", "0", "--json"]),
+            &self.root.join("generator-npm-dependencies.json"),
+        )?;
+        logged(
+            runner
+                .command(&self.source, "poetry", &[])?
+                .args(["env", "use", "python3.13"]),
+            &self.root.join("python-environment.log"),
+        )?;
+        logged(
+            runner.command(&self.source, "poetry", &[])?.args([
+                "install",
+                "--only",
+                "python-backend",
+                "--no-root",
+                "--no-interaction",
+            ]),
+            &self.root.join("python-install.log"),
+        )?;
+        Ok(())
+    }
+
+    #[implements("FR-158-AC-1", "FR-158-AC-6")]
+    pub(super) fn compile_probe(&self, runner: &Runner, name: &str) -> Result<PathBuf> {
+        self.binary.verify(&self.binary.path)?;
+        let ir = self.root.join(format!("{name}.json"));
+        logged(
+            runner
+                .command(&self.source, &self.binary.path, &[])?
+                .args(["compile", "--package"])
+                .arg(self.source.join(FIXTURE))
+                .args(["--entrypoint", "types/main.tsp", "--out"])
+                .arg(&ir),
+            &self.root.join(format!("{name}.log")),
+        )?;
+        let document: Value = serde_json::from_slice(&fs::read(&ir)?)?;
+        if document["contractVersion"] != "2.0.0" {
+            return Err(invalid("the installed compiler did not produce IR 2.0.0").into());
+        }
+        Ok(ir)
+    }
+
+    #[implements("FR-158-AC-2")]
+    pub(super) fn retired_versions(&self, runner: &Runner, admitted: &Path) -> Result<()> {
+        let mut document: Value = serde_json::from_slice(&fs::read(admitted)?)?;
+        for version in ["2.0.0", "1.0.0", "1.1.0"] {
+            document["contractVersion"] = json!(version);
+            let ir = self.root.join(format!("ir-{version}.json"));
+            json_file(&ir, &document)?;
+            let output = runner
+                .command(&self.source, &self.binary.path, &[])?
+                .args(["inspect", "--json", "--ir"])
+                .arg(&ir)
+                .output()?;
+            fs::write(
+                self.root.join(format!("inspection-{version}.json")),
+                &output.stdout,
+            )?;
+            fs::write(
+                self.root.join(format!("inspection-{version}.stderr")),
+                &output.stderr,
+            )?;
+            let report: Value = serde_json::from_slice(&output.stdout)?;
+            let diagnostics = report["diagnostics"]
+                .as_array()
+                .ok_or_else(|| invalid("the installed reader returned no diagnostics array"))?;
+            let retired_refusal = diagnostics.iter().any(|row| {
+                row["code"] == "agent-ix.semantic-ir.SCHEMA_VIOLATION"
+                    && row["pointer"] == "/ir/contractVersion"
+            });
+            if (version == "2.0.0" && !output.status.success())
+                || (version != "2.0.0" && (output.status.code() != Some(1) || !retired_refusal))
+            {
+                return Err(invalid(format!(
+                    "unexpected installed-reader result for IR {version}"
+                ))
+                .into());
+            }
+        }
+        Ok(())
+    }
+
+    #[implements("FR-158-AC-4", "FR-158-CON-3", "NFR-040-AC-2")]
+    pub(super) fn corpus(&self, runner: &Runner) -> Result<PathBuf> {
+        logged(
+            runner.cargo(&self.source, &[])?.args([
+                "build",
+                "--offline",
+                "--locked",
+                "-j",
+                "4",
+                "-p",
+                "agent-ix-conformance-adapter",
+            ]),
+            &self.root.join("build-reader.log"),
+        )?;
+        let adapter_path = self.root.join("installed/bin/rust-reader");
+        fs::copy(
+            runner.target.join("debug/agent-ix-conformance-adapter"),
+            &adapter_path,
+        )?;
+        let reader = Subject::new(adapter_path)?;
+        let registry_path = self.source.join("conformance/adapters/registry.json");
+        let mut registry: Value = serde_json::from_slice(&fs::read(&registry_path)?)?;
+        let adapters = registry["adapters"]
+            .as_array_mut()
+            .ok_or_else(|| invalid("the conformance registry has no adapters"))?;
+        for adapter in adapters.iter_mut() {
+            let (subject, args) = match adapter["id"].as_str() {
+                Some("compiler-frontend") => (&self.binary, vec!["conformance"]),
+                Some("typescript-backend") => (&self.binary, vec!["conformance-typescript"]),
+                Some("rust-backend") => (&reader, Vec::new()),
+                _ => {
+                    return Err(invalid("unresolved conformance adapter in the release run").into())
+                }
+            };
+            if adapter["status"] != "available" || !adapter["command"].is_array() {
+                return Err(invalid(format!(
+                    "required corpus adapter {} is unavailable",
+                    adapter["id"]
+                ))
+                .into());
+            }
+            let mut command = vec![json!(subject.path)];
+            command.extend(args.into_iter().map(|argument| json!(argument)));
+            adapter["command"] = Value::Array(command);
+        }
+        json_file(&registry_path, &registry)?;
+        let evidence = self.root.join("corpus-bindings.json");
+        let registered: Value = serde_json::from_slice(&fs::read(&registry_path)?)?;
+        let adapters = registered["adapters"]
+            .as_array()
+            .ok_or_else(|| invalid("the installed corpus registry lost its adapters"))?;
+        let mut bindings = Vec::new();
+        for adapter in adapters {
+            let id = adapter["id"]
+                .as_str()
+                .ok_or_else(|| invalid("corpus adapter has no identity"))?;
+            let command = adapter["command"]
+                .as_array()
+                .ok_or_else(|| invalid("corpus adapter has no command"))?;
+            let expected = if id == "rust-backend" {
+                &reader
+            } else {
+                &self.binary
+            };
+            validate_binding(expected, command)?;
+            bindings.push(json!({
+                "adapter": id, "command": command,
+                "executableSha256": expected.sha256,
+                "compilerArchiveSha256": self.archive.sha256,
+            }));
+        }
+        json_file(&evidence, &bindings)?;
+
+        let report = self.root.join("differential.json");
+        logged(
+            runner
+                .command(&self.source, "node", &[])?
+                .arg("conformance/runner/differential.mjs"),
+            &report,
+        )?;
+        let summary: Value = serde_json::from_slice(&fs::read(&report)?)?;
+        let corpus_manifest: Value =
+            serde_json::from_slice(&fs::read(self.source.join("conformance/corpus.json"))?)?;
+        complete_corpus(&summary, &corpus_manifest, adapters)?;
+        logged(
+            runner
+                .command(&self.source, "node", &[])?
+                .arg("conformance/runner/schema-sites.mjs"),
+            &self.root.join("schema-sites.json"),
+        )?;
+        Ok(report)
+    }
+}
+
+fn compiler_version(workspace: &Value) -> Result<String> {
+    let packages = workspace["packages"]
+        .as_array()
+        .ok_or_else(|| invalid("Cargo metadata omitted the compiler dependency workspace"))?;
+    let compiler = packages
+        .iter()
+        .find(|item| item["name"] == "agent-ix-semantic-compiler")
+        .ok_or_else(|| invalid("Cargo metadata omitted the semantic compiler package"))?;
+    Ok(compiler["version"]
+        .as_str()
+        .ok_or_else(|| invalid("the compiler package has no version"))?
+        .to_owned())
+}
+
+#[implements("FR-158-AC-4")]
+fn validate_binding(expected: &Subject, command: &[Value]) -> Result<()> {
+    let operand = command
+        .first()
+        .and_then(Value::as_str)
+        .map(Path::new)
+        .ok_or_else(|| invalid("adapter executable is absent"))?;
+    if operand != expected.path || operand.canonicalize()? != expected.path {
+        return Err(invalid("adapter executable is not the installed candidate route").into());
+    }
+    expected.verify(operand)
+}
+
+#[implements("FR-158-AC-4")]
+fn complete_corpus(report: &Value, manifest: &Value, registered: &[Value]) -> Result<()> {
+    let cases = manifest["cases"]
+        .as_array()
+        .ok_or_else(|| invalid("missing corpus cases"))?
+        .len();
+    let rows = report["adapters"]
+        .as_array()
+        .ok_or_else(|| invalid("missing corpus adapter results"))?;
+    let stats = |items: &[Value]| {
+        items
+            .iter()
+            .map(|row| row["id"].as_str().unwrap_or("").to_owned())
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    if cases == 0
+        || report["corpusVersion"] != manifest["corpusVersion"]
+        || report["cases"] != cases
+        || rows.len() != registered.len()
+        || stats(rows) != stats(registered)
+        || rows
+            .iter()
+            .any(|row| row["failed"] != 0 || row["unmet"] != 0 || row["matched"] != cases)
+        || report["exitCode"] != 0
+    {
+        return Err(
+            invalid("the registered differential corpus result is incomplete or failed").into(),
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn repository_epoch(checkout: &Path, revision: &str) -> Result<String> {
+    text(
+        Command::new("git")
+            .current_dir(checkout)
+            .args(["show", "-s", "--format=%ct", revision])
+            .output()?,
+        "source timestamp",
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    #[test]
+    #[trace("FR-158-AC-4", "NFR-040-AC-2", "TC-1423")]
+    fn corpus_refuses_a_stand_in_and_an_incomplete_required_adapter() -> Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let root = scratch.path().canonicalize()?;
+        let binary = root.join("compiler");
+        let stand_in = root.join("from-checkout");
+        for path in [&binary, &stand_in] {
+            fs::write(path, b"identical executable contents")?;
+        }
+        let installed = Subject::new(binary)?;
+        validate_binding(&installed, &[json!(installed.path)])?;
+        assert!(validate_binding(&installed, &[json!(stand_in)]).is_err());
+
+        let roster = vec![json!({"id": "compiler-frontend"})];
+        let manifest = json!({"corpusVersion":"6.0.0","cases":[{}]});
+        let mut report = json!({
+            "corpusVersion":"6.0.0", "cases":1, "exitCode":0,
+            "adapters":[{"id":"compiler-frontend","matched":1,"unmet":0,"failed":0}]
+        });
+        complete_corpus(&report, &manifest, &roster)?;
+        report["adapters"][0]["unmet"] = json!(1);
+        assert!(complete_corpus(&report, &manifest, &roster).is_err());
+        Ok(())
+    }
+}
