@@ -69,9 +69,16 @@ fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
     )
     .unwrap();
     let note = fs::read_to_string(shared_dir("spec-bundle").join(artifact)).unwrap();
-    let baseline = format!("{note}\n## Operations\n\n### save\n\n### report\n\n### load\n");
+    let baseline = format!("{note}\n## Operations\n\n### load\n\n### save\n\n### report\n");
     fs::write(bundle.join(artifact), &baseline).unwrap();
-    fs::write(bundle.join("spec/functional/FR-002-rejected.md"), "---\nid: FR-002\ntitle: SaveRejected\nobject: entity\ntype: entity\n---\n\n# SaveRejected\n\n## Properties\n\n| Field | Type | Multiplicity | Constraints |\n|---|---|---|---|\n| reason | String | 1 | |\n").unwrap();
+    fs::write(
+        bundle.join("spec/functional/FR-002-rejected.md"),
+        "---\nid: FR-002\ntitle: SaveRejected\nobject: entity\ntype: entity\n---\n\n\
+         # SaveRejected\n\n## Properties\n\n\
+         | Field | Type | Multiplicity | Constraints |\n\
+         |---|---|---|---|\n| reason | String | 1 | |\n",
+    )
+    .unwrap();
     let plain = compile_package("spec-bundle", &bundle, &scratch.path().join("plain.json"));
 
     let with_fails = baseline
@@ -87,11 +94,26 @@ fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
     )
     .unwrap();
     let note_model = fs::read_to_string(shared_dir("typespec").join("types/main.tsp")).unwrap();
-    fs::write(typespec.join("types/main.tsp"), format!("{note_model}\nmodel SaveRejected {{ reason: string; }}\n\n@operations(\"Note\")\ninterface NoteOps {{\n  @fails(SaveRejected) save(): void;\n  @fails(string) report(): void;\n  load(): void;\n}}\n")).unwrap();
+    fs::write(
+        typespec.join("types/main.tsp"),
+        format!(
+            r#"{note_model}
+model SaveRejected {{ reason: string; }}
+
+@operations("Note")
+interface NoteOps {{
+  @fails(SaveRejected) save(): void;
+  @fails(string) report(): void;
+  load(): void;
+}}
+"#
+        ),
+    )
+    .unwrap();
     let from_typespec =
         compile_package("typespec", &typespec, &scratch.path().join("typespec.json"));
 
-    fn note_operations(document: &Value) -> &Vec<Value> {
+    fn note_operations(document: &Value) -> &[Value] {
         document["types"]
             .as_array()
             .unwrap()
@@ -127,11 +149,6 @@ fn fails_rows_and_typespec_decorators_emit_the_same_operations() {
     for operation in [before, after] {
         assert!(operation.get("fails").is_none());
     }
-    // The authored rows shift the heading, the only difference on this operation.
-    let mut before = before.clone();
-    let mut after = after.clone();
-    before.as_object_mut().unwrap().remove("origin");
-    after.as_object_mut().unwrap().remove("origin");
     assert_eq!(before, after);
 }
 

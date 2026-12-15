@@ -212,7 +212,7 @@ pub enum Site {
     Returns {
         operation: String,
     },
-    /// A `Fails:` type token, whose resolution is decided by the IR reader.
+    /// A `Fails:` type token, whose failure-type diagnostics come from the IR reader.
     Fails {
         operation: String,
     },
@@ -240,7 +240,8 @@ pub struct PassTwo {
     /// Every kernel scalar some token resolved to; the scalar definitions
     /// FR-092 "Kernel scalars" mints once per package.
     pub scalars_used: BTreeSet<KernelScalar>,
-    /// One diagnostic per `Unresolved`, in resolution order.
+    /// One diagnostic per `Unresolved` outside `Fails:`, in resolution order.
+    /// The reader diagnoses unresolved `Fails:` members at IR admission.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -342,7 +343,7 @@ fn state_name(state: AvailabilityState) -> &'static str {
 /// Pass two (FR-092 "Classification", "Diagnostics"): classify every
 /// field's `target` of every artifact whose fields the engine returned,
 /// under the completed pass-one `outcomes`, and raise one diagnostic per
-/// `Unresolved` at the row's line and column: `UNRESOLVED_TYPE_TOKEN`,
+/// `Unresolved` outside `Fails:` at the row's line and column: `UNRESOLVED_TYPE_TOKEN`,
 /// `IMPORT_UNSUPPORTED`, or `STALE_TYPE_TOKEN` with `related` at the cause.
 #[implements("FR-157-AC-27", "FR-157-AC-28")]
 pub fn pass_two(bundle: &Bundle, extractions: &Extractions, outcomes: &Outcomes) -> PassTwo {
