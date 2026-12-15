@@ -55,6 +55,11 @@ shasum -a 256 /tmp/plat-293-replay/baseline.json
 | Published baseline admission | A separate admission check accepted the candidate. The strict diff exited 1 with seven [baseline schema violations](evidence/plat-293-baseline-admission.json), including removed digest members and the disallowed `number` scalar. The fresh run directory contains no `kernel.json`. |
 | Exploratory comparison | General diff on those exact inputs retained a [structural report](evidence/plat-293-kernel-diff.json). Consumer evidence was `unknown`. Of 48 changes, 29 were breaking and 19 unknown. |
 
+The exploratory report is the observation from the recorded implementation.
+The corpus 7.0.0 replay classifies unadmitted predecessor operands without a
+provable witness as unknown. It still reports a breaking aggregate. The strict
+gate refuses the predecessor before classification.
+
 The diff report records unresolved gates for profiles and authority, mappings
 and loss, constraint vocabulary and kernel scalars, generated APIs, and Protobuf
 reservations. The kernel comparison supplies no observed downstream consumer

@@ -104,10 +104,7 @@ fn bounded_compatibility_uses_observed_payload_acceptance() {
                 let schema: Value = serde_json::from_str(&output.text).unwrap();
                 if let Some(identity) = schema["$id"].as_str() {
                     registry = registry
-                        .add(
-                            identity.to_owned(),
-                            Draft::Draft202012.create_resource(schema.clone()),
-                        )
+                        .add(identity, Draft::Draft202012.create_resource(schema.clone()))
                         .unwrap();
                 }
                 if output.path == format!("{type_name}.json") {
