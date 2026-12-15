@@ -70,6 +70,7 @@ have not moved, so this change ships evidence and owned code, not a package.
 | Permitted-path entries added to a merged suite's list by this change | 0 | 0 | Branch diff |
 | Skipped tests in the added suites | 0 | 0 | Run report |
 | Added gates with no execution path in the repository's own test entry point | 0 | 0 | Make target analysis |
+| Generated package READMEs whose source license differs from FR-024 | 0 | 0 | Licence inspection |
 
 ## Verification
 

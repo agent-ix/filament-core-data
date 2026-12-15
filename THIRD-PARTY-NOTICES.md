@@ -3,9 +3,8 @@
 This repository is licensed AGPL-3.0-or-later with no carve-outs. The crates listed
 here are third-party works redistributed or depended upon by the Rust side of
 this repository; their upstream licences are preserved and are reproduced at the
-locations named below. Nothing here relicenses a third-party work, and nothing
-here weakens the AGPL-3.0-or-later terms of this repository's own source or of the
-source its compiler generates.
+locations named below. Source emitted by the compiler carries the license
+defined in the [generated package contract](docs/semantic-data-system/generated-packages.md#source-license).
 
 The list is closed. Issue #21's FR-056 declares that exactly two third-party
 crates are used. A transitively acquired crate is an addition to this file, not

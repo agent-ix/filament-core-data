@@ -41,7 +41,7 @@ carries `publish = false`, and no step of this work contacts a registry.
 | Crate manifests without `publish = false`, emitted or hand-written | 0 | 0 | Analysis over every manifest in the change set and every emitted manifest |
 | Downstream repositories changed | 0 | 0 | Inspection |
 | Third-party crates without a pinned version, a recorded licence, and an attribution entry | 0 | 0 | Inspection of `Cargo.lock` against `THIRD-PARTY-NOTICES.md` |
-| Added package manifests without `AGPL-3.0-or-later` | 0 | 0 | Licence inspection |
+| Generated package manifests whose license differs from FR-024 | 0 | 0 | Licence inspection |
 
 ## Verification
 
@@ -56,7 +56,7 @@ occurred.
 |---|---|---|
 | NFR-023-AC-5 | Every crate manifest this work produces carries `publish = false` — the emitted one and each of the hand-written crates — and removing that emission, or dropping it from a hand-written manifest, makes a test fail. | Test |
 | NFR-023-AC-6 | No crate was published and no downstream repository was changed. | Inspection |
-| NFR-023-AC-7 | Every added package manifest declares `AGPL-3.0-or-later`, and every third-party crate in `Cargo.lock` has a pinned version, a recorded SPDX licence compatible with AGPL-3.0-or-later, and an entry in `THIRD-PARTY-NOTICES.md`. | Analysis |
+| NFR-023-AC-7 | Every generated package manifest declares the source license that FR-024 requires. Every third-party crate in `Cargo.lock` has a pinned version, a compatible recorded upstream SPDX licence, and an entry in `THIRD-PARTY-NOTICES.md`. | Analysis |
 
 ## Dependencies
 
