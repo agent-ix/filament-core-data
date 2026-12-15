@@ -1,17 +1,9 @@
 # FR-090 — evidence for closing `UA-serialization-parity`
 
-`conformance/corpus.json` carries the unmet area `UA-serialization-parity`,
-owned by `#21`, `#22`, `#23` and `#11`, on the rationale that no generated
-package existed to serialize. All four packages now exist under
-`packages/semantic-kernel/`, and this document is the measured evidence offered
-to `agent-ix/filament-core-data#20`, the corpus owner, for closing that row.
-
-This requirement does not edit the row, its `rationale`, its `owningIssues`,
-the `unmetAreas` register, `corpusVersion`, or the
-"What this corpus does not do" section of `conformance/README.md`. Closing the
-area is the corpus owner's act.
-
-**The issue asking `#20` to close the row: `agent-ix/filament-core-data#130`.**
+The corpus owner, `agent-ix/filament-core-data#20`, closed
+`UA-serialization-parity` in Layer 4 ticket PLAT-80
+(`agent-ix/filament-core-data#130`) after the four owning issues closed and
+this measurement covered the generated packages.
 
 ## What was measured
 
@@ -43,49 +35,44 @@ node --experimental-strip-types \
 ## The measured agreement
 
 ```
-113/115 documents agree; 3 divergence rows, 0 unadjudicated
+115/115 documents agree; 0 divergence rows, 0 unadjudicated
 ```
 
 | Property | Agreeing | Documents |
 | --- | --- | --- |
 | serialized-member-names | 96 | 96 |
-| round-trip | 69 | 70 |
-| presence-versus-null | 9 | 11 |
+| round-trip | 70 | 70 |
+| presence-versus-null | 11 | 11 |
 | unknown-member-states | 6 | 6 |
-| defaults | 7 | 8 |
+| defaults | 8 | 8 |
 | relation-semantics | 11 | 11 |
 
 | Package | Agreeing with the contract | Documents |
 | --- | --- | --- |
 | json-schema | 115 | 115 |
 | typescript | 115 | 115 |
-| python | 113 | 115 |
-| rust | 114 | 115 |
+| python (Pydantic BaseModel) | 115 | 115 |
+| rust | 115 | 115 |
 
-## Remaining divergences
+## Resolved divergences
 
-| Case | Package | Difference | Owner issue |
+| Case | Package | Repair | Owner issue |
 | --- | --- | --- | --- |
-| PAR-0019 | Python | Serialization omits a written null from the unconstrained default. | agent-ix/filament-core-data#129 |
-| PAR-0024 | Python | Admission accepts written null on a non-nullable optional member. | agent-ix/filament-core-data#129 |
-| PAR-0024 | Rust | Admission accepts written null on a non-nullable optional member. | agent-ix/filament-core-data#129 |
+| PAR-0019 | Python | Serialize with `exclude_unset=True` to preserve an explicit null while omitting an absent field. | agent-ix/filament-core-data#129 |
+| PAR-0024 | Python | Run the Rust compiler's Pydantic nullability pass when emitting the kernel package. | agent-ix/filament-core-data#129 |
 
-PLAT-172 preserves the unconstrained value domain of `DefaultDecl.value`
-and the independently required presence of `OperationDecl.params`.
-The four narrowing adjudications and the Rust serialization loss for
-PAR-0019 stopped reproducing against the same golden inputs.
+The starting measurement was 113/115 with those two Python differences.
+PLAT-172 had already restored Rust's unconstrained `DefaultDecl.value`, and
+PLAT-2298 had already restored Rust's rejection of `FieldDecl.doc: null`.
 
-## Which owning issues this discharges, and which remain
+## Closure scope
 
 | Owning issue | Status against `UA-serialization-parity` |
 | --- | --- |
-| `#21` Rust/Serde backend | Discharged as measured. The crate decides all 115 documents. One difference remains under #129. |
-| `#22` TypeScript backend | Discharged as measured. The package agrees on all 115 documents. |
-| `#23` Python backend | Discharged as measured. The package decides all 115 documents. Two differences remain under #129. |
-| `#11` semantic-core packages | Not discharged as an independent witness. The JSON Schema package agrees on all 115 documents using the schemas that supply the corpus expectations. |
-
-The measurement records the remaining #129 differences. The corpus owner
-decides the disposition of the unmet-area row.
+| `#21` Rust/Serde backend | The Rust kernel crate agrees on all 115 documents. |
+| `#22` TypeScript backend | The TypeScript kernel package agrees on all 115 documents. |
+| `#23` Python backend | The Pydantic BaseModel kernel package agrees on all 115 documents. The other Python families are covered by their own qualification. |
+| `#11` semantic-core packages | All four generated kernel packages are available to measure. The JSON Schema package also supplies the schemas from which the expectations are derived. |
 
 ## Publication
 

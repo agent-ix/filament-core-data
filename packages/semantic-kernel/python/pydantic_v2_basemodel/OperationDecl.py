@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+from pydantic import model_validator as _semantic_model_validator
+from pydantic_core import PydanticCustomError as _SemanticCustomError
+
 from pydantic import BaseModel, ConfigDict
 
 from .ClauseRef import ClauseRef
@@ -20,3 +23,15 @@ class OperationDecl(BaseModel):
     post: list[ClauseRef] | None = None
     pre: list[ClauseRef] | None = None
     returns: TypeRef | None = None
+
+    @_semantic_model_validator(mode='before')
+    @classmethod
+    def _semantic_nulls(cls, value: object) -> object:
+        if isinstance(value, dict):
+            for name in ('returns', 'pre', 'post',):
+                if name in value and value[name] is None:
+                    raise _SemanticCustomError(
+                        'null_not_permitted',
+                        'an optional field that is not nullable is written null',
+                    )
+        return value

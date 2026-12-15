@@ -10,48 +10,6 @@
 		"edited by hand: a disagreement is closed by the owner named here, never",
 		"by editing a golden document, a base, the oracle, or this file."
 	],
-	"adjudication": [
-		{
-			"cause": "null-erased-on-serialization::python::serialized-member-names",
-			"wrongSide": "python",
-			"property": "serialized-member-names",
-			"issue": "agent-ix/filament-core-data#129",
-			"documents": ["PAR-0019"],
-			"why": "An authored `null` on an unconstrained member is erased on the way back out — Rust by `skip_serializing_if = \"Option::is_none\"`, Python by `exclude_none=True` in the documented serialization path — so the round trip drops a member the contract preserves."
-		},
-		{
-			"cause": "null-accepted-for-non-nullable-optional::python::decision",
-			"wrongSide": "python",
-			"property": "decision",
-			"issue": "agent-ix/filament-core-data#129",
-			"documents": ["PAR-0024"],
-			"why": "A non-nullable optional member typed `str | None` accepts a written `null`, which the published schema refuses: optional and nullable are the same type in the generated package."
-		}
-	],
-	"rows": [
-		{
-			"document": "PAR-0019",
-			"declaration": "DefaultDecl",
-			"class": "boundary",
-			"property": "serialized-member-names",
-			"decisions": {
-				"contract": "success",
-				"python": "success"
-			},
-			"wrongSide": "python",
-			"adjudicatedBy": "agent-ix/filament-core-data#129"
-		},
-		{
-			"document": "PAR-0024",
-			"declaration": "FieldDecl",
-			"class": "negative",
-			"property": "decision",
-			"decisions": {
-				"contract": "invalid",
-				"python": "success"
-			},
-			"wrongSide": "python",
-			"adjudicatedBy": "agent-ix/filament-core-data#129"
-		}
-	]
+	"adjudication": [],
+	"rows": []
 }

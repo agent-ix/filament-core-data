@@ -17,7 +17,7 @@ or `make semantic-kernel-parity`.
 Current result:
 
 ```
-108/115 documents agree; 15 divergence rows, 0 unadjudicated
+115/115 documents agree; 0 divergence rows, 0 unadjudicated
 ```
 
 ## What is here
@@ -31,7 +31,7 @@ Current result:
 | `run.mjs` | authored | runs every emitter, compares, writes the two reports |
 | `agreement.json` | **generated** | per document and per property, what each package decided and whether it agrees |
 | `divergences.json` | **`adjudication` authored, `rows` generated** | the divergence register |
-| `unmet-area-evidence.md` | authored | the evidence offered to `#20` for closing `UA-serialization-parity` |
+| `unmet-area-evidence.md` | authored | the evidence for the corpus owner's closure of `UA-serialization-parity` |
 | `publication-gate.json` | authored | the `agent-ix/quoin#290` record and the exact command list |
 
 ## How agreement is decided
@@ -57,26 +57,18 @@ counted unmet, never as a pass.
 
 ## How a disagreement is closed
 
-Not by editing anything here. A divergence row names the document, the property,
-both decisions and which side is wrong; the authored `adjudication` array in
-`divergences.json` binds each row to the issue that owns the defect, and the
-gate rejects a row without one. An adjudication entry the run does not reproduce
-fails the run, so a fixed defect cannot stay suppressed.
+A divergence row names the document, the property, both decisions and which
+side is wrong. The authored `adjudication` array in `divergences.json` binds each
+row to the issue that owns the defect. After fixing the defect at its source,
+remove its adjudication and regenerate the reports. The gate rejects both
+unowned divergences and adjudications for divergences the run cannot reproduce.
 
 A disagreement with the published contract rather than between two packages is
 reported by **filing an issue** naming the owner
 `conformance/contract-gaps.json` would assign — not by adding a row to that
-file, which NFR-030 forbids. The remaining open defect owners are:
-
-| Cause | Rows | Issue |
-| --- | --- | --- |
-| `DefaultDecl.value` and `OperationDecl.params` IR expressiveness losses | 11 | `agent-ix/filament-core-data#78` |
-| Optional and nullable are the same type in Rust and Python | 4 | `agent-ix/filament-core-data#129` |
-
-11 of the 15 rows are IR lowering defects rendered faithfully by the Rust and
-TypeScript packages. The string-facet lowering repair removed the two #127
-adjudication groups; their 30 former divergence rows no longer reproduce.
-The previous untagged-union defect (#128) was fixed; its 36 rows no longer occur.
+file, which NFR-030 forbids. The
+[closure evidence](./unmet-area-evidence.md) records the last two differences
+and the scope of the Python measurement.
 
 ## Publication
 

@@ -3,6 +3,9 @@
 
 from __future__ import annotations
 
+from pydantic import model_validator as _semantic_model_validator
+from pydantic_core import PydanticCustomError as _SemanticCustomError
+
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,3 +19,15 @@ class Multiplicity(BaseModel):
     ordered: bool
     unique: bool
     upper: Annotated[int | None, Field(ge=0, le=2147483647)] = None
+
+    @_semantic_model_validator(mode='before')
+    @classmethod
+    def _semantic_nulls(cls, value: object) -> object:
+        if isinstance(value, dict):
+            for name in ('upper',):
+                if name in value and value[name] is None:
+                    raise _SemanticCustomError(
+                        'null_not_permitted',
+                        'an optional field that is not nullable is written null',
+                    )
+        return value

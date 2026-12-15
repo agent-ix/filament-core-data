@@ -1304,7 +1304,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		}
 	});
 
-	/** Traces: TC-1094; FR-090-AC-13, FR-090-AC-14, FR-090-AC-15. */
+	/** Traces: TC-1094; FR-090-AC-13, FR-090-AC-14. */
 	it("TC-1094 rejects an unadjudicated row and an entry the run does not reproduce", () => {
 		// AC-13, first half. An unadjudicated row fails the run. The rule is
 		// asserted against the harness rather than by mutating the committed
@@ -1345,21 +1345,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		for (const owner of ["#21", "#22", "#23", "#11"]) {
 			expect(evidence, owner).toContain(owner);
 		}
-		expect(evidence).toContain("Not discharged");
-
-		// AC-15. The unmet-area row and the corpus README section are not this
-		// requirement's to edit.
-		const corpus = readFileSync(
-			resolve(root, "conformance/corpus.json"),
-			"utf8",
-		);
-		expect(corpus).toContain("UA-serialization-parity");
-		expect(corpus).toContain(
-			"No generated Rust, TypeScript, or Python package exists to serialize",
-		);
-		expect(
-			readFileSync(resolve(root, "conformance/README.md"), "utf8"),
-		).toContain("What this corpus does not do");
+		expect(evidence).toContain("PLAT-80");
 	});
 
 	/** Traces: TC-1095; FR-090-AC-16, FR-090-AC-17, FR-090-AC-18. */
@@ -1463,7 +1449,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		}
 	});
 
-	/** Traces: TC-1097; FR-090-AC-22. */
+	/** Traces: TC-1097; FR-090-AC-15, FR-090-AC-22. */
 	it("TC-1097 is deterministic, and leaves no path under conformance/ dirty", () => {
 		const first = checkRun();
 		const second = checkRun();

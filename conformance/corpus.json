@@ -1,5 +1,5 @@
 {
-	"corpusVersion": "4.13.0",
+	"corpusVersion": "4.13.1",
 	"contractVersions": ["2.0.0"],
 	"canonicalForm": "rfc8785-v1",
 	"caseIdPattern": "^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-[0-9]{3}$",
@@ -310,17 +310,6 @@
 		}
 	],
 	"unmetAreas": [
-		{
-			"id": "UA-serialization-parity",
-			"title": "Cross-language generated-package serialization and deserialization parity",
-			"owningIssues": [
-				"agent-ix/filament-core-data#21",
-				"agent-ix/filament-core-data#22",
-				"agent-ix/filament-core-data#23",
-				"agent-ix/filament-core-data#11"
-			],
-			"rationale": "No generated Rust, TypeScript, or Python package exists to serialize; the corpus judges the IR document layer only and records the gap rather than claiming it."
-		},
 		{
 			"id": "UA-live-adapters",
 			"title": "A running implementation on any adapter slot",

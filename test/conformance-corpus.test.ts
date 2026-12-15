@@ -1667,18 +1667,13 @@ describe("TC-314..319 and TC-622..401 the construct register and the defect regi
 		}
 	});
 
-	it("TC-625 the unmet serialization area is recorded with its owning issues", () => {
+	it("TC-625 the closed serialization area has measurement evidence", () => {
 		const area = manifest.unmetAreas.find(
 			(one) => one.id === "UA-serialization-parity",
 		);
-		expect(area).toBeDefined();
-		expect(area?.owningIssues).toEqual(
-			expect.arrayContaining([
-				"agent-ix/filament-core-data#21",
-				"agent-ix/filament-core-data#22",
-				"agent-ix/filament-core-data#23",
-				"agent-ix/filament-core-data#11",
-			]),
+		expect(area).toBeUndefined();
+		expect(readFileSync(join(REPO, "conformance/README.md"), "utf8")).toContain(
+			"PLAT-80 closed `UA-serialization-parity`",
 		);
 	});
 });
