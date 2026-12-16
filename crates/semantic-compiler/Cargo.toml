@@ -4,7 +4,7 @@ default-run = "semantic-compiler"
 version = "0.1.0"
 description = "Compiler for the Filament Semantic IR."
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.98.1"
 license.workspace = true
 publish = false
 
