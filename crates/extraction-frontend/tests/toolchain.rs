@@ -361,7 +361,11 @@ fn tc_1320_manifest_pins_toolchain() {
     );
     assert_eq!(key(&package, "publish").as_deref(), Some("false"));
     assert_eq!(key(&package, "edition").as_deref(), Some("\"2021\""));
+}
 
+#[trace("TC-1320", "NFR-033-AC-1")]
+#[test]
+fn tc_1320_shared_lock_move_is_scoped() {
     let base = lock_base();
     let base_root_manifest = git_file(&base, "Cargo.toml");
     let current_root_manifest = read(&workspace_dir().join("Cargo.toml"));
