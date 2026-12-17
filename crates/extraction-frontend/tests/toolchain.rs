@@ -219,33 +219,107 @@ fn dependency_values(entry: &str) -> BTreeMap<String, BTreeSet<String>> {
     result
 }
 
-fn resolver_rewrite_names(
+fn resolver_rewrite_rules(
     old: &BTreeMap<LockKey, String>,
     new: &BTreeMap<LockKey, String>,
     moved_pins: &BTreeSet<String>,
-) -> BTreeSet<String> {
-    let mut names = BTreeSet::new();
+) -> Result<
+    (
+        BTreeMap<String, String>,
+        BTreeMap<String, BTreeSet<LockKey>>,
+    ),
+    String,
+> {
+    let mut deversions = BTreeMap::new();
+    let mut removals = BTreeMap::new();
     for package in moved_pins {
-        let old_values = old
+        let old_packages = old
             .iter()
             .filter(|((name, _, _), _)| name == package)
-            .flat_map(|(_, entry)| dependency_values(entry))
-            .collect::<BTreeMap<_, _>>();
-        let new_values = new
+            .map(|(_, entry)| dependency_values(entry))
+            .collect::<Vec<_>>();
+        let new_packages = new
             .iter()
             .filter(|((name, _, _), _)| name == package)
-            .flat_map(|(_, entry)| dependency_values(entry))
-            .collect::<BTreeMap<_, _>>();
-        for name in old_values.keys().chain(new_values.keys()) {
-            if old_values.get(name) != new_values.get(name) {
-                names.insert(name.clone());
+            .map(|(_, entry)| dependency_values(entry))
+            .collect::<Vec<_>>();
+        if old_packages.len() != 1 || new_packages.len() != 1 {
+            return Err(format!("expected one old and new lock entry for {package}"));
+        }
+        let old_values = &old_packages[0];
+        let new_values = &new_packages[0];
+        for name in old_values
+            .keys()
+            .chain(new_values.keys())
+            .collect::<BTreeSet<_>>()
+        {
+            let before = old_values.get(name);
+            let after = new_values.get(name);
+            if before == after {
+                continue;
             }
+
+            let Some(before_values) = before else {
+                return Err(format!("new resolver dependency {name} is not a removal"));
+            };
+            if after != Some(&BTreeSet::from([name.clone()])) {
+                return Err(format!(
+                    "unexpected resolver rewrite for {name}: {before:?} -> {after:?}"
+                ));
+            }
+
+            let old_keys = old
+                .keys()
+                .filter(|(entry_name, _, _)| entry_name == name)
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            let new_keys = new
+                .keys()
+                .filter(|(entry_name, _, _)| entry_name == name)
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            let removed = old_keys
+                .difference(&new_keys)
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            let added = new_keys
+                .difference(&old_keys)
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            if removed.len() != 1 || !added.is_empty() || old_keys.len() != 2 || new_keys.len() != 1
+            {
+                return Err(format!("{name} did not lose exactly one duplicate source"));
+            }
+
+            let referenced_old_keys = before_values
+                .iter()
+                .filter_map(|value| value.split_whitespace().nth(1))
+                .flat_map(|version| {
+                    old_keys
+                        .iter()
+                        .filter(move |(_, entry_version, _)| entry_version == version)
+                        .cloned()
+                })
+                .collect::<BTreeSet<_>>();
+            if referenced_old_keys != removed {
+                return Err(format!(
+                    "removed {name} source is not the exact source named by the moved pin"
+                ));
+            }
+            let surviving_version = new_keys
+                .iter()
+                .next()
+                .expect("one surviving source")
+                .1
+                .clone();
+            deversions.insert(name.clone(), surviving_version);
+            removals.insert(name.clone(), removed);
         }
     }
-    names
+    Ok((deversions, removals))
 }
 
-fn normalize_resolver_references(entry: &str, resolver_names: &BTreeSet<String>) -> String {
+fn normalize_resolver_references(entry: &str, deversions: &BTreeMap<String, String>) -> String {
     let mut normalized = Vec::new();
     let mut in_dependencies = false;
     for line in entry.lines() {
@@ -259,7 +333,10 @@ fn normalize_resolver_references(entry: &str, resolver_names: &BTreeSet<String>)
         } else if in_dependencies {
             if let Some(value) = quoted(trimmed.trim_end_matches(',')) {
                 let name = value.split_whitespace().next().unwrap_or_default();
-                if resolver_names.contains(name) {
+                if deversions
+                    .get(name)
+                    .is_some_and(|version| value == format!("{name} {version}"))
+                {
                     normalized.push(format!("    \"{name}\","));
                 } else {
                     normalized.push(line.to_string());
@@ -281,7 +358,8 @@ fn lock_delta_matches_pin_move(
 ) -> Result<(), String> {
     let old = lock_entries(base_lock);
     let new = lock_entries(current_lock);
-    let resolver_names = resolver_rewrite_names(&old, &new, moved_pins);
+    let (deversions, removals) = resolver_rewrite_rules(&old, &new, moved_pins)?;
+    let resolver_names: BTreeSet<_> = removals.keys().cloned().collect();
     let names: BTreeSet<_> = old
         .keys()
         .chain(new.keys())
@@ -293,18 +371,36 @@ fn lock_delta_matches_pin_move(
             continue;
         }
         if resolver_names.contains(&name) {
-            let old_count = old
+            let old_keys = old
                 .keys()
                 .filter(|(entry_name, _, _)| entry_name == &name)
-                .count();
-            let new_count = new
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            let new_keys = new
                 .keys()
                 .filter(|(entry_name, _, _)| entry_name == &name)
-                .count();
-            if old_count <= new_count {
-                return Err(format!(
-                    "resolver entry {name} did not reduce from a duplicate source"
-                ));
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            let actual_removed = old_keys
+                .difference(&new_keys)
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            if removals.get(&name) != Some(&actual_removed) {
+                return Err(format!("unexpected removed {name} lock source"));
+            }
+            if new_keys.difference(&old_keys).next().is_some() {
+                return Err(format!("unexpected added {name} lock source"));
+            }
+            for key in &new_keys {
+                let before = old
+                    .get(key)
+                    .ok_or_else(|| format!("surviving {name} source was added"))?;
+                let after = new.get(key).expect("current source exists");
+                if normalize_resolver_references(before, &deversions)
+                    != normalize_resolver_references(after, &deversions)
+                {
+                    return Err(format!("surviving {name} lock entry changed"));
+                }
             }
             continue;
         }
@@ -320,8 +416,8 @@ fn lock_delta_matches_pin_move(
             let after = new.get(&key);
             let unchanged = match (before, after) {
                 (Some(before), Some(after)) => {
-                    normalize_resolver_references(before, &resolver_names)
-                        == normalize_resolver_references(after, &resolver_names)
+                    normalize_resolver_references(before, &deversions)
+                        == normalize_resolver_references(after, &deversions)
                 }
                 (None, None) => true,
                 _ => false,
@@ -400,29 +496,43 @@ fn tc_1320_shared_lock_move_is_scoped() {
     assert_eq!(version, "0.69.0");
     assert!(source.contains(&quire_revision));
 
-    let shared_base = r#"[[package]]
-name = "member-a"
-version = "0.1.0"
-dependencies = [
- "shared-lib",
-]
-
-[[package]]
-name = "member-b"
-version = "0.1.0"
-dependencies = [
- "shared-lib",
-]
-
-[[package]]
-name = "shared-lib"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "old"
-"#;
-    let unrelated_shared_move = shared_base.replace("version = \"1.0.0\"", "version = \"1.0.1\"");
+    let trace_entries = lock_entries(&current_lock)
+        .into_iter()
+        .filter(|((name, _, _), _)| name == "ix-trace-rs")
+        .collect::<Vec<_>>();
+    assert_eq!(trace_entries.len(), 1, "one surviving trace source");
+    let (_, _, survivor_source) = &trace_entries[0].0;
+    let original_source_line = format!("source = \"{survivor_source}\"");
+    let changed_source_line = format!(
+        "source = \"{}\"",
+        survivor_source.replace(
+            "9eef9db8656726039e56b185b4905a9b832e290d",
+            "0000000000000000000000000000000000000000"
+        )
+    );
+    assert_ne!(original_source_line, changed_source_line);
+    let mutated_survivor = current_lock.replacen(&original_source_line, &changed_source_line, 1);
+    assert_ne!(mutated_survivor, current_lock);
     assert!(
-        lock_delta_matches_pin_move(shared_base, &unrelated_shared_move, &moved_pins).is_err(),
+        lock_delta_matches_pin_move(&base_lock, &mutated_survivor, &moved_pins).is_err(),
+        "a surviving ix-trace-rs source must remain byte-unchanged"
+    );
+
+    let current_entries = lock_entries(&current_lock);
+    let serde_users = current_entries
+        .iter()
+        .filter(|((name, _, _), entry)| {
+            name != "serde" && dependency_values(entry).contains_key("serde")
+        })
+        .count();
+    assert!(serde_users > 1, "serde is an unrelated shared entry");
+    let unrelated_shared_move = current_lock.replace(
+        "name = \"serde\"\nversion = \"1.0.228\"",
+        "name = \"serde\"\nversion = \"1.0.229\"",
+    );
+    assert_ne!(unrelated_shared_move, current_lock);
+    assert!(
+        lock_delta_matches_pin_move(&base_lock, &unrelated_shared_move, &moved_pins).is_err(),
         "the control must reject an unrelated shared Cargo.lock entry move"
     );
 }
