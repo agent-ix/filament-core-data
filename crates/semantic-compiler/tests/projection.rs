@@ -249,7 +249,8 @@ fn projection_markdown_loci_are_unique() {
         ("relationship:parent", json!("doc-1")),
     ] {
         req["mapping"]["correspondences"][1]["targetLocus"] = json!(locus);
-        run(tmp.path(), &req, "success");
+        let result = run(tmp.path(), &req, "success");
+        assert_eq!(result["tools"]["quire-rs"], "0.69.0");
         let rows: Value =
             serde_json::from_slice(&fs::read(tmp.path().join("out/loci.json")).unwrap()).unwrap();
         assert_eq!(rows[1]["value"], expected);
