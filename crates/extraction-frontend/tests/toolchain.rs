@@ -7,6 +7,7 @@
 //! the test red without touching the tree.
 
 use std::fs;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -78,6 +79,251 @@ fn cargo() -> Command {
     cmd
 }
 
+type LockKey = (String, String, String);
+
+fn git(args: &[&str]) -> String {
+    let output = Command::new("git")
+        .current_dir(workspace_dir())
+        .args(args)
+        .output()
+        .expect("spawn git");
+    assert!(
+        output.status.success(),
+        "git {args:?} failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("git output is UTF-8")
+}
+
+fn lock_base() -> String {
+    std::env::var("EXTRACTION_LOCK_BASE").unwrap_or_else(|_| {
+        git(&["merge-base", "HEAD", "origin/main"]).trim().to_string()
+    })
+}
+
+fn git_file(revision: &str, path: &str) -> String {
+    git(&["show", &format!("{revision}:{path}")])
+}
+
+fn workspace_members(manifest: &str) -> Vec<String> {
+    key(&section(manifest, "[workspace]"), "members")
+        .expect("workspace members")
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect()
+}
+
+fn dependency_revision(manifest: &str, dependency: &str) -> Option<String> {
+    manifest.lines().find_map(|line| {
+        let (name, value) = line.split_once('=')?;
+        if name.trim() != dependency {
+            return None;
+        }
+        value
+            .split("rev = \"")
+            .nth(1)
+            .and_then(|rest| rest.split('"').next())
+            .map(str::to_string)
+    })
+}
+
+fn shared_pin_move(
+    base_manifests: &BTreeMap<String, String>,
+    current_manifests: &BTreeMap<String, String>,
+    dependency: &str,
+) -> Result<String, String> {
+    let owners: BTreeSet<_> = base_manifests
+        .iter()
+        .filter_map(|(path, manifest)| {
+            dependency_revision(manifest, dependency).map(|_| path.clone())
+        })
+        .chain(current_manifests.iter().filter_map(|(path, manifest)| {
+            dependency_revision(manifest, dependency).map(|_| path.clone())
+        }))
+        .collect();
+    if owners.len() < 2 {
+        return Err(format!("{dependency} is not named by multiple members"));
+    }
+
+    let mut current_revisions = BTreeSet::new();
+    let mut changed = false;
+    for path in owners {
+        let base = base_manifests
+            .get(&path)
+            .and_then(|manifest| dependency_revision(manifest, dependency));
+        let current = current_manifests
+            .get(&path)
+            .and_then(|manifest| dependency_revision(manifest, dependency));
+        let Some(current) = current else {
+            return Err(format!("{dependency} is no longer declared by {path}"));
+        };
+        if base.as_deref() != Some(current.as_str()) {
+            changed = true;
+        }
+        current_revisions.insert(current);
+    }
+    if current_revisions.len() != 1 || !changed {
+        return Err(format!(
+            "{dependency} pins did not move together to one revision: {current_revisions:?}"
+        ));
+    }
+    Ok(current_revisions.into_iter().next().expect("one revision"))
+}
+
+fn lock_entries(lock: &str) -> BTreeMap<LockKey, String> {
+    lock.split("[[package]]")
+        .skip(1)
+        .filter_map(|section| {
+            let field = |name: &str| {
+                section.lines().find_map(|line| {
+                    let (key, value) = line.split_once('=')?;
+                    (key.trim() == name)
+                        .then(|| quoted(value))
+                        .flatten()
+                })
+            };
+            Some((
+                (field("name")?, field("version")?, field("source").unwrap_or_default()),
+                format!("[[package]]{}", section.trim_end()),
+            ))
+        })
+        .collect()
+}
+
+fn dependency_values(entry: &str) -> BTreeMap<String, BTreeSet<String>> {
+    let mut result = BTreeMap::new();
+    let mut in_dependencies = false;
+    for line in entry.lines() {
+        let trimmed = line.trim();
+        if trimmed == "dependencies = [" {
+            in_dependencies = true;
+        } else if in_dependencies && trimmed == "]" {
+            in_dependencies = false;
+        } else if in_dependencies {
+            if let Some(value) = quoted(trimmed.trim_end_matches(',')) {
+                if let Some(name) = value.split_whitespace().next() {
+                    result
+                        .entry(name.to_string())
+                        .or_insert_with(BTreeSet::new)
+                        .insert(value);
+                }
+            }
+        }
+    }
+    result
+}
+
+fn resolver_rewrite_names(
+    old: &BTreeMap<LockKey, String>,
+    new: &BTreeMap<LockKey, String>,
+    moved_pins: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for package in moved_pins {
+        let old_values = old
+            .iter()
+            .filter(|((name, _, _), _)| name == package)
+            .flat_map(|(_, entry)| dependency_values(entry))
+            .collect::<BTreeMap<_, _>>();
+        let new_values = new
+            .iter()
+            .filter(|((name, _, _), _)| name == package)
+            .flat_map(|(_, entry)| dependency_values(entry))
+            .collect::<BTreeMap<_, _>>();
+        for name in old_values.keys().chain(new_values.keys()) {
+            if old_values.get(name) != new_values.get(name) {
+                names.insert(name.clone());
+            }
+        }
+    }
+    names
+}
+
+fn normalize_resolver_references(entry: &str, resolver_names: &BTreeSet<String>) -> String {
+    let mut normalized = Vec::new();
+    let mut in_dependencies = false;
+    for line in entry.lines() {
+        let trimmed = line.trim();
+        if trimmed == "dependencies = [" {
+            in_dependencies = true;
+            normalized.push(line.to_string());
+        } else if in_dependencies && trimmed == "]" {
+            in_dependencies = false;
+            normalized.push(line.to_string());
+        } else if in_dependencies {
+            if let Some(value) = quoted(trimmed.trim_end_matches(',')) {
+                let name = value.split_whitespace().next().unwrap_or_default();
+                if resolver_names.contains(name) {
+                    normalized.push(format!("    \"{name}\","));
+                } else {
+                    normalized.push(line.to_string());
+                }
+            } else {
+                normalized.push(line.to_string());
+            }
+        } else {
+            normalized.push(line.to_string());
+        }
+    }
+    normalized.join("\n")
+}
+
+fn lock_delta_matches_pin_move(
+    base_lock: &str,
+    current_lock: &str,
+    moved_pins: &BTreeSet<String>,
+) -> Result<(), String> {
+    let old = lock_entries(base_lock);
+    let new = lock_entries(current_lock);
+    let resolver_names = resolver_rewrite_names(&old, &new, moved_pins);
+    let names: BTreeSet<_> = old
+        .keys()
+        .chain(new.keys())
+        .map(|(name, _, _)| name.clone())
+        .collect();
+
+    for name in names {
+        if moved_pins.contains(&name) {
+            continue;
+        }
+        if resolver_names.contains(&name) {
+            let old_count = old.keys().filter(|(entry_name, _, _)| entry_name == &name).count();
+            let new_count = new.keys().filter(|(entry_name, _, _)| entry_name == &name).count();
+            if old_count <= new_count {
+                return Err(format!(
+                    "resolver entry {name} did not reduce from a duplicate source"
+                ));
+            }
+            continue;
+        }
+
+        let keys: BTreeSet<_> = old
+            .keys()
+            .chain(new.keys())
+            .filter(|(entry_name, _, _)| entry_name == &name)
+            .cloned()
+            .collect();
+        for key in keys {
+            let before = old.get(&key);
+            let after = new.get(&key);
+            let unchanged = match (before, after) {
+                (Some(before), Some(after)) => {
+                    normalize_resolver_references(before, &resolver_names)
+                        == normalize_resolver_references(after, &resolver_names)
+                }
+                (None, None) => true,
+                _ => false,
+            };
+            if !unchanged {
+                return Err(format!("unrelated Cargo.lock entry moved: {name}"));
+            }
+        }
+    }
+    Ok(())
+}
+
 #[trace("TC-1320", "NFR-033-AC-1")]
 #[test]
 fn tc_1320_manifest_pins_toolchain() {
@@ -105,6 +351,66 @@ fn tc_1320_manifest_pins_toolchain() {
     );
     assert_eq!(key(&package, "publish").as_deref(), Some("false"));
     assert_eq!(key(&package, "edition").as_deref(), Some("\"2021\""));
+
+    let base = lock_base();
+    let base_root_manifest = git_file(&base, "Cargo.toml");
+    let current_root_manifest = read(&workspace_dir().join("Cargo.toml"));
+    let mut base_manifests = BTreeMap::new();
+    let mut current_manifests = BTreeMap::new();
+    for member in workspace_members(&base_root_manifest)
+        .into_iter()
+        .chain(workspace_members(&current_root_manifest))
+    {
+        let path = format!("{member}/Cargo.toml");
+        if !base_manifests.contains_key(&path) {
+            base_manifests.insert(path.clone(), git_file(&base, &path));
+            current_manifests.insert(path.clone(), read(&workspace_dir().join(&path)));
+        }
+    }
+
+    let quire_revision = shared_pin_move(&base_manifests, &current_manifests, "quire-rs")
+        .expect("every member manifest naming shared quire-rs moves to one revision");
+    assert_eq!(quire_revision, "4b5ea0866de3f66c3a9bf08ec8c83e1678d174c5");
+    let moved_pins = BTreeSet::from(["quire-rs".to_string()]);
+    let base_lock = git_file(&base, "Cargo.lock");
+    let current_lock = read(&workspace_dir().join("Cargo.lock"));
+    lock_delta_matches_pin_move(&base_lock, &current_lock, &moved_pins)
+        .expect("only the shared pin and direct resolver consequences move in Cargo.lock");
+
+    let quire_entries = lock_entries(&current_lock)
+        .into_iter()
+        .filter(|((name, _, _), _)| name == "quire-rs")
+        .collect::<Vec<_>>();
+    assert_eq!(quire_entries.len(), 1, "one resolved Quire source");
+    let ((_, version, source), _) = &quire_entries[0];
+    assert_eq!(version, "0.69.0");
+    assert!(source.contains(&quire_revision));
+
+    let shared_base = r#"[[package]]
+name = "member-a"
+version = "0.1.0"
+dependencies = [
+ "shared-lib",
+]
+
+[[package]]
+name = "member-b"
+version = "0.1.0"
+dependencies = [
+ "shared-lib",
+]
+
+[[package]]
+name = "shared-lib"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "old"
+"#;
+    let unrelated_shared_move = shared_base.replace("version = \"1.0.0\"", "version = \"1.0.1\"");
+    assert!(
+        lock_delta_matches_pin_move(shared_base, &unrelated_shared_move, &moved_pins).is_err(),
+        "the control must reject an unrelated shared Cargo.lock entry move"
+    );
 }
 
 #[trace("TC-1325", "NFR-033-AC-6")]
