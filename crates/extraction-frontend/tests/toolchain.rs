@@ -337,7 +337,8 @@ fn normalize_resolver_references(entry: &str, deversions: &BTreeMap<String, Stri
                     .get(name)
                     .is_some_and(|version| value == format!("{name} {version}"))
                 {
-                    normalized.push(format!("    \"{name}\","));
+                    let indent = line.len() - line.trim_start().len();
+                    normalized.push(format!("{}\"{name}\",", &line[..indent]));
                 } else {
                     normalized.push(line.to_string());
                 }
