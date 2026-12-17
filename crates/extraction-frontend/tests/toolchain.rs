@@ -6,8 +6,8 @@
 //! caret specifier (pointed at through `EXTRACTION_FRONTEND_MANIFEST`) turns
 //! the test red without touching the tree.
 
-use std::fs;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -97,7 +97,9 @@ fn git(args: &[&str]) -> String {
 
 fn lock_base() -> String {
     std::env::var("EXTRACTION_LOCK_BASE").unwrap_or_else(|_| {
-        git(&["merge-base", "HEAD", "origin/main"]).trim().to_string()
+        git(&["merge-base", "HEAD", "origin/main"])
+            .trim()
+            .to_string()
     })
 }
 
@@ -179,13 +181,15 @@ fn lock_entries(lock: &str) -> BTreeMap<LockKey, String> {
             let field = |name: &str| {
                 section.lines().find_map(|line| {
                     let (key, value) = line.split_once('=')?;
-                    (key.trim() == name)
-                        .then(|| quoted(value))
-                        .flatten()
+                    (key.trim() == name).then(|| quoted(value)).flatten()
                 })
             };
             Some((
-                (field("name")?, field("version")?, field("source").unwrap_or_default()),
+                (
+                    field("name")?,
+                    field("version")?,
+                    field("source").unwrap_or_default(),
+                ),
                 format!("[[package]]{}", section.trim_end()),
             ))
         })
@@ -289,8 +293,14 @@ fn lock_delta_matches_pin_move(
             continue;
         }
         if resolver_names.contains(&name) {
-            let old_count = old.keys().filter(|(entry_name, _, _)| entry_name == &name).count();
-            let new_count = new.keys().filter(|(entry_name, _, _)| entry_name == &name).count();
+            let old_count = old
+                .keys()
+                .filter(|(entry_name, _, _)| entry_name == &name)
+                .count();
+            let new_count = new
+                .keys()
+                .filter(|(entry_name, _, _)| entry_name == &name)
+                .count();
             if old_count <= new_count {
                 return Err(format!(
                     "resolver entry {name} did not reduce from a duplicate source"
