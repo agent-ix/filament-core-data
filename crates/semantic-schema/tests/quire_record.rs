@@ -1,7 +1,9 @@
 //! FR-150. Exercise the contracts through the same offline API as Quire.
 #![cfg(feature = "release-tools")]
 
-use agent_ix_semantic_schema::{CORE_RECORD, ENTERPRISE_PROFILE, MODULE_MANIFEST};
+use agent_ix_semantic_schema::{
+    CORE_RECORD, ENTERPRISE_PROFILE, ENTERPRISE_PROFILE_V2, MODULE_MANIFEST,
+};
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
 
@@ -90,6 +92,14 @@ fn tc_1924_enterprise_profile_is_domain_owned_and_exact() {
         json!({
             "owner":"agent-ix/spec-objects-enterprise", "id":"enterprise", "version":"1.0.0",
             "classification":["staff", "leadership"]
+        })
+    );
+    let profile: Value = serde_json::from_str(ENTERPRISE_PROFILE_V2).unwrap();
+    assert_eq!(
+        profile,
+        json!({
+            "owner":"agent-ix/spec-objects-enterprise", "id":"enterprise", "version":"2.0.0",
+            "classification":["public", "internal", "confidential", "restricted"]
         })
     );
 }
