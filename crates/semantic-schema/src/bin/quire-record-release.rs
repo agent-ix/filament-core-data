@@ -4,7 +4,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use agent_ix_semantic_schema::{CORE_RECORD, ENTERPRISE_PROFILE};
+use agent_ix_semantic_schema::{CORE_RECORD, ENTERPRISE_PROFILE, ENTERPRISE_PROFILE_V2};
 use ix_trace_rs::implements;
 use serde_json::Value;
 
@@ -12,6 +12,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const SCHEMA: &str = "generated/json-schema/CoreRecord.json";
 const PROFILE: &str = "profiles/enterprise.json";
+const PROFILE_V2: &str = "profiles/enterprise-2.0.0.json";
 
 fn output(command: &mut Command) -> Result<Vec<u8>> {
     let result = command.output()?;
@@ -85,7 +86,14 @@ fn package_to_pack(package: &Path, scratch: &Path, version: &str) -> Result<Path
     let staged = scratch.join("package");
     fs::create_dir_all(staged.join("generated/json-schema"))?;
     fs::create_dir(staged.join("profiles"))?;
-    for path in ["package.json", "main.tsp", "README.md", SCHEMA, PROFILE] {
+    for path in [
+        "package.json",
+        "main.tsp",
+        "README.md",
+        SCHEMA,
+        PROFILE,
+        PROFILE_V2,
+    ] {
         fs::copy(package.join(path), staged.join(path))?;
     }
     output(Command::new("npm").current_dir(&staged).args([
@@ -126,11 +134,13 @@ fn check_archive(archive: &Path, version: &str) -> Result<()> {
         || manifest["exports"]["."]["typespec"] != "./main.tsp"
         || manifest["exports"]["./CoreRecord.json"] != format!("./{SCHEMA}")
         || manifest["exports"]["./profiles/enterprise.json"] != format!("./{PROFILE}")
+        || manifest["exports"]["./profiles/enterprise-2.0.0.json"] != format!("./{PROFILE_V2}")
     {
         return Err("expected the requested quire-record version and public exports".into());
     }
     if read(SCHEMA)? != CORE_RECORD.as_bytes()
         || read(PROFILE)? != ENTERPRISE_PROFILE.as_bytes()
+        || read(PROFILE_V2)? != ENTERPRISE_PROFILE_V2.as_bytes()
         || read("main.tsp")? != include_bytes!("../../../../packages/quire-record/main.tsp")
     {
         return Err("packed Quire record files differ from their sources".into());
@@ -219,7 +229,7 @@ mod tests {
                 serde_json::from_slice::<Value>(&read("package.json")).unwrap(),
                 expected
             );
-            for name in [SCHEMA, PROFILE, "main.tsp", "README.md"] {
+            for name in [SCHEMA, PROFILE, PROFILE_V2, "main.tsp", "README.md"] {
                 assert_eq!(read(name), fs::read(source.join(name)).unwrap(), "{name}");
             }
             let schema: Value = serde_json::from_slice(&read(SCHEMA)).unwrap();
@@ -229,6 +239,8 @@ mod tests {
                 "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json"
             );
             assert_eq!(profile["version"], "1.0.0");
+            let profile: Value = serde_json::from_slice(&read(PROFILE_V2)).unwrap();
+            assert_eq!(profile["version"], "2.0.0");
         }
         assert_eq!(fs::read(source.join("package.json")).unwrap(), original);
     }

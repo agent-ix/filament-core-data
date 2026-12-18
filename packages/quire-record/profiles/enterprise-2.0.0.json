@@ -1,0 +1,6 @@
+{
+	"owner": "agent-ix/spec-objects-enterprise",
+	"id": "enterprise",
+	"version": "2.0.0",
+	"classification": ["public", "internal", "confidential", "restricted"]
+}

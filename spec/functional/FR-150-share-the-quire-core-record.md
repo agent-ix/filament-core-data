@@ -16,7 +16,9 @@ relationships:
 
 Quire modules share record metadata independently of the semantic-core
 declaration grammar. A module can narrow the shared contract and require
-additional fields. Domain owners choose classification values.
+additional fields. Domain owners choose classification values. The
+enterprise domain's current profile uses the generic information
+classification levels, so every business shares one list.
 
 ## Inputs
 
@@ -59,8 +61,8 @@ explicit payload ownership of `classification`.
 |---|---|---|
 | FR-150-AC-1 | The open record requires only a nonempty string `type`. Optional `id`, `title`, `classification` and `status` accept strings. Optional `uuid` and `updated` accept UUID and calendar date strings respectively. A wrong type or format fails. | Test |
 | FR-150-AC-2 | Optional `relationships` accepts an array of open objects. Each requires a nonempty string `target`. Omission of `type` is valid and every supplied `type` must be a nonempty string. | Test |
-| FR-150-AC-3 | The manifest accepts an omitted `core_record` or a closed object with exactly `version` and `profile`. The closed profile requires nonblank `owner` and `id`, and `version`. Both versions are exact major.minor.patch strings. The separate `agent-ix/spec-objects-enterprise` profile `enterprise` version 1.0.0 admits `staff` and `leadership`. | Test |
-| FR-150-AC-4 | The npm archive exports the TypeSpec source, the schema with identifier `https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json` and the enterprise profile. Regeneration, the archive and the Rust embedding agree byte for byte on the schema. The profile matches the embedded bytes. Staging refuses an incorrect source baseline, mismatched archive version, wrong schema ID or stale projection. | Test |
+| FR-150-AC-3 | The manifest accepts an omitted `core_record` or a closed object with exactly `version` and `profile`. The closed profile requires nonblank `owner` and `id`, and `version`. Both versions are exact major.minor.patch strings. The separate `agent-ix/spec-objects-enterprise` profile `enterprise` version 2.0.0 admits `public`, `internal`, `confidential` and `restricted`, and version 1.0.0 still admits `staff` and `leadership`. | Test |
+| FR-150-AC-4 | The npm archive exports the TypeSpec source, the schema with identifier `https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json` and both enterprise profile versions. Regeneration, the archive and the Rust embedding agree byte for byte on the schema. Each profile matches its embedded bytes. Staging refuses an incorrect source baseline, mismatched archive version, wrong schema ID or stale projection. | Test |
 | FR-150-AC-5 | Only a manual dispatch on main can publish the checked archive. The first publish uses the organization npm token exclusively for stable 0.1.0 on the default latest channel. Later stable versions, including 0.1.1, use OIDC without that token. Staging refuses a prerelease, an inexact version or a version below 0.1.0. | Test and inspection |
 
 ## Dependencies

@@ -16,9 +16,15 @@
 pub const CORE_RECORD: &str =
     include_str!("../../../packages/quire-record/generated/json-schema/CoreRecord.json");
 
-/// Enterprise-owned classification profile. Match owner, ID and version together.
+/// Enterprise-owned classification profile 1.0.0 (`staff`, `leadership`).
+/// Match owner, ID and version together. Kept so existing pins still resolve.
 pub const ENTERPRISE_PROFILE: &str =
     include_str!("../../../packages/quire-record/profiles/enterprise.json");
+
+/// Enterprise-owned classification profile 2.0.0: the generic information
+/// classification levels `public`, `internal`, `confidential` and `restricted`.
+pub const ENTERPRISE_PROFILE_V2: &str =
+    include_str!("../../../packages/quire-record/profiles/enterprise-2.0.0.json");
 
 /// `common.schema.json`: SemVer, digests, identities, origins, extensions,
 /// diagnostics, and result states shared by every other document here.
