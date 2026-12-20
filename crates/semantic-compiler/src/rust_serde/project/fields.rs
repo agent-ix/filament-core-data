@@ -456,7 +456,12 @@ fn abstract_traits(
             if index > 0 {
                 output.push(String::new());
             }
-            let declared = map(context, supertype, inherited, index)?;
+            let declared = map(
+                context,
+                supertype,
+                inherited,
+                format!("{}/fields/{index}", supertype.pointer()),
+            )?;
             let wire = text(inherited, "name");
             let own = fields.iter().find(|field| text(field.node, "name") == wire);
             let Some(own) = own.filter(|own| own.mapping.rust_type == declared.mapping.rust_type)
