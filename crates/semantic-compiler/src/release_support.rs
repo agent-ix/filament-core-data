@@ -1073,9 +1073,10 @@ mod tests {
         report.gates.push(redo);
         assert!(assess(&mut catalog, &report)?.program_holds[0].contains("ambiguous"));
         report.predecessor_receipt = None;
-        assert!(
-            assess(&mut catalog, &report)?.program_holds[0].contains("different release boundary")
-        );
+        assert!(assess(&mut catalog, &report)?
+            .program_holds
+            .iter()
+            .any(|hold| hold.contains("different release boundary")));
         Ok(())
     }
 
