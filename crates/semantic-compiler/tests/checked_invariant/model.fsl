@@ -1,0 +1,7 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/requirement";
+object Requirement {
+  verified: Boolean;
+  testCount: Integer;
+}
+population requirements: Requirement;
