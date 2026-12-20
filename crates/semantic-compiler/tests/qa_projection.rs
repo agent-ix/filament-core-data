@@ -407,12 +407,15 @@ fn scoped_native_run_and_finding_outcomes_survive() {
     }))
     .unwrap();
     fs::write(source.path().join("FR.json"), &schema).unwrap();
+    let bindings = ["foo", "bar", "baz", "qux"].map(|symbol| {
+        json!({
+            "repository":REPO,"revision":REV,"criterion":"FR-135-AC-1","suite":"S1","symbol":symbol
+        })
+    });
     let selection = json!({"repository":REPO,"revision":REV,"criterion":"FR-135-AC-1",
     "artifactId":"FR-135","artifactDigest":digest(&artifact_bytes),"sourcePath":"fr.md",
     "sourceDigest":digest(authored),"schemaFiles":{"FR.json":digest(&schema)},
-    "bindings":["foo","bar","baz","qux"].map(|symbol| json!({
-        "repository":REPO,"revision":REV,"criterion":"FR-135-AC-1","suite":"S1","symbol":symbol
-    }))});
+        "bindings":bindings});
     let selection_path = source.path().join("selection.json");
     fs::write(&selection_path, serde_json::to_vec(&selection).unwrap()).unwrap();
     let command = |format: &str| {
