@@ -68,52 +68,78 @@ fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &
 #[trace("TC-2446", "TC-2447", "FR-055-AC-5", "FR-160-AC-1", "FR-160-AC-2")]
 fn checked_operation_projection_refuses_invalid_rust_names() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/checked_contracts");
-    for (edit, code, tail) in [
+    for (edit, code, operation, parameter) in [
         (
             ("probe(n: integer)", "`self`(n: integer)"),
             "UNRENDERABLE_NAME",
-            "",
+            "self",
+            None,
         ),
         (
             ("set(flag: boolean)", "Probe(flag: boolean)"),
             "NAME_COLLISION",
-            "",
+            "probe",
+            None,
         ),
         (
             ("probe(n: integer)", "probe(`self`: integer)"),
             "UNRENDERABLE_NAME",
-            "/params/0",
+            "probe",
+            Some("self"),
         ),
         (
             ("probe(n: integer)", "probe(n: integer, N: integer)"),
             "NAME_COLLISION",
-            "/params/1",
+            "probe",
+            Some("n"),
         ),
     ] {
         let workspace = tempfile::tempdir().unwrap();
         let root = workspace.path();
         write_edit(&fixtures, root, edit);
         compile(&root.join("fixture"), root);
-        assert_operation_refusal(root, code, tail);
+        assert_operation_refusal(root, code, operation, parameter);
     }
 }
 
-fn assert_operation_refusal(root: &Path, code: &str, tail: &str) {
+fn assert_operation_refusal(root: &Path, code: &str, operation: &str, parameter: Option<&str>) {
+    let ir: Value = serde_json::from_slice(&fs::read(root.join("ir.json")).unwrap()).unwrap();
+    let operation = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["displayName"] == "Workflow")
+        .unwrap()["operations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|node| node["name"] == operation)
+        .unwrap();
+    let member = parameter.map_or(operation, |name| {
+        operation["params"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["name"] == name)
+            .unwrap()
+    });
     let output = generation(root).output().unwrap();
     let diagnostics = String::from_utf8(output.stderr).unwrap();
     assert!(!output.status.success(), "{diagnostics}");
-    assert!(
-        diagnostics.lines().any(|line| {
-            line.contains("types/main.tsp:")
-                && line.contains(&format!("agent-ix.rust-backend.{code}"))
-                && line.split_whitespace().any(|word| {
-                    word.starts_with("/ir/types/")
-                        && word.contains("/operations/")
-                        && word.ends_with(tail)
-                })
-        }),
-        "{diagnostics}"
-    );
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(root.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(manifest["state"], "unsupported", "{diagnostics}");
+    assert_eq!(manifest["files"], serde_json::json!([]));
+    let code = format!("agent-ix.rust-backend.{code}");
+    let diagnostic = manifest["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|diagnostic| diagnostic["code"] == code && diagnostic["blocking"] == true)
+        .unwrap_or_else(|| panic!("{diagnostics}"));
+    let origin = &member["origin"]["source"];
+    assert_eq!(origin["path"], "types/main.tsp");
+    assert_eq!(diagnostic["locus"], *origin);
     assert!(!root.join("generated/contracts/checked.rs").exists());
 }
 
@@ -140,7 +166,7 @@ fn checked_operation_projection_refuses_unrenderable_returns() {
     operation["returns"]["multiplicity"]["lower"] = 0.into();
     operation["returns"]["multiplicity"]["upper"] = 0.into();
     fs::write(&ir_path, serde_json::to_vec(&ir).unwrap()).unwrap();
-    assert_operation_refusal(root, "UNSUPPORTED_MULTIPLICITY", "/returns");
+    assert_operation_refusal(root, "UNSUPPORTED_MULTIPLICITY", "probe", None);
 }
 
 #[test]
