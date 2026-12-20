@@ -14,6 +14,8 @@ and Pydantic dataclasses without loading a behavior evaluator.
 
 When the generated module dataclass constructor receives explicit arguments,
 the generated validator SHALL reject a null for an optional non-nullable member.
+Module declaration IR identifies its source as the module package itself and
+uses the spec-bundle dialect, as emitted by FR-155.
 When the presence-aware adapter constructs a generated module dataclass without
 authored defaults, the adapter SHALL distinguish omitted members from explicit null.
 
