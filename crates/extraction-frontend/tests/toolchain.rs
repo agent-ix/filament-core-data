@@ -80,6 +80,10 @@ fn cargo() -> Command {
 }
 
 type LockKey = (String, String, String);
+type ResolverRewriteRules = (
+    BTreeMap<String, String>,
+    BTreeMap<String, BTreeSet<LockKey>>,
+);
 
 fn git(args: &[&str]) -> String {
     let output = Command::new("git")
@@ -223,13 +227,7 @@ fn resolver_rewrite_rules(
     old: &BTreeMap<LockKey, String>,
     new: &BTreeMap<LockKey, String>,
     moved_pins: &BTreeSet<String>,
-) -> Result<
-    (
-        BTreeMap<String, String>,
-        BTreeMap<String, BTreeSet<LockKey>>,
-    ),
-    String,
-> {
+) -> Result<ResolverRewriteRules, String> {
     let mut deversions = BTreeMap::new();
     let mut removals = BTreeMap::new();
     for package in moved_pins {
