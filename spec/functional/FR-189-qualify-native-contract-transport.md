@@ -21,3 +21,7 @@ constraints of the alternative WebAssembly route.
 |---|---|---|
 | FR-189-AC-1 | Reproducible evidence records installed and compressed footprint, real consumer first and warmed phase timings, and direct checked-driver baselines on the same observations. | Test (TC-2570) |
 | FR-189-AC-2 | The comparison records exercised native configurations and the checked process boundary on browser-target WebAssembly and WASI, including measurements unavailable due to unsupported transport. | Inspection |
+
+## Dependencies
+
+FR-188 supplies the equivalent checked calls used for the transport comparison.
