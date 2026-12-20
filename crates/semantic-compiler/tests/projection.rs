@@ -300,8 +300,10 @@ fn projection_avro_compatibility() {
     let result = run(tmp.path(), &req, "success");
     assert_eq!(result["authority"], "compatibility-bridge");
     assert_eq!(result["evidence"]["decoded"], req["fixture"]["expected"]);
-    let datum = tmp.path().join("out/record.datum");
+    let out = tmp.path().join("out");
+    let datum = out.join("record.datum");
     let before = fs::read(&datum).unwrap();
+    let manifest_before = fs::read(out.join("projection.json")).unwrap();
     let mut extra = req.clone();
     extra["fixture"]["record"]["discarded"] = json!(true);
     assert!(run(tmp.path(), &extra, "invalid")
@@ -312,21 +314,50 @@ fn projection_avro_compatibility() {
     run(tmp.path(), &multiple, "invalid");
     multiple["fixture"]["record"]["revision"] = json!([12]);
     run(tmp.path(), &multiple, "invalid");
-    let mut omitted = req.clone();
-    omitted["mapping"]["correspondences"]
+    let mut missing_correspondence = req.clone();
+    missing_correspondence["mapping"]["correspondences"]
         .as_array_mut()
         .unwrap()
         .pop();
-    omitted["profile"]["allowedOmissions"] = json!([format!("{EXPORT}/revision")]);
-    omitted["mapping"]["transformation"]["omittedIdentities"] =
-        omitted["profile"]["allowedOmissions"].clone();
-    omitted["fixture"]["record"] = json!({"key":"doc"});
-    assert!(run(tmp.path(), &omitted, "invalid")
+    let refusal = run(tmp.path(), &missing_correspondence, "invalid");
+    assert_eq!(refusal["files"], json!([]));
+    assert_eq!(refusal["diagnostics"][0]["blocking"], true);
+    assert_eq!(
+        refusal["diagnostics"][0]["message"],
+        "Missing field in record: \"revision\""
+    );
+    assert_eq!(fs::read(&datum).unwrap(), before);
+    assert_eq!(
+        fs::read(out.join("projection.json")).unwrap(),
+        manifest_before
+    );
+
+    let mut invalid_source = req.clone();
+    invalid_source["fixture"]["record"] = json!({"key":"doc"});
+    assert!(run(tmp.path(), &invalid_source, "invalid")
         .to_string()
         .contains("invalid Avro source record"));
-    assert_eq!(fs::read(datum).unwrap(), before);
+
+    let mut declared_omission = missing_correspondence;
+    let omitted_identities = json!([format!("{EXPORT}/revision")]);
+    declared_omission["profile"]["allowedOmissions"] = omitted_identities.clone();
+    declared_omission["mapping"]["transformation"]["omittedIdentities"] = omitted_identities;
+    declared_omission["fixture"]["record"] = invalid_source["fixture"]["record"].clone();
+    let refusal = run(tmp.path(), &declared_omission, "invalid");
+    assert_eq!(refusal["files"], json!([]));
+    assert_eq!(refusal["diagnostics"][0]["blocking"], true);
+    assert_eq!(
+        refusal["diagnostics"][0]["message"],
+        "invalid Avro source record at : \"revision\" is a required property"
+    );
+
     req["fixture"]["reader"]["fields"][1]["type"] = json!("boolean");
     run(tmp.path(), &req, "invalid");
+    assert_eq!(fs::read(datum).unwrap(), before);
+    assert_eq!(
+        fs::read(out.join("projection.json")).unwrap(),
+        manifest_before
+    );
 }
 
 /// Measures the same writer record in both encodings, without schema setup or file I/O.
