@@ -96,8 +96,8 @@ declaration grammar and kernel scalar library, lowered from its official JSON
 Schema projection to one semantic IR v1.1 document and generated into native
 Rust, TypeScript, and Python packages beside the modular JSON Schema bundle, with
 independent consumer examples and a cross-language agreement measurement. It
-generates every package and publishes none of them: publication passes
-`agent-ix/quoin#290`, a human sign-off that has not been given.
+generates every package and leaves publication blocked pending a separate
+owner decision. The canceled `agent-ix/quoin#290` is a historical reference.
 
 The twelfth delivery is the spec-bundle extraction frontend (issue #36): a
 Rust workspace member that reads a repository's spec bundle through the Quire
@@ -240,9 +240,8 @@ against the TypeSpec frontend on a shared case authored in both dialects.
   `FRONTEND_NOT_IMPLEMENTED` under this delivery; that bridge is issue #86.
 
 - Publishing any kernel package to npm, crates.io, or a Python index, adding one
-  to a packed manifest surface, or pushing a release tag. Publication passes
-  `agent-ix/quoin#290` and is not part of issue #11; issue #11 generates,
-  verifies, and records the publication step as blocked.
+  to a packed manifest surface, or pushing a release tag. Issue #11 generates,
+  verifies, and records publication as blocked pending a separate owner decision.
 - Repairing a representability limit of semantic IR v1.1 by widening a closed
   vocabulary in `schema/**`, or repairing a defect in the issue #21, #22, or #23
   backends inside issue #11; each is recorded against its own owner.
@@ -317,8 +316,8 @@ against the TypeSpec frontend on a shared case authored in both dialects.
   corpus records it as an unmet coverage area with those owners.
 - Publishing the generated TypeScript package to any registry, adding it to this
   repository's `exports`, `files`, or dependency blocks, or moving a CLI,
-  backend, or React consumer onto it, as part of issue #22; publication remains
-  issue #11 behind the `agent-ix/quoin#290` sign-off.
+  backend, or React consumer onto it, as part of issue #22. Publication remains
+  blocked pending a separate owner decision.
 - Generating a Rust or a Python package as part of issue #22; those are issues
   #21 and #23, which own the sibling adapter slots.
 - Editing any conformance case, base, oracle module, harness module, threshold,
