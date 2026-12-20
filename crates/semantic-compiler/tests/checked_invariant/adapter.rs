@@ -39,7 +39,7 @@ pub struct Decision {
 }
 
 #[implements("FR-159-AC-1", "FR-159-AC-3")]
-pub fn requirement(verified: bool, tests: Option<&[&str]>) -> Result<Requirement, Failure> {
+fn requirement(verified: bool, tests: Option<&[&str]>) -> Result<Requirement, Failure> {
     let tests = tests.ok_or(Failure::EvidenceUnavailable)?;
     if tests.iter().any(|name| name.trim().is_empty()) {
         return Err(Failure::EvidenceUnavailable);
@@ -219,7 +219,15 @@ pub fn observation(value: &Requirement) -> Result<Value, Failure> {
 }
 
 #[implements("FR-159-AC-2", "FR-159-AC-3", "FR-159-AC-4")]
-pub fn check(driver: &Path, ir: &Value, value: &Requirement) -> Result<Decision, Failure> {
+pub fn check(
+    driver: &Path,
+    ir: &Value,
+    verified: bool,
+    tests: Option<&[&str]>,
+) -> Result<Decision, Failure> {
+    // A standalone generated value has no evidence of a completed lookup.
+    // Construct the receiver here so a caller cannot pass a claimed count.
+    let value = requirement(verified, tests)?;
     let clause = bind(
         ir,
         OWNER,
@@ -227,7 +235,7 @@ pub fn check(driver: &Path, ir: &Value, value: &Requirement) -> Result<Decision,
         &read("handoff/inventory.json")?,
     )?;
     let request = json!({"format":"native-run/1","request":{"models":inputs()["models"],
-        "package":{"directory":"handoff"},"clause":observation(value)?}});
+        "package":{"directory":"handoff"},"clause":observation(&value)?}});
     let (code, report) = invoke(driver, "run", &request)?;
     Ok(Decision {
         identity: clause["identity"]

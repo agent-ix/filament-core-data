@@ -2,6 +2,7 @@
 mod adapter;
 
 use adapter::*;
+use agent_ix_requirement::Requirement;
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -9,28 +10,27 @@ use std::path::{Path, PathBuf};
 #[test]
 #[trace("TC-2444", "FR-159-AC-1", "FR-159-AC-2", "FR-159-AC-3")]
 fn source_and_checked_handoff_agree() {
-    let invalid = requirement(true, Some(&[])).unwrap();
+    let invalid = Requirement::try_new(0, true).unwrap();
     assert_eq!(invalid.test_count, 0);
-    assert!(matches!(
-        requirement(true, None),
-        Err(Failure::EvidenceUnavailable)
-    ));
-    assert!(matches!(
-        requirement(true, Some(&[" "])),
-        Err(Failure::EvidenceUnavailable)
-    ));
     let driver = PathBuf::from(std::env::var_os("FSL").unwrap());
     let ir = read("ir.json").unwrap();
     compile(&driver, 1).unwrap();
-    for (value, expected) in [
+    for missing in [None, Some([" "].as_slice())] {
+        assert_eq!(
+            check(Path::new("./absent/fsl"), &ir, true, missing),
+            Err(Failure::EvidenceUnavailable)
+        );
+    }
+    for (value, tests, expected) in [
         (
-            requirement(true, Some(&["TC-001"])).unwrap(),
+            Requirement::try_new(1, true).unwrap(),
+            ["TC-001"].as_slice(),
             Verdict::Holds,
         ),
-        (invalid, Verdict::Violated),
-        (requirement(false, Some(&[])).unwrap(), Verdict::Holds),
+        (invalid, &[], Verdict::Violated),
+        (Requirement::try_new(0, false).unwrap(), &[], Verdict::Holds),
     ] {
-        let result = check(&driver, &ir, &value).unwrap();
+        let result = check(&driver, &ir, value.verified, Some(tests)).unwrap();
         let mut reference = inputs();
         reference["clause"] = observation(&value).unwrap();
         let (code, report) = invoke(
@@ -98,9 +98,8 @@ fn source_and_checked_handoff_agree() {
     // formal revision differs. The absent driver must never be consulted.
     std::fs::rename("handoff", "original").unwrap();
     compile(&driver, 2).unwrap();
-    let value = requirement(true, Some(&["TC-001"])).unwrap();
     assert_eq!(
-        check(Path::new("./absent/fsl"), &ir, &value),
+        check(Path::new("./absent/fsl"), &ir, true, Some(&["TC-001"])),
         Err(Failure::InvalidBinding)
     );
 }
