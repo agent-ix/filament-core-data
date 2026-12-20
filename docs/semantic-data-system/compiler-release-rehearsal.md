@@ -99,7 +99,11 @@ There is no compiler publication workflow in this qualification path.
   checks. `rollback.json` records two local restores and refusal to restore
   a substituted baseline. Both original archive subjects remain retrievable.
 - `qualification.json` records catalog authority, structural result,
-  release and runtime observations, and program holds. A strict report is
+  release and runtime observations, and technical and program holds. A
+  technical pass requires the checked receipt subjects and affirmative
+  observations from the archived compatibility checks, native consumers,
+  corpus, both schema sites, reproducibility, and rollback. Missing or
+  mismatched retained evidence is named in the hold. A strict report is
   present for an admitted adjacent pair only.
 - `excluded-generation.json` carries the historical
   `semantic-kernel-v0.3.1` admission refusal and seven diagnostics. The

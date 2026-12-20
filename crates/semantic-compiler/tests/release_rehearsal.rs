@@ -33,6 +33,8 @@ fn document(run: &Path, path: &str) -> Result<Value> {
     "FR-158-AC-6",
     "FR-158-AC-7",
     "FR-158-AC-9",
+    "FR-170-AC-1",
+    "FR-171-CON-2",
     "NFR-040-AC-1",
     "NFR-040-AC-2",
     "NFR-040-AC-3",
@@ -48,7 +50,7 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let run = PathBuf::from(env::var_os("FCD_REHEARSAL_OUTPUT").ok_or("set FCD_REHEARSAL_OUTPUT")?);
     if env::var("FCD_REHEARSAL_VERIFY_RETAINED").as_deref() != Ok("1") {
         let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
-            .current_dir(checkout)
+            .current_dir(&checkout)
             .env("MAKEFLAGS", "-ni")
             .env("MFLAGS", "-ni")
             .env("GNUMAKEFLAGS", "-ni")
@@ -248,6 +250,30 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     );
     assert_eq!(historical["strictExit"], 1);
     assert_eq!(historical["strictReportProduced"], false);
+    assert_eq!(
+        historical["retainedAdmission"]["diagnostics"]
+            .as_array()
+            .ok_or("missing historical admission diagnostics")?
+            .len(),
+        7
+    );
+    for path in [
+        "conformance/corpus.json",
+        "conformance/divergences.json",
+        "conformance/thresholds.json",
+        "conformance/adapters/registry.json",
+    ] {
+        let tracked = Command::new("git")
+            .current_dir(&checkout)
+            .args(["show", &format!("{candidate}:{path}")])
+            .output()?;
+        assert!(tracked.status.success(), "could not read candidate {path}");
+        assert_eq!(
+            fs::read(run.join("candidate/unpacked/source").join(path))?,
+            tracked.stdout,
+            "archived qualification changed {path}"
+        );
+    }
     let receipt = document(&run, "qualification-inputs.json")?;
     assert_eq!(receipt["sourceRevision"], candidate);
     assert_eq!(receipt["technicalHolds"], serde_json::json!([]));
