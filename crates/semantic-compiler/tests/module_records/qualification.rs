@@ -266,8 +266,7 @@ fn native_module_qualification() {
     "FR-155-AC-2",
     "FR-155-AC-4",
     "FR-155-AC-5",
-    "FR-155-AC-6",
-    "FR-055-AC-2"
+    "FR-155-AC-6"
 )]
 #[test]
 fn published_native_module_qualification() {
@@ -294,7 +293,7 @@ fn published_native_module_qualification() {
         assert_eq!(package["version"], version, "{name}");
     }
     let mut records: Value = serde_json::from_str(include_str!("business.json")).unwrap();
-    records["schedule"] = serde_json::from_str(include_str!("business-schedule.json")).unwrap();
+    records["schedule"] = business_schedule();
     let historical_business = r#"[[package]]
 name = "agent-ix-spec-objects-business"
 version = "0.10.0"
@@ -313,6 +312,32 @@ dependencies = [
         33,
         &lock,
     );
+}
+
+fn business_schedule() -> Value {
+    let extraction = read(&input_path("PLAT2235_BUSINESS_SCHEDULE"));
+    assert_eq!(extraction["engine"]["cli"], "0.57.0");
+    assert_eq!(extraction["engine"]["engine"], "0.69.0");
+    let records = extraction["extraction"]["records"]
+        .as_array()
+        .expect("Business Schedule extraction records");
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["id"], "schedule_001");
+    assert_eq!(records[0]["type"], "schedule");
+    let semantic = &extraction["semantic"];
+    assert_eq!(semantic["package"], "agent-ix/spec-objects-business");
+    assert_eq!(semantic["diagnostics"], json!([]));
+    assert!(semantic["recordSources"]
+        .as_array()
+        .expect("Business Schedule record sources")
+        .iter()
+        .any(|source| source["key"] == "time_basis"
+            && source["sourceSpan"]["path"] == "spec/schedule.md"
+            && source["sourceSpan"]["sourceIdentity"]
+                == "ix://agent-ix/spec-objects-business/spec"));
+    let record = &semantic["record"];
+    assert_eq!(record["time_basis"], "local-recurrence");
+    record.clone()
 }
 
 struct Sources {
