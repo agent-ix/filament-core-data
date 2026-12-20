@@ -3,7 +3,15 @@ id: FR-088
 title: "Ship the modular kernel JSON Schema as a package artifact"
 type: FR
 relationships:
+  - target: "ix://agent-ix/filament-core-data/FR-022"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-023"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/FR-024"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-031"
+    type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-033"
     type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/US-014"
     type: "implements"
@@ -34,18 +42,20 @@ them to any registry.
 - Every committed document of `packages/semantic-core/generated/json-schema/`, produced by the pinned official `@typespec/json-schema` emitter under [FR-033](./FR-033-emit-semantic-core-json-schema.md) and byte-gated by `make semantic-core-check`
 - `packages/semantic-core/package.json`, whose `version` the `base` encodes
 - The kernel bundle declaration of FR-081, which names this bundle as the kernel's structural source
+- A versioned [FR-022 profile](./FR-022-define-mappings-profiles-and-transformations.md) for the indexed declaration schemas, carried by a new candidate that seeks credit for this target under [FR-171](./FR-171-qualify-the-supported-compiler-generation.md)
 
 ## Outputs
 
 - `packages/semantic-kernel/json-schema/index.json`: the index of the bundle — the package name and version, the `$id` base, one row per document naming its `packages/semantic-core/generated/json-schema/<Name>.json` path, and its `$id`, plus the offline-resolution facts, and the publication state
 - `scripts/build-semantic-kernel.mjs`, the orchestrating generator, with a `--check` verb that recomputes the index and fails naming the first differing member
 - `make semantic-kernel` and `make semantic-kernel-check`, alongside the existing `semantic-core-generate` and `semantic-core-check`
+- A retained declaration-profile report and observations for the new archived candidate
 
 ## Behavior
 
 ### What this requirement does not touch
 
-- This requirement SHALL read every indexed document and write none of them. It runs no emitter, invokes no `tsp compile`, and reformats nothing; `packages/semantic-core/scripts/generate.mjs` remains the only writer of that directory, as `make semantic-core-generate` and `make semantic-core-check` already establish.
+- The index producer SHALL read the committed schemas as its inputs, without invoking an emitter or changing their bytes. The [FR-033](./FR-033-emit-semantic-core-json-schema.md) producer owns emission and formatting. The archived candidate check uses that producer's read-only comparison with scratch output.
 - `packages/semantic-core/` SHALL be unchanged in its entirety, sources, manifest, and generated output alike.
 - The index SHALL NOT copy the documents into a second location. Each row names the one committed path, so the repository holds one copy of every schema document and a gate over it, rather than two copies and the drift between them. A vendored duplicate under `packages/semantic-kernel/` would be a second bundle with its own `$id`s and its own decay.
 - The index SHALL live at `packages/semantic-kernel/json-schema/index.json` and never inside `packages/semantic-core/generated/json-schema/`, which `generate.mjs` deletes outright when regenerating and whose `--check` form reports every `*.json` the emitter did not produce as stale. An index placed there would red the byte gate it exists to depend on.
@@ -78,6 +88,16 @@ them to any registry.
 - The absolute `$id` base SHALL be treated as an identity and not as a location: no consumer, no gate, and no script in this repository SHALL fetch `https://schemas.agent-ix.org/...` to resolve a kernel reference, and the check SHALL assert that it opens no socket while resolving the bundle. A schema bundle that only resolves when a host is reachable is not a package artifact.
 - The check SHALL confirm every reference resolves against the local files alone, by loading every indexed document from disk and resolving each reference in that set, so "resolvable offline" is a demonstrated property rather than a claim in a README.
 - The index SHALL record the reference count and the count of externally-resolving references, the latter being zero; a non-zero value SHALL fail.
+
+### Archived declaration profile
+
+- When staging a new candidate that selects this index, the rehearsal SHALL admit the tracked companion under the published representation profile schema. The companion lives under `packages/semantic-kernel/profiles/`, outside the index and emitted schema directory.
+- The companion SHALL declare `derived-projection` authority, `read-only` edit direction, `one-way` round trip, `reject` unknown policy, an empty `allowedOmissions` list, disabled enrichment and durable materialization. The authored TypeSpec grammar governs source semantics. The indexed schemas govern structural validation. Each indexed export inherits the companion's authority and omission policy.
+- The rehearsal SHALL check the [FR-023 JSON options](./FR-023-specify-representation-contracts.md) after generic profile admission. The option `target` is `json-schema`. The option `indexPath` selects the canonical FR-088 index, and `semanticCoreVersion` matches the archived Semantic Core package version. `schemaMediaType` is `application/schema+json`. The index and instances both use `application/json`, recorded as `indexMediaType` and `instanceMediaType`. The option `schemaIdentity` is `indexed-absolute-id`. The option `discriminator` is `kind` for the declared adjacent `{kind,value}` envelopes. The option `canonicalization` is `validation-only`. Validation preserves the supplied structure and values without coercion, default insertion or normalization. The existing producer normalization governs schema IDs.
+- If admission or scoped validation fails, then the rehearsal SHALL record a blocking finding naming the affected subject or option.
+- The archived check SHALL bind every emitted schema to the archived producer and its locked inputs. The producer comparison covers the full Semantic Core generated directory, including the internal wire unions. The check compares the unique, sorted index entries with the complete inventory and the generated files. The offline validator resolves every referenced document and fragment through that exact local set.
+- The archived validator SHALL reject an undeclared member at a modeled declaration root and at a selected adjacent-union envelope. The recorded diagnostic identifies the added member and the applicable closure rule. Under [FR-031-CON-2](./FR-031-define-the-semantic-core-declaration-grammar.md), structural validation leaves the content of `DefaultDecl.value` open for the target scalar while the enclosing declaration remains closed.
+- When the profile, producer and validator checks pass, the rehearsal SHALL record a declaration-profile report bound to the candidate's source revision and verified archive. The report lists the tracked profile, producer, lock, index, inventory and member paths at that revision. It records the semantic identity, schema ID, authority and allowed omissions for every indexed document, with the archived producer and validator observations.
 
 ### Publication
 
@@ -115,10 +135,13 @@ them to any registry.
 | FR-088-AC-15 | The index carries `published: false` and retains `agent-ix/quoin#290` as historical, and carries no clock reading, no host path, no user name, and no host-observed tool version. | Test |
 | FR-088-AC-16 | No schema document is duplicated: `packages/semantic-kernel/json-schema/` contains `index.json` and no `*.schema.json` or emitter-produced document. | Static |
 | FR-088-AC-17 | No path under `packages/semantic-kernel/` appears in the packed file list of any distribution this repository builds, and every file under `.github/` is byte-identical to `origin/main`. | Test |
+| FR-088-AC-18 | The companion admits under the representation profile schema and the scoped JSON options. An absent or inadmissible declaration, a different unknown-member policy, or an otherwise schema-valid option with a different scope holds and names the affected input. | Test |
+| FR-088-AC-19 | The archived producer byte comparison and offline validator account for every indexed schema, including all 37 documents in the Semantic Core 0.4.4 fixture. Removing a declared field or reopening an object with its index entry and schema identity intact fails the producer comparison. A missing, extra or duplicate document or an unresolved reference fails the inventory or offline check. | Test |
+| FR-088-AC-20 | Adding one undeclared member to a valid instance at the root or selected adjacent-union envelope yields the expected diagnostic locus. A nested value at the declared `DefaultDecl.value` property is accepted structurally, while adding an undeclared sibling is refused. These observations are distinct from the DecimalPolicy matrix pair. | Test |
 
 ## Dependencies
 
-- **Upstream**: FR-081, [FR-033](./FR-033-emit-semantic-core-json-schema.md), [FR-031](./FR-031-define-the-semantic-core-declaration-grammar.md), [FR-032](./FR-032-define-the-kernel-scalar-library.md)
+- **Upstream**: FR-081, [FR-022](./FR-022-define-mappings-profiles-and-transformations.md), [FR-023](./FR-023-specify-representation-contracts.md), [FR-033](./FR-033-emit-semantic-core-json-schema.md), [FR-031](./FR-031-define-the-semantic-core-declaration-grammar.md), [FR-032](./FR-032-define-the-kernel-scalar-library.md)
 - **Downstream**: [FR-087](./FR-087-generate-the-kernel-python-package.md), which localizes this bundle in memory for the Python route and changes none of its bytes
 - **Constrained by**: NFR-028, NFR-029, NFR-030
 - **Blocked**: registry publication of this bundle remains pending a separate owner decision
