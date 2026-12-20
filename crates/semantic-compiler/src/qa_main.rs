@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//! Local analytical command line for the semantic compiler.
+#![forbid(unsafe_code)]
+
+use agent_ix_semantic_compiler::qa::{self, Format, MeasurementQuery, Profile, Request, Snapshot};
+use serde::de::DeserializeOwned;
+use std::error::Error;
+use std::fs;
+use std::path::Path;
+use std::process::ExitCode;
+
+fn load<T: DeserializeOwned>(path: &str) -> Result<T, Box<dyn Error>> {
+    Ok(serde_json::from_slice(&fs::read(path)?)?)
+}
+
+fn format(value: &str) -> Result<Format, &'static str> {
+    match value {
+        "ipc" => Ok(Format::Ipc),
+        "parquet" => Ok(Format::Parquet),
+        _ => Err("format must be ipc or parquet"),
+    }
+}
+
+fn output(value: &impl serde::Serialize) -> Result<(), Box<dyn Error>> {
+    serde_json::to_writer(std::io::stdout().lock(), value)?;
+    println!();
+    Ok(())
+}
+
+fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
+    match args {
+        [command, root, repo, rev, workload, timestamp] if command == "inventory" => {
+            output(&Request {
+                repository: repo.clone(), revision: rev.clone(), workload: workload.clone(),
+                materialized_at: timestamp.clone(), contract_revision: qa::QUOIN_CONTRACT.to_owned(),
+                profile: Profile::Full, inputs: qa::inventory(Path::new(root))?,
+            })
+        }
+        [command, request, root, dataset] if command == "build" => {
+            output(&qa::publish(load(request)?, Path::new(root), Path::new(dataset))?)
+        }
+        [command, dataset, selected] if command == "read" => {
+            let snapshot = Snapshot::open(Path::new(dataset))?;
+            output(&qa::read(&snapshot, format(selected)?)?)
+        }
+        [command, request, root, query] if command == "query-json" => {
+            output(&qa::query_json(&load(request)?, Path::new(root), &load(query)?)?)
+        }
+        [command, dataset, selected, query] if command == "query" => {
+            let snapshot = Snapshot::open(Path::new(dataset))?;
+            let query: MeasurementQuery = load(query)?;
+            output(&qa::query_snapshot(&snapshot, format(selected)?, &query)?)
+        }
+        [command, dataset, selected, repo, suite, commit] if command == "scan-status" => {
+            let snapshot = Snapshot::open(Path::new(dataset))?;
+            let rows = qa::read(&snapshot, format(selected)?)?;
+            output(&qa::scan_status(&rows, repo, suite, commit))
+        }
+        [command, dataset, selected, repo, revision, criterion, bindings] if command == "coverage" => {
+            let snapshot = Snapshot::open(Path::new(dataset))?;
+            let rows = qa::read(&snapshot, format(selected)?)?;
+            let bindings: Vec<qa::Binding> = load(bindings)?;
+            output(&qa::coverage(repo, revision, criterion, &bindings, &rows))
+        }
+        _ => Err("usage: semantic-qa inventory ROOT REPO REV WORKLOAD TIMESTAMP | build REQUEST ROOT DATASET | read DATASET FORMAT | query-json REQUEST ROOT QUERY | query DATASET FORMAT QUERY | scan-status DATASET FORMAT REPO SUITE COMMIT | coverage DATASET FORMAT REPO REV CRITERION BINDINGS".into()),
+    }
+}
+
+fn main() -> ExitCode {
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    match run(&args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            if let Some(error) = error.downcast_ref::<qa::Error>() {
+                eprintln!(
+                    "{}",
+                    serde_json::json!({"state":error.code,"message":error.message})
+                );
+            } else {
+                eprintln!("{error}");
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
