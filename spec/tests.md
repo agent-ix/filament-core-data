@@ -2343,3 +2343,12 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2515 | Preserve dataclass presence and refuse explicit null in a non-nullable field | Integration | P0 | FR-183-AC-2 |
 | TC-2516 | Round-trip native payloads through all directed profile pairs | Integration | P0 | FR-184-AC-1 |
 | TC-2517 | Refuse swapped and stale native model envelopes | Integration | P0 | FR-184-AC-2 |
+| TC-2540 | Check native companion manifests, independent model use and advisory retention | Integration | P0 | FR-185-AC-1 |
+| TC-2541 | Compile and exercise native companions with mapped names and aliases | Integration | P0 | FR-185-AC-2 |
+| TC-2546 | Refuse unapproved descriptors and captures before FSL evaluation | Integration | P0 | FR-186-AC-1 |
+| TC-2547 | Refuse unavailable and incompatible installed FSL drivers | Integration | P0 | FR-186-AC-2 |
+| TC-2552 | Apply explicit population coverage, capture and receiver continuity per phase | Integration | P0 | FR-187-AC-1 |
+| TC-2553 | Qualify exact integers and presence from native model admission | Integration | P0 | FR-187-AC-2 |
+| TC-2560 | Compare all generated host verdicts and clause diagnostics against FSL | Integration | P0 | FR-188-AC-1 |
+| TC-2561 | Require explicit non-verdicts for skipped, unbound, unsupported and failed checks | Integration | P0 | FR-188-AC-2 |
+| TC-2570 | Measure the real checked driver and generated native companion routes | Integration | P1 | FR-189-AC-1 |
