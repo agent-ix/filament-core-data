@@ -844,7 +844,7 @@ fn not_nullable<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a str> {
 
 /// Inserts the model validator that refuses a written `null` for an optional
 /// field that is not nullable, which the producer types as `T | None`.
-#[implements("FR-066-AC-38", "FR-087-AC-20")]
+#[implements("FR-066-AC-38", "FR-087-AC-20", "FR-183-AC-2")]
 fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> Result<(), String> {
     let source = package
         .files
@@ -863,32 +863,50 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
         ));
     }
     let listed: Vec<String> = names.iter().map(|name| string(name)).collect();
-    let body = vec![
+    let dataclass = text(package.request, "profileId") == "pydantic_v2_dataclass";
+    let mut body = vec![
         String::new(),
         "    @_semantic_model_validator(mode='before')".to_owned(),
         "    @classmethod".to_owned(),
         format!("    def {NULL_VALIDATOR}(cls, value: object) -> object:"),
-        "        if isinstance(value, _SemanticMapping):".to_owned(),
+        "        supplied = value".to_owned(),
+    ];
+    if dataclass {
+        body.extend([
+            "        if isinstance(value, _SemanticArgsKwargs):",
+            "            supplied = dict(value.kwargs or {})",
+            "            fields = cls.__pydantic_fields__",
+            "            positional = ((name, field) for name, field in fields.items() if field.init is not False and not field.kw_only)",
+            "            for (name, field), item in zip(positional, value.args):",
+            "                supplied.setdefault(field.alias or name, item)",
+            "            for name, field in fields.items():",
+            "                if field.alias and name in supplied and supplied[name] is None:",
+            "                    supplied.setdefault(field.alias, None)",
+        ].map(str::to_owned));
+    }
+    body.extend([
+        "        if isinstance(supplied, _SemanticMapping):".to_owned(),
         format!("            for name in ({},):", listed.join(", ")),
-        "                if name in value and value[name] is None:".to_owned(),
+        "                if name in supplied and supplied[name] is None:".to_owned(),
         "                    raise _SemanticCustomError(".to_owned(),
         format!("                        {},", string(NULL_REFUSED)),
         "                        'an optional field that is not nullable is written null',"
             .to_owned(),
         "                    )".to_owned(),
         "        return value".to_owned(),
-    ];
+    ]);
     lines.splice(end..end, body);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
-    add_imports(
-        &mut rewritten,
-        &BTreeSet::from([
-            "from collections.abc import Mapping as _SemanticMapping".to_owned(),
-            VALIDATOR_IMPORT.to_owned(),
-            ERROR_IMPORT.to_owned(),
-        ]),
-    )?;
+    let mut imports = BTreeSet::from([
+        "from collections.abc import Mapping as _SemanticMapping".to_owned(),
+        VALIDATOR_IMPORT.to_owned(),
+        ERROR_IMPORT.to_owned(),
+    ]);
+    if dataclass {
+        imports.insert("from pydantic_core import ArgsKwargs as _SemanticArgsKwargs".to_owned());
+    }
+    add_imports(&mut rewritten, &imports)?;
     *source = rewritten;
     Ok(())
 }
