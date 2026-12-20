@@ -42,12 +42,12 @@ impl Projection {
     }
 }
 
-#[implements("FR-068-AC-23", "FR-068-AC-32")]
 #[cfg(test)]
 pub(crate) fn generate(read: &ReadIr) -> Projection {
     generate_with_contracts(read, false)
 }
 
+#[implements("FR-068-AC-23", "FR-068-AC-32")]
 pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) -> Projection {
     let bundle = &read.bundle;
     let mut diagnostics = read.diagnostics().to_vec();

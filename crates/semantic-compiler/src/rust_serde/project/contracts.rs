@@ -183,8 +183,8 @@ fn clause_span(clause: &Json) -> Option<host::Span> {
     })
 }
 
-fn phase_clauses<'a>(operation: &Json, member: &str, clauses: &'a [Json]) -> impl Iterator<Item = &'a Json> {
-    list(operation, member).iter().filter_map(Json::as_str).filter_map(|reference| {
+fn phase_clauses<'a>(operation: &'a Json, member: &str, clauses: &'a [Json]) -> impl Iterator<Item = &'a Json> {
+    list(operation, member).iter().filter_map(Json::as_str).filter_map(move |reference| {
         clauses.iter().find(|clause| text(clause, "clauseId") == reference)
     })
 }

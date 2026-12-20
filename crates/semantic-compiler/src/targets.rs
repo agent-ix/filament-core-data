@@ -690,7 +690,7 @@ pub(crate) fn kind_key(kind: &Json) -> Option<(&str, &str)> {
     Some((kind.get("module")?.as_str()?, kind.get("name")?.as_str()?))
 }
 
-fn diagnostic(pointer: String, code: &'static str, message: String) -> Located {
+pub(crate) fn diagnostic(pointer: String, code: &'static str, message: String) -> Located {
     Located {
         pointer,
         code,
