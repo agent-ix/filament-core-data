@@ -9,7 +9,7 @@ use arrow_ipc::{reader::FileReader, writer::FileWriter};
 use chrono::{DateTime, Utc};
 use ix_trace_rs::implements;
 use parquet::{
-    arrow::{arrow_reader::ParquetRecordBatchReaderBuilder, ArrowWriter},
+    arrow::{arrow_reader::ParquetRecordBatchReaderBuilder, ArrowSchemaConverter, ArrowWriter},
     basic::{Compression, ZstdLevel},
     file::properties::WriterProperties,
 };
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 
 pub(super) const BATCH_SIZE: usize = 16;
@@ -387,7 +387,7 @@ fn build(
     serde_json::to_writer(&mut temporary, &pointer)?;
     temporary.flush()?;
     replace(temporary, &output_root.join(CURRENT))?;
-    stage.keep();
+    let _ = stage.keep();
     Ok(manifest)
 }
 
@@ -482,28 +482,47 @@ fn decode_shard(root: &Path, manifest: &Manifest, artifact: &Artifact) -> Result
     Ok(decoded)
 }
 
+type BatchReader =
+    Box<dyn Iterator<Item = std::result::Result<RecordBatch, arrow_schema::ArrowError>>>;
+
 fn open_shard(
     root: &Path,
     manifest: &Manifest,
     artifact: &Artifact,
-) -> Result<(
-    Box<dyn Iterator<Item = std::result::Result<RecordBatch, arrow_schema::ArrowError>>>,
-    Mapping,
-)> {
+) -> Result<(BatchReader, Mapping)> {
     let path = path_in(root, &artifact.path)?;
-    let bytes = fs::read(&path)?;
+    let mut file = File::open(path)?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
     if bytes.len() as u64 != artifact.bytes || digest(&bytes) != artifact.digest {
         return Err(invalid("artifact bytes differ from inventory"));
     }
+    drop(bytes);
+    file.rewind()?;
     let mapping = mapping(&artifact.partition, manifest)?;
-    let file = File::open(path)?;
-    let reader: Box<dyn Iterator<Item = _>> = match artifact.format {
-        Format::Ipc => Box::new(FileReader::try_new(file, None)?),
-        Format::Parquet => Box::new(
-            ParquetRecordBatchReaderBuilder::try_new(file)?
-                .with_batch_size(BATCH_SIZE)
-                .build()?,
-        ),
+    let schema = mapping.schema();
+    let reader: BatchReader = match artifact.format {
+        Format::Ipc => {
+            let reader = FileReader::try_new(file, None)?;
+            if reader.schema() != schema {
+                return Err(invalid(
+                    "IPC schema or metadata differs from the declared mapping",
+                ));
+            }
+            Box::new(reader)
+        }
+        Format::Parquet => {
+            let builder = ParquetRecordBatchReaderBuilder::try_new(file)?;
+            let expected_physical = ArrowSchemaConverter::new().convert(&schema)?;
+            if builder.schema().as_ref() != schema.as_ref()
+                || builder.parquet_schema().root_schema() != expected_physical.root_schema()
+            {
+                return Err(invalid(
+                    "Parquet schema or metadata differs from the declared mapping",
+                ));
+            }
+            Box::new(builder.with_batch_size(BATCH_SIZE).build()?)
+        }
     };
     Ok((reader, mapping))
 }

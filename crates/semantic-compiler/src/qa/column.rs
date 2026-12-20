@@ -215,9 +215,9 @@ impl Mapping {
 
     #[implements("FR-166-AC-1", "FR-166-AC-2")]
     pub(super) fn decode(&self, batch: &RecordBatch) -> Result<Vec<Value>> {
-        if batch.schema().as_ref() != self.schema.as_ref() {
+        if batch.schema().fields() != self.schema.fields() {
             return Err(invalid(
-                "physical Arrow schema or metadata differs from the declared mapping",
+                "physical batch fields differ from the declared mapping",
             ));
         }
         (0..batch.num_rows())
