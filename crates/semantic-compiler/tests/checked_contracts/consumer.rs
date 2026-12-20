@@ -1,15 +1,15 @@
 //! Consumer compiled against the ordinary model and its generated companion.
 #![cfg(test)]
 
-mod generated {
+pub mod generated {
     include!("generated/contracts/checked.rs");
 }
 
-mod changed_clause {
+pub mod changed_clause {
     include!("changed_clause.rs");
 }
 
-mod changed_signature {
+pub mod changed_signature {
     include!("changed_signature.rs");
 }
 

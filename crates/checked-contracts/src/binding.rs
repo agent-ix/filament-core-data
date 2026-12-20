@@ -236,8 +236,11 @@ fn verify_claim<'a>(
     {
         return Err(FailureCode::Binding.into());
     }
-    let nodes = checked["semantic_graph"]["nodes"]
+    let graph = &checked["semantic_graph"];
+    let nodes = graph["nodes"].as_array().ok_or(FailureCode::Binding)?;
+    let rows = graph["operand_rows"]
         .as_array()
+        .filter(|rows| rows.len() == nodes.len())
         .ok_or(FailureCode::Binding)?;
     // Claim paths use node indexes. Graph paths use operand slots; match the
     // referenced anchor/expression after consulting the operand table.
@@ -250,19 +253,30 @@ fn verify_claim<'a>(
     if *state != "state" || *clause != "state_clause" || *kind != phase(check.phase) {
         return Err(FailureCode::Binding.into());
     }
-    let anchor = graph_node(nodes, anchor)?;
-    let expression = graph_node(nodes, expression)?;
-    let clause_node = exactly_one(nodes.iter().filter(|node| {
-        let body = &node["body"];
+    let anchor_index = index(anchor, "node").ok_or(FailureCode::Binding)?;
+    let expression_index = index(expression, "node").ok_or(FailureCode::Binding)?;
+    let anchor = nodes.get(anchor_index).ok_or(FailureCode::Binding)?;
+    let _ = exactly_one(nodes.iter().zip(rows).filter(|(node, row)| {
+        let declaration = &node["node_id"];
+        let Some([state, clause, kind, anchor, expression]) =
+            declaration["path"].as_array().map(Vec::as_slice)
+        else {
+            return false;
+        };
+        let operand = |element: &Value| {
+            row.get(index(element, "operand")?)?
+                .as_u64()
+                .and_then(|number| usize::try_from(number).ok())
+        };
         node["semantic_form"] == "state_clause"
-            && node["node_id"]["package"] == approval.package
-            && body["operation"]["member"]["clause"] == phase(check.phase)
-            && body["arguments"][1]["target"] == anchor["node_id"]
-            && body["arguments"][2]["target"] == expression["node_id"]
+            && declaration["package"] == approval.package
+            && *state == "state"
+            && *clause == "state_clause"
+            && *kind == phase(check.phase)
+            && node["body"]["operation"]["member"]["clause"] == phase(check.phase)
+            && operand(anchor) == Some(anchor_index)
+            && operand(expression) == Some(expression_index)
     }))?;
-    if clause_node["node_id"]["path"][2] != phase(check.phase) {
-        return Err(FailureCode::Binding.into());
-    }
     let context = match check.callable {
         Some(operation) => {
             if anchor["semantic_form"] != "operation_anchor" {
@@ -290,10 +304,6 @@ fn verify_claim<'a>(
     Ok(selector)
 }
 
-fn graph_node<'a>(nodes: &'a [Value], id: &Value) -> Result<&'a Value, Failure> {
-    id["node"]
-        .as_u64()
-        .and_then(|index| usize::try_from(index).ok())
-        .and_then(|index| nodes.get(index))
-        .ok_or_else(|| FailureCode::Binding.into())
+fn index(element: &Value, key: &str) -> Option<usize> {
+    usize::try_from(element.get(key)?.as_u64()?).ok()
 }
