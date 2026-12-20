@@ -206,13 +206,15 @@ pub struct Extension {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConstraintNode {
-    /// IR identity minted from the artifact, field, and constraint keyword.
+    /// IR identity minted from the declaring artifact and constraint keyword,
+    /// with the field name included for a constraint authored on a field.
     pub identity: String,
     /// IR keyword identifying the check to apply.
     pub keyword: String,
     /// Keyword-specific arguments in the IR's JSON representation.
     pub operands: serde_json::Map<String, Value>,
-    /// IR identity of the field to which the constraint applies.
+    /// IR identity of the field or type definition checked by the constraint.
+    /// Constraints on Decimal fields target the synthesized alias definition.
     pub applies_to: String,
     /// Code a validator can report when the constraint fails.
     pub diagnostic_code: String,

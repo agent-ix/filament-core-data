@@ -50,7 +50,8 @@ impl LiftRequest {
 /// What one lift did.
 #[derive(Debug, Clone)]
 pub enum LiftOutcome {
-    /// The frontend could not prepare or write the lift output (FR-099 exit `2`).
+    /// The frontend could not set up the lift, load the bundle or its modules,
+    /// or prepare or write the output. The CLI exits with status 2 (FR-099).
     Refused(Refusal),
     /// At least one blocking diagnostic. Only the diagnostics sidecar is written (exit `1`).
     Blocked {
