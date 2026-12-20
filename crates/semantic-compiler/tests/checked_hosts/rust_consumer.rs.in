@@ -16,10 +16,15 @@ fn complete<T>(value: &T) -> Receiver<'_, T> {
 }
 
 fn main() {
+    if std::env::var_os("FCD_HOST_STARTUP").is_some() {
+        return;
+    }
     let config: Value = serde_json::from_slice(&fs::read("config.json").unwrap()).unwrap();
     let approval: ApprovedPackage = serde_json::from_slice(&fs::read("approval.json").unwrap()).unwrap();
     let bind = |driver| Runtime::new(Path::new(driver), Path::new("handoff"), &approval);
     let runtime = bind(config["driver"].as_str().unwrap());
+    let stale: ApprovedPackage = serde_json::from_slice(&fs::read("stale.json").unwrap()).unwrap();
+    let stale_runtime = Runtime::new(Path::new(config["driver"].as_str().unwrap()), Path::new("handoff"), &stale);
     let yes = Workflow::try_new(true, 1).unwrap();
     let no = Workflow::try_new(false, 1).unwrap();
     let second = Workflow::try_new(true, 2).unwrap();
@@ -48,6 +53,7 @@ fn main() {
         ("foreign_owner", other::invariants(&runtime, &complete(&Other::try_new(true).unwrap()))),
         ("missing_driver", w::invariants(&bind("/missing/fsl"), &current)),
         ("wrong_driver", w::invariants(&bind(config["wrong"].as_str().unwrap()), &current)),
+        ("stale", w::invariants(&stale_runtime, &current)),
     ]);
     for (label, wire) in [
         ("presence_absent", json!({"id": 1})),

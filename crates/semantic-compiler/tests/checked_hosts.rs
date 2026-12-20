@@ -103,6 +103,17 @@ fn native_artifacts(root: &Path, fixture: &Path) {
             .iter()
             .all(|name| !name.starts_with("contracts/") && name != "checked_contracts.py"));
         for file in &defaults {
+            if target == "typescript" && file == "package.json" {
+                let mut checked = read(&root.join(label).join(file));
+                let added = checked["exports"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("./contracts")
+                    .unwrap();
+                assert_eq!(added["types"], "./contracts/checked.ts");
+                assert_eq!(checked, read(&root.join(&plain).join(file)));
+                continue;
+            }
             assert_eq!(
                 fs::read(root.join(&plain).join(file)).unwrap(),
                 fs::read(root.join(label).join(file)).unwrap(),
@@ -194,6 +205,9 @@ fn consumer_runtime(root: &Path, fixture: &Path) -> Value {
     );
     fs::copy(&wrong, root.join("wrong-kind-driver")).unwrap();
     fs::copy(&wrong, root.join("malformed-bridge")).unwrap();
+    let mut stale = read(&root.join("approval.json"));
+    stale["native_content_id"] = json!("different native revision");
+    write(&root.join("stale.json"), &stale);
     let samples = env::var("FCD_HOST_SAMPLES")
         .map_or(Ok(3), |number| number.parse::<usize>())
         .unwrap();
@@ -202,6 +216,7 @@ fn consumer_runtime(root: &Path, fixture: &Path) -> Value {
         "bridge": bridge, "driver": fsl, "handoff": root.join("handoff"),
         "approval": root.join("approval.json"), "hostApproval": root.join("host-approval.json"),
         "descriptor": root.join("ts/contracts/descriptor.json"), "wrong": wrong, "samples": samples,
+        "stale": root.join("stale.json"), "malformed": root.join("malformed-bridge"),
     });
     write(&root.join("config.json"), &config);
     config
@@ -246,6 +261,13 @@ fn python() -> PathBuf {
 }
 
 fn qualify(root: &Path, profile: &str, command: &mut Command, expected: Option<&Value>) -> Value {
+    let startup = Instant::now();
+    successful(command.current_dir(root).env("FCD_HOST_STARTUP", "1"));
+    println!(
+        "{profile} imported model and companion in {} us",
+        startup.elapsed().as_micros()
+    );
+    command.env_remove("FCD_HOST_STARTUP");
     let start = Instant::now();
     let output = successful(command.current_dir(root));
     let elapsed = start.elapsed().as_micros();
@@ -378,6 +400,7 @@ fn assert_verdicts(cases: &Value) {
         ("after_failed", "operation_failed"),
         ("missing_driver", "unavailable"),
         ("wrong_driver", "incompatible_runtime"),
+        ("stale", "stale"),
         ("foreign_owner", "binding"),
         ("presence_absent", "unsupported"),
         ("presence_null", "unsupported"),

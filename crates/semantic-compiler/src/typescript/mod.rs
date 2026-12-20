@@ -85,15 +85,9 @@ pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) ->
     if !losses.is_empty() {
         return Projection::refusal(State::Unsupported, losses);
     }
-    let mut files = match package::render(&model) {
-        Ok(files) => files,
-        Err(error) => {
-            return Projection::refusal(State::Unsupported, vec![loss::package(bundle, error)])
-        }
-    };
-    if include_contracts {
+    let companion = if include_contracts {
         match contracts::render(&model) {
-            Ok(projected) => files.extend(projected),
+            Ok(projected) => projected,
             Err(message) => {
                 return Projection::refusal(
                     State::Unsupported,
@@ -105,7 +99,16 @@ pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) ->
                 );
             }
         }
-    }
+    } else {
+        Vec::new()
+    };
+    let mut files = match package::render(&model, !companion.is_empty()) {
+        Ok(files) => files,
+        Err(error) => {
+            return Projection::refusal(State::Unsupported, vec![loss::package(bundle, error)])
+        }
+    };
+    files.extend(companion);
     diagnostics.extend(advisories(
         bundle.get("ir").unwrap_or(&NULL),
         "TypeScript",

@@ -7,7 +7,10 @@ import { validateWorkflow, validateOther, validatePresence, validateProbeValue }
 import { WorkflowContracts as W, OtherContracts as O, PresenceContracts as P,
     completeSingleton, partial, type Prepared, type Runtime, type Decision } from "./ts/contracts/checked.js";
 
-const config = JSON.parse(readFileSync("config.json", "utf8")) as Runtime & { samples: number; wrong: string };
+const config = JSON.parse(readFileSync("config.json", "utf8")) as Runtime & {
+    samples: number; wrong: string; stale: string; malformed: string;
+};
+if (process.env.FCD_HOST_STARTUP) process.exit(0);
 const population = "ix://agent-ix/checked-contract-demo/workflows";
 function admitted<T>(result: {ok: true; value: T} | {ok: false}): T {
     if (!result.ok) throw Error(JSON.stringify(result));
@@ -53,6 +56,7 @@ const cases: Record<string, Decision[]> = {
     foreign_owner: O.invariants(config, completeSingleton(population, admitted(validateOther({class: true})))),
     missing_driver: W.invariants({...config, driver: "/missing/fsl"}, current),
     wrong_driver: W.invariants({...config, driver: config.wrong}, current),
+    stale: W.invariants({...config, approval: config.stale}, current),
 };
 for (const [name, source] of [["absent", {id: 1}], ["null", {id: 1, note: null}], ["value", {id: 1, note: "x"}]] as const) {
     const native = admitted(validatePresence(source));
@@ -62,6 +66,8 @@ for (const [name, source] of [["absent", {id: 1}], ["null", {id: 1, note: null}]
 }
 const missing = W.invariants({...config, bridge: "/missing/checked-host"}, current)[0].outcome;
 assert.equal("Err" in missing ? missing.Err.code : null, "unavailable");
+const malformed = W.invariants({...config, bridge: config.malformed}, current)[0].outcome;
+assert.equal("Err" in malformed ? malformed.Err.code : null, "invalid_response");
 function timing(call: () => unknown) {
     const times = [];
     for (let sample = 0; sample < config.samples; sample++) {
@@ -81,6 +87,7 @@ console.log(JSON.stringify({cases, times: {
 
 pub(super) const PYTHON: &str = r#"
 import json
+from os import environ
 from pathlib import Path
 from sys import argv
 from time import perf_counter_ns
@@ -101,6 +108,8 @@ runtime = module.Runtime(
     config["bridge"], config["driver"], config["handoff"],
     config["approval"], config["descriptor"], config["hostApproval"],
 )
+if environ.get("FCD_HOST_STARTUP"):
+    raise SystemExit(0)
 
 def native(name, value):
     return TypeAdapter(getattr(models, name)).validate_python(value)
@@ -141,6 +150,7 @@ cases = {
     "foreign_owner": O.invariants(runtime, singleton(population, native("Other", {"class": True}))),
     "missing_driver": W.invariants(replace(runtime, driver="/missing/fsl"), current),
     "wrong_driver": W.invariants(replace(runtime, driver=config["wrong"]), current),
+    "stale": W.invariants(replace(runtime, approval=config["stale"]), current),
 }
 for label, fields in (("absent", {"id": 1}), ("null", {"id": 1, "note": None}), ("value", {"id": 1, "note": "x"})):
     record = native("Presence", fields)
@@ -156,6 +166,8 @@ if profile == "dc":
 
 missing = replace(runtime, bridge="/missing/checked-host")
 assert W.invariants(missing, current)[0]["outcome"]["Err"]["code"] == "unavailable"
+malformed = replace(runtime, bridge=config["malformed"])
+assert W.invariants(malformed, current)[0]["outcome"]["Err"]["code"] == "invalid_response"
 
 def timing(call):
     times = []

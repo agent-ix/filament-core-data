@@ -211,7 +211,7 @@ function call(runtime: Runtime, owner: string, operation: string | null, payload
     }
     const result = spawnSync(runtime.bridge, [runtime.driver, runtime.handoff, runtime.approval,
         runtime.descriptor, runtime.hostApproval], {input, encoding: "utf8", maxBuffer: 16 * 1024 * 1024});
-    if (result.error && typeof result.error.code === "string"
+    if (result.error && "code" in result.error && typeof result.error.code === "string"
         && ["ENOENT", "EACCES", "ENOEXEC", "ENOTDIR"].includes(result.error.code)) {
         return failed("unavailable");
     }
