@@ -110,6 +110,8 @@ The archive and install test runs the same rehearsal. Set
 `FCD_REHEARSAL_CANDIDATE`, `FCD_REHEARSAL_BASELINE` and
 `FCD_REHEARSAL_OUTPUT` to the matching run inputs, then run the Cargo
 `release_rehearsal` test with `--ignored --test-threads=4` through ix-build.
+Set `FCD_REHEARSAL_VERIFY_RETAINED=1` to verify an already completed run's
+result and subjects without repeating installation or builds.
 
 Publication, contract freeze and downstream migration remain on HOLD under
 [PLAT-301](https://linear.app/agent-ix/issue/PLAT-301).

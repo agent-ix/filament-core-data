@@ -46,12 +46,15 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let candidate = env::var("FCD_REHEARSAL_CANDIDATE")?;
     let baseline = env::var("FCD_REHEARSAL_BASELINE")?;
     let run = PathBuf::from(env::var_os("FCD_REHEARSAL_OUTPUT").ok_or("set FCD_REHEARSAL_OUTPUT")?);
-    let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
-        .current_dir(checkout)
-        .args([&candidate, &baseline])
-        .arg(&run)
-        .status()?;
-    assert!(status.success(), "rehearsal failed: {}", run.display());
+    if env::var("FCD_REHEARSAL_VERIFY_RETAINED").as_deref() != Ok("1") {
+        let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
+            .current_dir(checkout)
+            .args([&candidate, &baseline])
+            .arg(&run)
+            .status()?;
+        assert!(status.success(), "rehearsal failed: {}", run.display());
+    }
+    let run = run.canonicalize()?;
 
     let provenance = document(&run, "provenance.json")?;
     assert_eq!(provenance["candidate"]["revision"], candidate);
@@ -242,6 +245,21 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     );
     assert_eq!(historical["strictExit"], 1);
     assert_eq!(historical["strictReportProduced"], false);
+    let receipt = document(&run, "qualification-inputs.json")?;
+    assert_eq!(receipt["sourceRevision"], candidate);
+    assert_eq!(receipt["technicalHolds"], serde_json::json!([]));
+    for (name, artifact) in receipt["subjects"]
+        .as_object()
+        .ok_or("missing receipt subjects")?
+    {
+        let path = artifact["path"].as_str().ok_or("missing artifact path")?;
+        let bytes = fs::read(run.join(path))?;
+        assert_eq!(
+            artifact["sha256"],
+            format!("{:x}", Sha256::digest(bytes)),
+            "{name}"
+        );
+    }
     assert_eq!(assessment["recommendation"], "hold");
     Ok(())
 }
