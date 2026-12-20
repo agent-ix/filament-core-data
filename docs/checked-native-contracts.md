@@ -141,23 +141,23 @@ Node and Python. Times include process transport where applicable.
 
 | Consumer | Prepare first / p50 / p95, ms | Invariant first / p50 / p95, ms | Before first / p50 / p95, ms | After first / p50 / p95, ms |
 | --- | ---: | ---: | ---: | ---: |
-| Direct checked driver | — | 15.41 / 14.60 / 15.23 | 12.72 / 12.98 / 14.09 | 12.82 / 13.53 / 14.41 |
-| Rust | 0.017 / 0.002 / 0.003 | 28.21 / 24.90 / 30.23 | 31.90 / 22.47 / 28.96 | 25.80 / 22.71 / 30.48 |
-| TypeScript on Node | 224.95 / 2.21 / 3.03 | 28.52 / 29.01 / 49.21 | 45.07 / 27.76 / 33.27 | 31.82 / 29.18 / 34.75 |
-| Pydantic v2 | 3.60 / 3.12 / 3.35 | 30.12 / 31.37 / 38.40 | 31.12 / 31.05 / 35.61 | 29.86 / 30.29 / 34.33 |
-| Validating dataclasses | 3.57 / 2.69 / 3.03 | 38.82 / 30.09 / 35.14 | 28.69 / 29.45 / 38.64 | 27.92 / 30.20 / 33.37 |
+| Direct checked driver | — | 14.95 / 14.10 / 14.89 | 13.26 / 13.04 / 14.19 | 13.11 / 13.14 / 14.51 |
+| Rust | 0.011 / 0.002 / 0.003 | 42.58 / 21.78 / 27.77 | 23.46 / 21.32 / 25.91 | 23.62 / 21.29 / 24.24 |
+| TypeScript on Node | 171.72 / 2.45 / 3.08 | 29.08 / 28.33 / 36.77 | 28.55 / 26.30 / 36.47 | 27.42 / 27.20 / 32.84 |
+| Pydantic v2 | 3.49 / 2.66 / 2.97 | 27.45 / 27.81 / 32.96 | 28.50 / 28.76 / 36.18 | 27.05 / 29.19 / 34.87 |
+| Validating dataclasses | 3.50 / 2.71 / 3.02 | 27.50 / 27.99 / 34.12 | 28.03 / 28.14 / 34.84 | 29.26 / 29.89 / 35.13 |
 
-A separate process start and import without evaluation took 251.15 ms for
-Rust, 40.69 ms for Node, 83.33 ms for Pydantic v2 and 70.92 ms for dataclasses.
+A separate process start and import without evaluation took 263.07 ms for
+Rust, 38.87 ms for Node, 79.88 ms for Pydantic v2 and 73.58 ms for dataclasses.
 These are local timings and include the first execution of the freshly
 built consumer or bridge where applicable.
 
 | Component | Generated model bytes | Incremental opt-in bytes |
 | --- | ---: | ---: |
-| Rust | 148,163 | 12,639 |
-| TypeScript | 91,604 | 18,305 |
-| Pydantic v2 | 20,328 | 18,469 |
-| Validating dataclasses | 20,502 | 18,469 |
+| Rust | 162,383 | 19,758 |
+| TypeScript | 100,343 | 24,804 |
+| Pydantic v2 | 24,325 | 24,058 |
+| Validating dataclasses | 24,505 | 24,058 |
 
 The installed debug bridge is 3,556,272 bytes and 872,935 bytes with
 `gzip -n`. The checked handoff is 155,624 bytes, shared by the consumers.
