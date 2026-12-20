@@ -18,8 +18,10 @@ Verify the complete producer and offline resolution evidence in
 
 From the verified candidate archive, run the pinned FR-033 producer in
 comparison mode with the original checkout hidden and network access denied.
-Compare every indexed file against the generated files and inventory. Register
-and resolve every schema and reference through the exact local index.
+Compare every indexed file against the generated files and inventory. Resolve
+each `path` relative to the index directory and compare the index bytes with
+the committed input. Register and resolve every schema and reference through
+the exact local index.
 
 In separate disposable copies, remove the declared `DecimalPolicy.scale`
 property and its required entry, or reopen a sealed object. Preserve each
@@ -30,8 +32,10 @@ target cannot resolve locally. Run the relevant comparison or resolution check.
 ## Expected Results
 
 The 0.4.4 fixture accounts for all 37 files and resolves every reference in
-the local set. The report ties those observations to the archived producer
-and its lock inputs. Each same-identity change fails the byte comparison and
-names the changed file. Each inventory or resolution defect names the affected
+the local set through the existing index-relative paths. The index is
+byte-identical to the committed input. The report ties the derived package,
+schema identities, dialect and reference facts to the archived producer and
+its lock inputs. Each same-identity change fails the byte comparison and names
+the changed file. Each inventory or resolution defect names the affected
 document. A refusal leaves the committed output intact and supplies no passing
 declaration-profile report.

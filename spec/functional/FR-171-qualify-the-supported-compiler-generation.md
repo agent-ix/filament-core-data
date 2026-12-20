@@ -104,7 +104,9 @@ each applicable family, with the cross-release comparisons omitted.
 
 - The candidate receipt SHALL verify the source archive and derived declaration-profile report as external artifact subjects under [FR-170](./FR-170-resolve-the-supported-compiler-generation.md). The tracked report inputs use their source revision and repository-relative paths. The reviewed program packet binds the report through the candidate receipt.
 - When assessing the declaration-profile evidence, both routes SHALL compare each retained tracked input used by the report against its member in the verified source archive. The routes also verify the report's source revision and archive identity against the receipt. Reassessment uses the retained producer and validator observations.
+- Before reading a tracked input, both routes SHALL resolve its repository path and confirm that the source member and corresponding retained file stay within their verified roots.
 - If the required report or tracked input is missing, substituted, mismatched, or outside the archive boundary, then both routes SHALL hold and name the affected evidence. The existing initial target evidence retains its original archive and receipt identities. A future initial target follows the separately reviewed [FR-170](./FR-170-resolve-the-supported-compiler-generation.md) path while the qualified line is empty.
+- If an earlier retained candidate is supplied with a declaration-profile report from a new candidate, then both routes SHALL refuse credit for the mismatched profile observation while preserving the earlier evidence and its identity.
 
 ## Constraints
 
@@ -124,7 +126,7 @@ each applicable family, with the cross-release comparisons omitted.
 | FR-171-AC-5 | A pending deployed-consumer disposition holds the program and publication results and names the consumer despite successful local qualification, and the consumer record distinguishes excluded generation from historic Avro exposure. | Test |
 | FR-171-AC-6 | The historical record preserves the admission failure for the excluded generation with the two obsolete digest members and five disallowed number scalar occurrences. It holds no place in the supported matrix, and the structural exploration is labeled separately. | Test |
 | FR-171-AC-7 | Both routes account for every cataloged required support row and promised writer/reader direction, including the expected outcome and diagnostic. A full passing matrix with exact producer and consumer inputs, installed artifact and toolchain records selected projection results and locked codec observations. A missing target, profile, direction or unexpected outcome holds while the other rows and the structural diff pass. | Test |
-| FR-171-AC-8 | Both routes credit the declaration-profile observation only for the exact reviewed candidate archive, report and tracked inputs. A changed report, substituted tracked input or cross-revision report holds and names the affected subject. The matching observation leaves unresolved consumer and publication decisions held. | Test |
+| FR-171-AC-8 | Both routes credit the declaration-profile observation only for the exact reviewed candidate archive, report and tracked inputs. A missing or changed report, substituted input, out-of-root input or cross-revision report holds and names the affected subject. An out-of-root input is refused before reading its contents. An unchanged new report supplied for the earlier target earns no declaration-profile credit, and the earlier archive and receipt retain their original digests. The matching observation leaves unresolved consumer and publication decisions held. | Test |
 
 ## Dependencies
 
