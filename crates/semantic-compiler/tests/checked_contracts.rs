@@ -158,6 +158,7 @@ exclude = ["generated", "clause-change/generated", "signature-change/generated"]
 [dev-dependencies]
 checked_contracts = {{ package = "agent-ix-checked-contracts", path = {:?} }}
 contract_model = {{ package = "agent-ix-checked-contract-demo", path = "generated" }}
+ix-trace-rs = {{ git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.3" }}
 serde = {{ version = "=1.0.228", features = ["derive"] }}
 serde_json = "=1.0.151"
 "#,

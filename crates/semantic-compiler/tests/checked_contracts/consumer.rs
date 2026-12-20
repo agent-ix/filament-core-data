@@ -19,6 +19,7 @@ use checked_contracts::{
 };
 use contract_model::{support::Nullable, Other, Workflow};
 use generated::workflow::{self, nullable, optional, probe, set};
+use ix_trace_rs::trace;
 use std::{
     env,
     path::{Path, PathBuf},
@@ -54,6 +55,14 @@ fn outcome(decisions: Vec<Decision>) -> Result<Verdict, FailureCode> {
 }
 
 #[test]
+#[trace(
+    "TC-2447",
+    "TC-2452",
+    "TC-2453",
+    "FR-160-AC-2",
+    "FR-162-AC-1",
+    "FR-162-AC-2"
+)]
 fn invariant_and_before_use_real_fsl() {
     let approval = approval();
     let driver = driver();
@@ -80,6 +89,14 @@ fn invariant_and_before_use_real_fsl() {
 }
 
 #[test]
+#[trace(
+    "TC-2455",
+    "TC-2456",
+    "TC-2457",
+    "FR-163-AC-1",
+    "FR-163-AC-2",
+    "FR-163-AC-3"
+)]
 fn post_uses_captured_state_and_exact_return() {
     let approval = approval();
     let driver = driver();
@@ -157,6 +174,7 @@ fn post_uses_captured_state_and_exact_return() {
 }
 
 #[test]
+#[trace("TC-2454", "TC-2458", "FR-162-AC-3", "FR-164-AC-1")]
 fn unsupported_presence_and_invalid_input_have_no_verdict() {
     let approved = approval();
     let driver = driver();
@@ -249,6 +267,14 @@ fn unsupported_presence_and_invalid_input_have_no_verdict() {
 }
 
 #[test]
+#[trace(
+    "TC-2449",
+    "TC-2450",
+    "TC-2451",
+    "FR-161-AC-1",
+    "FR-161-AC-2",
+    "FR-161-AC-3"
+)]
 fn reviewed_binding_precedes_launch() {
     let absent = Path::new("/missing/plat-2353-fsl");
     let approved = approval();

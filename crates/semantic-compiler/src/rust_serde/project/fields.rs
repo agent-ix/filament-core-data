@@ -31,6 +31,7 @@ struct Mapped<'a> {
     constraints: Vec<Constraint<'a>>,
 }
 
+#[implements("FR-160-AC-1")]
 pub(super) fn operation_parameter<'a>(
     context: &Context<'a>,
     owner: &Entry<'_>,
