@@ -240,6 +240,7 @@ exclude = ["rs", "rs_plain"]
 [dependencies]
 contract_model = {{ package = "agent-ix-checked-contract-demo", path = "rs" }}
 checked_contracts = {{ package = "agent-ix-checked-contracts", path = {:?} }}
+serde = {{ version = "=1.0.228", features = ["derive"] }}
 serde_json = "=1.0.151"
 "#,
             compiler.join("../checked-contracts")
@@ -251,6 +252,7 @@ serde_json = "=1.0.151"
         include_str!("checked_hosts/rust_consumer.rs.in"),
     )
     .unwrap();
+    fs::copy(compiler.join("../../Cargo.lock"), root.join("Cargo.lock")).unwrap();
     successful(&mut cargo(root, "build"));
     Command::new(target().join("debug/checked-host-qualification"))
 }

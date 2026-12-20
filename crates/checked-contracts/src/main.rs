@@ -1,6 +1,6 @@
 //! Entry point for the local checked host bridge.
 
-use checked_contracts::host::Installation;
+use agent_ix_checked_contracts::host::Installation;
 use std::{
     io::{self, Write},
     path::Path,
