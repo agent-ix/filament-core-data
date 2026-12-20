@@ -38,3 +38,7 @@ tempfile = "=3.27.0"
 [[test]]
 name = "checked_invariant"
 required-features = ["module-qualification"]
+
+[[test]]
+name = "checked_contracts"
+required-features = ["module-qualification"]

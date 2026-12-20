@@ -173,6 +173,7 @@ macro_rules! rust_error {
 }
 
 mod constructs;
+mod contracts;
 mod defaults;
 mod fields;
 mod graph;
@@ -532,6 +533,15 @@ fn with_loci(ir: &Json, mut diagnostics: Vec<Located>) -> Vec<Located> {
 /// Projects all files of a Rust crate or returns diagnostics with an empty file set.
 #[implements("FR-054-AC-18", "FR-142-AC-7", "FR-055-AC-2", "FR-133-AC-4")]
 pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
+    project_with_contracts(ir, allowed_omissions, false)
+}
+
+#[implements("FR-160-AC-1")]
+pub(crate) fn project_with_contracts(
+    ir: &Json,
+    allowed_omissions: &[&str],
+    include_contracts: bool,
+) -> Projection {
     let types = Types::new(ir);
     let mut diagnostics: Vec<_> = types.refused().to_vec();
     diagnostics.extend(types.default_refusals(ir));
@@ -710,6 +720,18 @@ pub fn project(ir: &Json, allowed_omissions: &[&str]) -> Projection {
             text,
             identity: package_id.clone(),
         });
+    }
+    if include_contracts {
+        match contracts::artifact(ir, &context, &emitted) {
+            Ok(artifact) => files.extend(artifact),
+            Err(failure) => {
+                diagnostics.push(*failure);
+                return Projection {
+                    files: vec![],
+                    diagnostics: with_loci(ir, diagnostics),
+                };
+            }
+        }
     }
     files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
     let records: BTreeSet<_> = emitted

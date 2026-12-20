@@ -22,7 +22,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/semantic-ir", "crates/conformance-adapter", "crates/extraction-frontend", "crates/semantic-schema", "crates/semantic-compiler"]
+members = ["crates/semantic-ir", "crates/conformance-adapter", "crates/extraction-frontend", "crates/semantic-schema", "crates/semantic-compiler", "crates/checked-contracts"]
 exclude = [
 	"crates/consumer-compile-time",
 	"crates/consumer-runtime",

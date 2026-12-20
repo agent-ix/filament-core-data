@@ -472,7 +472,7 @@ fn read_refusal(target: Target, error: JsonError) -> Generation {
     )
 }
 
-#[implements("FR-056-AC-5", "FR-056-AC-14")]
+#[implements("FR-056-AC-5", "FR-056-AC-14", "FR-160-AC-1")]
 fn generate_rust(
     request: &Json,
     document: &Json,
@@ -487,7 +487,14 @@ fn generate_rust(
         .iter()
         .filter_map(Json::as_str)
         .collect();
-    let projected = rust_serde::project::project(document, &omissions);
+    let include_contracts = request
+        .get("backend")
+        .and_then(|backend| backend.get("options"))
+        .and_then(|options| options.get(rust_serde::CONTRACTS_OPTION))
+        .and_then(Json::as_bool)
+        .unwrap_or_default();
+    let projected =
+        rust_serde::project::project_with_contracts(document, &omissions, include_contracts);
     findings.extend(projected.diagnostics);
     let state = if findings.iter().any(|finding| finding.blocking) {
         State::Unsupported
