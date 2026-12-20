@@ -2335,3 +2335,11 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2457 | Check exact adjacent integer results through FSL | Integration | P0 | FR-163-AC-3 |
 | TC-2458 | Preserve missing-input and wrong-kind refusal causes | Unit | P0 | FR-164-AC-1 |
 | TC-2459 | Classify decisive outcomes and non-verdicts | Unit | P0 | FR-164-AC-2 |
+| TC-2510 | Admit pinned native model inputs and refuse missing providers | Integration | P0 | FR-180-AC-1 |
+| TC-2511 | Derive ISO records from the pinned Quoin Markdown | Integration | P0 | FR-181-AC-1 |
+| TC-2512 | Map populated aliases, cardinality and annotations and refuse ambiguity | Integration | P0 | FR-181-AC-2 |
+| TC-2513 | Check scoped identities, relationship resolution and source losses | Integration | P0 | FR-182-AC-1, FR-182-AC-2 |
+| TC-2514 | Construct and validate four generated model profiles with exact scalar values | Integration | P0 | FR-183-AC-1 |
+| TC-2515 | Preserve dataclass presence and refuse explicit null in a non-nullable field | Integration | P0 | FR-183-AC-2 |
+| TC-2516 | Round-trip native payloads through all directed profile pairs | Integration | P0 | FR-184-AC-1 |
+| TC-2517 | Refuse swapped and stale native model envelopes | Integration | P0 | FR-184-AC-2 |
