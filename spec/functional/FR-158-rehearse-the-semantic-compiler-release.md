@@ -13,6 +13,8 @@ relationships:
     type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/FR-007"
     type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-171"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/FR-136"
     type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/NFR-044"
@@ -36,8 +38,9 @@ the compiler release and its consumers.
   revision. Both accept Semantic IR 2.0.0.
 - The repository's locked compiler and generator dependencies and the
   installed Rust, npm, and Python toolchains used for the canaries.
-- The registered conformance corpus and the PLAT-293 program disposition
-  for the candidate and its applicable published comparison boundary.
+- The registered conformance corpus, independently resolved support catalog,
+  and candidate evidence for the program disposition under
+  [FR-171](./FR-171-qualify-the-supported-compiler-generation.md).
 
 ## Outputs
 
@@ -106,14 +109,14 @@ the compiler release and its consumers.
 
 ### Report the publication decision
 
-- The release assessment SHALL check that the [PLAT-293](https://linear.app/agent-ix/issue/PLAT-293)
-  program disposition covers the exact staged candidate source revision and
-  affected comparison artifacts, including the applicable published predecessor.
+- The release assessment SHALL check the exact staged candidate's program
+  disposition against the authoritative initial or successive boundary under
+  [FR-171](./FR-171-qualify-the-supported-compiler-generation.md).
   The rehearsal's local rollback baseline serves a separate purpose.
-- When the applicable program disposition is missing, stale, failed or has open
-  findings, the assessment SHALL recommend hold. A structural diff alone
-  cannot establish program readiness. A recorded owner exception must identify
-  the exact candidate, comparison boundary, and disposition it resolves.
+- When the authority or applicable program disposition is missing, stale,
+  failed or unresolved, the assessment SHALL recommend hold.
+- When the compiler publication route is absent, the assessment SHALL
+  identify that missing route in the publication hold.
 - When a required conformance, install, provenance or rollback check has no
   passing evidence, the release assessment SHALL recommend hold.
 - For an owner-approved compiler publication route, the release assessment
@@ -144,7 +147,7 @@ the compiler release and its consumers.
 | FR-158-AC-4 | The recorded corpus run accounts for every registered comparison and required adapter. Each compiler-dependent adapter uses the extracted candidate's installed executable, whose path and SHA-256 match the rehearsal record. A checkout-built stand-in is refused and an unavailable required adapter yields an incomplete result. | Test |
 | FR-158-AC-5 | Candidate and baseline compiler archives and all three canary archives are checked against their separate staging-time SHA-256 subjects before use. Swapping each archive in turn refuses extraction or installation. Swapping the baseline before rollback refuses that restore. | Test |
 | FR-158-AC-6 | After a successful candidate check and again after a failed check following candidate selection, rollback reselects and runs the original baseline without rebuilding or deleting either artifact. Both exact archives remain retrievable and fresh selection of the withdrawn candidate is refused. A failed restore reports rollback failure separately from the candidate outcome. | Test |
-| FR-158-AC-7 | The assessment recommends go when the applicable PLAT-293 program disposition, all required technical checks, and the approved publication route review pass. It recommends hold for missing, failed, conditional, unknown or otherwise unresolved program evidence, a mismatched candidate or predecessor, or a required technical check without passing evidence. | Test |
+| FR-158-AC-7 | The assessment reports separate technical, program and publication results. An accepted authoritative boundary, a passing applicable program disposition, passing technical checks and approved least-privilege publication route evidence are each necessary for a go recommendation to the owner. The assessment holds for missing or mismatched authority or subjects, unresolved program evidence, an absent route or a failed technical check. The rehearsal runs no registry operation. | Test |
 | FR-158-AC-8 | The assessment records the proposed publication route, required operations, effective permissions and trust scope, and the least-privilege review or explicit publication hold. It lists the local canaries, downstream decisions and rollback steps. | Inspection |
 | FR-158-AC-9 | The bill of materials names the compiler build dependencies and the dependencies of each packaged canary with the versions used in the rehearsal. | Test |
 

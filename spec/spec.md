@@ -419,6 +419,7 @@ Authority is assigned by concern:
 | Functional | [FR-157](./functional/FR-157-declare-typed-operation-failures.md) | Optional typed operation failures and their per-language mapping |
 | Functional | [FR-158](./functional/FR-158-rehearse-the-semantic-compiler-release.md) | Local compiler release rehearsal, artifact canaries, and rollback |
 | Functional | [FR-159](./functional/FR-159-check-a-generated-requirement-with-fsl.md) | Check a generated Requirement with a checked FSL invariant |
+| Functional | [FR-170](./functional/FR-170-resolve-the-supported-compiler-generation.md), [FR-171](./functional/FR-171-qualify-the-supported-compiler-generation.md) | Supported compiler generation authority, release-pair selection and exact compatibility evidence |
 
 ## 6. Decision Status Model
 

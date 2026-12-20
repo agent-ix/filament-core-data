@@ -33,8 +33,8 @@ the Rust burn-down's first stages.
 The four emitted kernel packages SHALL be shown to decide one shared golden
 corpus of kernel instance documents the same way, over five named properties,
 through the conformance corpus and oracle that already exist rather than through
-a comparison invented here, and every one of the four SHALL remain unpublished
-behind `agent-ix/quoin#290`.
+a comparison invented here. All four generated packages remain unpublished
+pending a separate owner publication decision.
 
 The corpus originally recorded cross-language generated-package serialization
 parity as `UA-serialization-parity` naming
@@ -46,10 +46,9 @@ does not close the row itself: NFR-030 makes `conformance/**` a prohibited path
 for issue #11 in its entirety, so the row is closed by its owner, issue #20, on
 evidence this requirement reports and an issue this requirement files.
 
-Generation and publication are separate acts. Issue #11 generates. Publication
-of all four packages passes `agent-ix/quoin#290`, a human sign-off that has not
-moved, and nothing in this requirement, this issue, or any target it invokes
-performs a publication or contacts a registry.
+Issue #11 generates all four packages in a qualification route that performs
+no publication or registry access. The original gate reference
+`agent-ix/quoin#290` (PLAT-280) is a canceled historical record.
 
 ## Inputs
 
@@ -105,9 +104,9 @@ performs a publication or contacts a registry.
 - `packages/semantic-kernel/parity/unmet-area-evidence.md`: the evidence offered
   to issue #20 for closing `UA-serialization-parity`, together with the
   identifier of the issue filed asking that owner to close the row
-- `packages/semantic-kernel/parity/publication-gate.json`: the record naming
-  `agent-ix/quoin#290` as the blocking issue for each of the four packages, and
-  the recorded command list showing no publication command ran
+- `packages/semantic-kernel/parity/publication-gate.json`: the blocked
+  publication status for all four packages, the historical gate reference,
+  and the recorded command list showing no publication command ran
 
 ## Behavior
 
@@ -258,11 +257,10 @@ following, and a disagreement on any one is a disagreement:
 
 ### The publication gate
 
-- Publication of all four kernel packages — the Rust crate, the TypeScript
-  package, the Python package, and the modular JSON Schema artifact — SHALL be
-  blocked on `agent-ix/quoin#290`, and that issue SHALL be named, by its
-  identifier, in `packages/semantic-kernel/parity/publication-gate.json` and in
-  each package's own documentation.
+- The parity harness SHALL retain a blocked publication status for all four
+  kernel packages in its publication record and package documentation pending
+  a separate owner decision. The record retains the canceled
+  `agent-ix/quoin#290` identifier as a historical reference.
 - No step of this requirement, and no `make` target it invokes, SHALL run
   `cargo publish`, `npm publish`, a PyPI upload, or a tag push, and SHALL pass
   no `--registry`, no `--index`, and no publish `--dry-run` — a dry-run publish
@@ -279,13 +277,8 @@ following, and a disagreement on any one is a disagreement:
   `conformance/oracle/index.mjs`, whose addition to `exports` or `files` it
   assigns to the issue #11 publication gate and which this requirement therefore
   leaves unadded.
-- The blocked publication step SHALL be recorded as blocked, naming
-  `agent-ix/quoin#290`, and SHALL NOT be recorded as complete, skipped, not
-  applicable, or out of scope. A gate that is not named in the record is a gate
-  nobody can see has not been passed.
-- Cross-language agreement SHALL NOT be reported as satisfying the publication
-  gate. Agreement is evidence offered to `agent-ix/quoin#290`; the sign-off is a
-  human decision and no measurement in this repository substitutes for it.
+- The parity record SHALL report cross-language agreement separately from
+  approval to publish.
 
 ## Constraints
 
@@ -326,7 +319,7 @@ following, and a disagreement on any one is a disagreement:
 | FR-090-AC-16 | No file under `schema/semantic/v1/` or `docs/semantic-data-system/` differs before and after this requirement's run. | Test |
 | FR-090-AC-17 | The recorded command list for this requirement contains no `cargo publish`, no `npm publish`, no PyPI upload, no tag push, no `--registry`, no `--index`, and no publish `--dry-run`. | Inspection |
 | FR-090-AC-18 | Every generated kernel manifest carries its non-publishable marker; removing `publish = false` from the Rust crate's `Cargo.toml`, or adding a registry entry to any other manifest, fails the gate naming the manifest. | Analysis |
-| FR-090-AC-19 | `packages/semantic-kernel/parity/publication-gate.json` names `agent-ix/quoin#290` for each of the four packages, states the step as blocked, and states it nowhere as complete, skipped, not applicable, or out of scope; a record missing that identifier for any one package fails the gate. | Inspection |
+| FR-090-AC-19 | `packages/semantic-kernel/parity/publication-gate.json` states blocked publication for each of the four packages, retains `agent-ix/quoin#290` as historical, and records the need for a separate owner decision. There is no complete, skipped, not applicable, or out of scope publication step. | Inspection |
 | FR-090-AC-20 | Nothing under `packages/semantic-kernel/`, `packages/semantic-core/generated/`, or `conformance/` appears in the npm package's `files` or `exports`, in the Python distribution's `packages` or `include`, or in any publication workflow, compared against those manifests before and after. | Analysis |
 | FR-090-AC-21 | The full parity run opens no network connection, verified by running with the network denied, and no harness module or decision emitter matches a clock or environment read. | Test |
 | FR-090-AC-22 | Two consecutive full runs produce a byte-identical `packages/semantic-kernel/parity/agreement.json`, and `git status --porcelain` after a run names no path under `conformance/`. | Test |
@@ -336,6 +329,6 @@ following, and a disagreement on any one is a disagreement:
 
 - **Upstream**: [FR-085](./FR-085-generate-the-kernel-typescript-package.md), [FR-086](./FR-086-generate-the-kernel-rust-crate.md), [FR-087](./FR-087-generate-the-kernel-python-package.md), [FR-088](./FR-088-ship-the-modular-kernel-json-schema.md), [FR-089](./FR-089-provide-independent-consumer-examples.md)
 - **Consumed read-only**: `conformance/oracle/index.mjs`, the one declared import surface of the issue #20 corpus, together with `conformance/corpus.json`, `conformance/contract-gaps.json`, `conformance/divergences.json`, `conformance/thresholds.json`, and `conformance/adapters/registry.json`, all owned by `agent-ix/filament-core-data#20` and all prohibited paths for issue #11 under NFR-030
-- **Downstream**: `agent-ix/quoin#290`, the publication sign-off every one of the four packages is blocked on; `agent-ix/filament-core-data#20`, which owns closing the `UA-serialization-parity` row on the evidence this requirement reports; `agent-ix/filament-core-data#7`
+- **Downstream**: the owner publication decision, `agent-ix/filament-core-data#20` for the `UA-serialization-parity` disposition, and `agent-ix/filament-core-data#7` for the program evidence.
 - **Constrained by**: [NFR-028](../non-functional/NFR-028-deterministic-kernel-generation.md), [NFR-029](../non-functional/NFR-029-portable-semantic-kernel-packages.md), [NFR-030](../non-functional/NFR-030-non-disruptive-kernel-packaging.md)
 - **Open contract questions this requirement records rather than decides**: GAP-002, the four-lookahead `sourceLocus` path pattern that cannot compile under RE2 and that the Rust package must hand-write. The former GAP-004 canonicalization ambiguity is settled by [FR-145](./FR-145-name-the-normalized-ir-canonicalization.md). `FR-106` makes presence and multiplicity independent under contract `2.0.0`, the only contract, so no reconciliation gap remains to record

@@ -60,7 +60,7 @@ publication occurred.
 |---|---|---|
 | NFR-025-AC-5 | `src/compiler/index.mjs` exports exactly `buildSemanticIr`, `SEMANTIC_IR_SCHEMA_VERSION`, `compileSemanticIr`, `emitTypeScript`, `emitRust`, `normalizeJsonSchemaForPython`, `runFrontend`, `compilePackage`, `readContractIr`, `normalizeIr`, `inspectIr`, `diffSemanticContract`, and `CONTRACT_IR_VERSION`; adding or removing any symbol fails the export-set test. | Unit |
 | NFR-025-AC-8 | No file this work generates is written under a path this repository publishes, and `npm pack --dry-run` over this repository lists no generated-package file. | Analysis |
-| NFR-025-AC-9 | Every generated `package.json` and every generated source file declares AGPL-3.0-only. | Static |
+| NFR-025-AC-9 | Every generated `package.json` and every generated source file declares AGPL-3.0-or-later. | Static |
 
 ## Dependencies
 

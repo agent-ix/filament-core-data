@@ -100,7 +100,7 @@ emitter also uses the compiler's BaseModel nullability check from
 - The pinned `mypy` at the version the `python-backend` Poetry group resolves SHALL report zero errors over every emitted kernel module and every kernel example under `--strict`. The gate SHALL reach that tree by invoking the pinned checker on the path explicitly, so no `pyproject.toml` member, mypy override, or ruff exclusion is added. There SHALL be no per-module override, no relaxation of `strict`, and no `type: ignore` in generated or example source; a type the checker rejects is a finding, not a configuration problem.
 - Regenerating from the unchanged committed bundle SHALL reproduce the committed kernel tree byte-for-byte, and the `--check` form SHALL fail naming the first differing path when any committed byte is mutated.
 - Two generations from the same bundle, profile, and declared toolchain, each into a fresh scratch root, SHALL produce byte-identical file maps.
-- No PyPI publication, no `poetry publish`, no distribution build, and no tag push happens here. Publication is blocked on `agent-ix/quoin#290`, a human sign-off that has not moved, and on the issue #23 safety gate, and this requirement records that block by name rather than deferring it silently.
+- The kernel Python generation route SHALL leave publication blocked pending a separate owner decision and the issue #23 safety gate. It retains `agent-ix/quoin#290` as a historical gate reference. This route performs no PyPI publication, archive distribution build or tag push.
 - Each kernel example SHALL run under `tests/test_semantic_kernel.py`, importing only the generated package, the standard library, and the family's runtime, constructing a conforming kernel value, round-tripping it, and raising on a value the kernel bundle forbids.
 
 ## Constraints
@@ -111,7 +111,7 @@ emitter also uses the compiler's BaseModel nullability check from
 | FR-087-CON-2 | The committed `packages/semantic-core/generated/json-schema/` bundle SHALL equal what `packages/semantic-core/scripts/generate.mjs` emits, and localization and kernel generation SHALL leave those bytes unchanged, so the localization stays an in-memory transform and [FR-088](./FR-088-ship-the-modular-kernel-json-schema.md)'s byte gate stays green. | Integrity | Analysis |
 | FR-087-CON-3 | The localization pass SHALL remain a schema-to-schema rewrite that post-processes no generated Python source, for the same reason FR-074-CON-1 gives: a text patch over generated code is a hand-written generator by another name. | Integrity | Test |
 | FR-087-CON-4 | The maintainer SHALL NOT emit a package for a family the qualification judges `not-qualified`, nor re-run the qualification with an altered probe set to move a verdict in order to emit one. | Integrity | Test |
-| FR-087-CON-5 | This requirement SHALL add no path under `packages/semantic-kernel/` to `pyproject.toml`'s `packages` or `include`, or to any npm manifest's `files` or `exports`. Publication passes `agent-ix/quoin#290`. | Compliance | Test |
+| FR-087-CON-5 | This requirement SHALL add no path under `packages/semantic-kernel/` to `pyproject.toml`'s `packages` or `include`, or to any npm manifest's `files` or `exports`. | Compliance | Test |
 | FR-087-CON-6 | This requirement SHALL introduce no second generator, no vendored copy, and no fork of `datamodel-code-generator`; the generator stays an attributed, pinned third-party dependency. | Compliance | Static |
 
 ## Acceptance Criteria
@@ -171,4 +171,4 @@ the other measured losses listed in its `README.md` and qualification register.
 
 - **Upstream**: FR-081, [FR-088](./FR-088-ship-the-modular-kernel-json-schema.md), [FR-073](./FR-073-declare-immutable-python-target-profiles.md), [FR-074](./FR-074-prepare-schema-for-python-generation.md), [FR-075](./FR-075-reject-dangerous-generation-inputs.md), [FR-076](./FR-076-run-python-generation-sandboxed.md), [FR-077](./FR-077-qualify-each-python-output-family.md), [FR-078](./FR-078-inspect-generated-python-for-semantic-loss.md), [FR-079](./FR-079-emit-the-python-package-layout.md), [FR-080](./FR-080-type-check-and-validate-generated-python.md), [FR-033](./FR-033-emit-semantic-core-json-schema.md)
 - **Constrained by**: NFR-028, NFR-029, NFR-030
-- **Blocked**: publication of any emitted package passes `agent-ix/quoin#290` and the issue #23 safety gate; neither is decided here
+- **Blocked**: publication of an emitted package remains pending a separate owner decision and the issue #23 safety gate.

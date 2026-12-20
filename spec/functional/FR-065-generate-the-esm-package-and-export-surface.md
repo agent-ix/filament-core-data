@@ -59,7 +59,7 @@ type without acquiring the rest and no framework enters the dependency closure.
 
 - The generated `package.json` SHALL declare `"type": "module"`.
 - The generated `package.json` SHALL declare `"sideEffects": false`, because a side-effecting module cannot be dropped by a bundler.
-- The generated `package.json` SHALL declare `"license": "AGPL-3.0-only"`, as required by [FR-024](./FR-024-define-compilation-and-generated-target-contracts.md).
+- The generated `package.json` SHALL declare `"license": "AGPL-3.0-or-later"`, as required by [FR-024](./FR-024-define-compilation-and-generated-target-contracts.md).
 - The generated `package.json` SHALL declare a `version` equal to the IR document's `package.version`.
 - The generated `package.json` SHALL declare an `exports` map carrying a `"."` entry and one subpath entry for each of `types`, `validators`, `errors`, `identity`, and `metadata`.
 - Every `exports` entry SHALL list its `types` condition before its `default` condition, because a condition map is matched in declaration order.
@@ -95,7 +95,7 @@ type without acquiring the rest and no framework enters the dependency closure.
 
 ### Provenance and typechecking
 
-- Every generated source file SHALL carry an `SPDX-License-Identifier: AGPL-3.0-only` header.
+- Every generated source file SHALL carry an `SPDX-License-Identifier: AGPL-3.0-or-later` header.
 - The generated `LICENSE` SHALL carry the repository's AGPL-3.0 text verbatim.
 - The generated package SHALL typecheck with zero errors under `strict`, `exactOptionalPropertyTypes`, `noUnusedLocals`, and `noUnusedParameters`, because `exactOptionalPropertyTypes` is what makes the absent-versus-`undefined` distinction of FR-064 real rather than nominal, and the two unused-symbol rules are what the repository's own configuration already applies to everything it compiles.
 - The authoritative configuration for that typecheck SHALL be `test/fixtures/backends/typescript/tsconfig.json`, named here so that no reader has to infer which of two configurations governs.
