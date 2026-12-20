@@ -1,7 +1,9 @@
 # Checked Rust contracts
 
-Rust generation emits `contracts/checked.rs` for concrete receivers with
-clauses. The artifact manifest lists the companion. Build the generated model
+Run `semantic-compiler generate --target rust --rust-contracts` to emit
+`contracts/checked.rs` for concrete receivers with clauses. Request documents
+can set `backend.options.checkedContracts` to true. The artifact manifest
+lists the companion when enabled. Build the generated model
 on its own when the application uses only structural validation and Serde.
 The companion supplies optional calls, so the compiler retains
 `CONSTRUCT_MEMBER_UNENFORCED`.

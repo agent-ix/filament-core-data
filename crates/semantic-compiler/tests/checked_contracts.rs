@@ -24,7 +24,7 @@ fn generate(package: &Path, root: &Path) -> String {
         .arg("--diagnostics")
         .arg(root.join("diagnostics.json")));
     run(Command::new(compiler)
-        .args(["generate", "--target", "rust", "--ir"])
+        .args(["generate", "--target", "rust", "--rust-contracts", "--ir"])
         .arg(root.join("ir.json"))
         .arg("--out-root")
         .arg(root.join("generated"))
