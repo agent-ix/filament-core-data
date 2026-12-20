@@ -16,9 +16,9 @@ relationships:
 The checked Rust path adapts generated native values to the FSL evaluator.
 Application code decides when to check and owns execution of the operation.
 
-After SHALL require a separate complete-singleton attestation for the final
-observation. A partial final observation SHALL yield a missing-input
-non-verdict before launch.
+When evaluating a postcondition, the runtime SHALL require a separate
+complete-singleton attestation for the final observation. A partial final
+observation SHALL yield a missing-input non-verdict before launch.
 
 ## Acceptance Criteria
 
