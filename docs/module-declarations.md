@@ -62,7 +62,7 @@ The extension uses the interpreter's native ABI and the Pydantic 2.12.5
 runtime from the project lock. Rebuild for each interpreter and platform.
 No binary, wheel or generated module package is published here.
 
-## Offline qualification
+## Offline qualification for the PLAT-62 input set
 
 Stage the following inputs from immutable releases. No online resolution
 takes place during the test.
@@ -83,13 +83,47 @@ this repository.
 ```sh
 ix-build run --owner peter@draco:FCD-layer3 --ticket PLAT-62 --class block -- \
   cargo test -j4 --offline --locked -p agent-ix-semantic-compiler \
-  --features module-qualification --test module_declarations -- --test-threads=4
+  --features module-qualification --test module_declarations \
+  qualification::native_module_qualification -- --exact --test-threads=4
 ```
 
 The test validates Business samples and all 18 Process artifact examples
 against the original schemas and uses the declared locator for Process
 `standard`. It checks all 32 records with every target. An absent release,
 compiler, interpreter or dependency fails the selected test.
+
+## Offline qualification for Business 0.15.0 and Process 0.42.0
+
+Use the same locked toolchain and provider sets. Stage the published npm
+archives and the separate authored inputs from their corresponding Git tags.
+
+| Environment | Input |
+| --- | --- |
+| `PLAT2235_BUSINESS` | Root of unpacked `@agent-ix/spec-objects-business` 0.15.0 |
+| `PLAT2235_BUSINESS_TYPESPEC` | `typespec/main.tsp` from Business v0.15.0 (`ecfd4b5d19a1cd770af9c54de0d0208452fed60d`) |
+| `PLAT2235_PROCESS` | Root of unpacked `@agent-ix/spec-artifacts-process` 0.42.0 |
+| `PLAT2235_PROCESS_EXAMPLES` | `spec_artifacts_process/examples` from Process v0.42.0 (`a5256232c5d27dcd88722c244404de6673ba117d`) |
+| `PLAT62_CORE` | Root of unpacked `@agent-ix/semantic-core` 0.4.5 |
+
+The Business archive omits the authored TypeSpec entrypoint. The Process
+archive omits the typed record examples. Keep the separately staged authored
+inputs at their own paths. The test reads the manifests and schemas from the
+published archives.
+
+```sh
+ix-build run --ticket PLAT-2235 --class point -- \
+  cargo test -j 4 --offline --locked -p agent-ix-semantic-compiler \
+  --features module-qualification --test module_declarations \
+  qualification::published_native_module_qualification -- --exact --test-threads=4
+```
+
+This test exercises 33 mapped declarations across Rust, TypeScript, Pydantic
+v2 and Python dataclasses. Its Business `schedule` record comes from Quire's
+semantic extraction of `tests/fixtures/valid/business/spec/schedule.md` at
+the pinned Business tag. The test compares the two Business frontends and
+validates the records with the shipped schemas. It exercises required-field and
+comparator refusals and the dataclass presence codec. Release archive
+qualification and publication remain with the module owners.
 
 ## Qualify Quoin Markdown across native profiles
 
