@@ -107,7 +107,7 @@ impl<'a> Graph<'a> {
 
     // Also resolve references that only participate in validation (for
     // example Entity's contains constraint). Never ask a URL retriever.
-    #[implements("FR-155-AC-3")]
+    #[implements("FR-155-AC-3", "FR-155-AC-9")]
     pub(super) fn check_links(&self, doc: &Value) -> Result<(), String> {
         let mut pending = vec![doc];
         let mut visited = BTreeSet::new();
@@ -126,7 +126,22 @@ impl<'a> Graph<'a> {
                             );
                         }
                     }
-                    pending.extend(object.values());
+                    for (key, value) in object {
+                        // A schema map's keys are user names. Even "title"
+                        // or "x-custom" can name a schema in these maps.
+                        match (key.as_str(), value) {
+                            (
+                                "properties" | "patternProperties" | "$defs" | "definitions"
+                                | "dependentSchemas" | "dependencies",
+                                Value::Object(map),
+                            ) => {
+                                pending.extend(map.values());
+                            }
+                            ("const" | "enum" | "default", _) => {}
+                            _ if annotation(key) => {}
+                            _ => pending.push(value),
+                        }
+                    }
                 }
                 _ => {}
             }

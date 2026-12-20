@@ -159,7 +159,8 @@ fn iso_property_choices_preserve_labels_and_reference_presence() {
     let ir = lower(
         json!([{"name":"item","data_schema":{
             "type":"object","properties":{
-                "criticality":{"description":"human decision","anyOf":[
+                "criticality":{"description":"human decision","examples":[{"$ref":false}],
+                    "x-meta":{"$ref":"offline metadata"},"anyOf":[
                     {"type":"string","const":"low"},{"type":"string","const":"medium"},
                     {"type":"string","const":"high"}]},
                 "language":{"anyOf":[{"$ref":url},{"type":"null"}]},
@@ -198,6 +199,17 @@ fn iso_property_choices_preserve_labels_and_reference_presence() {
         assert_eq!(field(key)["presence"], presence);
     }
     assert_eq!(field("plain")["nullable"], false);
+    let error = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "title":{"type":"string","allOf":[{"$ref":"https://example.org/absent.json"}]}
+        }}}]),
+        &docs,
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("unresolved schema https://example.org/absent.json"),
+        "{error}"
+    );
 }
 
 #[trace("TC-2443", "FR-155-AC-9")]
