@@ -146,7 +146,7 @@ struct Invocation<'a> {
     post: Option<SnapshotRef>,
     parameters: &'a BTreeMap<&'static str, NativeValue>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    result: Option<NativeValue>,
+    result: Option<Option<&'a NativeValue>>,
     created: [(); 0],
     deleted: [(); 0],
 }
@@ -239,7 +239,9 @@ fn observations<'a>(
                         identity: identity("post"),
                     }),
                     parameters,
-                    result: result.clone(),
+                    // The pinned invocation reader requires the result member
+                    // after a call. Null represents a void result.
+                    result: post.map(|_| result.as_ref()),
                     created: [],
                     deleted: [],
                 },
@@ -397,7 +399,9 @@ fn classify(code: i32, selector: &str, report: Report) -> Result<Verdict, Failur
         item.axes.settlement.as_str(),
     ) {
         (0, "tested", Some("true"), "closed-scope" | "decisive-witness") => Ok(Verdict::Holds),
-        (10, "refuted", Some("false"), "decisive-counterexample") => Ok(Verdict::Violated),
+        (10, "refuted", Some("false"), "closed-scope" | "decisive-counterexample") => {
+            Ok(Verdict::Violated)
+        }
         _ => Err(Code::InvalidResponse.into()),
     }
 }
@@ -513,7 +517,7 @@ mod tests {
 
     #[test]
     #[trace("TC-2453", "TC-2455", "FR-162-AC-2", "FR-163-AC-1")]
-    fn invocation_omits_unavailable_phases_and_void_result() {
+    fn invocation_omits_future_inputs_and_encodes_void() {
         let tmp = tempfile::tempdir().unwrap();
         let check = Check {
             package: "example/demo",
@@ -553,7 +557,7 @@ mod tests {
             assert!(call.get("pre").is_some());
             assert_eq!(call.get("post").is_some(), post.is_some());
             assert_eq!(clause.observations.contains_key("post"), post.is_some());
-            assert!(call.get("result").is_none());
+            assert_eq!(call.get("result"), post.map(|_| &Value::Null));
         }
     }
 }

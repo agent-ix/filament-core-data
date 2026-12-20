@@ -32,7 +32,9 @@ the owner and operation. Use the operation's `prepare` to capture its
 receiver, population and typed arguments before application mutation.
 Evaluate its `before` checks, then let the application run the operation.
 Pass the same invocation, the final receiver and `Completion::Returned` to
-`after`. Use a unit result for void. The capture retains its original state
+`after`. Use a unit result for void. The pinned driver requires a JSON null
+result member for a completed void call. Before omits the result member.
+The capture retains its original state
 and arguments. After verifies that both snapshots identify the same
 receiver. Each result carries the full native clause identity, source span
 and phase.
