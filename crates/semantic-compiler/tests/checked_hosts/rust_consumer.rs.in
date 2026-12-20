@@ -1,0 +1,96 @@
+use checked_contracts::{ApprovedPackage, Completion, Decision, Receiver, Runtime};
+use contract_model::{Foreign, Measurement, Other, Presence, ProbeValue, Workflow};
+use serde_json::{json, Value};
+use std::{collections::BTreeMap, fs, path::Path, time::Instant};
+
+mod generated {
+    include!("rs/contracts/checked.rs");
+}
+
+use generated::workflow::{self as w, observed_at, probe, sample, set};
+use generated::{foreign, measurement, other, presence};
+
+const POPULATION: &str = "ix://agent-ix/checked-contract-demo/workflows";
+fn complete<T>(value: &T) -> Receiver<'_, T> {
+    Receiver::complete_singleton(POPULATION, value)
+}
+
+fn main() {
+    if std::env::var_os("FCD_HOST_STARTUP").is_some() {
+        return;
+    }
+    let config: Value = serde_json::from_slice(&fs::read("config.json").unwrap()).unwrap();
+    let approval: ApprovedPackage = serde_json::from_slice(&fs::read("approval.json").unwrap()).unwrap();
+    let bind = |driver| Runtime::new(Path::new(driver), Path::new("handoff"), &approval);
+    let runtime = bind(config["driver"].as_str().unwrap());
+    let stale: ApprovedPackage = serde_json::from_slice(&fs::read("stale.json").unwrap()).unwrap();
+    let stale_runtime = Runtime::new(Path::new(config["driver"].as_str().unwrap()), Path::new("handoff"), &stale);
+    let yes = Workflow::try_new(true, 1).unwrap();
+    let no = Workflow::try_new(false, 1).unwrap();
+    let second = Workflow::try_new(true, 2).unwrap();
+    let exact = ProbeValue::try_new(9007199254740992).unwrap();
+    let next = ProbeValue::try_new(9007199254740993).unwrap();
+    let negative = ProbeValue::try_new(-1).unwrap();
+    let current = complete(&yes);
+    let previous = complete(&no);
+    let prepared = probe::prepare(&current, &probe::Arguments { n: exact.clone() }).unwrap();
+    let refusing = probe::prepare(&current, &probe::Arguments { n: negative }).unwrap();
+    let transition = set::prepare(&previous, &set::Arguments { flag: true }).unwrap();
+    let timestamp = json!("2025-01-01T00:00:00Z");
+    let raw_measurement: Measurement = serde_json::from_value(json!({"id":1,"sample":1.5,"observedAt":timestamp})).unwrap();
+    let timestamp_result = serde_json::from_value(timestamp).unwrap();
+    let unsupported = sample::prepare(&current, &sample::Arguments { value: 1.5 }).unwrap_err();
+    assert_eq!(unsupported.code, checked_contracts::FailureCode::Unsupported);
+    let timestamp_capture = observed_at::prepare(&current, &observed_at::Arguments {}).unwrap();
+    let wrong_kind = bind(config["wrongKind"].as_str().unwrap());
+    let mut cases = BTreeMap::<&str, Vec<Decision>>::from([
+        ("invariant_holds", w::invariants(&runtime, &current)),
+        ("invariant_violated", w::invariants(&runtime, &previous)),
+        ("invariant_partial", w::invariants(&runtime, &Receiver::partial(POPULATION, &yes))),
+        ("before_holds", prepared.before(&runtime)),
+        ("before_violated", refusing.before(&runtime)),
+        ("after_holds", prepared.after(&runtime, Some(&current), Completion::Returned(&exact))),
+        ("after_violated", prepared.after(&runtime, Some(&current), Completion::Returned(&next))),
+        ("after_skipped", prepared.after(&runtime, Some(&current), Completion::Skipped)),
+        ("after_failed", prepared.after(&runtime, Some(&current), Completion::Failed)),
+        ("after_missing", prepared.after(&runtime, Some(&current), Completion::Missing)),
+        ("after_partial", prepared.after(&runtime, Some(&Receiver::partial(POPULATION, &yes)), Completion::Returned(&exact))),
+        ("after_foreign_receiver", prepared.after(&runtime, Some(&complete(&second)), Completion::Returned(&exact))),
+        ("after_void", transition.after(&runtime, Some(&current), Completion::Returned(&()))),
+        ("foreign_owner", other::invariants(&runtime, &complete(&Other::try_new(true, 1).unwrap()))),
+        ("foreign_language", foreign::invariants(&bind(config["wrong"].as_str().unwrap()),
+            &complete(&Foreign::try_new(true).unwrap()))),
+        ("missing_driver", w::invariants(&bind("/missing/fsl"), &current)),
+        ("wrong_driver", w::invariants(&bind(config["wrong"].as_str().unwrap()), &current)),
+        ("stale", w::invariants(&stale_runtime, &current)),
+        ("wrong_kind", prepared.after(&wrong_kind, Some(&current), Completion::Returned(&exact))),
+        ("unsupported_receiver", measurement::invariants(&runtime, &complete(&raw_measurement))),
+        ("unsupported_result", timestamp_capture.after(&runtime, Some(&current), Completion::Returned(&timestamp_result))),
+    ]);
+    for (label, wire) in [
+        ("presence_absent", json!({"id": 1})),
+        ("presence_null", json!({"id": 1, "note": null})),
+        ("presence_value", json!({"id": 1, "note": "x"})),
+    ] {
+        let model: Presence = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&model).unwrap(), wire);
+        cases.insert(label, presence::invariants(&runtime, &complete(&model)));
+    }
+    let samples = config["samples"].as_u64().unwrap();
+    let timer = |run: &mut dyn FnMut()| -> Vec<u128> {
+        (0..samples).map(|_| {
+            let start = Instant::now();
+            run();
+            start.elapsed().as_nanos()
+        }).collect()
+    };
+    let timer_runtime = bind(config["driver"].as_str().unwrap());
+    let timer_before_runtime = bind(config["driver"].as_str().unwrap());
+    let timer_after_runtime = bind(config["driver"].as_str().unwrap());
+    println!("{}", json!({"cases": cases, "times": {
+        "invariant": timer(&mut || { assert_eq!(w::invariants(&timer_runtime, &current).len(), 1); }),
+        "prepare": timer(&mut || { let _capture = probe::prepare(&current, &probe::Arguments { n: exact.clone() }).unwrap(); }),
+        "before": timer(&mut || { assert_eq!(prepared.before(&timer_before_runtime).len(), 1); }),
+        "after": timer(&mut || { assert_eq!(prepared.after(&timer_after_runtime, Some(&current), Completion::Returned(&exact)).len(), 1); }),
+    }}));
+}

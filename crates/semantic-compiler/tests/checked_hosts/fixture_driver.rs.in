@@ -1,0 +1,37 @@
+//! Observable negative driver used by the checked host qualification.
+
+use std::{env, fs, path::Path, process::{Command, ExitCode}};
+
+fn main() -> ExitCode {
+    let mut args = env::args_os();
+    let self_path = args.next().unwrap();
+    let mode = Path::new(&self_path).file_name().unwrap();
+    let subcommand = args.next().unwrap();
+    if mode == "malformed-bridge" {
+        println!("{{\"outcome\":{{\"kind\":\"decisions\",\"value\":[]}}}}");
+        return ExitCode::SUCCESS;
+    }
+    if mode.to_str().is_some_and(|name| name.ends_with("-reply")) {
+        println!("{}", fs::read_to_string(Path::new(&self_path).with_extension("json")).unwrap());
+        return ExitCode::SUCCESS;
+    }
+    if subcommand == "--version" {
+        if mode == "wrong-driver" {
+            println!("0.3.1\nFSL revision: incompatible");
+        } else {
+            println!("0.3.1\nFSL revision: b6d0ca0266dc885088d79e7fe696602ca6391b8c");
+        }
+        return ExitCode::SUCCESS;
+    }
+    if mode == "wrong-kind-driver" {
+        let path = "invocation.json";
+        let input = fs::read_to_string(path).unwrap();
+        let original = r#""result":{"integer":"9007199254740992"}"#;
+        assert!(input.contains(original), "{input}");
+        fs::write(path, input.replace(original, r#""result":{"boolean":true}"#)).unwrap();
+        let status = Command::new(env::var_os("FSL").unwrap()).arg(subcommand).args(args).status().unwrap();
+        return ExitCode::from(u8::try_from(status.code().unwrap_or(30)).unwrap());
+    }
+    fs::write(Path::new(&self_path).with_file_name("unexpected-driver-run"), b"run").unwrap();
+    ExitCode::SUCCESS
+}

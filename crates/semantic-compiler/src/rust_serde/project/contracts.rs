@@ -3,12 +3,15 @@
 use super::{
     fields, get, list, name_error, native_scalar, text, Artifact, Context, Entry, ProjectionResult,
 };
+use crate::rust_serde::model::Types;
 use crate::rust_serde::{
     literals::{const_item, rust_string, Literal},
     names::{self, NameCase},
     rows::{self, FieldRefusal},
 };
 use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::vocabulary::Shape;
+use checked_contracts::{host, ValueKind};
 use ix_trace_rs::implements;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fmt::Write};
@@ -96,42 +99,207 @@ pub(super) fn artifact(
     }))
 }
 
-fn kind(context: &Context<'_>, reference: &str) -> Option<&'static str> {
-    let subject = context.types.subject(reference)?;
+fn kind(types: &Types<'_>, reference: &str) -> Option<ValueKind> {
+    let subject = types.subject(reference)?;
     match get(subject.terminal, "scalar")
         .as_str()
         .or_else(|| native_scalar(subject.reference))?
     {
-        "boolean" => Some("Boolean"),
-        "integer" => Some("Integer"),
-        "string" => Some("Text"),
+        "boolean" => Some(ValueKind::Boolean),
+        "integer" => Some(ValueKind::Integer),
+        "string" => Some(ValueKind::Text),
         _ => None,
     }
 }
 
-fn member_kind(context: &Context<'_>, member: &Json) -> Option<&'static str> {
+fn member_kind(types: &Types<'_>, member: &Json) -> Option<ValueKind> {
     (text(member, "presence") != "optional"
         && get(member, "nullable").as_bool() != Some(true)
         && get(get(member, "multiplicity"), "upper").as_i64() == Some(1))
-    .then(|| kind(context, text(member, "typeRef")))
+    .then(|| kind(types, text(member, "typeRef")))
     .flatten()
 }
 
-fn field_kinds(context: &Context<'_>, members: &[&Json]) -> String {
-    let result: Option<Vec<_>> = members
+fn shape(types: &Types<'_>, members: &[&Json]) -> Option<Vec<(String, ValueKind)>> {
+    members
         .iter()
-        .map(|member| {
-            Some(format!(
-                "({}, checked_contracts::ValueKind::{})",
-                rust_string(text(member, "name")),
-                member_kind(context, member)?
-            ))
-        })
-        .collect();
+        .map(|member| Some((text(member, "name").to_owned(), member_kind(types, member)?)))
+        .collect()
+}
+
+fn field_kinds(result: Option<Vec<(String, ValueKind)>>) -> String {
     result.map_or_else(
         || "None".to_owned(),
-        |result| format!("Some(&[{}])", result.join(", ")),
+        |result| {
+            let kinds = result
+                .iter()
+                .map(|(name, kind)| {
+                    format!(
+                        "({}, checked_contracts::ValueKind::{kind:?})",
+                        rust_string(name)
+                    )
+                })
+                .collect::<Vec<_>>();
+            format!("Some(&[{}])", kinds.join(", "))
+        },
     )
+}
+
+struct ReceiverShape<'a> {
+    key: Option<&'a str>,
+    fields: Option<Vec<(String, ValueKind)>>,
+}
+
+fn receiver_shape<'a>(types: &Types<'a>, node: &'a Json) -> ReceiverShape<'a> {
+    let fields = types.fields(node);
+    let declared_keys = list(node, "identityFields");
+    let keys: Vec<_> = fields
+        .iter()
+        .filter(|field| {
+            if !declared_keys.is_empty() {
+                return declared_keys
+                    .iter()
+                    .any(|key| key.as_str() == Some(text(field, "identity")));
+            }
+            list(field, "extensions").iter().any(|extension| {
+                text(extension, "identity") == "ix://agent-ix/semantic-core/ext/identity"
+                    && get(get(extension, "payload"), "identity").as_bool() == Some(true)
+            })
+        })
+        .collect();
+    let key = match keys.as_slice() {
+        [field]
+            if matches!(
+                member_kind(types, field),
+                Some(ValueKind::Integer | ValueKind::Text)
+            ) =>
+        {
+            Some(text(field, "name"))
+        }
+        _ => None,
+    };
+    let kinds = if !keys.is_empty() && key.is_none() {
+        None
+    } else {
+        shape(types, &fields)
+    };
+    ReceiverShape { key, fields: kinds }
+}
+
+fn parameter_shape(types: &Types<'_>, operation: &Json) -> Option<Vec<(String, ValueKind)>> {
+    let frame = get(operation, "frame");
+    if !list(frame, "creates").is_empty() || !list(frame, "deletes").is_empty() {
+        return None;
+    }
+    shape(types, &list(operation, "params").iter().collect::<Vec<_>>())
+}
+
+fn clause_span(clause: &Json) -> Option<host::Span> {
+    let span = get(clause, "sourceSpan");
+    span.as_object()?;
+    Some(host::Span {
+        source: text(span, "sourceIdentity").to_owned(),
+        path: text(span, "path").to_owned(),
+        start: (
+            get(span, "startLine").as_i64().unwrap_or_default(),
+            get(span, "startColumn").as_i64().unwrap_or_default(),
+        ),
+        end: (
+            get(span, "endLine").as_i64().unwrap_or_default(),
+            get(span, "endColumn").as_i64().unwrap_or_default(),
+        ),
+    })
+}
+
+fn phase_clauses<'a>(
+    operation: &'a Json,
+    member: &str,
+    clauses: &'a [Json],
+) -> impl Iterator<Item = &'a Json> {
+    list(operation, member)
+        .iter()
+        .filter_map(Json::as_str)
+        .filter_map(move |reference| {
+            clauses
+                .iter()
+                .find(|clause| text(clause, "clauseId") == reference)
+        })
+}
+
+#[implements("FR-185-AC-1", "FR-186-AC-1")]
+pub(crate) fn descriptor(ir: &Json) -> host::Descriptor {
+    let types = Types::new(ir);
+    let package = get(ir, "package");
+    let clause = |clause: &Json| host::Clause {
+        identity: text(clause, "identity").to_owned(),
+        supported: text(clause, "language") == "filament",
+        span: clause_span(clause),
+    };
+    let owners = list(ir, "types")
+        .iter()
+        .filter_map(|node| {
+            let clauses = list(node, "clauses");
+            let record = matches!(
+                types.shape(node),
+                Some(Shape::Record | Shape::Sequence | Shape::StateMachine)
+            ) || types.kind(node) == "record";
+            if clauses.is_empty() || !record || get(node, "abstract").as_bool() == Some(true) {
+                return None;
+            }
+            let operations = list(node, "operations");
+            let used: BTreeSet<_> = operations
+                .iter()
+                .flat_map(|op| list(op, "pre").iter().chain(list(op, "post")))
+                .filter_map(Json::as_str)
+                .collect();
+            let shape = receiver_shape(&types, node);
+            Some(host::Owner {
+                identity: text(node, "identity").to_owned(),
+                key: shape.key.map(str::to_owned),
+                fields: shape.fields,
+                invariants: clauses
+                    .iter()
+                    .filter(|item| !used.contains(text(item, "clauseId")))
+                    .map(clause)
+                    .collect(),
+                operations: operations
+                    .iter()
+                    .filter_map(|op| {
+                        let before: Vec<_> =
+                            phase_clauses(op, "pre", clauses).map(clause).collect();
+                        let after: Vec<_> =
+                            phase_clauses(op, "post", clauses).map(clause).collect();
+                        if before.is_empty() && after.is_empty() {
+                            return None;
+                        }
+                        let returns = get(op, "returns");
+                        Some(host::Operation {
+                            identity: text(op, "identity").to_owned(),
+                            name: text(op, "name").to_owned(),
+                            arguments: parameter_shape(&types, op),
+                            result: if matches!(returns, Json::Null) {
+                                host::ResultShape::Void
+                            } else {
+                                member_kind(&types, returns).map_or(
+                                    host::ResultShape::Unsupported,
+                                    host::ResultShape::Scalar,
+                                )
+                            },
+                            before,
+                            after,
+                        })
+                    })
+                    .collect(),
+            })
+        })
+        .collect();
+    host::Descriptor {
+        format: host::FORMAT.to_owned(),
+        package: text(package, "identity").to_owned(),
+        version: text(package, "version").to_owned(),
+        content_id: content_id(ir),
+        owners,
+    }
 }
 
 fn unique_names<'a>(
@@ -186,34 +354,11 @@ fn owner(output: &mut String, context: &Context<'_>, entry: &Entry<'_>) -> Proje
         .flat_map(|(operation, _, _)| list(operation, "pre").iter().chain(list(operation, "post")))
         .filter_map(Json::as_str)
         .collect();
-    let fields = context.types.fields(entry.node);
-    let declared_keys = list(entry.node, "identityFields");
-    let keys: Vec<_> = fields
-        .iter()
-        .filter(|field| {
-            if !declared_keys.is_empty() {
-                return declared_keys
-                    .iter()
-                    .any(|key| key.as_str() == Some(text(field, "identity")));
-            }
-            list(field, "extensions").iter().any(|extension| {
-                text(extension, "identity") == "ix://agent-ix/semantic-core/ext/identity"
-                    && get(get(extension, "payload"), "identity").as_bool() == Some(true)
-            })
-        })
-        .collect();
-    let key = match keys.as_slice() {
-        [field] if matches!(member_kind(context, field), Some("Integer" | "Text")) => Some(*field),
-        _ => None,
-    };
-    let kinds = if !keys.is_empty() && key.is_none() {
-        "None".to_owned()
-    } else {
-        field_kinds(context, &fields)
-    };
-    let key = key.map_or_else(
+    let shape = receiver_shape(&context.types, entry.node);
+    let kinds = field_kinds(shape.fields);
+    let key = shape.key.map_or_else(
         || "None".to_owned(),
-        |field| format!("Some({})", rust_string(text(field, "name"))),
+        |field| format!("Some({})", rust_string(field)),
     );
     let _ = writeln!(
         output,
@@ -264,18 +409,14 @@ pub mod {module} {{
 }
 
 fn span(clause: &Json) -> String {
-    let span = get(clause, "sourceSpan");
-    if span.as_object().is_none() {
+    let Some(span) = clause_span(clause) else {
         return "None".to_owned();
-    }
+    };
     format!(
         "Some(checked_contracts::SourceSpan {{ source: {}, path: {}, start: ({}, {}), end: ({}, {}) }})",
-        rust_string(text(span, "sourceIdentity")),
-        rust_string(text(span, "path")),
-        get(span, "startLine").as_i64().unwrap_or_default(),
-        get(span, "startColumn").as_i64().unwrap_or_default(),
-        get(span, "endLine").as_i64().unwrap_or_default(),
-        get(span, "endColumn").as_i64().unwrap_or_default(),
+        rust_string(&span.source),
+        rust_string(&span.path),
+        span.start.0, span.start.1, span.end.0, span.end.1,
     )
 }
 
@@ -320,7 +461,6 @@ fn render_operation(
     let name = text(operation, "name");
     let identity = text(operation, "identity");
     let params = list(operation, "params");
-    let params_refs: Vec<_> = params.iter().collect();
     let arguments = params
         .iter()
         .enumerate()
@@ -337,9 +477,9 @@ fn render_operation(
     let (result_type, result_kind) = if matches!(returns, Json::Null) {
         ("()".to_owned(), "Some(None)".to_owned())
     } else {
-        let kind = member_kind(context, returns).map_or_else(
+        let kind = member_kind(&context.types, returns).map_or_else(
             || "None".to_owned(),
-            |kind| format!("Some(Some(checked_contracts::ValueKind::{kind}))"),
+            |kind| format!("Some(Some(checked_contracts::ValueKind::{kind:?}))"),
         );
         let base = context
             .reference(text(returns, "typeRef"), "", "return type", entry)
@@ -365,12 +505,7 @@ fn render_operation(
             .rust_type;
         (ty.replace("crate::", "contract_model::"), kind)
     };
-    let frame = get(operation, "frame");
-    let parameter_kind = if list(frame, "creates").is_empty() && list(frame, "deletes").is_empty() {
-        field_kinds(context, &params_refs)
-    } else {
-        "None".to_owned()
-    };
+    let parameter_kind = field_kinds(parameter_shape(&context.types, operation));
     let _ = writeln!(
         output,
         "

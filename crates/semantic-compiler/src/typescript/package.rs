@@ -121,7 +121,7 @@ impl fmt::Display for PackageError<'_> {
 }
 
 #[implements("FR-065-AC-1", "FR-065-AC-5", "FR-065-AC-11", "FR-065-AC-23")]
-pub(super) fn render<'a>(model: &Model<'a>) -> Result<Vec<File>, PackageError<'a>> {
+pub(super) fn render<'a>(model: &Model<'a>, checked: bool) -> Result<Vec<File>, PackageError<'a>> {
     let package = model
         .document
         .get("package")
@@ -160,7 +160,7 @@ pub(super) fn render<'a>(model: &Model<'a>) -> Result<Vec<File>, PackageError<'a
         file(
             "package.json",
             "application/json",
-            manifest(owner, name, version),
+            manifest(owner, name, version, checked),
             package_identity.clone(),
         ),
     ];
@@ -206,7 +206,7 @@ fn banner() -> String {
 }
 
 #[implements("FR-024-AC-9")]
-fn manifest(owner: &str, name: &str, version: &str) -> String {
+fn manifest(owner: &str, name: &str, version: &str, checked: bool) -> String {
     let mut output = String::new();
     writeln!(
         output,
@@ -229,9 +229,14 @@ fn manifest(owner: &str, name: &str, version: &str) -> String {
     for (index, (key, module)) in [(".".to_owned(), "index")]
         .into_iter()
         .chain(MODULES.map(|module| (format!("./{module}"), module)))
+        .chain(checked.then(|| ("./contracts".to_owned(), "contracts/checked")))
         .enumerate()
     {
-        let comma = if index < MODULES.len() { "," } else { "" };
+        let comma = if index < MODULES.len() + usize::from(checked) {
+            ","
+        } else {
+            ""
+        };
         writeln!(output, "\t\t{}: {{\n\t\t\t\"types\": \"./{module}.ts\",\n\t\t\t\"default\": \"./{module}.ts\"\n\t\t}}{comma}", literal(&key)).expect("write into String");
     }
     output.push_str("\t}\n}\n");

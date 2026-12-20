@@ -2,6 +2,7 @@
 
 mod adapter;
 mod classify;
+mod contracts;
 mod identity;
 mod identity_header;
 mod loss;
@@ -41,8 +42,13 @@ impl Projection {
     }
 }
 
-#[implements("FR-068-AC-23", "FR-068-AC-32")]
+#[cfg(test)]
 pub(crate) fn generate(read: &ReadIr) -> Projection {
+    generate_with_contracts(read, false)
+}
+
+#[implements("FR-068-AC-23", "FR-068-AC-32")]
+pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) -> Projection {
     let bundle = &read.bundle;
     let mut diagnostics = read.diagnostics().to_vec();
     if diagnostics.iter().any(|diagnostic| diagnostic.blocking) {
@@ -79,12 +85,23 @@ pub(crate) fn generate(read: &ReadIr) -> Projection {
     if !losses.is_empty() {
         return Projection::refusal(State::Unsupported, losses);
     }
-    let files = match package::render(&model) {
+    let companion = if include_contracts {
+        match contracts::render(&model) {
+            Ok(projected) => projected,
+            Err(finding) => {
+                return Projection::refusal(State::Unsupported, vec![*finding]);
+            }
+        }
+    } else {
+        Vec::new()
+    };
+    let mut files = match package::render(&model, !companion.is_empty()) {
         Ok(files) => files,
         Err(error) => {
             return Projection::refusal(State::Unsupported, vec![loss::package(bundle, error)])
         }
     };
+    files.extend(companion);
     diagnostics.extend(advisories(
         bundle.get("ir").unwrap_or(&NULL),
         "TypeScript",

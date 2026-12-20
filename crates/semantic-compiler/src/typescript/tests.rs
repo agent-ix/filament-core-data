@@ -405,7 +405,7 @@ fn format_and_duration_order_are_target_losses_without_admission_errors() {
 fn private_package_compiles_and_validates_through_its_named_barrel() {
     let read = read_ir(INPUT.as_bytes(), ImportedExports::Unknown).expect("valid fixture JSON");
     let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
-    let files = package::render(&model).unwrap_or_else(|error| panic!("{error}"));
+    let files = package::render(&model, false).unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(
         files
             .iter()
@@ -562,7 +562,7 @@ fn field_local_constraints_run_at_the_field_with_the_effective_wire() {
     let read = read_ir(input.to_string().as_bytes(), ImportedExports::Unknown).expect("valid JSON");
     assert!(read.diagnostics().is_empty(), "{:?}", read.diagnostics());
     let model = model::resolve(&read.bundle).unwrap_or_else(|error| panic!("{error}"));
-    let files = package::render(&model).unwrap_or_else(|error| panic!("{error}"));
+    let files = package::render(&model, false).unwrap_or_else(|error| panic!("{error}"));
     let types = &files
         .iter()
         .find(|file| file.path == "types.ts")
@@ -797,7 +797,8 @@ fn a_definition_named_like_a_global_the_package_refers_to_still_compiles() {
             let expected = if *name == "Record" { "Record_" } else { name };
             assert_eq!(rendered, Some(expected), "{kind}: {name}");
         }
-        let files = package::render(&model).unwrap_or_else(|error| panic!("{kind}: {error}"));
+        let files =
+            package::render(&model, false).unwrap_or_else(|error| panic!("{kind}: {error}"));
         compile_package(&files);
     }
 }

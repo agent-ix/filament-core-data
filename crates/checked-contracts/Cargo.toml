@@ -14,3 +14,7 @@ serde_json = { workspace = true, features = ["arbitrary_precision"] }
 sha2 = "=0.10.9"
 tempfile = "=3.27.0"
 thiserror = "=2.0.20"
+
+[[bin]]
+name = "checked-host"
+path = "src/main.rs"

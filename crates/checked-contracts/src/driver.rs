@@ -2,7 +2,7 @@
 
 use crate::{
     input::{ReceiverId, Snapshot},
-    ApprovedPackage, Check, Failure, FailureCode, ModelSource, NativeValue, Verdict,
+    ApprovedPackage, CheckRef, Failure, FailureCode, ModelSource, NativeValue, Verdict,
 };
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ pub(crate) enum Input<'a> {
     Invocation {
         pre: &'a Snapshot,
         post: Option<&'a Snapshot>,
-        parameters: &'a BTreeMap<&'static str, NativeValue>,
+        parameters: &'a BTreeMap<String, NativeValue>,
         result: Option<NativeValue>,
     },
 }
@@ -144,7 +144,7 @@ struct Invocation<'a> {
     pre: SnapshotRef,
     #[serde(skip_serializing_if = "Option::is_none")]
     post: Option<SnapshotRef>,
-    parameters: &'a BTreeMap<&'static str, NativeValue>,
+    parameters: &'a BTreeMap<String, NativeValue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     result: Option<Option<&'a NativeValue>>,
     created: [(); 0],
@@ -191,7 +191,7 @@ fn snapshot(
 #[implements("FR-162-AC-2", "FR-163-AC-1")]
 fn observations<'a>(
     directory: &Path,
-    check: &Check,
+    check: &CheckRef<'_>,
     selector: &'a str,
     input: &'a Input<'_>,
 ) -> Result<Clause<'a>, Failure> {
@@ -265,7 +265,7 @@ pub(crate) fn run(
     driver: &Path,
     directory: &Path,
     approval: &ApprovedPackage,
-    check: &Check,
+    check: &CheckRef<'_>,
     selector: &str,
     input: Input<'_>,
 ) -> Result<Verdict, Failure> {
@@ -292,7 +292,7 @@ pub(crate) fn run(
     decode_outcome(output.status.code(), selector, &output.stdout)
 }
 
-#[implements("FR-164-AC-2")]
+#[implements("FR-164-AC-2", "FR-188-AC-2")]
 fn decode_outcome(code: Option<i32>, selector: &str, stdout: &[u8]) -> Result<Verdict, Failure> {
     let code = code
         .filter(|code| *code != 30)
@@ -412,7 +412,7 @@ fn classify(code: i32, selector: &str, report: Report) -> Result<Verdict, Failur
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{input::ReceiverId, Callable, Phase};
+    use crate::{input::ReceiverId, Callable, Check, Phase};
     use ix_trace_rs::trace;
     use serde_json::json;
 
@@ -551,7 +551,7 @@ mod tests {
                 population: "population".to_owned(),
                 key: "key".to_owned(),
             },
-            owner: "owner",
+            owner: "owner".to_owned(),
             key: "key".to_owned(),
             fields: BTreeMap::new(),
         };
