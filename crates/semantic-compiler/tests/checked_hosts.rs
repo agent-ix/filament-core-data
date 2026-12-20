@@ -297,7 +297,7 @@ fn qualify(root: &Path, profile: &str, command: &mut Command, expected: Option<&
         let p95 = (times.len() * 95).div_ceil(100) - 1;
         println!(
             "{profile} {phase}: first {first} ns, warm p50 {} ns, p95 {} ns ({} warm)",
-            times[times.len() / 2],
+            times[(times.len() - 1) / 2],
             times[p95],
             times.len()
         );
@@ -580,35 +580,46 @@ fn direct_probe(root: &Path, config: &Value) {
     invocation["post"] = json!({"identity":id("post")});
     invocation["result"] = json!({"integer":"9007199254740992"});
     write(&root.join("after.json"), &invocation);
+    let mut inactive = read(&root.join("current.json"));
+    inactive["populations"][0]["objects"][0]["fields"]["class"]["boolean"] = json!(false);
+    write(&root.join("current-false.json"), &inactive);
+    let mut negative = read(&root.join("before.json"));
+    negative["parameters"]["n"]["integer"] = json!("-1");
+    write(&root.join("before-false.json"), &negative);
+    invocation["result"]["integer"] = json!("9007199254740993");
+    write(&root.join("after-false.json"), &invocation);
     let approval = read(&root.join("approval.json"));
     let native = &approval["models"][0];
     let models = json!([{
         "format":native["format"],"source":{"file":"handoff/models/0.json","authority":native["authority"],
         "identity":native["identity"],"document":native["document"],"formal_revision":native["formal_revision"]}
     }]);
-    for (phase, selection, observations) in [
+    for (phase, selection, observations, falsifying) in [
         (
             "invariant",
             json!({"name":"Ready","observation":"current","self":receiver,"anchor":anchor}),
             json!({"current":"current.json"}),
+            json!({"current":"current-false.json"}),
         ),
         (
             "before",
             json!({"name":"Before","observation":"invocation"}),
             json!({"pre":"pre.json","invocation":"before.json"}),
+            json!({"pre":"pre.json","invocation":"before-false.json"}),
         ),
         (
             "after",
             json!({"name":"After","observation":"invocation"}),
             json!({"pre":"pre.json","post":"post.json","invocation":"after.json"}),
+            json!({"pre":"pre.json","post":"post.json","invocation":"after-false.json"}),
         ),
     ] {
         let path = root.join(format!("direct-{phase}.json"));
-        write(
-            &path,
-            &json!({"format":"native-run/1","request":{"models":models,
-            "package":{"directory":"handoff"},"clause":{"selection":{"clause":selection},"observations":observations}}}),
-        );
+        let request = |observations| {
+            json!({"format":"native-run/1","request":{"models":models,
+            "package":{"directory":"handoff"},"clause":{"selection":{"clause":selection},"observations":observations}}})
+        };
+        write(&path, &request(observations));
         let mut times = Vec::new();
         for _ in 0..config["samples"].as_u64().unwrap() {
             let start = Instant::now();
@@ -630,10 +641,23 @@ fn direct_probe(root: &Path, config: &Value) {
         let p95 = (times.len() * 95).div_ceil(100) - 1;
         println!(
             "direct {phase}: first {first} ns, warm p50 {} ns, p95 {} ns ({} warm)",
-            times[times.len() / 2],
+            times[(times.len() - 1) / 2],
             times[p95],
             times.len()
         );
+        write(&path, &request(falsifying));
+        let rejected = command_output(
+            Command::new(driver)
+                .current_dir(root)
+                .arg("run")
+                .arg(&path)
+                .args(["--format", "json"]),
+        );
+        assert_eq!(rejected.status.code(), Some(10));
+        let verdict: Value = serde_json::from_slice(&rejected.stdout).unwrap();
+        assert_eq!(verdict["last_stage"], "S6a");
+        assert_eq!(verdict["items"][0]["axes"]["truth"], "false");
+        assert_eq!(verdict["items"][0]["clause"], selection["name"]);
     }
 }
 

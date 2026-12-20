@@ -145,10 +145,12 @@ fn field_kinds(result: Option<Vec<(String, ValueKind)>>) -> String {
     )
 }
 
-fn receiver_shape<'a>(
-    types: &Types<'a>,
-    node: &'a Json,
-) -> (Option<&'a str>, Option<Vec<(String, ValueKind)>>) {
+struct ReceiverShape<'a> {
+    key: Option<&'a str>,
+    fields: Option<Vec<(String, ValueKind)>>,
+}
+
+fn receiver_shape<'a>(types: &Types<'a>, node: &'a Json) -> ReceiverShape<'a> {
     let fields = types.fields(node);
     let declared_keys = list(node, "identityFields");
     let keys: Vec<_> = fields
@@ -181,7 +183,7 @@ fn receiver_shape<'a>(
     } else {
         shape(types, &fields)
     };
-    (key, kinds)
+    ReceiverShape { key, fields: kinds }
 }
 
 fn parameter_shape(types: &Types<'_>, operation: &Json) -> Option<Vec<(String, ValueKind)>> {
@@ -250,11 +252,11 @@ pub(crate) fn descriptor(ir: &Json) -> host::Descriptor {
                 .flat_map(|op| list(op, "pre").iter().chain(list(op, "post")))
                 .filter_map(Json::as_str)
                 .collect();
-            let (key, fields) = receiver_shape(&types, node);
+            let shape = receiver_shape(&types, node);
             Some(host::Owner {
                 identity: text(node, "identity").to_owned(),
-                key: key.map(str::to_owned),
-                fields,
+                key: shape.key.map(str::to_owned),
+                fields: shape.fields,
                 invariants: clauses
                     .iter()
                     .filter(|item| !used.contains(text(item, "clauseId")))
@@ -352,9 +354,9 @@ fn owner(output: &mut String, context: &Context<'_>, entry: &Entry<'_>) -> Proje
         .flat_map(|(operation, _, _)| list(operation, "pre").iter().chain(list(operation, "post")))
         .filter_map(Json::as_str)
         .collect();
-    let (key, kinds) = receiver_shape(&context.types, entry.node);
-    let kinds = field_kinds(kinds);
-    let key = key.map_or_else(
+    let shape = receiver_shape(&context.types, entry.node);
+    let kinds = field_kinds(shape.fields);
+    let key = shape.key.map_or_else(
         || "None".to_owned(),
         |field| format!("Some({})", rust_string(field)),
     );
