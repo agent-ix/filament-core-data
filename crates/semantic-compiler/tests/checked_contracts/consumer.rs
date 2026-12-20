@@ -336,9 +336,14 @@ fn reviewed_binding_precedes_launch() {
         outcome(capture.before(&self::runtime(absent, &changed))),
         Err(FailureCode::Binding)
     );
-    changed.claims[1].claim = vec!["Changed".to_owned()];
+    changed = approval();
+    changed.claims[2].claim = vec!["Changed".to_owned()];
     assert_eq!(
-        outcome(capture.before(&self::runtime(absent, &changed))),
+        outcome(capture.after(
+            &self::runtime(absent, &changed),
+            Some((POPULATION, &prior)),
+            Completion::Returned(&1),
+        )),
         Err(FailureCode::Binding)
     );
     changed = approval();
