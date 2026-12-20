@@ -88,15 +88,8 @@ pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) ->
     let companion = if include_contracts {
         match contracts::render(&model) {
             Ok(projected) => projected,
-            Err(message) => {
-                return Projection::refusal(
-                    State::Unsupported,
-                    vec![crate::targets::diagnostic(
-                        "/ir/types".to_owned(),
-                        "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
-                        message,
-                    )],
-                );
+            Err(finding) => {
+                return Projection::refusal(State::Unsupported, vec![*finding]);
             }
         }
     } else {

@@ -11,6 +11,10 @@ fn main() -> ExitCode {
         println!("{{\"outcome\":{{\"kind\":\"decisions\",\"value\":[]}}}}");
         return ExitCode::SUCCESS;
     }
+    if mode == "false-holds-bridge" || mode == "false-violated-bridge" {
+        println!("{}", fs::read_to_string(Path::new(&self_path).with_extension("json")).unwrap());
+        return ExitCode::SUCCESS;
+    }
     if subcommand == "--version" {
         if mode == "wrong-driver" {
             println!("0.3.1\nFSL revision: incompatible");

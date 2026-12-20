@@ -9,6 +9,8 @@ scalar ProbeValue extends int64;
 @clause("filament", "Before", "n >= 0")
 @clause("filament", "After", "result = n")
 @clause("filament", "Changed", "self.class = flag and pre(self.class) != self.class")
+@clause("filament", "FloatArgument", "true")
+@clause("filament", "TimestampResult", "true")
 model Workflow {
   @identityField
   id: integer;
@@ -23,11 +25,27 @@ interface WorkflowOperations {
 
   @post("Changed")
   set(flag: boolean): void;
+
+  @pre("FloatArgument")
+  sample(value: float64): void;
+
+  @post("TimestampResult")
+  observedAt(): utcDateTime;
 }
 
 @clause("filament", "Ready", "not self.class")
 model Other {
+  @identityField
+  id: integer;
   `class`: boolean;
+}
+
+@clause("filament", "Measurement", "true")
+model Measurement {
+  @identityField
+  id: integer;
+  sample: float64;
+  observedAt: utcDateTime;
 }
 
 @clause("ocl", "Foreign", "foreign")

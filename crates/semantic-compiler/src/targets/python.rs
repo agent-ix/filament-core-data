@@ -95,8 +95,8 @@ pub(super) fn render(
         }
     };
     if include_contracts {
-        if let Err(message) = contracts::apply(ir, &input, &mut files) {
-            findings.push(failure(message));
+        if let Err(finding) = contracts::apply(ir, &input, &mut files) {
+            findings.push(*finding);
             return Ok(result(target, State::Unsupported, Vec::new(), findings));
         }
     }

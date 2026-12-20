@@ -8,13 +8,16 @@ use crate::{
     array,
     targets::{contracts, File},
 };
-use checked_contracts::{host, Phase};
+use agent_ix_semantic_ir::diag::Located;
+use checked_contracts::{host, Phase, ValueKind};
 use ix_trace_rs::implements;
 use std::fmt::Write;
 
 #[implements("FR-185-AC-1", "FR-185-AC-2", "FR-187-AC-2")]
-pub(super) fn render(model: &Model<'_>) -> Result<Vec<File>, String> {
-    let (descriptor, file, digest) = contracts::descriptor(model.document)?;
+pub(super) fn render(model: &Model<'_>) -> Result<Vec<File>, Box<Located>> {
+    let root = contracts::Site::root(model.document);
+    let (descriptor, file, digest) =
+        contracts::descriptor(model.document).map_err(|message| root.refuse(message))?;
     if descriptor.owners.is_empty() {
         return Ok(Vec::new());
     }
@@ -23,11 +26,21 @@ pub(super) fn render(model: &Model<'_>) -> Result<Vec<File>, String> {
     let digest = literal(&digest);
     let _ = writeln!(output, "const format = {format};\nconst digest = {digest};");
     for owner in &descriptor.owners {
+        let index = array(model.document, "types")
+            .iter()
+            .position(|node| text(node, "identity") == owner.identity)
+            .ok_or_else(|| {
+                root.child("/types").refuse(format!(
+                    "no source for TypeScript receiver {}",
+                    owner.identity
+                ))
+            })?;
+        let site = root.child(&format!("/types/{index}"));
         let entry = model
             .entries
             .iter()
             .find(|entry| text(entry.authored, "identity") == owner.identity)
-            .ok_or_else(|| format!("no TypeScript receiver for {}", owner.identity))?;
+            .ok_or_else(|| site.refuse(format!("no TypeScript receiver for {}", owner.identity)))?;
         let receiver = &entry.name;
         let identity = literal(&owner.identity);
         let fields: Vec<_> = model
@@ -36,19 +49,33 @@ pub(super) fn render(model: &Model<'_>) -> Result<Vec<File>, String> {
             .iter()
             .map(|field| text(field, "name"))
             .collect();
-        let fields = serde_json::to_string(&fields).map_err(|error| error.to_string())?;
-        let invariant = contracts::checks(&descriptor, owner, None, Phase::Invariant)?;
+        let fields =
+            serde_json::to_string(&fields).map_err(|error| site.refuse(error.to_string()))?;
+        let integers = integer_names(owner.fields.as_deref());
+        let invariant = contracts::checks(&descriptor, owner, None, Phase::Invariant)
+            .map_err(|message| site.refuse(message))?;
         let _ = writeln!(output, "
 export const {receiver}Contracts = {{
   invariants(runtime: Runtime, current: Observation<Models.{receiver}>): Decision[] {{
-    return decisions(runtime, {identity}, null, {{phase: 'invariant', current: snapshot(current, {fields})}}, {invariant});
+    return decisions(runtime, {identity}, null, {{phase: 'invariant', current: snapshot(current, {fields}, {integers})}}, {invariant});
   }},
   operations: {{");
         for operation in &owner.operations {
+            let (index, raw_args) = array(entry.authored, "operations")
+                .iter()
+                .enumerate()
+                .find(|(_, node)| text(node, "identity") == operation.identity)
+                .ok_or_else(|| site.refuse(format!("missing operation {}", operation.identity)))?;
+            let site = site.child(&format!("/operations/{index}"));
             let projected = model
                 .operations
                 .get(operation.identity.as_str())
-                .ok_or_else(|| format!("no TypeScript operation for {}", operation.identity))?;
+                .ok_or_else(|| {
+                    site.refuse(format!(
+                        "no TypeScript operation for {}",
+                        operation.identity
+                    ))
+                })?;
             let signature = |member: &super::model::Member<'_>, returns| {
                 let element = if model
                     .entries
@@ -65,36 +92,64 @@ export const {receiver}Contracts = {{
                 .params
                 .iter()
                 .map(|param| {
-                    format!(
+                    if param.element == "never" {
+                        let at = array(raw_args, "params")
+                            .iter()
+                            .position(|node| std::ptr::eq(node, param.authored));
+                        let param_site = at.map_or_else(
+                            || site.child("/params"),
+                            |at| site.child(&format!("/params/{at}")),
+                        );
+                        return Err(param_site.refuse(format!(
+                            "no native TypeScript type for argument {}",
+                            param.name
+                        )));
+                    }
+                    Ok(format!(
                         "{}{}: {}",
                         property(param.name),
                         if param.optional { "?" } else { "" },
                         signature(param, false)
-                    )
+                    ))
                 })
-                .collect::<Vec<_>>()
+                .collect::<Result<Vec<_>, Box<Located>>>()?
                 .join("; ");
-            let raw_args = array(entry.authored, "operations")
-                .iter()
-                .find(|node| text(node, "identity") == operation.identity)
-                .ok_or_else(|| format!("missing operation {}", operation.identity))?;
             let parameters_names: Vec<_> = array(raw_args, "params")
                 .iter()
                 .map(|arg| text(arg, "name"))
                 .collect();
-            let parameters_names =
-                serde_json::to_string(&parameters_names).map_err(|error| error.to_string())?;
+            let parameters_names = serde_json::to_string(&parameters_names)
+                .map_err(|error| site.refuse(error.to_string()))?;
+            let argument_integers = integer_names(operation.arguments.as_deref());
+            let result_integer = matches!(
+                operation.result,
+                host::ResultShape::Scalar(ValueKind::Integer)
+            );
+            if projected
+                .returns
+                .as_ref()
+                .is_some_and(|result| result.element == "never")
+            {
+                return Err(site
+                    .child("/returns")
+                    .refuse("no native TypeScript type for the operation result"));
+            }
             let result = projected
                 .returns
                 .as_ref()
                 .map_or_else(|| "void".to_owned(), |member| signature(member, true));
             let name = property(&operation.name);
             let op = literal(&operation.identity);
-            let before = contracts::checks(&descriptor, owner, Some(operation), Phase::Before)?;
-            let after = contracts::checks(&descriptor, owner, Some(operation), Phase::After)?;
+            let before = contracts::checks(&descriptor, owner, Some(operation), Phase::Before)
+                .map_err(|message| site.refuse(message))?;
+            let after = contracts::checks(&descriptor, owner, Some(operation), Phase::After)
+                .map_err(|message| site.refuse(message))?;
             let _ = writeln!(output, "
     {name}(runtime: Runtime, prior: Observation<Models.{receiver}>, args: {{ {parameters} }}): Prepared<Models.{receiver}, {result}> {{
-      return prepare(runtime, {identity}, {op}, prior, {fields}, pick(args, {parameters_names}), {before}, {after});
+      return prepare(runtime, {identity}, {op}, prior, {{
+        fields: {fields}, integers: {integers}, arguments: pick(args, {parameters_names}, {argument_integers}),
+        resultInteger: {result_integer}, before: {before}, after: {after},
+      }});
     }},");
         }
         output.push_str("  },\n};\n");
@@ -108,6 +163,15 @@ export const {receiver}Contracts = {{
         },
         file,
     ])
+}
+
+fn integer_names(fields: Option<&[(String, ValueKind)]>) -> String {
+    let names: Vec<_> = fields
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|(name, kind)| matches!(kind, ValueKind::Integer).then_some(name))
+        .collect();
+    serde_json::to_string(&names).expect("serializing field names succeeds")
 }
 
 const RUNTIME: &str = r#"
@@ -181,20 +245,26 @@ function isFailure(value: unknown): value is Failure {
             && value.cause.every(part => typeof part === "string")));
 }
 
-function outcome(value: unknown): value is Outcome {
+function outcome(value: unknown, supported: boolean): value is Outcome {
     return record(value) && Object.keys(value).length === 1
-        && (value.Ok === "holds" || value.Ok === "violated" || isFailure(value.Err));
+        && ((supported && (value.Ok === "holds" || value.Ok === "violated")) || isFailure(value.Err));
 }
 
-function pick(value: object, fields: readonly string[]): object | null {
+const invalidInteger = Symbol("invalid integer");
+
+function integer(value: unknown): unknown {
+    return typeof value === "number" && !Number.isSafeInteger(value) ? invalidInteger : value;
+}
+
+function pick(value: object, fields: readonly string[], integers: readonly string[]): object | null {
     if (!record(value)) return null;
     return Object.fromEntries(fields.flatMap(field => Object.hasOwn(value, field)
-        ? [[field, value[field]]]
+        ? [[field, integers.includes(field) ? integer(value[field]) : value[field]]]
         : []));
 }
 
-function snapshot(value: Observation<object>, fields: readonly string[]): Observation<object | null> {
-    return { population: value.population, complete: value.complete, value: pick(value.value, fields) };
+function snapshot(value: Observation<object>, fields: readonly string[], integers: readonly string[]): Observation<object | null> {
+    return { population: value.population, complete: value.complete, value: pick(value.value, fields, integers) };
 }
 
 function call(runtime: Runtime, owner: string, operation: string | null, payload: object): Reply {
@@ -202,7 +272,7 @@ function call(runtime: Runtime, owner: string, operation: string | null, payload
     let input: string;
     try {
         input = JSON.stringify({format, digest, owner, operation, call: payload}, (_key, value: unknown) => {
-            if (typeof value === "number" && !Number.isSafeInteger(value)) {
+            if (value === invalidInteger) {
                 throw new TypeError("integer input exceeds the safe number representation");
             }
             return value;
@@ -240,7 +310,7 @@ function decisions(runtime: Runtime, owner: string, operation: string | null, pa
     if (report.kind === "decisions" && Array.isArray(report.value) && report.value.length === checks.length) {
         const items: unknown[] = report.value;
         if (items.every((item, index) => record(item) &&
-            JSON.stringify(item.check) === JSON.stringify(checks[index]) && outcome(item.outcome))) {
+            JSON.stringify(item.check) === JSON.stringify(checks[index]) && outcome(item.outcome, checks[index].supported))) {
             return items as Decision[];
         }
     }
@@ -248,9 +318,19 @@ function decisions(runtime: Runtime, owner: string, operation: string | null, pa
     return checks.map(check => ({check, outcome: {Err: err}}));
 }
 
+type OperationShape = {
+    fields: readonly string[];
+    integers: readonly string[];
+    arguments: object | null;
+    resultInteger: boolean;
+    before: Check[];
+    after: Check[];
+};
+
 function prepare<M extends object, R>(runtime: Runtime, owner: string, operation: string,
-        prior: Observation<M>, fields: readonly string[], args: object | null, before: Check[], after: Check[]): Prepared<M, R> {
-    const report = call(runtime, owner, operation, {phase: "prepare", prior: snapshot(prior, fields), arguments: args});
+        prior: Observation<M>, shape: OperationShape): Prepared<M, R> {
+    const report = call(runtime, owner, operation,
+        {phase: "prepare", prior: snapshot(prior, shape.fields, shape.integers), arguments: shape.arguments});
     if (report.kind !== "capture" || !record(report.value) || report.value.format !== format
             || report.value.digest !== digest || report.value.owner !== owner || report.value.operation !== operation) {
         return {ok: false, failure: report.kind === "failure" ? report.value : failure("invalid_response")};
@@ -258,9 +338,14 @@ function prepare<M extends object, R>(runtime: Runtime, owner: string, operation
     const archived = JSON.stringify(report.value);
     return {
         ok: true,
-        before: () => decisions(runtime, owner, operation, {phase: "before", capture: JSON.parse(archived)}, before),
-        after: (state, completion) => decisions(runtime, owner, operation,
-            {phase: "after", capture: JSON.parse(archived), final_state: state && snapshot(state, fields), completion}, after),
+        before: () => decisions(runtime, owner, operation, {phase: "before", capture: JSON.parse(archived)}, shape.before),
+        after: (state, completion) => decisions(runtime, owner, operation, {
+            phase: "after", capture: JSON.parse(archived),
+            final_state: state && snapshot(state, shape.fields, shape.integers),
+            completion: shape.resultInteger && completion.kind === "returned"
+              ? {kind: "returned", value: integer(completion.value)}
+              : completion,
+        }, shape.after),
     };
 }
 "#;

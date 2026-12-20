@@ -2,7 +2,7 @@
 
 use super::{failures::document_of, naming};
 use crate::{array, targets::contracts};
-use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::{diag::Located, json::Json};
 use checked_contracts::{host, Phase};
 use ix_trace_rs::implements;
 use std::{
@@ -96,13 +96,25 @@ pub(super) fn apply(
     ir: &Json,
     bundle: &Json,
     files: &mut BTreeMap<String, String>,
-) -> Result<(), String> {
-    let (descriptor, file, digest) = contracts::descriptor(ir)?;
+) -> Result<(), Box<Located>> {
+    let root = contracts::Site::root(ir);
+    let (descriptor, file, digest) =
+        contracts::descriptor(ir).map_err(|message| root.refuse(message))?;
     if descriptor.owners.is_empty() {
         return Ok(());
     }
     if files.contains_key(MODULE) || files.contains_key(&file.path) {
-        return Err("generated Python checked contract module collides with a model".to_owned());
+        let site = array(ir, "types")
+            .iter()
+            .position(|node| {
+                document_of(bundle, text(node, "identity"))
+                    .is_some_and(|(path, _)| naming::module_file(path) == MODULE)
+            })
+            .map_or_else(
+                || root.child("/types"),
+                |index| root.child(&format!("/types/{index}")),
+            );
+        return Err(site.refuse("generated Python checked contract module collides with a model"));
     }
     let mut models = Models {
         bundle,
@@ -114,14 +126,22 @@ pub(super) fn apply(
     let mut functions = String::new();
     let mut export_names = BTreeSet::new();
     for owner in &descriptor.owners {
-        let node = types
-            .get(&owner.identity)
-            .ok_or("missing source of Python receiver")?;
-        let receiver = models.import(&owner.identity)?;
+        let (index, node) = array(ir, "types")
+            .iter()
+            .enumerate()
+            .find(|(_, node)| text(node, "identity") == owner.identity)
+            .ok_or_else(|| {
+                root.child("/types")
+                    .refuse(format!("no source for Python receiver {}", owner.identity))
+            })?;
+        let site = root.child(&format!("/types/{index}"));
+        let receiver = models
+            .import(&owner.identity)
+            .map_err(|message| site.refuse(message))?;
         let class = naming::class_name(text(node, "displayName"));
         let export = format!("{class}Contracts");
         if !export_names.insert(export.clone()) {
-            return Err(format!("duplicate checked Python companion {export}"));
+            return Err(site.refuse(format!("duplicate checked Python companion {export}")));
         }
         let identity = literal(&owner.identity);
         let names: Vec<_> = types
@@ -129,37 +149,43 @@ pub(super) fn apply(
             .iter()
             .map(|field| text(field, "name"))
             .collect();
-        let names = serde_json::to_string(&names).map_err(|error| error.to_string())?;
-        let invariant = literal(&contracts::checks(
-            &descriptor,
-            owner,
-            None,
-            Phase::Invariant,
-        )?);
+        let names =
+            serde_json::to_string(&names).map_err(|error| site.refuse(error.to_string()))?;
+        let invariant = literal(
+            &contracts::checks(&descriptor, owner, None, Phase::Invariant)
+                .map_err(|message| site.refuse(message))?,
+        );
         let _ = writeln!(functions, "
 class {export}:
     @staticmethod
     def invariants(runtime: Runtime, current: Observation[{receiver}]) -> list[Decision]:
         return _decisions(runtime, {identity}, None,
-            {{\"phase\": \"invariant\", \"current\": _snapshot(current, {names})}}, _json.loads({invariant}))");
+            {{\"phase\": \"invariant\", \"current\": _snapshot(current, {receiver}, {names})}}, _json.loads({invariant}))");
         let mut used = BTreeSet::new();
         for operation in &owner.operations {
-            let stem = safe_name(&operation.name)?;
+            let (index, raw) = array(node, "operations")
+                .iter()
+                .enumerate()
+                .find(|(_, raw)| text(raw, "identity") == operation.identity)
+                .ok_or_else(|| {
+                    site.refuse(format!("missing Python operation {}", operation.identity))
+                })?;
+            let site = site.child(&format!("/operations/{index}"));
+            let stem = safe_name(&operation.name).map_err(|message| site.refuse(message))?;
             if !used.insert(stem.clone()) {
-                return Err(format!("duplicate checked Python operation {stem}"));
+                return Err(site.refuse(format!("duplicate checked Python operation {stem}")));
             }
             let op = literal(&operation.identity);
-            let raw = array(node, "operations")
-                .iter()
-                .find(|raw| text(raw, "identity") == operation.identity)
-                .ok_or_else(|| format!("missing Python operation {}", operation.identity))?;
             let arguments = format!("_{class}_{stem}_Arguments");
             let params = array(raw, "params");
             let entries = params
                 .iter()
-                .map(|param| {
+                .enumerate()
+                .map(|(at, param)| {
                     let name = literal(text(param, "name"));
-                    let annotation = models.annotation(param)?;
+                    let annotation = models
+                        .annotation(param)
+                        .map_err(|message| site.child(&format!("/params/{at}")).refuse(message))?;
                     let annotation = if text(param, "presence") == "optional" {
                         format!("NotRequired[{annotation}]")
                     } else {
@@ -167,7 +193,7 @@ class {export}:
                     };
                     Ok(format!("{name}: {annotation}"))
                 })
-                .collect::<Result<Vec<_>, String>>()?
+                .collect::<Result<Vec<_>, Box<Located>>>()?
                 .join(", ");
             let _ = writeln!(
                 declarations,
@@ -175,24 +201,22 @@ class {export}:
             );
             let result = match raw.get("returns") {
                 None | Some(Json::Null) => "None".to_owned(),
-                Some(value) => models.annotation(value)?,
+                Some(value) => models
+                    .annotation(value)
+                    .map_err(|message| site.child("/returns").refuse(message))?,
             };
-            let before = literal(&contracts::checks(
-                &descriptor,
-                owner,
-                Some(operation),
-                Phase::Before,
-            )?);
-            let after = literal(&contracts::checks(
-                &descriptor,
-                owner,
-                Some(operation),
-                Phase::After,
-            )?);
+            let before = literal(
+                &contracts::checks(&descriptor, owner, Some(operation), Phase::Before)
+                    .map_err(|message| site.refuse(message))?,
+            );
+            let after = literal(
+                &contracts::checks(&descriptor, owner, Some(operation), Phase::After)
+                    .map_err(|message| site.refuse(message))?,
+            );
             let _ = writeln!(functions, "
     @staticmethod
     def prepare_{stem}(runtime: Runtime, prior: Observation[{receiver}], args: {arguments}) -> Invocation[{receiver}, {result}] | Failure:
-        return _prepare(runtime, {identity}, {op}, prior, {names}, args, _json.loads({before}), _json.loads({after}))");
+        return _prepare(runtime, {identity}, {op}, prior, {receiver}, {names}, args, _json.loads({before}), _json.loads({after}))");
         }
     }
     let mut source = String::from(RUNTIME);
@@ -220,6 +244,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 import json as _json
+from math import isfinite as _finite
 from pathlib import Path
 import subprocess as _subprocess
 from typing import Any, Literal, NotRequired, TypedDict
@@ -294,25 +319,28 @@ def _is_failure(value: object) -> bool:
     )
 
 
-def _outcome(value: object) -> bool:
+def _outcome(value: object, supported: bool) -> bool:
     return isinstance(value, dict) and len(value) == 1 and (
-        value.get("Ok") in ("holds", "violated") or _is_failure(value.get("Err"))
+        (supported and value.get("Ok") in ("holds", "violated")) or _is_failure(value.get("Err"))
     )
 
 
 def _wire(value: Any):
+    value = getattr(value, "root", value)
     if isinstance(value, dict):
         return {name: _wire(member) for name, member in value.items()}
     if isinstance(value, list):
         return [_wire(member) for member in value]
-    return getattr(value, "root", value)
+    if value is None or isinstance(value, (str, int)) or isinstance(value, float) and _finite(value):
+        return value
+    return {"unsupported_native_value": True}
 
 
-def _snapshot(observation: Observation, names: list[str]) -> dict:
+def _snapshot(observation: Observation, receiver: type, names: list[str] | tuple[str, ...]) -> dict:
     model = observation.value
-    fields = getattr(type(model), "__pydantic_fields__", None)
-    if fields is None:
+    if type(model) is not receiver:
         return {"population": observation.population, "complete": observation.complete, "value": None}
+    fields = receiver.__pydantic_fields__
     written = getattr(model, "__pydantic_fields_set__", None)
     recorded = getattr(model, "_semantic_present", None)
     result = {}
@@ -374,7 +402,7 @@ def _decisions(runtime: Runtime, owner: str, operation: str | None, payload: dic
         checks: list[dict]) -> list[Decision]:
     kind, value = _call(runtime, owner, operation, payload)
     if kind == "decisions" and isinstance(value, list) and len(value) == len(checks) and all(
-        isinstance(item, dict) and item.get("check") == check and _outcome(item.get("outcome"))
+        isinstance(item, dict) and item.get("check") == check and _outcome(item.get("outcome"), check["supported"])
         for item, check in zip(value, checks)
     ):
         return value
@@ -388,6 +416,7 @@ class Invocation[M, R]:
     _owner: str
     _operation: str
     _archive: str
+    _receiver: type[M]
     _fields: tuple[str, ...]
     _before: str
     _after: str
@@ -397,20 +426,20 @@ class Invocation[M, R]:
             {"phase": "before", "capture": _json.loads(self._archive)}, _json.loads(self._before))
 
     def after(self, state: Observation[M] | None, completion: Completion[R]) -> list[Decision]:
-        final = _snapshot(state, self._fields) if state is not None else None
+        final = _snapshot(state, self._receiver, self._fields) if state is not None else None
         return _decisions(self._runtime, self._owner, self._operation,
             {"phase": "after", "capture": _json.loads(self._archive),
                 "final_state": final, "completion": _wire(completion)}, _json.loads(self._after))
 
 
-def _prepare(runtime, owner, operation, prior, fields, arguments, before, after):
+def _prepare(runtime, owner, operation, prior, receiver, fields, arguments, before, after):
     kind, value = _call(runtime, owner, operation,
-        {"phase": "prepare", "prior": _snapshot(prior, fields), "arguments": _wire(arguments)})
+        {"phase": "prepare", "prior": _snapshot(prior, receiver, fields), "arguments": _wire(arguments)})
     if kind == "failure":
         return value
     if kind != "capture" or not isinstance(value, dict) or value.get("format") != _FORMAT \
             or value.get("digest") != _DIGEST or value.get("owner") != owner or value.get("operation") != operation:
         return Failure(code="invalid_response", cause=None)
-    return Invocation(runtime, owner, operation, _json.dumps(value), tuple(fields),
+    return Invocation(runtime, owner, operation, _json.dumps(value), receiver, tuple(fields),
         _json.dumps(before), _json.dumps(after))
 "#;
