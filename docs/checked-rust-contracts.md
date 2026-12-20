@@ -64,3 +64,6 @@ running the fixture.
 ```sh
 ix-build run --class block -- cargo test --locked -j 4 -p agent-ix-semantic-compiler --features module-qualification --test checked_contracts -- --test-threads=4
 ```
+
+For optional TypeScript and Python consumers and a transport comparison, see
+[Checked native contracts](checked-native-contracts.md).

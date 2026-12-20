@@ -116,3 +116,47 @@ that can admit the same checked package and typed observations without those
 native facilities. The native bridge avoids a separate Node addon and Python
 extension while adding a process hop to each host call.
 [Driver release](https://github.com/agent-ix/filament-driver/releases/tag/v0.3.1) · [Pinned FSL command manifest](https://github.com/agent-ix/filament-spec-language/blob/b6d0ca0266dc885088d79e7fe696602ca6391b8c/fsl-command/Cargo.toml) · [Pinned JIT manifest](https://github.com/agent-ix/filament-spec-language/blob/b6d0ca0266dc885088d79e7fe696602ca6391b8c/fsl-jit/Cargo.toml)
+
+## Measured comparison
+
+The qualified host was macOS 26.4.1 ARM64 with Rust 1.100.0 debug builds,
+Node 26.13.1, Python 3.13.13 and Pydantic 2.12.5. The direct checked-driver
+baseline uses the same current, prior, final and invocation values as the
+positive Workflow consumer cases. Each phase measured one first call and 20
+further calls in the same host process. The baseline samples each start
+`fsl`. Rust checks driver identity once per runtime. Node and Python launch
+a bridge for each call, with a fresh adapter instance for explicit evaluation.
+Preparation is a local capture in Rust and a bridge call without FSL in
+Node and Python. Times include process transport where applicable.
+
+| Consumer | Prepare first / p50 / p95, ms | Invariant first / p50 / p95, ms | Before first / p50 / p95, ms | After first / p50 / p95, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Direct checked driver | — | 15.41 / 14.60 / 15.23 | 12.72 / 12.98 / 14.09 | 12.82 / 13.53 / 14.41 |
+| Rust | 0.017 / 0.002 / 0.003 | 28.21 / 24.90 / 30.23 | 31.90 / 22.47 / 28.96 | 25.80 / 22.71 / 30.48 |
+| TypeScript on Node | 224.95 / 2.21 / 3.03 | 28.52 / 29.01 / 49.21 | 45.07 / 27.76 / 33.27 | 31.82 / 29.18 / 34.75 |
+| Pydantic v2 | 3.60 / 3.12 / 3.35 | 30.12 / 31.37 / 38.40 | 31.12 / 31.05 / 35.61 | 29.86 / 30.29 / 34.33 |
+| Validating dataclasses | 3.57 / 2.69 / 3.03 | 38.82 / 30.09 / 35.14 | 28.69 / 29.45 / 38.64 | 27.92 / 30.20 / 33.37 |
+
+A separate process start and import without evaluation took 251.15 ms for
+Rust, 40.69 ms for Node, 83.33 ms for Pydantic v2 and 70.92 ms for dataclasses.
+These are local timings and include the first execution of the freshly
+built consumer or bridge where applicable.
+
+| Component | Generated model bytes | Incremental opt-in bytes |
+| --- | ---: | ---: |
+| Rust | 148,163 | 12,639 |
+| TypeScript | 91,604 | 18,305 |
+| Pydantic v2 | 20,328 | 18,469 |
+| Validating dataclasses | 20,502 | 18,469 |
+
+The installed debug bridge is 3,556,272 bytes and 872,935 bytes with
+`gzip -n`. The checked handoff is 155,624 bytes, shared by the consumers.
+The exercised macOS ARM64 driver archive is 89,228,847 bytes. Its SHA-256
+is `117cceaaee418c5053422ac8614e5cf257bebeefaa893f3d732488c23904880d`.
+The archived binaries match the installed `fsl` (298,299,888 bytes) and
+plugin launcher (480,080 bytes). The release also lists macOS x64
+(95,578,394 bytes), Linux ARM64 (97,121,203 bytes), and Linux x64
+(101,288,854 bytes). The latter three configurations were unexercised here.
+The Linux release workflow checks a GLIBC 2.43 ceiling. A per-binary Linux ABI
+minimum was not measured.
+[Release archives](https://github.com/agent-ix/filament-driver/releases/tag/v0.3.1) · [Release workflow](https://github.com/agent-ix/filament-driver/blob/v0.3.1/.github/workflows/release.yml)
