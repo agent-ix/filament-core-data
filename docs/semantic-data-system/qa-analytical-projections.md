@@ -53,29 +53,31 @@ All 55 input files passed the historical Quoin reader at the pinned QA and Quoin
 
 | Corpus | Input files | Source JSON bytes | IPC bytes | Parquet bytes | Dual conversion, including validation |
 | --- | ---: | ---: | ---: | ---: | --- |
-| qa-corpus 6ed4c3be | 4 | 2,068,527 | 1,343,847 | 1,813,845 | 134 ms, 61 MB peak RSS |
-| Quoin 82cb52b6 | 51 | 61,043,011 | 39,973,949 | 19,382,087 | 1,649 ms, 573 MB peak RSS |
+| qa-corpus 6ed4c3be | 4 | 2,068,527 | 1,343,847 | 1,813,845 | 136 ms, 62 MB peak RSS |
+| Quoin 82cb52b6 | 51 | 61,043,011 | 39,973,949 | 19,382,087 | 1,561 ms, 578 MB peak RSS |
 
 IPC and Parquet totals each include the shared pointer and manifest. The runs used the full-preservation profile.
 
 | Query | Matched observations | Format | Files opened | Scan ms, median (range) | Peak RSS MB, median (range) |
 | --- | ---: | --- | ---: | ---: | ---: |
-| QA full | 919 | JSON | 4 | 16.08 (15.82–16.58) | 18.9 (18.9–21.0) |
-| QA full | 919 | IPC | 2 | 17.71 (17.41–18.37) | 24.1 (21.9–24.2) |
-| QA full | 919 | Parquet | 2 | 19.95 (19.71–20.68) | 25.5 (25.2–27.6) |
-| QA gap count, Aug 29 | 3 | JSON | 4 | 13.45 (13.15–13.93) | 17.4 (17.0–17.5) |
-| QA gap count, Aug 29 | 3 | IPC | 1 | 12.68 (12.54–13.17) | 19.9 (19.8–21.4) |
-| QA gap count, Aug 29 | 3 | Parquet | 1 | 14.11 (13.82–14.94) | 24.6 (23.1–24.7) |
-| QA detection recall, Aug 29 | 783 | JSON | 4 | 15.44 (15.23–15.70) | 19.8 (18.2–19.8) |
-| QA detection recall, Aug 29 | 783 | IPC | 1 | 15.62 (15.15–16.52) | 21.6 (20.1–21.7) |
-| QA detection recall, Aug 29 | 783 | Parquet | 1 | 16.56 (16.37–16.91) | 24.9 (23.3–25.0) |
-| Quoin full | 15,145 | JSON | 51 | 288.91 (288.24–292.76) | 345.6 (316.8–345.6) |
-| Quoin full | 15,145 | IPC | 6 | 324.72 (322.71–330.48) | 348.9 (317.7–349.6) |
-| Quoin full | 15,145 | Parquet | 6 | 319.77 (308.06–320.31) | 374.4 (374.1–379.1) |
-| Quoin finding precision, Aug 26 | 275 | JSON | 51 | 248.05 (245.23–265.47) | 280.3 (280.2–280.8) |
-| Quoin finding precision, Aug 26 | 275 | IPC | 1 | 16.09 (15.87–16.50) | 21.2 (20.5–21.3) |
-| Quoin finding precision, Aug 26 | 275 | Parquet | 1 | 15.68 (15.49–16.50) | 24.6 (24.0–24.6) |
+| QA full | 919 | JSON | 4 | 15.10 (14.64–15.58) | 20.6 (19.0–21.1) |
+| QA full | 919 | IPC | 2 | 16.85 (16.35–17.67) | 24.6 (24.6–24.7) |
+| QA full | 919 | Parquet | 2 | 18.54 (18.35–20.28) | 28.2 (26.0–28.3) |
+| QA gap count, Aug 29 | 3 | JSON | 4 | 14.02 (12.97–14.47) | 17.8 (17.7–17.8) |
+| QA gap count, Aug 29 | 3 | IPC | 1 | 13.90 (13.55–14.16) | 21.8 (21.7–21.9) |
+| QA gap count, Aug 29 | 3 | Parquet | 1 | 13.56 (13.12–14.52) | 25.2 (25.1–25.3) |
+| QA detection recall, Aug 29 | 783 | JSON | 4 | 15.21 (14.66–16.08) | 19.5 (18.3–19.6) |
+| QA detection recall, Aug 29 | 783 | IPC | 1 | 14.43 (14.17–14.73) | 22.2 (22.1–22.2) |
+| QA detection recall, Aug 29 | 783 | Parquet | 1 | 15.00 (14.83–15.08) | 25.5 (25.3–25.5) |
+| Quoin full | 15,145 | JSON | 51 | 269.90 (269.07–279.15) | 341.2 (312.3–345.8) |
+| Quoin full | 15,145 | IPC | 6 | 309.68 (299.35–320.64) | 350.9 (350.8–355.1) |
+| Quoin full | 15,145 | Parquet | 6 | 287.37 (285.62–293.37) | 375.0 (374.8–375.1) |
+| Quoin finding precision, Aug 26 | 275 | JSON | 51 | 231.73 (229.17–237.76) | 281.1 (280.6–281.2) |
+| Quoin finding precision, Aug 26 | 275 | IPC | 1 | 15.26 (14.75–15.98) | 21.6 (20.9–21.7) |
+| Quoin finding precision, Aug 26 | 275 | Parquet | 1 | 14.45 (14.09–14.52) | 25.0 (24.4–25.1) |
 
 The three QA gap observations were all measured zeroes. The QA detection-recall slice included 678 measured and 105 not-computed observations. The Quoin finding-precision slice included 233 measured and 42 not-computed observations. Within each query all measured formats matched the independently scanned JSON result digest. The Quoin selective improvement comes from opening one dated shard. The JSON baseline scanned the original file layout, so the measured improvement includes the effect of partition pruning. Source JSON had the fastest full scan and lowest full-scan median memory in both corpora. Parquet reduced durable storage for the 51-file workload by 68%. These results support local qualification. Production selection would also need the expected query mix and storage lifetime.
 
-The real Quoin SUITE-001 retained run yielded 541 entries in both formats. The ISO FR-135 record and its two traces at Quoin 5fde4dcf gave one criterion, two distinct bindings and zero same-revision retained executions. The labeled synthetic run at that revision separately yielded two executions, one passing and one failing. Diagnostic correctness controls exercised clean, vacuous, unknown-coverage and absent scans.
+The six untimed report comparisons matched in source JSON, IPC and Parquet. The definition, configuration and incomplete-population fixtures returned incomparable with the original reasons. The changed-population fixture kept its advisory and remained comparable. The stopped-metric fixture kept both not-computed results. The corpus-revision control reported the changed revision and remained comparable.
+
+The real Quoin SUITE-001 retained run yielded 541 entries in both formats. With the pinned ISO and semantic-core schemas, the ISO FR-135 record and its two traces at Quoin 5fde4dcf gave one criterion, two distinct bindings and zero same-revision retained executions. The labeled synthetic run at that revision separately yielded two executions, one passing and one failing. Diagnostic correctness controls exercised clean, vacuous, unknown-coverage and absent scans.

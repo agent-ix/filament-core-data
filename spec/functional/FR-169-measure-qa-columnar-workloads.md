@@ -25,9 +25,13 @@ Measure the qualified formats against the retained reporting data before any pro
 
 | ID | Criteria | Verification |
 | --- | --- | --- |
-| FR-169-AC-1 | The pinned workload recipe verifies equivalent non-empty query results and matching Quoin report comparisons through JSON, IPC and Parquet, including the labeled corpus-revision control. | Test |
+| FR-169-AC-1 | The pinned workload recipe verifies equivalent non-empty query results and matching Quoin report comparisons through JSON, IPC and Parquet, including the labeled corpus-revision control. | Analysis |
 | FR-169-AC-2 | The reproducible workload report records measured bytes, scan time and peak memory, and states what the evidence supports for each boundary. | Analysis |
 
 ## Dependencies
 
 [Snapshot readback](FR-168-read-and-publish-qa-projection-generations.md) supplies the qualified projection input.
+
+## Verification evidence
+
+The [QA workload recipe and captured results](../../docs/semantic-data-system/qa-analytical-projections.md#measured-qualification) record the two pinned populations, five pinned queries and six untimed report comparisons. The Rust example qa_workload refuses a wrong pinned population, result digest or report decision.
