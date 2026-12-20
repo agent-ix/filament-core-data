@@ -418,6 +418,7 @@ Authority is assigned by concern:
 | Functional | [FR-155](./functional/FR-155-generate-module-declaration-types.md) | Module declaration types and per-language record round trips |
 | Functional | [FR-157](./functional/FR-157-declare-typed-operation-failures.md) | Optional typed operation failures and their per-language mapping |
 | Functional | [FR-158](./functional/FR-158-rehearse-the-semantic-compiler-release.md) | Local compiler release rehearsal, artifact canaries, and rollback |
+| Functional | [FR-159](./functional/FR-159-check-a-generated-requirement-with-fsl.md) | Check a generated Requirement with a checked FSL invariant |
 
 ## 6. Decision Status Model
 

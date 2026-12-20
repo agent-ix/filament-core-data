@@ -1,0 +1,6 @@
+language "ix:native" edition "1-draft";
+profile P = "filament.model.complete/v1";
+model M = "agent-ix/requirement";
+invariant HasTest using P on M::Requirement at current {
+  self.verified implies self.testCount > 0
+}
