@@ -45,6 +45,18 @@ TypeScript, and Python without selecting an unqualified backend implementation.
 - Unsupported IR features SHALL fail or produce an explicitly approved lossy target.
 - A backend SHALL NOT silently emit `any`, untyped maps, or empty models.
 
+### License declaration surfaces
+
+| Format | Declaration surfaces |
+|---|---|
+| Rust | `Cargo.toml` license field and package README notice, including the staged crate archive. |
+| TypeScript | `package.json` license field, generated source SPDX headers, and the packaged npm manifest and source. |
+| Python | Emitted notice for each declared source profile and the staged Pydantic wheel's core metadata license declaration. |
+| JSON Schema | The target declaration and the emitted kernel index's license expression. |
+
+The Rust backend supplies its source declaration through crate metadata and
+the README. The crate source template carries no required license header.
+
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
@@ -57,7 +69,7 @@ TypeScript, and Python without selecting an unqualified backend implementation.
 | FR-024-AC-6 | The contract requires AGPL-3.0-or-later licensing for Agent IX custom compiler and codegen sources. | Inspection |
 | FR-024-AC-7 | Independent source adapters and backends report equivalent failures through the same diagnostic envelope and stable code family. | Test |
 | FR-024-AC-8 | Every published target fixture and JSON Schema target declaration validate with `customSourceLicense: AGPL-3.0-or-later`. The current schema refuses `AGPL-3.0-only` on the same fixture. | Test |
-| FR-024-AC-9 | The emitted Rust and TypeScript SPDX declarations and package manifests, emitted Python notices for each declared profile, and Rust crate, npm tarball and Python wheel metadata in the staged artifacts agree with `customSourceLicense`. Included license text matches the repository license. Third-party terms and attribution remain unchanged. | Test |
+| FR-024-AC-9 | All format-specific declarations listed above agree with `customSourceLicense` in generated output and the actual staged artifacts. Included first-party license text matches the repository license. Third-party terms and attribution remain unchanged. | Test |
 
 ## Dependencies
 

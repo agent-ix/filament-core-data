@@ -129,5 +129,5 @@ holds the backends to. Run every `--check` verb and assert `git status
 - **Upstream**: [NFR-017](./NFR-017-deterministic-promoted-compilation.md),
   [NFR-022](./NFR-022-deterministic-and-hermetic-rust-generation.md),
   [NFR-024](./NFR-024-portable-deterministic-generated-typescript.md)
-- **Downstream**: the publication gate `agent-ix/quoin#290`
+- **Downstream**: the separate owner publication decision
 - **Constrains**: [FR-081](../functional/FR-081-declare-the-semantic-kernel-bundle.md) through [FR-088](../functional/FR-088-ship-the-modular-kernel-json-schema.md)

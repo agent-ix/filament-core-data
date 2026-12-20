@@ -25,7 +25,8 @@ the reviewed release boundary under [FR-170](./FR-170-resolve-the-supported-comp
 ## Inputs
 
 - The authorized candidate and predecessor subjects, or the authorized
-  initial candidate, and the catalog's reviewed family applicability.
+  initial candidate, the reviewed family applicability, and the complete
+  required matrix declared in the catalog.
 - Exact reviewed evidence subjects and disposition for each gate family.
 - The candidate's archived local qualification and recovery observations.
 
@@ -46,6 +47,9 @@ the reviewed release boundary under [FR-170](./FR-170-resolve-the-supported-comp
 - When the catalog selects an initial boundary, both routes SHALL require
   admission and qualification for the initial candidate. The assessment
   records that the initial boundary has no in-generation comparison.
+- If the initial candidate fails IR admission, then both routes SHALL hold
+  qualification and retain the candidate-side admission diagnostics. No
+  strict comparison report is produced.
 - Both routes SHALL apply the FR-051 `requiredGates` result and the catalog's
   applicable gate families to the program assessment.
 - If an applicable family lacks current matching evidence with a passing
@@ -55,6 +59,22 @@ the reviewed release boundary under [FR-170](./FR-170-resolve-the-supported-comp
 - When a review determines a family is inapplicable, both routes SHALL
   require the authoritative catalog to bind the decision and inventory to
   the generation, exact pair or initial scope, family and affected targets.
+- The assessor SHALL accept exactly one catalog-reviewed disposition for
+  each applicable boundary, family and target. Submitted evidence must
+  match the source revision and reviewed retained artifact subject before
+  it supplies any observations.
+- If matching dispositions are ambiguous, then both routes SHALL hold
+  and name the family and target. Duplicate or conflicting records are
+  ambiguous.
+- The authorized catalog SHALL enumerate all required source-format,
+  compiler, IR, backend, profile, runtime and generated-package rows for the
+  supported line. It names the expected acceptance or refusal with its
+  stable diagnostic where a refusal is expected, for each required fixture
+  and promised writer/reader direction on each row.
+- If coverage of the required matrix is incomplete, then both routes SHALL
+  hold and name the missing row or direction.
+- If a matrix outcome differs, then the assessor SHALL hold and name that
+  row and direction.
 - While a deployed consumer's applicable disposition is pending, both
   routes SHALL hold the program result. The release assessment names that
   consumer in its publication hold.
@@ -89,13 +109,13 @@ each applicable family, with the cross-release comparisons omitted.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-171-AC-1 | An authorized initial candidate receives a distinct initial structural result, with current admission, applicable profile, mapping, vocabulary, generated API, reservation and consumer findings recorded. A missing applicable finding holds. | Test |
+| FR-171-AC-1 | An authorized admitted initial candidate receives a distinct initial structural result with applicable findings. A missing applicable finding holds. An otherwise authorized initial candidate that fails admission holds with its exact admission diagnostics and produces no strict report. | Test |
 | FR-171-AC-2 | Both routes pass the structural check for an admitted patch or additive pair, retain the report and hold for a breaking pair. A refused operand leaves diagnostic evidence and no strict report. | Test |
-| FR-171-AC-3 | Both routes preserve the patch verdict for an admitted pair while holding the program result for a missing applicable family, then accept the same structurally compatible pair when all required evidence and reviewed dispositions resolve. Missing, stale, conditional, unknown, breaking and invalid dispositions are exercised across the applicable gate evidence. | Test |
+| FR-171-AC-3 | Both routes preserve the patch verdict for an admitted pair while holding the program result for a missing applicable family, then accept the same pair with complete, consistent reviewed evidence. Missing, stale, conditional, unknown, breaking, invalid and conflicting or duplicated dispositions hold and name the affected family and target. | Test |
 | FR-171-AC-4 | A reviewed inapplicability decision applies only to the named exact subjects, initial or adjacent boundary, family and targets. Substitution of the boundary or evidence subject holds. | Test |
 | FR-171-AC-5 | A pending deployed-consumer disposition holds the program and publication results and names the consumer despite successful local qualification, and the consumer record distinguishes excluded generation from historic Avro exposure. | Test |
 | FR-171-AC-6 | The historical record preserves the admission failure for the excluded generation with the two obsolete digest members and five disallowed number scalar occurrences. It holds no place in the supported matrix, and the structural exploration is labeled separately. | Test |
-| FR-171-AC-7 | Each reported support row identifies the exact producer and consumer inputs, installed package or validator and toolchain. The evidence includes selected projection results and the locked codec observations. | Test |
+| FR-171-AC-7 | Both routes account for every cataloged required support row and promised writer/reader direction, including the expected outcome and diagnostic. A full passing matrix with exact producer and consumer inputs, installed artifact and toolchain records selected projection results and locked codec observations. A missing target, profile, direction or unexpected outcome holds while the other rows and the structural diff pass. | Test |
 
 ## Dependencies
 

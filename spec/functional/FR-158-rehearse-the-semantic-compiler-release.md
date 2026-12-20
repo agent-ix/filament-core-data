@@ -55,6 +55,13 @@ the compiler release and its consumers.
 
 ### Stage and install
 
+- The rehearsal SHALL collect archive, install and rollback observations
+  before requiring any program qualification result. A stage-only run may
+  gather those observations with no reviewed catalog target.
+- When the rehearsal evaluates a retained initial-candidate run, it SHALL
+  verify the retained subjects against the reviewed initial target before
+  asking the shared assessor for a program disposition.
+
 - A local rehearsal command SHALL stage the named source revision as a
   compiler archive in caller-selected scratch storage.
 - The rehearsal SHALL build and run the compiler from the extracted source

@@ -3,6 +3,8 @@ id: FR-086
 title: "Generate the kernel Rust crate"
 type: FR
 relationships:
+  - target: "ix://agent-ix/filament-core-data/FR-024"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/US-014"
     type: "implements"
   - target: "ix://agent-ix/filament-core-data/FR-082"
@@ -50,10 +52,10 @@ requirement restates none of them.
 - `packages/semantic-kernel/rust/`: the committed generated crate — `Cargo.toml`, `LICENSE`, `README.md`, `src/lib.rs`, `src/support.rs`, `src/identity.rs`, `src/types.rs`, and one module under `src/types/` per kernel IR type
 - `scripts/build-semantic-kernel.mjs`, the orchestrating generator shared with [FR-085](./FR-085-generate-the-kernel-typescript-package.md), which calls the native Rust target under both write and `--check`
 - `make semantic-kernel`, which regenerates the committed crate in place, invoked deliberately when the kernel IR moves
-- `make semantic-kernel-check`, which regenerates into a scratch directory outside the working tree, compares against the committed crate, runs the build gate, and reports the publication gate as blocked on `agent-ix/quoin#290` by name
+- `make semantic-kernel-check`, which regenerates into a scratch directory outside the working tree, compares against the committed crate, runs the build gate, and reports the publication as blocked pending a separate owner decision
 - `scripts/check-semantic-kernel-crate.mjs`, the measured gates `make semantic-kernel-check` calls: the scratch-directory tree comparison and the manifest it produced, the committed manifest's `publish`, lint, dependency and metadata claims, the formatter, the `cargo build --offline --locked` over a scratch copy, and the publication-gate report. It writes nothing into the working tree, and it is neither of the two writers, so no gate can pass by comparing a file to itself
 - `test/semantic-kernel.test.ts`, the Node-side suite carrying this requirement's criteria, shared with FR-085
-- The publication-gate record in `docs/semantic-data-system/semantic-kernel-packages.md`, naming `agent-ix/quoin#290`, alongside the inherited `agent-ix/filament-core-data#21` defect this requirement does not answer for
+- The publication-gate record in `docs/semantic-data-system/semantic-kernel-packages.md`, retaining `agent-ix/quoin#290` as historical, alongside the inherited `agent-ix/filament-core-data#21` defect this requirement does not answer for
 - One entry added to the root `Cargo.toml` `exclude` list, `packages/semantic-kernel/rust`. The generated manifest carries its own empty `[workspace]` table and is therefore its own workspace root; the `exclude` entry is what stops cargo reading a nested package inside this repository's workspace directory tree as an unlisted member. It is the only byte of the root manifest this requirement changes
 
 No output manifest is committed. The native compiler writes a manifest as
@@ -81,10 +83,10 @@ is gated on the freshly generated copy in the scratch directory instead.
 ### `publish = false`, carried by the manifest
 
 - The Rust target SHALL emit `publish = false` in the generated `Cargo.toml` for every crate, without a request option to change it.
-- This is what satisfies the `agent-ix/quoin#290` publication gate **mechanically rather than by promise**. A gate kept by an intention to refrain is kept only as long as nobody types the command; `publish = false` in the manifest makes `cargo publish` refuse the crate whoever runs it, wherever the tree has been copied to, and however the copy was obtained. The gate travels with the artifact instead of living in a process.
+- This is what mechanically blocks publication. A gate kept by an intention to refrain is kept only as long as nobody types the command; `publish = false` in the manifest makes `cargo publish` refuse the crate whoever runs it, wherever the tree has been copied to, and however the copy was obtained. The gate travels with the artifact instead of living in a process.
 - No step of this requirement SHALL invoke `cargo publish`, and no step SHALL pass `--registry`, `--index`, or a publish `--dry-run`, because a dry-run publish still contacts an index.
 - Removing `publish = false` from the committed manifest SHALL fail the gate naming the manifest, so the marker is asserted by a check rather than assumed to survive.
-- The publication step SHALL be recorded as blocked on `agent-ix/quoin#290` by name, in `docs/semantic-data-system/semantic-kernel-packages.md` for a reader who never runs the gate and in the output of `make semantic-kernel-check` for a reader who never opens the document. It is not described as pending, planned, or imminent; it is blocked on a named human sign-off that has not moved.
+- The publication step SHALL be recorded as blocked pending separate owner decision, in `docs/semantic-data-system/semantic-kernel-packages.md` for a reader who never runs the gate and in the output of `make semantic-kernel-check` for a reader who never opens the document. The historical reference belongs in the publication record.
 
 ### The measured build gate
 
@@ -109,7 +111,7 @@ is gated on the freshly generated copy in the scratch directory instead.
 - The committed `Cargo.toml` SHALL declare exactly one third-party dependency: `serde` with `features = ["derive"]`, and no other.
 - The generated crate SHALL declare no `serde_json` dependency. `serde_json` is the JSON front door a *consumer* feeds the crate through and is a consumer's dev-dependency, as FR-061 states; it is never a runtime dependency of a generated crate.
 - `serde` and its transitive crates SHALL be attributed in `THIRD-PARTY-NOTICES.md` with the SPDX identifier, and the location of the preserved upstream licence text. This requirement adds no third-party crate, so it adds no register row; if the pin moves, the row moves with it.
-- The committed `Cargo.toml` SHALL carry `license = "AGPL-3.0-or-later"` and `edition = "2021"`, and the committed `LICENSE` SHALL be byte-identical to this repository's committed `LICENSE`.
+- The committed `Cargo.toml` SHALL carry the FR-024 license and `edition = "2021"`, and the committed `LICENSE` SHALL be byte-identical to this repository's committed `LICENSE`.
 - The Rust target SHALL derive the crate name from the kernel document's `package.identity`. The emitted crate name for `agent-ix/semantic-core` is `agent-ix-semantic-core`.
 
 ## Constraints
@@ -117,7 +119,7 @@ is gated on the freshly generated copy in the scratch directory instead.
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
 | FR-086-CON-1 | This requirement SHALL add no module under `src/compiler/backends/rust-serde/` and no kernel-specific branch inside the existing emitter. A construct the backend cannot render is a change request against `agent-ix/filament-core-data#21`, not a second emitter here. | Scope | Inspection |
-| FR-086-CON-2 | The committed `Cargo.toml` SHALL carry `publish = false` unconditionally, and no step of this requirement SHALL invoke `cargo publish` or pass `--registry`, `--index`, or a publish `--dry-run`. The `agent-ix/quoin#290` gate is kept by the marker in the artifact, not by an intention to refrain. | Safety | Analysis |
+| FR-086-CON-2 | The committed `Cargo.toml` SHALL carry `publish = false` unconditionally, and no step of this requirement SHALL invoke `cargo publish` or pass `--registry`, `--index`, or a publish `--dry-run`. The manifest marker enforces the blocked step. | Safety | Analysis |
 | FR-086-CON-3 | The byte comparison SHALL regenerate into a scratch directory outside the working tree, and the build run over a scratch copy with `CARGO_TARGET_DIR` outside the working tree, so no check can pass by comparing a file to itself and none can leave the tree dirty. | Correctness | Test |
 | FR-086-CON-6 | `make semantic-kernel-check` SHALL measure the build gate on an actual `cargo build --offline --locked` over the committed bytes under `warnings = "deny"`, `missing_docs = "deny"` and `unsafe_code = "forbid"`, never on a recorded prior result standing in for a run. | Honesty | Test |
 | FR-086-CON-7 | No step SHALL contact a package registry, either to publish or to resolve; every build SHALL run offline against the cached or vendored `serde` at the exact pinned version, and removing that crate from the cache SHALL make the build fail rather than fetch it. | Safety | Test |
@@ -138,19 +140,19 @@ is gated on the freshly generated copy in the scratch directory instead.
 | FR-086-AC-8 | Changing one emitted byte fails the tree comparison naming the file. | Test |
 | FR-086-AC-9 | `make semantic-kernel-check` leaves `git status --porcelain` empty, in the passing case and in each failing case, with no `Cargo.lock` and no `target/` left inside the working tree. | Test |
 | FR-086-AC-10 | This branch leaves `test/fixtures/rust-serde/goldens/**` byte-unchanged, and `make semantic-kernel-check` neither invokes nor depends on `make rust-check` nor shares a scratch directory or `CARGO_TARGET_DIR` with any `rust-*` target; the `agent-ix/filament-core-data#21` redness is recorded with its repair under #21 itself, and is not repaired here. | Analysis |
-| FR-086-AC-11 | The committed `Cargo.toml` declares `serde` with `features = ["derive"]` and no other dependency, declares no `serde_json`, and carries `license = "AGPL-3.0-or-later"` and `edition = "2021"`. | Analysis |
+| FR-086-AC-11 | The committed `Cargo.toml` declares `serde` with `features = ["derive"]` and no other dependency, declares no `serde_json`, and carries the FR-024 license and `edition = "2021"`. | Analysis |
 | FR-086-AC-12 | `THIRD-PARTY-NOTICES.md` carries a row for `serde` with its SPDX identifier and the location of its preserved upstream licence text, and a pinned crate with no row fails the attribution gate. | Inspection |
 | FR-086-AC-13 | Every build in this requirement runs with the network denied and the cargo offline flag set and still succeeds; removing `serde` from the offline supply makes the build fail rather than fetch it. | Test |
 | FR-086-AC-14 | Two generations of the kernel crate produce byte-identical files and an identical file ordering under `TZ=UTC` against `TZ=Pacific/Kiritimati`, `LANG=C` against `LANG=tr_TR.UTF-8`, two working directories and two `HOME` values. | Test |
 | FR-086-AC-15 | The committed crate name equals the name the Rust target derives from the kernel document's `package.identity`, and the committed `LICENSE` is byte-identical to this repository's committed `LICENSE`. | Test |
 | FR-086-AC-16 | Every gate this requirement adds fails naming what it could not run when `cargo` or `rustfmt` is absent from the path, and none of them skips. | Test |
 | FR-086-AC-17 | Hand-editing one byte of a committed generated file makes `make semantic-kernel-check` fail naming that file. | Test |
-| FR-086-AC-18 | `make semantic-kernel-check` reports on every run that Rust publication is blocked on `agent-ix/quoin#290`, that `publish = false` in the generated manifest is what enforces it, and that `agent-ix/filament-core-data#21` is an inherited open defect this ticket does not answer for; a blocked gate carrying no owning issue fails the check. | Inspection |
-| FR-086-AC-20 | `docs/semantic-data-system/semantic-kernel-packages.md` records Rust publication as blocked on `agent-ix/quoin#290` with `publish = false` named as what enforces it, and records `agent-ix/filament-core-data#21` as an inherited open defect; a row carrying no owning issue fails the gate. | Inspection |
+| FR-086-AC-18 | `make semantic-kernel-check` reports on every run that Rust publication is blocked pending separate owner decision, that `publish = false` in the generated manifest is what enforces it, and that `agent-ix/filament-core-data#21` is an inherited open defect this ticket does not answer for; a blocked gate carrying no owner fails the check. | Inspection |
+| FR-086-AC-20 | `docs/semantic-data-system/semantic-kernel-packages.md` records Rust publication as blocked pending separate owner decision with `publish = false` named as what enforces it, and records `agent-ix/filament-core-data#21` as an inherited open defect; a row carrying no owner fails the gate. | Inspection |
 
 ## Dependencies
 
 - **Upstream**: FR-082 (the kernel IR document), FR-084 (kernel provenance and the representability register), [FR-054](./FR-054-map-the-semantic-ir-to-rust-serde-declarations.md), [FR-056](./FR-056-emit-the-generated-rust-crate.md), [FR-057](./FR-057-enforce-constraints-in-generated-rust.md), [FR-058](./FR-058-refuse-unsupported-constructs-with-stable-diagnostics.md), [FR-060](./FR-060-produce-deterministic-rustfmt-clean-output.md), [FR-061](./FR-061-consume-the-generated-crate.md)
 - **Downstream**: FR-089 (per-language consumer examples), FR-090 (cross-language agreement and the publication gate)
 - **Constrained by**: NFR-028 (deterministic and hermetic kernel generation), NFR-029 (portable, dependency-free kernel packages), NFR-030 (non-disruptive kernel packaging behind the publication gate)
-- **Inherited open defects this requirement records rather than closes**: `agent-ix/filament-core-data#21`, open. `make rust-check` was red on `main` because `test/fixtures/rust-serde/goldens/**` was stale relative to `crate.mjs`, reproduced on clean clones; the emitter defect behind it was repaired under #21 by `agent-ix/filament-core-data#123`, and #21 remains open for the rest of its scope. Publication is blocked on `agent-ix/quoin#290`.
+- **Inherited open defects this requirement records rather than closes**: `agent-ix/filament-core-data#21`, open. `make rust-check` was red on `main` because `test/fixtures/rust-serde/goldens/**` was stale relative to `crate.mjs`, reproduced on clean clones; the emitter defect behind it was repaired under #21 by `agent-ix/filament-core-data#123`, and #21 remains open for the rest of its scope. Publication remains blocked pending separate owner decision.

@@ -23,7 +23,7 @@ published package entry point unchanged.
 - Applies to: the whole promotion change set.
 - Operational context: the safety gate on issue #27 forbids extraction from
   coinciding with package publication or consumer cutover; publication stays
-  gated on issue #11 and `agent-ix/quoin#290`.
+  gated on issue #11 and a separate owner publication decision.
 
 ## Rationale
 
@@ -58,4 +58,4 @@ every manifest the branch adds, and confirm no third-party dependency was added.
 ## Dependencies
 
 - **Upstream**: [NFR-012](./NFR-012-non-disruptive-contract-specification.md), [NFR-014](./NFR-014-small-kernel-discipline.md), [NFR-017](./NFR-017-deterministic-promoted-compilation.md)
-- **Downstream**: issues #19, #21, #22, #23, #11, `agent-ix/quoin#290`
+- **Downstream**: issues #19, #21, #22, #23, #11, and the separate owner publication decision

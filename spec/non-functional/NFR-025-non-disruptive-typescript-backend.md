@@ -4,6 +4,8 @@ title: "Non-disruptive TypeScript backend"
 type: NFR
 quality_attribute: maintainability
 relationships:
+  - target: "ix://agent-ix/filament-core-data/FR-024"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/US-012"
     type: "constrains"
   - target: "ix://agent-ix/filament-core-data/FR-063"
@@ -34,7 +36,7 @@ work alone.
 The published surface is a risk. `package.json` `exports`, `main`,
 `module`, `types`, and `files` are the contract downstream consumers install
 against; enlarging them is the issue #11 publication gate's decision, taken
-behind the `agent-ix/quoin#290` human sign-off, and that gate has not moved.
+behind a separate owner publication decision.
 The generated package this work produces is written to a caller-named directory
 and to a committed test fixture; it is not added to this repository's own
 manifest and it is not sent to any registry.
@@ -60,7 +62,7 @@ publication occurred.
 |---|---|---|
 | NFR-025-AC-5 | `src/compiler/index.mjs` exports exactly `buildSemanticIr`, `SEMANTIC_IR_SCHEMA_VERSION`, `compileSemanticIr`, `emitTypeScript`, `emitRust`, `normalizeJsonSchemaForPython`, `runFrontend`, `compilePackage`, `readContractIr`, `normalizeIr`, `inspectIr`, `diffSemanticContract`, and `CONTRACT_IR_VERSION`; adding or removing any symbol fails the export-set test. | Unit |
 | NFR-025-AC-8 | No file this work generates is written under a path this repository publishes, and `npm pack --dry-run` over this repository lists no generated-package file. | Analysis |
-| NFR-025-AC-9 | Every generated `package.json` and every generated source file declares AGPL-3.0-or-later. | Static |
+| NFR-025-AC-9 | Every generated `package.json` and every generated source file declares the FR-024 license. | Static |
 
 ## Dependencies
 

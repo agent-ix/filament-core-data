@@ -3,6 +3,8 @@ id: FR-088
 title: "Ship the modular kernel JSON Schema as a package artifact"
 type: FR
 relationships:
+  - target: "ix://agent-ix/filament-core-data/FR-024"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/US-014"
     type: "implements"
   - target: "ix://agent-ix/filament-core-data/FR-081"
@@ -67,7 +69,7 @@ them to any registry.
 ### Index facts
 
 - The index SHALL name the JSON Schema dialect the documents declare, `https://json-schema.org/draft/2020-12/schema`, read from the documents rather than asserted.
-- The index SHALL record `AGPL-3.0-or-later` as the licence of the emitted documents, matching `packages/semantic-core/package.json`.
+- The index SHALL record the FR-024 expression as the licence of the emitted documents, matching `packages/semantic-core/package.json`.
 
 ### Resolvable offline
 
@@ -79,7 +81,7 @@ them to any registry.
 
 ### Publication
 
-- No registry publication of this bundle happens here. There is no schema-registry upload, no publication of the documents to `https://schemas.agent-ix.org/`, and no public npm publication; publication is blocked on `agent-ix/quoin#290`, a human sign-off that has not moved, and the index SHALL record that block by name in a `publication` member carrying `published: false`.
+- No registry publication of this bundle happens here. There is no schema-registry upload, no publication of the documents to `https://schemas.agent-ix.org/`, and no public npm publication; the index SHALL record publication blocked pending separate owner decision in a `publication` member carrying `published: false`. The index retains `agent-ix/quoin#290` as historical.
 - This requirement SHALL change no member of `packages/semantic-core/package.json` — `files`, `exports`, `publishConfig`, and `version` included — and SHALL add no path under `packages/semantic-kernel/` to any npm or Python distribution manifest.
 - This requirement SHALL add no publication step to any workflow under `.github/`.
 
@@ -92,7 +94,7 @@ them to any registry.
 | FR-088-CON-3 | The maintainer SHALL NOT satisfy the offline-resolution criterion by permitting a fetch, a cache, a proxy, or a bundled copy of a remote schema; a reference that does not resolve inside the bundle is a finding. | Security | Test |
 | FR-088-CON-5 | This requirement SHALL NOT introduce a second `$id` normalization step; the pinned issue #31 normalization inside `generate.mjs` remains the only one, and FR-033-CON-2 governs its removal. | Compatibility | Static |
 | FR-088-CON-6 | The index SHALL NOT duplicate a schema document; it names paths, so there is one copy of the bundle and a drift gate over it. | Integrity | Static |
-| FR-088-CON-7 | No registry publication and no publication workflow change happen here; publication passes `agent-ix/quoin#290`. | Compliance | Analysis |
+| FR-088-CON-7 | No registry publication and no publication workflow change happen here. | Compliance | Analysis |
 | FR-088-CON-8 | The index SHALL be regenerable and `--check`-verified rather than hand-edited, because an index over a bundle proves nothing if a maintainer can edit the index. | Integrity | Test |
 
 ## Acceptance Criteria
@@ -110,7 +112,7 @@ them to any registry.
 | FR-088-AC-12 | Every file under `packages/semantic-core/` is byte-identical to `origin/main` on this branch, and `make semantic-core-check` passes. | Analysis |
 | FR-088-AC-13 | The index is byte-identical to what the repository's pinned formatter would write for it, so `make lint` and `make semantic-kernel-check` agree. | Static |
 | FR-088-AC-14 | Regenerating the index from unchanged inputs reproduces the committed file byte-for-byte, and the check fails naming the first differing member on a mutated index. | Snapshot |
-| FR-088-AC-15 | The index carries `published: false` and names `agent-ix/quoin#290`, and carries no clock reading, no host path, no user name, and no host-observed tool version. | Test |
+| FR-088-AC-15 | The index carries `published: false` and retains `agent-ix/quoin#290` as historical, and carries no clock reading, no host path, no user name, and no host-observed tool version. | Test |
 | FR-088-AC-16 | No schema document is duplicated: `packages/semantic-kernel/json-schema/` contains `index.json` and no `*.schema.json` or emitter-produced document. | Static |
 | FR-088-AC-17 | No path under `packages/semantic-kernel/` appears in the packed file list of any distribution this repository builds, and every file under `.github/` is byte-identical to `origin/main`. | Test |
 
@@ -119,4 +121,4 @@ them to any registry.
 - **Upstream**: FR-081, [FR-033](./FR-033-emit-semantic-core-json-schema.md), [FR-031](./FR-031-define-the-semantic-core-declaration-grammar.md), [FR-032](./FR-032-define-the-kernel-scalar-library.md)
 - **Downstream**: [FR-087](./FR-087-generate-the-kernel-python-package.md), which localizes this bundle in memory for the Python route and changes none of its bytes
 - **Constrained by**: NFR-028, NFR-029, NFR-030
-- **Blocked**: registry publication of this bundle passes `agent-ix/quoin#290`; it is not decided here
+- **Blocked**: registry publication of this bundle remains pending a separate owner decision

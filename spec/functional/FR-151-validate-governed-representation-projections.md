@@ -56,12 +56,13 @@ Consumer adoption and changes to persisted data require separate decisions.
 - When SysML emission succeeds, the compiler SHALL stage the unchanged members in a fresh project using pinned `sysand`.
 - If `fixture.project.license` is absent or differs from the
   [FR-024](./FR-024-define-compilation-and-generated-target-contracts.md)
-  source license `AGPL-3.0-or-later`, then the compiler SHALL refuse the
-  SysML archive request before invoking `sysand`.
+  source license `AGPL-3.0-or-later`, then the compiler SHALL return a SysML
+  archive result with state `invalid` and a blocking diagnostic naming
+  `fixture.project.license` before invoking `sysand`.
 - The compiler SHALL bind the staged `.project.json` publisher, name and version
   to the selected package identity and version.
-- The compiler SHALL pass the accepted license expression to `sysand 0.2.1`
-  project initialization and stage the repository license text at
+- The compiler SHALL pass the accepted license expression to the configured
+  `sysand` tool's project initialization and stage the repository license at
   `LICENSES/AGPL-3.0-or-later.txt`.
 - The compiler SHALL bind the `.meta.json` index and checksums to the emitted
   package names, relative member paths and bytes.
@@ -85,7 +86,7 @@ Consumer adoption and changes to persisted data require separate decisions.
 | FR-151-AC-8 | An Avro bridge encodes a mapped record under a supplied writer schema and decodes it under a compatible reader schema. An incompatible reader fails. The manifest identifies compatibility authority. No retired protocol, package binding or export is required. | Test |
 | FR-151-AC-9 | Native `sysand` read-back of the staged `.kpar` recovers the selected project identity and version, exactly the expected indexed members and valid checksums, and byte-identical textual output. The one-way manifest retains source losses. Missing, invalid or refused output, absent or stale metadata, unexpected members, checksum disagreement or failed read-back leaves any previous archive intact and publishes no replacement. | Test |
 | FR-151-AC-10 | Missing or wrong-version tools return unavailable. A malformed artifact, failed parser or incompatible descriptor returns a blocking diagnostic. None replaces previously valid output or promotes raw evidence to validated output. | Test |
-| FR-151-AC-11 | A request with `AGPL-3.0-or-later` uses pinned `sysand 0.2.1` init, build and clone, and read-back verifies the agreed metadata expression, exact license path and repository license bytes. The old or missing request expression is invalid before invocation. An incorrect expression on read-back, old member path or substituted license bytes refuses the archive and preserves previously valid output. | Test |
+| FR-151-AC-11 | A request with `AGPL-3.0-or-later` uses the configured accepted Sysand version for init, build and clone. Read-back verifies the agreed metadata expression, exact license path and repository license bytes. A different tool version returns `unavailable`. The old or missing request expression returns state `invalid` with a blocking diagnostic naming `fixture.project.license` and zero tool invocations. An incorrect expression on read-back, old member path or substituted license bytes refuses the archive and preserves previously valid output. | Test |
 
 ## Dependencies
 
