@@ -20,6 +20,7 @@ The analytical compiler route SHALL qualify local derived projections of retaine
 - The selected Quoin source contracts SHALL admit stored MeasurementCollection versions 1 and 2 and stored RunRecord and FindingRecord version 1 under the named Quoin contract revision.
 - The projector SHALL preserve the source identity, observed revision, ordered entries and producer vocabulary. An observation identity SHALL include its collection key and source ordinal.
 - The route SHALL validate stored v2 verification-stack attestations, including protected apparatus when supplied. V1 SHALL remain readable without a v2 attestation.
+- Retained Quoin records SHALL pass the owner validation path of the released Quoin executable implementing the historical contract. The projection SHALL record the executable version and digest. A refusal or an ambiguous read of the private validation input SHALL block publication.
 
 ## Acceptance Criteria
 
