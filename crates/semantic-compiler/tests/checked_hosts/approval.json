@@ -1,7 +1,7 @@
 {
   "native_package": "agent-ix/checked-contract-demo",
   "native_version": "1.0.0",
-  "native_content_id": "sha256:dff84861b04666658a78ae0b4d3e3d682d2edeb29f6f6e6cb44f74a5900f33e9",
+  "native_content_id": "sha256:28bb1733cd21e34e0d414ab0339fb7a4c4dce30b7048611955685da32bada093",
   "package": "demo",
   "document": "DemoProgram",
   "formal_revision": 1,

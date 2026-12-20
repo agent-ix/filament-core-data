@@ -1,5 +1,5 @@
 use checked_contracts::{ApprovedPackage, Completion, Decision, Receiver, Runtime};
-use contract_model::{Foreign, Other, Presence, ProbeValue, Workflow};
+use contract_model::{Foreign, Measurement, Other, Presence, ProbeValue, Workflow};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, fs, path::Path, time::Instant};
 
@@ -7,8 +7,8 @@ mod generated {
     include!("rs/contracts/checked.rs");
 }
 
-use generated::workflow::{self as w, probe, set};
-use generated::{foreign, other, presence};
+use generated::workflow::{self as w, observed_at, probe, sample, set};
+use generated::{foreign, measurement, other, presence};
 
 const POPULATION: &str = "ix://agent-ix/checked-contract-demo/workflows";
 fn complete<T>(value: &T) -> Receiver<'_, T> {
@@ -36,6 +36,13 @@ fn main() {
     let prepared = probe::prepare(&current, &probe::Arguments { n: exact.clone() }).unwrap();
     let refusing = probe::prepare(&current, &probe::Arguments { n: negative }).unwrap();
     let transition = set::prepare(&previous, &set::Arguments { flag: true }).unwrap();
+    let timestamp = json!("2025-01-01T00:00:00Z");
+    let raw_measurement: Measurement = serde_json::from_value(json!({"id":1,"sample":1.5,"observedAt":timestamp})).unwrap();
+    let timestamp_result = serde_json::from_value(timestamp).unwrap();
+    let unsupported = sample::prepare(&current, &sample::Arguments { value: 1.5 }).unwrap_err();
+    assert_eq!(unsupported.code, checked_contracts::FailureCode::Unsupported);
+    let timestamp_capture = observed_at::prepare(&current, &observed_at::Arguments {}).unwrap();
+    let wrong_kind = bind(config["wrongKind"].as_str().unwrap());
     let mut cases = BTreeMap::<&str, Vec<Decision>>::from([
         ("invariant_holds", w::invariants(&runtime, &current)),
         ("invariant_violated", w::invariants(&runtime, &previous)),
@@ -50,12 +57,15 @@ fn main() {
         ("after_partial", prepared.after(&runtime, Some(&Receiver::partial(POPULATION, &yes)), Completion::Returned(&exact))),
         ("after_foreign_receiver", prepared.after(&runtime, Some(&complete(&second)), Completion::Returned(&exact))),
         ("after_void", transition.after(&runtime, Some(&current), Completion::Returned(&()))),
-        ("foreign_owner", other::invariants(&runtime, &complete(&Other::try_new(true).unwrap()))),
+        ("foreign_owner", other::invariants(&runtime, &complete(&Other::try_new(true, 1).unwrap()))),
         ("foreign_language", foreign::invariants(&bind(config["wrong"].as_str().unwrap()),
             &complete(&Foreign::try_new(true).unwrap()))),
         ("missing_driver", w::invariants(&bind("/missing/fsl"), &current)),
         ("wrong_driver", w::invariants(&bind(config["wrong"].as_str().unwrap()), &current)),
         ("stale", w::invariants(&stale_runtime, &current)),
+        ("wrong_kind", prepared.after(&wrong_kind, Some(&current), Completion::Returned(&exact))),
+        ("unsupported_receiver", measurement::invariants(&runtime, &complete(&raw_measurement))),
+        ("unsupported_result", timestamp_capture.after(&runtime, Some(&current), Completion::Returned(&timestamp_result))),
     ]);
     for (label, wire) in [
         ("presence_absent", json!({"id": 1})),

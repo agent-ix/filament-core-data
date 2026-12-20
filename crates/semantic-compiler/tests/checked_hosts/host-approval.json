@@ -1,5 +1,5 @@
 {
   "format": "core-data/checked-host/1",
-  "descriptor_sha256": "adf3bd2c6c2d9ab563997acea62e4fc0bb082e1e10afc783459f58414e5e6bcc",
-  "fsl_approval_sha256": "8fb521e7f92775f5587df1186e0105b38e458784af2c76c2a8136daf17bb96b1"
+  "descriptor_sha256": "b8bc9b3f0d2fa73a2b2f36080d893f03650416b3672099a0ade0f637658630a5",
+  "fsl_approval_sha256": "4198e42f96bdb45182f2e1de8592117cdb7d371b7e3d0cf1bbb7b006314234fb"
 }

@@ -3,7 +3,9 @@
 #[path = "checked_hosts/consumers.rs"]
 mod consumers;
 
-use checked_contracts::host;
+use agent_ix_semantic_compiler::targets::{generate_with_producer, State, Target};
+use agent_ix_semantic_ir::json::{parse, to_document_string, Json};
+use checked_contracts::{host, Phase};
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
 use std::{
@@ -54,6 +56,7 @@ fn native_artifacts(root: &Path, fixture: &Path) {
             .arg(root.join("diagnostics.json")),
     );
     let mut ir = read(&root.join("authored.json"));
+    located_companion_collision(ir.clone());
     let presence = ir["types"]
         .as_array_mut()
         .unwrap()
@@ -135,6 +138,93 @@ fn native_artifacts(root: &Path, fixture: &Path) {
     );
 }
 
+fn located_companion_collision(mut ir: Value) {
+    let types = ir["types"].as_array_mut().unwrap();
+    let (at, workflow) = types
+        .iter_mut()
+        .enumerate()
+        .find(|(_, node)| node["identity"] == OWNER)
+        .unwrap();
+    let operations = workflow["operations"].as_array_mut().unwrap();
+    operations[0]["name"] = json!("same-name");
+    operations[1]["name"] = json!("same_name");
+    let owner = operations[1]["identity"].clone();
+    let origin = operations[1]["origin"]["source"].clone();
+    let request = parse(&json!({
+        "contractVersion":"1.0.0", "ir": ir, "mappings": [],
+        "profile":{
+            "contractVersion":"1.0.0","identity":"ix://agent-ix/filament-core-data/profile/python",
+            "version":"1.0.0","authority":"semantic-source","editDirection":"read-only",
+            "roundTrip":"one-way","unknownPolicy":"reject","allowedOmissions":[],
+            "enrichment":false,"materializationLifetime":"durable"
+        },
+        "backend":{
+            "identity":"ix://agent-ix/filament-core-data/backend/python","version":"0.1.0",
+            "supportedIrVersions":["2.0.0"],"supportedFeatures":["record"],
+            "options":{"checkedContracts":true}
+        },
+        "outputRoot":"generated/python",
+        "limits":{"maxInputBytes":16777216,"maxDepth":128,"maxNodes":100000,
+            "maxCollectionItems":10000,"maxDiagnostics":1000}
+    }).to_string()).unwrap();
+    let mut produce = |input: &Json| {
+        let mut child = Command::new(python())
+            .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .args(["-m", "python_backend.runner.seam"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(to_document_string(input).as_bytes())
+            .unwrap();
+        let result = child.wait_with_output().unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let files: Value = serde_json::from_slice(&result.stdout).unwrap();
+        Ok(serde_json::from_value(files["files"].clone()).unwrap())
+    };
+    let generated = generate_with_producer(
+        Target::PythonPydantic,
+        &request,
+        |text, _| text.to_owned(),
+        Some(&mut produce),
+    )
+    .unwrap();
+    assert_eq!(
+        generated.state,
+        State::Unsupported,
+        "{:?}",
+        generated.diagnostics
+    );
+    assert!(generated.files.is_empty());
+    let diagnostic = generated
+        .diagnostics
+        .iter()
+        .find(|finding| finding.blocking)
+        .unwrap();
+    assert!(
+        diagnostic
+            .message
+            .contains("duplicate checked Python operation same_name"),
+        "{diagnostic:?}"
+    );
+    assert_eq!(diagnostic.pointer, format!("/ir/types/{at}/operations/1"));
+    assert_eq!(diagnostic.owner, owner.as_str().unwrap());
+    assert_eq!(
+        serde_json::from_str::<Value>(&to_document_string(diagnostic.locus.as_ref().unwrap()))
+            .unwrap(),
+        origin
+    );
+}
+
 fn cargo(root: &Path, command: &str) -> Command {
     let mut cargo = Command::new(env!("CARGO"));
     cargo
@@ -205,6 +295,35 @@ fn consumer_runtime(root: &Path, fixture: &Path) -> Value {
     );
     fs::copy(&wrong, root.join("wrong-kind-driver")).unwrap();
     fs::copy(&wrong, root.join("malformed-bridge")).unwrap();
+    let descriptor_path = root.join("ts/contracts/descriptor.json");
+    let descriptor_bytes = fs::read(&descriptor_path).unwrap();
+    let descriptor: host::Descriptor = serde_json::from_slice(&descriptor_bytes).unwrap();
+    let foreign = descriptor
+        .owners
+        .iter()
+        .find(|o| o.identity.ends_with("/Foreign"))
+        .unwrap();
+    let checks = host::checks(
+        &descriptor,
+        foreign,
+        None,
+        Phase::Invariant,
+        &foreign.invariants,
+    );
+    assert_eq!(checks.len(), 1);
+    assert!(!checks[0].supported);
+    for verdict in ["holds", "violated"] {
+        let path = root.join(format!("false-{verdict}-bridge"));
+        fs::copy(&wrong, &path).unwrap();
+        write(
+            &path.with_extension("json"),
+            &json!({
+                "format": host::FORMAT, "digest": host::digest(&descriptor_bytes),
+                "owner": foreign.identity, "operation": null,
+                "outcome": {"kind": "decisions", "value": [{"check": checks[0], "outcome": {"Ok": verdict}}]},
+            }),
+        );
+    }
     let mut stale = read(&root.join("approval.json"));
     stale["native_content_id"] = json!("different native revision");
     write(&root.join("stale.json"), &stale);
@@ -215,8 +334,10 @@ fn consumer_runtime(root: &Path, fixture: &Path) -> Value {
     let config = json!({
         "bridge": bridge, "driver": fsl, "handoff": root.join("handoff"),
         "approval": root.join("approval.json"), "hostApproval": root.join("host-approval.json"),
-        "descriptor": root.join("ts/contracts/descriptor.json"), "wrong": wrong, "samples": samples,
+        "descriptor": descriptor_path, "wrong": wrong, "samples": samples,
         "stale": root.join("stale.json"), "malformed": root.join("malformed-bridge"),
+        "wrongKind": root.join("wrong-kind-driver"), "falseHolds": root.join("false-holds-bridge"),
+        "falseViolated": root.join("false-violated-bridge"),
     });
     write(&root.join("config.json"), &config);
     config
@@ -415,6 +536,8 @@ fn assert_verdicts(cases: &Value) {
         ("presence_absent", "unsupported"),
         ("presence_null", "unsupported"),
         ("presence_value", "unsupported"),
+        ("unsupported_receiver", "unsupported"),
+        ("unsupported_result", "unsupported"),
     ] {
         let check = cases[name]
             .as_array()
@@ -431,6 +554,10 @@ fn assert_verdicts(cases: &Value) {
         .find(|decision| decision["check"]["supported"] == false)
         .unwrap();
     assert_eq!(foreign["outcome"]["Err"]["code"], "unsupported");
+    assert_eq!(
+        cases["wrong_kind"][0]["outcome"]["Err"],
+        json!({"code": "invalid_input", "cause": ["invalid_runtime_input", "wrong-value-kind"]})
+    );
 }
 
 fn request(descriptor: &str, operation: Option<&str>, call: Value) -> Value {
@@ -620,6 +747,9 @@ fn direct_probe(root: &Path, config: &Value) {
             "package":{"directory":"handoff"},"clause":{"selection":{"clause":selection},"observations":observations}}})
         };
         write(&path, &request(observations));
+        if phase == "invariant" {
+            retain_portability_fixture(root, &path, &approval);
+        }
         let mut times = Vec::new();
         for _ in 0..config["samples"].as_u64().unwrap() {
             let start = Instant::now();
@@ -658,6 +788,21 @@ fn direct_probe(root: &Path, config: &Value) {
         assert_eq!(verdict["last_stage"], "S6a");
         assert_eq!(verdict["items"][0]["axes"]["truth"], "false");
         assert_eq!(verdict["items"][0]["clause"], selection["name"]);
+    }
+}
+
+fn retain_portability_fixture(root: &Path, request: &Path, approval: &Value) {
+    let Some(destination) = env::var_os("FCD_HOST_PROBE_DIR").map(PathBuf::from) else {
+        return;
+    };
+    fs::create_dir(&destination).expect("FCD_HOST_PROBE_DIR must name a new directory");
+    fs::copy(request, destination.join("request.json")).unwrap();
+    fs::copy(root.join("current.json"), destination.join("current.json")).unwrap();
+    for file in approval["files"].as_array().unwrap() {
+        let relative = Path::new("handoff").join(file["path"].as_str().unwrap());
+        let target = destination.join(&relative);
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::copy(root.join(relative), target).unwrap();
     }
 }
 

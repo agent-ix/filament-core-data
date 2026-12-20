@@ -1,0 +1,18 @@
+//! Exercises the native checked-driver command boundary on the assigned target.
+
+use std::process::Command;
+
+fn main() {
+    let result = Command::new(env!("FSL"))
+        .current_dir(env!("FCD_HOST_PROBE_DIR"))
+        .args(["run", "request.json", "--format", "json"])
+        .output();
+    #[cfg(target_family = "wasm")]
+    assert!(matches!(result, Err(error) if error.kind() == std::io::ErrorKind::Unsupported));
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let output = result.expect("the pinned driver launches");
+        assert!(output.status.success());
+        assert!(std::str::from_utf8(&output.stdout).unwrap().contains(r#""truth":"true""#));
+    }
+}

@@ -3,12 +3,15 @@
 pub(super) const TYPESCRIPT: &str = r#"
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateWorkflow, validateOther, validateForeign, validatePresence, validateProbeValue } from "./ts/index.js";
+import { validateWorkflow, validateOther, validateForeign, validatePresence, validateProbeValue,
+    validateMeasurement } from "./ts/index.js";
 import { WorkflowContracts as W, OtherContracts as O, ForeignContracts as F, PresenceContracts as P,
+    MeasurementContracts as M,
     completeSingleton, partial, type Prepared, type Runtime, type Decision } from "./ts/contracts/checked.js";
 
 const config = JSON.parse(readFileSync("config.json", "utf8")) as Runtime & {
-    samples: number; wrong: string; stale: string; malformed: string;
+    samples: number; wrong: string; wrongKind: string; stale: string; malformed: string;
+    falseHolds: string; falseViolated: string;
 };
 if (process.env.FCD_HOST_STARTUP) process.exit(0);
 const population = "ix://agent-ix/checked-contract-demo/workflows";
@@ -46,6 +49,15 @@ if (false) {
 const mutable = {...no};
 const transition = captured(W.operations.set(config, completeSingleton(population, mutable), {flag: true}));
 mutable.class = true;
+const timestamp = "2025-01-01T00:00:00Z";
+const rawMeasurement = admitted(validateMeasurement({id: 1, sample: 1.5, observedAt: timestamp}));
+const sampled = W.operations.sample(config, current, {value: 1.5});
+assert(!sampled.ok && sampled.failure.code === "unsupported");
+const unsafeInteger = W.operations.probe(config, current, {n: 9007199254740992 as unknown as typeof exact});
+assert(!unsafeInteger.ok && unsafeInteger.failure.code === "invalid_input");
+const timestampCapture = captured(W.operations.observedAt(config, current, {}));
+const wrongKind = captured(W.operations.probe({...config, driver: config.wrongKind}, current, {n: exact}));
+const foreign = completeSingleton(population, admitted(validateForeign({class: true})));
 const cases: Record<string, Decision[]> = {
     invariant_holds: W.invariants(config, current),
     invariant_violated: W.invariants(config, previous),
@@ -60,9 +72,11 @@ const cases: Record<string, Decision[]> = {
     after_partial: prepared.after(partial(population, yes), {kind: "returned", value: exact}),
     after_foreign_receiver: prepared.after(completeSingleton(population, second), {kind: "returned", value: exact}),
     after_void: transition.after(current, {kind: "void"}),
-    foreign_owner: O.invariants(config, completeSingleton(population, admitted(validateOther({class: true})))),
-    foreign_language: F.invariants({...config, driver: config.wrong}, completeSingleton(population,
-        admitted(validateForeign({class: true})))),
+    foreign_owner: O.invariants(config, completeSingleton(population, admitted(validateOther({class: true, id: 1})))),
+    foreign_language: F.invariants({...config, driver: config.wrong}, foreign),
+    wrong_kind: wrongKind.after(current, {kind: "returned", value: exact}),
+    unsupported_receiver: M.invariants(config, completeSingleton(population, rawMeasurement)),
+    unsupported_result: timestampCapture.after(current, {kind: "returned", value: timestamp}),
     missing_driver: W.invariants({...config, driver: "/missing/fsl"}, current),
     wrong_driver: W.invariants({...config, driver: config.wrong}, current),
     stale: W.invariants({...config, approval: config.stale}, current),
@@ -77,6 +91,10 @@ const missing = W.invariants({...config, bridge: "/missing/checked-host"}, curre
 assert.equal("Err" in missing ? missing.Err.code : null, "unavailable");
 const malformed = W.invariants({...config, bridge: config.malformed}, current)[0].outcome;
 assert.equal("Err" in malformed ? malformed.Err.code : null, "invalid_response");
+for (const bridge of [config.falseHolds, config.falseViolated]) {
+    const contradictory = F.invariants({...config, bridge}, foreign)[0].outcome;
+    assert.equal("Err" in contradictory ? contradictory.Err.code : null, "invalid_response");
+}
 function timing(call: () => unknown) {
     const times = [];
     for (let sample = 0; sample < config.samples; sample++) {
@@ -92,6 +110,7 @@ console.log(JSON.stringify({cases, times}));
 pub(super) const PYTHON: &str = r#"
 import json
 from os import environ
+from datetime import datetime, timezone
 from pathlib import Path
 from sys import argv
 from time import perf_counter_ns
@@ -106,6 +125,7 @@ W = module.WorkflowContracts
 O = module.OtherContracts
 F = module.ForeignContracts
 P = module.PresenceContracts
+M = module.MeasurementContracts
 singleton = module.complete_singleton
 partial = module.partial
 config = json.loads(Path("config.json").read_text())
@@ -155,6 +175,18 @@ refusing = captured(W.prepare_probe(runtime, current, {"n": negative}))
 mutable = native("Workflow", {"class": False, "id": 1})
 transition = captured(W.prepare_set(runtime, singleton(population, mutable), {"flag": True}))
 mutable.class_ = True
+timestamp = datetime(2025, 1, 1, tzinfo=timezone.utc)
+raw_measurement = native("Measurement", {"id": 1, "sample": 1.5, "observedAt": timestamp})
+assert W.prepare_sample(runtime, current, {"value": 1.5})["code"] == "unsupported"
+timestamp_capture = captured(W.prepare_observedAt(runtime, current, {}))
+wrong_kind = captured(W.prepare_probe(replace(runtime, driver=config["wrongKind"]), current, {"n": exact}))
+foreign = singleton(population, native("Foreign", {"class": True}))
+other = singleton(population, native("Other", {"class": True, "id": 1}))
+wrong_runtime = replace(runtime, driver=config["wrong"])
+wrong_capture = captured(W.prepare_probe(wrong_runtime, current, {"n": exact}))
+assert wrong_capture.after(other, {"kind": "returned", "value": exact})[0]["outcome"]["Err"]["code"] == "invalid_input"
+assert W.invariants(wrong_runtime, other)[0]["outcome"]["Err"]["code"] == "invalid_input"
+assert W.prepare_probe(wrong_runtime, other, {"n": exact})["code"] == "invalid_input"
 cases = {
     "invariant_holds": W.invariants(runtime, current),
     "invariant_violated": W.invariants(runtime, previous),
@@ -169,9 +201,11 @@ cases = {
     "after_partial": prepared.after(partial(population, yes), {"kind": "returned", "value": exact}),
     "after_foreign_receiver": prepared.after(singleton(population, second), {"kind": "returned", "value": exact}),
     "after_void": transition.after(current, {"kind": "void"}),
-    "foreign_owner": O.invariants(runtime, singleton(population, native("Other", {"class": True}))),
-    "foreign_language": F.invariants(replace(runtime, driver=config["wrong"]),
-        singleton(population, native("Foreign", {"class": True}))),
+    "foreign_owner": O.invariants(runtime, other),
+    "foreign_language": F.invariants(wrong_runtime, foreign),
+    "wrong_kind": wrong_kind.after(current, {"kind": "returned", "value": exact}),
+    "unsupported_receiver": M.invariants(runtime, singleton(population, raw_measurement)),
+    "unsupported_result": timestamp_capture.after(current, {"kind": "returned", "value": timestamp}),
     "missing_driver": W.invariants(replace(runtime, driver="/missing/fsl"), current),
     "wrong_driver": W.invariants(replace(runtime, driver=config["wrong"]), current),
     "stale": W.invariants(replace(runtime, approval=config["stale"]), current),
@@ -179,12 +213,12 @@ cases = {
 for label, fields in (("absent", {"id": 1}), ("null", {"id": 1, "note": None}), ("value", {"id": 1, "note": "x"})):
     record = native("Presence", fields)
     observation = singleton(population, record)
-    projection = module._snapshot(observation, ["id", "note"])
+    projection = module._snapshot(observation, models.Presence, ["id", "note"])
     assert projection["value"] == fields and not projection["unknown_presence"], projection
     cases[f"presence_{label}"] = P.invariants(runtime, observation)
 if profile == "dc":
     unknown = singleton(population, models.Presence(id=1, note=None))
-    projection = module._snapshot(unknown, ["id", "note"])
+    projection = module._snapshot(unknown, models.Presence, ["id", "note"])
     assert projection["unknown_presence"] and "note" not in projection["value"], projection
     assert P.invariants(runtime, unknown)[0]["outcome"]["Err"]["code"] == "missing_input"
 
@@ -192,6 +226,9 @@ missing = replace(runtime, bridge="/missing/checked-host")
 assert W.invariants(missing, current)[0]["outcome"]["Err"]["code"] == "unavailable"
 malformed = replace(runtime, bridge=config["malformed"])
 assert W.invariants(malformed, current)[0]["outcome"]["Err"]["code"] == "invalid_response"
+for bridge in (config["falseHolds"], config["falseViolated"]):
+    contradictory = F.invariants(replace(runtime, bridge=bridge), foreign)[0]["outcome"]
+    assert contradictory["Err"]["code"] == "invalid_response", contradictory
 
 print(json.dumps({"cases": cases, "times": times}))
 "#;
