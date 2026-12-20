@@ -204,10 +204,6 @@ fn iso_property_choices_preserve_labels_and_reference_presence() {
 #[test]
 fn unsupported_property_alternatives_fail_at_the_property() {
     let low = json!({"type":"string","const":"low"});
-    let docs = BTreeMap::from([(
-        "schemas/X.json".into(),
-        json!({"$id":"https://example.org/X.json","type":"string"}),
-    )]);
     for shape in [
         json!({"anyOf":[]}),
         json!({"anyOf":false}),
@@ -216,6 +212,7 @@ fn unsupported_property_alternatives_fail_at_the_property() {
         json!({"anyOf":[{"type":"string","const":"low","minLength":4}]}),
         json!({"anyOf":[{"type":"string","const":1}]}),
         json!({"anyOf":[low],"enum":["high"]}),
+        json!({"anyOf":[{"$ref":false},{"type":"null"}]}),
         json!({"anyOf":[{"$ref":"https://example.org/X.json","type":"number"},{"type":"null"}]}),
         json!({"type":"array","items":{"anyOf":[low]}}),
     ] {
@@ -223,7 +220,7 @@ fn unsupported_property_alternatives_fail_at_the_property() {
             json!([{"name":"item","data_schema":{
                 "type":"object","properties":{"choice":shape}
             }}]),
-            &docs,
+            &BTreeMap::new(),
         )
         .unwrap_err();
         assert!(
@@ -231,6 +228,17 @@ fn unsupported_property_alternatives_fail_at_the_property() {
             "{shape}: {error}"
         );
     }
+    let missing = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "language":{"anyOf":[{"$ref":"https://example.org/X.json"},{"type":"null"}]}
+        }}}]),
+        &BTreeMap::new(),
+    )
+    .unwrap_err();
+    assert!(
+        missing.contains("/properties/language") && missing.contains("unresolved schema"),
+        "{missing}"
+    );
 }
 
 #[trace("TC-2052", "FR-155-AC-8")]

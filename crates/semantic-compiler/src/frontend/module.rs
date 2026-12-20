@@ -125,7 +125,13 @@ fn public_name(registry: &str, name: &str) -> Result<String, String> {
 impl Module<'_> {
     /// Resolve both registries and lower their transitive schema graph.
     /// No filesystem or network resolution occurs during this operation.
-    #[implements("FR-155-AC-1", "FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-4")]
+    #[implements(
+        "FR-155-AC-1",
+        "FR-155-AC-2",
+        "FR-155-AC-3",
+        "FR-155-AC-4",
+        "FR-155-AC-9"
+    )]
     pub fn lower(&self) -> Result<Declarations, String> {
         let manifest: Manifest =
             yaml_serde::from_str(self.manifest).map_err(|e| format!("manifest.yaml: {e}"))?;
@@ -156,12 +162,15 @@ impl Module<'_> {
                 }
                 let (path, doc) =
                     record(&entry, self.documents).map_err(|e| format!("{locus}: {e}"))?;
-                graph
-                    .check_links(&doc)
-                    .map_err(|e| format!("{locus}: {path}: {e}"))?;
+                // Resolve typed fields first so malformed or missing references
+                // retain their property path. Also check validation-only links
+                // before admitting the binding.
                 graph
                     .record(&name, &path, &doc)
                     .map_err(|e| format!("{locus}: {e}"))?;
+                graph
+                    .check_links(&doc)
+                    .map_err(|e| format!("{locus}: {path}: {e}"))?;
                 index.insert(entry.name, name);
             }
             bindings.insert(registry.to_owned(), index);
