@@ -31,6 +31,22 @@ struct Mapped<'a> {
     constraints: Vec<Constraint<'a>>,
 }
 
+#[implements("FR-160-AC-1")]
+pub(super) fn operation_parameter<'a>(
+    context: &Context<'a>,
+    owner: &Entry<'_>,
+    parameter: &'a Json,
+    pointer: &str,
+) -> ProjectionResult<(String, String, bool)> {
+    let mapped = map(context, owner, parameter, pointer.to_owned()).map_err(|mut failure| {
+        if failure.pointer == owner.pointer() {
+            failure.pointer = format!("{pointer}/typeRef");
+        }
+        failure
+    })?;
+    Ok((mapped.identifier, mapped.mapping.rust_type, mapped.optional))
+}
+
 impl<'a> Mapped<'a> {
     fn declaration(&self) -> RecordField<'_> {
         RecordField {
@@ -57,11 +73,10 @@ fn map<'a>(
     context: &Context<'a>,
     owner: &Entry<'_>,
     field: &'a Json,
-    index: usize,
+    at: String,
 ) -> ProjectionResult<Mapped<'a>> {
     let identity = text(field, "identity");
     let wire = text(field, "name");
-    let at = format!("{}/fields/{index}", owner.pointer());
     let identifier = names::derive(wire, identity, NameCase::Snake)
         .map_err(|error| name_error(at.clone(), error))?;
     let bounds = get(field, "multiplicity");
@@ -194,7 +209,14 @@ pub(super) fn render(
         .fields(entry.node)
         .into_iter()
         .enumerate()
-        .map(|(index, field)| map(context, entry, field, index))
+        .map(|(index, field)| {
+            map(
+                context,
+                entry,
+                field,
+                format!("{}/fields/{index}", entry.pointer()),
+            )
+        })
         .collect::<Result<_, _>>()?;
     let immutable = context
         .types
@@ -434,7 +456,12 @@ fn abstract_traits(
             if index > 0 {
                 output.push(String::new());
             }
-            let declared = map(context, supertype, inherited, index)?;
+            let declared = map(
+                context,
+                supertype,
+                inherited,
+                format!("{}/fields/{index}", supertype.pointer()),
+            )?;
             let wire = text(inherited, "name");
             let own = fields.iter().find(|field| text(field.node, "name") == wire);
             let Some(own) = own.filter(|own| own.mapping.rust_type == declared.mapping.rust_type)

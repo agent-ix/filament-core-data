@@ -29,9 +29,10 @@ pub(crate) struct GenerateArgs {
     profile: Option<PathBuf>,
     limits: Option<PathBuf>,
     manifest: Option<PathBuf>,
+    rust_contracts: bool,
 }
 
-#[implements("FR-071-AC-6", "FR-071-AC-7")]
+#[implements("FR-071-AC-6", "FR-071-AC-7", "FR-160-AC-1")]
 pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<GenerateArgs, String> {
     let mut ir = None;
     let mut out_root = None;
@@ -39,6 +40,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
     let mut profile = None;
     let mut limits = None;
     let mut manifest = None;
+    let mut rust_contracts = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--ir") => ir = Some(value(&mut args, "--ir")?.into()),
@@ -46,6 +48,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
             Some("--profile") => profile = Some(value(&mut args, "--profile")?.into()),
             Some("--limits") => limits = Some(value(&mut args, "--limits")?.into()),
             Some("--manifest") => manifest = Some(value(&mut args, "--manifest")?.into()),
+            Some("--rust-contracts") => rust_contracts = true,
             Some("--target") => {
                 target = value(&mut args, "--target")?
                     .to_string_lossy()
@@ -55,6 +58,9 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
             _ => return Err(format!("unknown flag: {}", flag.to_string_lossy())),
         }
     }
+    if rust_contracts && target != Target::Rust {
+        return Err("--rust-contracts requires --target rust".to_owned());
+    }
     Ok(GenerateArgs {
         ir: ir.ok_or("--ir is required")?,
         out_root: out_root.ok_or("--out-root is required")?,
@@ -62,6 +68,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
         profile,
         limits,
         manifest,
+        rust_contracts,
     })
 }
 
@@ -111,7 +118,12 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
         json!({"identity":sysml::IDENTITY, "version":sysml::VERSION, "supportedIrVersions":["2.0.0"],
             "supportedFeatures":["record", "enum", "alias", "scalar"], "options":{}})
     } else if arguments.target == Target::Rust {
-        agent_ix_semantic_compiler::rust_serde::backend()
+        let mut backend = agent_ix_semantic_compiler::rust_serde::backend();
+        if arguments.rust_contracts {
+            backend["options"][agent_ix_semantic_compiler::rust_serde::CONTRACTS_OPTION] =
+                true.into();
+        }
+        backend
     } else if arguments.target == Target::TypeScript {
         json!({"identity":"ix://agent-ix/filament-core-data/backend/typescript", "version":"0.1.0",
             "supportedIrVersions":["2.0.0"],

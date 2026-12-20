@@ -1,0 +1,34 @@
+{
+  "native_package": "agent-ix/checked-contract-demo",
+  "native_version": "1.0.0",
+  "native_content_id": "sha256:60f538ad88f035a91274accfe7b27519608dac0b405c2042810b347ffb1d77b8",
+  "package": "demo",
+  "document": "DemoProgram",
+  "formal_revision": 1,
+  "authority": "agent-ix",
+  "source": "ix://agent-ix/checked-contract-demo/program",
+  "models": [{
+    "file": "models/0.json",
+    "format": "native-model-unit/1",
+    "authority": "agent-ix",
+    "identity": "ix://agent-ix/checked-contract-demo",
+    "document": "DemoModel",
+    "formal_revision": 1
+  }],
+  "files": [
+    {"path":"checked-package.json","sha256":"bab847ef928396f8d15ab554e658cea7d35cb599b770510c8c9c06fd267e8a50"},
+    {"path":"dependencies.json","sha256":"e0200926dbf4dafe7ef2cd01b29cf1667716a4d15da3b9e0111df7594494e577"},
+    {"path":"equality.json","sha256":"9de4efe19312a54c4ed774dcb15be7603f2fd7978965765ab868b1a810d8cb50"},
+    {"path":"identities.json","sha256":"637deef4f81be93df1d7d85a92de54cdbc4014fca7ccfc7c3f7d4d7e6ada7fb6"},
+    {"path":"inventory.json","sha256":"a761ab83c657d1c21c8aea8f0064651c4fd57766d47df1fa126d4ad8902f9146"},
+    {"path":"models/0.json","sha256":"68116848914b26ff1946bff1f4deabf95899bb9a92b147490c7456d2b9b6bf5b"},
+    {"path":"selection.json","sha256":"0b3fd374dad38ac445ca1daebdba4567ea17df6f57d7700a81bd5e18abf48d9b"},
+    {"path":"sources/source/program.fsl","sha256":"8e221a8ffcf86ac8cb6b707c4484f5110a042d01c60d702c3f13730fc873dbff"}
+  ],
+  "claims": [
+    {"owner":"ix://agent-ix/checked-contract-demo/Workflow","clause":"ix://agent-ix/checked-contract-demo/clause/Workflow-Ready","operation":null,"phase":"invariant","claim":["Ready"]},
+    {"owner":"ix://agent-ix/checked-contract-demo/Workflow","clause":"ix://agent-ix/checked-contract-demo/clause/Workflow-Before","operation":"ix://agent-ix/checked-contract-demo/Workflow/probe","phase":"precondition","claim":["Before"]},
+    {"owner":"ix://agent-ix/checked-contract-demo/Workflow","clause":"ix://agent-ix/checked-contract-demo/clause/Workflow-After","operation":"ix://agent-ix/checked-contract-demo/Workflow/probe","phase":"postcondition","claim":["After"]},
+    {"owner":"ix://agent-ix/checked-contract-demo/Workflow","clause":"ix://agent-ix/checked-contract-demo/clause/Workflow-Changed","operation":"ix://agent-ix/checked-contract-demo/Workflow/set","phase":"postcondition","claim":["Changed"]}
+  ]
+}

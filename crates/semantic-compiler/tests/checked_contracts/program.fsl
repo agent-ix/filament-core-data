@@ -1,0 +1,7 @@
+language "ix:native" edition "1-draft";
+profile P = "filament.model.complete/v1";
+model M = "agent-ix/checked-contract-demo";
+invariant Ready using P on M::Workflow at current { self.ready and count(x in M::workflows where x.ready) = 1 }
+pre Before using P on M::Workflow::probe { n >= 0 }
+post After using P on M::Workflow::probe { result = n }
+post Changed using P on M::Workflow::set { self.ready = flag and pre(self.ready) != self.ready }
