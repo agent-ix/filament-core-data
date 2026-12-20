@@ -1,0 +1,219 @@
+use pyo3::{
+    prelude::*,
+    types::{PyDict, PyTuple},
+};
+use serde::{de::DeserializeOwned, Serialize};
+
+type Fr = iso::RUST_FR_TYPE;
+type Master = iso::RUST_MASTER_TYPE;
+type Exact = exact::ExactValues;
+
+fn decode<T: DeserializeOwned + Serialize>(text: &str) -> Result<Vec<u8>, String> {
+    let value = serde_json::from_str::<T>(text).map_err(|error| error.to_string())?;
+    serde_json::to_vec(&value).map_err(|error| error.to_string())
+}
+
+fn native_fr(text: &str) -> Result<Vec<u8>, String> {
+    let value: Fr = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let rebuilt = Fr::try_new(
+        value.acceptance_criteria,
+        value.behavior,
+        value.constraints,
+        value.criticality,
+        value.dependencies,
+        value.description,
+        value.id,
+        value.inputs,
+        value.invariants,
+        value.object,
+        value.outputs,
+        value.provenance,
+        value.relationships,
+        value.software_safety_class,
+        value.software_safety_class_assigned_by,
+        value.software_safety_class_rationale,
+        value.status,
+        value.title,
+        value.r#type,
+    )
+    .map_err(|error| error.to_string())?;
+    serde_json::to_vec(&rebuilt).map_err(|error| error.to_string())
+}
+
+fn native_exact(text: &str) -> Result<Vec<u8>, String> {
+    let input: serde_json::Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let amount =
+        serde_json::from_value(input["amount"].clone()).map_err(|error| error.to_string())?;
+    let wide = serde_json::from_value(input["wide"].clone()).map_err(|error| error.to_string())?;
+    let model = Exact::try_new(amount, wide).map_err(|error| error.to_string())?;
+    serde_json::to_vec(&model).map_err(|error| error.to_string())
+}
+
+fn native_master(text: &str) -> Result<Vec<u8>, String> {
+    let value: Master = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let rebuilt = Master::try_new(
+        value.component_type,
+        value.depends_on,
+        value.implementation_language,
+        value.name,
+        value.org,
+        value.provenance,
+        value.purpose,
+        value.references,
+        value.relationships,
+        value.requirements_architecture,
+        value.scope,
+        value.security_critical,
+        value.standards_alignment,
+        value.status,
+        value.system_overview,
+        value.tags,
+        value.title,
+        value.r#type,
+    )
+    .map_err(|error| error.to_string())?;
+    serde_json::to_vec(&rebuilt).map_err(|error| error.to_string())
+}
+
+fn python(profile: &str, route: &str, kind: &str, label: &str, text: &str) -> PyResult<Vec<u8>> {
+    Python::attach(|py| {
+        py.import("sys")?
+            .getattr("path")?
+            .call_method1("insert", (0, env!("CARGO_MANIFEST_DIR")))?;
+        let (package, name) = match kind {
+            "fr" => ("iso", "PYTHON_FR_TYPE"),
+            "master" => ("iso", "PYTHON_MASTER_TYPE"),
+            "exact" => ("exact", "ExactValues"),
+            _ => unreachable!(),
+        };
+        let model = py
+            .import(format!("{package}.{profile}.{name}"))?
+            .getattr(name)?;
+        let core = py.import("pydantic_core")?;
+        let codec = py.import("module_dataclass")?;
+        let dataclass = profile == "dataclass";
+        let value = match (route, dataclass) {
+            ("positional", true) => {
+                let data = core
+                    .call_method1("from_json", (text,))?
+                    .cast_into::<PyDict>()?;
+                // Spell the generated FR's field order independently of its null guard.
+                let positional = [
+                    "acceptanceCriteria",
+                    "dependencies",
+                    "description",
+                    "id",
+                    "provenance",
+                    "relationships",
+                    "title",
+                    "type",
+                    "behavior",
+                    "constraints",
+                    "criticality",
+                ]
+                .into_iter()
+                .map(|field| data.get_item(field).map(|value| value.expect(field)))
+                .collect::<PyResult<Vec<_>>>()?;
+                model.call1(PyTuple::new(py, positional)?)?
+            }
+            ("construct" | "bare", _) => {
+                let data = core
+                    .call_method1("from_json", (text,))?
+                    .cast_into::<PyDict>()?;
+                if dataclass && route == "construct" {
+                    codec.call_method1("construct", (&model, data))?
+                } else {
+                    model.call((), Some(&data))?
+                }
+            }
+            ("decode", true) => codec.call_method1("decode", (&model, text))?,
+            ("decode", false) => model.call_method1("model_validate_json", (text,))?,
+            _ => unreachable!(),
+        };
+        if dataclass {
+            if route == "construct" {
+                let missing = core.getattr("MISSING")?;
+                match label {
+                    "omitted" => assert!(value.getattr("implementationLanguage")?.is(&missing)),
+                    "explicit" => assert!(value.getattr("implementationLanguage")?.is_none()),
+                    "lean" | "edit" => {
+                        assert!(value.getattr("criticality")?.is(&missing));
+                        assert!(value
+                            .getattr("provenance")?
+                            .getattr("sourceIdentity")?
+                            .is(&missing));
+                        let verification = value
+                            .getattr("acceptanceCriteria")?
+                            .get_item(0)?
+                            .getattr("verification")?;
+                        assert!(verification.getattr("annotation")?.is(&missing));
+                        if label == "edit" {
+                            verification.setattr("annotation", "authored edit")?;
+                        }
+                    }
+                    "populated" => {
+                        let verification = value
+                            .getattr("acceptanceCriteria")?
+                            .get_item(0)?
+                            .getattr("verification")?;
+                        assert_eq!(
+                            verification.getattr("annotation")?.extract::<String>()?,
+                            "TC-42, TC-7"
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            return codec.call_method1("encode", (&value,))?.extract();
+        }
+        let options = PyDict::new(py);
+        options.set_item("by_alias", true)?;
+        options.set_item("exclude_unset", true)?;
+        let json: String = value
+            .call_method("model_dump_json", (), Some(&options))?
+            .extract()?;
+        Ok(json.into_bytes())
+    })
+}
+
+fn main() {
+    use std::io::Write as _;
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let [profile, route, kind, label, path] = args.as_slice() else {
+        panic!("expected profile, route, kind, label and payload path");
+    };
+    let text = std::fs::read_to_string(path).unwrap();
+    let result = if profile == "rust" {
+        match (route.as_str(), kind.as_str()) {
+            ("construct", "fr") => native_fr(&text),
+            ("construct", "master") => native_master(&text),
+            ("construct", "exact") => native_exact(&text),
+            (_, "fr") => decode::<Fr>(&text),
+            (_, "master") => decode::<Master>(&text),
+            (_, "exact") => decode::<Exact>(&text),
+            _ => unreachable!(),
+        }
+    } else {
+        python(profile, route, kind, label, &text).map_err(|error| {
+            Python::attach(|py| {
+                let validation = py
+                    .import("pydantic")
+                    .unwrap()
+                    .getattr("ValidationError")
+                    .unwrap();
+                assert!(
+                    error.matches(py, validation).unwrap(),
+                    "unexpected Python error: {error}"
+                );
+            });
+            error.to_string()
+        })
+    };
+    match result {
+        Ok(bytes) => std::io::stdout().write_all(&bytes).unwrap(),
+        Err(error) => {
+            eprintln!("REFUSED {error}");
+            std::process::exit(2);
+        }
+    }
+}

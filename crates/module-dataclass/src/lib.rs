@@ -54,6 +54,19 @@ pub fn decode<'py>(model: &Bound<'py, PyAny>, document: &str) -> PyResult<Bound<
     Ok(decoded)
 }
 
+/// Construct a generated module dataclass and retain the caller's field presence.
+#[pyfunction]
+#[implements("FR-183-AC-2")]
+pub fn construct<'py>(
+    model: &Bound<'py, PyAny>,
+    members: &Bound<'py, PyDict>,
+) -> PyResult<Bound<'py, PyAny>> {
+    let record = model.call((), Some(members))?;
+    let missing = model.py().import("pydantic_core")?.getattr("MISSING")?;
+    mark_absent(&record, members.as_any(), &missing)?;
+    Ok(record)
+}
+
 /// Serialize current model values. Pydantic omits MISSING at every depth.
 #[pyfunction]
 #[implements("FR-155-AC-6")]
@@ -71,6 +84,7 @@ pub fn encode<'py>(record: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyBytes>> 
 #[implements("FR-155-AC-6")]
 fn module_dataclass(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(decode, module)?)?;
+    module.add_function(wrap_pyfunction!(construct, module)?)?;
     module.add_function(wrap_pyfunction!(encode, module)?)?;
     Ok(())
 }

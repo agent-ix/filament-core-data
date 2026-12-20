@@ -90,3 +90,55 @@ The test validates Business samples and all 18 Process artifact examples
 against the original schemas and uses the declared locator for Process
 `standard`. It checks all 32 records with every target. An absent release,
 compiler, interpreter or dependency fails the selected test.
+
+## Qualify Quoin Markdown across native profiles
+
+The PLAT-2354 test reads two real Quoin FRs from Git, applies the pinned ISO
+FR mapping, and validates the result against the ISO release schemas. It
+constructs generated Rust, TypeScript, Pydantic v2 and Pydantic dataclass
+objects and sends every profile's emitted bytes to each of the other three
+profiles. It uses the exact wire forms for wide integer and decimal controls.
+The generated models run without the FSL evaluator.
+
+Use local Git repositories with the following objects. The test reads from the
+named Git objects, so the checked-out branches can differ.
+
+| Input | Required Git object |
+| --- | --- |
+| Quoin, selected by `PLAT2354_QUOIN` | `5fde4dcf5e7050f5df9fca116c2cd67cac68a597` |
+| ISO module, selected by `PLAT2354_ISO` | `093ec4b065c571b9992708eeaebe1c766451b456` |
+| semantic-core 0.3.3 schema provider, in Core Data history | `6e2c98fca5d0d63a1226b75fc088cacee2259a87` |
+| semantic-core 0.4.4 provider for the incompatible-revision control | `0ad0da1c3cf7cb09b5bffc59a2a51e10ec038c82` |
+
+Install the repository's locked Node dependencies and activate the Poetry
+CPython 3.13 environment. Set `PYO3_PYTHON` to that interpreter. The compiler
+and qualification use the worktree's `node_modules`. Pre-cache the Cargo
+locks for the compiler, dataclass adapter and `tests/module_records` consumer.
+The test stages its inputs and builds a scratch consumer without contacting a
+schema registry or resolving Git references over the network.
+
+```sh
+export PLAT2354_QUOIN=/path/to/quoin
+export PLAT2354_ISO=/path/to/spec-artifacts-iso
+export CARGO_TARGET_DIR="$PWD/target"
+export PYO3_PYTHON="$VIRTUAL_ENV/bin/python"
+ix-build run --ticket PLAT-2354 --class block -- \
+  cargo test --locked --offline -j 4 -p agent-ix-semantic-compiler \
+  --features module-qualification --test quoin_native -- --test-threads=4
+```
+
+For presence-aware construction from native Python kwargs, call
+`module_dataclass.construct(model, members)`. This calls the generated dataclass
+constructor and marks absent members in the resulting object with
+`pydantic_core.MISSING`, including fields in nested records. An explicit
+`None` remains present when the field admits null. The generated validator
+refuses a null where the field is optional and non-nullable. `encode` writes
+current values with aliases. This adapter is for generated module dataclasses
+without authored defaults.
+
+The qualification retains the original Markdown bytes separately. FR-135's
+Rationale and prose Constraints remain in those bytes and are reported as
+unmapped. The mapping covers the FR profile used by these examples. Formal
+clauses, separate test bindings, proof observations, inferred links and Markdown
+presentation are outside its projection. The exchange qualification carries
+scopes and revision bindings outside the ISO record and checks them on readback.

@@ -83,3 +83,7 @@ required-features = ["qa-projection"]
 [[test]]
 name = "checked_contracts"
 required-features = ["module-qualification"]
+
+[[test]]
+name = "quoin_native"
+required-features = ["module-qualification"]
