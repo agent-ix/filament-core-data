@@ -148,6 +148,91 @@ fn inline_and_provider_fields_preserve_bounds_and_reject_competing_shapes() {
     );
 }
 
+#[trace("TC-2443", "FR-155-AC-9")]
+#[test]
+fn iso_property_choices_preserve_labels_and_reference_presence() {
+    let url = "https://example.org/NonEmptyText.json";
+    let docs = BTreeMap::from([(
+        "schemas/NonEmptyText.json".into(),
+        json!({"$id":url,"type":"string","minLength":1}),
+    )]);
+    let ir = lower(
+        json!([{"name":"item","data_schema":{
+            "type":"object","properties":{
+                "criticality":{"description":"human decision","anyOf":[
+                    {"type":"string","const":"low"},{"type":"string","const":"medium"},
+                    {"type":"string","const":"high"}]},
+                "language":{"anyOf":[{"$ref":url},{"type":"null"}]},
+                "other":{"anyOf":[{"type":"null"},{"$ref":url}]},
+                "plain":{"$ref":url}
+            },"required":["language"]
+        }}]),
+        &docs,
+    )
+    .unwrap();
+    let types = ir["types"].as_array().unwrap();
+    let record = types
+        .iter()
+        .find(|t| t["displayName"] == "ObjectItem")
+        .unwrap();
+    let field = |key: &str| {
+        record["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["name"] == key)
+            .unwrap()
+    };
+    let choice = types
+        .iter()
+        .find(|t| t["identity"] == field("criticality")["typeRef"])
+        .unwrap();
+    assert_eq!(choice["constraints"][0]["keyword"], "enumValues");
+    assert_eq!(
+        choice["constraints"][0]["operands"]["values"],
+        json!(["low", "medium", "high"])
+    );
+    for (key, presence) in [("language", "required"), ("other", "optional")] {
+        assert_eq!(field(key)["typeRef"], field("plain")["typeRef"]);
+        assert_eq!(field(key)["nullable"], true);
+        assert_eq!(field(key)["presence"], presence);
+    }
+    assert_eq!(field("plain")["nullable"], false);
+}
+
+#[trace("TC-2443", "FR-155-AC-9")]
+#[test]
+fn unsupported_property_alternatives_fail_at_the_property() {
+    let low = json!({"type":"string","const":"low"});
+    let docs = BTreeMap::from([(
+        "schemas/X.json".into(),
+        json!({"$id":"https://example.org/X.json","type":"string"}),
+    )]);
+    for shape in [
+        json!({"anyOf":[]}),
+        json!({"anyOf":false}),
+        json!({"anyOf":[low,low]}),
+        json!({"anyOf":[low,{"type":"null"}]}),
+        json!({"anyOf":[{"type":"string","const":"low","minLength":4}]}),
+        json!({"anyOf":[{"type":"string","const":1}]}),
+        json!({"anyOf":[low],"enum":["high"]}),
+        json!({"anyOf":[{"$ref":"https://example.org/X.json","type":"number"},{"type":"null"}]}),
+        json!({"type":"array","items":{"anyOf":[low]}}),
+    ] {
+        let error = lower(
+            json!([{"name":"item","data_schema":{
+                "type":"object","properties":{"choice":shape}
+            }}]),
+            &docs,
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("/properties/choice") && error.contains("anyOf"),
+            "{shape}: {error}"
+        );
+    }
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {

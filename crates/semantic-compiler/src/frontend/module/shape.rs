@@ -2,6 +2,58 @@
 //! become bindings. Always resolve before naming so versions cannot alias.
 use super::{json, BTreeMap, BTreeSet, Value};
 use ix_trace_rs::implements;
+use std::borrow::Cow;
+
+#[implements("FR-155-AC-3", "FR-155-AC-9")]
+fn annotation(key: &str) -> bool {
+    matches!(
+        key,
+        "$schema" | "$id" | "$comment" | "description" | "title" | "examples"
+    ) || key.starts_with("x-")
+}
+
+// Normalize only complete property shapes. In particular, a nullable
+// array element cannot be represented by the collection's nullable flag.
+#[implements("FR-155-AC-9")]
+fn property_shape(schema: &Value) -> Result<(Cow<'_, Value>, bool), &'static str> {
+    let Some(alternatives) = schema.get("anyOf") else {
+        return Ok((Cow::Borrowed(schema), false));
+    };
+    let unsupported = "unsupported anyOf schema";
+    let branches = alternatives.as_array().ok_or(unsupported)?;
+    if branches.is_empty()
+        || schema
+            .as_object()
+            .ok_or(unsupported)?
+            .keys()
+            .any(|key| key != "anyOf" && !annotation(key))
+    {
+        return Err(unsupported);
+    }
+    if let [a, b] = branches.as_slice() {
+        for (reference, null) in [(a, b), (b, a)] {
+            if reference["$ref"].is_string()
+                && reference.as_object().is_some_and(|o| o.len() == 1)
+                && null == &json!({"type":"null"})
+            {
+                return Ok((Cow::Borrowed(reference), true));
+            }
+        }
+    }
+    let mut seen = BTreeSet::new();
+    let mut values = Vec::new();
+    for branch in branches {
+        let label = branch["const"].as_str().ok_or(unsupported)?;
+        if branch["type"] != "string"
+            || branch.as_object().ok_or(unsupported)?.len() != 2
+            || !seen.insert(label)
+        {
+            return Err(unsupported);
+        }
+        values.push(label);
+    }
+    Ok((Cow::Owned(json!({"enum":values})), false))
+}
 
 pub(super) struct Graph<'a> {
     source: &'a str,
@@ -113,7 +165,7 @@ impl<'a> Graph<'a> {
 
     // A reference or adjacent union is a complete shape. Annotations
     // may accompany it, but a second shape would silently narrow the type.
-    #[implements("FR-155-AC-3")]
+    #[implements("FR-155-AC-3", "FR-155-AC-9")]
     fn check_shape(schema: &Value) -> Result<(), String> {
         let object = schema.as_object().ok_or("expected schema object")?;
         for keyword in ["$ref", "oneOf", "enum", "const"] {
@@ -121,13 +173,7 @@ impl<'a> Graph<'a> {
                 continue;
             }
             for key in object.keys() {
-                if key == keyword
-                    || matches!(
-                        key.as_str(),
-                        "$schema" | "$id" | "$comment" | "description" | "title" | "examples"
-                    )
-                    || key.starts_with("x-")
-                {
+                if key == keyword || annotation(key) {
                     continue;
                 }
                 if matches!(keyword, "enum" | "const")
@@ -148,7 +194,7 @@ impl<'a> Graph<'a> {
         Ok(())
     }
 
-    #[implements("FR-155-AC-2", "FR-155-AC-3")]
+    #[implements("FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-9")]
     pub(super) fn record(&mut self, name: &str, path: &str, doc: &Value) -> Result<String, String> {
         Self::check_shape(doc).map_err(|error| format!("{path}: {error}"))?;
         if doc["type"] != "object" {
@@ -169,6 +215,9 @@ impl<'a> Graph<'a> {
         }
         let mut fields = Vec::new();
         for (key, schema) in properties {
+            let (shape, nullable_ref) =
+                property_shape(schema).map_err(|e| format!("{path}/properties/{key}: {e}"))?;
+            let schema = shape.as_ref();
             let site = super::public_name(name, key)?;
             let is_required = required.contains(key.as_str());
             let array = schema["type"] == "array";
@@ -185,7 +234,8 @@ impl<'a> Graph<'a> {
                 bounds["upper"] = json!(1);
                 schema
             };
-            let nullable = !array && item.as_object().is_some_and(|v| v.is_empty());
+            let nullable =
+                nullable_ref || (!array && item.as_object().is_some_and(|v| v.is_empty()));
             let target = self
                 .reference(&site, path, item)
                 .map_err(|e| format!("{path}/properties/{key}: {e}"))?;
