@@ -32,7 +32,7 @@ pub enum NativeValue {
 
 impl ValueKind {
     /// Adapts one generated Serde scalar to the FSL wire kind.
-    #[implements("FR-162-AC-3", "FR-163-AC-3")]
+    #[implements("FR-162-AC-3", "FR-163-AC-3", "FR-187-AC-2")]
     pub fn encode(self, value: &Value) -> Result<NativeValue, Failure> {
         match (self, value) {
             (_, Value::Null) => Err(FailureCode::Unsupported.into()),
@@ -144,7 +144,7 @@ impl ReceiverModelRef<'_> {
         let fields = fields
             .iter()
             .map(|(name, kind)| {
-                let value = wire.get(name).ok_or(FailureCode::MissingInput)?;
+                let value = wire.get(*name).ok_or(FailureCode::MissingInput)?;
                 Ok(((*name).to_owned(), kind.encode(value)?))
             })
             .collect::<Result<_, Failure>>()?;
@@ -232,7 +232,7 @@ impl<'a> OperationRef<'a> {
         let parameters = fields
             .iter()
             .map(|(name, kind)| {
-                let value = arguments.get(name).ok_or(FailureCode::MissingInput)?;
+                let value = arguments.get(*name).ok_or(FailureCode::MissingInput)?;
                 Ok(((*name).to_owned(), kind.encode(value)?))
             })
             .collect::<Result<_, Failure>>()?;

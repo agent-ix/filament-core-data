@@ -292,7 +292,7 @@ pub(crate) fn run(
     decode_outcome(output.status.code(), selector, &output.stdout)
 }
 
-#[implements("FR-164-AC-2")]
+#[implements("FR-164-AC-2", "FR-188-AC-2")]
 fn decode_outcome(code: Option<i32>, selector: &str, stdout: &[u8]) -> Result<Verdict, Failure> {
     let code = code
         .filter(|code| *code != 30)
