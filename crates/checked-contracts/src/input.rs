@@ -1,0 +1,283 @@
+//! Native projections and phase-specific inputs for checked observations.
+
+use crate::{Callable, Check, Decision, Failure, FailureCode, Phase, Runtime};
+use ix_trace_rs::implements;
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+/// Qualified scalar kinds at the pinned FSL observation boundary.
+#[derive(Clone, Copy, Debug)]
+pub enum ValueKind {
+    /// A Boolean.
+    Boolean,
+    /// An integer with no floating-point conversion.
+    Integer,
+    /// A text value.
+    Text,
+}
+
+/// Exact scalar data serialized according to the FSL state wire vocabulary.
+#[derive(Clone, Debug, Serialize)]
+#[serde(untagged)]
+pub enum NativeValue {
+    /// Boolean payload.
+    Boolean { boolean: bool },
+    /// Integer payload using an exact canonical decimal string.
+    Integer { integer: String },
+    /// Text payload.
+    Text { kind: &'static str, text: String },
+}
+
+impl ValueKind {
+    /// Adapts one generated Serde scalar to the FSL wire kind.
+    #[implements("FR-162-AC-3", "FR-163-AC-3")]
+    pub fn encode(self, value: &Value) -> Result<NativeValue, Failure> {
+        match (self, value) {
+            (_, Value::Null) => Err(FailureCode::Unsupported.into()),
+            (Self::Boolean, Value::Bool(boolean)) => Ok(NativeValue::Boolean { boolean: *boolean }),
+            (Self::Integer, Value::Number(number)) => integer(&number.to_string()),
+            (Self::Integer, Value::String(number)) => integer(number),
+            (Self::Text, Value::String(text)) => Ok(NativeValue::Text {
+                kind: "text",
+                text: text.clone(),
+            }),
+            _ => Err(FailureCode::InvalidInput.into()),
+        }
+    }
+}
+
+fn integer(value: &str) -> Result<NativeValue, Failure> {
+    let digits = value.strip_prefix('-').unwrap_or(value);
+    if digits.is_empty()
+        || !digits.bytes().all(|digit| digit.is_ascii_digit())
+        || (digits.starts_with('0') && value != "0")
+    {
+        return Err(FailureCode::InvalidInput.into());
+    }
+    Ok(NativeValue::Integer {
+        integer: value.to_owned(),
+    })
+}
+
+/// Projection derived from the same record as the generated Serde model.
+#[derive(Clone, Copy, Debug)]
+pub struct ReceiverModel {
+    /// Full Core Data owner identity.
+    pub owner: &'static str,
+    /// The model-declared identity member, when a scalar key is supported.
+    pub key: Option<&'static str>,
+    /// Ordered wire field names and scalar kinds, or an unsupported shape.
+    pub fields: Option<&'static [(&'static str, ValueKind)]>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReceiverId {
+    pub(crate) population: String,
+    pub(crate) key: String,
+}
+
+/// A typed receiver and its declared population in a complete singleton observation.
+pub struct Receiver<'a, T> {
+    /// Population identity in the reviewed model.
+    pub population: &'a str,
+    /// Native snapshot of the receiver.
+    pub value: &'a T,
+}
+
+#[derive(Debug, Serialize)]
+pub(crate) struct Snapshot {
+    #[serde(skip)]
+    pub(crate) id: ReceiverId,
+    #[serde(rename = "type")]
+    pub(crate) owner: &'static str,
+    pub(crate) key: String,
+    pub(crate) fields: BTreeMap<&'static str, NativeValue>,
+}
+
+impl ReceiverModel {
+    fn snapshot<T: Serialize>(
+        self,
+        receiver: Receiver<'_, T>,
+        needs_identity: bool,
+    ) -> Result<Snapshot, Failure> {
+        if receiver.population.is_empty() {
+            return Err(FailureCode::MissingInput.into());
+        }
+        let fields = self.fields.ok_or(FailureCode::Unsupported)?;
+        let wire = serde_json::to_value(receiver.value).map_err(|_| FailureCode::InvalidInput)?;
+        let key = match self.key {
+            Some(name) => match wire.get(name) {
+                Some(Value::String(text)) if !text.is_empty() => text.clone(),
+                Some(Value::Number(number)) => number.to_string(),
+                _ => return Err(FailureCode::MissingInput.into()),
+            },
+            None if needs_identity => return Err(FailureCode::Unsupported.into()),
+            None => "receiver".to_owned(),
+        };
+        let fields = fields
+            .iter()
+            .map(|(name, kind)| {
+                let value = wire.get(name).ok_or(FailureCode::MissingInput)?;
+                Ok((*name, kind.encode(value)?))
+            })
+            .collect::<Result<_, Failure>>()?;
+        Ok(Snapshot {
+            owner: self.owner,
+            id: ReceiverId {
+                population: receiver.population.to_owned(),
+                key: key.clone(),
+            },
+            key,
+            fields,
+        })
+    }
+
+    /// Checks the selected invariant on this native snapshot.
+    #[implements("FR-162-AC-1")]
+    pub fn invariant<T: Serialize>(
+        self,
+        runtime: &Runtime<'_>,
+        check: &'static Check,
+        receiver: Receiver<'_, T>,
+    ) -> Decision {
+        let outcome = (|| {
+            if check.owner != self.owner || check.phase != Phase::Invariant {
+                return Err(FailureCode::Binding.into());
+            }
+            let current = self.snapshot(receiver, false)?;
+            runtime.evaluate(check, crate::driver::Input::Current(&current))
+        })();
+        Decision { check, outcome }
+    }
+}
+
+/// One generated operation schema and its typed boundary helpers.
+#[derive(Debug)]
+pub struct Operation {
+    /// Receiver shape from the generated record.
+    pub receiver: ReceiverModel,
+    /// Full operation identity and name.
+    pub callable: Callable,
+    /// Argument wire names and kinds, or an unsupported parameter shape.
+    pub parameters: Option<&'static [(&'static str, ValueKind)]>,
+    /// Void or supported result kind, or an unsupported result shape.
+    pub result: Option<Option<ValueKind>>,
+}
+
+/// Immutable prior state and encoded arguments for one application invocation.
+#[derive(Debug)]
+pub struct Capture {
+    operation: &'static Operation,
+    snapshot: Snapshot,
+    parameters: BTreeMap<&'static str, NativeValue>,
+}
+
+/// Application completion passed to an After check.
+#[derive(Clone, Copy, Debug)]
+pub enum Completion<T> {
+    /// An operation returned its typed result. Use unit for void.
+    Returned(T),
+    /// A successful operation's result is unavailable.
+    Missing,
+    /// No operation was attempted.
+    Skipped,
+    /// An operation was attempted and failed.
+    Failed,
+}
+
+impl Operation {
+    /// Captures the receiver and arguments before the application mutates state.
+    #[implements("FR-162-AC-2")]
+    pub fn prepare<T: Serialize, A: Serialize>(
+        &'static self,
+        prior: Receiver<'_, T>,
+        arguments: &A,
+    ) -> Result<Capture, Failure> {
+        let fields = self.parameters.ok_or(FailureCode::Unsupported)?;
+        let arguments = serde_json::to_value(arguments).map_err(|_| FailureCode::InvalidInput)?;
+        let parameters = fields
+            .iter()
+            .map(|(name, kind)| {
+                let value = arguments.get(name).ok_or(FailureCode::MissingInput)?;
+                Ok((*name, kind.encode(value)?))
+            })
+            .collect::<Result<_, Failure>>()?;
+        Ok(Capture {
+            operation: self,
+            snapshot: self.receiver.snapshot(prior, true)?,
+            parameters,
+        })
+    }
+}
+
+impl Capture {
+    /// Checks a precondition using the captured pre-state and arguments.
+    #[implements("FR-162-AC-2")]
+    pub fn before(&self, runtime: &Runtime<'_>, check: &'static Check) -> Decision {
+        let outcome = self
+            .match_check(check, Phase::Before)
+            .and_then(|()| runtime.evaluate(check, self.invocation(None, None)));
+        Decision { check, outcome }
+    }
+
+    /// Checks a postcondition after application completion.
+    #[implements("FR-163-AC-1", "FR-163-AC-2", "FR-163-AC-3")]
+    pub fn after<T: Serialize, R: Serialize>(
+        &self,
+        runtime: &Runtime<'_>,
+        check: &'static Check,
+        final_state: Option<Receiver<'_, T>>,
+        completion: Completion<R>,
+    ) -> Decision {
+        let outcome = (|| {
+            self.match_check(check, Phase::After)?;
+            let result = match completion {
+                Completion::Skipped => return Err(FailureCode::Skipped.into()),
+                Completion::Failed => return Err(FailureCode::OperationFailed.into()),
+                Completion::Missing => return Err(FailureCode::MissingInput.into()),
+                Completion::Returned(result) => result,
+            };
+            let final_state = final_state.ok_or(FailureCode::MissingInput)?;
+            let post = self.operation.receiver.snapshot(final_state, true)?;
+            if post.id != self.snapshot.id {
+                return Err(FailureCode::InvalidInput.into());
+            }
+            let result_kind = self.operation.result.ok_or(FailureCode::Unsupported)?;
+            let result = result_kind
+                .map(|kind| {
+                    let value =
+                        serde_json::to_value(result).map_err(|_| FailureCode::InvalidInput)?;
+                    kind.encode(&value)
+                })
+                .transpose()?;
+            runtime.evaluate(check, self.invocation(Some(&post), result))
+        })();
+        Decision { check, outcome }
+    }
+
+    fn match_check(&self, check: &Check, phase: Phase) -> Result<(), Failure> {
+        if check.phase == phase
+            && check.owner == self.operation.receiver.owner
+            && check.callable == Some(self.operation.callable)
+        {
+            Ok(())
+        } else {
+            Err(FailureCode::Binding.into())
+        }
+    }
+
+    fn invocation<'a>(
+        &'a self,
+        post: Option<&'a Snapshot>,
+        result: Option<NativeValue>,
+    ) -> crate::driver::Input<'a> {
+        crate::driver::Input::Invocation {
+            pre: &self.snapshot,
+            post,
+            parameters: &self.parameters,
+            result,
+        }
+    }
+}

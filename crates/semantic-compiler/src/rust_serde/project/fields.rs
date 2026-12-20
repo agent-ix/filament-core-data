@@ -31,6 +31,16 @@ struct Mapped<'a> {
     constraints: Vec<Constraint<'a>>,
 }
 
+pub(super) fn operation_parameter<'a>(
+    context: &Context<'a>,
+    owner: &Entry<'_>,
+    parameter: &'a Json,
+    index: usize,
+) -> ProjectionResult<(String, String, bool)> {
+    let mapped = map(context, owner, parameter, index)?;
+    Ok((mapped.identifier, mapped.mapping.rust_type, mapped.optional))
+}
+
 impl<'a> Mapped<'a> {
     fn declaration(&self) -> RecordField<'_> {
         RecordField {
