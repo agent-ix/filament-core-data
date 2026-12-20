@@ -27,3 +27,7 @@ The analytical compiler route SHALL qualify local derived projections of retaine
 | --- | --- | --- |
 | FR-165-AC-1 | Real v1 and v2 retained collections pass with their source metadata. Invalid digests, unsupported source versions, duplicate scoped records and a missing or malformed v2 attestation refuse. | Test (TC-2460..TC-2462) |
 | FR-165-AC-2 | Run and finding records preserve distinct native states. The diagnostic query distinguishes clean, vacuous, unknown and absent scans. A scoped criterion with two bindings counts once. Only matching retained entries count as observed executions. | Test (TC-2463..TC-2464) |
+
+## Dependencies
+
+The [representation contracts](FR-023-specify-representation-contracts.md) and the [Project 18 ownership reconciliation](https://github.com/agent-ix/engineering-assurance/issues/5) govern source admission.
