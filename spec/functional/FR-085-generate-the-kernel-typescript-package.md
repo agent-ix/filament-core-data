@@ -3,6 +3,8 @@ id: FR-085
 title: "Generate the kernel TypeScript package"
 type: FR
 relationships:
+  - target: "ix://agent-ix/filament-core-data/FR-024"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/US-014"
     type: "implements"
   - target: "ix://agent-ix/filament-core-data/FR-082"
@@ -52,7 +54,7 @@ tree, the regeneration gate, and the one criterion it cannot close.
 - `make semantic-kernel`, which regenerates the tree in place, invoked deliberately when the kernel IR moves
 - `make semantic-kernel-check`, which runs `scripts/build-semantic-kernel.mjs --check`: it regenerates into a scratch directory outside the working tree, compares, and reports every blocked gate by name
 - `test/semantic-kernel.test.ts`, the Node-side suite carrying this requirement's criteria
-- The blocked-criteria record in `docs/semantic-data-system/semantic-kernel-packages.md`, naming `agent-ix/filament-core-data#22` for the `strict` typecheck and `agent-ix/quoin#290` for publication
+- The blocked-criteria record in `docs/semantic-data-system/semantic-kernel-packages.md`, naming `agent-ix/filament-core-data#22` for the `strict` typecheck and the separate owner decision for publication
 
 This requirement adds no module to the issue #22 TypeScript backend's directory, no
 second renderer, and no kernel-specific branch inside the backend. If the kernel
@@ -86,10 +88,10 @@ document needs behaviour the backend does not have, that is a change to issue
 
 ### Package metadata and the publication gate
 
-- The generated `package.json` SHALL declare `"type": "module"`, `"sideEffects": false`, `"license": "AGPL-3.0-only"`, a `version` equal to the kernel document's `package.version`, and the `exports` map FR-065 states — all of them emitted by `renderPackage` and none of them written here.
+- The generated `package.json` SHALL declare `"type": "module"`, `"sideEffects": false`, the FR-024 `license`, a `version` equal to the kernel document's `package.version`, and the `exports` map FR-065 states — all of them emitted by `renderPackage` and none of them written here.
 - The generated package name SHALL be whatever `packageNameFor` derives from the kernel document's `package.identity` by the single stated rule of FR-065, and this requirement SHALL NOT override it: for a `package.identity` of `agent-ix/semantic-core` the emitted name is `@agent-ix/semantic-agent-ix__semantic-core`, and the identity is recoverable from it by `identityFromPackageName`. A hand-chosen name would break that inverse and would be the first place the kernel package stopped being a generation.
 - The generated `package.json` SHALL carry no registry entry: no `publishConfig`, no `repository`-driven publish configuration, and no `dependencies`, `peerDependencies`, or `optionalDependencies` member. `renderPackage` emits none of these, so the absence is carried by the emitter rather than asserted by a reviewer.
-- This requirement SHALL NOT run `npm publish`, `pnpm publish`, or `npm pack --publish`, SHALL NOT push a tag, and SHALL NOT add the generated package to any registry configuration. Publication passes `agent-ix/quoin#290`, a human sign-off that has not moved, and the step is recorded as blocked on that issue by name rather than described as future work.
+- This requirement SHALL NOT run `npm publish`, `pnpm publish`, or `npm pack --publish`, SHALL NOT push a tag, and SHALL NOT add the generated package to any registry configuration. The publication record retains a blocked status pending owner decision.
 - The absence of a registry entry SHALL be a gated property rather than a convention: a `publishConfig`, a `private: false` claim, or a registry-bearing member appearing in the committed `package.json` fails the check naming the member.
 
 ### The export surface
@@ -102,7 +104,7 @@ document needs behaviour the backend does not have, that is a change to issue
 
 ### Header
 
-- Every committed source file SHALL begin with the `SPDX-License-Identifier: AGPL-3.0-only` header, and SHALL name no clock value, hostname, user, working directory or tool path.
+- Every committed source file SHALL begin with an SPDX license header declaring the FR-024 expression, and SHALL name no clock value, hostname, user, working directory or tool path.
 
 ### The blocked strict typecheck
 
@@ -122,7 +124,7 @@ document needs behaviour the backend does not have, that is a change to issue
 |---|---|---|---|
 | FR-085-CON-1 | This requirement SHALL add no TypeScript emitter, no module to the issue #22 TypeScript backend's directory, and no kernel-specific branch inside the existing backend. A construct the backend cannot render is a change request against `agent-ix/filament-core-data#22`, not a second renderer here, because two emitters for one target are two answers to one question and the committed tree would stop being evidence about the backend. | Scope | Inspection |
 | FR-085-CON-2 | The check SHALL regenerate into a scratch directory outside the working tree and never rewrite a committed artifact in place, so it cannot pass by comparing a file to itself and cannot leave the tree dirty — the defect `agent-ix/filament-core-data#49` records. | Correctness | Test |
-| FR-085-CON-3 | No `npm publish`, `pnpm publish`, `npm pack --publish`, registry token, `publishConfig` member, or tag push SHALL appear in any target, script or committed manifest this requirement adds. Publication is blocked on `agent-ix/quoin#290` and the block is enforced by the absence of the mechanism rather than by an intention to refrain. | Safety | Inspection |
+| FR-085-CON-3 | No `npm publish`, `pnpm publish`, `npm pack --publish`, registry token, `publishConfig` member, or tag push SHALL appear in any target, script or committed manifest this requirement adds. The missing publication mechanisms enforce the blocked state. | Safety | Inspection |
 | FR-085-CON-4 | This requirement SHALL record the `strict` typecheck criterion as blocked on `agent-ix/filament-core-data#22` with the defect named, and never soften it, re-scope it to weaker compiler options, or remove it. A gate this ticket cannot pass is reported red with an owner; it is never re-typed until it is green. | Honesty | Inspection |
 | FR-085-CON-5 | This requirement SHALL add no `tsconfig.json` `exclude` entry, `@ts-nocheck`, `@ts-expect-error` or equivalent suppression for the generated kernel tree, and never reshape the kernel IR to avoid emitting the construct that triggers the defect. Either move would make the issue #22 defect invisible to every future reader while leaving it in the shipped bytes. `tsconfig.json` is in any case a prohibited path for this issue. | Honesty | Static |
 | FR-085-CON-6 | The committed tree SHALL be reproduced byte-for-byte by a regeneration on a clean checkout, so a hand-edit to a generated file is a check failure rather than a divergence nobody notices. | Integrity | Test |
@@ -136,26 +138,26 @@ document needs behaviour the backend does not have, that is a change to issue
 | FR-085-AC-1 | Running the CLI over the FR-082 kernel IR with `--target typescript` returns an `output-manifest.schema.json`-valid manifest with `state: "success"`, eight `files[]` entries, and no blocking diagnostic. | Integration |
 | FR-085-AC-2 | The committed `packages/semantic-kernel/typescript/` path set is exactly `LICENSE`, `errors.ts`, `identity.ts`, `index.ts`, `package.json`, `types.ts`, `validators.ts`, and `output-manifest.json`, and no other path. | Test |
 | FR-085-AC-3 | `make semantic-kernel-check` regenerates into a scratch directory outside the working tree, compares byte for byte against the committed tree, names the differing file when they differ, and leaves `git status --porcelain` empty in both the passing and the failing case. | Test |
-| FR-085-AC-4 | The committed `package.json` declares `type: "module"`, `sideEffects: false`, `license: "AGPL-3.0-only"`, the kernel document's `package.version`, and the FR-065 `exports` map; and parsing it yields no `dependencies`, `peerDependencies`, `optionalDependencies`, or `publishConfig` member. Adding any one of them fails the check naming the member. | Unit |
+| FR-085-AC-4 | The committed `package.json` declares `type: "module"`, `sideEffects: false`, the FR-024 license, the kernel document's `package.version`, and the FR-065 `exports` map. Adding a `dependencies`, `peerDependencies`, `optionalDependencies`, or `publishConfig` member fails the check naming that member. | Unit |
 | FR-085-AC-5 | The committed package name equals `packageNameFor(package.identity)` for the kernel document's identity, and `identityFromPackageName` applied to the committed name reproduces that identity. | Property |
 | FR-085-AC-6 | The recorded command list for every target this requirement adds contains no `npm publish`, no `pnpm publish`, no `--registry`, no `--access`, and no `git tag`, checked against the recorded list rather than by reading the `Makefile` by eye. | Inspection |
 | FR-085-AC-7 | The committed `index.ts` contains no `export *` form, and its exported name set equals the identity-derived exports of the kernel's type definitions plus the FR-065 fixed API surface; an added name outside both sets fails the export-set test. | Unit |
 | FR-085-AC-8 | The committed `identity.ts` exposes every kernel type's `roles[]` and `unknownPolicy`, every `record`'s relationship descriptors, every field's identity and its `unit` where declared, and every operation, clause, default, extension and occurrence the kernel document carries; and a node-audit walk over the kernel IR finds each node either rendered or named in the FR-084 loss register. | Test |
 | FR-085-AC-9 | **Blocked on `agent-ix/filament-core-data#22`.** The committed kernel package typechecks with zero errors under `strict`, `exactOptionalPropertyTypes`, `noUnusedLocals` and `noUnusedParameters`. It does not: the kernel's `JsonObject` lowering of `DefaultDecl.value` produces a zero-field record, for which the backend emits `const declared = [];` in `validators.ts`, failing with TS7034 and TS7005. The criterion is recorded blocked with that defect, those error codes and that construct named; it is not restated against weaker options and it is not marked satisfied. | Compile |
 | FR-085-AC-10 | `tsconfig.json` is byte-unchanged on this branch, carrying exactly its existing single `exclude` entry, `test/fixtures/backends/typescript`, and no entry for `packages/semantic-kernel/typescript`; and no committed file of the generated tree contains `@ts-nocheck` or `@ts-expect-error`. | Static |
-| FR-085-AC-11 | Every committed source file begins with the `SPDX-License-Identifier: AGPL-3.0-only` header; and no committed byte outside a copied `occurrences[].observedAt` value matches a date, time, hostname, user or absolute-path pattern. | Static |
+| FR-085-AC-11 | Every committed source file begins with an SPDX header declaring the FR-024 expression. No committed byte outside a copied `occurrences[].observedAt` value matches a date, time, hostname, user or absolute-path pattern. | Static |
 | FR-085-AC-13 | Two generations of the kernel package at different wall-clock times, under two working directories, two `HOME` values, and `LANG=C` against `LANG=tr_TR.UTF-8`, produce byte-identical trees. | Test |
 | FR-085-AC-14 | Every `import` specifier in every committed module begins with `./` or `../`, and no committed module names a package in any of the seven prohibited dependency categories. | Static |
 | FR-085-AC-15 | The committed `LICENSE` is byte-identical to this repository's committed `LICENSE`. | Test |
 | FR-085-AC-16 | This branch changes no byte under `src/compiler/backends/**` and no byte of `package.json`, `pnpm-lock.yaml`, `tsconfig.json`, or `biome.json`, and adds exactly two `Makefile` targets. | Analysis |
 | FR-085-AC-17 | Hand-editing one byte of a committed generated file makes `make semantic-kernel-check` fail naming that file, so the tree cannot drift from the emitter unnoticed. | Test |
-| FR-085-AC-18 | `make semantic-kernel-check` reports the two blocked gates by name on every run — the `strict` typecheck blocked on `agent-ix/filament-core-data#22`, and publication blocked on `agent-ix/quoin#290` — each with its owning issue and its unblocking condition, and never exits silently clean while one stands; a blocked gate carrying no owning issue fails the check. | Inspection |
+| FR-085-AC-18 | `make semantic-kernel-check` reports the two blocked gates by name on every run — the `strict` typecheck blocked on `agent-ix/filament-core-data#22`, and publication blocked pending separate owner decision — each with its owner and its unblocking condition, and never exits silently clean while one stands; a blocked gate carrying no owner fails the check. | Inspection |
 | FR-085-AC-19 | Running the repository's pinned `biome format` over the committed kernel tree reports no change, and `biome.json` carries no ignore entry for `packages/semantic-kernel/typescript`; a tree the formatter would rewrite fails this criterion as a finding against `agent-ix/filament-core-data#22` rather than being ignored. | Static |
-| FR-085-AC-20 | `docs/semantic-data-system/semantic-kernel-packages.md` carries one row per blocked criterion — the `strict` typecheck blocked on `agent-ix/filament-core-data#22`, publication blocked on `agent-ix/quoin#290` — each with its owning issue and its unblocking condition, and a row carrying no owning issue fails the gate. | Inspection |
+| FR-085-AC-20 | `docs/semantic-data-system/semantic-kernel-packages.md` carries one row per blocked criterion — the `strict` typecheck blocked on `agent-ix/filament-core-data#22`, publication blocked pending separate owner decision — each with its owner and its unblocking condition, and a row carrying no owner fails the gate. | Inspection |
 
 ## Dependencies
 
 - **Upstream**: FR-082 (the kernel IR document), FR-084 (kernel provenance and the representability register), [FR-063](./FR-063-declare-the-generation-backend-seam.md), [FR-064](./FR-064-lower-ir-type-definitions-to-typescript.md), [FR-065](./FR-065-generate-the-esm-package-and-export-surface.md), [FR-066](./FR-066-generate-runtime-validators.md), [FR-067](./FR-067-generate-identity-and-fingerprint-metadata.md), [FR-071](./FR-071-provide-the-generate-command-and-surface-fixtures.md)
 - **Downstream**: FR-089 (per-language consumer examples), FR-090 (cross-language agreement and the publication gate)
 - **Constrained by**: NFR-028 (deterministic and hermetic kernel generation), NFR-029 (portable, dependency-free kernel packages), NFR-030 (non-disruptive kernel packaging behind the publication gate)
-- **Blocked criteria this requirement records rather than closes**: FR-085-AC-9, the `strict` typecheck of the emitted kernel package, blocked on the reopened `agent-ix/filament-core-data#22`; and publication, blocked on `agent-ix/quoin#290`. Neither is closed here and neither is hidden.
+- **Blocked criteria this requirement records rather than closes**: FR-085-AC-9, the `strict` typecheck of the emitted kernel package, blocked on the reopened `agent-ix/filament-core-data#22`; and publication, blocked pending separate owner decision. Neither is closed here and neither is hidden.

@@ -32,7 +32,7 @@ Current result:
 | `agreement.json` | **generated** | per document and per property, what each package decided and whether it agrees |
 | `divergences.json` | **`adjudication` authored, `rows` generated** | the divergence register |
 | `unmet-area-evidence.md` | authored | the evidence for the corpus owner's closure of `UA-serialization-parity` |
-| `publication-gate.json` | authored | the `agent-ix/quoin#290` record and the exact command list |
+| `publication-gate.json` | authored | the blocked publication record, canceled historical gate, and exact command list |
 
 ## How agreement is decided
 
@@ -72,5 +72,5 @@ and the scope of the Python measurement.
 
 ## Publication
 
-Nothing here publishes. All four packages are blocked on `agent-ix/quoin#290` —
-see [`publication-gate.json`](./publication-gate.json).
+Publication of all four packages is blocked pending a separate owner decision.
+The parity run uses [`publication-gate.json`](./publication-gate.json).

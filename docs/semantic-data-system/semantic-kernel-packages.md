@@ -32,9 +32,9 @@ be served to this one.
 
 ## Publication is blocked
 
-**Rust publication is blocked on [agent-ix/quoin#290](https://github.com/agent-ix/quoin/issues/290).**
-It is not pending, not planned and not imminent: it is blocked on a named human
-sign-off that has not moved.
+**Rust publication is blocked pending a separate owner decision.**
+The canceled [agent-ix/quoin#290](https://github.com/agent-ix/quoin/issues/290)
+remains a historical reference.
 
 What enforces it is `publish = false`, emitted unconditionally into the
 generated `Cargo.toml` by `renderCargoToml` with no option, flag or request

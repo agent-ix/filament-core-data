@@ -897,11 +897,11 @@ describe("semantic package contract v1", () => {
 				validates("target-contract.schema.json", target),
 				String(target.target),
 			).toBe(true);
-			expect(target.customSourceLicense).toBe("AGPL-3.0-only");
+			expect(target.customSourceLicense).toBe("AGPL-3.0-or-later");
 			expect(
 				validates("target-contract.schema.json", {
 					...target,
-					customSourceLicense: "AGPL-3.0-or-later",
+					customSourceLicense: "AGPL-3.0-only",
 				}),
 				String(target.target),
 			).toBe(false);

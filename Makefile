@@ -353,7 +353,7 @@ rust-deep: rust-toolchain-check
 
 # The semantic kernel (issue #11). `semantic-kernel` writes every generated
 # artifact; `semantic-kernel-check` writes nothing and fails if any would
-# change. Generation only: publication passes agent-ix/quoin#290.
+# change. Publication remains blocked pending a separate owner decision.
 .PHONY: semantic-kernel
 semantic-kernel:
 	node scripts/build-semantic-kernel.mjs
@@ -374,12 +374,13 @@ semantic-kernel-check:
 	node scripts/check-semantic-kernel-crate.mjs --rustfmt
 	node scripts/check-semantic-kernel-crate.mjs --build $(KERNEL_SCRATCH)/build
 	node scripts/check-semantic-kernel-crate.mjs --gate
+	$(SEMANTIC_COMPILER) kernel-publication-check packages/semantic-kernel/parity/publication-gate.json
 	rm -rf $(KERNEL_SCRATCH)
 
 # The kernel's Python packages (FR-087). `semantic-kernel-python` regenerates
 # the tree through the qualified issue #23 route; `--check` writes nothing and
 # fails naming the first path a fresh generation would change. Generation only:
-# publication passes agent-ix/quoin#290 and the issue #23 safety gate.
+# publication remains blocked pending a separate owner decision.
 .PHONY: semantic-kernel-python
 semantic-kernel-python:
 	poetry run python -m python_backend.kernel.emit
@@ -393,8 +394,7 @@ semantic-kernel-python-check:
 # golden corpus and writes `agreement.json` and `divergences.json`;
 # `--check` writes nothing and fails if a fresh run would change either. Both
 # fail on a divergence row no adjudication entry owns, and on an adjudication
-# entry the run does not reproduce. Measurement only: nothing here publishes,
-# and publication of all four packages passes agent-ix/quoin#290.
+# entry the run does not reproduce. Publication of all four packages remains blocked.
 PARITY_RUN := node --experimental-strip-types \
 	--import ./packages/semantic-kernel/parity/emitters/ts-register.mjs \
 	packages/semantic-kernel/parity/run.mjs
@@ -407,21 +407,19 @@ semantic-kernel-parity:
 semantic-kernel-parity-check:
 	$(PARITY_RUN) --check
 
-# Reserve the run directory before any step can produce evidence.
+# Assess archived compatibility checks and the canonical release boundary.
 .PHONY: compatibility-gate compatibility-checks compatibility-measure compatibility-measure-check
 compatibility-gate:
-	mkdir "$(RUN_DIR)"
-	git rev-parse --verify "refs/tags/$(BASELINE_TAG)^{commit}" > "$(RUN_DIR)/baseline-commit.txt"
-	git show "$$(cat "$(RUN_DIR)/baseline-commit.txt"):packages/semantic-kernel/semantic-ir.json" > "$(RUN_DIR)/baseline.json"
-	$(MAKE) compatibility-checks
-	$(SEMANTIC_COMPILER) diff --old "$(RUN_DIR)/baseline.json" --new packages/semantic-kernel/semantic-ir.json --out "$(RUN_DIR)/kernel.json" --consumer-evidence unknown --require-compatible
+	$(SEMANTIC_COMPILER) compatibility-gate --candidate-run "$(CANDIDATE_RUN)" --out-dir "$(RUN_DIR)" $(if $(PREDECESSOR_RUN),--predecessor-run "$(PREDECESSOR_RUN)") $(if $(PROGRAM_EVIDENCE),--program-evidence "$(PROGRAM_EVIDENCE)")
 
 compatibility-checks: python-test-env-check semantic-kernel-parity-check
+	$(SEMANTIC_COMPILER) kernel-publication-check packages/semantic-kernel/parity/publication-gate.json
 	pnpm exec vitest run test/legacy-avro-retirement.test.ts
 	pnpm exec vitest run test/conformance-corpus.test.ts -t TC-298
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --lib -- compatibility::tests::published_cases_keep_their_dispositions_families_and_schema compatibility::tests::unknown_record_policy_transitions_agree --exact --test-threads=4
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test kernel_emission --test diff_cli --test projection -- compatibility_gate_requires_full_package_agreement native_diff_accepts_repeated_evidence_and_preserves_exit_codes projection_avro_compatibility strict_diff_holds_conditional_and_unknown_comparisons strict_diff_refuses_invalid_inputs_and_existing_reports make_gate_keeps_its_checks_and_strict_comparison retained_measurement_carries_locked_inputs_and_observations --exact --test-threads=4
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test target_verdicts -- every_row --test-threads=4
+	@echo 'Archived compatibility checks completed'
 
 compatibility-measure:
 	FCD_MEASUREMENT_OUT="$(MEASUREMENT_OUT)" cargo test --release --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- measure_projected_avro_and_json_serialization --ignored --exact --test-threads=4 --nocapture

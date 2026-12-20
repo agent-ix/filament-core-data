@@ -10,9 +10,7 @@
  * generated from is wrong in the direction nothing reports, because it still
  * imports, still type-checks, and still validates.
  *
- * Generation only. Publication passes `agent-ix/quoin#290`, a human sign-off
- * that has not moved, and no step here invokes `cargo publish`, `npm publish`
- * or a PyPI upload.
+ * Generation only. Publication stays blocked pending a separate owner decision.
  */
 
 import { execFileSync } from "node:child_process";
@@ -109,6 +107,12 @@ function main(argv) {
 					0,
 					documents[0][1].$id.lastIndexOf("/") + 1,
 				),
+				license: "AGPL-3.0-or-later",
+				publication: {
+					published: false,
+					blockedBy: "separate owner decision",
+					historicalGate: "agent-ix/quoin#290",
+				},
 				documents: documents.map(([name]) => ({
 					name,
 					path: `../../semantic-core/generated/json-schema/${name}`,

@@ -64,8 +64,8 @@ generated-package serialization parity "has no package to serialize until issues
 #21, #22, and #23 ship, and is recorded as an unmet area, not claimed." Those
 three have shipped. The unmet area is now answerable.
 
-Publication is a separate act and is not part of this story. It passes the
-`agent-ix/quoin#290` human sign-off, which has not moved.
+Publication remains blocked pending a separate owner decision. The
+`agent-ix/quoin#290` reference records the canceled historical gate.
 
 ## Acceptance Examples (Illustrative)
 
@@ -143,7 +143,7 @@ The functional requirements settle each.
 ## Constraints (Contextual)
 
 Nothing here publishes to any registry, tags any release, or moves any
-downstream consumer: publication is gated on `agent-ix/quoin#290`. The kernel's
+downstream consumer. The kernel's
 authored source, `packages/semantic-core/main.tsp`, and its inventory-derived projected
 schema documents are read and not edited — a grammar changed to make a generator
 comfortable is no longer the grammar. The published contract schemas under

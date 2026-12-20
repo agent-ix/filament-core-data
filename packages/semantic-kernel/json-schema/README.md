@@ -7,8 +7,8 @@ documents. This README is authored; `index.json` is generated.
 
 ## Publication is blocked
 
-**Publication of this package is blocked on
-[`agent-ix/quoin#290`](https://github.com/agent-ix/quoin/issues/290).**
+**Publication of this package is blocked pending a separate owner decision.**
+The historical gate was [`agent-ix/quoin#290`](https://github.com/agent-ix/quoin/issues/290).
 
 Nothing is published to any public registry. The index is a manifest of
 documents, not a distribution: it carries no registry entry, and adding one

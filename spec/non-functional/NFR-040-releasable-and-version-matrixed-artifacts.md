@@ -28,6 +28,8 @@ This requirement follows the September 18 scope amendment in
 [PLAT-254](https://linear.app/agent-ix/issue/PLAT-254).
 The historical IR contracts were retired. An earlier compiler artifact used
 for a local rollback is rehearsal evidence, with no additional support claim.
+Supported release identities and their applicable compatibility pair come
+from [FR-170](../functional/FR-170-resolve-the-supported-compiler-generation.md).
 
 The same-candidate corpus run establishes what the compiler did against the
 contract. Install canaries exercise the delivered artifacts. A rollback that
@@ -61,7 +63,7 @@ together with the candidate's compatibility evidence.
 | ID | Criteria | Verification |
 |----|----------|--------------|
 | NFR-040-AC-1 | Each staged compiler or canary archive has a separately verified provenance subject and names its source revision, compiler version, IR contract, relevant backend and schema material. | Test |
-| NFR-040-AC-2 | The support evidence names Semantic IR 2.0.0 and ties the complete corpus result to the executable built from the extracted compiler artifact under evaluation. | Test |
+| NFR-040-AC-2 | The support evidence names Semantic IR 2.0.0 and ties the complete corpus result to the executable built from the extracted compiler artifact under evaluation. Reported matrix rows carry the producer, backend, runtime and package identities specified by FR-171. | Test |
 | NFR-040-AC-3 | Two staging runs with the same recorded inputs in different directories produce identical final compiler source archives and generated canary package archives, including metadata. | Test |
 | NFR-040-AC-4 | After rehearsed local rollback, the earlier compatible compiler artifact can still be retrieved and run without rebuilding. | Demonstration |
 | NFR-040-AC-5 | The rehearsal performs no registry publish or yank and requests no publication permissions. | Inspection |

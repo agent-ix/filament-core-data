@@ -33,6 +33,8 @@ fn document(run: &Path, path: &str) -> Result<Value> {
     "FR-158-AC-6",
     "FR-158-AC-7",
     "FR-158-AC-9",
+    "FR-170-AC-1",
+    "FR-171-CON-2",
     "NFR-040-AC-1",
     "NFR-040-AC-2",
     "NFR-040-AC-3",
@@ -46,12 +48,18 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let candidate = env::var("FCD_REHEARSAL_CANDIDATE")?;
     let baseline = env::var("FCD_REHEARSAL_BASELINE")?;
     let run = PathBuf::from(env::var_os("FCD_REHEARSAL_OUTPUT").ok_or("set FCD_REHEARSAL_OUTPUT")?);
-    let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
-        .current_dir(checkout)
-        .args([&candidate, &baseline, "semantic-kernel-v0.3.1"])
-        .arg(&run)
-        .status()?;
-    assert!(status.success(), "rehearsal failed: {}", run.display());
+    if env::var("FCD_REHEARSAL_VERIFY_RETAINED").as_deref() != Ok("1") {
+        let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
+            .current_dir(&checkout)
+            .env("MAKEFLAGS", "-ni")
+            .env("MFLAGS", "-ni")
+            .env("GNUMAKEFLAGS", "-ni")
+            .args([&candidate, &baseline])
+            .arg(&run)
+            .status()?;
+        assert!(status.success(), "rehearsal failed: {}", run.display());
+    }
+    let run = run.canonicalize()?;
 
     let provenance = document(&run, "provenance.json")?;
     assert_eq!(provenance["candidate"]["revision"], candidate);
@@ -234,15 +242,60 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
         .exists());
 
     let assessment = document(&run, "assessment.json")?;
+    assert_eq!(assessment["qualification"]["candidateRevision"], candidate);
+    let historical = document(&run, "excluded-generation.json")?;
     assert_eq!(
-        assessment["comparisonBoundary"]["candidateRevision"],
-        candidate
-    );
-    assert_eq!(
-        assessment["comparisonBoundary"]["publishedPredecessor"],
+        historical["revision"],
         "aa03bc4cfb19773e037df979a43161fd8fa5491d"
     );
-    assert_eq!(assessment["strictComparisonExit"], 1);
+    assert_eq!(historical["strictExit"], 1);
+    assert_eq!(historical["strictReportProduced"], false);
+    assert_eq!(
+        historical["retainedAdmission"]["diagnostics"]
+            .as_array()
+            .ok_or("missing historical admission diagnostics")?
+            .len(),
+        7
+    );
+    for path in [
+        "conformance/corpus.json",
+        "conformance/divergences.json",
+        "conformance/thresholds.json",
+        "conformance/adapters/registry.json",
+    ] {
+        let tracked = Command::new("git")
+            .current_dir(&checkout)
+            .args(["show", &format!("{candidate}:{path}")])
+            .output()?;
+        assert!(tracked.status.success(), "could not read candidate {path}");
+        assert_eq!(
+            fs::read(run.join("candidate/unpacked/source").join(path))?,
+            tracked.stdout,
+            "archived qualification changed {path}"
+        );
+    }
+    let receipt = document(&run, "qualification-inputs.json")?;
+    assert_eq!(receipt["sourceRevision"], candidate);
+    assert_eq!(receipt["technicalHolds"], serde_json::json!([]));
+    let compatibility = fs::read_to_string(run.join("compatibility-checks.log"))?;
+    assert_eq!(
+        compatibility.lines().last(),
+        Some("Archived compatibility checks completed")
+    );
+    assert!(compatibility.contains("test projection_avro_compatibility ... ok"));
+    assert!(compatibility.contains("documents agree; 0 divergence rows, 0 unadjudicated"));
+    for (name, artifact) in receipt["subjects"]
+        .as_object()
+        .ok_or("missing receipt subjects")?
+    {
+        let path = artifact["path"].as_str().ok_or("missing artifact path")?;
+        let bytes = fs::read(run.join(path))?;
+        assert_eq!(
+            artifact["sha256"],
+            format!("{:x}", Sha256::digest(bytes)),
+            "{name}"
+        );
+    }
     assert_eq!(assessment["recommendation"], "hold");
     Ok(())
 }

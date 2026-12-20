@@ -143,14 +143,26 @@ fn archive_request() -> Value {
     let mut req = request("kpar");
     req["mapping"]["correspondences"][0]["targetLocus"] = json!("key");
     req["mapping"]["correspondences"][1]["targetLocus"] = json!("revision");
-    req["fixture"] = json!({"project":{"publisher":"agent-ix","name":"config-service","version":"1.0.0","license":"AGPL-3.0-only"},"index":{"config_service":"model.sysml"}});
+    req["fixture"] = json!({"project":{"publisher":"agent-ix","name":"config-service","version":"1.0.0","license":"AGPL-3.0-or-later"},"index":{"config_service":"model.sysml"}});
     req
 }
 
-#[trace("FR-151-AC-9")]
+#[trace("FR-151-AC-9", "FR-151-AC-11", "TC-2496")]
 #[test]
 fn projection_rejects_stale_project_before_packaging() {
     let tmp = tempdir().unwrap();
+    let mut req = archive_request();
+    req["fixture"]["project"]
+        .as_object_mut()
+        .unwrap()
+        .remove("license");
+    assert!(run(tmp.path(), &req, "invalid")
+        .to_string()
+        .contains("fixture.project.license"));
+    req["fixture"]["project"]["license"] = json!("AGPL-3.0-only");
+    assert!(run(tmp.path(), &req, "invalid")
+        .to_string()
+        .contains("fixture.project.license"));
     let mut req = archive_request();
     req["fixture"]["project"]["version"] = json!("9.0.0");
     run(tmp.path(), &req, "invalid");
@@ -159,7 +171,7 @@ fn projection_rejects_stale_project_before_packaging() {
     run(tmp.path(), &req, "invalid");
 }
 
-#[trace("FR-151-AC-9")]
+#[trace("FR-151-AC-9", "FR-151-AC-11", "TC-2495")]
 #[test]
 fn projection_native_archive() {
     let tmp = tempdir().unwrap();
@@ -172,6 +184,10 @@ fn projection_native_archive() {
     assert_eq!(
         result["evidence"]["metadata"]["index"],
         req["fixture"]["index"]
+    );
+    assert_eq!(
+        result["evidence"]["project"]["license"],
+        "AGPL-3.0-or-later"
     );
     let bytes = fs::read(tmp.path().join("out/model.kpar")).unwrap();
     assert!(bytes.starts_with(b"PK"));

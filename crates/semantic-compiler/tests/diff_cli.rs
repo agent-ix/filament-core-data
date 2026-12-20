@@ -110,23 +110,15 @@ fn strict_diff_refuses_invalid_inputs_and_existing_reports() {
 fn make_gate_keeps_its_checks_and_strict_comparison() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let plan = Command::new("make")
-        .current_dir(root)
+        .current_dir(&root)
         .env_remove("MAKEFLAGS")
-        .args([
-            "-n",
-            "compatibility-gate",
-            "RUN_DIR=dist/test-run",
-            "BASELINE_TAG=published-tag",
-        ])
+        .args(["-n", "compatibility-checks"])
         .output()
         .unwrap();
     assert!(plan.status.success(), "{plan:?}");
     let commands = String::from_utf8(plan.stdout).unwrap();
     let mut tail = commands.as_str();
     for expected in [
-        "mkdir \"dist/test-run\"",
-        "git rev-parse --verify \"refs/tags/published-tag^{commit}\"",
-        "git show \"$(cat \"dist/test-run/baseline-commit.txt\"):packages/semantic-kernel/semantic-ir.json\"",
         "Python test prerequisite missing",
         "packages/semantic-kernel/parity/run.mjs --check",
         "test/legacy-avro-retirement.test.ts",
@@ -134,14 +126,27 @@ fn make_gate_keeps_its_checks_and_strict_comparison() {
         "published_cases_keep_their_dispositions_families_and_schema",
         "projection_avro_compatibility",
         "--test target_verdicts -- every_row",
-        "diff --old \"dist/test-run/baseline.json\" --new packages/semantic-kernel/semantic-ir.json",
-        "--out \"dist/test-run/kernel.json\" --consumer-evidence unknown --require-compatible",
     ] {
         let (_, remaining) = tail
             .split_once(expected)
             .unwrap_or_else(|| panic!("missing or out-of-order command: {expected}\n{commands}"));
         tail = remaining;
     }
+    let plan = Command::new("make")
+        .current_dir(root)
+        .env_remove("MAKEFLAGS")
+        .args([
+            "-n",
+            "compatibility-gate",
+            "CANDIDATE_RUN=dist/retained",
+            "RUN_DIR=dist/check",
+        ])
+        .output()
+        .unwrap();
+    assert!(plan.status.success(), "{plan:?}");
+    assert!(String::from_utf8(plan.stdout)
+        .unwrap()
+        .contains("compatibility-gate --candidate-run \"dist/retained\" --out-dir \"dist/check\""));
 
     let scratch = tempfile::tempdir().unwrap();
     let run = scratch.path().join("run");
@@ -149,24 +154,34 @@ fn make_gate_keeps_its_checks_and_strict_comparison() {
         Command::new("make")
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("MAKEFLAGS")
-            .args([
-                "compatibility-gate",
-                "BASELINE_TAG=missing-release-for-gate-test",
-            ])
+            .arg("compatibility-gate")
+            .arg(format!(
+                "SEMANTIC_COMPILER={}",
+                env!("CARGO_BIN_EXE_semantic-compiler")
+            ))
+            .arg(format!(
+                "CANDIDATE_RUN={}",
+                scratch.path().join("missing").display()
+            ))
             .arg(format!("RUN_DIR={}", run.display()))
             .output()
             .unwrap()
     };
     let result = retry();
     assert!(!result.status.success(), "{result:?}");
-    assert!(String::from_utf8_lossy(&result.stderr).contains("fatal:"));
-    assert!(!run.join("kernel.json").exists());
-    fs::write(run.join("kernel.json"), "prior run").unwrap();
+    assert!(!run.join("strict-comparison.json").exists());
+    let qualification: Value =
+        serde_json::from_slice(&fs::read(run.join("qualification.json")).unwrap()).unwrap();
+    assert!(qualification["technicalHolds"][0]
+        .as_str()
+        .unwrap()
+        .contains("retained receipt"));
+    fs::write(run.join("qualification.json"), "prior run").unwrap();
     let result = retry();
     assert!(!result.status.success(), "{result:?}");
-    assert!(String::from_utf8_lossy(&result.stderr).contains("mkdir:"));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("File exists"));
     assert_eq!(
-        fs::read_to_string(run.join("kernel.json")).unwrap(),
+        fs::read_to_string(run.join("qualification.json")).unwrap(),
         "prior run"
     );
 }

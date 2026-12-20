@@ -19,6 +19,39 @@ use serde_json::Value;
 const FAMILY_MAP: &str = include_str!("../data/compatibility-family-map.json");
 const UNKNOWN_SOURCE: &str = "ix://agent-ix/unknown/source";
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Family {
+    ProfileAuthority,
+    MappingLoss,
+    Vocabulary,
+    GeneratedApi,
+    ProtobufReservation,
+    DeployedConsumers,
+}
+
+impl Family {
+    pub(crate) const ALL: [Self; 6] = [
+        Self::ProfileAuthority,
+        Self::MappingLoss,
+        Self::Vocabulary,
+        Self::GeneratedApi,
+        Self::ProtobufReservation,
+        Self::DeployedConsumers,
+    ];
+
+    fn required_gate(self) -> &'static str {
+        match self {
+            Self::ProfileAuthority => "profile and authority families need profile documents",
+            Self::MappingLoss => "mapping and loss families need mapping documents",
+            Self::Vocabulary => "the constraint-vocabulary and kernel-scalar families need a declared constraint vocabulary",
+            Self::GeneratedApi => "the generated-api family needs per-target dispositions",
+            Self::ProtobufReservation => "the protobuf-reservation family needs a Protobuf reservation registry",
+            Self::DeployedConsumers => "the deployed-consumer family needs reviewed consumer dispositions",
+        }
+    }
+}
+
 /// Compatibility dispositions in ascending order of restrictiveness.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -128,11 +161,11 @@ impl std::error::Error for DiffError {}
 
 #[derive(Deserialize)]
 struct FamilyMap {
-    families: BTreeMap<String, Family>,
+    families: BTreeMap<String, FamilyMapping>,
 }
 
 #[derive(Deserialize)]
-struct Family {
+struct FamilyMapping {
     family: String,
     surface: String,
 }
@@ -151,6 +184,14 @@ struct Family {
     "FR-051-AC-11"
 )]
 pub fn diff(old: &Value, new: &Value, evidence: &Value) -> Result<CompatibilityReport, DiffError> {
+    compare_with_missing_families(old, new, evidence).map(|(report, _)| report)
+}
+
+pub(crate) fn compare_with_missing_families(
+    old: &Value,
+    new: &Value,
+    evidence: &Value,
+) -> Result<(CompatibilityReport, Vec<Family>), DiffError> {
     for (side, document) in [("old", old), ("new", new)] {
         if document["contractVersion"].as_str() != Some("2.0.0") {
             return Err(DiffError::UnsupportedContract {
@@ -167,7 +208,11 @@ pub fn diff(old: &Value, new: &Value, evidence: &Value) -> Result<CompatibilityR
     if old_bytes != new_bytes {
         semantic::diff(old, new, &evidence, &mut observations)?;
     }
-    let mut required_gates = evidence::diff(&evidence, &mut observations);
+    let missing = evidence::diff(&evidence, &mut observations);
+    let mut required_gates = missing
+        .iter()
+        .map(|family| family.required_gate().to_owned())
+        .collect::<Vec<_>>();
     if observations.entries.is_empty() {
         observations.record(
             artifact,
@@ -193,7 +238,7 @@ pub fn diff(old: &Value, new: &Value, evidence: &Value) -> Result<CompatibilityR
         retained_bridges,
     };
     validate_report(&report)?;
-    Ok(report)
+    Ok((report, missing))
 }
 
 fn validate_report(report: &CompatibilityReport) -> Result<(), DiffError> {

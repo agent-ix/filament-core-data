@@ -3,7 +3,7 @@
 Imports the generated package, the standard library and the family's runtime,
 and nothing else. The caller puts `packages/semantic-kernel` on the path and
 the tree imports as `python.<profile-id>`. Publication passes
-`agent-ix/quoin#290`.
+a separate owner decision.
 
 This family is `qualified-with-conditions`; its measured object-closure loss
 is asserted below. The adjacent union source now supplies `kind` tags, so

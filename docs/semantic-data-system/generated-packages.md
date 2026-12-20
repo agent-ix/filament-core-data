@@ -111,7 +111,7 @@ depend back on the adapter.
 
 ## Source license
 
-Generated package source uses `AGPL-3.0-only`. A generated package manifest's
+Generated package source uses `AGPL-3.0-or-later`. A generated package manifest's
 `license` field carries the same SPDX expression as the published target
 contract's `customSourceLicense`. Third-party dependencies retain their upstream
 licenses and attribution.

@@ -133,5 +133,5 @@ attribution.
 
 - **Upstream**: [NFR-009](./NFR-009-cross-language-semantic-parity.md),
   [NFR-014](./NFR-014-small-kernel-discipline.md)
-- **Downstream**: the publication gate `agent-ix/quoin#290`
+- **Downstream**: the separate owner publication decision
 - **Constrains**: [FR-085](../functional/FR-085-generate-the-kernel-typescript-package.md) through [FR-090](../functional/FR-090-prove-cross-language-agreement.md)

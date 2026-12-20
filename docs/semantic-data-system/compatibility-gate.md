@@ -1,5 +1,36 @@
 # Compatibility gate evidence for PLAT-293
 
+The release compatibility gate now reads the reviewed
+[supported-generation catalog](support-catalog.json). Assess a retained
+compiler run using the [release rehearsal procedure](compiler-release-rehearsal.md).
+The published v0.3.1 generation below is excluded from the supported matrix.
+Its strict admission result and exploratory report remain historical evidence.
+PLAT-301 remains on HOLD.
+
+## Excluded generation consumer census
+
+The lock and manifest review below searched the exact excluded tag and
+commit and the Rust/npm semantic-kernel package identities. The four
+compiler and schema consumers had no direct pin to that generation in the
+inspected revisions. A deployed artifact or transitive wire dependency
+requires separate evidence.
+
+| Consumer snapshot | Observed lock boundary |
+|---|---|
+| [Filament Contract Codegen](https://github.com/agent-ix/filament-contract-codegen/blob/7783914fa7025ed91741ac2f9917d9fd79a5def4/Cargo.lock) | Compiler frontend and IR at FCD `eaf21daab6ff129cccc410af984f26455f97e398`, schema at `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. |
+| [Quire](https://github.com/agent-ix/quire-rs/blob/df2b2bbf2f6263f0c0e4665e1097371d73ff2a00/Cargo.lock) | FCD schema at `fb2f6ccdd8a24ad50821ddf60db39d04d31d18af`. |
+| [Quoin](https://github.com/agent-ix/quoin/tree/5fde4dcf5e7050f5df9fca116c2cd67cac68a597) | semantic-core npm 0.4.3, semantic-schema npm 0.5.0, FCD schema at `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. |
+| [Business spec objects](https://github.com/agent-ix/spec-objects-business/blob/9f84f4fb265a31a570f69263867003580f2f31c7/package-lock.json) | semantic-core npm 0.4.5. |
+| [Filament Core Service](https://github.com/agent-ix/filament-core-service/blob/2fe1142c87a6e73b62ede3fcc46d19d5488cafa7/pyproject.toml) | Declares retired internal Avro package `agent-ix-core-data ^0.1.0`. |
+| [Sync Filament](https://github.com/agent-ix/sync-filament/blob/5752d1c64c37e544bf0080d126a41faad7655598/pyproject.toml) | Declares the same retired Avro package. |
+
+A deployment still using the excluded IR would encounter the strict
+admission failures below. The two retired-Avro dependencies require a
+separate runtime disposition. These source locks establish neither a
+deployed reader/writer comparison nor an upgrade and rollback result.
+
+## Historical predecessor comparison
+
 Measured on 2026-12-14. **Promotion holds.** The candidate's four kernel
 emitters agreed on all 115 payloads. The strict gate refused the published
 kernel v0.3.1 predecessor under current IR admission. An exploratory diff
@@ -31,7 +62,8 @@ also found structural breaks, including the new requirement for
 
 ## Gate results and reproduction
 
-Install the Node and Python test environments from their checked-in lockfiles,
+At the recorded historical implementation revision, install the Node and
+Python test environments from their checked-in lockfiles,
 using the same `.venv` setup as `make test-python`. Run from the checkout
 containing this record with the pinned Rust toolchain and local published tag.
 Choose an unused run directory with an existing parent. The gate creates the

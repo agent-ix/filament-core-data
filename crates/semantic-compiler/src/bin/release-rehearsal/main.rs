@@ -7,6 +7,7 @@ mod canaries;
 mod compiler;
 mod selection;
 
+use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
@@ -14,48 +15,53 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use agent_ix_semantic_compiler::release_support::{Artifact, Authority, EvidenceOptions, Receipt};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
-use artifacts::{git_checkout, invalid, json_file, revision, text, Result, Runner, Subject};
-use assessment::AssessmentInputs;
+use artifacts::{
+    git_checkout, invalid, json_file, logged, revision, text, Result, Runner, Subject,
+};
 use canaries::{Canaries, Canary};
 use compiler::Compiler;
 use selection::Recovery;
 
-const USAGE: &str = "release-rehearsal CANDIDATE ROLLBACK_BASELINE PUBLISHED_PREDECESSOR NEW_OUTPUT_DIR [--program-evidence FILE] [--publication-review FILE]";
+const USAGE: &str = "release-rehearsal CANDIDATE ROLLBACK_BASELINE NEW_OUTPUT_DIR [evidence options]\nrelease-rehearsal --assess RETAINED_RUN_DIR NEW_OUTPUT_DIR [evidence options]\nEvidence options: --predecessor-run DIR --program-evidence FILE --publication-review FILE --historical";
+
+enum Action {
+    Stage {
+        candidate: OsString,
+        baseline: OsString,
+    },
+    Assess(PathBuf),
+}
 
 struct Options {
-    candidate: OsString,
-    baseline: OsString,
-    predecessor: OsString,
+    action: Action,
     output: PathBuf,
-    program: Option<PathBuf>,
-    publication: Option<PathBuf>,
+    evidence: EvidenceOptions,
 }
 
 impl Options {
     fn parse() -> Result<Self> {
         let mut arguments = env::args_os().skip(1);
         let mut position = || arguments.next().ok_or_else(|| invalid(USAGE));
+        let first = position()?;
+        let action = if first == "--assess" {
+            Action::Assess(position()?.into())
+        } else {
+            Action::Stage {
+                candidate: first,
+                baseline: position()?,
+            }
+        };
         let mut options = Self {
-            candidate: position()?,
-            baseline: position()?,
-            predecessor: position()?,
+            action,
             output: position()?.into(),
-            program: None,
-            publication: None,
+            evidence: EvidenceOptions::default(),
         };
         while let Some(flag) = arguments.next() {
-            let slot = match flag.to_str() {
-                Some("--program-evidence") if options.program.is_none() => &mut options.program,
-                Some("--publication-review") if options.publication.is_none() => {
-                    &mut options.publication
-                }
-                _ => return Err(invalid(USAGE).into()),
-            };
-            let path = PathBuf::from(arguments.next().ok_or_else(|| invalid(USAGE))?);
-            *slot = Some(path.canonicalize()?);
+            options.evidence.parse(flag, &mut arguments)?;
         }
         Ok(options)
     }
@@ -238,10 +244,9 @@ impl Rehearsal<'_> {
         Ok(record)
     }
 
-    fn run(&self, options: &Options) -> Result<bool> {
-        let baseline_revision = revision(self.checkout, &options.baseline)?;
-        let candidate_revision = revision(self.checkout, &options.candidate)?;
-        let published_predecessor = revision(self.checkout, &options.predecessor)?;
+    fn run(&self, candidate: &OsString, baseline: &OsString) -> Result<()> {
+        let baseline_revision = revision(self.checkout, baseline)?;
+        let candidate_revision = revision(self.checkout, candidate)?;
         if baseline_revision == candidate_revision {
             return Err(
                 invalid("candidate and rollback baseline must be separate revisions").into(),
@@ -249,6 +254,15 @@ impl Rehearsal<'_> {
         }
         let baseline = self.install(&baseline_revision, "baseline")?;
         let candidate = self.install(&candidate_revision, "candidate")?;
+        let corpus = [
+            "conformance/corpus.json",
+            "conformance/divergences.json",
+            "conformance/thresholds.json",
+            "conformance/adapters/registry.json",
+        ]
+        .into_iter()
+        .map(|path| Subject::new(candidate.source.join(path)))
+        .collect::<Result<Vec<_>>>()?;
         let mut canaries = Vec::new();
         let mut repeated = Vec::new();
         let mut repeated_compiler = None;
@@ -329,17 +343,101 @@ impl Rehearsal<'_> {
             &repeated,
             repeated_compiler.as_ref(),
         )?;
-        assessment::report(AssessmentInputs {
-            runner: &self.runner,
-            checkout: self.checkout,
-            output: self.output,
-            candidate: &candidate,
-            published_predecessor: &published_predecessor,
-            program: options.program.as_deref(),
-            publication: options.publication.as_deref(),
-            technical_failures: &failures,
-        })?;
-        Ok(failures.is_empty())
+        let compatibility = self.output.join("compatibility-checks.log");
+        if failures.is_empty() {
+            let checks = self
+                .runner
+                .offline_checks(&candidate.source)
+                .and_then(|mut command| logged(&mut command, &compatibility));
+            if let Err(error) = checks {
+                failures.push(format!("Archived compatibility checks: {error}"));
+            }
+        }
+        for subject in &corpus {
+            if let Err(error) = subject.verify(&subject.path) {
+                failures.push(format!(
+                    "Registered corpus input changed during qualification: {error}"
+                ));
+            }
+        }
+        self.record_receipt(&candidate, &canaries, failures, &compatibility)
+    }
+
+    #[implements("FR-170-AC-3", "FR-171-AC-7", "NFR-040-AC-2")]
+    fn record_receipt(
+        &self,
+        candidate: &Compiler,
+        canaries: &[Canary],
+        failures: Vec<String>,
+        compatibility: &Path,
+    ) -> Result<()> {
+        let ir = candidate
+            .source
+            .join("packages/semantic-kernel/semantic-ir.json");
+        let mut subjects = BTreeMap::new();
+        for (name, path) in [
+            ("compiler", candidate.archive.path.clone()),
+            ("executable", candidate.binary.path.clone()),
+            ("ir", ir),
+            ("provenance", self.output.join("provenance.json")),
+            ("dependencies", self.output.join("bill-of-materials.json")),
+            ("rollback", self.output.join("rollback.json")),
+            ("reproducibility", self.output.join("reproducibility.json")),
+            ("parity", compatibility.to_owned()),
+            ("corpus", candidate.root.join("differential.json")),
+            (
+                "corpus-bindings",
+                candidate.root.join("corpus-bindings.json"),
+            ),
+            ("schema-sites", candidate.root.join("schema-sites.json")),
+            (
+                "codec",
+                candidate
+                    .source
+                    .join("docs/semantic-data-system/evidence/plat-293-codec-measurement.json"),
+            ),
+        ] {
+            if path.is_file()
+                || matches!(
+                    name,
+                    "compiler" | "ir" | "provenance" | "dependencies" | "rollback"
+                )
+            {
+                subjects.insert(name.to_owned(), Artifact::record(self.output, &path)?);
+            }
+        }
+        for canary in canaries {
+            subjects.insert(
+                canary.target.to_owned(),
+                Artifact::record(self.output, &canary.subject.path)?,
+            );
+            if let Some(dependencies) = &canary.installed_dependencies {
+                subjects.insert(
+                    format!("{}-install", canary.target),
+                    Artifact::record(self.output, &dependencies.with_file_name("run.log"))?,
+                );
+            }
+        }
+        let tracked_inputs = candidate
+            .build_inputs
+            .iter()
+            .chain(&candidate.schema_subjects)
+            .map(|subject| {
+                subject
+                    .path
+                    .strip_prefix(&candidate.source)
+                    .map(Path::to_owned)
+            })
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Receipt {
+            source_revision: candidate.revision.clone(),
+            compiler_version: candidate.compiler_version.clone(),
+            tracked_inputs,
+            subjects,
+            technical_holds: failures,
+        }
+        .write(self.output)?;
+        Ok(())
     }
 
     #[implements("FR-158-AC-9", "NFR-040-AC-1")]
@@ -410,6 +508,16 @@ fn execute() -> Result<bool> {
     let options = Options::parse()?;
     let checkout = git_checkout()?;
     let output = output_root(&options.output, &checkout)?;
+    let authority = Authority::resolve();
+    let (candidate, baseline) = match options.action {
+        Action::Stage {
+            candidate,
+            baseline,
+        } => (candidate, baseline),
+        Action::Assess(retained) => {
+            return assessment::report(&authority, &retained, &output, &options.evidence);
+        }
+    };
     let substitute = output.join("substituted-archive");
     fs::write(&substitute, "deliberate artifact substitution control")?;
     let runner = Runner::new(checkout.clone(), output.join("build-cache"))?;
@@ -419,8 +527,9 @@ fn execute() -> Result<bool> {
         runner,
         substitute,
     };
-    match rehearsal.run(&options) {
-        Ok(passed) => {
+    match rehearsal.run(&candidate, &baseline) {
+        Ok(()) => {
+            let passed = assessment::report(&authority, &output, &output, &options.evidence)?;
             println!("{}", output.join("assessment.json").display());
             Ok(passed)
         }

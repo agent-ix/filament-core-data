@@ -61,8 +61,8 @@ already carry.
 
 ## Licence
 
-The generated source is AGPL-3.0-only. See the root LICENSE.
+The generated source is AGPL-3.0-or-later. See the root LICENSE.
 
-This package is not published. Publication passes
-`agent-ix/quoin#290` and the issue #23 safety gate, and reaches no
-distribution manifest.
+Publication is blocked pending a
+separate owner decision and the issue #23 safety gate.
+The historical gate was `agent-ix/quoin#290`.

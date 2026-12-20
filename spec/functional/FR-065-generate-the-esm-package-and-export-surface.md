@@ -3,6 +3,8 @@ id: FR-065
 title: "Generate the ESM package and its stable export surface"
 type: FR
 relationships:
+  - target: "ix://agent-ix/filament-core-data/FR-024"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/US-012"
     type: "implements"
   - target: "ix://agent-ix/filament-core-data/FR-063"
@@ -59,7 +61,7 @@ type without acquiring the rest and no framework enters the dependency closure.
 
 - The generated `package.json` SHALL declare `"type": "module"`.
 - The generated `package.json` SHALL declare `"sideEffects": false`, because a side-effecting module cannot be dropped by a bundler.
-- The generated `package.json` SHALL declare `"license": "AGPL-3.0-only"`, as required by [FR-024](./FR-024-define-compilation-and-generated-target-contracts.md).
+- The generated `package.json` SHALL declare the license required by [FR-024](./FR-024-define-compilation-and-generated-target-contracts.md).
 - The generated `package.json` SHALL declare a `version` equal to the IR document's `package.version`.
 - The generated `package.json` SHALL declare an `exports` map carrying a `"."` entry and one subpath entry for each of `types`, `validators`, `errors`, `identity`, and `metadata`.
 - Every `exports` entry SHALL list its `types` condition before its `default` condition, because a condition map is matched in declaration order.
@@ -67,7 +69,7 @@ type without acquiring the rest and no framework enters the dependency closure.
 - The generated `package.json` SHALL declare no `peerDependencies` member.
 - The generated `package.json` SHALL declare no `optionalDependencies` member.
 - `renderPackage` SHALL derive the generated package name from the IR document's `package.identity` by replacing the single `/` separator with `__` and prefixing the result with `@agent-ix/semantic-`, so that the identity is recoverable from the name by one stated inverse.
-- This requirement SHALL NOT publish the generated package to any registry; publication is issue #11 behind the quoin#290 sign-off gate.
+- This requirement SHALL NOT publish the generated package to any registry; publication remains blocked pending a separate owner decision.
 
 ### The export surface
 
@@ -95,7 +97,7 @@ type without acquiring the rest and no framework enters the dependency closure.
 
 ### Provenance and typechecking
 
-- Every generated source file SHALL carry an `SPDX-License-Identifier: AGPL-3.0-only` header.
+- Every generated source file SHALL carry an SPDX license header declaring the FR-024 expression.
 - The generated `LICENSE` SHALL carry the repository's AGPL-3.0 text verbatim.
 - The generated package SHALL typecheck with zero errors under `strict`, `exactOptionalPropertyTypes`, `noUnusedLocals`, and `noUnusedParameters`, because `exactOptionalPropertyTypes` is what makes the absent-versus-`undefined` distinction of FR-064 real rather than nominal, and the two unused-symbol rules are what the repository's own configuration already applies to everything it compiles.
 - The authoritative configuration for that typecheck SHALL be `test/fixtures/backends/typescript/tsconfig.json`, named here so that no reader has to infer which of two configurations governs.

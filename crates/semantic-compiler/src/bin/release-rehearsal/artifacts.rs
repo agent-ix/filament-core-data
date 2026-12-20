@@ -129,9 +129,19 @@ impl Runner {
         program: impl AsRef<OsStr>,
         hidden: &[&Path],
     ) -> Result<Command> {
+        self.restricted_command(directory, program.as_ref(), hidden, false)
+    }
+
+    fn restricted_command(
+        &self,
+        directory: &Path,
+        program: &OsStr,
+        hidden: &[&Path],
+        offline: bool,
+    ) -> Result<Command> {
         let mut hidden = hidden.to_vec();
         hidden.push(&self.source_checkout);
-        let mut command = isolation_command(program.as_ref(), &hidden)?;
+        let mut command = isolation_command(program, &hidden, offline)?;
         command
             .current_dir(directory)
             .env("CARGO_TARGET_DIR", &self.target)
@@ -152,6 +162,19 @@ impl Runner {
             .env_remove("RUSTC_WORKSPACE_WRAPPER")
             .env_remove("RUSTFLAGS")
             .env_remove("CARGO_ENCODED_RUSTFLAGS");
+        Ok(command)
+    }
+
+    pub(super) fn offline_checks(&self, source: &Path) -> Result<Command> {
+        let mut command = self.restricted_command(source, OsStr::new("make"), &[], true)?;
+        command
+            .env_remove("MAKEFLAGS")
+            .env_remove("MFLAGS")
+            .env_remove("GNUMAKEFLAGS")
+            .env_remove("MAKEOVERRIDES")
+            .env_remove("MAKEFILES")
+            .env("CARGO_NET_OFFLINE", "true")
+            .arg("compatibility-checks");
         Ok(command)
     }
 
@@ -201,9 +224,12 @@ pub(super) fn channel(config: &str) -> Option<&str> {
     })
 }
 
-fn isolation_command(program: &OsStr, hidden: &[&Path]) -> Result<Command> {
+fn isolation_command(program: &OsStr, hidden: &[&Path], offline: bool) -> Result<Command> {
     if cfg!(target_os = "macos") {
         let mut profile = String::from("(version 1)(allow default)");
+        if offline {
+            profile.push_str("(deny network*)");
+        }
         for path in hidden {
             let name = path
                 .to_str()
@@ -220,6 +246,9 @@ fn isolation_command(program: &OsStr, hidden: &[&Path]) -> Result<Command> {
     }
     if cfg!(target_os = "linux") {
         let mut command = Command::new("bwrap");
+        if offline {
+            command.arg("--unshare-net");
+        }
         command.args([
             "--bind",
             "/",

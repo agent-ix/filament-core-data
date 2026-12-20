@@ -339,18 +339,21 @@ fn target_contracts() -> Vec<serde_json::Value> {
 }
 
 #[test]
-#[trace("FR-024-AC-8", "FR-063-AC-11")]
+#[trace("FR-024-AC-8", "FR-063-AC-11", "TC-2494")]
 fn target_contracts_accept_only_the_approved_source_license() {
     let contracts = target_contracts();
     let validator = published_validator(TARGET_CONTRACT);
     for contract in &contracts {
         let target = &contract["target"];
-        assert_eq!(contract["customSourceLicense"], "AGPL-3.0-only", "{target}");
+        assert_eq!(
+            contract["customSourceLicense"], "AGPL-3.0-or-later",
+            "{target}"
+        );
         validator.validate(contract).unwrap_or_else(|error| {
             panic!("{target}: {error}");
         });
         let mut old = contract.clone();
-        old["customSourceLicense"] = "AGPL-3.0-or-later".into();
+        old["customSourceLicense"] = "AGPL-3.0-only".into();
         let error = validator
             .validate(&old)
             .expect_err("the former expression must fail validation");
@@ -375,7 +378,7 @@ fn target_contracts_accept_only_the_approved_source_license() {
 }
 
 #[test]
-#[trace("FR-024-AC-9")]
+#[trace("FR-024-AC-9", "TC-2493")]
 fn generated_package_manifests_agree_with_the_target_contract() {
     use std::{fs, process::Command};
 
@@ -418,11 +421,36 @@ fn generated_package_manifests_agree_with_the_target_contract() {
                 .to_owned()
         };
         assert_eq!(license, declared_license, "{target}/{file}");
+        assert_eq!(
+            fs::read(out.join("LICENSE")).expect("emitted license text"),
+            include_bytes!("../../../LICENSE")
+        );
+        if target == "rust" {
+            assert!(fs::read_to_string(out.join("README.md"))
+                .unwrap()
+                .contains(declared_license));
+        } else {
+            for name in [
+                "index.ts",
+                "types.ts",
+                "validators.ts",
+                "errors.ts",
+                "identity.ts",
+            ] {
+                let source = fs::read_to_string(out.join(name)).unwrap();
+                assert!(
+                    source.starts_with(&format!(
+                        "/**\n * SPDX-License-Identifier: {declared_license}\n"
+                    )),
+                    "{name}"
+                );
+            }
+        }
     }
 }
 
 #[test]
-#[trace("NFR-029-AC-9")]
+#[trace("NFR-029-AC-9", "FR-024-AC-9", "FR-088-AC-15", "TC-2493")]
 fn generated_python_readmes_agree_with_the_target_contract() {
     use std::{fs, path::Path};
 
@@ -432,6 +460,14 @@ fn generated_python_readmes_agree_with_the_target_contract() {
         .as_str()
         .expect("the published source license");
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let index: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../packages/semantic-kernel/json-schema/index.json"
+    ))
+    .unwrap();
+    assert_eq!(index["license"], expected);
+    assert_eq!(index["publication"]["published"], false);
+    assert_eq!(index["publication"]["blockedBy"], "separate owner decision");
+    assert_eq!(index["publication"]["historicalGate"], "agent-ix/quoin#290");
     for packages in [
         "python_backend/generated",
         "packages/semantic-kernel/python",

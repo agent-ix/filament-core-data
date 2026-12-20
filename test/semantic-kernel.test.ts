@@ -768,7 +768,7 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 			/^serde = \{ version = "[^"]+", features = \["derive"\] \}$/,
 		);
 		expect(crateManifest).not.toContain("serde_json");
-		expect(crateManifest).toContain('license = "AGPL-3.0-only"');
+		expect(crateManifest).toContain('license = "AGPL-3.0-or-later"');
 		expect(crateManifest).toContain('edition = "2021"');
 	}, 120_000);
 
@@ -869,7 +869,7 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 			"--gate",
 		]);
 		expect(reported.ok, reported.output).toBe(true);
-		expect(reported.output).toContain("agent-ix/quoin#290");
+		expect(reported.output).toContain("separate owner decision");
 		expect(reported.output).toContain("publish = false");
 		expect(reported.output).toContain("agent-ix/filament-core-data#21");
 
@@ -879,7 +879,7 @@ describe("TC-1048..1057 the kernel Rust crate and its measured gates (FR-086)", 
 			"utf8",
 		);
 		for (const needle of [
-			"agent-ix/quoin#290",
+			"separate owner decision",
 			"publish = false",
 			"agent-ix/filament-core-data#21",
 		]) {
@@ -1407,7 +1407,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 			blockingIssue: string;
 			packages: { package: string; step: string; blockedBy: string }[];
 		}>("publication-gate.json");
-		expect(gate.blockingIssue).toBe("agent-ix/quoin#290");
+		expect(gate.blockingIssue).toBe("separate owner decision");
 		expect(gate.packages.map((entry) => entry.package).sort()).toEqual([
 			"json-schema",
 			"python",
@@ -1416,7 +1416,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 		]);
 		for (const entry of gate.packages) {
 			expect(entry.step, entry.package).toBe("blocked");
-			expect(entry.blockedBy, entry.package).toBe("agent-ix/quoin#290");
+			expect(entry.blockedBy, entry.package).toBe("separate owner decision");
 		}
 		const gateText = readParity("publication-gate.json");
 		for (const forbidden of [
@@ -1436,7 +1436,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 			"docs/semantic-data-system/semantic-kernel-packages.md",
 		]) {
 			expect(readFileSync(resolve(root, doc), "utf8"), doc).toContain(
-				"agent-ix/quoin#290",
+				"separate owner decision",
 			);
 		}
 

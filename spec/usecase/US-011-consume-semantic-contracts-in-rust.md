@@ -140,8 +140,9 @@ face the same mapping questions in their own languages.
 
 Business value is high: the Rust consumers are the ones closest to the editor and
 the parser, and they are the ones currently carrying hand-written copies. Urgency
-is medium — nothing is published until the issue #7 and quoin#290 gates pass. The
-risk if unmet is that the "generated" story stays a claim: an emitter that
+is medium. Publication remains blocked pending the issue #7 compatibility
+evidence and a separate owner decision. The risk if unmet is that the
+"generated" story stays a claim: an emitter that
 degrades quietly is worse than no emitter, because it looks like evidence.
 
 ## Notes (Informative)
