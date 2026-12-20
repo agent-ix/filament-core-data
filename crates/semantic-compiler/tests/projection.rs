@@ -337,6 +337,20 @@ fn projection_avro_compatibility() {
     assert!(run(tmp.path(), &invalid_source, "invalid")
         .to_string()
         .contains("invalid Avro source record"));
+
+    let mut declared_omission = missing_correspondence;
+    let omitted_identities = json!([format!("{EXPORT}/revision")]);
+    declared_omission["profile"]["allowedOmissions"] = omitted_identities.clone();
+    declared_omission["mapping"]["transformation"]["omittedIdentities"] = omitted_identities;
+    declared_omission["fixture"]["record"] = invalid_source["fixture"]["record"].clone();
+    let refusal = run(tmp.path(), &declared_omission, "invalid");
+    assert_eq!(refusal["files"], json!([]));
+    assert_eq!(refusal["diagnostics"][0]["blocking"], true);
+    assert_eq!(
+        refusal["diagnostics"][0]["message"],
+        "invalid Avro source record at : \"revision\" is a required property"
+    );
+
     req["fixture"]["reader"]["fields"][1]["type"] = json!("boolean");
     run(tmp.path(), &req, "invalid");
     assert_eq!(fs::read(datum).unwrap(), before);
