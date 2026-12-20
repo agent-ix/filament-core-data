@@ -252,7 +252,7 @@ fn render_operation(
         );
         let base = context
             .reference(text(returns, "typeRef"), "", "return type", entry)
-            .map_or_else(|_| "()".to_owned(), |base| base);
+            .unwrap_or_else(|_| "()".to_owned());
         let upper = get(get(returns, "multiplicity"), "upper").as_i64();
         let nullable = get(returns, "nullable").as_bool() == Some(true);
         let ty = super::super::rows::field(&base, upper, nullable, false, None)

@@ -305,10 +305,8 @@ struct Report {
     category: String,
     diagnostics: Vec<Value>,
     items: Vec<Item>,
-    #[serde(rename = "artifacts")]
-    _artifacts: Vec<Value>,
-    #[serde(rename = "result")]
-    _result: Value,
+    artifacts: Vec<Value>,
+    result: Value,
 }
 
 #[derive(Deserialize)]
@@ -378,6 +376,8 @@ fn classify(code: i32, selector: &str, report: Report) -> Result<Verdict, Failur
     if report.operation != "monitor"
         || report.last_stage.as_deref() != Some("S6a")
         || !report.diagnostics.is_empty()
+        || !report.artifacts.is_empty()
+        || !report.result.is_null()
     {
         return Err(Code::InvalidResponse.into());
     }
