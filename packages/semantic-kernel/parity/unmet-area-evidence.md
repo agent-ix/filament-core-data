@@ -76,6 +76,6 @@ PLAT-2298 had already restored Rust's rejection of `FieldDecl.doc: null`.
 
 ## Publication
 
-Nothing here publishes. Publication of all four kernel packages is blocked on
-`agent-ix/quoin#290`; the record is
+Publication of all four kernel packages remains blocked pending a separate
+owner decision. The record is
 [`publication-gate.json`](./publication-gate.json).

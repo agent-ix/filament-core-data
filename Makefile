@@ -353,7 +353,7 @@ rust-deep: rust-toolchain-check
 
 # The semantic kernel (issue #11). `semantic-kernel` writes every generated
 # artifact; `semantic-kernel-check` writes nothing and fails if any would
-# change. Generation only: publication passes agent-ix/quoin#290.
+# change. Publication remains blocked pending a separate owner decision.
 .PHONY: semantic-kernel
 semantic-kernel:
 	node scripts/build-semantic-kernel.mjs

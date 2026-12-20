@@ -4,7 +4,7 @@ Imports the generated package, the standard library and the family's runtime,
 and nothing else. The caller puts `packages/semantic-kernel` on the path and
 the tree imports as `python.<profile-id>` — that is the only accommodation an
 ordinary consumer makes, and it is the one any unpublished tree requires.
-Publication passes `agent-ix/quoin#290`.
+Publication is blocked pending a separate owner decision.
 """
 
 from __future__ import annotations

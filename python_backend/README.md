@@ -72,9 +72,8 @@ measurement. Nothing here opens a network connection.
 
 ## What this does not do
 
-- It publishes nothing. The issue #23 safety gate forbids PyPI publication and
-  backend consumer migration; publication is issue #11 and additionally passes
-  agent-ix/quoin#290.
+- The issue #23 safety gate keeps PyPI publication and backend consumer
+  migration blocked. Publication also requires a separate owner decision.
 - It has no conformance adapter slot.
 - It does not decide the reference-target rule, which ADR-0009 states.
 - It owns no hand-written Python generator, and FR-077-CON-1 forbids introducing

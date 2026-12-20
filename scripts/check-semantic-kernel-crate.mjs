@@ -14,9 +14,8 @@
  * that regenerates its own baseline compares a file to itself.
  *
  * No step contacts a package registry. Nothing here invokes `cargo publish` or
- * passes `--registry`, `--index` or a publish `--dry-run`: the publication gate
- * `agent-ix/quoin#290` is kept by `publish = false` in the generated manifest,
- * which travels with the artifact, not by an intention to refrain.
+ * passes `--registry`, `--index` or a publish `--dry-run`. The generated
+ * manifest carries the blocked publication guard `publish = false`.
  *
  * Usage:
  *   --tree <scratch>    regenerate into <scratch> and compare, then the manifest
@@ -61,7 +60,7 @@ const PACKAGES_DOC = join(
 );
 
 /** The publication gate and the inherited defect, named once. */
-const PUBLICATION_GATE = "agent-ix/quoin#290";
+const PUBLICATION_GATE = "separate owner decision";
 const INHERITED_DEFECT = "agent-ix/filament-core-data#21";
 
 /** Every file under `dir`, as paths relative to it, in code-point order. */
@@ -497,7 +496,7 @@ function gate() {
 	const code = report(problems, "kernel publication gate");
 	if (code === 0) {
 		process.stdout.write(
-			`kernel publication gate: Rust publication is BLOCKED on ${PUBLICATION_GATE}, enforced by \`publish = false\` in the generated manifest rather than by an intention to refrain; ${INHERITED_DEFECT} is an inherited open defect this gate does not fix\n`,
+			`kernel publication gate: Rust publication is BLOCKED pending a ${PUBLICATION_GATE}, enforced by publish = false in the generated manifest. ${INHERITED_DEFECT} is an inherited open defect.\n`,
 		);
 	}
 	return code;

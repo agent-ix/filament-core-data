@@ -161,11 +161,11 @@ impl std::error::Error for DiffError {}
 
 #[derive(Deserialize)]
 struct FamilyMap {
-    families: BTreeMap<String, Family>,
+    families: BTreeMap<String, FamilyMapping>,
 }
 
 #[derive(Deserialize)]
-struct Family {
+struct FamilyMapping {
     family: String,
     surface: String,
 }

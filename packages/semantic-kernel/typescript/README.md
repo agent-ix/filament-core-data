@@ -7,8 +7,8 @@ file here that is not generated.
 
 ## Publication is blocked
 
-**Publication of this package is blocked on
-[`agent-ix/quoin#290`](https://github.com/agent-ix/quoin/issues/290).**
+**Publication of this package is blocked pending a separate owner decision.**
+The historical gate was [`agent-ix/quoin#290`](https://github.com/agent-ix/quoin/issues/290).
 
 Nothing is published to any public registry. `package.json` carries no
 `publishConfig` and no `registry` entry, and adding one fails the FR-090 gate

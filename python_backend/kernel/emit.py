@@ -29,8 +29,8 @@ module-private function, it is re-derived here from the same public helpers —
 produce identical `__init__.py` text for one file map. A duplicated rule with no
 equality gate is how two emitters start disagreeing.
 
-Nothing here publishes. Publication passes `agent-ix/quoin#290`, a human
-sign-off that has not moved, and the issue #23 safety gate.
+Publication is blocked pending a separate owner decision and the issue #23
+safety gate.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ SCHEMAS = REPOSITORY / "packages/semantic-core/generated/json-schema"
 PACKAGES = REPOSITORY / "packages/semantic-kernel/python"
 EXAMPLES = REPOSITORY / "packages/semantic-kernel/examples/python"
 
-PUBLICATION_GATE = "agent-ix/quoin#290"
+PUBLICATION_GATE = "separate owner decision"
 
 #: No kernel document uses `uniqueItems`. The `constraints-array-unique` loss
 #: all three demonstrated families carry is therefore not exercised by this
@@ -331,9 +331,9 @@ def _readme(
             "",
             "The generated source is AGPL-3.0-or-later. See the root LICENSE.",
             "",
-            "This package is not published. Publication passes",
-            f"`{PUBLICATION_GATE}` and the issue #23 safety gate, and reaches no",
-            "distribution manifest.",
+            "Publication is blocked pending a",
+            f"{PUBLICATION_GATE} and the issue #23 safety gate.",
+            "The historical gate was `agent-ix/quoin#290`.",
             "",
         ]
     )
@@ -435,7 +435,7 @@ def package_init() -> str:
         '"""Kernel Python packages, one per demonstrated profile (issue #11,\n'
         "FR-087).\n\n"
         "Regenerate with `poetry run python -m python_backend.kernel.emit`. Not\n"
-        f'published: publication passes `{PUBLICATION_GATE}`."""\n'
+        f'published: publication is blocked pending a {PUBLICATION_GATE}."""\n'
     )
 
 

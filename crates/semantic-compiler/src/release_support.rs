@@ -146,7 +146,7 @@ impl Run {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Catalog {
     generation: String,
@@ -155,7 +155,7 @@ struct Catalog {
     target: Option<ReviewedRelease>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ReviewedRelease {
     id: String,
@@ -196,7 +196,7 @@ struct GateKey {
     target: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct GateRequirement {
     key: GateKey,
@@ -234,7 +234,7 @@ struct MatrixKey {
     fixture: String,
 }
 
-#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct MatrixObservation {
     key: MatrixKey,
@@ -817,4 +817,296 @@ fn evaluate(
             .push("historical reproduction does not qualify the current target".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    const ADMITTED_IR: &[u8] = include_bytes!("../../../packages/semantic-kernel/semantic-ir.json");
+
+    fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
+        fs::create_dir(root)?;
+        fs::write(root.join("compiler.tar"), [id])?;
+        fs::write(root.join("ir.json"), ir)?;
+        Receipt {
+            source_revision: format!("{id:040x}"),
+            compiler_version: format!("0.1.{id}"),
+            tracked_inputs: vec![
+                "Cargo.lock".into(),
+                "packages/semantic-kernel/semantic-ir.json".into(),
+            ],
+            subjects: BTreeMap::from([
+                (
+                    "compiler".into(),
+                    Artifact::record(root, &root.join("compiler.tar"))?,
+                ),
+                ("ir".into(), Artifact::record(root, &root.join("ir.json"))?),
+            ]),
+            technical_holds: Vec::new(),
+        }
+        .write(root)
+    }
+
+    fn release(run: &Run, id: &str) -> ReviewedRelease {
+        ReviewedRelease {
+            id: id.into(),
+            source_revision: run.receipt.source_revision.clone(),
+            compiler_version: run.receipt.compiler_version.clone(),
+            archive_sha256: run.receipt.subject("compiler").unwrap().sha256.clone(),
+            receipt_sha256: run.receipt_sha256.clone(),
+            review_record: "fixture review".into(),
+            program_sha256: None,
+            publication_sha256: None,
+            required_gates: Family::ALL
+                .into_iter()
+                .map(|family| GateRequirement {
+                    key: GateKey {
+                        family,
+                        target: "fixture".into(),
+                    },
+                    applicable: family == Family::DeployedConsumers,
+                })
+                .collect(),
+            required_matrix: vec![MatrixObservation {
+                key: MatrixKey {
+                    row: "rust".into(),
+                    direction: "candidate".into(),
+                    fixture: "acceptance".into(),
+                },
+                source_format: "TypeSpec".into(),
+                compiler: run.receipt.compiler_version.clone(),
+                frontend: "fixture".into(),
+                ir_contract: "2.0.0".into(),
+                backend: "rust".into(),
+                profile: "fixture".into(),
+                runtime: "fixture".into(),
+                packager: "cargo".into(),
+                package_version: "1.0.0".into(),
+                artifact: run.receipt.subject("compiler").unwrap().clone(),
+                locks: vec!["Cargo.lock".into()],
+                outcome: "accept".into(),
+                diagnostic: None,
+            }],
+        }
+    }
+
+    fn mock_authority(catalog: &Catalog) -> io::Result<Authority> {
+        Authority::from_snapshot(&"a".repeat(40), &serde_json::to_vec(catalog)?)
+    }
+
+    fn evidence(target: &ReviewedRelease, prior: Option<&ReviewedRelease>) -> ProgramEvidence {
+        ProgramEvidence {
+            generation: "fixture".into(),
+            candidate_receipt: target.receipt_sha256.clone(),
+            predecessor_receipt: prior.map(|prior| prior.receipt_sha256.clone()),
+            gates: target
+                .required_gates
+                .iter()
+                .map(|gate| GateObservation {
+                    key: gate.key.clone(),
+                    disposition: if gate.applicable {
+                        GateDisposition::Pass
+                    } else {
+                        GateDisposition::NotApplicable
+                    },
+                    review_record: "fixture finding".into(),
+                    evidence: target.required_matrix[0].artifact.clone(),
+                    reason: "fixture evidence".into(),
+                })
+                .collect(),
+            matrix: target.required_matrix.clone(),
+            diff_inputs: json!({}),
+        }
+    }
+
+    #[test]
+    #[trace(
+        "FR-170-AC-1",
+        "FR-170-AC-2",
+        "FR-170-AC-3",
+        "FR-170-AC-4",
+        "FR-170-AC-5",
+        "TC-2482",
+        "TC-2483",
+        "TC-2484",
+        "TC-2485"
+    )]
+    fn catalog_distinguishes_initial_adjacent_and_historical_boundaries() -> io::Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let first_path = scratch.path().join("first");
+        let next_path = scratch.path().join("next");
+        fixture(&first_path, 1, ADMITTED_IR)?;
+        fixture(&next_path, 2, ADMITTED_IR)?;
+        let first = Run::open(&first_path)?;
+        let next = Run::open(&next_path)?;
+        let mut catalog = Catalog {
+            generation: "fixture".into(),
+            initial_release: "first".into(),
+            qualified: Vec::new(),
+            target: None,
+        };
+        let empty = qualify(
+            &mock_authority(&catalog),
+            &first_path,
+            &EvidenceOptions::default(),
+        )?;
+        assert!(empty.technical_passed());
+        assert!(!empty.program_passed());
+        catalog.target = Some(release(&first, "first"));
+        assert!(mock_authority(&catalog)?
+            .catalog
+            .select(&first, false)?
+            .1
+            .is_none());
+        assert!(mock_authority(&catalog)?
+            .catalog
+            .select(&next, false)
+            .is_err());
+        catalog.qualified.extend(catalog.target.take());
+        catalog.target = Some(release(&next, "next"));
+        let authority = mock_authority(&catalog)?;
+        assert_eq!(
+            authority.catalog.select(&next, false)?.1.unwrap().id,
+            "first"
+        );
+        assert!(authority.catalog.select(&first, true)?.1.is_none());
+        assert!(authority.catalog.select(&first, false).is_err());
+        assert!(authority.catalog.select(&next, true).is_err());
+        assert!(qualify(
+            &Ok(authority),
+            &next_path,
+            &EvidenceOptions {
+                predecessor_run: Some(next_path.clone()),
+                ..EvidenceOptions::default()
+            }
+        )?
+        .program_holds()[0]
+            .contains("immediate"));
+        catalog.target = Some(release(&first, "dup"));
+        assert!(mock_authority(&catalog).is_err());
+        catalog.target = None;
+        catalog.initial_release = "not-first".into();
+        assert!(mock_authority(&catalog).is_err());
+        Ok(())
+    }
+
+    #[test]
+    #[trace(
+        "FR-171-AC-1",
+        "FR-171-AC-2",
+        "FR-171-AC-3",
+        "FR-171-AC-4",
+        "FR-171-AC-5",
+        "FR-171-AC-7",
+        "TC-2487",
+        "TC-2488",
+        "TC-2489",
+        "TC-2490",
+        "TC-2492"
+    )]
+    fn program_hold_retains_structural_verdict_and_names_missing_evidence() -> io::Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let root = scratch.path().join("candidate");
+        let prior = scratch.path().join("prior");
+        fixture(&prior, 1, ADMITTED_IR)?;
+        fixture(&root, 2, ADMITTED_IR)?;
+        let target = release(&Run::open(&root)?, "second");
+        let before = release(&Run::open(&prior)?, "first");
+        let mut report = evidence(&target, Some(&before));
+        let mut catalog = Catalog {
+            generation: "fixture".into(),
+            initial_release: "first".into(),
+            qualified: vec![before],
+            target: Some(target),
+        };
+        let path = root.join("program.json");
+        let options = EvidenceOptions {
+            predecessor_run: Some(prior),
+            program_evidence: Some(path.clone()),
+            ..EvidenceOptions::default()
+        };
+        let assess =
+            |catalog: &mut Catalog, report: &ProgramEvidence| -> io::Result<Qualification> {
+                write_json(&path, report)?;
+                catalog.target.as_mut().unwrap().program_sha256 = Some(file_digest(&path)?);
+                qualify(&mock_authority(catalog), &root, &options)
+            };
+        let complete = assess(&mut catalog, &report)?;
+        assert!(complete.program_passed());
+        assert_eq!(
+            complete.structural_report.unwrap().aggregate_disposition,
+            Disposition::Patch
+        );
+        let missing = report.gates.remove(0);
+        assert!(!assess(&mut catalog, &report)?.program_passed());
+        report.gates.push(missing);
+        let target_row = report.matrix.pop().unwrap();
+        assert!(assess(&mut catalog, &report)?.program_holds[0].contains("matrix observation rust"));
+        report.matrix.push(target_row);
+        let consumer = report
+            .gates
+            .iter_mut()
+            .find(|gate| gate.key.family == Family::DeployedConsumers)
+            .unwrap();
+        consumer.disposition = GateDisposition::Pending;
+        consumer.reason = "deployment review pending".into();
+        let held = assess(&mut catalog, &report)?;
+        assert!(held.program_holds[0].contains("deployment review pending"));
+        assert_eq!(
+            held.structural_report.unwrap().aggregate_disposition,
+            Disposition::Patch
+        );
+        let redo = GateObservation {
+            key: report.gates[0].key.clone(),
+            disposition: GateDisposition::Pass,
+            review_record: "another review".into(),
+            evidence: report.gates[0].evidence.clone(),
+            reason: "conflict".into(),
+        };
+        report.gates.push(redo);
+        assert!(assess(&mut catalog, &report)?.program_holds[0].contains("ambiguous"));
+        report.predecessor_receipt = None;
+        assert!(
+            assess(&mut catalog, &report)?.program_holds[0].contains("different release boundary")
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[trace("FR-171-AC-1", "FR-171-AC-6", "TC-2486", "TC-2491")]
+    fn inadmissible_initial_candidate_has_diagnostics_and_no_strict_report() -> io::Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let root = scratch.path().join("candidate");
+        let mut document: Value = serde_json::from_slice(ADMITTED_IR)?;
+        document["contractVersion"] = "1.1.0".into();
+        fixture(&root, 1, &serde_json::to_vec(&document)?)?;
+        let catalog = Catalog {
+            generation: "fixture".into(),
+            initial_release: "first".into(),
+            qualified: Vec::new(),
+            target: Some(release(&Run::open(&root)?, "first")),
+        };
+        let held = qualify(
+            &mock_authority(&catalog),
+            &root,
+            &EvidenceOptions::default(),
+        )?;
+        assert!(held.program_holds[0].contains("SCHEMA_VIOLATION"));
+        assert!(held.program_holds[0].contains("contractVersion"));
+        held.write(scratch.path())?;
+        assert!(!scratch.path().join("strict-comparison.json").exists());
+        let history: Value =
+            serde_json::from_slice(&fs::read(scratch.path().join("excluded-generation.json"))?)?;
+        assert_eq!(history["strictExit"], 1);
+        assert_eq!(
+            history["retainedAdmission"]["diagnostics"]
+                .as_array()
+                .unwrap()
+                .len(),
+            7
+        );
+        Ok(())
+    }
 }
