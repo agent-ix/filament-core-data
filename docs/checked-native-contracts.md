@@ -44,7 +44,8 @@ when and whether to proceed.
 
 Supply the native generated scalar or scalar alias. Wide integers in
 TypeScript use the native canonical integer string representation. Python
-native wrappers are projected through their scalar value. Required non-null
+native wrappers are projected through their scalar value. A Python observation
+must use the receiver class declared by that companion. Required non-null
 Boolean, integer and text fields and arguments, scalar results and declared
 void operations have a qualified mapping. Omitted, written-null and unknown
 presence remain distinct at projection. Optional and nullable FSL shapes
@@ -76,37 +77,46 @@ CARGO_TARGET_DIR="$PWD/target" FCD_HOST_SAMPLES=21 ix-build run --class block --
 ## WebAssembly feasibility
 
 The qualified route launches a native process against a file-backed checked
-handoff. The following Rust process probe uses the same driver verb and
-checked request as the native run. On macOS ARM64 the native build returned
-success. On `wasm32-unknown-unknown` with no host imports and on
-`wasm32-wasip1` with the fixture directory preopened, it returned
-`ErrorKind::Unsupported`. It tested the process interface with Rust 1.100.0
-and Node 26.13.1. The process probe does not evaluate a checked package in Wasm,
-so comparable Wasm footprint and phase latency are unavailable.
+handoff. The tracked Rust probe uses the exact checked Workflow invariant
+request and handoff retained by the integration qualification. On macOS ARM64
+the native build returned a checked Holds verdict. The browser Wasm target
+`wasm32-unknown-unknown` and WASI Preview 1 with the fixture directory preopened
+both returned `ErrorKind::Unsupported`. The probe used Rust 1.100.0 and
+Node 26.13.1. Comparable Wasm footprint and latency are unavailable because
+neither target can launch the checked driver.
 [Target dispatch](https://github.com/rust-lang/rust/blob/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/sys/process/mod.rs) · [Unsupported process implementation](https://github.com/rust-lang/rust/blob/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/sys/process/unsupported.rs)
 
-```rust
-use std::process::Command;
+Run these commands at the repository root with the pinned `FSL` and the
+same locked Node and Poetry dependencies used for the native qualification.
+The test writes the checked invariant request and approved files into the
+new `workflow` directory. All three executions receive that directory and
+driver path at compile time.
 
-fn main() {
-    let result = Command::new("/private/tmp/plat-45/fsl")
-        .current_dir("/private/tmp/plat-45")
-        .args(["run", "good-run.json", "--format", "json"])
-        .output();
-    #[cfg(target_family = "wasm")]
-    assert!(matches!(result, Err(error) if error.kind() == std::io::ErrorKind::Unsupported));
-    #[cfg(not(target_family = "wasm"))]
-    assert!(matches!(result, Ok(output) if output.status.success()));
-}
+```sh
+probe_root="$(mktemp -d)"
+export FCD_HOST_PROBE_DIR="$probe_root/workflow"
+export CARGO_TARGET_DIR="$PWD/target"
+ix-build run --class block -- cargo test --locked -j 4 -p agent-ix-semantic-compiler --features module-qualification --test checked_hosts -- --test-threads=4
+
+probe=crates/semantic-compiler/tests/checked_hosts/process_probe.rs.in
+rustc +1.100.0 --edition=2021 --crate-name fsl_process_probe "$probe" -o "$probe_root/native"
+"$probe_root/native"
+
+rustup target add --toolchain 1.100.0 wasm32-unknown-unknown wasm32-wasip1
+rustc +1.100.0 --edition=2021 --crate-name fsl_process_probe --target wasm32-unknown-unknown \
+  -C link-arg=--export=main "$probe" -o "$probe_root/browser.wasm"
+node --input-type=module -e 'import {readFileSync} from "node:fs";
+  const {instance} = await WebAssembly.instantiate(readFileSync(process.argv[1]));
+  process.exitCode = instance.exports.main(0, 0)' "$probe_root/browser.wasm"
+
+rustc +1.100.0 --edition=2021 --crate-name fsl_process_probe --target wasm32-wasip1 \
+  "$probe" -o "$probe_root/wasi.wasm"
+node --input-type=module -e 'import {readFileSync} from "node:fs"; import {WASI} from "node:wasi";
+  const directory = process.env.FCD_HOST_PROBE_DIR;
+  const wasi = new WASI({version: "preview1", preopens: {[directory]: directory}});
+  const {instance} = await WebAssembly.instantiate(readFileSync(process.argv[1]), wasi.getImportObject());
+  process.exitCode = wasi.start(instance)' "$probe_root/wasi.wasm"
 ```
-
-Compile the probe normally for the native control. For the browser target use
-`rustc --target wasm32-unknown-unknown -C link-arg=--export=main` and call
-`instance.exports.main(0, 0)` through `WebAssembly.instantiate`. For WASI use
-`rustc --target wasm32-wasip1` and the Node WASI Preview 1 interface with the
-fixture directory mapped at its absolute path. The `good-run.json` input is
-the checked Requirement pilot from PLAT-2352. A request with the same inputs
-can also be reproduced by the checked Workflow integration fixture.
 
 The FSL 0.3.1 release publishes four native packages. At its pinned source
 revision the command layer includes Unix process facilities and links the

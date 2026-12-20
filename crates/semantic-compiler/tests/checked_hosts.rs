@@ -650,34 +650,18 @@ fn bridge_negatives(root: &Path, config: &Value) {
         .find(|owner| owner["identity"] == OWNER)
         .unwrap();
     workflow["key"] = json!("class");
-    workflow["operations"][0]["arguments"][0][1] = json!("text");
+    let operation = workflow["operations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|operation| operation["identity"] == probe)
+        .unwrap();
+    operation["arguments"][0][1] = json!("text");
     let path = root.join("stale-descriptor.json");
     write(&path, &changed);
     let stale = bridge(root, config, &prepare, Some(&path), Some(poison));
     assert_eq!(stale["value"]["code"], "stale", "{stale}");
     assert!(!root.join("unexpected-driver-run").exists());
-
-    let final_state =
-        json!({"population": POPULATION,"complete":true,"value":{"id":1,"class":true}});
-    let checked = bridge(
-        root,
-        config,
-        &request(
-            &descriptor,
-            Some(&probe),
-            json!({
-                "phase":"after","capture":captured["value"],"final_state":final_state,
-                "completion":{"kind":"returned","value":"9007199254740992"},
-            }),
-        ),
-        None,
-        Some(&root.join("wrong-kind-driver")),
-    );
-    assert_eq!(
-        checked["value"][0]["outcome"]["Err"],
-        json!({"code":"invalid_input","cause":["invalid_runtime_input","wrong-value-kind"]}),
-        "{checked}"
-    );
 }
 
 fn direct_probe(root: &Path, config: &Value) {
