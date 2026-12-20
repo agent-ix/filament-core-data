@@ -378,7 +378,7 @@ fn target_contracts_accept_only_the_approved_source_license() {
 }
 
 #[test]
-#[trace("FR-024-AC-9")]
+#[trace("FR-024-AC-9", "TC-2493")]
 fn generated_package_manifests_agree_with_the_target_contract() {
     use std::{fs, process::Command};
 
@@ -421,11 +421,35 @@ fn generated_package_manifests_agree_with_the_target_contract() {
                 .to_owned()
         };
         assert_eq!(license, declared_license, "{target}/{file}");
+        assert_eq!(
+            fs::read(out.join("LICENSE")).expect("emitted license text"),
+            include_bytes!("../../../LICENSE")
+        );
+        if target == "rust" {
+            assert!(fs::read_to_string(out.join("README.md"))
+                .unwrap()
+                .contains(declared_license));
+        } else {
+            for name in [
+                "index.ts",
+                "types.ts",
+                "validators.ts",
+                "errors.ts",
+                "identity.ts",
+            ] {
+                let source = fs::read_to_string(out.join(name)).unwrap();
+                assert!(source
+                    .lines()
+                    .next()
+                    .unwrap()
+                    .contains(&format!("SPDX-License-Identifier: {declared_license}")));
+            }
+        }
     }
 }
 
 #[test]
-#[trace("NFR-029-AC-9")]
+#[trace("NFR-029-AC-9", "FR-024-AC-9", "FR-088-AC-15", "TC-2493")]
 fn generated_python_readmes_agree_with_the_target_contract() {
     use std::{fs, path::Path};
 
@@ -435,6 +459,14 @@ fn generated_python_readmes_agree_with_the_target_contract() {
         .as_str()
         .expect("the published source license");
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let index: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../packages/semantic-kernel/json-schema/index.json"
+    ))
+    .unwrap();
+    assert_eq!(index["license"], expected);
+    assert_eq!(index["publication"]["published"], false);
+    assert_eq!(index["publication"]["blockedBy"], "separate owner decision");
+    assert_eq!(index["publication"]["historicalGate"], "agent-ix/quoin#290");
     for packages in [
         "python_backend/generated",
         "packages/semantic-kernel/python",

@@ -73,4 +73,4 @@ and the scope of the Python measurement.
 ## Publication
 
 Publication of all four packages is blocked pending a separate owner decision.
-see [`publication-gate.json`](./publication-gate.json).
+The parity run uses [`publication-gate.json`](./publication-gate.json).

@@ -1,80 +1,115 @@
 # Semantic compiler release rehearsal
 
 [FR-158](../../spec/functional/FR-158-rehearse-the-semantic-compiler-release.md)
-qualifies the compiler for Semantic IR 2.0.0. Use a candidate source revision,
-an earlier compatible compiler revision for local recovery, and the published
-predecessor for compatibility comparison. These refs can identify different
-commits.
+qualifies the archived compiler for Semantic IR 2.0.0. The local recovery
+control is an earlier runnable compiler. The supported comparison boundary
+comes from the reviewed catalog and can name a different release.
 
-## Run
+## Stage the candidate
 
-Use the compiler repository on a host with Rustup, the pinned Rust toolchain,
-Git, tar, Node, pnpm, npm, Poetry, and Python 3.13. The extraction, build and
-generation processes use macOS `sandbox-exec` or Linux Bubblewrap to deny access
-to the source checkout. The command stops if it cannot establish isolation.
-Provision the Cargo dependency cache for offline builds. The rehearsal installs
-the Node and Python generator dependencies from the archived lockfiles.
+Use the compiler repository on a host with the pinned Rust toolchain, Git,
+tar, Node, pnpm, npm, Poetry, and Python 3.13. The rehearsal supports macOS
+sandbox-exec or Linux Bubblewrap for archive isolation and network denial
+during archived compatibility checks. Provision locked Cargo packages for
+offline use. The rehearsal installs generator dependencies from the archived
+Node and Python lockfiles.
 
-Run from the compiler checkout. Set `CANDIDATE`, `ROLLBACK_BASELINE`, and
-`PUBLISHED_PREDECESSOR` to Git refs. Set `REHEARSAL_OUT` to a new directory whose
-parent exists outside the checkout.
-The reviewed published predecessor for this rehearsal is
-`semantic-kernel-v0.3.1` at `aa03bc4cfb19773e037df979a43161fd8fa5491d`.
-The tag and archived IR bytes must match the publication recorded by PLAT-293.
+Set `CANDIDATE` and `ROLLBACK_BASELINE` to distinct Git revisions. Set
+`REHEARSAL_OUT` to an unused directory outside the checkout with an existing
+parent. Source archive staging, native artifacts, and restore checks run
+before evaluation of the program evidence.
 
 ```sh
-ix-build run --class point --units 4 --memory 16GiB -- \
-  rustup run 1.100.0 cargo run --locked --offline -j 4 \
+ix-build run --class block --units 4 --memory 16GiB -- \
+  cargo run --locked --offline -j 4 \
   -p agent-ix-semantic-compiler --bin release-rehearsal -- \
-  "$CANDIDATE" "$ROLLBACK_BASELINE" "$PUBLISHED_PREDECESSOR" "$REHEARSAL_OUT"
+  "$CANDIDATE" "$ROLLBACK_BASELINE" "$REHEARSAL_OUT"
 ```
 
-The exit status reports local check execution. Read `assessment.json` for the
-publication recommendation, including holds when local checks pass. The
-rehearsal neither publishes nor removes registry artifacts.
+A successful staging exit reports local technical execution. Read
+`assessment.json` for the separate program and publication results. An
+unavailable catalog or absent reviewed candidate target holds program
+qualification while leaving the staged evidence available.
 
-The optional `--program-evidence FILE` takes the reviewed PLAT-293 disposition
-as JSON. Use `candidateRevision`, `candidateIrSha256`, `publishedPredecessor`,
-and `predecessorIrSha256` from the actual comparison boundary, a `disposition`
-of `pass`, `hold`, `conditional` or `unknown`, an `openFindings` array, and the
-`reviewRecord` reference. A compiler structural diff supplies only one part of
-that program disposition.
+## Review the first supported generation
 
-The optional `--publication-review FILE` takes a `candidateRevision`, `route`,
-`neededOperations` and `effectivePermissions` arrays, `requiredTrustScope`,
-`effectiveTrustScope`, `approved` boolean, and `reviewRecord` reference. Each
-scope names an `issuer`, `sourceRepository`, `sourceRef`, `workflow`,
-`artifactRegistry`, and `artifact`. The effective scope must match the required
-scope for one exact compiler artifact and execution route. Without the compiler
-route and its permissions review, release remains on hold.
+The launchers load the [catalog](support-catalog.json) from the canonical
+protected default branch before offline evaluation. Catalog edits on the
+candidate branch and caller-supplied evidence cannot select authority.
 
-The trace-bound integration test runs the same CLI and checks its evidence.
-Set `FCD_REHEARSAL_CANDIDATE`, `FCD_REHEARSAL_BASELINE`, and
-`FCD_REHEARSAL_OUTPUT` to the matching run inputs, then run it explicitly.
+1. Keep the completed run and its `qualification-inputs.json`. The receipt
+   names the staged subjects, the compiler archive SHA-256, source commit,
+   version and tracked input paths. Preserve the original bytes.
+2. Submit a separate reviewed catalog change naming the exact staged
+   commit, version, archive and receipt SHA-256 under the initial release ID.
+   Record the review reference. Give the required matrix and family decisions
+   their authoritative scope. Record the reviewed program evidence SHA-256
+   when that file exists. The catalog can name an initial target with program
+   evidence still pending.
+3. Evaluate the retained run from both routes with the reviewed catalog
+   available. Reassessment uses the retained archive and checked subjects.
+   Keep the output directories fresh.
 
 ```sh
-ix-build run --class point --units 4 --memory 16GiB -- \
-  rustup run 1.100.0 cargo test --locked --offline -j 4 \
-  -p agent-ix-semantic-compiler --test release_rehearsal -- \
-  --ignored --test-threads=4
+ix-build run --class block --units 4 --memory 16GiB -- \
+  cargo run --locked --offline -j 4 \
+  -p agent-ix-semantic-compiler --bin release-rehearsal -- \
+  --assess "$REHEARSAL_OUT" "$ASSESSMENT_OUT" --program-evidence "$PROGRAM_EVIDENCE"
+
+ix-build run --class block --units 4 --memory 16GiB -- \
+  make compatibility-gate CANDIDATE_RUN="$REHEARSAL_OUT" \
+  RUN_DIR="$COMPATIBILITY_OUT" PROGRAM_EVIDENCE="$PROGRAM_EVIDENCE"
 ```
 
-## Evidence
+A subsequent target uses `--predecessor-run` or the equivalent
+`PREDECESSOR_RUN` Make variable. Its receipt must match the last qualified
+entry. Use `--historical` in either Rust command to reproduce an already
+qualified entry without granting current qualification. An authorized
+maintainer appends a candidate to the qualified list through a separate
+catalog change after both technical and program results pass.
 
-- `provenance.json` records each staged source and native archive subject, the
-  installed executables, the compiler and backend identities, and build input
-  fingerprints. `bill-of-materials.json` carries the resolved dependency data.
-- `candidate/corpus-bindings.json` identifies the binaries the registered
-  adapters ran. `candidate/differential.json` and `candidate/schema-sites.json`
-  carry the independent comparisons.
-- `repeatability-inputs.json` checks the effective tools and resolved package
-  inputs before `reproducibility.json` credits equal archives across stages. Native
-  consumer logs live under each candidate package's `consumer/` directory.
-- `rollback.json` records each completed recovery before starting the next
-  control. It records restoration after the successful and failed candidate
-  commands and refusal when the rollback archive is substituted. Withdrawal
-  prevents fresh candidate selection and keeps both original archive subjects
-  available.
-- `changes.txt` captures the Git change range across the local release pair.
-  `strict-comparison.stderr` records predecessor admission errors when the
-  current reader refuses the published artifact.
+A catalog release entry carries `id`, `sourceRevision`, `compilerVersion`,
+`archiveSha256`, `receiptSha256`, `reviewRecord`, optional
+`programSha256` and `publicationSha256`, `requiredGates` and
+`requiredMatrix`. Program evidence names `generation`, `candidateReceipt`,
+`predecessorReceipt` (null for the initial target), `gates`, `matrix` and
+`diffInputs` in the existing FR-051 evidence format. Every gate names its
+family, affected target and applicability in the catalog. The program
+observation supplies the reviewed disposition and exact retained artifact
+subject. Every matrix entry records the fixture and direction, expected
+outcome or diagnostic, tools, profile, the exact artifact and locks.
+Missing, mismatched and contradictory evidence holds.
+
+The optional `--publication-review FILE` must match an externally reviewed
+subject in the catalog for the exact candidate. It records required
+operations, effective permissions, and required and effective scope
+including issuer, source repository, source ref, workflow, registry and
+artifact. A missing compiler route or unapproved review holds publication.
+There is no compiler publication workflow in this qualification path.
+
+## Retained evidence
+
+- `provenance.json` identifies the staged subjects, installed executables
+  and build inputs. `bill-of-materials.json` lists the resolved inputs.
+- The candidate's `corpus-bindings.json`, `differential.json`, native
+  consumer logs and `schema-sites.json` record observations on installed
+  artifacts. `compatibility-checks.log` records the archive's offline
+  parity, projection and compatibility checks.
+- `reproducibility.json` compares the four archive pairs after equal-input
+  checks. `rollback.json` records two local restores and refusal to restore
+  a substituted baseline. Both original archive subjects remain retrievable.
+- `qualification.json` records catalog authority, structural result,
+  release and runtime observations, and program holds. A strict report is
+  present for an admitted adjacent pair only.
+- `excluded-generation.json` carries the historical
+  `semantic-kernel-v0.3.1` admission refusal and seven diagnostics. The
+  historical exploratory diff is identified in
+  [the compatibility record](compatibility-gate.md).
+
+The archive and install test runs the same rehearsal. Set
+`FCD_REHEARSAL_CANDIDATE`, `FCD_REHEARSAL_BASELINE` and
+`FCD_REHEARSAL_OUTPUT` to the matching run inputs, then run the Cargo
+`release_rehearsal` test with `--ignored --test-threads=4` through ix-build.
+
+Publication, contract freeze and downstream migration remain on HOLD under
+[PLAT-301](https://linear.app/agent-ix/issue/PLAT-301).

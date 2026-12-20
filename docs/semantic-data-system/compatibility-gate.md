@@ -1,5 +1,14 @@
 # Compatibility gate evidence for PLAT-293
 
+The release compatibility gate now reads the reviewed
+[supported-generation catalog](support-catalog.json). Assess a retained
+compiler run using the [release rehearsal procedure](compiler-release-rehearsal.md).
+The published v0.3.1 generation below is excluded from the supported matrix.
+Its strict admission result and exploratory report remain historical evidence.
+PLAT-301 remains on HOLD.
+
+## Historical predecessor comparison
+
 Measured on 2026-12-14. **Promotion holds.** The candidate's four kernel
 emitters agreed on all 115 payloads. The strict gate refused the published
 kernel v0.3.1 predecessor under current IR admission. An exploratory diff
@@ -31,7 +40,8 @@ also found structural breaks, including the new requirement for
 
 ## Gate results and reproduction
 
-Install the Node and Python test environments from their checked-in lockfiles,
+At the recorded historical implementation revision, install the Node and
+Python test environments from their checked-in lockfiles,
 using the same `.venv` setup as `make test-python`. Run from the checkout
 containing this record with the pinned Rust toolchain and local published tag.
 Choose an unused run directory with an existing parent. The gate creates the

@@ -37,7 +37,7 @@ transformation, so all lossless claims fail admission.
 | `markdown` | Admitted semantic IR record and a document. Loci include `frontmatter.id`, `heading:Title`, `heading:Title/body`, `heading:Title/column:Key` and `relationship:parent`. | Parsed values by source identity |
 | `arrow` | Admitted IR, flat required singular string, Boolean or floating fields and an expected schema with field identities and nullability | Empty IPC file carrying the validated schema |
 | `avro` | Admitted IR, compatibility-bridge profile, writer and reader schemas, record and expected decoded record. The bridge accepts string, Boolean and signed 64-bit integer data. | Binary datum with schema and decoded-value evidence |
-| `kpar` | Admitted IR with one exported record, unchanged field names, expected project and index, one-way derived authority | Validated local project archive |
+| `kpar` | Admitted IR with one exported record, unchanged field names, expected project and index, `fixture.project.license` set to `AGPL-3.0-or-later`, one-way derived authority | Validated local project archive |
 
 For TypeSpec, supply `source.package`, `source.model` (fully qualified) and
 `source.files`, a map of relative paths to TypeSpec text including `main.tsp`.
@@ -53,6 +53,9 @@ Nested descriptor history is unsupported.
 Supply a complete Avro source record conforming to the selected IR type,
 including required fields omitted from the projection. Unknown fields are
 invalid. Only required singular fields can be mapped to the writer.
+
+Sysand read-back verifies the project license declaration, the exact
+`LICENSES/AGPL-3.0-or-later.txt` member and the repository license bytes.
 
 CSV, TSV and Parquet have graph checks and return unsupported for acyclic
 inputs pending dedicated writers. No format selects a consumer transport,
