@@ -45,6 +45,9 @@ instance of the entity carries values for those fields.
 - If a declaration has no unambiguous representable binding, then the compiler SHALL refuse the package and identify the declaration.
 - The compiler SHALL pass the admitted IR through the existing target generation entry point.
 - The generated codecs SHALL preserve the record's JSON values, member presence and array order through decoding and encoding.
+- When a record property uses `anyOf` with one or more distinct branches of exactly `{"type":"string","const":<string>}`, the frontend SHALL lower the values in source order as a string choice.
+- When a record property uses `anyOf` with exactly one bare schema reference and one `{"type":"null"}` branch in either order, the frontend SHALL mark the referenced field nullable while preserving its required or optional presence.
+- If a property uses another `anyOf` form or combines it with a competing constraint, then the frontend SHALL refuse the declaration at the property path. The outer `anyOf` accepts the same annotations as a reference.
 
 ## Acceptance Criteria
 
@@ -58,6 +61,7 @@ instance of the entity carries values for those fields.
 | FR-155-AC-6 | Each generated Python profile imports and compiles. Its public models decode and encode every mapped type's fixtures and pass the record comparisons below. | Test |
 | FR-155-AC-7 | Removing a type, omitting its only fixture, duplicating a mapping or substituting an untyped JSON value for a declaration causes the coverage check to fail with the affected module, registry, type and target. | Test |
 | FR-155-AC-8 | A data schema property of type `array` whose `items` is the untyped schema `{}` lowers to a collection field that is not nullable. | Test (TC-2052) |
+| FR-155-AC-9 | The ISO criticality choices lower to exactly low, medium and high. A nullable reference keeps its provider and presence in either order. Empty, repeated, mixed, constrained or malformed alternatives and competing siblings fail at the property. | Test (TC-2443) |
 
 ### FR-155-AC-4
 
