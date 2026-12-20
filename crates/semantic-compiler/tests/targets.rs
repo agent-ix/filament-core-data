@@ -339,18 +339,21 @@ fn target_contracts() -> Vec<serde_json::Value> {
 }
 
 #[test]
-#[trace("FR-024-AC-8", "FR-063-AC-11")]
+#[trace("FR-024-AC-8", "FR-063-AC-11", "TC-2494")]
 fn target_contracts_accept_only_the_approved_source_license() {
     let contracts = target_contracts();
     let validator = published_validator(TARGET_CONTRACT);
     for contract in &contracts {
         let target = &contract["target"];
-        assert_eq!(contract["customSourceLicense"], "AGPL-3.0-only", "{target}");
+        assert_eq!(
+            contract["customSourceLicense"], "AGPL-3.0-or-later",
+            "{target}"
+        );
         validator.validate(contract).unwrap_or_else(|error| {
             panic!("{target}: {error}");
         });
         let mut old = contract.clone();
-        old["customSourceLicense"] = "AGPL-3.0-or-later".into();
+        old["customSourceLicense"] = "AGPL-3.0-only".into();
         let error = validator
             .validate(&old)
             .expect_err("the former expression must fail validation");

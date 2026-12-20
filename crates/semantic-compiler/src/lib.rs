@@ -15,6 +15,7 @@ pub mod package_graph;
 pub mod package_resolve;
 pub mod package_version;
 pub mod projection;
+pub mod release_support;
 pub mod rust_serde;
 pub mod sysml;
 pub mod targets;

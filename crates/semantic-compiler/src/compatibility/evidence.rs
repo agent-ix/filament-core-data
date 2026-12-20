@@ -109,17 +109,18 @@ impl<'a> Evidence<'a> {
 }
 
 #[implements("FR-051-AC-1", "FR-051-AC-4")]
-pub(super) fn diff(evidence: &Evidence<'_>, recorder: &mut Recorder) -> Vec<String> {
+pub(super) fn diff(evidence: &Evidence<'_>, recorder: &mut Recorder) -> Vec<super::Family> {
+    use super::Family;
     let mut gates = Vec::new();
     if let Some((before, after)) = evidence.pair("profiles") {
         profiles(before, after, recorder);
     } else {
-        gates.push("profile and authority families need profile documents".to_owned());
+        gates.push(Family::ProfileAuthority);
     }
     if let Some((before, after)) = evidence.pair("mappings") {
         mappings(before, after, &evidence.data["observedLoss"], recorder);
     } else {
-        gates.push("mapping and loss families need mapping documents".to_owned());
+        gates.push(Family::MappingLoss);
     }
     if let Some((before, after)) = evidence.pair("reservations") {
         for entry in array(&after["used"]) {
@@ -139,14 +140,12 @@ pub(super) fn diff(evidence: &Evidence<'_>, recorder: &mut Recorder) -> Vec<Stri
             }
         }
     } else {
-        gates.push(
-            "the protobuf-reservation family needs a Protobuf reservation registry".to_owned(),
-        );
+        gates.push(Family::ProtobufReservation);
     }
     if let Some((before, after)) = evidence.pair("vocabulary") {
         vocabulary(before, after, &evidence.data["vocabulary"], recorder);
     } else {
-        gates.push("the constraint-vocabulary and kernel-scalar families need a declared constraint vocabulary".to_owned());
+        gates.push(Family::Vocabulary);
     }
     if let Some((before, after)) = evidence.pair("generatedNames") {
         if let Some(names) = after.as_object() {
@@ -162,7 +161,7 @@ pub(super) fn diff(evidence: &Evidence<'_>, recorder: &mut Recorder) -> Vec<Stri
             }
         }
     } else if evidence.targets.is_empty() {
-        gates.push("the generated-api family needs per-target dispositions".to_owned());
+        gates.push(Family::GeneratedApi);
     }
     gates
 }

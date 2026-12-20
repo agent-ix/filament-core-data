@@ -5,6 +5,7 @@ mod corpus_cli;
 mod diff_cli;
 mod generate_cli;
 mod kernel_cli;
+mod release_cli;
 
 use agent_ix_semantic_compiler::package_resolve::resolve_packages;
 use agent_ix_semantic_compiler::{
@@ -32,6 +33,8 @@ enum Command {
     Inspect(InspectArgs),
     Generate(generate_cli::GenerateArgs),
     Diff(diff_cli::DiffArgs),
+    Compatibility(release_cli::CompatibilityArgs),
+    KernelPublication(PathBuf),
     Compile(compile_cli::CompileArgs),
     Conformance(PathBuf),
     ConformanceTypeScript(PathBuf),
@@ -72,6 +75,14 @@ fn args(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
         Some("compile") => compile_cli::parse_args(args).map(Command::Compile),
         Some("generate") => generate_cli::parse_args(args).map(Command::Generate),
         Some("diff") => diff_cli::parse_args(args).map(Command::Diff),
+        Some("compatibility-gate") => release_cli::parse_args(args).map(Command::Compatibility),
+        Some("kernel-publication-check") => {
+            let path = value(&mut args, "kernel publication record")?;
+            if args.next().is_some() {
+                return Err("kernel-publication-check takes one record".into());
+            }
+            Ok(Command::KernelPublication(path.into()))
+        }
         Some("kernel-ir") => kernel_cli::parse_args(args).map(Command::KernelIr),
         Some("kernel-losses") if args.next().is_none() => Ok(Command::KernelLosses),
         Some("kernel-python-nullability") => {
@@ -237,6 +248,10 @@ fn main() -> ExitCode {
             command_exit(generate_cli::run(arguments, &mut io::stdout().lock()))
         }
         Command::Diff(arguments) => command_exit(diff_cli::run(arguments)),
+        Command::Compatibility(arguments) => command_exit(release_cli::run(arguments)),
+        Command::KernelPublication(path) => {
+            command_exit(release_cli::check_publication_record(path))
+        }
         Command::Conformance(directory) => {
             command_exit(corpus_cli::run(&directory, &mut io::stdout().lock()))
         }

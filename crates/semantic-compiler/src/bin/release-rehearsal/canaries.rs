@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use agent_ix_semantic_compiler::targets::GENERATED_SOURCE_LICENSE;
 use ix_trace_rs::implements;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -265,7 +266,7 @@ impl Canaries<'_> {
         fs::write(
             package.join("pyproject.toml"),
             format!(
-                "[project]\nname = \"semantic-release-canary\"\nversion = \"1.0.0\"\nrequires-python = \">=3.13,<3.14\"\nlicense = \"AGPL-3.0-only\"\ndependencies = [\"pydantic=={pydantic}\"]\n\n[build-system]\nrequires = [\"poetry-core\"]\nbuild-backend = \"poetry.core.masonry.api\"\n"
+                "[project]\nname = \"semantic-release-canary\"\nversion = \"1.0.0\"\nrequires-python = \">=3.13,<3.14\"\nlicense = \"{GENERATED_SOURCE_LICENSE}\"\ndependencies = [\"pydantic=={pydantic}\"]\n\n[build-system]\nrequires = [\"poetry-core\"]\nbuild-backend = \"poetry.core.masonry.api\"\n"
             ),
         )?;
         logged(
@@ -281,6 +282,7 @@ impl Canaries<'_> {
         Ok(stage.join(WHEEL))
     }
 
+    #[implements("FR-024-AC-9")]
     fn install_rust(
         &self,
         subject: &Subject,
@@ -290,6 +292,19 @@ impl Canaries<'_> {
     ) -> Result<PathBuf> {
         let installed = consumer.join("installed");
         extract(self.runner, subject, input, &installed)?;
+        let package = installed.join("agent-ix-shared-scalars-1.0.0");
+        verify_license_text(&package, &self.compiler.source)?;
+        let manifest = fs::read_to_string(package.join("Cargo.toml"))?;
+        if !manifest
+            .lines()
+            .any(|line| line.trim() == format!("license = \"{GENERATED_SOURCE_LICENSE}\""))
+            || !fs::read_to_string(package.join("README.md"))?.contains(GENERATED_SOURCE_LICENSE)
+        {
+            return Err(invalid(
+                "installed Rust package source license disagrees with the target contract",
+            )
+            .into());
+        }
         fs::create_dir(consumer.join("src"))?;
         fs::copy(
             self.compiler.source.join("rust-toolchain.toml"),
@@ -322,6 +337,7 @@ impl Canaries<'_> {
         Ok(dependencies)
     }
 
+    #[implements("FR-024-AC-9")]
     fn install_npm(&self, input: &Path, generated: &Path, consumer: &Path) -> Result<PathBuf> {
         fs::write(
             consumer.join("package.json"),
@@ -352,6 +368,14 @@ impl Canaries<'_> {
             "installed npm entry point",
         )?;
         let installed = consumer.join("node_modules").join(NPM_NAME);
+        verify_license_text(&installed, &self.compiler.source)?;
+        let manifest: Value = serde_json::from_slice(&fs::read(installed.join("package.json"))?)?;
+        if manifest["license"] != GENERATED_SOURCE_LICENSE {
+            return Err(invalid(
+                "installed npm package source license disagrees with the target contract",
+            )
+            .into());
+        }
         if Path::new(&resolution) != installed.join("index.ts") {
             return Err(invalid(format!(
                 "unexpected installed npm entry point: {resolution}"
@@ -365,6 +389,16 @@ impl Canaries<'_> {
             .filter(|path| path.extension() == Some(std::ffi::OsStr::new("ts")))
             .collect::<Vec<_>>();
         modules.sort();
+        for path in &modules {
+            let source = fs::read_to_string(path)?;
+            if !source.lines().next().is_some_and(|line| {
+                line.contains(&format!(
+                    "SPDX-License-Identifier: {GENERATED_SOURCE_LICENSE}"
+                ))
+            }) {
+                return Err(invalid(format!("wrong SPDX header in {}", path.display())).into());
+            }
+        }
         logged(
             self.runner
                 .command(consumer, "node", &[generated])?
@@ -412,6 +446,7 @@ impl Canaries<'_> {
         )?)?)
     }
 
+    #[implements("FR-024-AC-9")]
     fn install_python(&self, input: &Path, generated: &Path, consumer: &Path) -> Result<PathBuf> {
         let wheel_source = generated.with_file_name("wheel-source");
         let generator_environment = self.compiler.source.join(".venv");
@@ -453,6 +488,21 @@ impl Canaries<'_> {
                 .arg(input),
             &consumer.join("install.log"),
         )?;
+        let metadata = fs::read_to_string(consumer.join(
+            "environment/lib/python3.13/site-packages/semantic_release_canary-1.0.0.dist-info/METADATA",
+        ))?;
+        if !metadata.lines().any(|line| {
+            matches!(
+                line.split_once(": "),
+                Some(("License-Expression" | "License", expression))
+                    if expression == GENERATED_SOURCE_LICENSE
+            )
+        }) {
+            return Err(invalid(
+                "installed wheel source license disagrees with the target contract",
+            )
+            .into());
+        }
         fs::write(consumer.join("probe.py"), PYTHON_PROBE)?;
         logged(
             self.runner
@@ -475,6 +525,13 @@ impl Canaries<'_> {
         json_file(&dependencies, &json!(list))?;
         Ok(dependencies)
     }
+}
+
+fn verify_license_text(package: &Path, source: &Path) -> Result<()> {
+    if fs::read(package.join("LICENSE"))? != fs::read(source.join("LICENSE"))? {
+        return Err(invalid(format!("license text changed in {}", package.display())).into());
+    }
+    Ok(())
 }
 
 fn package_version<'a>(packages: &'a Value, name: &str) -> Option<&'a str> {

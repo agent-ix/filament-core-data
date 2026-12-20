@@ -20,7 +20,7 @@
 		"securityFindings": [],
 		"backendQualification": "upstream-qualified",
 		"qualificationEvidence": "spikes/typespec-feasibility/evidence/official.json",
-		"customSourceLicense": "AGPL-3.0-only"
+		"customSourceLicense": "AGPL-3.0-or-later"
 	},
 	{
 		"contractVersion": "1.0.0",
@@ -50,7 +50,7 @@
 		"securityFindings": [],
 		"backendQualification": "custom-retained",
 		"qualificationEvidence": "https://github.com/agent-ix/filament-core-data/issues/21",
-		"customSourceLicense": "AGPL-3.0-only"
+		"customSourceLicense": "AGPL-3.0-or-later"
 	},
 	{
 		"contractVersion": "1.0.0",
@@ -73,7 +73,7 @@
 		"securityFindings": [],
 		"backendQualification": "custom-retained",
 		"qualificationEvidence": "https://github.com/agent-ix/filament-core-data/issues/22",
-		"customSourceLicense": "AGPL-3.0-only"
+		"customSourceLicense": "AGPL-3.0-or-later"
 	},
 	{
 		"contractVersion": "1.0.0",
@@ -102,7 +102,7 @@
 		"securityFindings": [],
 		"backendQualification": "upstream-qualified",
 		"qualificationEvidence": "spikes/typespec-feasibility/evidence/custom.json",
-		"customSourceLicense": "AGPL-3.0-only",
+		"customSourceLicense": "AGPL-3.0-or-later",
 		"pythonAuthoring": "generated-pydantic-v2"
 	},
 	{
@@ -132,7 +132,7 @@
 		"securityFindings": [],
 		"backendQualification": "upstream-qualified",
 		"qualificationEvidence": "spikes/typespec-feasibility/evidence/custom.json",
-		"customSourceLicense": "AGPL-3.0-only",
+		"customSourceLicense": "AGPL-3.0-or-later",
 		"pythonAuthoring": "generated-stdlib-dataclass"
 	}
 ]

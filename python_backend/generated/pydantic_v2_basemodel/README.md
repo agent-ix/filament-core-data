@@ -50,7 +50,7 @@ types. They are reachable as `<module>.<Name>` and are excluded from
 
 ## Licence
 
-The generated source is AGPL-3.0-only. See the root LICENSE.
+The generated source is AGPL-3.0-or-later. See the root LICENSE.
 
 This package is not published. The issue #23 safety gate forbids
 PyPI publication and backend consumer migration.

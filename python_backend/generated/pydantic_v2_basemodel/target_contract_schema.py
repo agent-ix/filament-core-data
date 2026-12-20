@@ -74,7 +74,7 @@ class FilamentGeneratedTargetContractV1(BaseModel):
     )
     backendQualification: BackendQualification
     contractVersion: Literal['1.0.0']
-    customSourceLicense: Literal['AGPL-3.0-only']
+    customSourceLicense: Literal['AGPL-3.0-or-later']
     executableGeneratorDependencies: list[ExecutableGeneratorDependency]
     identityMetadata: Annotated[str, Field(min_length=1)]
     nativeApi: Annotated[list[NativeApiItem], Field(min_length=1)]

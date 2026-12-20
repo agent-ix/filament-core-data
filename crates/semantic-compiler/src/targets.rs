@@ -43,7 +43,8 @@ pub(crate) fn structural_members(
 }
 
 const COMPILER: &str = "ix://agent-ix/filament-core-data/compiler";
-pub(crate) const GENERATED_SOURCE_LICENSE: &str = "AGPL-3.0-only";
+/// SPDX expression required for original generated package source.
+pub const GENERATED_SOURCE_LICENSE: &str = "AGPL-3.0-or-later";
 
 /// One of the published generation targets.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

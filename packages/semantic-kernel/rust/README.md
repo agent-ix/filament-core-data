@@ -35,4 +35,4 @@ Every constructed path is traversal-free and contains no line terminators
 
 ## Licence
 
-AGPL-3.0-only. The repository `LICENSE` is carried verbatim beside this file.
+AGPL-3.0-or-later. The repository `LICENSE` is carried verbatim beside this file.

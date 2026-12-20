@@ -48,7 +48,7 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let run = PathBuf::from(env::var_os("FCD_REHEARSAL_OUTPUT").ok_or("set FCD_REHEARSAL_OUTPUT")?);
     let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
         .current_dir(checkout)
-        .args([&candidate, &baseline, "semantic-kernel-v0.3.1"])
+        .args([&candidate, &baseline])
         .arg(&run)
         .status()?;
     assert!(status.success(), "rehearsal failed: {}", run.display());
@@ -234,15 +234,14 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
         .exists());
 
     let assessment = document(&run, "assessment.json")?;
+    assert_eq!(assessment["qualification"]["candidateRevision"], candidate);
+    let historical = document(&run, "excluded-generation.json")?;
     assert_eq!(
-        assessment["comparisonBoundary"]["candidateRevision"],
-        candidate
-    );
-    assert_eq!(
-        assessment["comparisonBoundary"]["publishedPredecessor"],
+        historical["revision"],
         "aa03bc4cfb19773e037df979a43161fd8fa5491d"
     );
-    assert_eq!(assessment["strictComparisonExit"], 1);
+    assert_eq!(historical["strictExit"], 1);
+    assert_eq!(historical["strictReportProduced"], false);
     assert_eq!(assessment["recommendation"], "hold");
     Ok(())
 }
