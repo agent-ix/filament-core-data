@@ -3,8 +3,9 @@
 #![forbid(unsafe_code)]
 
 use agent_ix_semantic_compiler::qa::{
-    Artifact, Format, Manifest, Profile, Request, QUOIN_CONTRACT,
+    self, Artifact, Format, Manifest, Profile, Request, Snapshot, Validator, QUOIN_CONTRACT,
 };
+use ix_trace_rs::implements;
 use serde_json::{json, Value};
 use std::error::Error;
 use std::fs;
@@ -160,11 +161,128 @@ fn bytes(artifacts: &[Artifact], format: Format, overhead: u64) -> u64 {
             .sum::<u64>()
 }
 
+fn comparison(validator: &str, root: &Path) -> Result<Value, Box<dyn Error>> {
+    let response = Command::new(validator)
+        .args([
+            "report",
+            "--since",
+            "before",
+            "--format",
+            "json",
+            "--no-project-config",
+            "--repo",
+        ])
+        .arg(root)
+        .output()?;
+    if !response.status.success() {
+        return Err(String::from_utf8_lossy(&response.stderr)
+            .into_owned()
+            .into());
+    }
+    Ok(report_without_locations(serde_json::from_slice(
+        &response.stdout,
+    )?))
+}
+
+fn report_without_locations(mut report: Value) -> Value {
+    for side in ["before", "after"] {
+        if let Some(envelope) = report[side].as_object_mut() {
+            envelope.remove("path");
+        }
+    }
+    report
+}
+
+fn compare_reporting_cases(
+    validator: &str,
+    pin: &str,
+    qa_root: &Path,
+    output: &Path,
+) -> Result<Vec<Value>, Box<dyn Error>> {
+    let owner = Validator::open(Path::new(validator), pin)?;
+    let scratch = tempfile::tempdir_in(output)?;
+    let mut results = Vec::new();
+    for case in [
+        "definition-version-changed",
+        "config-digest-changed",
+        "population-changed",
+        "incomplete-population",
+        "metric-stopped-being-computed",
+        "corpus-revision-control",
+    ] {
+        let corpus_control = case == "corpus-revision-control";
+        let fixture = qa_root.join("cases/reporting").join(if corpus_control {
+            "definition-version-changed-control"
+        } else {
+            case
+        });
+        let mut input = fixture.join("input");
+        if corpus_control {
+            let altered = scratch.path().join("corpus-control");
+            let measurements = altered.join("spec/evidence/measurements");
+            fs::create_dir_all(&measurements)?;
+            let original = input.join("spec/evidence/measurements");
+            fs::copy(
+                original.join("before.json"),
+                measurements.join("before.json"),
+            )?;
+            let mut after: Value = serde_json::from_slice(&fs::read(original.join("after.json"))?)?;
+            after["corpusRevision"] = json!("analytical-corpus-revision-control");
+            fs::write(measurements.join("after.json"), serde_json::to_vec(&after)?)?;
+            input = altered;
+        }
+        let baseline = comparison(validator, &input)?;
+        if corpus_control {
+            if baseline["before"]["corpusRevision"] == baseline["after"]["corpusRevision"]
+                || baseline["after"]["corpusRevision"] != "analytical-corpus-revision-control"
+            {
+                return Err("corpus revision control did not change report provenance".into());
+            }
+        } else {
+            let expected: Value = serde_json::from_slice(&fs::read(fixture.join("expect.yaml"))?)?;
+            if report_without_locations(expected["stdout"].clone()) != baseline {
+                return Err(format!("Quoin source report differs from {case} oracle").into());
+            }
+        }
+        let dataset = scratch.path().join(case).join("dataset");
+        let request = Request {
+            workload: case.to_owned(),
+            repository: QA.repository.to_owned(),
+            revision: QA.revision.to_owned(),
+            contract_revision: QUOIN_CONTRACT.to_owned(),
+            materialized_at: "2026-12-20T18:00:00Z".to_owned(),
+            profile: Profile::Full,
+            inputs: qa::inventory(&input)?,
+        };
+        qa::publish(request, &input, &dataset, Some(&owner))?;
+        let snapshot = Snapshot::open(&dataset)?;
+        for format in [Format::Ipc, Format::Parquet] {
+            let staged = tempfile::tempdir_in(scratch.path())?;
+            let measurements = staged.path().join("spec/evidence/measurements");
+            fs::create_dir_all(&measurements)?;
+            for row in qa::read(&snapshot, format)? {
+                let name = match row["record"]["collectionId"].as_str() {
+                    Some("before") => "before.json",
+                    Some("after") => "after.json",
+                    _ => return Err("unknown comparison collection identity".into()),
+                };
+                fs::write(measurements.join(name), serde_json::to_vec(&row["record"])?)?;
+            }
+            if comparison(validator, staged.path())? != baseline {
+                return Err(format!("{format:?} disagrees with Quoin in {case}").into());
+            }
+        }
+        results.push(json!({"case":case,"result":baseline}));
+    }
+    Ok(results)
+}
+
+#[implements("FR-169-AC-1", "FR-169-AC-2")]
 fn main() -> Result<(), Box<dyn Error>> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let [kind, binary, validator, source, output] = args.as_slice() else {
+    let [kind, binary, validator, pin, source, output] = args.as_slice() else {
         return Err(
-            "usage: qa_workload qa|quoin SEMANTIC_QA QUOIN_0.25.0 SOURCE_ROOT OUTPUT_DIRECTORY"
+            "usage: qa_workload qa|quoin SEMANTIC_QA QUOIN_0.25.0 QUOIN_SHA256 SOURCE_ROOT OUTPUT_DIRECTORY"
                 .into(),
         );
     };
@@ -176,7 +294,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     if git(source, &["rev-parse", "HEAD"])?.trim() != workload.revision
         || !git(
             source,
-            &["status", "--porcelain", "--", "spec/evidence/measurements"],
+            &[
+                "status",
+                "--porcelain",
+                "--",
+                "spec/evidence/measurements",
+                "cases/reporting",
+            ],
         )?
         .is_empty()
     {
@@ -209,8 +333,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let request_path = request_path.to_str().ok_or("request path encoding")?;
     let dataset = dataset.to_str().ok_or("dataset path encoding")?;
     let query_path = query_path.to_str().ok_or("query path encoding")?;
-    let (manifest, conversion_peak_rss, conversion_elapsed_us) =
-        timed(binary, &["build", request_path, source, dataset, validator])?;
+    let (manifest, conversion_peak_rss, conversion_elapsed_us) = timed(
+        binary,
+        &["build", request_path, source, dataset, validator, pin],
+    )?;
     let manifest: Manifest = serde_json::from_value(manifest)?;
     let current = fs::read(Path::new(dataset).join("CURRENT"))?;
     let pointer: Value = serde_json::from_slice(&current)?;
@@ -251,6 +377,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             json!({"query":title,"predicate":query,"json":baseline,"ipc":ipc,"parquet":parquet}),
         );
     }
+    let comparisons = if kind == "qa" {
+        compare_reporting_cases(validator, pin, Path::new(source), Path::new(output))?
+    } else {
+        Vec::new()
+    };
     let report = json!({"workload":kind,"revision":workload.revision,"files":workload.files,
         "repetitions":RUNS,"cache":"warm filesystem, fresh process per sample",
         "batch_rows":16,"parquet_row_group_rows":16,"ipc_compression":"none","parquet_compression":"zstd default",
@@ -258,7 +389,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "bytes":{"json":source_size,"ipc":bytes(&manifest.artifacts, Format::Ipc, overhead),
             "parquet":bytes(&manifest.artifacts, Format::Parquet, overhead),"manifest_and_pointer":overhead},
         "conversion_elapsed_us":conversion_elapsed_us,"conversion_peak_rss_bytes":conversion_peak_rss,
-        "results":results});
+        "results":results,"report_comparisons":comparisons});
     fs::write(
         Path::new(output).join("measurements.json"),
         serde_json::to_vec_pretty(&report)?,

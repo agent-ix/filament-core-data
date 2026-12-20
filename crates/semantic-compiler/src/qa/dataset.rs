@@ -160,6 +160,9 @@ impl Snapshot {
     #[implements("FR-167-AC-1", "FR-168-AC-2")]
     pub fn open(root: &Path) -> Result<Self> {
         let root = root.canonicalize()?;
+        if !root.join(CURRENT).symlink_metadata()?.file_type().is_file() {
+            return Err(invalid("CURRENT must be a regular QA dataset pointer"));
+        }
         let pointer: Pointer =
             serde_json::from_slice(&fs::read(path_in(&root, Path::new(CURRENT))?)?)?;
         let nonce = pointer
@@ -217,7 +220,7 @@ impl Manifest {
         let expected_state = if lossy { "lossy" } else { "success" };
         if self.state != expected_state
             || self.authority != "derived-projection"
-            || self.transformer != env!("CARGO_PKG_VERSION")
+            || self.transformer.trim().is_empty()
         {
             return Err(invalid(
                 "unrecognized analytical authority, outcome or transformer",
@@ -326,11 +329,14 @@ pub fn publish(
         source_root,
         output_root,
         validator,
-        |pointer, path| {
-            pointer
-                .persist(path)
-                .map(|_| ())
-                .map_err(|e| e.error.into())
+        |pointer, path, existing| {
+            if existing {
+                pointer.persist(path)
+            } else {
+                pointer.persist_noclobber(path)
+            }
+            .map(|_| ())
+            .map_err(|e| e.error.into())
         },
     )
 }
@@ -340,12 +346,16 @@ fn build(
     source_root: &Path,
     output_root: &Path,
     validator: Option<&Validator>,
-    replace: impl FnOnce(tempfile::NamedTempFile, &Path) -> Result<()>,
+    replace: impl FnOnce(tempfile::NamedTempFile, &Path, bool) -> Result<()>,
 ) -> Result<Manifest> {
     request.check()?;
     let source_root = source_root.canonicalize()?;
-    fs::create_dir_all(output_root)?;
-    let output_root = output_root.canonicalize()?;
+    let output_root = destination_path(output_root)?;
+    if source_root.starts_with(&output_root) || output_root.starts_with(&source_root) {
+        return Err(invalid("source and output roots overlap"));
+    }
+    fs::create_dir_all(&output_root)?;
+    existing_generation(&output_root)?;
     let stage = tempfile::Builder::new()
         .prefix("generation-")
         .tempdir_in(&output_root)?;
@@ -426,9 +436,54 @@ fn build(
     let mut temporary = tempfile::NamedTempFile::new_in(&output_root)?;
     serde_json::to_writer(&mut temporary, &pointer)?;
     temporary.flush()?;
-    replace(temporary, &output_root.join(CURRENT))?;
+    let destination = File::open(&output_root)?;
+    destination.lock()?;
+    let existing = existing_generation(&output_root)?;
+    replace(temporary, &output_root.join(CURRENT), existing)?;
     let _ = stage.keep();
     Ok(manifest)
+}
+
+fn existing_generation(root: &Path) -> Result<bool> {
+    match root.join(CURRENT).symlink_metadata() {
+        Ok(_) => {
+            Snapshot::open(root).map_err(|fault| {
+                invalid(format!(
+                    "refusing to replace an unrelated or invalid CURRENT: {fault}"
+                ))
+            })?;
+            Ok(true)
+        }
+        Err(fault) if fault.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(fault) => Err(fault.into()),
+    }
+}
+
+fn destination_path(path: &Path) -> Result<PathBuf> {
+    let path = std::path::absolute(path)?;
+    let mut missing = Vec::new();
+    let mut ancestor = path.as_path();
+    loop {
+        match ancestor.canonicalize() {
+            Ok(mut base) => {
+                for name in missing.into_iter().rev() {
+                    base.push(name);
+                }
+                return Ok(base);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                missing.push(
+                    ancestor
+                        .file_name()
+                        .ok_or_else(|| invalid("invalid output path"))?,
+                );
+                ancestor = ancestor
+                    .parent()
+                    .ok_or_else(|| invalid("output path has no existing ancestor"))?;
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
 }
 
 fn mapping(partition: &Partition, manifest: &Manifest) -> Result<Mapping> {
@@ -667,6 +722,71 @@ mod tests {
 
     #[trace("FR-168-AC-2")]
     #[test]
+    fn publication_refuses_foreign_current_and_source_overlap() {
+        let source = tempfile::tempdir().unwrap();
+        let output = tempfile::tempdir().unwrap();
+        let request = request(source.path(), "one");
+        let foreign = output.path().join(CURRENT);
+        fs::write(&foreign, b"unrelated file").unwrap();
+        let error = publish(request.clone(), source.path(), output.path(), None).unwrap_err();
+        assert!(error.to_string().contains("unrelated or invalid CURRENT"));
+        assert_eq!(fs::read(foreign).unwrap(), b"unrelated file");
+        let nested = source.path().join("new/subdirectory");
+        let error = publish(request, source.path(), &nested, None).unwrap_err();
+        assert!(error.to_string().contains("roots overlap"));
+        assert!(!source.path().join("new").exists());
+    }
+
+    #[trace("FR-167-AC-1", "FR-168-AC-1")]
+    #[test]
+    fn physical_metadata_is_checked_independently_of_compatible_transformer_provenance() {
+        let source = tempfile::tempdir().unwrap();
+        let output = tempfile::tempdir().unwrap();
+        let manifest = publish(
+            request(source.path(), "one"),
+            source.path(),
+            output.path(),
+            None,
+        )
+        .unwrap();
+        let pointer_path = output.path().join(CURRENT);
+        let mut pointer: Pointer =
+            serde_json::from_slice(&fs::read(&pointer_path).unwrap()).unwrap();
+        let generation = output.path().join(&pointer.generation);
+        let mut earlier = manifest;
+        earlier.transformer = "0.0.1".to_owned();
+        let rewrite = |manifest: &Manifest, pointer: &mut Pointer| {
+            let bytes = serde_json::to_vec(manifest).unwrap();
+            pointer.digest = digest(&bytes);
+            fs::write(generation.join(MANIFEST), bytes).unwrap();
+            fs::write(&pointer_path, serde_json::to_vec(pointer).unwrap()).unwrap();
+            Snapshot::open(output.path()).unwrap()
+        };
+        let compatible = rewrite(&earlier, &mut pointer);
+        assert_eq!(compatible.manifest().transformer, "0.0.1");
+        for format in [Format::Ipc, Format::Parquet] {
+            assert_eq!(read(&compatible, format).unwrap().len(), 1);
+        }
+        // Leave the file bytes and manifest digest entries intact while changing the declared
+        // partition. The schema read must reject the mismatch after verifying the file hash.
+        for artifact in &mut earlier.artifacts {
+            artifact.partition.date = "2026-09".to_owned();
+            let renamed = artifact.partition.path(artifact.format);
+            fs::rename(generation.join(&artifact.path), generation.join(&renamed)).unwrap();
+            artifact.path = renamed;
+        }
+        let altered = rewrite(&earlier, &mut pointer);
+        for format in [Format::Ipc, Format::Parquet] {
+            let error = read(&altered, format).unwrap_err();
+            assert!(
+                error.to_string().contains("schema or metadata differs"),
+                "{error}"
+            );
+        }
+    }
+
+    #[trace("FR-168-AC-2")]
+    #[test]
     fn verified_generation_remains_pinned_at_publication_boundary() {
         let source = tempfile::tempdir().unwrap();
         let destination = tempfile::tempdir().unwrap();
@@ -674,7 +794,7 @@ mod tests {
         let first = request(source.path(), "first");
         let second = request(source.path(), "second");
 
-        let refuse = |temp: tempfile::NamedTempFile, _: &Path| {
+        let refuse = |temp: tempfile::NamedTempFile, _: &Path, _| {
             let pointer: Pointer = serde_json::from_slice(&fs::read(temp.path())?)?;
             let staged = Snapshot::at(path.join(&pointer.generation), &pointer.digest)?;
             for format in [Format::Ipc, Format::Parquet] {

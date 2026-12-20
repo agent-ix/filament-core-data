@@ -7,8 +7,11 @@ use super::{digest, invalid, Request, Result, SourceKind};
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::BTreeSet;
-use std::{fs, path::Path};
+use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 /// One auditable measurement query.
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -26,14 +29,15 @@ pub struct MeasurementQuery {
 
 impl MeasurementQuery {
     fn check(&self) -> Result<()> {
-        if self
-            .from
-            .iter()
-            .chain(&self.until)
-            .any(|date| chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").is_err())
-            || matches!((&self.from, &self.until), (Some(from), Some(until)) if from >= until)
+        if self.from.iter().chain(&self.until).any(|date| {
+            date.len() != 10
+                || !chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
+                    .is_ok_and(|day| day.format("%Y-%m-%d").to_string() == *date)
+        }) || matches!((&self.from, &self.until), (Some(from), Some(until)) if from >= until)
         {
-            return Err(invalid("invalid query day range"));
+            return Err(invalid(
+                "query day range requires canonical YYYY-MM-DD bounds in order",
+            ));
         }
         Ok(())
     }
@@ -352,52 +356,125 @@ pub struct Coverage {
     pub outcomes: Map<String, Value>,
 }
 
-/// Count one admitted criterion and the retained results for its traced tests.
-#[implements("FR-165-AC-2")]
-pub fn coverage(
-    repository: &str,
-    revision: &str,
-    criterion: &str,
-    artifact: &Value,
-    bindings: &[Binding],
-    runs: &[Value],
-) -> Result<Coverage> {
-    let criteria = artifact["acceptanceCriteria"]
-        .as_array()
-        .ok_or_else(|| invalid("admitted ISO ArtifactFR must provide acceptance criteria"))?;
-    let criteria = criteria
-        .iter()
-        .filter(|entry| entry["id"] == criterion)
-        .count();
-    if criteria > 1
-        || !super::hex(revision, 40)
-        || !artifact["provenance"]["path"]
-            .as_str()
-            .is_some_and(|path| super::relative(Path::new(path)))
-        || !artifact["provenance"]["digest"]
-            .as_str()
-            .and_then(|digest| digest.strip_prefix("sha256:"))
-            .is_some_and(|value| super::hex(value, 64))
+/// Caller-verified pins binding an admitted ArtifactFR to its authored scope.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct CoverageSelection {
+    repository: String,
+    revision: String,
+    criterion: String,
+    artifact_id: String,
+    artifact_digest: String,
+    source_path: PathBuf,
+    source_digest: String,
+    schema_files: BTreeMap<String, String>,
+    bindings: Vec<Binding>,
+}
+
+fn admit_criterion(
+    selection: &CoverageSelection,
+    artifact: &[u8],
+    source_root: &Path,
+    schema_root: &Path,
+) -> Result<()> {
+    const ROOT: &str = "FR.json";
+    const ROOT_ID: &str = "https://schemas.agent-ix.org/agent-ix/spec-artifacts-iso/FR.json";
+    let source = fs::read(path_in(
+        &source_root.canonicalize()?,
+        &selection.source_path,
+    )?)?;
+    if digest(artifact) != selection.artifact_digest
+        || digest(&source) != selection.source_digest
+        || !super::hex(&selection.revision, 40)
+        || selection.repository.trim().is_empty()
     {
         return Err(invalid(
-            "ISO criterion identity or source lineage is invalid",
+            "ISO artifact or authored source differs from the scoped coverage pin",
         ));
     }
-    let bound = bindings
+    let schema_root = schema_root.canonicalize()?;
+    let mut schemas = BTreeMap::new();
+    for (name, pin) in &selection.schema_files {
+        let raw = fs::read(path_in(&schema_root, Path::new(name))?)?;
+        if digest(&raw) != *pin {
+            return Err(invalid("ISO schema differs from the scoped coverage pin"));
+        }
+        schemas.insert(
+            name.as_str(),
+            String::from_utf8(raw).map_err(|error| invalid(error.to_string()))?,
+        );
+    }
+    let schema = schemas
+        .remove(ROOT)
+        .ok_or_else(|| invalid("coverage requires the pinned ISO FR schema"))?;
+    if serde_json::from_str::<Value>(&schema)?["$id"] != ROOT_ID {
+        return Err(invalid("coverage schema must be ISO ArtifactFR"));
+    }
+    let dependencies = schemas.values().map(String::as_str).collect::<Vec<_>>();
+    let validator = crate::embedded_schema::validator(&schema, &dependencies).map_err(invalid)?;
+    let artifact: Value = serde_json::from_slice(artifact)?;
+    validator
+        .validate(&artifact)
+        .map_err(|error| invalid(format!("ISO ArtifactFR: {error}")))?;
+    let criteria = artifact["acceptanceCriteria"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|entry| entry["id"] == selection.criterion)
+        .count();
+    if artifact["id"] != selection.artifact_id
+        || criteria != 1
+        || !selection
+            .criterion
+            .starts_with(&format!("{}-AC-", selection.artifact_id))
+        || artifact["provenance"]["digest"] != selection.source_digest
+        || artifact["provenance"]["path"].as_str().map(Path::new)
+            != Some(selection.source_path.as_path())
+    {
+        return Err(invalid(
+            "ISO criterion identity or authored provenance differs from the scoped coverage pin",
+        ));
+    }
+    Ok(())
+}
+
+/// Count one admitted criterion and the retained results for its exact traced tests.
+#[implements("FR-165-AC-2")]
+pub fn coverage(
+    snapshot: &Snapshot,
+    format: Format,
+    selection: &CoverageSelection,
+    artifact: &[u8],
+    source_root: &Path,
+    schema_root: &Path,
+) -> Result<Coverage> {
+    if snapshot.manifest().request.repository != selection.repository {
+        return Err(invalid(
+            "coverage repository differs from the snapshot source scope",
+        ));
+    }
+    admit_criterion(selection, artifact, source_root, schema_root)?;
+    let (_, runs) = selected_rows(snapshot, format, |shard| {
+        shard.partition.kind == SourceKind::Run
+    })?;
+    let bound = selection
+        .bindings
         .iter()
         .filter(|b| {
-            criteria == 1
-                && b.repository == repository
-                && b.revision == revision
-                && b.criterion == criterion
+            b.repository == selection.repository
+                && b.revision == selection.revision
+                && b.criterion == selection.criterion
         })
         .map(|b| (b.suite.as_str(), b.symbol.as_str()))
         .collect::<BTreeSet<_>>();
-    let mut executed = BTreeSet::new();
+    let mut observed = BTreeSet::new();
+    let mut executed = 0;
     let mut outcomes = Map::new();
-    for run in runs {
+    for (_, run) in &runs {
         let record = &run["record"];
-        if run["provenance"]["repository"] != repository || record["commit"] != revision {
+        if run["provenance"]["repository"] != selection.repository
+            || record["commit"] != selection.revision
+        {
             continue;
         }
         let (Some(suite), Some(entries)) = (record["suite"].as_str(), record["entries"].as_array())
@@ -410,16 +487,17 @@ pub fn coverage(
             else {
                 continue;
             };
-            if bound.contains(&(suite, symbol)) && executed.insert((suite, symbol)) {
+            if bound.contains(&(suite, symbol)) && observed.insert((suite, symbol)) {
+                executed += usize::from(matches!(outcome, "pass" | "fail"));
                 let count = outcomes.get(outcome).and_then(Value::as_u64).unwrap_or(0);
                 outcomes.insert(outcome.to_owned(), Value::from(count + 1));
             }
         }
     }
     Ok(Coverage {
-        criteria,
+        criteria: 1,
         bound: bound.len(),
-        executed: executed.len(),
+        executed,
         outcomes,
     })
 }

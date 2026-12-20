@@ -23,8 +23,14 @@ pub struct Validator {
 
 impl Validator {
     /// Bind a local published Quoin binary to the admitted contract version.
-    pub fn open(executable: &Path) -> Result<Self> {
+    pub fn open(executable: &Path, expected_digest: &str) -> Result<Self> {
         let executable = executable.canonicalize()?;
+        let digest = digest(&fs::read(&executable)?);
+        if digest != expected_digest {
+            return Err(invalid(
+                "Quoin executable digest differs from the trusted release pin",
+            ));
+        }
         let output = Command::new(&executable).arg("--version").output()?;
         if !output.status.success()
             || String::from_utf8_lossy(&output.stdout).trim() != VALIDATOR_VERSION
@@ -33,7 +39,6 @@ impl Validator {
                 "historical QA source admission requires Quoin 0.25.0",
             ));
         }
-        let digest = digest(&fs::read(&executable)?);
         Ok(Self { executable, digest })
     }
 

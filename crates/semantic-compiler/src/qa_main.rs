@@ -39,8 +39,8 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
         [command, request, root, dataset, validator @ ..] if command == "build" => {
             let validator = match validator {
                 [] => None,
-                [binary] => Some(qa::Validator::open(Path::new(binary))?),
-                _ => return Err("build accepts one optional Quoin executable".into()),
+                [binary, digest] => Some(qa::Validator::open(Path::new(binary), digest)?),
+                _ => return Err("build requires the Quoin executable and its trusted digest".into()),
             };
             output(&qa::publish(load(request)?, Path::new(root), Path::new(dataset), validator.as_ref())?)
         }
@@ -67,13 +67,12 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
             output(&qa::diagnostics(&rows, repo, revision))
         }
 
-        [command, dataset, selected, repo, revision, criterion, artifact, bindings] if command == "coverage" => {
+        [command, dataset, selected, selection, artifact, source, schemas] if command == "coverage" => {
             let snapshot = Snapshot::open(Path::new(dataset))?;
-            let rows = qa::read(&snapshot, format(selected)?)?;
-            let bindings: Vec<qa::Binding> = load(bindings)?;
-            output(&qa::coverage(repo, revision, criterion, &load(artifact)?, &bindings, &rows)?)
+            output(&qa::coverage(&snapshot, format(selected)?, &load(selection)?, &fs::read(artifact)?,
+                Path::new(source), Path::new(schemas))?)
         }
-        _ => Err("usage: semantic-qa inventory ROOT REPO REV WORKLOAD TIMESTAMP | build REQUEST ROOT DATASET [QUOIN] | read DATASET FORMAT | query-json REQUEST ROOT QUERY | query DATASET FORMAT QUERY | scan-status DATASET FORMAT REPO SUITE COMMIT | diagnostics DATASET FORMAT REPO REV | coverage DATASET FORMAT REPO REV CRITERION ARTIFACT_FR BINDINGS".into()),
+        _ => Err("usage: semantic-qa inventory ROOT REPO REV WORKLOAD TIMESTAMP | build REQUEST ROOT DATASET [QUOIN SHA256] | read DATASET FORMAT | query-json REQUEST ROOT QUERY | query DATASET FORMAT QUERY | scan-status DATASET FORMAT REPO SUITE COMMIT | diagnostics DATASET FORMAT REPO REV | coverage DATASET FORMAT SELECTION ARTIFACT_FR SOURCE_ROOT ISO_SCHEMAS".into()),
     }
 }
 

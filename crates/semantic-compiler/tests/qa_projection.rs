@@ -42,7 +42,11 @@ fn request(inputs: Vec<Input>) -> Request {
 fn validator() -> qa::Validator {
     let path =
         std::env::var_os("QUOIN_QA_VALIDATOR").expect("set QUOIN_QA_VALIDATOR to Quoin 0.25.0");
-    qa::Validator::open(&std::path::PathBuf::from(path)).unwrap()
+    qa::Validator::open(
+        &std::path::PathBuf::from(path),
+        &std::env::var("QUOIN_QA_VALIDATOR_DIGEST").unwrap(),
+    )
+    .unwrap()
 }
 
 fn measurement(id: &str, timestamp: &str) -> Value {
@@ -134,13 +138,7 @@ fn cli_exact_values_preserve_absent_null_and_empty_lists() {
     }
 }
 
-#[trace(
-    "FR-165-AC-1",
-    "FR-167-AC-1",
-    "FR-167-AC-2",
-    "FR-168-AC-1",
-    "FR-169-AC-1"
-)]
+#[trace("FR-165-AC-1", "FR-167-AC-1", "FR-167-AC-2", "FR-168-AC-1")]
 #[test]
 #[ignore = "requires the published Quoin 0.25.0 executable"]
 fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
@@ -178,6 +176,18 @@ fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
     assert_eq!(manifest.artifacts.len(), 6);
     let snapshot = Snapshot::open(destination.path()).unwrap();
     for format in [Format::Ipc, Format::Parquet] {
+        let unpadded = MeasurementQuery {
+            from: Some("2026-8-27".to_owned()),
+            ..Default::default()
+        };
+        assert!(qa::query_json(&request, source.path(), &unpadded)
+            .unwrap_err()
+            .to_string()
+            .contains("canonical YYYY-MM-DD"));
+        assert!(qa::query_snapshot(&snapshot, format, &unpadded)
+            .unwrap_err()
+            .to_string()
+            .contains("canonical YYYY-MM-DD"));
         let rows = qa::read(&snapshot, format).unwrap();
         assert_eq!(rows.len(), 3);
         assert!(!rows[0]["provenance"]
@@ -380,25 +390,72 @@ fn scoped_native_run_and_finding_outcomes_survive() {
         ] {
             assert_eq!(qa::scan_status(&rows, REPO, suite, REV), status);
         }
-        let bindings = serde_json::from_value::<Vec<qa::Binding>>(json!([
-            {"repository":REPO,"revision":REV,"criterion":"FR-135-AC-1","suite":"S1","symbol":"foo"},
-            {"repository":REPO,"revision":REV,"criterion":"FR-135-AC-1","suite":"S1","symbol":"bar"},
-            {"repository":"different","revision":REV,"criterion":"FR-135-AC-1","suite":"S1","symbol":"qux"},
-            {"repository":REPO,"revision":"stale","criterion":"FR-135-AC-1","suite":"S1","symbol":"baz"}
-        ])).unwrap();
-        let artifact = json!({"acceptanceCriteria":[{"id":"FR-135-AC-1"}],
-            "provenance":{"path":"spec/fr.md","digest":format!("sha256:{}", "0".repeat(64))}});
-
-        let empty = qa::coverage(REPO, REV, "FR-135-AC-1", &artifact, &bindings, &[]).unwrap();
-        assert_eq!((empty.criteria, empty.bound, empty.executed), (1, 2, 0));
-        let evidence = qa::coverage(REPO, REV, "FR-135-AC-1", &artifact, &bindings, &rows).unwrap();
-        assert_eq!(
-            (evidence.criteria, evidence.bound, evidence.executed),
-            (1, 2, 2)
-        );
-        assert_eq!(evidence.outcomes["pass"], 1);
-        assert_eq!(evidence.outcomes["fail"], 1);
     }
+    let authored = b"qualified source requirement";
+    fs::write(source.path().join("fr.md"), authored).unwrap();
+    let digest = |bytes: &[u8]| format!("sha256:{:x}", Sha256::digest(bytes));
+    let mut artifact = json!({"id":"FR-135","title":"Selected requirement",
+        "acceptanceCriteria":[{"id":"FR-135-AC-1"}],
+        "provenance":{"path":"fr.md","digest":digest(authored)}});
+    let artifact_path = source.path().join("artifact.json");
+    let artifact_bytes = serde_json::to_vec(&artifact).unwrap();
+    fs::write(&artifact_path, &artifact_bytes).unwrap();
+    let schema = serde_json::to_vec(&json!({
+        "$id":"https://schemas.agent-ix.org/agent-ix/spec-artifacts-iso/FR.json",
+        "type":"object","required":["id","title","provenance","acceptanceCriteria"],
+        "properties":{"title":{"type":"string"}}
+    }))
+    .unwrap();
+    fs::write(source.path().join("FR.json"), &schema).unwrap();
+    let selection = json!({"repository":REPO,"revision":REV,"criterion":"FR-135-AC-1",
+    "artifactId":"FR-135","artifactDigest":digest(&artifact_bytes),"sourcePath":"fr.md",
+    "sourceDigest":digest(authored),"schemaFiles":{"FR.json":digest(&schema)},
+    "bindings":["foo","bar","baz","qux"].map(|symbol| json!({
+        "repository":REPO,"revision":REV,"criterion":"FR-135-AC-1","suite":"S1","symbol":symbol
+    }))});
+    let selection_path = source.path().join("selection.json");
+    fs::write(&selection_path, serde_json::to_vec(&selection).unwrap()).unwrap();
+    let command = |format: &str| {
+        Command::new(env!("CARGO_BIN_EXE_semantic-qa"))
+            .arg("coverage")
+            .arg(destination.path())
+            .arg(format)
+            .arg(&selection_path)
+            .arg(&artifact_path)
+            .arg(source.path())
+            .arg(source.path())
+            .output()
+            .unwrap()
+    };
+    for format in ["ipc", "parquet"] {
+        let result = command(format);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        let evidence: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(
+            evidence,
+            json!({"criteria":1,"bound":4,"executed":2,
+            "outcomes":{"pass":1,"fail":1,"skip":1,"error":1}})
+        );
+    }
+    artifact["title"] = json!("Different checkout, same short criterion");
+    let swapped = serde_json::to_vec(&artifact).unwrap();
+    fs::write(&artifact_path, &swapped).unwrap();
+    let refused = command("ipc");
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("scoped coverage pin"));
+    artifact["title"] = json!(false);
+    let invalid = serde_json::to_vec(&artifact).unwrap();
+    fs::write(&artifact_path, &invalid).unwrap();
+    let mut selection = selection;
+    selection["artifactDigest"] = json!(digest(&invalid));
+    fs::write(&selection_path, serde_json::to_vec(&selection).unwrap()).unwrap();
+    let refused = command("ipc");
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("ISO ArtifactFR"));
     let mut wrong_wire = run.clone();
     wrong_wire["schemaVersion"] = json!(2);
     let mut wrong_outcome = run.clone();
@@ -418,4 +475,41 @@ fn scoped_native_run_and_finding_outcomes_survive() {
         .unwrap_err();
         assert!(error.to_string().contains(reason), "{error}");
     }
+}
+
+#[trace("FR-165-AC-1")]
+#[test]
+fn validator_digest_mismatch_refuses_before_execution() {
+    let root = tempfile::tempdir().unwrap();
+    let executable = root.path().join("not-an-executable");
+    fs::write(&executable, b"untrusted bytes").unwrap();
+    let error = qa::Validator::open(&executable, &format!("sha256:{}", "a".repeat(64)))
+        .err()
+        .unwrap();
+    assert!(
+        error.to_string().contains("executable digest differs"),
+        "{error}"
+    );
+}
+
+#[trace("FR-165-AC-1")]
+#[test]
+#[ignore = "requires the published Quoin 0.25.0 executable"]
+fn refuses_duplicate_scoped_collection_before_publication() {
+    let source = tempfile::tempdir().unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let record = measurement("duplicate", TIME);
+    let inputs = ["a.json", "b.json"]
+        .map(|name| file(source.path(), name, SourceKind::Measurement, &record));
+    let error = qa::publish(
+        request(inputs.to_vec()),
+        source.path(),
+        output.path(),
+        Some(&validator()),
+    )
+    .unwrap_err();
+    assert!(error
+        .to_string()
+        .contains("duplicate source record identity duplicate"));
+    assert!(!output.path().join("CURRENT").exists());
 }
