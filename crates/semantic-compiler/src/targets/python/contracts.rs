@@ -311,10 +311,10 @@ def _failed(code: str):
 
 
 def _is_failure(value: object) -> bool:
-    if not isinstance(value, dict) or not isinstance(value.get("code"), str):
+    if not isinstance(value, dict) or value.keys() != {"code", "cause"} or not isinstance(value["code"], str):
         return False
-    cause = value.get("cause")
-    return value["code"] in _CODES and "cause" in value and (
+    cause = value["cause"]
+    return value["code"] in _CODES and (
         cause is None or isinstance(cause, list) and len(cause) == 2
         and all(isinstance(part, str) for part in cause)
     )
@@ -324,6 +324,18 @@ def _outcome(value: object, supported: bool) -> bool:
     return isinstance(value, dict) and len(value) == 1 and (
         (supported and value.get("Ok") in ("holds", "violated")) or _is_failure(value.get("Err"))
     )
+
+
+def _same_json(value: object, expected: object) -> bool:
+    if type(value) is not type(expected):
+        return False
+    if isinstance(expected, dict):
+        return value.keys() == expected.keys() and all(
+            _same_json(value[key], item) for key, item in expected.items()
+        )
+    if isinstance(expected, list):
+        return len(value) == len(expected) and all(_same_json(left, right) for left, right in zip(value, expected))
+    return value == expected
 
 
 def _wire(value: Any):
@@ -387,13 +399,13 @@ def _call(runtime: Runtime, owner: str, operation: str | None, payload: dict):
         report = _json.loads(response.stdout)
     except (ValueError, UnicodeError):
         return _failed("invalid_response")
-    if not isinstance(report, dict) or report.get("format") != _FORMAT \
-            or report.get("digest") != _DIGEST or report.get("owner") != owner \
-            or report.get("operation") != operation or "operation" not in report:
+    if not isinstance(report, dict) or report.keys() != {"format", "digest", "owner", "operation", "outcome"} \
+            or report["format"] != _FORMAT or report["digest"] != _DIGEST or report["owner"] != owner \
+            or report["operation"] != operation:
         return _failed("invalid_response")
-    outcome = report.get("outcome")
-    if isinstance(outcome, dict):
-        kind, value = outcome.get("kind"), outcome.get("value")
+    outcome = report["outcome"]
+    if isinstance(outcome, dict) and outcome.keys() == {"kind", "value"}:
+        kind, value = outcome["kind"], outcome["value"]
         if kind in ("decisions", "capture") or kind == "failure" and _is_failure(value):
             return kind, value
     return _failed("invalid_response")
@@ -403,7 +415,8 @@ def _decisions(runtime: Runtime, owner: str, operation: str | None, payload: dic
         checks: list[dict]) -> list[Decision]:
     kind, value = _call(runtime, owner, operation, payload)
     if kind == "decisions" and isinstance(value, list) and len(value) == len(checks) and all(
-        isinstance(item, dict) and item.get("check") == check and _outcome(item.get("outcome"), check["supported"])
+        isinstance(item, dict) and item.keys() == {"check", "outcome"}
+        and _same_json(item["check"], check) and _outcome(item["outcome"], check["supported"])
         for item, check in zip(value, checks)
     ):
         return value

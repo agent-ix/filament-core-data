@@ -298,32 +298,72 @@ fn consumer_runtime(root: &Path, fixture: &Path) -> Value {
     let descriptor_path = root.join("ts/contracts/descriptor.json");
     let descriptor_bytes = fs::read(&descriptor_path).unwrap();
     let descriptor: host::Descriptor = serde_json::from_slice(&descriptor_bytes).unwrap();
+    let workflow = descriptor
+        .owners
+        .iter()
+        .find(|o| o.identity == OWNER)
+        .unwrap();
     let foreign = descriptor
         .owners
         .iter()
         .find(|o| o.identity.ends_with("/Foreign"))
         .unwrap();
-    let checks = host::checks(
-        &descriptor,
-        foreign,
-        None,
-        Phase::Invariant,
-        &foreign.invariants,
-    );
-    assert_eq!(checks.len(), 1);
-    assert!(!checks[0].supported);
-    for verdict in ["holds", "violated"] {
-        let path = root.join(format!("false-{verdict}-bridge"));
-        fs::copy(&wrong, &path).unwrap();
-        write(
-            &path.with_extension("json"),
-            &json!({
-                "format": host::FORMAT, "digest": host::digest(&descriptor_bytes),
-                "owner": foreign.identity, "operation": null,
-                "outcome": {"kind": "decisions", "value": [{"check": checks[0], "outcome": {"Ok": verdict}}]},
-            }),
+    let digest = host::digest(&descriptor_bytes);
+    let reordered_reply = |owner: &host::Owner, result: Value| {
+        let checks = host::checks(
+            &descriptor,
+            owner,
+            None,
+            Phase::Invariant,
+            &owner.invariants,
         );
-    }
+        assert_eq!(checks.len(), 1);
+        let reordered = serde_json::to_value(checks[0]).unwrap();
+        assert_ne!(
+            serde_json::to_string(&checks[0]).unwrap(),
+            serde_json::to_string(&reordered).unwrap(),
+            "the reply must exercise object field reordering"
+        );
+        json!({
+            "format": host::FORMAT, "digest": digest, "owner": owner.identity, "operation": null,
+            "outcome": {"kind": "decisions", "value": [{"check": reordered, "outcome": result}]},
+        })
+    };
+    let fixture_reply = |name: &str, response: &Value| {
+        let path = root.join(format!("{name}-reply"));
+        fs::copy(&wrong, &path).unwrap();
+        write(&path.with_extension("json"), response);
+        path
+    };
+    let valid = reordered_reply(workflow, json!({"Ok": "holds"}));
+    let valid_path = fixture_reply("reordered-holds", &valid);
+    let unsupported = reordered_reply(
+        foreign,
+        json!({"Err": {"code": "unsupported", "cause": null}}),
+    );
+    let unsupported_path = fixture_reply("reordered-unsupported", &unsupported);
+    let mut contradictory = unsupported.clone();
+    contradictory["outcome"]["value"][0]["outcome"] = json!({"Ok": "holds"});
+    let false_holds = fixture_reply("false-holds", &contradictory);
+    contradictory["outcome"]["value"][0]["outcome"] = json!({"Ok": "violated"});
+    let false_violated = fixture_reply("false-violated", &contradictory);
+    let mut wrong_type = valid.clone();
+    wrong_type["outcome"]["value"][0]["check"]["supported"] = json!(1);
+    let mut wrong_data = valid.clone();
+    wrong_data["outcome"]["value"][0]["check"]["span"]["path"] = json!("different.tsp");
+    let mut extra_metadata = valid.clone();
+    extra_metadata["outcome"]["value"][0]["check"]["span"]["extra"] = json!(true);
+    let mut extra_decision = valid.clone();
+    extra_decision["outcome"]["value"][0]["extra"] = json!(true);
+    let mut extra_envelope = valid;
+    extra_envelope["extra"] = json!(true);
+    let invalid_replies = [
+        fixture_reply("wrong-type", &wrong_type),
+        fixture_reply("wrong-data", &wrong_data),
+        fixture_reply("extra-metadata", &extra_metadata),
+        fixture_reply("extra-decision", &extra_decision),
+        fixture_reply("extra-envelope", &extra_envelope),
+    ];
     let mut stale = read(&root.join("approval.json"));
     stale["native_content_id"] = json!("different native revision");
     write(&root.join("stale.json"), &stale);
@@ -336,8 +376,9 @@ fn consumer_runtime(root: &Path, fixture: &Path) -> Value {
         "approval": root.join("approval.json"), "hostApproval": root.join("host-approval.json"),
         "descriptor": descriptor_path, "wrong": wrong, "samples": samples,
         "stale": root.join("stale.json"), "malformed": root.join("malformed-bridge"),
-        "wrongKind": root.join("wrong-kind-driver"), "falseHolds": root.join("false-holds-bridge"),
-        "falseViolated": root.join("false-violated-bridge"),
+        "wrongKind": root.join("wrong-kind-driver"), "falseHolds": false_holds,
+        "falseViolated": false_violated, "reorderedHolds": valid_path,
+        "reorderedUnsupported": unsupported_path, "invalidReplies": invalid_replies,
     });
     write(&root.join("config.json"), &config);
     config

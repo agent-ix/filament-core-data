@@ -11,7 +11,7 @@ fn main() -> ExitCode {
         println!("{{\"outcome\":{{\"kind\":\"decisions\",\"value\":[]}}}}");
         return ExitCode::SUCCESS;
     }
-    if mode == "false-holds-bridge" || mode == "false-violated-bridge" {
+    if mode.to_str().is_some_and(|name| name.ends_with("-reply")) {
         println!("{}", fs::read_to_string(Path::new(&self_path).with_extension("json")).unwrap());
         return ExitCode::SUCCESS;
     }

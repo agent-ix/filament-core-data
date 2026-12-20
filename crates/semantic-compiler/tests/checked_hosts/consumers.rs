@@ -12,6 +12,7 @@ import { WorkflowContracts as W, OtherContracts as O, ForeignContracts as F, Pre
 const config = JSON.parse(readFileSync("config.json", "utf8")) as Runtime & {
     samples: number; wrong: string; wrongKind: string; stale: string; malformed: string;
     falseHolds: string; falseViolated: string;
+    reorderedHolds: string; reorderedUnsupported: string; invalidReplies: string[];
 };
 if (process.env.FCD_HOST_STARTUP) process.exit(0);
 const population = "ix://agent-ix/checked-contract-demo/workflows";
@@ -91,6 +92,12 @@ const missing = W.invariants({...config, bridge: "/missing/checked-host"}, curre
 assert.equal("Err" in missing ? missing.Err.code : null, "unavailable");
 const malformed = W.invariants({...config, bridge: config.malformed}, current)[0].outcome;
 assert.equal("Err" in malformed ? malformed.Err.code : null, "invalid_response");
+assert.deepEqual(W.invariants({...config, bridge: config.reorderedHolds}, current), cases.invariant_holds);
+assert.deepEqual(F.invariants({...config, bridge: config.reorderedUnsupported}, foreign), cases.foreign_language);
+for (const bridge of config.invalidReplies) {
+    const invalid = W.invariants({...config, bridge}, current)[0].outcome;
+    assert.equal("Err" in invalid ? invalid.Err.code : null, "invalid_response", bridge);
+}
 for (const bridge of [config.falseHolds, config.falseViolated]) {
     const contradictory = F.invariants({...config, bridge}, foreign)[0].outcome;
     assert.equal("Err" in contradictory ? contradictory.Err.code : null, "invalid_response");
@@ -226,6 +233,11 @@ missing = replace(runtime, bridge="/missing/checked-host")
 assert W.invariants(missing, current)[0]["outcome"]["Err"]["code"] == "unavailable"
 malformed = replace(runtime, bridge=config["malformed"])
 assert W.invariants(malformed, current)[0]["outcome"]["Err"]["code"] == "invalid_response"
+assert W.invariants(replace(runtime, bridge=config["reorderedHolds"]), current) == cases["invariant_holds"]
+assert F.invariants(replace(runtime, bridge=config["reorderedUnsupported"]), foreign) == cases["foreign_language"]
+for bridge in config["invalidReplies"]:
+    invalid = W.invariants(replace(runtime, bridge=bridge), current)[0]["outcome"]
+    assert invalid["Err"]["code"] == "invalid_response", (bridge, invalid)
 for bridge in (config["falseHolds"], config["falseViolated"]):
     contradictory = F.invariants(replace(runtime, bridge=bridge), foreign)[0]["outcome"]
     assert contradictory["Err"]["code"] == "invalid_response", contradictory
