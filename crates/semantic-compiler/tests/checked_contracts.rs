@@ -1,0 +1,174 @@
+//! Qualifies the emitted companion and reviewed binding through the public CLI.
+
+use ix_trace_rs::trace;
+use serde_json::Value;
+use std::{env, fs, path::Path, process::Command};
+
+fn run(command: &mut Command) -> String {
+    let output = command
+        .output()
+        .unwrap_or_else(|error| panic!("{command:?}: {error}"));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{command:?}\n{stdout}\n{stderr}");
+    format!("{stdout}\n{stderr}")
+}
+
+fn generate(package: &Path, root: &Path) -> String {
+    let compiler = env!("CARGO_BIN_EXE_semantic-compiler");
+    run(Command::new(compiler)
+        .args(["compile", "--dialect", "typespec", "--package"])
+        .arg(package)
+        .args(["--entrypoint", "types/main.tsp", "--out"])
+        .arg(root.join("ir.json"))
+        .arg("--diagnostics")
+        .arg(root.join("diagnostics.json")));
+    run(Command::new(compiler)
+        .args(["generate", "--target", "rust", "--ir"])
+        .arg(root.join("ir.json"))
+        .arg("--out-root")
+        .arg(root.join("generated"))
+        .arg("--manifest")
+        .arg(root.join("manifest.json")))
+}
+
+fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &str) {
+    fs::create_dir_all(root.join("fixture/types")).unwrap();
+    fs::copy(
+        fixture.join("fixture/package-manifest.json"),
+        root.join("fixture/package-manifest.json"),
+    )
+    .unwrap();
+    let authored = fs::read_to_string(fixture.join("fixture/types/main.tsp")).unwrap();
+    assert!(authored.contains(edit.0));
+    fs::write(
+        root.join("fixture/types/main.tsp"),
+        authored.replacen(edit.0, edit.1, 1),
+    )
+    .unwrap();
+    generate(&root.join("fixture"), root);
+    fs::copy(
+        root.join("generated/contracts/checked.rs"),
+        root.parent().unwrap().join(destination),
+    )
+    .unwrap();
+}
+
+#[test]
+#[trace(
+    "TC-2446",
+    "TC-2447",
+    "TC-2448",
+    "TC-2449",
+    "TC-2450",
+    "TC-2451",
+    "TC-2452",
+    "TC-2453",
+    "TC-2454",
+    "TC-2455",
+    "TC-2456",
+    "TC-2457",
+    "TC-2458",
+    "FR-160-AC-1",
+    "FR-160-AC-2",
+    "FR-160-AC-3",
+    "FR-161-AC-1",
+    "FR-161-AC-2",
+    "FR-161-AC-3",
+    "FR-162-AC-1",
+    "FR-162-AC-2",
+    "FR-162-AC-3",
+    "FR-163-AC-1",
+    "FR-163-AC-2",
+    "FR-163-AC-3",
+    "FR-164-AC-1"
+)]
+fn checked_contract_companion() {
+    let fsl =
+        fs::canonicalize(env::var_os("FSL").expect("set FSL to filament-driver 0.3.1")).unwrap();
+    let version = run(Command::new(&fsl).arg("--version"));
+    assert!(
+        version.starts_with("0.3.1\nFSL revision: b6d0ca0266dc885088d79e7fe696602ca6391b8c"),
+        "{version}"
+    );
+
+    let compiler_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let fixtures = compiler_dir.join("tests/checked_contracts");
+    let work = tempfile::tempdir().unwrap();
+    let root = work.path();
+    let report = generate(&fixtures.join("fixture"), root);
+    assert!(
+        report.contains("CONSTRUCT_MEMBER_UNENFORCED") && report.contains("/clauses"),
+        "{report}"
+    );
+    let manifest: Value =
+        serde_json::from_slice(&fs::read(root.join("manifest.json")).unwrap()).unwrap();
+    assert!(manifest["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|entry| entry["path"] == "contracts/checked.rs"));
+    let model = fs::read_to_string(root.join("generated/Cargo.toml")).unwrap();
+    let deps = model.split_once("[dependencies]").unwrap().1.trim();
+    assert!(
+        deps.starts_with("serde = ") && deps.lines().count() == 1,
+        "{deps}"
+    );
+
+    generate_edit(
+        &fixtures,
+        &root.join("clause-change"),
+        ("\"n >= 0\"", "\"n > 0\""),
+        "changed_clause.rs",
+    );
+    generate_edit(
+        &fixtures,
+        &root.join("signature-change"),
+        ("probe(n: integer)", "probe(n: int32)"),
+        "changed_signature.rs",
+    );
+
+    for file in [
+        "model.fsl",
+        "program.fsl",
+        "compile.json",
+        "approval.json",
+        "consumer.rs",
+    ] {
+        fs::copy(fixtures.join(file), root.join(file)).unwrap();
+    }
+    run(Command::new(&fsl)
+        .current_dir(root)
+        .args(["compile", "compile.json", "--format", "json"]));
+    fs::write(
+        root.join("Cargo.toml"),
+        format!(
+            r#"
+[package]
+name = "checked-contract-consumer"
+version = "0.0.0"
+edition = "2021"
+
+[lib]
+path = "consumer.rs"
+
+[workspace]
+
+[dependencies]
+checked_contracts = {{ package = "agent-ix-checked-contracts", path = {:?} }}
+contract_model = {{ package = "agent-ix-checked-contract-demo", path = "generated" }}
+serde = {{ version = "=1.0.228", features = ["derive"] }}
+serde_json = "=1.0.151"
+"#,
+            compiler_dir
+                .join("../checked-contracts")
+                .canonicalize()
+                .unwrap(),
+        ),
+    )
+    .unwrap();
+    run(Command::new(env!("CARGO"))
+        .current_dir(root)
+        .env("FSL", fsl)
+        .args(["test", "--offline", "-j", "4", "--", "--test-threads=4"]));
+}

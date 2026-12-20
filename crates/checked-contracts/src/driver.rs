@@ -401,3 +401,159 @@ fn classify(code: i32, selector: &str, report: Report) -> Result<Verdict, Failur
         _ => Err(Code::InvalidResponse.into()),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{input::ReceiverId, Callable, Phase};
+    use ix_trace_rs::trace;
+    use serde_json::json;
+
+    fn report(category: &str, result: &str, truth: Option<&str>, settlement: &str) -> Value {
+        json!({
+            "format": "filament-outcome/1",
+            "operation": "monitor",
+            "last_stage": "S6a",
+            "category": category,
+            "diagnostics": [],
+            "artifacts": [],
+            "result": null,
+            "items": [{
+                "clause": "Ready",
+                "request_index": 0,
+                "category": category,
+                "result": result,
+                "cause": null,
+                "axes": {
+                    "activation": "active",
+                    "execution": "completed",
+                    "truth": truth,
+                    "settlement": settlement
+                }
+            }]
+        })
+    }
+
+    fn classify_json(code: i32, data: Value) -> Result<Verdict, FailureCode> {
+        let report = serde_json::from_value(data).map_err(|_| FailureCode::InvalidResponse)?;
+        classify(code, "Ready", report).map_err(|failure| failure.code)
+    }
+
+    #[test]
+    #[trace("TC-2459", "FR-164-AC-2")]
+    fn verdict_requires_consistent_active_completed_item() {
+        let success = report("success", "tested", Some("true"), "decisive-witness");
+        let violation = report(
+            "violation",
+            "refuted",
+            Some("false"),
+            "decisive-counterexample",
+        );
+        assert_eq!(classify_json(0, success.clone()), Ok(Verdict::Holds));
+        assert_eq!(classify_json(10, violation.clone()), Ok(Verdict::Violated));
+        assert_eq!(
+            classify_json(0, violation),
+            Err(FailureCode::InvalidResponse)
+        );
+
+        for (path, replacement) in [
+            ("/operation", json!("compile")),
+            ("/items", json!([])),
+            ("/items/0/clause", json!("SomeoneElse")),
+            ("/items/0/axes/truth", json!("false")),
+            ("/items/0/axes/execution", json!("stopped")),
+            (
+                "/items/0/cause",
+                json!({"code":"unexpected","kind":"unexpected"}),
+            ),
+        ] {
+            let mut data = success.clone();
+            *data.pointer_mut(path).unwrap() = replacement;
+            assert_eq!(
+                classify_json(0, data),
+                Err(FailureCode::InvalidResponse),
+                "{path}"
+            );
+        }
+        let mut skipped = success;
+        skipped["items"][0]["axes"]["activation"] = json!("inactive");
+        skipped["items"][0]["result"] = json!("skipped");
+        assert_eq!(classify_json(0, skipped), Err(FailureCode::Skipped));
+
+        for (exit, category, expected) in [
+            (11, "indeterminate", FailureCode::Indeterminate),
+            (20, "refusal", FailureCode::Refused),
+            (21, "unsupported", FailureCode::Unsupported),
+            (22, "incomplete", FailureCode::Incomplete),
+        ] {
+            assert_eq!(
+                classify_json(exit, report(category, "declined", None, "unavailable")),
+                Err(expected)
+            );
+        }
+    }
+
+    #[test]
+    #[trace("TC-2458", "FR-164-AC-1")]
+    fn refusal_preserves_missing_and_wrong_kind() {
+        for (kind, expected) in [
+            ("missing-member", FailureCode::MissingInput),
+            ("wrong-value-kind", FailureCode::InvalidInput),
+        ] {
+            let mut data = report("refusal", "declined", None, "unavailable");
+            data["items"][0]["cause"] = json!({"code":"invalid_runtime_input","kind":kind});
+            let failure = classify(20, "Ready", serde_json::from_value(data).unwrap()).unwrap_err();
+            assert_eq!(failure.code, expected);
+            assert_eq!(
+                failure.cause,
+                Some(("invalid_runtime_input".to_owned(), kind.to_owned()))
+            );
+        }
+    }
+
+    #[test]
+    #[trace("TC-2453", "TC-2455", "FR-162-AC-2", "FR-163-AC-1")]
+    fn invocation_omits_unavailable_phases_and_void_result() {
+        let tmp = tempfile::tempdir().unwrap();
+        let check = Check {
+            package: "example/demo",
+            version: "1.0.0",
+            content_id: "id",
+            owner: "owner",
+            clause: "clause",
+            span: None,
+            phase: Phase::Before,
+            callable: Some(Callable {
+                identity: "owner/update",
+                name: "update",
+            }),
+            supported: true,
+        };
+        let pre = Snapshot {
+            id: ReceiverId {
+                population: "population".to_owned(),
+                key: "key".to_owned(),
+            },
+            owner: "owner",
+            key: "key".to_owned(),
+            fields: BTreeMap::new(),
+        };
+        let parameters = BTreeMap::new();
+        for post in [None, Some(&pre)] {
+            let input = Input::Invocation {
+                pre: &pre,
+                post,
+                parameters: &parameters,
+                result: None,
+            };
+            let clause = observations(tmp.path(), &check, "Check", &input).unwrap();
+            let call: Value =
+                serde_json::from_slice(&fs::read(tmp.path().join("invocation.json")).unwrap())
+                    .unwrap();
+            assert!(call.get("pre").is_some());
+            assert_eq!(call.get("post").is_some(), post.is_some());
+            assert_eq!(clause.observations.contains_key("post"), post.is_some());
+            assert!(call.get("result").is_none());
+        }
+    }
+}
