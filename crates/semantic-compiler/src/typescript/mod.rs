@@ -2,6 +2,7 @@
 
 mod adapter;
 mod classify;
+mod contracts;
 mod identity;
 mod identity_header;
 mod loss;
@@ -42,7 +43,12 @@ impl Projection {
 }
 
 #[implements("FR-068-AC-23", "FR-068-AC-32")]
+#[cfg(test)]
 pub(crate) fn generate(read: &ReadIr) -> Projection {
+    generate_with_contracts(read, false)
+}
+
+pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) -> Projection {
     let bundle = &read.bundle;
     let mut diagnostics = read.diagnostics().to_vec();
     if diagnostics.iter().any(|diagnostic| diagnostic.blocking) {
@@ -79,12 +85,23 @@ pub(crate) fn generate(read: &ReadIr) -> Projection {
     if !losses.is_empty() {
         return Projection::refusal(State::Unsupported, losses);
     }
-    let files = match package::render(&model) {
+    let mut files = match package::render(&model) {
         Ok(files) => files,
         Err(error) => {
             return Projection::refusal(State::Unsupported, vec![loss::package(bundle, error)])
         }
     };
+    if include_contracts {
+        match contracts::render(&model) {
+            Ok(projected) => files.extend(projected),
+            Err(message) => {
+                return Projection::refusal(
+                    State::Unsupported,
+                    vec![crate::targets::diagnostic("/ir/types".to_owned(), "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION", message)],
+                );
+            }
+        }
+    }
     diagnostics.extend(advisories(
         bundle.get("ir").unwrap_or(&NULL),
         "TypeScript",

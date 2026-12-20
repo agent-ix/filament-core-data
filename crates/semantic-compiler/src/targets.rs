@@ -15,6 +15,8 @@ use serde::Serialize;
 use std::{collections::HashSet, fmt, str::FromStr, sync::OnceLock};
 
 mod python;
+#[doc(hidden)]
+pub mod contracts;
 pub use python::{bind_kernel_nullability, bind_structure, Producer};
 
 /// Structural values describe a declaration. They never become instance fields.
@@ -379,10 +381,13 @@ pub fn generate_with_producer(
     }
 
     let mut findings = admitted.diagnostics().to_vec();
+    let include_contracts = contracts::enabled(request);
     if target == Target::TypeScript {
-        let mut projected = typescript::generate(&admitted);
+        let mut projected = typescript::generate_with_contracts(&admitted, include_contracts);
         for file in &mut projected.files {
-            file.text = format(&file.text, &file.path);
+            if file.path != contracts::DESCRIPTOR {
+                file.text = format(&file.text, &file.path);
+            }
         }
         return Ok(result(
             target,
@@ -399,6 +404,7 @@ pub fn generate_with_producer(
             findings,
             producer,
             format,
+            include_contracts,
         );
     }
     if target == Target::Rust {

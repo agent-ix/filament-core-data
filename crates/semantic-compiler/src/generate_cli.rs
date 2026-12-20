@@ -30,6 +30,7 @@ pub(crate) struct GenerateArgs {
     limits: Option<PathBuf>,
     manifest: Option<PathBuf>,
     rust_contracts: bool,
+    checked_contracts: bool,
 }
 
 #[implements("FR-071-AC-6", "FR-071-AC-7", "FR-160-AC-1")]
@@ -41,6 +42,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
     let mut limits = None;
     let mut manifest = None;
     let mut rust_contracts = false;
+    let mut checked_contracts = false;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--ir") => ir = Some(value(&mut args, "--ir")?.into()),
@@ -49,6 +51,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
             Some("--limits") => limits = Some(value(&mut args, "--limits")?.into()),
             Some("--manifest") => manifest = Some(value(&mut args, "--manifest")?.into()),
             Some("--rust-contracts") => rust_contracts = true,
+            Some("--checked-contracts") => checked_contracts = true,
             Some("--target") => {
                 target = value(&mut args, "--target")?
                     .to_string_lossy()
@@ -61,6 +64,9 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
     if rust_contracts && target != Target::Rust {
         return Err("--rust-contracts requires --target rust".to_owned());
     }
+    if checked_contracts && matches!(target, Target::JsonSchema | Target::SysmlTextual) {
+        return Err("--checked-contracts requires a native model target".to_owned());
+    }
     Ok(GenerateArgs {
         ir: ir.ok_or("--ir is required")?,
         out_root: out_root.ok_or("--out-root is required")?,
@@ -69,6 +75,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
         limits,
         manifest,
         rust_contracts,
+        checked_contracts,
     })
 }
 
@@ -114,7 +121,7 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
         }
     }
     let target = arguments.target.registration().0;
-    let backend = if arguments.target == Target::SysmlTextual {
+    let mut backend = if arguments.target == Target::SysmlTextual {
         json!({"identity":sysml::IDENTITY, "version":sysml::VERSION, "supportedIrVersions":["2.0.0"],
             "supportedFeatures":["record", "enum", "alias", "scalar"], "options":{}})
     } else if arguments.target == Target::Rust {
@@ -145,6 +152,9 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
         json!({"identity":format!("ix://agent-ix/filament-core-data/backend/{target}"), "version":"0.0.0",
             "supportedIrVersions":[], "supportedFeatures":[], "options":{}})
     };
+    if arguments.checked_contracts {
+        backend["options"][agent_ix_semantic_compiler::rust_serde::CONTRACTS_OPTION] = true.into();
+    }
     let wrapper = json!({"contractVersion":"1.0.0", "profile":profile, "mappings":[], "backend":backend,
         "outputRoot":format!("generated/{target}"), "limits":limits});
     let mut inner = agent_ix_semantic_ir::json::parse(&wrapper.to_string())

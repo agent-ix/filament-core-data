@@ -27,6 +27,7 @@ pub(super) struct Model<'a> {
     pub(super) field_names: HashMap<&'a str, &'a str>,
     /// The document's types, with their effective fields and states.
     pub(super) types: Types<'a>,
+    pub(super) operations: HashMap<&'a str, Operation<'a>>,
 }
 
 impl<'a> Model<'a> {
@@ -256,6 +257,10 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
         .map(|field| (text(field, "identity"), text(field, "name")))
         .collect();
     let types = Types::new(ir);
+    let operations = definitions.iter()
+        .flat_map(|entry| array(entry, "operations"))
+        .map(|operation| (text(operation, "identity"), resolver.operation(operation)))
+        .collect();
     let mut entries: Vec<Entry<'_>> = definitions
         .into_iter()
         .map(|entry| resolver.entry(entry))
@@ -279,6 +284,7 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
         constructs: resolver.constructs,
         semantic: resolver.document,
         field_names,
+        operations,
     })
 }
 
@@ -344,17 +350,7 @@ impl<'a> Resolver<'a> {
                 fields: self.fields(authored)?,
                 operations: ordered(array(authored, "operations"))
                     .into_iter()
-                    .map(|operation| Operation {
-                        name: text(operation, "name"),
-                        params: ordered(array(operation, "params"))
-                            .into_iter()
-                            .map(|parameter| self.member(parameter))
-                            .collect(),
-                        returns: operation.get("returns").map(|returns| self.member(returns)),
-                        fails: operation
-                            .get("fails")
-                            .map(|fails| self.element(text(fails, "typeRef"))),
-                    })
+                    .map(|operation| self.operation(operation))
                     .collect(),
             },
             "namespace" => Form::Namespace,
@@ -415,6 +411,17 @@ impl<'a> Resolver<'a> {
             members.push(self.member(field));
         }
         Ok(members)
+    }
+
+    fn operation(&self, operation: &'a Json) -> Operation<'a> {
+        Operation {
+            name: text(operation, "name"),
+            params: ordered(array(operation, "params"))
+                .into_iter().map(|parameter| self.member(parameter)).collect(),
+            returns: operation.get("returns").filter(|value| !matches!(value, Json::Null))
+                .map(|returns| self.member(returns)),
+            fails: operation.get("fails").map(|fails| self.element(text(fails, "typeRef"))),
+        }
     }
 
     fn member(&self, authored: &'a Json) -> Member<'a> {

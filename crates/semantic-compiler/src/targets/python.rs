@@ -9,6 +9,7 @@ use agent_ix_semantic_ir::{
 };
 
 mod enforce;
+mod contracts;
 mod failures;
 mod naming;
 mod structure;
@@ -39,6 +40,7 @@ pub(super) fn render(
     mut findings: Vec<Located>,
     producer: Option<&mut Producer<'_>>,
     mut format: impl FnMut(&str, &str) -> String,
+    include_contracts: bool,
 ) -> Result<Generation, String> {
     let projected = json_schema::project(ir);
     if projected.diagnostics.iter().any(|finding| finding.blocking) {
@@ -92,6 +94,12 @@ pub(super) fn render(
             return Ok(result(target, State::Invalid, Vec::new(), findings));
         }
     };
+    if include_contracts {
+        if let Err(message) = contracts::apply(ir, &input, &mut files) {
+            findings.push(failure(message));
+            return Ok(result(target, State::Unsupported, Vec::new(), findings));
+        }
+    }
     let package_identity = ir
         .get("package")
         .and_then(|package| package.get("identity"))
@@ -108,7 +116,7 @@ pub(super) fn render(
                 Some("md") => "text/markdown",
                 _ => "text/plain",
             };
-            let text = format(&text, &path);
+            let text = if path == super::contracts::DESCRIPTOR { text } else { format(&text, &path) };
             File {
                 path,
                 media_type,

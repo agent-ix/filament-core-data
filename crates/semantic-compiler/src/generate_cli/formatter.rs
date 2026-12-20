@@ -12,6 +12,9 @@ const STDERR_LIMIT: usize = 64 * 1024;
 
 #[implements("FR-071-AC-15", "FR-071-AC-21")]
 pub(super) fn pinned(text: &str, path: &str) -> Result<String, String> {
+    if path == agent_ix_semantic_compiler::targets::contracts::DESCRIPTOR {
+        return Ok(text.to_owned());
+    }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let binary = root.join("node_modules/.bin/biome");
     let extension = Path::new(path)

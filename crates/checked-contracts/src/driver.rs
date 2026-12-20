@@ -412,7 +412,7 @@ fn classify(code: i32, selector: &str, report: Report) -> Result<Verdict, Failur
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{input::ReceiverId, Callable, Phase};
+    use crate::{input::ReceiverId, Callable, Check, Phase};
     use ix_trace_rs::trace;
     use serde_json::json;
 
@@ -551,7 +551,7 @@ mod tests {
                 population: "population".to_owned(),
                 key: "key".to_owned(),
             },
-            owner: "owner",
+            owner: "owner".to_owned(),
             key: "key".to_owned(),
             fields: BTreeMap::new(),
         };

@@ -97,15 +97,20 @@ struct Observation {
     population: String,
     complete: bool,
     value: Value,
+    #[serde(default)]
+    unknown_presence: bool,
 }
 
 impl Observation {
-    fn receiver(&self) -> Receiver<'_, Value> {
-        if self.complete {
+    fn receiver(&self) -> Result<Receiver<'_, Value>, Failure> {
+        if self.unknown_presence {
+            return Err(FailureCode::MissingInput.into());
+        }
+        Ok(if self.complete {
             Receiver::complete_singleton(&self.population, &self.value)
         } else {
             Receiver::partial(&self.population, &self.value)
-        }
+        })
     }
 }
 
@@ -171,6 +176,19 @@ struct Response<'a> {
     outcome: Outcome<'a>,
 }
 
+impl Request {
+    fn reply(&self, outcome: Outcome<'_>) -> Result<Vec<u8>, Failure> {
+        serde_json::to_vec(&Response {
+            format: FORMAT,
+            digest: &self.digest,
+            owner: &self.owner,
+            operation: self.operation.as_deref(),
+            outcome,
+        })
+        .map_err(|_| FailureCode::Evaluation.into())
+    }
+}
+
 /// Local installation selected by the application outside its per-call data.
 pub struct Installation<'a> {
     pub driver: &'a Path,
@@ -199,23 +217,13 @@ impl Installation<'_> {
     pub fn call(&self, input: impl Read) -> Result<Vec<u8>, Failure> {
         let bytes = bounded(input, FailureCode::InvalidInput)?;
         let request: Request = serde_json::from_slice(&bytes).map_err(|_| FailureCode::InvalidInput)?;
-        let reply = |outcome| {
-            serde_json::to_vec(&Response {
-                format: FORMAT,
-                digest: &request.digest,
-                owner: &request.owner,
-                operation: request.operation.as_deref(),
-                outcome,
-            })
-            .map_err(|_| FailureCode::Evaluation.into())
-        };
         let result = self.approved(&request);
         let (descriptor, approved) = match result {
             Ok(bound) => bound,
-            Err(failure) => return reply(Outcome::Failure(failure)),
+            Err(failure) => return request.reply(Outcome::Failure(failure)),
         };
         let runtime = Runtime::new(self.driver, self.handoff, &approved);
-        let execute = |()| {
+        let execute = || {
             let owner = unique(descriptor.owners.iter().filter(|owner| owner.identity == request.owner))?;
             let fields = borrowed(owner.fields.as_deref());
             let receiver = ReceiverModelRef {
@@ -226,19 +234,20 @@ impl Installation<'_> {
             match (&request.call, &request.operation) {
                 (Call::Invariant { current }, None) => {
                     let checks = checks(&descriptor, owner, None, Phase::Invariant, &owner.invariants);
+                    let current = current.receiver()?;
                     let decisions = checks.iter().map(|check| {
-                        receiver.invariant(&runtime, check, &current.receiver())
+                        receiver.invariant(&runtime, check, &current)
                     }).collect();
-                    reply(Outcome::Decisions(decisions))
+                    request.reply(Outcome::Decisions(decisions))
                 }
                 (call, Some(identity)) => {
                     let operation = unique(owner.operations.iter().filter(|op| &op.identity == identity))?;
-                    operate(&descriptor, owner, operation, receiver, &runtime, &request, call, &reply)
+                    operate(&descriptor, owner, operation, receiver, &runtime, &request, call)
                 }
                 _ => Err(FailureCode::Binding.into()),
             }
         };
-        execute(()).or_else(|failure| reply(Outcome::Failure(failure)))
+        execute().or_else(|failure| request.reply(Outcome::Failure(failure)))
     }
 
     fn approved(&self, request: &Request) -> Result<(Descriptor, ApprovedPackage), Failure> {
@@ -282,7 +291,8 @@ fn borrowed(fields: Option<&[(String, ValueKind)]>) -> Option<Vec<(&str, ValueKi
     fields.map(|fields| fields.iter().map(|(name, kind)| (name.as_str(), *kind)).collect())
 }
 
-fn checks<'a>(
+/// Constructs the resolved phase checks from approved descriptor metadata.
+pub fn checks<'a>(
     descriptor: &'a Descriptor,
     owner: &'a Owner,
     operation: Option<CallableRef<'a>>,
@@ -307,7 +317,6 @@ fn checks<'a>(
     }).collect()
 }
 
-#[allow(clippy::too_many_arguments)]
 #[implements("FR-187-AC-1")]
 fn operate(
     descriptor: &Descriptor,
@@ -317,7 +326,6 @@ fn operate(
     runtime: &Runtime<'_>,
     request: &Request,
     call: &Call,
-    reply: &impl Fn(Outcome<'_>) -> Result<Vec<u8>, Failure>,
 ) -> Result<Vec<u8>, Failure> {
     let arguments = borrowed(operation.arguments.as_deref());
     let callable = CallableRef { identity: &operation.identity, name: &operation.name };
@@ -332,8 +340,8 @@ fn operate(
         },
     };
     if let Call::Prepare { prior, arguments } = call {
-        let capture = shape.prepare(&prior.receiver(), arguments)?;
-        return reply(Outcome::Capture(ArchivedCapture {
+        let capture = shape.prepare(&prior.receiver()?, arguments)?;
+        return request.reply(Outcome::Capture(ArchivedCapture {
             format: FORMAT.to_owned(),
             digest: request.digest.clone(),
             owner: owner.identity.clone(),
@@ -343,6 +351,7 @@ fn operate(
                 population: prior.population.clone(),
                 complete: prior.complete,
                 value: prior.value.clone(),
+                unknown_presence: prior.unknown_presence,
             },
             arguments: arguments.clone(),
         }));
@@ -357,7 +366,7 @@ fn operate(
     {
         return Err(FailureCode::Binding.into());
     }
-    let capture = shape.prepare(&archive.prior.receiver(), &archive.arguments)?;
+    let capture = shape.prepare(&archive.prior.receiver()?, &archive.arguments)?;
     if capture.receiver_id().key != archive.key {
         return Err(FailureCode::Binding.into());
     }
@@ -373,10 +382,14 @@ fn operate(
                 Returned::Returned(result) if !matches!(operation.result, ResultShape::Void) => Completion::Returned(result),
                 _ => return Err(FailureCode::InvalidInput.into()),
             };
-            let final_state = final_state.as_ref().map(Observation::receiver);
+            let final_state = if matches!(completion, Completion::Returned(_)) {
+                final_state.as_ref().map(Observation::receiver).transpose()?
+            } else {
+                None
+            };
             checks.iter().map(|check| capture.after(runtime, check, final_state.as_ref(), completion)).collect()
         }
         _ => return Err(FailureCode::Binding.into()),
     };
-    reply(Outcome::Decisions(decisions))
+    request.reply(Outcome::Decisions(decisions))
 }

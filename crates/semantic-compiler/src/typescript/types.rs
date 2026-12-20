@@ -252,10 +252,14 @@ fn method(output: &mut String, operation: &Operation<'_>) {
 }
 
 fn member_type(member: &Member<'_>, returns: bool) -> String {
+    member_type_with(member, returns, &member.element)
+}
+
+pub(super) fn member_type_with(member: &Member<'_>, returns: bool, element: &str) -> String {
     let mut result = if member.collection {
-        format!("readonly {}[]", member.element)
+        format!("readonly {element}[]")
     } else {
-        member.element.clone()
+        element.to_owned()
     };
     let lower = member
         .authored
