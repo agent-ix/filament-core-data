@@ -32,6 +32,7 @@ impl Models<'_> {
             return match primitive {
                 "Boolean" => Ok("bool".to_owned()),
                 "Integer" => Ok("int".to_owned()),
+                "Float32" | "Float64" => Ok("float".to_owned()),
                 "String" => Ok("str".to_owned()),
                 "Decimal" => Ok("Decimal".to_owned()),
                 "UUID" => Ok("UUID".to_owned()),
