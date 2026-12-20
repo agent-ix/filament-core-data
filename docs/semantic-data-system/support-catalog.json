@@ -2,5 +2,316 @@
   "generation": "semantic-ir-2.0",
   "initialRelease": "compiler-generation-2-initial",
   "qualified": [],
-  "target": null
+  "target": {
+    "id": "compiler-generation-2-initial",
+    "sourceRevision": "9dbc7377aa7d2da018f9eb99bc2bf02616c38dce",
+    "compilerVersion": "0.1.0",
+    "archiveSha256": "c46b1f9b6366a89009077c2ad906c06cf8ae66918eda1e304330c68f2d867898",
+    "receiptSha256": "97229d7cc16d230dfed6a3d5a8befc3ce017422fbeec6fbbf672ac2989c923fe",
+    "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-2357#comment-9df1bd5b",
+    "programSha256": null,
+    "publicationSha256": null,
+    "requiredGates": [
+      {
+        "key": {
+          "family": "profile-authority",
+          "target": "qualified compiler targets"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "mapping-loss",
+          "target": "governed Avro and retired bridge"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "vocabulary",
+          "target": "Semantic IR 2.0.0 semantic kernel"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "generated-api",
+          "target": "rust"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "generated-api",
+          "target": "typescript"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "generated-api",
+          "target": "python-pydantic-v2"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "generated-api",
+          "target": "json-schema"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "protobuf-reservation",
+          "target": "declared initial release target inventory"
+        },
+        "applicable": false
+      },
+      {
+        "key": {
+          "family": "deployed-consumers",
+          "target": "filament-contract-codegen"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "deployed-consumers",
+          "target": "quire-rs"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "deployed-consumers",
+          "target": "quoin"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "deployed-consumers",
+          "target": "spec-objects-business"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "deployed-consumers",
+          "target": "filament-core-service"
+        },
+        "applicable": true
+      },
+      {
+        "key": {
+          "family": "deployed-consumers",
+          "target": "sync-filament"
+        },
+        "applicable": true
+      }
+    ],
+    "requiredMatrix": [
+      {
+        "key": {
+          "row": "rust",
+          "direction": "candidate",
+          "fixture": "note-valid"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "TypeSpec frontend",
+        "irContract": "2.0.0",
+        "backend": "ix://agent-ix/filament-core-data/rust-backend",
+        "profile": "rust-serde",
+        "runtime": "Rust 1.100.0 aarch64-apple-darwin",
+        "packager": "Cargo 1.100.0",
+        "packageVersion": "1.0.0",
+        "artifact": {
+          "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
+          "sha256": "31eb2b8a2bc70e26e768b7a9c4df3d041683182550d2e4e45c81cee5ac8ecf6a"
+        },
+        "locks": [
+          "Cargo.lock"
+        ],
+        "outcome": "accept",
+        "diagnostic": null
+      },
+      {
+        "key": {
+          "row": "rust",
+          "direction": "candidate",
+          "fixture": "note-empty-id"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "TypeSpec frontend",
+        "irContract": "2.0.0",
+        "backend": "ix://agent-ix/filament-core-data/rust-backend",
+        "profile": "rust-serde",
+        "runtime": "Rust 1.100.0 aarch64-apple-darwin",
+        "packager": "Cargo 1.100.0",
+        "packageVersion": "1.0.0",
+        "artifact": {
+          "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
+          "sha256": "31eb2b8a2bc70e26e768b7a9c4df3d041683182550d2e4e45c81cee5ac8ecf6a"
+        },
+        "locks": [
+          "Cargo.lock"
+        ],
+        "outcome": "reject",
+        "diagnostic": "Text-minLength"
+      },
+      {
+        "key": {
+          "row": "typescript",
+          "direction": "candidate",
+          "fixture": "note-valid"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "TypeSpec frontend",
+        "irContract": "2.0.0",
+        "backend": "ix://agent-ix/filament-core-data/backend/typescript",
+        "profile": "esm",
+        "runtime": "Node 26.13.1",
+        "packager": "npm 11.20.0",
+        "packageVersion": "1.0.0",
+        "artifact": {
+          "path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz",
+          "sha256": "fb438b3c32e4ecfbdaea46416eabb078c9b462550445193842c0fb2f66b7c727"
+        },
+        "locks": [
+          "pnpm-lock.yaml"
+        ],
+        "outcome": "accept",
+        "diagnostic": null
+      },
+      {
+        "key": {
+          "row": "typescript",
+          "direction": "candidate",
+          "fixture": "note-empty-id"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "TypeSpec frontend",
+        "irContract": "2.0.0",
+        "backend": "ix://agent-ix/filament-core-data/backend/typescript",
+        "profile": "esm",
+        "runtime": "Node 26.13.1",
+        "packager": "npm 11.20.0",
+        "packageVersion": "1.0.0",
+        "artifact": {
+          "path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz",
+          "sha256": "fb438b3c32e4ecfbdaea46416eabb078c9b462550445193842c0fb2f66b7c727"
+        },
+        "locks": [
+          "pnpm-lock.yaml"
+        ],
+        "outcome": "reject",
+        "diagnostic": "agent-ix.shared-scalars.TEXT_MINLENGTH"
+      },
+      {
+        "key": {
+          "row": "python-pydantic-v2",
+          "direction": "candidate",
+          "fixture": "note-valid"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "TypeSpec frontend",
+        "irContract": "2.0.0",
+        "backend": "ix://agent-ix/filament-core-data/backend/python",
+        "profile": "pydantic_v2_basemodel",
+        "runtime": "CPython 3.13.15, Pydantic 2.12.5",
+        "packager": "Poetry 2.5.1",
+        "packageVersion": "1.0.0",
+        "artifact": {
+          "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
+          "sha256": "daa24b20cbc9dfe8a9151d3589e6372fa32b754cb696cecf0c61385403a63de9"
+        },
+        "locks": [
+          "poetry.lock"
+        ],
+        "outcome": "accept",
+        "diagnostic": null
+      },
+      {
+        "key": {
+          "row": "python-pydantic-v2",
+          "direction": "candidate",
+          "fixture": "note-empty-id"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "TypeSpec frontend",
+        "irContract": "2.0.0",
+        "backend": "ix://agent-ix/filament-core-data/backend/python",
+        "profile": "pydantic_v2_basemodel",
+        "runtime": "CPython 3.13.15, Pydantic 2.12.5",
+        "packager": "Poetry 2.5.1",
+        "packageVersion": "1.0.0",
+        "artifact": {
+          "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
+          "sha256": "daa24b20cbc9dfe8a9151d3589e6372fa32b754cb696cecf0c61385403a63de9"
+        },
+        "locks": [
+          "poetry.lock"
+        ],
+        "outcome": "reject",
+        "diagnostic": "string_too_short"
+      },
+      {
+        "key": {
+          "row": "json-schema",
+          "direction": "candidate",
+          "fixture": "PAR-0011"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "@typespec/compiler@1.15.0",
+        "irContract": "2.0.0",
+        "backend": "@typespec/json-schema@1.15.0",
+        "profile": "FR-088 modular kernel index, JSON Schema Draft 2020-12, DecimalPolicy",
+        "runtime": "Node 26.13.1, Ajv 8.20.0",
+        "packager": "semantic-kernel JSON Schema index (FR-088)",
+        "packageVersion": "0.4.4",
+        "artifact": {
+          "path": "candidate/unpacked/source/packages/semantic-kernel/json-schema/index.json",
+          "sha256": "675168df8e871cfd0a120b49b605bc83a209af83dffcff217b9a2222672d1fe0"
+        },
+        "locks": [
+          "candidate/unpacked/source/pnpm-lock.yaml"
+        ],
+        "outcome": "accept",
+        "diagnostic": null
+      },
+      {
+        "key": {
+          "row": "json-schema",
+          "direction": "candidate",
+          "fixture": "PAR-0014"
+        },
+        "sourceFormat": "TypeSpec 1.15.0",
+        "compiler": "0.1.0",
+        "frontend": "@typespec/compiler@1.15.0",
+        "irContract": "2.0.0",
+        "backend": "@typespec/json-schema@1.15.0",
+        "profile": "FR-088 modular kernel index, JSON Schema Draft 2020-12, DecimalPolicy",
+        "runtime": "Node 26.13.1, Ajv 8.20.0",
+        "packager": "semantic-kernel JSON Schema index (FR-088)",
+        "packageVersion": "0.4.4",
+        "artifact": {
+          "path": "candidate/unpacked/source/packages/semantic-kernel/json-schema/index.json",
+          "sha256": "675168df8e871cfd0a120b49b605bc83a209af83dffcff217b9a2222672d1fe0"
+        },
+        "locks": [
+          "candidate/unpacked/source/pnpm-lock.yaml"
+        ],
+        "outcome": "reject",
+        "diagnostic": "required"
+      }
+    ]
+  }
 }
