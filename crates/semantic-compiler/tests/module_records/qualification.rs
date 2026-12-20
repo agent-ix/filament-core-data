@@ -14,6 +14,7 @@ const TARGETS: [(&str, &str); 4] = [
     ("python-pydantic-v2", "pydantic"),
     ("python-dataclass", "dataclass"),
 ];
+const CONSUMER_LOCK: &str = include_str!("Cargo.lock.in");
 
 fn output(command: &mut Command) -> Vec<u8> {
     let result = command.output().unwrap();
@@ -30,8 +31,14 @@ fn read(path: &Path) -> Value {
 }
 
 #[derive(Clone, Copy)]
+struct BusinessSamples<'a> {
+    records: &'a Value,
+    objects: usize,
+}
+
+#[derive(Clone, Copy)]
 enum Samples<'a> {
-    Business { records: &'a Value, objects: usize },
+    Business(BusinessSamples<'a>),
     Process { examples: &'a Path },
 }
 
@@ -67,8 +74,8 @@ fn expected(
         assert_eq!(
             entries.len(),
             match (samples, key) {
-                (Samples::Business { .. }, "artifact_types") => 0,
-                (Samples::Business { objects, .. }, _) => objects,
+                (Samples::Business(_), "artifact_types") => 0,
+                (Samples::Business(business), _) => business.objects,
                 (Samples::Process { .. }, "artifact_types") => 18,
                 (Samples::Process { .. }, _) => 1,
             },
@@ -77,7 +84,7 @@ fn expected(
         for entry in entries {
             let name = entry["name"].as_str().unwrap();
             let record = match (samples, key) {
-                (Samples::Business { records, .. }, _) => records[name].clone(),
+                (Samples::Business(business), _) => business.records[name].clone(),
                 (Samples::Process { examples }, "artifact_types") => {
                     read(&examples.join(format!("{name}.record.json")))
                 }
@@ -242,7 +249,15 @@ fn native_module_qualification() {
         process,
     };
     let records = serde_json::from_str(include_str!("business.json")).unwrap();
-    qualify(&sources, &records, 13, 32);
+    qualify(
+        &sources,
+        BusinessSamples {
+            records: &records,
+            objects: 13,
+        },
+        32,
+        CONSUMER_LOCK,
+    );
 }
 
 #[trace(
@@ -280,7 +295,24 @@ fn published_native_module_qualification() {
     }
     let mut records: Value = serde_json::from_str(include_str!("business.json")).unwrap();
     records["schedule"] = serde_json::from_str(include_str!("business-schedule.json")).unwrap();
-    qualify(&sources, &records, 14, 33);
+    let historical_business = r#"[[package]]
+name = "agent-ix-spec-objects-business"
+version = "0.10.0"
+dependencies = [
+ "serde",
+]"#;
+    assert_eq!(CONSUMER_LOCK.matches(historical_business).count(), 1);
+    let published_business = historical_business.replace("0.10.0", "0.12.0");
+    let lock = CONSUMER_LOCK.replace(historical_business, &published_business);
+    qualify(
+        &sources,
+        BusinessSamples {
+            records: &records,
+            objects: 14,
+        },
+        33,
+        &lock,
+    );
 }
 
 struct Sources {
@@ -296,9 +328,9 @@ fn input_path(name: &str) -> PathBuf {
 
 fn qualify(
     sources: &Sources,
-    business_records: &Value,
-    business_objects: usize,
+    business: BusinessSamples<'_>,
     expected_inventory: usize,
+    consumer_lock: &str,
 ) {
     let root = tempfile::tempdir().unwrap();
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -307,14 +339,7 @@ fn qualify(
     assert_eq!(read(&core.join("package.json"))["version"], "0.4.5");
     let mut inventory = Vec::new();
     for (module, input, samples) in [
-        (
-            "business",
-            &sources.business,
-            Samples::Business {
-                records: business_records,
-                objects: business_objects,
-            },
-        ),
+        ("business", &sources.business, Samples::Business(business)),
         (
             "process",
             &sources.process,
@@ -402,10 +427,10 @@ fn qualify(
         }
     }
     assert_eq!(inventory.len(), expected_inventory);
-    consumers(root.path(), &workspace, &inventory);
+    consumers(root.path(), &workspace, &inventory, consumer_lock);
 }
 
-fn consumers(root: &Path, workspace: &Path, inventory: &[Value]) {
+fn consumers(root: &Path, workspace: &Path, inventory: &[Value], lock: &str) {
     let mut ts = String::from(include_str!("consumer.ts.in"));
     let mut dispatch = String::new();
     for case in inventory {
@@ -450,7 +475,7 @@ fn consumers(root: &Path, workspace: &Path, inventory: &[Value]) {
     )
     .unwrap();
     fs::write(root.join("Cargo.toml"), include_str!("Cargo.toml.in")).unwrap();
-    fs::write(root.join("Cargo.lock"), include_str!("Cargo.lock.in")).unwrap();
+    fs::write(root.join("Cargo.lock"), lock).unwrap();
     fs::write(
         root.join("cases.json"),
         serde_json::to_vec(inventory).unwrap(),

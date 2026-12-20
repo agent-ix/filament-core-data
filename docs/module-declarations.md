@@ -84,7 +84,7 @@ this repository.
 ix-build run --owner peter@draco:FCD-layer3 --ticket PLAT-62 --class block -- \
   cargo test -j4 --offline --locked -p agent-ix-semantic-compiler \
   --features module-qualification --test module_declarations \
-  qualification::native_module_qualification -- --exact --test-threads=4
+  -- --skip qualification::published_native_module_qualification --test-threads=4
 ```
 
 The test validates Business samples and all 18 Process artifact examples
@@ -124,6 +124,10 @@ the pinned Business tag. The test compares the two Business frontends and
 validates the records with the shipped schemas. It exercises required-field and
 comparator refusals and the dataclass presence codec. Release archive
 qualification and publication remain with the module owners.
+
+The generated consumer resolves the Business crate at its module manifest
+version `0.12.0`. The historical fixture uses `0.10.0` in the same locked
+consumer. The Process crate remains at manifest version `0.3.0`.
 
 ## Qualify Quoin Markdown across native profiles
 
