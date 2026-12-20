@@ -254,6 +254,15 @@ impl Rehearsal<'_> {
         }
         let baseline = self.install(&baseline_revision, "baseline")?;
         let candidate = self.install(&candidate_revision, "candidate")?;
+        let corpus = [
+            "conformance/corpus.json",
+            "conformance/divergences.json",
+            "conformance/thresholds.json",
+            "conformance/adapters/registry.json",
+        ]
+        .into_iter()
+        .map(|path| Subject::new(candidate.source.join(path)))
+        .collect::<Result<Vec<_>>>()?;
         let mut canaries = Vec::new();
         let mut repeated = Vec::new();
         let mut repeated_compiler = None;
@@ -344,6 +353,13 @@ impl Rehearsal<'_> {
                 failures.push(format!("Archived compatibility checks: {error}"));
             }
         }
+        for subject in &corpus {
+            if let Err(error) = subject.verify(&subject.path) {
+                failures.push(format!(
+                    "Registered corpus input changed during qualification: {error}"
+                ));
+            }
+        }
         self.record_receipt(&candidate, &canaries, failures, &compatibility)
     }
 
@@ -369,6 +385,10 @@ impl Rehearsal<'_> {
             ("reproducibility", self.output.join("reproducibility.json")),
             ("parity", compatibility.to_owned()),
             ("corpus", candidate.root.join("differential.json")),
+            (
+                "corpus-bindings",
+                candidate.root.join("corpus-bindings.json"),
+            ),
             ("schema-sites", candidate.root.join("schema-sites.json")),
             (
                 "codec",
@@ -391,6 +411,12 @@ impl Rehearsal<'_> {
                 canary.target.to_owned(),
                 Artifact::record(self.output, &canary.subject.path)?,
             );
+            if let Some(dependencies) = &canary.installed_dependencies {
+                subjects.insert(
+                    format!("{}-install", canary.target),
+                    Artifact::record(self.output, &dependencies.with_file_name("run.log"))?,
+                );
+            }
         }
         let tracked_inputs = candidate
             .build_inputs

@@ -18,6 +18,11 @@ use crate::compatibility::{
 };
 use crate::{read_ir, ImportedExports};
 
+#[cfg(test)]
+#[path = "../tests/release_routes/fixtures.rs"]
+mod qualification_fixtures;
+mod technical;
+
 const REPOSITORY: &str = "https://github.com/agent-ix/filament-core-data.git";
 const CATALOG: &str = "docs/semantic-data-system/support-catalog.json";
 const EXCLUDED_REVISION: &str = "aa03bc4cfb19773e037df979a43161fd8fa5491d";
@@ -124,11 +129,28 @@ struct Run {
 
 impl Run {
     fn open(path: &Path) -> io::Result<Self> {
-        let root = path.canonicalize()?;
-        let bytes = fs::read(root.join(RECEIPT))?;
-        let receipt: Receipt = serde_json::from_slice(&bytes)?;
-        for artifact in receipt.subjects.values() {
-            artifact.verify(&root)?;
+        let receipt_path = path.join(RECEIPT);
+        let at_receipt = |error| {
+            invalid(format!(
+                "retained receipt {}: {error}",
+                receipt_path.display()
+            ))
+        };
+        let root = path.canonicalize().map_err(at_receipt)?;
+        let bytes = fs::read(root.join(RECEIPT)).map_err(at_receipt)?;
+        let receipt: Receipt = serde_json::from_slice(&bytes).map_err(|error| {
+            invalid(format!(
+                "invalid retained receipt {}: {error}",
+                receipt_path.display()
+            ))
+        })?;
+        for (name, artifact) in &receipt.subjects {
+            artifact.verify(&root).map_err(|error| {
+                invalid(format!(
+                    "retained subject {name} at {}: {error}",
+                    artifact.path.display()
+                ))
+            })?;
         }
         Ok(Self {
             root,
@@ -713,8 +735,7 @@ pub fn qualify(
     authority: &io::Result<Authority>,
     candidate_path: &Path,
     options: &EvidenceOptions,
-) -> io::Result<Qualification> {
-    let candidate = Run::open(candidate_path)?;
+) -> Qualification {
     let mut qualification = Qualification {
         authority_commit: authority
             .as_ref()
@@ -724,11 +745,11 @@ pub fn qualify(
             .as_ref()
             .ok()
             .map(|authority| authority.catalog.generation.clone()),
-        candidate_revision: candidate.receipt.source_revision.clone(),
+        candidate_revision: String::new(),
         candidate: None,
         predecessor: None,
         historical: options.historical,
-        technical_holds: candidate.receipt.technical_holds.clone(),
+        technical_holds: Vec::new(),
         program_holds: Vec::new(),
         structural: "pending",
         matrix: Vec::new(),
@@ -736,10 +757,33 @@ pub fn qualify(
         structural_report: None,
         publication_sha256: None,
     };
+    let candidate = match Run::open(candidate_path) {
+        Ok(candidate) => candidate,
+        Err(error) => {
+            qualification.technical_holds.push(error.to_string());
+            qualification
+                .program_holds
+                .push("retained candidate subjects are unavailable or invalid".into());
+            return qualification;
+        }
+    };
+    qualification.candidate_revision = candidate.receipt.source_revision.clone();
+    qualification
+        .technical_holds
+        .clone_from(&candidate.receipt.technical_holds);
+    if let Err(error) = candidate.verify_technical() {
+        qualification.technical_holds.push(error.to_string());
+    }
+    if !qualification.technical_passed() {
+        qualification
+            .program_holds
+            .push("local technical qualification is incomplete".into());
+        return qualification;
+    }
     if let Err(error) = evaluate(authority, &candidate, options, &mut qualification) {
         qualification.program_holds.push(error.to_string());
     }
-    Ok(qualification)
+    qualification
 }
 
 fn evaluate(
@@ -773,6 +817,9 @@ fn evaluate(
                     "supplied predecessor is not the immediate catalog predecessor",
                 ));
             }
+            previous
+                .verify_technical()
+                .map_err(|error| invalid(format!("predecessor technical observations: {error}")))?;
             let old = admitted(&previous, "predecessor")?;
             let empty = json!({"consumerEvidenceStatus":"unknown"});
             let input = program
@@ -826,33 +873,11 @@ fn evaluate(
 
 #[cfg(test)]
 mod tests {
+    use super::qualification_fixtures::fixture;
     use super::*;
     use ix_trace_rs::trace;
 
     const ADMITTED_IR: &[u8] = include_bytes!("../../../packages/semantic-kernel/semantic-ir.json");
-
-    fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
-        fs::create_dir(root)?;
-        fs::write(root.join("compiler.tar"), [id])?;
-        fs::write(root.join("ir.json"), ir)?;
-        Receipt {
-            source_revision: format!("{id:040x}"),
-            compiler_version: format!("0.1.{id}"),
-            tracked_inputs: vec![
-                "Cargo.lock".into(),
-                "packages/semantic-kernel/semantic-ir.json".into(),
-            ],
-            subjects: BTreeMap::from([
-                (
-                    "compiler".into(),
-                    Artifact::record(root, &root.join("compiler.tar"))?,
-                ),
-                ("ir".into(), Artifact::record(root, &root.join("ir.json"))?),
-            ]),
-            technical_holds: Vec::new(),
-        }
-        .write(root)
-    }
 
     fn release(run: &Run, id: &str) -> ReviewedRelease {
         ReviewedRelease {
@@ -956,7 +981,7 @@ mod tests {
             &mock_authority(&catalog),
             &first_path,
             &EvidenceOptions::default(),
-        )?;
+        );
         assert!(empty.technical_passed());
         assert!(!empty.program_passed());
         catalog.target = Some(release(&first, "first"));
@@ -986,7 +1011,7 @@ mod tests {
                 predecessor_run: Some(next_path.clone()),
                 ..EvidenceOptions::default()
             }
-        )?
+        )
         .program_holds()[0]
             .contains("immediate"));
         catalog.target = Some(release(&first, "dup"));
@@ -1036,7 +1061,7 @@ mod tests {
             |catalog: &mut Catalog, report: &ProgramEvidence| -> io::Result<Qualification> {
                 write_json(&path, report)?;
                 catalog.target.as_mut().unwrap().program_sha256 = Some(file_digest(&path)?);
-                qualify(&mock_authority(catalog), &root, &options)
+                Ok(qualify(&mock_authority(catalog), &root, &options))
             };
         let complete = assess(&mut catalog, &report)?;
         assert!(complete.program_passed());
@@ -1098,7 +1123,7 @@ mod tests {
             &mock_authority(&catalog),
             &root,
             &EvidenceOptions::default(),
-        )?;
+        );
         assert!(held.program_holds[0].contains("SCHEMA_VIOLATION"));
         assert!(held.program_holds[0].contains("contractVersion"));
         held.write(scratch.path())?;

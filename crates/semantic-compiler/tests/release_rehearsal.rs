@@ -49,6 +49,9 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     if env::var("FCD_REHEARSAL_VERIFY_RETAINED").as_deref() != Ok("1") {
         let status = Command::new(env!("CARGO_BIN_EXE_release-rehearsal"))
             .current_dir(checkout)
+            .env("MAKEFLAGS", "-ni")
+            .env("MFLAGS", "-ni")
+            .env("GNUMAKEFLAGS", "-ni")
             .args([&candidate, &baseline])
             .arg(&run)
             .status()?;
@@ -248,6 +251,13 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let receipt = document(&run, "qualification-inputs.json")?;
     assert_eq!(receipt["sourceRevision"], candidate);
     assert_eq!(receipt["technicalHolds"], serde_json::json!([]));
+    let compatibility = fs::read_to_string(run.join("compatibility-checks.log"))?;
+    assert_eq!(
+        compatibility.lines().last(),
+        Some("Archived compatibility checks completed")
+    );
+    assert!(compatibility.contains("test projection_avro_compatibility ... ok"));
+    assert!(compatibility.contains("documents agree; 0 divergence rows, 0 unadjudicated"));
     for (name, artifact) in receipt["subjects"]
         .as_object()
         .ok_or("missing receipt subjects")?

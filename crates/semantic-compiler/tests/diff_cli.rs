@@ -169,8 +169,13 @@ fn make_gate_keeps_its_checks_and_strict_comparison() {
     };
     let result = retry();
     assert!(!result.status.success(), "{result:?}");
-    assert!(String::from_utf8_lossy(&result.stderr).contains("No such file"));
     assert!(!run.join("strict-comparison.json").exists());
+    let qualification: Value =
+        serde_json::from_slice(&fs::read(run.join("qualification.json")).unwrap()).unwrap();
+    assert!(qualification["technicalHolds"][0]
+        .as_str()
+        .unwrap()
+        .contains("retained receipt"));
     fs::write(run.join("qualification.json"), "prior run").unwrap();
     let result = retry();
     assert!(!result.status.success(), "{result:?}");

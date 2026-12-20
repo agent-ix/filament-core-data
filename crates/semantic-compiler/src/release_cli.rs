@@ -45,9 +45,11 @@ pub(crate) fn parse_args(
 pub(crate) fn run(options: CompatibilityArgs) -> Result<u8, (u8, String)> {
     let fail = |error: std::io::Error| (1, error.to_string());
     fs::create_dir(&options.output).map_err(fail)?;
-    let candidate_run = options.candidate_run.canonicalize().map_err(fail)?;
-    let authority = Authority::resolve();
-    let qualification = qualify(&authority, &candidate_run, &options.evidence).map_err(fail)?;
+    let authority = options
+        .candidate_run
+        .canonicalize()
+        .and_then(|_| Authority::resolve());
+    let qualification = qualify(&authority, &options.candidate_run, &options.evidence);
     qualification.write(&options.output).map_err(fail)?;
     println!("{}", options.output.join("qualification.json").display());
     Ok(u8::from(

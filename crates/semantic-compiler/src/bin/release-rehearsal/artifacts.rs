@@ -167,7 +167,14 @@ impl Runner {
 
     pub(super) fn offline_checks(&self, source: &Path) -> Result<Command> {
         let mut command = self.restricted_command(source, OsStr::new("make"), &[], true)?;
-        command.arg("compatibility-checks");
+        command
+            .env_remove("MAKEFLAGS")
+            .env_remove("MFLAGS")
+            .env_remove("GNUMAKEFLAGS")
+            .env_remove("MAKEOVERRIDES")
+            .env_remove("MAKEFILES")
+            .env("CARGO_NET_OFFLINE", "true")
+            .arg("compatibility-checks");
         Ok(command)
     }
 

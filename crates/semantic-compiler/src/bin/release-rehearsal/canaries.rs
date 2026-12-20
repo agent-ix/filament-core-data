@@ -488,18 +488,7 @@ impl Canaries<'_> {
         let metadata = fs::read_to_string(consumer.join(
             "environment/lib/python3.13/site-packages/semantic_release_canary-1.0.0.dist-info/METADATA",
         ))?;
-        if !metadata.lines().any(|line| {
-            matches!(
-                line.split_once(": "),
-                Some(("License-Expression" | "License", expression))
-                    if expression == GENERATED_SOURCE_LICENSE
-            )
-        }) {
-            return Err(invalid(
-                "installed wheel source license disagrees with the target contract",
-            )
-            .into());
-        }
+        verify_wheel_license(&metadata)?;
         fs::write(consumer.join("probe.py"), PYTHON_PROBE)?;
         logged(
             self.runner
@@ -521,6 +510,55 @@ impl Canaries<'_> {
         }
         json_file(&dependencies, &json!(list))?;
         Ok(dependencies)
+    }
+}
+
+#[implements("FR-024-AC-9")]
+fn verify_wheel_license(metadata: &str) -> Result<()> {
+    let mut declaration = None;
+    let mut previous_is_license = false;
+    for line in metadata.lines().take_while(|line| !line.is_empty()) {
+        if line.starts_with([' ', '\t']) {
+            if previous_is_license {
+                return Err(invalid("installed wheel has a folded license declaration").into());
+            }
+            continue;
+        }
+        let (name, value) = line
+            .split_once(':')
+            .ok_or_else(|| invalid("invalid installed wheel metadata header"))?;
+        previous_is_license =
+            name.eq_ignore_ascii_case("License-Expression") || name.eq_ignore_ascii_case("License");
+        if previous_is_license && declaration.replace(value.trim()).is_some() {
+            return Err(invalid("installed wheel has repeated license declarations").into());
+        }
+    }
+    if declaration != Some(GENERATED_SOURCE_LICENSE) {
+        return Err(
+            invalid("installed wheel header license disagrees with the target contract").into(),
+        );
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod license_tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    #[test]
+    #[trace("FR-024-AC-9", "TC-2493")]
+    fn wheel_requires_one_correct_header_declaration() {
+        let good =
+            format!("Metadata-Version: 2.4\r\nLicense-Expression: {GENERATED_SOURCE_LICENSE}\r\n");
+        verify_wheel_license(&format!("{good}\r\nDescription\n")).unwrap();
+        assert!(verify_wheel_license(&format!("License: AGPL-3.0-only\n\n{good}")).is_err());
+        assert!(verify_wheel_license(&format!("Metadata-Version: 2.4\n\n{good}")).is_err());
+        assert!(
+            verify_wheel_license(&format!("{good}license: {GENERATED_SOURCE_LICENSE}\n\n"))
+                .is_err()
+        );
+        assert!(verify_wheel_license(&format!("{good} OR MIT\r\n\r\n")).is_err());
     }
 }
 

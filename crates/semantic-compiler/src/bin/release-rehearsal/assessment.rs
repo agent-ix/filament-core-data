@@ -90,7 +90,7 @@ pub(super) fn report(
     output: &Path,
     options: &EvidenceOptions,
 ) -> Result<bool> {
-    let qualification = qualify(authority, retained_run, options)?;
+    let qualification = qualify(authority, retained_run, options);
     qualification.write(output)?;
     let mut holds = qualification.program_holds().to_vec();
     if !qualification.technical_passed() {
