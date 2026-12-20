@@ -402,7 +402,7 @@ exclude = ["rs", "rs_plain"]
 [dependencies]
 contract_model = {{ package = "agent-ix-checked-contract-demo", path = "rs" }}
 checked_contracts = {{ package = "agent-ix-checked-contracts", path = {:?} }}
-serde = {{ version = "=1.0.228", features = ["derive"] }}
+serde = {{ version = "=1.0.230", features = ["derive"] }}
 serde_json = "=1.0.151"
 "#,
             compiler.join("../checked-contracts")
