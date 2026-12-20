@@ -136,7 +136,6 @@ fn cli_exact_values_preserve_absent_null_and_empty_lists() {
 /// Trace: FR-165-AC-1, FR-167-AC-1, FR-167-AC-2, FR-168-AC-1, FR-169-AC-1
 #[test]
 #[ignore = "requires the published Quoin 0.25.0 executable"]
-
 fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
     let source = tempfile::tempdir().unwrap();
     let destination = tempfile::tempdir().unwrap();
@@ -232,7 +231,6 @@ fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
 /// Trace: FR-165-AC-1, FR-167-AC-2
 #[test]
 #[ignore = "requires the published Quoin 0.25.0 executable"]
-
 fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
     let source = tempfile::tempdir().unwrap();
     let destination = tempfile::tempdir().unwrap();
@@ -280,6 +278,36 @@ fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
     .unwrap_err()
     .to_string()
     .contains("verificationStack"));
+    let sha = format!("sha256:{}", "2".repeat(64));
+    record["verificationStack"] = json!({
+        "schemaVersion":"verification-stack-attestation-v1",
+        "executableDigest":sha,"lockDigest":sha,"buildProfile":"release",
+        "toolchains":{"rust":"stable"},
+        "sources":{"qa":{"remote":"https://example.invalid/qa","revision":REV,"sourceState":"clean"}},
+        "capabilities":["measurement"],"artifacts":{"tool":sha},
+        "protectedApparatus":{"MP-1":{"fixture.json":sha}}
+    });
+    let mut protected = request.clone();
+    protected.inputs = vec![file(
+        source.path(),
+        "v2.json",
+        SourceKind::Measurement,
+        &record,
+    )];
+    qa::publish(
+        protected,
+        source.path(),
+        destination.path(),
+        Some(&validator()),
+    )
+    .unwrap();
+    for format in [Format::Ipc, Format::Parquet] {
+        let row = &qa::read(&Snapshot::open(destination.path()).unwrap(), format).unwrap()[0];
+        assert_eq!(
+            row["record"]["verificationStack"]["protectedApparatus"]["MP-1"]["fixture.json"],
+            sha
+        );
+    }
     record["schemaVersion"] = json!(1);
     record.as_object_mut().unwrap().remove("verificationStack");
     record["sneakyContribution"] = json!(true);
@@ -304,7 +332,6 @@ fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
 /// Trace: FR-165-AC-2, FR-166-AC-1
 #[test]
 #[ignore = "requires the published Quoin 0.25.0 executable"]
-
 fn scoped_native_run_and_finding_outcomes_survive() {
     let source = tempfile::tempdir().unwrap();
     let destination = tempfile::tempdir().unwrap();
@@ -364,5 +391,24 @@ fn scoped_native_run_and_finding_outcomes_survive() {
         );
         assert_eq!(evidence.outcomes["pass"], 1);
         assert_eq!(evidence.outcomes["fail"], 1);
+    }
+    let mut wrong_wire = run.clone();
+    wrong_wire["schemaVersion"] = json!(2);
+    let mut wrong_outcome = run.clone();
+    wrong_outcome["entries"][0]["outcome"] = json!("not-a-quoin-outcome");
+    for (record, family, reason) in [
+        (&run, SourceKind::Finding, "did not retain"),
+        (&wrong_wire, SourceKind::Run, "wire revision"),
+        (&wrong_outcome, SourceKind::Run, "did not retain"),
+    ] {
+        let input = file(source.path(), "refused.json", family, record);
+        let error = qa::publish(
+            request(vec![input]),
+            source.path(),
+            destination.path(),
+            Some(&validator()),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains(reason), "{error}");
     }
 }
