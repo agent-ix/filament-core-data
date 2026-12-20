@@ -11,7 +11,7 @@ pub use query::{
     coverage, diagnostics, query_json, query_snapshot, scan_status, Binding, Coverage, Diagnostic,
     MeasurementQuery, QueryResult, ScanStatus,
 };
-pub use source::{inventory, Input, Profile, Request, SourceKind, QUOIN_CONTRACT};
+pub use source::{inventory, Input, Profile, Request, SourceKind, Validator, QUOIN_CONTRACT};
 
 use sha2::{Digest, Sha256};
 use std::path::{Component, Path};

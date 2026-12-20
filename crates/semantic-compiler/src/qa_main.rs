@@ -36,8 +36,13 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
                 profile: Profile::Full, inputs: qa::inventory(Path::new(root))?,
             })
         }
-        [command, request, root, dataset] if command == "build" => {
-            output(&qa::publish(load(request)?, Path::new(root), Path::new(dataset))?)
+        [command, request, root, dataset, validator @ ..] if command == "build" => {
+            let validator = match validator {
+                [] => None,
+                [binary] => Some(qa::Validator::open(Path::new(binary))?),
+                _ => return Err("build accepts one optional Quoin executable".into()),
+            };
+            output(&qa::publish(load(request)?, Path::new(root), Path::new(dataset), validator.as_ref())?)
         }
         [command, dataset, selected] if command == "read" => {
             let snapshot = Snapshot::open(Path::new(dataset))?;
@@ -68,7 +73,7 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
             let bindings: Vec<qa::Binding> = load(bindings)?;
             output(&qa::coverage(repo, revision, criterion, &load(artifact)?, &bindings, &rows)?)
         }
-        _ => Err("usage: semantic-qa inventory ROOT REPO REV WORKLOAD TIMESTAMP | build REQUEST ROOT DATASET | read DATASET FORMAT | query-json REQUEST ROOT QUERY | query DATASET FORMAT QUERY | scan-status DATASET FORMAT REPO SUITE COMMIT | diagnostics DATASET FORMAT REPO REV | coverage DATASET FORMAT REPO REV CRITERION ARTIFACT_FR BINDINGS".into()),
+        _ => Err("usage: semantic-qa inventory ROOT REPO REV WORKLOAD TIMESTAMP | build REQUEST ROOT DATASET [QUOIN] | read DATASET FORMAT | query-json REQUEST ROOT QUERY | query DATASET FORMAT QUERY | scan-status DATASET FORMAT REPO SUITE COMMIT | diagnostics DATASET FORMAT REPO REV | coverage DATASET FORMAT REPO REV CRITERION ARTIFACT_FR BINDINGS".into()),
     }
 }
 

@@ -2,7 +2,7 @@
 //! Immutable analytical generations and their single publication point.
 
 use super::column::Mapping;
-use super::source::{path_in, read_input, Row};
+use super::source::{path_in, read_input, Row, Validator};
 use super::{digest, hex, invalid, unsupported, Profile, Request, Result, SourceKind};
 use arrow_array::RecordBatch;
 use arrow_ipc::{reader::FileReader, writer::FileWriter};
@@ -116,6 +116,13 @@ struct Loss {
     reason: String,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct SourceAdmission {
+    version: String,
+    executable_digest: String,
+}
+
 /// Published facts needed to verify a complete derived generation.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -132,6 +139,7 @@ pub struct Manifest {
     writers: String,
     transformer: String,
     losses: Vec<Loss>,
+    source_admission: Option<SourceAdmission>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -186,6 +194,22 @@ impl Snapshot {
 impl Manifest {
     fn check(&self) -> Result<()> {
         self.request.check()?;
+        let needs_owner = self
+            .request
+            .inputs
+            .iter()
+            .any(|input| input.kind != SourceKind::DecimalControl);
+        if needs_owner
+            && !self.source_admission.as_ref().is_some_and(|admission| {
+                admission.version == "0.25.0"
+                    && admission
+                        .executable_digest
+                        .strip_prefix("sha256:")
+                        .is_some_and(|d| hex(d, 64))
+            })
+        {
+            return Err(invalid("missing or inconsistent source admission evidence"));
+        }
         if self.mapping_version != MAPPING_VERSION || self.writers != WRITERS {
             return Err(unsupported("unknown mapping or writer revision"));
         }
@@ -291,19 +315,31 @@ fn verify_losses(request: &Request, losses: &[Loss]) -> Result<()> {
 
 /// Qualify both native formats and publish the complete generation.
 #[implements("FR-166-AC-1", "FR-167-AC-2", "FR-168-AC-2")]
-pub fn publish(request: Request, source_root: &Path, output_root: &Path) -> Result<Manifest> {
-    build(request, source_root, output_root, |pointer, path| {
-        pointer
-            .persist(path)
-            .map(|_| ())
-            .map_err(|e| e.error.into())
-    })
+pub fn publish(
+    request: Request,
+    source_root: &Path,
+    output_root: &Path,
+    validator: Option<&Validator>,
+) -> Result<Manifest> {
+    build(
+        request,
+        source_root,
+        output_root,
+        validator,
+        |pointer, path| {
+            pointer
+                .persist(path)
+                .map(|_| ())
+                .map_err(|e| e.error.into())
+        },
+    )
 }
 
 fn build(
     request: Request,
     source_root: &Path,
     output_root: &Path,
+    validator: Option<&Validator>,
     replace: impl FnOnce(tempfile::NamedTempFile, &Path) -> Result<()>,
 ) -> Result<Manifest> {
     request.check()?;
@@ -317,7 +353,7 @@ fn build(
     let mut seen = BTreeSet::new();
     let mut losses = Vec::new();
     for input in &request.inputs {
-        let mut row = read_input(&request, &source_root, input)?;
+        let mut row = read_input(&request, &source_root, input, validator)?;
         let (repo, kind, key) = row.key(input.kind);
         if !seen.insert((repo.to_owned(), kind, key.to_owned())) {
             return Err(invalid(format!("duplicate source record identity {key}")));
@@ -354,6 +390,10 @@ fn build(
         writers: WRITERS.to_owned(),
         transformer: env!("CARGO_PKG_VERSION").to_owned(),
         losses,
+        source_admission: validator.map(|validator| SourceAdmission {
+            version: validator.version().to_owned(),
+            executable_digest: validator.digest.clone(),
+        }),
     };
     for (partition, expected) in &partitions {
         let mapping = mapping(partition, &manifest)?;
@@ -392,7 +432,7 @@ fn build(
 }
 
 fn mapping(partition: &Partition, manifest: &Manifest) -> Result<Mapping> {
-    let metadata = HashMap::from([
+    let mut metadata = HashMap::from([
         (
             "filament:partition".to_owned(),
             serde_json::to_string(partition)?,
@@ -419,6 +459,12 @@ fn mapping(partition: &Partition, manifest: &Manifest) -> Result<Mapping> {
             manifest.request.workload.clone(),
         ),
     ]);
+    if let Some(admission) = &manifest.source_admission {
+        metadata.insert(
+            "filament:source_admission".to_owned(),
+            serde_json::to_string(admission)?,
+        );
+    }
     Mapping::new(partition.kind, partition.schema_revision, metadata)
 }
 
@@ -588,29 +634,29 @@ pub fn read(snapshot: &Snapshot, format: Format) -> Result<Vec<Value>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::qa::{Input, QUOIN_CONTRACT};
+    use crate::qa::Input;
     use serde_json::json;
 
     fn request(root: &Path, id: &str) -> Request {
         let source = format!("{id}.json");
         let raw = serde_json::to_vec(&json!({
-            "schemaVersion":1,"suite":id,"timestamp":"2026-08-26T04:32:00Z",
-            "commit":"1111111111111111111111111111111111111111","tool":"manual",
-            "findings":[],"rulesEvaluated":2,
+            "schemaVersion":1,"id":id,"timestamp":"2026-08-26T04:32:00Z",
+            "amount":"1.0000",
+
         }))
         .unwrap();
         fs::write(root.join(&source), &raw).unwrap();
         Request {
             repository: "agent-ix/example".to_owned(),
             revision: "0".repeat(40),
-            contract_revision: QUOIN_CONTRACT.to_owned(),
+            contract_revision: SourceKind::DecimalControl.contract().to_owned(),
             workload: "test".to_owned(),
             materialized_at: "2026-12-20T00:00:00Z".to_owned(),
             profile: Profile::Full,
             inputs: vec![Input {
                 path: source.into(),
                 digest: digest(&raw),
-                kind: SourceKind::Finding,
+                kind: SourceKind::DecimalControl,
                 schema_revision: 2,
                 partition_spec: 2,
                 source_uri: None,
@@ -631,33 +677,30 @@ mod tests {
             let pointer: Pointer = serde_json::from_slice(&fs::read(temp.path())?)?;
             let staged = Snapshot::at(path.join(&pointer.generation), &pointer.digest)?;
             for format in [Format::Ipc, Format::Parquet] {
-                assert_eq!(read(&staged, format)?[0]["record"]["suite"], "second");
+                assert_eq!(read(&staged, format)?[0]["record"]["id"], "second");
             }
             Err(std::io::Error::other("injected publication failure").into())
         };
-        assert!(build(second.clone(), source.path(), path, refuse).is_err());
+        assert!(build(second.clone(), source.path(), path, None, refuse).is_err());
         assert!(!path.join(CURRENT).exists());
-        publish(first, source.path(), path).unwrap();
+        publish(first, source.path(), path, None).unwrap();
         let pinned = Snapshot::open(path).unwrap();
-        let error = build(second.clone(), source.path(), path, refuse).unwrap_err();
+        let error = build(second.clone(), source.path(), path, None, refuse).unwrap_err();
         assert!(error.to_string().contains("injected publication failure"));
         let also_first = Snapshot::open(path).unwrap();
         for format in [Format::Ipc, Format::Parquet] {
             assert_eq!(
-                read(&also_first, format).unwrap()[0]["record"]["suite"],
+                read(&also_first, format).unwrap()[0]["record"]["id"],
                 "first"
             );
         }
-        publish(second, source.path(), path).unwrap();
+        publish(second, source.path(), path, None).unwrap();
         for format in [Format::Ipc, Format::Parquet] {
             assert_eq!(
-                read(&Snapshot::open(path).unwrap(), format).unwrap()[0]["record"]["suite"],
+                read(&Snapshot::open(path).unwrap(), format).unwrap()[0]["record"]["id"],
                 "second"
             );
-            assert_eq!(
-                read(&pinned, format).unwrap()[0]["record"]["suite"],
-                "first"
-            );
+            assert_eq!(read(&pinned, format).unwrap()[0]["record"]["id"], "first");
         }
     }
 }

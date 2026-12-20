@@ -38,6 +38,12 @@ fn request(inputs: Vec<Input>) -> Request {
     }
 }
 
+fn validator() -> qa::Validator {
+    let path =
+        std::env::var_os("QUOIN_QA_VALIDATOR").expect("set QUOIN_QA_VALIDATOR to Quoin 0.25.0");
+    qa::Validator::open(&std::path::PathBuf::from(path)).unwrap()
+}
+
 fn measurement(id: &str, timestamp: &str) -> Value {
     json!({
         "schemaVersion":1,"collectionId":id,"subject":"projection","scope":{"case":"one"},
@@ -121,13 +127,16 @@ fn cli_exact_values_preserve_absent_null_and_empty_lists() {
             SourceKind::DecimalControl,
             &data,
         )];
-        let error = qa::publish(request.clone(), source.path(), destination.path()).unwrap_err();
+        let error =
+            qa::publish(request.clone(), source.path(), destination.path(), None).unwrap_err();
         assert!(error.to_string().contains("exact decimal"), "{error}");
     }
 }
 
 /// Trace: FR-165-AC-1, FR-167-AC-1, FR-167-AC-2, FR-168-AC-1, FR-169-AC-1
 #[test]
+#[ignore = "requires the published Quoin 0.25.0 executable"]
+
 fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
     let source = tempfile::tempdir().unwrap();
     let destination = tempfile::tempdir().unwrap();
@@ -153,7 +162,13 @@ fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
         &measurement("c", "historical"),
     );
     let request = request(vec![old, new, unknown]);
-    let manifest = qa::publish(request.clone(), source.path(), destination.path()).unwrap();
+    let manifest = qa::publish(
+        request.clone(),
+        source.path(),
+        destination.path(),
+        Some(&validator()),
+    )
+    .unwrap();
     assert_eq!(manifest.artifacts.len(), 6);
     let snapshot = Snapshot::open(destination.path()).unwrap();
     for format in [Format::Ipc, Format::Parquet] {
@@ -185,7 +200,8 @@ fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
     }
     let mut lossy = request.clone();
     lossy.profile = Profile::MeasurementReport;
-    let qualified = qa::publish(lossy, source.path(), destination.path()).unwrap();
+    let qualified =
+        qa::publish(lossy, source.path(), destination.path(), Some(&validator())).unwrap();
     assert_eq!(qualified.state, "lossy");
     let json = serde_json::to_value(qualified).unwrap();
     assert_eq!(json["losses"].as_array().unwrap().len(), 3);
@@ -215,6 +231,8 @@ fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
 
 /// Trace: FR-165-AC-1, FR-167-AC-2
 #[test]
+#[ignore = "requires the published Quoin 0.25.0 executable"]
+
 fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
     let source = tempfile::tempdir().unwrap();
     let destination = tempfile::tempdir().unwrap();
@@ -226,14 +244,25 @@ fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
         SourceKind::Measurement,
         &record,
     )]);
-    let error = qa::publish(request.clone(), source.path(), destination.path()).unwrap_err();
+    let error = qa::publish(
+        request.clone(),
+        source.path(),
+        destination.path(),
+        Some(&validator()),
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("verificationStack"), "{error}");
     let mut changed = request.clone();
     changed.inputs[0].digest = format!("sha256:{}", "a".repeat(64));
-    assert!(qa::publish(changed, source.path(), destination.path())
-        .unwrap_err()
-        .to_string()
-        .contains("source digest"));
+    assert!(qa::publish(
+        changed,
+        source.path(),
+        destination.path(),
+        Some(&validator())
+    )
+    .unwrap_err()
+    .to_string()
+    .contains("source digest"));
     record["verificationStack"] = json!({});
     let mut invalid_stack = request.clone();
     invalid_stack.inputs = vec![file(
@@ -242,12 +271,15 @@ fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
         SourceKind::Measurement,
         &record,
     )];
-    assert!(
-        qa::publish(invalid_stack, source.path(), destination.path())
-            .unwrap_err()
-            .to_string()
-            .contains("verificationStack")
-    );
+    assert!(qa::publish(
+        invalid_stack,
+        source.path(),
+        destination.path(),
+        Some(&validator())
+    )
+    .unwrap_err()
+    .to_string()
+    .contains("verificationStack"));
     record["schemaVersion"] = json!(1);
     record.as_object_mut().unwrap().remove("verificationStack");
     record["sneakyContribution"] = json!(true);
@@ -258,14 +290,21 @@ fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
         SourceKind::Measurement,
         &record,
     )];
-    assert!(qa::publish(changed, source.path(), destination.path())
-        .unwrap_err()
-        .to_string()
-        .contains("unmapped member"));
+    assert!(qa::publish(
+        changed,
+        source.path(),
+        destination.path(),
+        Some(&validator())
+    )
+    .unwrap_err()
+    .to_string()
+    .contains("unmapped member"));
 }
 
 /// Trace: FR-165-AC-2, FR-166-AC-1
 #[test]
+#[ignore = "requires the published Quoin 0.25.0 executable"]
+
 fn scoped_native_run_and_finding_outcomes_survive() {
     let source = tempfile::tempdir().unwrap();
     let destination = tempfile::tempdir().unwrap();
@@ -288,7 +327,13 @@ fn scoped_native_run_and_finding_outcomes_survive() {
         "entries":[{"symbol":"foo","outcome":"pass"},{"symbol":"bar","outcome":"fail"},
             {"symbol":"baz","outcome":"skip"},{"symbol":"qux","outcome":"error"}]});
     files.push(file(source.path(), "run.json", SourceKind::Run, &run));
-    qa::publish(request(files), source.path(), destination.path()).unwrap();
+    qa::publish(
+        request(files),
+        source.path(),
+        destination.path(),
+        Some(&validator()),
+    )
+    .unwrap();
     let snapshot = Snapshot::open(destination.path()).unwrap();
     for format in [Format::Ipc, Format::Parquet] {
         let rows = qa::read(&snapshot, format).unwrap();

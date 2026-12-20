@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [features]
 module-qualification = []
-qa-projection = ["dep:arrow-array", "dep:arrow-buffer", "dep:arrow-schema", "dep:arrow-ipc", "dep:parquet", "dep:chrono", "dep:quoin-measurement", "dep:quoin-evidence", "dep:quoin-store", "dep:thiserror"]
+qa-projection = ["dep:arrow-array", "dep:arrow-buffer", "dep:arrow-schema", "dep:arrow-ipc", "dep:parquet", "dep:chrono", "dep:thiserror"]
 
 [[test]]
 name = "state_field_authoring"
@@ -71,21 +71,6 @@ optional = true
 version = "=0.4.45"
 default-features = false
 features = ["std"]
-optional = true
-
-[dependencies.quoin-measurement]
-git = "https://github.com/agent-ix/quoin"
-rev = "82cb52b6ca83e7d1feab8db4b68acf1c4471b321"
-optional = true
-
-[dependencies.quoin-evidence]
-git = "https://github.com/agent-ix/quoin"
-rev = "82cb52b6ca83e7d1feab8db4b68acf1c4471b321"
-optional = true
-
-[dependencies.quoin-store]
-git = "https://github.com/agent-ix/quoin"
-rev = "82cb52b6ca83e7d1feab8db4b68acf1c4471b321"
 optional = true
 
 [dependencies.thiserror]

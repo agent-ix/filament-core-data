@@ -1,18 +1,150 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Bind the analytical request to authoritative source contracts and raw bytes.
 
-use super::{digest, hex, invalid, relative, unsupported, Result};
+use super::{digest, hex, invalid, relative, unsupported, Error, ErrorCode, Result};
 use ix_trace_rs::implements;
-use quoin_evidence::types::{FindingRecord, RunRecord};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 /// The reviewed Quoin stored wire contract revision.
 pub const QUOIN_CONTRACT: &str = "82cb52b6ca83e7d1feab8db4b68acf1c4471b321";
 const CONTROL_CONTRACT: &str = "qa-fixed-decimal-v1";
+const VALIDATOR_VERSION: &str = "0.25.0";
+
+/// Published Quoin executable implementing the registered historical wire contract.
+pub struct Validator {
+    executable: PathBuf,
+    pub(super) digest: String,
+}
+
+impl Validator {
+    /// Bind a local published Quoin binary to the admitted contract version.
+    pub fn open(executable: &Path) -> Result<Self> {
+        let executable = executable.canonicalize()?;
+        let output = Command::new(&executable).arg("--version").output()?;
+        if !output.status.success()
+            || String::from_utf8_lossy(&output.stdout).trim() != VALIDATOR_VERSION
+        {
+            return Err(unsupported(
+                "historical QA source admission requires Quoin 0.25.0",
+            ));
+        }
+        let digest = digest(&fs::read(&executable)?);
+        Ok(Self { executable, digest })
+    }
+
+    pub(super) fn version(&self) -> &'static str {
+        VALIDATOR_VERSION
+    }
+
+    #[implements("FR-165-AC-1", "FR-165-AC-2")]
+    fn admit(&self, kind: SourceKind, raw: &[u8], record: &Map<String, Value>) -> Result<()> {
+        let store = tempfile::tempdir()?;
+        let mut command = Command::new(&self.executable);
+        let mut sentinel = None;
+        match kind {
+            SourceKind::Measurement => {
+                let metric = record
+                    .get("observations")
+                    .and_then(Value::as_array)
+                    .and_then(|rows| rows.first())
+                    .and_then(|row| row["metric"].as_str())
+                    .ok_or_else(|| invalid("source has no first observation metric"))?;
+                let directory = store.path().join("spec/evidence/measurements");
+                fs::create_dir_all(&directory)?;
+                fs::write(directory.join("collection.json"), raw)?;
+                command
+                    .args(["report", "--format", "json"])
+                    .arg(format!("--series={metric}"));
+            }
+            SourceKind::Run | SourceKind::Finding => {
+                let family = if kind == SourceKind::Run {
+                    "runs"
+                } else {
+                    "scans"
+                };
+                let suite = text(record, "suite")?;
+                let path = Path::new(suite);
+                if !relative(path) || path.components().count() != 1 {
+                    return Err(invalid("suite must be one relative path component"));
+                }
+                let commit = text(record, "commit")?;
+                let short = commit
+                    .get(..12)
+                    .ok_or_else(|| invalid("invalid full commit"))?;
+                let directory = store.path().join("spec/evidence").join(family).join(suite);
+                fs::create_dir_all(&directory)?;
+                fs::write(directory.join(format!("{short}.json")), raw)?;
+                let probe = if short == "000000000000" {
+                    "ffffffffffff"
+                } else {
+                    "000000000000"
+                };
+                let probe = directory.join(format!("{probe}.json"));
+                fs::write(&probe, b"{}")?;
+                sentinel = Some(probe);
+                command.args(["evidence", "gc", "--dry-run", "--json"]);
+            }
+            SourceKind::DecimalControl => return Ok(()),
+        }
+        let response = command
+            .arg("--repo")
+            .arg(store.path())
+            .arg("--no-project-config")
+            .arg("--config-root")
+            .arg(store.path().join("config"))
+            .output()?;
+        if !response.status.success() {
+            return Err(invalid(format!(
+                "Quoin source admission: {}",
+                String::from_utf8_lossy(&response.stderr).trim()
+            )));
+        }
+        let answer: Value = serde_json::from_slice(&response.stdout)?;
+        match kind {
+            SourceKind::Measurement => {
+                let points = answer
+                    .as_array()
+                    .ok_or_else(|| invalid("Quoin returned no measurement series"))?;
+                if points.is_empty()
+                    || points.iter().any(|point| {
+                        [
+                            "timestamp",
+                            "sourceRevision",
+                            "toolIdentity",
+                            "toolVersion",
+                            "configDigest",
+                        ]
+                        .iter()
+                        .any(|key| point.get(key) != record.get(*key))
+                    })
+                {
+                    return Err(invalid("Quoin did not confirm the staged measurement"));
+                }
+            }
+            SourceKind::Run | SourceKind::Finding => {
+                let files = answer["deleted"].as_array();
+                if answer["dryRun"] != true
+                    || !files.is_some_and(|paths| {
+                        paths.len() == 1
+                            && paths.first().and_then(Value::as_str).map(Path::new)
+                                == sentinel.as_deref()
+                    })
+                {
+                    return Err(invalid(
+                        "Quoin did not retain the staged run or finding as readable",
+                    ));
+                }
+            }
+            SourceKind::DecimalControl => {}
+        }
+        Ok(())
+    }
+}
 
 /// An admitted upstream export, plus the local exact-decimal control.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
@@ -188,7 +320,12 @@ pub(super) fn path_in(root: &Path, path: &Path) -> Result<PathBuf> {
 }
 
 #[implements("FR-165-AC-1", "FR-165-AC-2", "FR-167-AC-1")]
-pub(super) fn read_input(request: &Request, root: &Path, input: &Input) -> Result<Row> {
+pub(super) fn read_input(
+    request: &Request,
+    root: &Path,
+    input: &Input,
+    validator: Option<&Validator>,
+) -> Result<Row> {
     let source = path_in(root, &input.path)?;
     if fs::metadata(&source)?.len() > crate::MAX_IR_BYTES as u64 {
         return Err(invalid("source file exceeds the qualification size limit"));
@@ -200,7 +337,9 @@ pub(super) fn read_input(request: &Request, root: &Path, input: &Input) -> Resul
             input.path.display()
         )));
     }
-    let parsed = quoin_store::parse_strict_json(&raw).map_err(|e| invalid(e.to_string()))?;
+    let text_input = std::str::from_utf8(&raw).map_err(|error| invalid(error.to_string()))?;
+    agent_ix_semantic_ir::json::parse_rejecting_duplicates(text_input)
+        .map_err(|error| invalid(error.to_string()))?;
     let record: Value = serde_json::from_slice(&raw)?;
     let object = record
         .as_object()
@@ -211,21 +350,11 @@ pub(super) fn read_input(request: &Request, root: &Path, input: &Input) -> Resul
             if !matches!(wire_revision, Some(1 | 2)) {
                 return Err(unsupported("MeasurementCollection wire revision"));
             }
-            quoin_measurement::stored_measurement_collection(&parsed)
-                .map_err(|e| invalid(e.to_string()))?;
             text(object, "collectionId")?.to_owned()
         }
         SourceKind::Run | SourceKind::Finding => {
             if wire_revision != Some(1) {
                 return Err(unsupported("Quoin run/finding wire revision"));
-            }
-            match input.kind {
-                SourceKind::Run => {
-                    serde_json::from_value::<RunRecord>(record.clone())?;
-                }
-                _ => {
-                    serde_json::from_value::<FindingRecord>(record.clone())?;
-                }
             }
             let commit = text(object, "commit")?;
             if !hex(commit, 40) {
@@ -240,6 +369,15 @@ pub(super) fn read_input(request: &Request, root: &Path, input: &Input) -> Resul
             text(object, "id")?.to_owned()
         }
     };
+    if input.kind != SourceKind::DecimalControl {
+        validator
+            .ok_or_else(|| Error {
+                code: ErrorCode::Unavailable,
+                message: "provide the published Quoin 0.25.0 executable for source admission"
+                    .to_owned(),
+            })?
+            .admit(input.kind, &raw, object)?;
+    }
     Ok(Row {
         provenance: Lineage {
             repository: request.repository.clone(),

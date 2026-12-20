@@ -162,8 +162,11 @@ fn bytes(artifacts: &[Artifact], format: Format, overhead: u64) -> u64 {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
-    let [kind, binary, source, output] = args.as_slice() else {
-        return Err("usage: qa_workload qa|quoin SEMANTIC_QA SOURCE_ROOT OUTPUT_DIRECTORY".into());
+    let [kind, binary, validator, source, output] = args.as_slice() else {
+        return Err(
+            "usage: qa_workload qa|quoin SEMANTIC_QA QUOIN_0.25.0 SOURCE_ROOT OUTPUT_DIRECTORY"
+                .into(),
+        );
     };
     let workload = match kind.as_str() {
         "qa" => QA,
@@ -207,7 +210,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dataset = dataset.to_str().ok_or("dataset path encoding")?;
     let query_path = query_path.to_str().ok_or("query path encoding")?;
     let (manifest, conversion_peak_rss, conversion_elapsed_us) =
-        timed(binary, &["build", request_path, source, dataset])?;
+        timed(binary, &["build", request_path, source, dataset, validator])?;
     let manifest: Manifest = serde_json::from_value(manifest)?;
     let current = fs::read(Path::new(dataset).join("CURRENT"))?;
     let pointer: Value = serde_json::from_slice(&current)?;
