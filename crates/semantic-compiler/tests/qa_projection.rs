@@ -5,6 +5,7 @@
 use agent_ix_semantic_compiler::qa::{
     self, Format, Input, MeasurementQuery, Profile, Request, Snapshot, SourceKind, QUOIN_CONTRACT,
 };
+use ix_trace_rs::trace;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path, process::Command};
@@ -56,7 +57,7 @@ fn measurement(id: &str, timestamp: &str) -> Value {
     })
 }
 
-/// Trace: FR-166-AC-1, FR-166-AC-2, FR-167-AC-1
+#[trace("FR-166-AC-1", "FR-166-AC-2", "FR-167-AC-1")]
 #[test]
 fn cli_exact_values_preserve_absent_null_and_empty_lists() {
     let source = tempfile::tempdir().unwrap();
@@ -133,7 +134,13 @@ fn cli_exact_values_preserve_absent_null_and_empty_lists() {
     }
 }
 
-/// Trace: FR-165-AC-1, FR-167-AC-1, FR-167-AC-2, FR-168-AC-1, FR-169-AC-1
+#[trace(
+    "FR-165-AC-1",
+    "FR-167-AC-1",
+    "FR-167-AC-2",
+    "FR-168-AC-1",
+    "FR-169-AC-1"
+)]
 #[test]
 #[ignore = "requires the published Quoin 0.25.0 executable"]
 fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
@@ -228,7 +235,7 @@ fn mixed_partitions_and_schemas_preserve_lineage_and_query_answers() {
         .contains("artifact bytes differ"));
 }
 
-/// Trace: FR-165-AC-1, FR-167-AC-2
+#[trace("FR-165-AC-1", "FR-167-AC-2")]
 #[test]
 #[ignore = "requires the published Quoin 0.25.0 executable"]
 fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
@@ -329,7 +336,7 @@ fn source_admission_rejects_v2_without_attestation_and_undeclared_content() {
     .contains("unmapped member"));
 }
 
-/// Trace: FR-165-AC-2, FR-166-AC-1
+#[trace("FR-165-AC-2", "FR-166-AC-1")]
 #[test]
 #[ignore = "requires the published Quoin 0.25.0 executable"]
 fn scoped_native_run_and_finding_outcomes_survive() {

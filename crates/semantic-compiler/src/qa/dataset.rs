@@ -635,6 +635,7 @@ pub fn read(snapshot: &Snapshot, format: Format) -> Result<Vec<Value>> {
 mod tests {
     use super::*;
     use crate::qa::Input;
+    use ix_trace_rs::trace;
     use serde_json::json;
 
     fn request(root: &Path, id: &str) -> Request {
@@ -664,7 +665,7 @@ mod tests {
         }
     }
 
-    /// Trace: FR-168-AC-2
+    #[trace("FR-168-AC-2")]
     #[test]
     fn verified_generation_remains_pinned_at_publication_boundary() {
         let source = tempfile::tempdir().unwrap();
