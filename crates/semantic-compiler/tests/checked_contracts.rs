@@ -55,6 +55,7 @@ fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &
 }
 
 #[test]
+#[trace("FR-060-AC-3")]
 #[trace(
     "TC-2446",
     "TC-2447",
@@ -97,6 +98,11 @@ fn checked_contract_companion() {
     let work = tempfile::tempdir().unwrap();
     let root = work.path();
     let report = generate(&fixtures.join("fixture"), root);
+    run(
+        Command::new(Path::new(env!("CARGO")).with_file_name("rustfmt"))
+            .args(["--check", "--edition", "2021"])
+            .arg(root.join("generated/contracts/checked.rs")),
+    );
     assert!(
         report.contains("CONSTRUCT_MEMBER_UNENFORCED") && report.contains("/clauses"),
         "{report}"

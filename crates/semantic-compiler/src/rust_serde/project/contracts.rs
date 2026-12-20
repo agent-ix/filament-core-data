@@ -2,7 +2,7 @@
 
 use super::{fields, get, list, native_scalar, text, Artifact, Context, Entry};
 use crate::rust_serde::{
-    literals::rust_string,
+    literals::{const_item, rust_string, Literal},
     names::{self, NameCase},
 };
 use agent_ix_semantic_ir::json::Json;
@@ -50,7 +50,7 @@ fn content_id(ir: &Json) -> String {
     format!("sha256:{:x}", digest.finalize())
 }
 
-#[implements("FR-160-AC-1", "FR-160-AC-3", "FR-161-AC-3")]
+#[implements("FR-060-AC-3", "FR-160-AC-1", "FR-160-AC-3", "FR-161-AC-3")]
 pub(super) fn artifact(
     ir: &Json,
     context: &Context<'_>,
@@ -69,16 +69,20 @@ pub(super) fn artifact(
     }
     let package = get(ir, "package");
     let identity = text(package, "identity");
-    let mut output = format!(
+    let mut output = String::from(
         "// Generated Core Data contract calls. Include in a separate consumer.\n\
-         /// Content ID to be reviewed with a matching checked FSL handoff.\n\
-         pub const CONTENT_ID: &str = {};\n\
-         const PACKAGE: &str = {};\n\
-         const VERSION: &str = {};\n",
-        rust_string(&content_id(ir)),
-        rust_string(identity),
-        rust_string(text(package, "version")),
+         /// Content ID to be reviewed with a matching checked FSL handoff.\n",
     );
+    for (visibility, name, value) in [
+        ("pub ", "CONTENT_ID", content_id(ir)),
+        ("", "PACKAGE", identity.to_owned()),
+        ("", "VERSION", text(package, "version").to_owned()),
+    ] {
+        let literal = Literal::atom(rust_string(&value));
+        for line in const_item(visibility, name, "&str", &literal) {
+            let _ = writeln!(output, "{line}");
+        }
+    }
     for entry in entries {
         owner(&mut output, context, entry);
     }
@@ -167,12 +171,16 @@ fn owner(output: &mut String, context: &Context<'_>, entry: &Entry<'_>) {
         output,
         "
 /// Checked contracts for {name}.
+// Preserve the generated descriptor layout, including unbounded identities.
+#[rustfmt::skip]
 pub mod {module} {{
     use super::{{CONTENT_ID, PACKAGE, VERSION}};
     use checked_contracts::{{Check, Decision, Phase, Receiver, ReceiverModel, Runtime}};
     type Model = contract_model::{name};
     const RECEIVER: ReceiverModel = ReceiverModel {{
-        owner: {owner}, key: {key}, fields: {kinds},
+        owner: {owner},
+        key: {key},
+        fields: {kinds},
     }};",
         name = entry.name,
         module = entry.module,
@@ -184,12 +192,18 @@ pub mod {module} {{
         .filter(|clause| !used.contains(text(clause, "clauseId")));
     let _ = writeln!(output, "    /// Invariant checks declared on this receiver.\n    pub static INVARIANTS: &[Check] = &[");
     for clause in invariants {
-        check(output, entry, clause, "Invariant", "None");
+        check(output, entry, clause, "Invariant", "None", "        ");
     }
-    let _ = writeln!(output,
-        "    ];\n    /// Evaluate this receiver's current-state invariants.
+    let _ = writeln!(
+        output,
+        "    ];
+
+    /// Evaluate this receiver's current-state invariants.
     pub fn invariants(runtime: &Runtime<'_>, population: &str, value: &Model) -> Vec<Decision> {{
-        INVARIANTS.iter().map(|check| RECEIVER.invariant(runtime, check, Receiver {{ population, value }})).collect()
+        INVARIANTS
+            .iter()
+            .map(|check| RECEIVER.invariant(runtime, check, Receiver {{ population, value }}))
+            .collect()
     }}"
     );
     for operation in operations {
@@ -216,10 +230,27 @@ fn span(clause: &Json) -> String {
     )
 }
 
-fn check(output: &mut String, owner: &Entry<'_>, clause: &Json, phase: &str, callable: &str) {
+fn check(
+    output: &mut String,
+    owner: &Entry<'_>,
+    clause: &Json,
+    phase: &str,
+    callable: &str,
+    indent: &str,
+) {
     let _ = writeln!(
         output,
-        "Check {{ package: PACKAGE, version: VERSION, content_id: CONTENT_ID, owner: {}, clause: {}, span: {}, phase: Phase::{phase}, callable: {callable}, supported: {} }},",
+        "{indent}Check {{
+{indent}    package: PACKAGE,
+{indent}    version: VERSION,
+{indent}    content_id: CONTENT_ID,
+{indent}    owner: {},
+{indent}    clause: {},
+{indent}    span: {},
+{indent}    phase: Phase::{phase},
+{indent}    callable: {callable},
+{indent}    supported: {},
+{indent}}},",
         rust_string(owner.identity),
         rust_string(text(clause, "identity")),
         span(clause),
@@ -272,10 +303,17 @@ fn render_operation(
     pub mod {module} {{
         use super::{{CONTENT_ID, PACKAGE, VERSION, Model, RECEIVER}};
         use checked_contracts::{{Callable, Check, Completion, Decision, Failure, Operation, Phase, Receiver, Runtime}};
-        const CALLABLE: Callable = Callable {{ identity: {}, name: {} }};
-        static OPERATION: Operation = Operation {{
-            receiver: RECEIVER, callable: CALLABLE, parameters: {parameter_kind}, result: {result_kind},
+        const CALLABLE: Callable = Callable {{
+            identity: {},
+            name: {},
         }};
+        static OPERATION: Operation = Operation {{
+            receiver: RECEIVER,
+            callable: CALLABLE,
+            parameters: {parameter_kind},
+            result: {result_kind},
+        }};
+
         /// Native arguments captured before the operation.
         #[derive(serde::Serialize)]
         pub struct Arguments {{",
@@ -293,7 +331,9 @@ fn render_operation(
             };
             let _ = writeln!(
                 output,
-                "/// Native argument.\n#[serde(rename = {param_name}{omit})]\npub {name}: {},",
+                "            /// Native argument.
+            #[serde(rename = {param_name}{omit})]
+            pub {name}: {},",
                 ty.replace("crate::", "contract_model::")
             );
         }
@@ -302,44 +342,66 @@ fn render_operation(
     for (member, upper, phase) in [("pre", "BEFORE", "Before"), ("post", "AFTER", "After")] {
         let _ = writeln!(
             output,
-            "/// Checks for this boundary.\npub static {upper}: &[Check] = &["
+            "\n        /// Checks for this boundary.\n        pub static {upper}: &[Check] = &["
         );
         for clause in list(operation, member).iter().filter_map(Json::as_str) {
             if let Some(clause) = clauses
                 .iter()
                 .find(|candidate| text(candidate, "clauseId") == clause)
             {
-                check(output, entry, clause, phase, "Some(CALLABLE)");
+                check(
+                    output,
+                    entry,
+                    clause,
+                    phase,
+                    "Some(CALLABLE)",
+                    "            ",
+                );
             }
         }
-        let _ = writeln!(output, "];");
+        let _ = writeln!(output, "        ];");
     }
     let _ = writeln!(
         output,
         "
-/// Prior state and arguments for this operation.
-#[derive(Debug)]
-pub struct Invocation(checked_contracts::Capture);
+        /// Prior state and arguments for this operation.
+        #[derive(Debug)]
+        pub struct Invocation(checked_contracts::Capture);
 
-/// Capture the native receiver and arguments before executing the operation.
-pub fn prepare(population: &str, value: &Model, arguments: &Arguments) -> Result<Invocation, Failure> {{
-    OPERATION.prepare(Receiver {{ population, value }}, arguments).map(Invocation)
-}}
+        /// Capture the native receiver and arguments before executing the operation.
+        pub fn prepare(
+            population: &str,
+            value: &Model,
+            arguments: &Arguments,
+        ) -> Result<Invocation, Failure> {{
+            OPERATION
+                .prepare(Receiver {{ population, value }}, arguments)
+                .map(Invocation)
+        }}
 
-impl Invocation {{
-    /// Run the preconditions using the captured prior inputs.
-    pub fn before(&self, runtime: &Runtime<'_>) -> Vec<Decision> {{
-        BEFORE.iter().map(|check| self.0.before(runtime, check)).collect()
-    }}
+        impl Invocation {{
+            /// Run the preconditions using the captured prior inputs.
+            pub fn before(&self, runtime: &Runtime<'_>) -> Vec<Decision> {{
+                BEFORE.iter().map(|check| self.0.before(runtime, check)).collect()
+            }}
 
-    /// Run the postconditions after the application reports completion.
-    pub fn after(&self, runtime: &Runtime<'_>, final_state: Option<(&str, &Model)>, result: Completion<&{result_type}>) -> Vec<Decision> {{
-        AFTER.iter().map(|check| {{
-            let receiver = final_state.map(|(population, value)| Receiver {{ population, value }});
-            self.0.after(runtime, check, receiver, result)
-        }}).collect()
-    }}
-}}
-}}",
+            /// Run the postconditions after the application reports completion.
+            pub fn after(
+                &self,
+                runtime: &Runtime<'_>,
+                final_state: Option<(&str, &Model)>,
+                result: Completion<&{result_type}>,
+            ) -> Vec<Decision> {{
+                AFTER
+                    .iter()
+                    .map(|check| {{
+                        let receiver =
+                            final_state.map(|(population, value)| Receiver {{ population, value }});
+                        self.0.after(runtime, check, receiver, result)
+                    }})
+                    .collect()
+            }}
+        }}
+    }}",
     );
 }
