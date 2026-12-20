@@ -75,8 +75,9 @@ impl Artifact {
                 "evidence subject path must stay in its run directory",
             ));
         }
+        let root = root.canonicalize()?;
         let file = root.join(&self.path).canonicalize()?;
-        if !file.starts_with(root) || file_digest(&file)? != self.sha256 {
+        if !file.starts_with(&root) || file_digest(&file)? != self.sha256 {
             return Err(invalid(format!(
                 "evidence subject mismatch at {}",
                 self.path.display()
@@ -137,11 +138,15 @@ impl Run {
     }
 
     fn ir(&self) -> io::Result<Vec<u8>> {
-        let file = self.receipt.subject("ir")?.verify(&self.root)?;
+        let subject = self.receipt.subject("ir")?;
+        let file = subject.verify(&self.root)?;
         let mut bytes = Vec::new();
         fs::File::open(file)?
             .take(crate::MAX_IR_BYTES as u64 + 1)
             .read_to_end(&mut bytes)?;
+        if sha256(&bytes) != subject.sha256 {
+            return Err(invalid("retained IR changed before admission"));
+        }
         Ok(bytes)
     }
 }
