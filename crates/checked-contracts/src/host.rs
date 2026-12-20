@@ -133,7 +133,7 @@ struct ArchivedCapture {
     content = "value",
     deny_unknown_fields
 )]
-enum Returned {
+enum HostCompletion {
     Returned(Value),
     Void,
     Missing,
@@ -157,7 +157,7 @@ enum Call {
     After {
         capture: ArchivedCapture,
         final_state: Option<Observation>,
-        completion: Returned,
+        completion: HostCompletion,
     },
 }
 
@@ -445,13 +445,13 @@ fn operate(
             ..
         } => {
             let completion = match completion {
-                Returned::Missing => Completion::Missing,
-                Returned::Skipped => Completion::Skipped,
-                Returned::Failed => Completion::Failed,
-                Returned::Void if matches!(operation.result, ResultShape::Void) => {
+                HostCompletion::Missing => Completion::Missing,
+                HostCompletion::Skipped => Completion::Skipped,
+                HostCompletion::Failed => Completion::Failed,
+                HostCompletion::Void if matches!(operation.result, ResultShape::Void) => {
                     Completion::Returned(&Value::Null)
                 }
-                Returned::Returned(result) if !matches!(operation.result, ResultShape::Void) => {
+                HostCompletion::Returned(result) if !matches!(operation.result, ResultShape::Void) => {
                     Completion::Returned(result)
                 }
                 _ => return Err(FailureCode::InvalidInput.into()),
