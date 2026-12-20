@@ -565,3 +565,80 @@ pub fn read(snapshot: &Snapshot, format: Format) -> Result<Vec<Value>> {
     selected_rows(snapshot, format, |_| true)
         .map(|(_, rows)| rows.into_iter().map(|(_, row)| row).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::qa::{Input, QUOIN_CONTRACT};
+    use serde_json::json;
+
+    fn request(root: &Path, id: &str) -> Request {
+        let source = format!("{id}.json");
+        let raw = serde_json::to_vec(&json!({
+            "schemaVersion":1,"suite":id,"timestamp":"2026-08-26T04:32:00Z",
+            "commit":"1111111111111111111111111111111111111111","tool":"manual",
+            "findings":[],"rulesEvaluated":2,
+        }))
+        .unwrap();
+        fs::write(root.join(&source), &raw).unwrap();
+        Request {
+            repository: "agent-ix/example".to_owned(),
+            revision: "0".repeat(40),
+            contract_revision: QUOIN_CONTRACT.to_owned(),
+            workload: "test".to_owned(),
+            materialized_at: "2026-12-20T00:00:00Z".to_owned(),
+            profile: Profile::Full,
+            inputs: vec![Input {
+                path: source.into(),
+                digest: digest(&raw),
+                kind: SourceKind::Finding,
+                schema_revision: 2,
+                partition_spec: 2,
+                source_uri: None,
+            }],
+        }
+    }
+
+    /// Trace: FR-168-AC-2
+    #[test]
+    fn verified_generation_remains_pinned_at_publication_boundary() {
+        let source = tempfile::tempdir().unwrap();
+        let destination = tempfile::tempdir().unwrap();
+        let path = destination.path();
+        let first = request(source.path(), "first");
+        let second = request(source.path(), "second");
+
+        let refuse = |temp: tempfile::NamedTempFile, _: &Path| {
+            let pointer: Pointer = serde_json::from_slice(&fs::read(temp.path())?)?;
+            let staged = Snapshot::at(path.join(&pointer.generation), &pointer.digest)?;
+            for format in [Format::Ipc, Format::Parquet] {
+                assert_eq!(read(&staged, format)?[0]["record"]["suite"], "second");
+            }
+            Err(std::io::Error::other("injected publication failure").into())
+        };
+        assert!(build(second.clone(), source.path(), path, refuse).is_err());
+        assert!(!path.join(CURRENT).exists());
+        publish(first, source.path(), path).unwrap();
+        let pinned = Snapshot::open(path).unwrap();
+        let error = build(second.clone(), source.path(), path, refuse).unwrap_err();
+        assert!(error.to_string().contains("injected publication failure"));
+        let also_first = Snapshot::open(path).unwrap();
+        for format in [Format::Ipc, Format::Parquet] {
+            assert_eq!(
+                read(&also_first, format).unwrap()[0]["record"]["suite"],
+                "first"
+            );
+        }
+        publish(second, source.path(), path).unwrap();
+        for format in [Format::Ipc, Format::Parquet] {
+            assert_eq!(
+                read(&Snapshot::open(path).unwrap(), format).unwrap()[0]["record"]["suite"],
+                "second"
+            );
+            assert_eq!(
+                read(&pinned, format).unwrap()[0]["record"]["suite"],
+                "first"
+            );
+        }
+    }
+}
