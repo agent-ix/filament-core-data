@@ -174,6 +174,7 @@ macro_rules! rust_error {
 
 mod constructs;
 mod contracts;
+pub(crate) use contracts::descriptor as contract_descriptor;
 mod defaults;
 mod fields;
 mod graph;

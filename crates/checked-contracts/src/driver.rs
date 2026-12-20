@@ -2,7 +2,7 @@
 
 use crate::{
     input::{ReceiverId, Snapshot},
-    ApprovedPackage, Check, Failure, FailureCode, ModelSource, NativeValue, Verdict,
+    ApprovedPackage, CheckRef, Failure, FailureCode, ModelSource, NativeValue, Verdict,
 };
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ pub(crate) enum Input<'a> {
     Invocation {
         pre: &'a Snapshot,
         post: Option<&'a Snapshot>,
-        parameters: &'a BTreeMap<&'static str, NativeValue>,
+        parameters: &'a BTreeMap<String, NativeValue>,
         result: Option<NativeValue>,
     },
 }
@@ -144,7 +144,7 @@ struct Invocation<'a> {
     pre: SnapshotRef,
     #[serde(skip_serializing_if = "Option::is_none")]
     post: Option<SnapshotRef>,
-    parameters: &'a BTreeMap<&'static str, NativeValue>,
+    parameters: &'a BTreeMap<String, NativeValue>,
     #[serde(skip_serializing_if = "Option::is_none")]
     result: Option<Option<&'a NativeValue>>,
     created: [(); 0],
@@ -191,7 +191,7 @@ fn snapshot(
 #[implements("FR-162-AC-2", "FR-163-AC-1")]
 fn observations<'a>(
     directory: &Path,
-    check: &Check,
+    check: &CheckRef<'_>,
     selector: &'a str,
     input: &'a Input<'_>,
 ) -> Result<Clause<'a>, Failure> {
@@ -265,7 +265,7 @@ pub(crate) fn run(
     driver: &Path,
     directory: &Path,
     approval: &ApprovedPackage,
-    check: &Check,
+    check: &CheckRef<'_>,
     selector: &str,
     input: Input<'_>,
 ) -> Result<Verdict, Failure> {

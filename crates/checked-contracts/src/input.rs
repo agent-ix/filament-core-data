@@ -1,13 +1,14 @@
 //! Native projections and phase-specific inputs for checked observations.
 
-use crate::{Callable, Check, Decision, Failure, FailureCode, Phase, Runtime};
+use crate::{CallableRef, CheckRef, DecisionRef, Failure, FailureCode, Phase, Runtime};
 use ix_trace_rs::implements;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
 /// Qualified scalar kinds at the pinned FSL observation boundary.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ValueKind {
     /// A Boolean.
     Boolean,
@@ -61,14 +62,17 @@ fn integer(value: &str) -> Result<NativeValue, Failure> {
 }
 
 /// Projection derived from the same record as the generated Serde model.
+pub type ReceiverModel = ReceiverModelRef<'static>;
+
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug)]
-pub struct ReceiverModel {
+pub struct ReceiverModelRef<'a> {
     /// Full Core Data owner identity.
-    pub owner: &'static str,
+    pub owner: &'a str,
     /// The model-declared identity member, when a scalar key is supported.
-    pub key: Option<&'static str>,
+    pub key: Option<&'a str>,
     /// Ordered wire field names and scalar kinds, or an unsupported shape.
-    pub fields: Option<&'static [(&'static str, ValueKind)]>,
+    pub fields: Option<&'a [(&'a str, ValueKind)]>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -110,12 +114,12 @@ pub(crate) struct Snapshot {
     #[serde(skip)]
     pub(crate) id: ReceiverId,
     #[serde(rename = "type")]
-    pub(crate) owner: &'static str,
+    pub(crate) owner: String,
     pub(crate) key: String,
-    pub(crate) fields: BTreeMap<&'static str, NativeValue>,
+    pub(crate) fields: BTreeMap<String, NativeValue>,
 }
 
-impl ReceiverModel {
+impl ReceiverModelRef<'_> {
     #[implements("FR-162-AC-1", "FR-162-AC-2", "FR-163-AC-2")]
     fn snapshot<T: Serialize>(
         self,
@@ -140,11 +144,11 @@ impl ReceiverModel {
             .iter()
             .map(|(name, kind)| {
                 let value = wire.get(name).ok_or(FailureCode::MissingInput)?;
-                Ok((*name, kind.encode(value)?))
+                Ok(((*name).to_owned(), kind.encode(value)?))
             })
             .collect::<Result<_, Failure>>()?;
         Ok(Snapshot {
-            owner: self.owner,
+            owner: self.owner.to_owned(),
             id: ReceiverId {
                 population: receiver.population.to_owned(),
                 key: key.clone(),
@@ -156,12 +160,12 @@ impl ReceiverModel {
 
     /// Checks the selected invariant on this native snapshot.
     #[implements("FR-162-AC-1")]
-    pub fn invariant<T: Serialize>(
+    pub fn invariant<'a, T: Serialize>(
         self,
         runtime: &Runtime<'_>,
-        check: &'static Check,
+        check: &'a CheckRef<'a>,
         receiver: &Receiver<'_, T>,
-    ) -> Decision {
+    ) -> DecisionRef<'a> {
         let outcome = (|| {
             if check.owner != self.owner || check.phase != Phase::Invariant {
                 return Err(FailureCode::Binding.into());
@@ -169,29 +173,35 @@ impl ReceiverModel {
             let current = self.snapshot(receiver, false)?;
             runtime.evaluate(check, crate::driver::Input::Current(&current))
         })();
-        Decision { check, outcome }
+        DecisionRef { check, outcome }
     }
 }
 
 /// One generated operation schema and its typed boundary helpers.
-#[derive(Debug)]
-pub struct Operation {
+pub type Operation = OperationRef<'static>;
+
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct OperationRef<'a> {
     /// Receiver shape from the generated record.
-    pub receiver: ReceiverModel,
+    pub receiver: ReceiverModelRef<'a>,
     /// Full operation identity and name.
-    pub callable: Callable,
+    pub callable: CallableRef<'a>,
     /// Argument wire names and kinds, or an unsupported parameter shape.
-    pub parameters: Option<&'static [(&'static str, ValueKind)]>,
+    pub parameters: Option<&'a [(&'a str, ValueKind)]>,
     /// Void or supported result kind, or an unsupported result shape.
     pub result: Option<Option<ValueKind>>,
 }
 
 /// Immutable prior state and encoded arguments for one application invocation.
+pub type Capture = CaptureRef<'static>;
+
+#[doc(hidden)]
 #[derive(Debug)]
-pub struct Capture {
-    operation: &'static Operation,
+pub struct CaptureRef<'a> {
+    operation: OperationRef<'a>,
     snapshot: Snapshot,
-    parameters: BTreeMap<&'static str, NativeValue>,
+    parameters: BTreeMap<String, NativeValue>,
 }
 
 /// Application completion passed to an After check.
@@ -207,50 +217,54 @@ pub enum Completion<T> {
     Failed,
 }
 
-impl Operation {
+impl<'a> OperationRef<'a> {
     /// Captures the receiver and arguments before the application mutates state.
     #[implements("FR-162-AC-2")]
     pub fn prepare<T: Serialize, A: Serialize>(
-        &'static self,
+        &self,
         prior: &Receiver<'_, T>,
         arguments: &A,
-    ) -> Result<Capture, Failure> {
+    ) -> Result<CaptureRef<'a>, Failure> {
         let fields = self.parameters.ok_or(FailureCode::Unsupported)?;
         let arguments = serde_json::to_value(arguments).map_err(|_| FailureCode::InvalidInput)?;
         let parameters = fields
             .iter()
             .map(|(name, kind)| {
                 let value = arguments.get(name).ok_or(FailureCode::MissingInput)?;
-                Ok((*name, kind.encode(value)?))
+                Ok(((*name).to_owned(), kind.encode(value)?))
             })
             .collect::<Result<_, Failure>>()?;
-        Ok(Capture {
-            operation: self,
+        Ok(CaptureRef {
+            operation: *self,
             snapshot: self.receiver.snapshot(prior, true)?,
             parameters,
         })
     }
 }
 
-impl Capture {
+impl CaptureRef<'_> {
+    pub(crate) fn receiver_id(&self) -> &ReceiverId {
+        &self.snapshot.id
+    }
+
     /// Checks a precondition using the captured pre-state and arguments.
     #[implements("FR-162-AC-2")]
-    pub fn before(&self, runtime: &Runtime<'_>, check: &'static Check) -> Decision {
+    pub fn before<'a>(&self, runtime: &Runtime<'_>, check: &'a CheckRef<'a>) -> DecisionRef<'a> {
         let outcome = self
             .match_check(check, Phase::Before)
             .and_then(|()| runtime.evaluate(check, self.invocation(None, None)));
-        Decision { check, outcome }
+        DecisionRef { check, outcome }
     }
 
     /// Checks a postcondition after application completion.
     #[implements("FR-163-AC-1", "FR-163-AC-2", "FR-163-AC-3")]
-    pub fn after<T: Serialize, R: Serialize>(
+    pub fn after<'a, T: Serialize, R: Serialize>(
         &self,
         runtime: &Runtime<'_>,
-        check: &'static Check,
+        check: &'a CheckRef<'a>,
         final_state: Option<&Receiver<'_, T>>,
         completion: Completion<R>,
-    ) -> Decision {
+    ) -> DecisionRef<'a> {
         let outcome = (|| {
             self.match_check(check, Phase::After)?;
             let result = match completion {
@@ -274,10 +288,10 @@ impl Capture {
                 .transpose()?;
             runtime.evaluate(check, self.invocation(Some(&post), result))
         })();
-        Decision { check, outcome }
+        DecisionRef { check, outcome }
     }
 
-    fn match_check(&self, check: &Check, phase: Phase) -> Result<(), Failure> {
+    fn match_check(&self, check: &CheckRef<'_>, phase: Phase) -> Result<(), Failure> {
         if check.phase == phase
             && check.owner == self.operation.receiver.owner
             && check.callable == Some(self.operation.callable)

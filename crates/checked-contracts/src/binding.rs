@@ -1,6 +1,6 @@
 //! Preflight identity checks and staging for a reviewed FSL handoff.
 
-use crate::{driver, Check, Failure, FailureCode, Phase, Verdict};
+use crate::{driver, CheckRef, Failure, FailureCode, Phase, Verdict};
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -9,6 +9,8 @@ use std::{
     collections::BTreeSet,
     fs,
     path::{Component, Path},
+    process::Command,
+    sync::OnceLock,
 };
 use tempfile::TempDir;
 
@@ -89,6 +91,7 @@ pub struct Runtime<'a> {
     driver: &'a Path,
     directory: &'a Path,
     approval: &'a ApprovedPackage,
+    version: OnceLock<Result<(), Failure>>,
 }
 
 fn phase(phase: Phase) -> &'static str {
@@ -114,13 +117,14 @@ impl<'a> Runtime<'a> {
             driver,
             directory,
             approval,
+            version: OnceLock::new(),
         }
     }
 
     #[implements("FR-161-AC-1", "FR-161-AC-2", "FR-161-AC-3")]
     pub(crate) fn evaluate(
         &self,
-        check: &Check,
+        check: &CheckRef<'_>,
         input: driver::Input<'_>,
     ) -> Result<Verdict, Failure> {
         let approval = self.approval;
@@ -149,6 +153,7 @@ impl<'a> Runtime<'a> {
             return Err(FailureCode::Stale.into());
         }
         let selector = verify_claim(check, approval, claim, &checked)?;
+        self.version.get_or_init(|| verify_runtime(self.driver)).clone()?;
         driver::run(
             self.driver,
             scratch.path(),
@@ -196,6 +201,25 @@ impl<'a> Runtime<'a> {
     }
 }
 
+#[implements("FR-186-AC-2")]
+fn verify_runtime(driver: &Path) -> Result<(), Failure> {
+    if !driver.is_absolute() {
+        return Err(FailureCode::Unavailable.into());
+    }
+    let output = Command::new(driver)
+        .arg("--version")
+        .output()
+        .map_err(|_| FailureCode::Unavailable)?;
+    let expected = ["0.3.1", "FSL revision: b6d0ca0266dc885088d79e7fe696602ca6391b8c"];
+    if output.status.success()
+        && std::str::from_utf8(&output.stdout).is_ok_and(|text| text.lines().eq(expected))
+    {
+        Ok(())
+    } else {
+        Err(FailureCode::IncompatibleRuntime.into())
+    }
+}
+
 fn safe_relative(path: &Path) -> bool {
     path.components().next().is_some()
         && path
@@ -210,7 +234,7 @@ fn read_document(path: &Path) -> Result<Value, Failure> {
 
 #[implements("FR-161-AC-1")]
 fn verify_claim<'a>(
-    check: &Check,
+    check: &CheckRef<'_>,
     approval: &ApprovedPackage,
     binding: &'a ApprovedClaim,
     checked: &Value,

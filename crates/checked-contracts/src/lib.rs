@@ -4,17 +4,23 @@
 mod binding;
 mod driver;
 mod input;
+#[doc(hidden)]
+pub mod host;
 
 pub use binding::{ApprovedClaim, ApprovedFile, ApprovedPackage, ModelSource, Runtime};
 pub use input::{Capture, Completion, NativeValue, Operation, Receiver, ReceiverModel, ValueKind};
 
 /// Source coordinates of a clause in the native model.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct SourceSpan {
+pub type SourceSpan = SourceSpanRef<'static>;
+
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceSpanRef<'a> {
     /// Semantic source document identity.
-    pub source: &'static str,
+    pub source: &'a str,
     /// Package-relative source path.
-    pub path: &'static str,
+    pub path: &'a str,
     /// Start (line, column).
     pub start: (i64, i64),
     /// End (line, column).
@@ -22,7 +28,8 @@ pub struct SourceSpan {
 }
 
 /// Boundary at which an admitted claim is evaluated.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Phase {
     /// A current-state invariant.
     Invariant,
@@ -33,39 +40,50 @@ pub enum Phase {
 }
 
 /// Identifies an operation on its declaring model.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Callable {
+pub type Callable = CallableRef<'static>;
+
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CallableRef<'a> {
     /// Full native operation identity.
-    pub identity: &'static str,
+    pub identity: &'a str,
     /// Operation name on the declaring model.
-    pub name: &'static str,
+    pub name: &'a str,
 }
 
 /// A check generated from one admitted native clause.
-#[derive(Clone, Copy, Debug)]
-pub struct Check {
+pub type Check = CheckRef<'static>;
+
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CheckRef<'a> {
     /// Native package identity.
-    pub package: &'static str,
+    pub package: &'a str,
     /// Native package version.
-    pub version: &'static str,
+    pub version: &'a str,
     /// Reviewed content ID to match before evaluation.
-    pub content_id: &'static str,
+    pub content_id: &'a str,
     /// Full declaring type identity.
-    pub owner: &'static str,
+    pub owner: &'a str,
     /// Full clause identity.
-    pub clause: &'static str,
+    pub clause: &'a str,
     /// Original clause location when one was authored.
-    pub span: Option<SourceSpan>,
+    #[serde(borrow)]
+    pub span: Option<SourceSpanRef<'a>>,
     /// Contract boundary.
     pub phase: Phase,
     /// Declaring operation for operation boundaries.
-    pub callable: Option<Callable>,
+    #[serde(borrow)]
+    pub callable: Option<CallableRef<'a>>,
     /// Whether the clause language is supported by this adapter.
     pub supported: bool,
 }
 
 /// Decisive outcome of a selected FSL claim.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Verdict {
     /// FSL established the claim.
     Holds,
@@ -74,7 +92,8 @@ pub enum Verdict {
 }
 
 /// Why a checked call produced no verdict.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FailureCode {
     /// The approved native content or revision does not match.
     Stale,
@@ -92,6 +111,8 @@ pub enum FailureCode {
     OperationFailed,
     /// The driver is unavailable.
     Unavailable,
+    /// The configured executable does not identify the qualified FSL revision.
+    IncompatibleRuntime,
     /// The driver declined the selected check.
     Refused,
     /// The monitor did not finish evaluation.
@@ -105,7 +126,7 @@ pub enum FailureCode {
 }
 
 /// Reason and optional FSL cause without a decisive verdict.
-#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
+#[derive(Clone, Debug, Eq, PartialEq, thiserror::Error, serde::Serialize)]
 #[error("{code:?}")]
 pub struct Failure {
     /// Stable classification for application decisions.
@@ -121,10 +142,13 @@ impl From<FailureCode> for Failure {
 }
 
 /// Report from an attempted check with its native diagnostic identity.
-#[derive(Debug)]
-pub struct Decision {
+pub type Decision = DecisionRef<'static>;
+
+#[doc(hidden)]
+#[derive(Debug, serde::Serialize)]
+pub struct DecisionRef<'a> {
     /// The selected native clause, owner, phase and source span.
-    pub check: &'static Check,
+    pub check: &'a CheckRef<'a>,
     /// The verdict or classified non-verdict.
     pub outcome: Result<Verdict, Failure>,
 }
