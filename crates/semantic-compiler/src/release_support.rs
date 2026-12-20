@@ -144,14 +144,6 @@ impl Run {
                 receipt_path.display()
             ))
         })?;
-        for (name, artifact) in &receipt.subjects {
-            artifact.verify(&root).map_err(|error| {
-                invalid(format!(
-                    "retained subject {name} at {}: {error}",
-                    artifact.path.display()
-                ))
-            })?;
-        }
         Ok(Self {
             root,
             receipt,
@@ -159,9 +151,31 @@ impl Run {
         })
     }
 
+    fn verify_subject(&self, name: &str, artifact: &Artifact) -> io::Result<PathBuf> {
+        artifact.verify(&self.root).map_err(|error| {
+            invalid(format!(
+                "retained subject {name} at {}: {error}",
+                artifact.path.display()
+            ))
+        })
+    }
+
+    fn technical_holds(&self) -> Vec<String> {
+        let mut holds = self.receipt.technical_holds.clone();
+        let verified = self
+            .receipt
+            .subjects
+            .iter()
+            .try_for_each(|(name, artifact)| self.verify_subject(name, artifact).map(|_| ()));
+        if let Err(error) = verified.and_then(|()| self.verify_technical()) {
+            holds.push(error.to_string());
+        }
+        holds
+    }
+
     fn ir(&self) -> io::Result<Vec<u8>> {
         let subject = self.receipt.subject("ir")?;
-        let file = subject.verify(&self.root)?;
+        let file = self.verify_subject("ir", subject)?;
         let mut bytes = Vec::new();
         fs::File::open(file)?
             .take(crate::MAX_IR_BYTES as u64 + 1)
@@ -593,7 +607,13 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
 }
 
 fn admitted(run: &Run, side: &str) -> io::Result<Value> {
-    let bytes = run.ir()?;
+    // Only the exact cataloged archive and IR may enter a strict comparison.
+    let bytes = run
+        .receipt
+        .subject("compiler")
+        .and_then(|subject| run.verify_subject("compiler", subject))
+        .and_then(|_| run.ir())
+        .map_err(|error| invalid(format!("{side}: {error}")))?;
     let ir =
         read_ir(&bytes, ImportedExports::Unknown).map_err(|error| invalid(error.to_string()))?;
     let findings = ir
@@ -768,20 +788,14 @@ pub fn qualify(
         }
     };
     qualification.candidate_revision = candidate.receipt.source_revision.clone();
-    qualification
-        .technical_holds
-        .clone_from(&candidate.receipt.technical_holds);
-    if let Err(error) = candidate.verify_technical() {
-        qualification.technical_holds.push(error.to_string());
+    qualification.technical_holds = candidate.technical_holds();
+    if let Err(error) = evaluate(authority, &candidate, options, &mut qualification) {
+        qualification.program_holds.push(error.to_string());
     }
     if !qualification.technical_passed() {
         qualification
             .program_holds
             .push("local technical qualification is incomplete".into());
-        return qualification;
-    }
-    if let Err(error) = evaluate(authority, &candidate, options, &mut qualification) {
-        qualification.program_holds.push(error.to_string());
     }
     qualification
 }
@@ -811,15 +825,22 @@ fn evaluate(
     match (predecessor, &options.predecessor_run) {
         (None, None) => qualification.structural = "initial",
         (Some(predecessor), Some(path)) => {
-            let previous = Run::open(path)?;
+            let previous = Run::open(path).inspect_err(|error| {
+                qualification
+                    .technical_holds
+                    .push(format!("predecessor: {error}"));
+            })?;
             if !predecessor.matches(&previous) {
                 return Err(invalid(
                     "supplied predecessor is not the immediate catalog predecessor",
                 ));
             }
-            previous
-                .verify_technical()
-                .map_err(|error| invalid(format!("predecessor technical observations: {error}")))?;
+            qualification.technical_holds.extend(
+                previous
+                    .technical_holds()
+                    .into_iter()
+                    .map(|hold| format!("predecessor: {hold}")),
+            );
             let old = admitted(&previous, "predecessor")?;
             let empty = json!({"consumerEvidenceStatus":"unknown"});
             let input = program
@@ -858,11 +879,6 @@ fn evaluate(
     );
     qualification.gates = program.gates;
     qualification.matrix = program.matrix;
-    if !qualification.technical_passed() {
-        qualification
-            .program_holds
-            .push("local technical qualification is incomplete".into());
-    }
     if options.historical {
         qualification
             .program_holds

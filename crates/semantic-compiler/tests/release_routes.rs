@@ -232,14 +232,14 @@ fn release(root: &Path, id: &str) -> Value {
         "requiredGates":gates,"requiredMatrix":matrix})
 }
 
-fn program(target: &Value, predecessor: &Value) -> Value {
+fn program(target: &Value, predecessor: Option<&Value>) -> Value {
     let evidence = target["requiredMatrix"][0]["artifact"].clone();
     let gates = target["requiredGates"].as_array().unwrap().iter().map(|row| json!({
         "key":row["key"],"disposition":if row["applicable"] == true {"pass"} else {"not-applicable"},
         "reviewRecord":"reviewed fixture scope","evidence":evidence,"reason":"controlled fixture decision"
     })).collect::<Vec<_>>();
     json!({"generation":"fixture","candidateReceipt":target["receiptSha256"],
-        "predecessorReceipt":predecessor["receiptSha256"],"gates":gates,
+        "predecessorReceipt":predecessor.map(|old| &old["receiptSha256"]),"gates":gates,
         "matrix":target["requiredMatrix"],"diffInputs":{}})
 }
 
@@ -279,7 +279,7 @@ fn canonical_git_and_adjacent_comparisons_run_through_both_commands() {
         fixture(&candidate, 2, &serde_json::to_vec(&pair["new"]).unwrap()).unwrap();
         let first = release(&old, "first");
         let target = release(&candidate, "current");
-        let mut observations = program(&target, &first);
+        let mut observations = program(&target, Some(&first));
         let evidence = candidate.join("program.json");
         let mut catalog = json!({"generation":"fixture","initialRelease":"first","qualified":[first],"target":target});
         let set_evidence = |catalog: &mut Value, observations: &Value| {
@@ -370,20 +370,16 @@ fn canonical_git_and_adjacent_comparisons_run_through_both_commands() {
 }
 
 #[test]
-#[trace(
-    "FR-158-AC-7",
-    "FR-170-AC-2",
-    "FR-171-AC-1",
-    "FR-171-AC-2",
-    "TC-2486",
-    "TC-2487"
-)]
-fn both_routes_persist_subject_and_admission_holds_without_a_strict_report() {
+#[trace("FR-007-AC-4", "FR-158-AC-7", "FR-170-AC-2", "FR-171-AC-2", "TC-2487")]
+fn both_routes_retain_comparisons_for_technical_holds_on_exact_admitted_pairs() {
     let mut harness = Harness::new();
     for scenario in [
         "missing-subject",
         "corrupt-subject",
+        "predecessor-technical-hold",
         "missing-receipt",
+        "corrupt-archive",
+        "corrupt-ir",
         "invalid-old",
         "invalid-new",
     ] {
@@ -421,32 +417,145 @@ fn both_routes_persist_subject_and_admission_holds_without_a_strict_report() {
                 .remove("rust-install");
             write_json(&receipt, &content).unwrap();
         }
+        if scenario == "predecessor-technical-hold" {
+            let receipt = old.join("qualification-inputs.json");
+            let mut content = read(&receipt);
+            content["technicalHolds"] = json!(["archived predecessor check failed"]);
+            write_json(&receipt, &content).unwrap();
+        }
         let first = release(&old, "first");
-        let target = release(&candidate, "second");
+        let mut target = release(&candidate, "second");
+        let evidence = candidate.join("program.json");
+        write_json(&evidence, &program(&target, Some(&first))).unwrap();
+        target["programSha256"] = digest(&fs::read(&evidence).unwrap()).into();
         let catalog = json!({"generation":"fixture","initialRelease":"first","qualified":[first],"target":target});
         let commit = harness.commit(&catalog);
-        if scenario == "corrupt-subject" {
-            fs::write(candidate.join("corpus"), b"broken").unwrap();
+        match scenario {
+            "corrupt-subject" => fs::write(candidate.join("corpus"), b"broken").unwrap(),
+            "corrupt-archive" => fs::write(old.join("compiler"), b"broken").unwrap(),
+            "corrupt-ir" => fs::write(candidate.join("ir"), &invalid).unwrap(),
+            "missing-receipt" => {
+                fs::remove_file(candidate.join("qualification-inputs.json")).unwrap()
+            }
+            _ => {}
         }
-        if scenario == "missing-receipt" {
-            fs::remove_file(candidate.join("qualification-inputs.json")).unwrap();
-        }
-        let (hold, strict) =
-            harness.assess(&candidate, Some(&old), None, AuthorityCase::Commit(&commit));
+        let (hold, strict) = harness.assess(
+            &candidate,
+            Some(&old),
+            Some(&evidence),
+            AuthorityCase::Commit(&commit),
+        );
         assert!(
             !hold["programHolds"].as_array().unwrap().is_empty(),
             "{scenario}"
         );
-        assert!(strict.is_none(), "{scenario}");
-        let message = hold.to_string();
-        match scenario {
-            "missing-subject" => assert!(message.contains("missing run subject rust-install")),
-            "corrupt-subject" => assert!(message.contains("retained subject corpus")),
-            "missing-receipt" => assert!(message.contains("retained receipt")),
+        let expected = match scenario {
+            "missing-subject" => "missing run subject rust-install",
+            "corrupt-subject" => "retained subject corpus",
+            "predecessor-technical-hold" => "predecessor: archived predecessor check failed",
+            "missing-receipt" => "retained receipt",
+            "corrupt-archive" => "predecessor: retained subject compiler",
+            "corrupt-ir" => "candidate: retained subject ir",
             "invalid-old" => {
-                assert!(message.contains("predecessor: agent-ix.semantic-ir.SCHEMA_VIOLATION"))
+                "predecessor: agent-ix.semantic-ir.SCHEMA_VIOLATION /ir/contractVersion"
             }
-            _ => assert!(message.contains("candidate: agent-ix.semantic-ir.SCHEMA_VIOLATION")),
+            _ => "candidate: agent-ix.semantic-ir.SCHEMA_VIOLATION /ir/contractVersion",
+        };
+        if matches!(
+            scenario,
+            "missing-subject" | "corrupt-subject" | "predecessor-technical-hold"
+        ) {
+            assert_eq!(strict.unwrap()["aggregateDisposition"], "patch");
+            assert_eq!(hold["structural"], "pass");
+            assert!(
+                hold["technicalHolds"].to_string().contains(expected),
+                "{hold}"
+            );
+            assert_eq!(
+                hold["programHolds"],
+                json!(["local technical qualification is incomplete"])
+            );
+        } else {
+            assert!(strict.is_none(), "{scenario}");
+            assert!(hold.to_string().contains(expected), "{hold}");
+        }
+    }
+}
+
+#[test]
+#[trace("FR-171-AC-1", "TC-2486")]
+fn both_routes_record_initial_admission_and_applicable_findings() {
+    let mut harness = Harness::new();
+    for scenario in [
+        "valid",
+        "missing-finding",
+        "unknown-member",
+        "1.0.0",
+        "1.1.0",
+    ] {
+        let candidate = harness.scratch.path().join(scenario);
+        let mut ir: Value = serde_json::from_str(VALID).unwrap();
+        match scenario {
+            "unknown-member" => ir["source"]["unexpected"] = true.into(),
+            "1.0.0" | "1.1.0" => ir["contractVersion"] = scenario.into(),
+            _ => {}
+        }
+        fixture(&candidate, 1, &serde_json::to_vec(&ir).unwrap()).unwrap();
+        let mut target = release(&candidate, "first");
+        let mut observations = program(&target, None);
+        if scenario == "missing-finding" {
+            observations["gates"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|gate| gate["key"]["family"] != "deployed-consumers");
+        }
+        let evidence = candidate.join("program.json");
+        write_json(&evidence, &observations).unwrap();
+        target["programSha256"] = digest(&fs::read(&evidence).unwrap()).into();
+        let commit = harness.commit(&json!({"generation":"fixture","initialRelease":"first","qualified":[],"target":target}));
+        let (result, strict) = harness.assess(
+            &candidate,
+            None,
+            Some(&evidence),
+            AuthorityCase::Commit(&commit),
+        );
+        assert_eq!(result["candidate"], "first");
+        assert_eq!(result["predecessor"], Value::Null);
+        assert_eq!(result["technicalHolds"], json!([]));
+        assert!(strict.is_none());
+        match scenario {
+            "valid" => {
+                assert_eq!(result["structural"], "initial");
+                assert_eq!(result["gates"], observations["gates"]);
+                assert_eq!(result["programHolds"], json!([]));
+            }
+            "missing-finding" => {
+                assert_eq!(result["structural"], "initial");
+                assert!(
+                    result["programHolds"][0]
+                        .as_str()
+                        .unwrap()
+                        .contains("DeployedConsumers/fixture"),
+                    "{result}"
+                );
+            }
+            _ => {
+                let site = if scenario == "unknown-member" {
+                    "/ir/source"
+                } else {
+                    "/ir/contractVersion"
+                };
+                assert_eq!(result["structural"], "refused");
+                assert!(
+                    result["programHolds"][0]
+                        .as_str()
+                        .unwrap()
+                        .contains(&format!(
+                            "candidate: agent-ix.semantic-ir.SCHEMA_VIOLATION {site}"
+                        )),
+                    "{result}"
+                );
+            }
         }
     }
 }
