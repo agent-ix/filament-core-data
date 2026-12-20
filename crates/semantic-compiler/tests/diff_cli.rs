@@ -110,7 +110,7 @@ fn strict_diff_refuses_invalid_inputs_and_existing_reports() {
 fn make_gate_keeps_its_checks_and_strict_comparison() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let plan = Command::new("make")
-        .current_dir(root)
+        .current_dir(&root)
         .env_remove("MAKEFLAGS")
         .args(["-n", "compatibility-checks"])
         .output()
