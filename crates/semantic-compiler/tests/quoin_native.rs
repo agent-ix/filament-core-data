@@ -20,6 +20,7 @@ use std::{
 const QUOIN: &str = "5fde4dcf5e7050f5df9fca116c2cd67cac68a597";
 const ISO: &str = "093ec4b065c571b9992708eeaebe1c766451b456";
 const CORE: &str = "6e2c98fca5d0d63a1226b75fc088cacee2259a87";
+const INCOMPATIBLE_CORE: &str = "0ad0da1c3cf7cb09b5bffc59a2a51e10ec038c82";
 const ISO_PACKAGE: &str = "agent-ix/spec-artifacts-iso";
 const ISO_VERSION: &str = "0.3.0";
 const PROVIDER: &str = "https://schemas.agent-ix.org/semantic-core/0.3.3/ClauseRef.json";
@@ -161,6 +162,25 @@ impl InstalledModule {
         let mixed = invoke(command.arg(&providers).arg(&providers));
         assert!(!mixed.status.success() && mixed.stdout.is_empty());
         assert!(String::from_utf8_lossy(&mixed.stderr).contains("duplicate schema"));
+        let incompatible = scratch.join("incompatible-core-input");
+        let incompatible_docs =
+            Tree::new(workspace.to_owned(), INCOMPATIBLE_CORE).schemas(CORE_SCHEMAS, &incompatible);
+        assert!(incompatible_docs.iter().any(|document| {
+            document["$id"] == "https://schemas.agent-ix.org/semantic-core/0.4.4/ClauseRef.json"
+        }));
+        let wrong_provider = invoke(
+            Command::new(env!("CARGO_BIN_EXE_module-declarations"))
+                .arg(&root)
+                .arg(&incompatible),
+        );
+        let diagnostic = String::from_utf8_lossy(&wrong_provider.stderr);
+        assert!(!wrong_provider.status.success() && wrong_provider.stdout.is_empty());
+        assert!(
+            diagnostic.contains("manifest.yaml/artifact_types/0 (FR)")
+                && diagnostic.contains("schemas/FR.json/properties/invariants")
+                && diagnostic.contains(&format!("unresolved schema {PROVIDER}")),
+            "{diagnostic}"
+        );
         let declarations = read_json(&successful(
             Command::new(env!("CARGO_BIN_EXE_module-declarations"))
                 .arg(&root)
@@ -331,15 +351,15 @@ fn check_mappings(
     assert_eq!(rows.len(), 8);
     let authored: Vec<_> = quoin.text.lines().skip(102).take(8).collect();
     for (index, (row, raw)) in rows.iter().zip(authored).enumerate() {
-        assert_eq!(row["id"], format!("FR-135-AC-{}", index + 1));
+        let id = format!("FR-135-AC-{}", index + 1);
+        let expected = raw
+            .strip_prefix(&format!("| {id} | "))
+            .and_then(|text| text.strip_suffix(" | Test |"))
+            .expect("pinned FR-135 row syntax");
+        assert_eq!(row["id"], id);
         assert_eq!(row["line"], 103 + index);
         assert_eq!(row["verification"], json!({"method":"Test","testRefs":[]}));
-        assert!(raw.contains(
-            row["criteria"]
-                .as_str()
-                .filter(|text| !text.is_empty())
-                .unwrap()
-        ));
+        assert_eq!(row["criteria"], expected, "{id} complete criterion text");
     }
     assert_eq!(
         fr_record["relationships"],
@@ -382,10 +402,32 @@ fn check_mappings(
             "method":"Test","annotation":"TC-42, TC-7","testRefs":["TC-42","TC-7"]
         })
     );
+    for (cell, expected) in [
+        (
+            "Analysis (legacy",
+            json!({"method":"Analysis (legacy","testRefs":[]}),
+        ),
+        (
+            "Test ( TC-42 (legacy TC-7) ) trailing TC-19",
+            json!({"method":"Test","annotation":" TC-42 (legacy TC-7) ","testRefs":["TC-42","TC-7"]}),
+        ),
+    ] {
+        let text = quoin.text.replacen(" | Test |", &format!(" | {cell} |"), 1);
+        let record = mapper.project(&control(&text), None).unwrap().record;
+        validator.validate(&record).unwrap();
+        assert_eq!(
+            record["acceptanceCriteria"][0]["verification"], expected,
+            "{cell}"
+        );
+    }
     for (text, expected) in [
         (
             changed.replacen("type: FR\n", "type: FR\nsoftwareSafetyClass: class-1\n", 1),
             "alias collision",
+        ),
+        (
+            changed.replacen("| --- | --- | --- |", "| --- |", 1),
+            "malformed acceptance separator",
         ),
         (
             changed.replacen(

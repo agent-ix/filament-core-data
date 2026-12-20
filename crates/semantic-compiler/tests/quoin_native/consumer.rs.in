@@ -1,4 +1,7 @@
-use pyo3::{prelude::*, types::PyDict};
+use pyo3::{
+    prelude::*,
+    types::{PyDict, PyTuple},
+};
 use serde::{de::DeserializeOwned, Serialize};
 
 type Fr = iso::RUST_FR_TYPE;
@@ -90,6 +93,29 @@ fn python(profile: &str, route: &str, kind: &str, label: &str, text: &str) -> Py
         let codec = py.import("module_dataclass")?;
         let dataclass = profile == "dataclass";
         let value = match (route, dataclass) {
+            ("positional", true) => {
+                let data = core
+                    .call_method1("from_json", (text,))?
+                    .cast_into::<PyDict>()?;
+                // Spell the generated FR's field order independently of its null guard.
+                let positional = [
+                    "acceptanceCriteria",
+                    "dependencies",
+                    "description",
+                    "id",
+                    "provenance",
+                    "relationships",
+                    "title",
+                    "type",
+                    "behavior",
+                    "constraints",
+                    "criticality",
+                ]
+                .into_iter()
+                .map(|field| data.get_item(field).map(|value| value.expect(field)))
+                .collect::<PyResult<Vec<_>>>()?;
+                model.call1(PyTuple::new(py, positional)?)?
+            }
             ("construct" | "bare", _) => {
                 let data = core
                     .call_method1("from_json", (text,))?

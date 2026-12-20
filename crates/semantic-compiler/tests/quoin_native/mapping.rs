@@ -1,6 +1,6 @@
 use ix_trace_rs::implements;
 use quire_rs::parser::{extract_frontmatter, parse_document};
-use quire_rs::semantic::scan::{blocks_in, Block, Table};
+use quire_rs::semantic::scan::{blocks_in, split_row, Block, Table};
 use quire_rs::{sections, QuireSection};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -341,6 +341,20 @@ fn criteria(id: &str, lines: &[&str], start: usize, end: usize) -> Result<Vec<Va
     if table.headers != ["ID", "Criteria", "Verification"] || table.rows.is_empty() {
         return Err(format!("line {}: malformed acceptance table", table.line));
     }
+    let delimiter = lines.get(table.line).map(|line| split_row(line));
+    if delimiter.as_ref().is_none_or(|cells| {
+        cells.len() != table.headers.len()
+            || cells.iter().any(|cell| {
+                let unprefixed = cell.strip_prefix(':').unwrap_or(cell);
+                let dashes = unprefixed.strip_suffix(':').unwrap_or(unprefixed);
+                dashes.len() < 3 || !dashes.bytes().all(|byte| byte == b'-')
+            })
+    }) {
+        return Err(format!(
+            "line {}: malformed acceptance separator",
+            table.line + 1
+        ));
+    }
     let prefix = format!("{id}-AC-");
     let mut ids = BTreeSet::new();
     table.rows.iter().map(|(line, row)| {
@@ -358,9 +372,13 @@ fn criteria(id: &str, lines: &[&str], start: usize, end: usize) -> Result<Vec<Va
 }
 
 fn verification(cell: &str) -> Option<Value> {
-    let (method, annotation) = match cell.split_once('(') {
-        Some((method, tail)) => (method.trim(), Some(tail.strip_suffix(')')?)),
-        None => (cell.trim(), None),
+    let (method, annotation) = if let Some((method, (annotation, _))) = cell
+        .split_once('(')
+        .and_then(|(method, tail)| Some((method, tail.rsplit_once(')')?)))
+    {
+        (method.trim(), Some(annotation))
+    } else {
+        (cell.trim(), None)
     };
     if method.is_empty() {
         return None;

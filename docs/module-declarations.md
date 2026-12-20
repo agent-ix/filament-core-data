@@ -108,6 +108,7 @@ named Git objects, so the checked-out branches can differ.
 | Quoin, selected by `PLAT2354_QUOIN` | `5fde4dcf5e7050f5df9fca116c2cd67cac68a597` |
 | ISO module, selected by `PLAT2354_ISO` | `093ec4b065c571b9992708eeaebe1c766451b456` |
 | semantic-core 0.3.3 schema provider, in Core Data history | `6e2c98fca5d0d63a1226b75fc088cacee2259a87` |
+| semantic-core 0.4.4 provider for the incompatible-revision control | `0ad0da1c3cf7cb09b5bffc59a2a51e10ec038c82` |
 
 Install the repository's locked Node dependencies and activate the Poetry
 CPython 3.13 environment. Set `PYO3_PYTHON` to that interpreter. The compiler

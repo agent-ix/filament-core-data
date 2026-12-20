@@ -337,12 +337,12 @@ pub fn qualify(
     }
     assert_eq!(directed, 12 * cases.len());
     let [lean, quoin, _, _, _, exact] = &cases;
-    refusal_controls(&consumers, lean, exact);
+    refusal_controls(&consumers, lean, quoin, exact);
     swap_controls(&authored, lean, quoin, &bindings(Kind::Fr), catalog);
     println!("qualified four generated profiles and {directed} reads across 12 directed pairs");
 }
 
-fn refusal_controls(consumers: &Consumers, lean: &Case<'_>, exact: &Case<'_>) {
+fn refusal_controls(consumers: &Consumers, lean: &Case<'_>, quoin: &Case<'_>, exact: &Case<'_>) {
     let mut missing = lean.record.clone();
     missing.as_object_mut().unwrap().remove("title");
     let mut criticality = lean.record.clone();
@@ -392,6 +392,35 @@ fn refusal_controls(consumers: &Consumers, lean: &Case<'_>, exact: &Case<'_>) {
             ),
         );
     }
+    let mut positional = quoin.record.clone();
+    positional["constraints"] = json!([{
+        "id":"FR-135-CON-1", "constraint":"One row per clause", "type":"Structural",
+        "validation":{"method":"Test","testRefs":[]}, "line":95
+    }]);
+    positional["criticality"] = json!("high");
+    let positional_result = |record: &Value| {
+        consumers.call(
+            Profile::Dataclass,
+            "positional",
+            Kind::Fr,
+            "criticality",
+            &serde_json::to_vec(record).unwrap(),
+        )
+    };
+    let built = good(
+        Profile::Dataclass,
+        "positional",
+        "high criticality",
+        positional_result(&positional),
+    );
+    assert_eq!(read_json(&built)["criticality"], "high");
+    positional["criticality"] = Value::Null;
+    bad(
+        Profile::Dataclass,
+        "positional null criticality",
+        Some("null_not_permitted"),
+        positional_result(&positional),
+    );
     let edited = good(
         Profile::Dataclass,
         "construct",
