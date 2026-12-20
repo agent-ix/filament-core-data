@@ -60,33 +60,61 @@ pub const ELLIPSIS: char = '…';
 /// The closed registry (FR-096 "The registry").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Code {
+    /// A supplied module has no semantic extraction block.
     ModuleWithoutSemanticBlock,
+    /// A supplied module's manifest or declaration could not be read or accepted.
     ModuleRefused,
+    /// The bundle lacks valid package coordinates or an object document lacks an id.
     BundleUnidentified,
+    /// More than one document declares the same artifact identifier.
     DuplicateArtifactId,
+    /// An artifact's object type is absent from the loaded modules.
     UnknownObjectType,
+    /// A type token could not be resolved to a kernel scalar or bundle definition.
     UnresolvedTypeToken,
+    /// A type token names an artifact that cannot supply a definition.
     StaleTypeToken,
+    /// A type token names a different package, which the frontend cannot import.
     ImportUnsupported,
+    /// A bundle artifact's name or title matches a kernel scalar name.
     KernelNameShadowed,
+    /// An artifact lacks an admissible name for its definition.
     UnnameableArtifact,
+    /// An artifact failed an availability or construct rule required for lowering.
     ArtifactNotLowered,
+    /// More than one artifact derives the same display name, or an enumeration repeats a value.
     DuplicateTypeName,
+    /// More than one lowered node would carry the same semantic identity.
     DuplicateIdentity,
+    /// A row repeats a constraint keyword or generates a colliding diagnostic code.
     DuplicateConstraint,
+    /// The constraint keyword is invalid for the row's resolved type.
     ConstraintNotApplicable,
+    /// A Decimal declaration lacks the required precision and scale.
     DecimalPolicyMissing,
+    /// Lowering incurred a representability loss recorded in the loss register.
     DeclaredLoss,
+    /// A relationship's target does not resolve to a usable bundle definition.
     UnresolvedRelationshipTarget,
+    /// The loaded edge vocabulary has no definition for the relationship verb.
     UnknownEdgeVerb,
+    /// An authored name or id cannot be used to mint an identity segment.
     UnsluggableName,
+    /// Output preparation or writing failed, including a rejected destination.
     OutputUnwritable,
+    /// The bundle exceeds its loaded document count limit.
     LimitMaxDocuments,
+    /// A document exceeds its raw text size limit.
     LimitMaxDocumentBytes,
+    /// An artifact exceeds its extracted field count limit.
     LimitMaxFieldsPerRecord,
+    /// An extracted clause body exceeds its byte limit.
     LimitMaxClauseBytes,
+    /// A bundle-relative document path exceeds its segment count limit.
     LimitMaxDepth,
+    /// A finding from the semantic extraction engine, reported at its mapped severity.
     EngineDiagnostic,
+    /// The IR reader rejected the document and supplied the underlying finding.
     InvalidIr,
 }
 
@@ -94,8 +122,11 @@ pub enum Code {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
+    /// Informational finding, such as a declared extraction loss.
     Info,
+    /// Warning severity, with blocking recorded separately on the diagnostic.
     Warning,
+    /// Error severity for a failed check or invalid declaration.
     Error,
 }
 
@@ -132,11 +163,14 @@ impl Severity {
 /// carries; only `legacy-form` softens the disposition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NotLoweredReason {
+    /// Legacy declaration syntax, which yields a non-blocking warning.
     LegacyForm,
+    /// Any other reason, which yields a blocking error.
     Other,
 }
 
 impl NotLoweredReason {
+    /// Map the engine reason to the legacy-form case or the general fallback.
     pub fn from_engine(reason: &str) -> Self {
         if reason == "legacy-form" {
             NotLoweredReason::LegacyForm
@@ -339,7 +373,9 @@ impl fmt::Display for Code {
 /// top-level diagnostic (FR-096 "Reader diagnostics").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WireCode {
+    /// A qualified code from the frontend's diagnostic registry.
     Registry(Code),
+    /// The reader's qualified code, preserved verbatim on a nested cause.
     Reader(String),
 }
 
@@ -362,18 +398,24 @@ impl Serialize for WireCode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Locus {
+    /// Identity of the source bundle containing this location.
     pub source_identity: String,
     /// Bundle-root-relative, `/`-separated.
     pub path: String,
+    /// One-based line of the start position.
     pub start_line: usize,
+    /// One-based column of the start position.
     pub start_column: usize,
+    /// One-based ending line, when available.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_line: Option<usize>,
+    /// One-based ending column, when available.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_column: Option<usize>,
 }
 
 impl Locus {
+    /// Construct a point location from the bundle identity, path, and one-based coordinates.
     pub fn new(source_identity: &str, path: &str, line: usize, column: usize) -> Self {
         Self {
             source_identity: source_identity.to_string(),
@@ -406,14 +448,22 @@ impl Locus {
 /// One `common.schema.json#/$defs/diagnostic`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Diagnostic {
+    /// Qualified code identifying the condition reported by this finding.
     pub code: WireCode,
+    /// Severity reported to consumers of the diagnostics sidecar.
     pub severity: Severity,
+    /// Human-readable explanation of the finding.
     pub message: String,
+    /// Identity of the component responsible for the finding.
     pub owner: String,
+    /// Primary source location, when the finding can be located.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub locus: Option<Locus>,
+    /// Whether this finding prevents emission of the IR document.
     pub blocking: bool,
+    /// Underlying findings, such as a reader rejection wrapped by the frontend.
     pub causes: Vec<Diagnostic>,
+    /// Additional source locations that help explain the finding.
     pub related: Vec<Locus>,
 }
 

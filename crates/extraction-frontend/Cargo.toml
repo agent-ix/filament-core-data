@@ -59,4 +59,5 @@ path = "tests/fixtures.rs"
 required-features = ["cli"]
 
 [lints.rust]
+missing_docs = "warn"
 unsafe_code = "forbid"

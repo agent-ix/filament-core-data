@@ -50,7 +50,9 @@ pub struct OutputPaths {
 /// Which option a path came from, for a refusal's message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Slot {
+    /// The IR document destination selected by `--out`.
     Document,
+    /// The explicit or default diagnostics sidecar destination.
     Diagnostics,
 }
 
@@ -173,8 +175,11 @@ pub fn check_output(
 pub enum Emission<'a> {
     /// A blocking diagnostic: the diagnostics sidecar alone.
     Blocked,
-    /// A success verdict: the document.
-    Document { document: &'a ValidDocument },
+    /// Write the admitted IR document alongside the diagnostics sidecar.
+    Document {
+        /// Validated document whose canonical bytes will be written.
+        document: &'a ValidDocument,
+    },
 }
 
 /// The canonical bytes of a sidecar value (every sidecar goes through the

@@ -31,6 +31,7 @@ pub struct Extracted {
     pub path: String,
     /// Frontmatter `object`: the declaring object type.
     pub object: String,
+    /// Semantic declarations and findings returned by the extraction engine.
     pub extraction: SemanticExtraction,
 }
 
@@ -39,7 +40,9 @@ pub struct Extracted {
 /// `ENGINE_DIAGNOSTIC` per engine diagnostic, in the engine's order.
 #[derive(Debug, Clone, Default)]
 pub struct Extractions {
+    /// Engine results indexed by the authored artifact identifier.
     pub artifacts: BTreeMap<String, Extracted>,
+    /// Findings raised while identifying object types and running the engine.
     pub diagnostics: Vec<Diagnostic>,
 }
 

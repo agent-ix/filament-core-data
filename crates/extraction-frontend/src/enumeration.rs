@@ -61,7 +61,9 @@ pub struct ValueRow {
     /// The `Payload` cell of the first `## Payloads` row naming this value,
     /// verbatim: the type token of the variant's payload (FR-147).
     pub payload: Option<String>,
+    /// One-based document line of the value row.
     pub line: usize,
+    /// One-based source column used to locate the value row.
     pub column: usize,
 }
 
@@ -70,7 +72,9 @@ pub struct ValueRow {
 pub struct PositionRow {
     /// The `Type` cell, verbatim.
     pub type_cell: String,
+    /// One-based document line of the tuple position row.
     pub line: usize,
+    /// One-based source column used to locate the position row.
     pub column: usize,
 }
 
@@ -136,14 +140,22 @@ pub enum Unsatisfied {
     /// The locator is not a `table_row` primitive.
     NotTableRow,
     /// The required locator located nothing.
-    Missing { section: String },
+    Missing {
+        /// Heading of the section the locator searched.
+        section: String,
+    },
     /// The locator's `assert` failed; the engine's messages.
     Assert(Vec<String>),
     /// The located table has no `Value` column.
     NoValueColumn,
     /// The evaluator's rows and the scanner's rows disagree, so no row can
     /// be located.
-    Unlocated { evaluated: usize, scanned: usize },
+    Unlocated {
+        /// Number of rows returned by the extraction evaluator.
+        evaluated: usize,
+        /// Number of source rows found by the document scanner.
+        scanned: usize,
+    },
 }
 
 impl fmt::Display for Unsatisfied {
@@ -262,7 +274,9 @@ pub struct PayloadRow {
     pub value: String,
     /// The `Payload` cell: the payload's type token.
     pub token: String,
+    /// One-based document line of the payload row.
     pub line: usize,
+    /// One-based source column used to locate the payload row.
     pub column: usize,
 }
 

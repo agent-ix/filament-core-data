@@ -117,7 +117,9 @@ pub const FIELD_EXTENSION_VERSION: &str = "1.0.0";
 /// an artifact whose object type declares one (FR-143).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Kind {
+    /// A type defined by a record of fields.
     Record,
+    /// A named type that refers to a target type and can carry constraints.
     Alias,
     /// FR-148: the option value type `Option<T>`; carries `inner`.
     Option,
@@ -141,7 +143,9 @@ impl Serialize for Kind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UnknownPolicy {
+    /// Keep unrecognized members when processing a value of the definition.
     Preserve,
+    /// Refuse values that carry unrecognized members.
     Reject,
 }
 
@@ -149,7 +153,9 @@ pub enum UnknownPolicy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Presence {
+    /// The field must be present in the value.
     Required,
+    /// The field may be omitted from the value.
     Optional,
 }
 
@@ -168,6 +174,7 @@ impl Presence {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DefaultKind {
+    /// No default value is declared for the field.
     None,
 }
 
@@ -177,6 +184,7 @@ pub enum DefaultKind {
 /// scalar definition).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum Origin {
+    /// A declaration's location in the source bundle.
     #[serde(rename = "source")]
     Source(Locus),
 }
@@ -184,9 +192,13 @@ pub enum Origin {
 /// `common.schema.json#/$defs/extension` with an open payload.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Extension {
+    /// Semantic identity naming the extension contract.
     pub identity: String,
+    /// Version of the extension contract used by the payload.
     pub version: String,
+    /// Whether a consumer must understand the extension.
     pub required: bool,
+    /// JSON data interpreted according to the extension contract.
     pub payload: Value,
 }
 
@@ -194,11 +206,17 @@ pub struct Extension {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConstraintNode {
+    /// IR identity minted from the artifact, field, and constraint keyword.
     pub identity: String,
+    /// IR keyword identifying the check to apply.
     pub keyword: String,
+    /// Keyword-specific arguments in the IR's JSON representation.
     pub operands: serde_json::Map<String, Value>,
+    /// IR identity of the field to which the constraint applies.
     pub applies_to: String,
+    /// Code a validator can report when the constraint fails.
     pub diagnostic_code: String,
+    /// Source locus of the declaration carrying the constraint.
     pub origin: Origin,
 }
 
@@ -206,17 +224,28 @@ pub struct ConstraintNode {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Field {
+    /// IR identity minted for the record field or operation parameter.
     pub identity: String,
+    /// Authored field or parameter name.
     pub name: String,
+    /// IR type reference for values carried by the field.
     pub type_ref: String,
+    /// Precision and scale when the declaration carries a decimal policy.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decimal: Option<DecimalPolicy>,
+    /// Whether the field may be omitted, taken from the declaration or inferred from cardinality.
     pub presence: Presence,
+    /// Whether the field can contain null, defaulting to false when unspecified.
     pub nullable: bool,
+    /// Default-value classification. The frontend emits no default.
     pub default_kind: DefaultKind,
+    /// Source locus of the field or parameter declaration.
     pub origin: Origin,
+    /// Additional metadata, including the identity-field marker when authored.
     pub extensions: Vec<Extension>,
+    /// Lower and upper bounds on the number of field values.
     pub multiplicity: Multiplicity,
+    /// Authored unit of measure, when present.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit: Option<String>,
     /// The row's own constraints, `appliesTo` this field's identity (gap 1
@@ -229,12 +258,15 @@ pub struct Field {
 /// `semantic-ir.schema.json#/$defs/variant`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Variant {
+    /// IR identity minted from the enumeration artifact and case name.
     pub identity: String,
+    /// Authored value name of the enumeration case.
     pub name: String,
     /// FR-147: the identity of the case's single typed payload; absent on a
     /// nullary case.
     #[serde(rename = "payloadType", skip_serializing_if = "Option::is_none")]
     pub payload_type: Option<String>,
+    /// Source locus of the enumeration value row.
     pub origin: Origin,
 }
 
@@ -242,9 +274,12 @@ pub struct Variant {
 /// tuple value type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Position {
+    /// IR identity minted from the tuple artifact and position index.
     pub identity: String,
+    /// IR reference to the type accepted at this position.
     #[serde(rename = "typeRef")]
     pub type_ref: String,
+    /// Source locus of the tuple position row.
     pub origin: Origin,
 }
 
@@ -253,16 +288,26 @@ pub struct Position {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TypeDefinition {
+    /// Semantic identity of the type for references within the IR.
     pub identity: String,
+    /// Presentation name derived from the source declaration.
     pub display_name: String,
+    /// IR classification determining which definition members apply.
     pub kind: Kind,
+    /// Qualified roles of the definition, including its declaring object type.
     pub roles: Vec<String>,
+    /// Source locus of the declaration from which this type was minted.
     pub origin: Origin,
+    /// Constraints attached to the definition itself.
     pub constraints: Vec<ConstraintNode>,
+    /// Additional definition metadata governed by extension contracts.
     pub extensions: Vec<Extension>,
+    /// How consumers handle unrecognized members in values of this type.
     pub unknown_policy: UnknownPolicy,
+    /// IR scalar name when the definition carries a scalar classification.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scalar: Option<String>,
+    /// Definition-level precision and scale when a decimal policy applies.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decimal: Option<DecimalPolicy>,
     /// The target of an alias or a value type bound to a native.
@@ -272,8 +317,10 @@ pub struct TypeDefinition {
     /// every other definition.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inner: Option<String>,
+    /// Lowered field declarations, present when the definition carries fields.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fields: Option<Vec<Field>>,
+    /// Enumeration cases, present on definitions with an enumeration shape.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub variants: Option<Vec<Variant>>,
     /// FR-147: a tuple's positions in table order; absent on every other
@@ -314,17 +361,24 @@ impl TypeDefinition {
 /// `losses.json` row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Loss {
+    /// A collection with cardinality `0..*` defaults to optional when presence is unspecified.
     RequiredCollectionPresence,
+    /// The engine marked field extraction as lossy, and lowering uses the fields it returned.
     LossyExtraction,
 }
 
 /// One row of `losses.json`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct LossRow {
+    /// Identifier used to look up this loss in the register.
     pub code: String,
+    /// Source construct or distinction affected by the loss.
     pub construct: String,
+    /// How the frontend represents the source after taking the loss.
     pub lowering: String,
+    /// Component responsible for the declared loss.
     pub owner: String,
+    /// Registry diagnostic code used to report the loss.
     pub diagnostic: String,
 }
 
@@ -416,8 +470,11 @@ pub fn diagnostic_code(
 /// for a scalar, its `scalar` value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ResolvedKind<'a> {
+    /// Kernel scalar matched by its IR scalar name.
     Scalar(&'a str),
+    /// Resolved object reference checked with record applicability.
     Record,
+    /// Resolved enumeration reference checked with enumeration applicability.
     Enum,
 }
 
@@ -450,16 +507,27 @@ impl<'a> ResolvedKind<'a> {
 /// deemed applicable to every kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Keyword {
+    /// Inclusive lower bound on an ordered value.
     Min,
+    /// Inclusive upper bound on an ordered value.
     Max,
+    /// Lower bound that excludes the bound itself.
     ExclusiveMin,
+    /// Upper bound that excludes the bound itself.
     ExclusiveMax,
+    /// Inclusive minimum length for a string or byte sequence.
     MinLength,
+    /// Inclusive maximum length for a string or byte sequence.
     MaxLength,
+    /// Regular expression check on a string, with a declared dialect.
     Pattern,
+    /// Membership in an explicit set of permitted values.
     EnumValues,
+    /// A value must contain at least one unit, item, or entry.
     NonEmpty,
+    /// A collection must have distinct members according to its IR kind.
     Unique,
+    /// A string must conform to a named format.
     Format,
 }
 
@@ -652,6 +720,7 @@ fn keyword_and_operands(constraint: &Constraint) -> (String, serde_json::Map<Str
 /// [`lower_bundle`] made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ArtifactContext<'a> {
+    /// Package identity used to mint nodes and source loci for this artifact.
     pub package: &'a PackageIdentity,
     /// Frontmatter `id`.
     pub id: &'a str,
@@ -696,8 +765,11 @@ impl<'a> ArtifactContext<'a> {
 /// non-blocking diagnostics it raised (`DECLARED_LOSS`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lowering {
+    /// Primary IR type definition produced for the artifact.
     pub definition: TypeDefinition,
+    /// Additional alias definitions minted for constrained fields where needed.
     pub aliases: Vec<TypeDefinition>,
+    /// Non-blocking findings produced while lowering the artifact.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -709,7 +781,10 @@ pub enum LowerError {
     NotLowered,
     /// A field's token has no definition behind it: FR-092 pass two raised
     /// the diagnostic, which is not re-raised here.
-    Unresolved { field: String },
+    Unresolved {
+        /// Name of the field, parameter, or return site whose type could not be lowered.
+        field: String,
+    },
     /// The frontend's own blocking findings over the artifact, with any
     /// non-blocking ones raised before them.
     Blocked(Vec<Diagnostic>),
@@ -1119,9 +1194,11 @@ fn lower_constraints(
 /// the engine's stay in [`Extractions::diagnostics`].
 #[derive(Debug, Clone, Default)]
 pub struct Lowered {
+    /// IR type definitions and any aliases emitted for the bundle.
     pub types: Vec<TypeDefinition>,
     /// Population nodes emitted beside the type definitions.
     pub populations: Vec<Population>,
+    /// Resolution and lowering findings, or only bundle limit findings after an early stop.
     pub diagnostics: Vec<Diagnostic>,
     /// The construct kinds `types` use, each once, sorted by kind.
     pub constructs: Vec<Construct>,

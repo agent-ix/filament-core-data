@@ -50,12 +50,18 @@ use crate::rows::{locate, OperationLocus};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceSpan {
+    /// Identity of the bundle containing the clause.
     pub source_identity: String,
+    /// Bundle-relative path of the clause's document.
     pub path: String,
+    /// One-based line at which the engine located the start of the clause.
     pub start_line: usize,
+    /// One-based column at the start of the clause.
     pub start_column: usize,
+    /// One-based ending line, when the engine reports it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_line: Option<usize>,
+    /// One-based ending column, when the engine reports it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub end_column: Option<usize>,
 }
@@ -88,11 +94,17 @@ impl SourceSpan {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Clause {
+    /// IR identity minted from the declaring artifact and the clause identifier.
     pub identity: String,
+    /// Language tag of the clause's source text.
     pub language: String,
+    /// Authored identifier used by operation preconditions and postconditions.
     pub clause_id: String,
+    /// Clause body as extracted by the engine.
     pub text: String,
+    /// Source range reported by the engine for the clause.
     pub source_span: SourceSpan,
+    /// Source locus at the start of the clause's span.
     pub origin: Origin,
 }
 
@@ -100,10 +112,14 @@ pub struct Clause {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Returns {
+    /// IR reference for the returned value's type.
     pub type_ref: String,
+    /// Precision and scale when the return declaration carries a decimal policy.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub decimal: Option<DecimalPolicy>,
+    /// Cardinality of the returned values, defaulting to one.
     pub multiplicity: Multiplicity,
+    /// Whether the return value admits null. Lowered operations set this to false.
     pub nullable: bool,
 }
 
@@ -122,16 +138,23 @@ pub struct OperationFailure {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Operation {
+    /// IR identity minted from the declaring artifact and operation name.
     pub identity: String,
+    /// Operation name in the source declaration.
     pub name: String,
+    /// Lowered parameter fields in declaration order.
     pub params: Vec<Field>,
+    /// Return type and cardinality when the operation declares a result.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub returns: Option<Returns>,
     /// The operation's declared failure type, when authored.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fails: Option<OperationFailure>,
+    /// Referenced precondition clause identifiers, deduplicated in engine order.
     pub pre: Vec<String>,
+    /// Referenced postcondition clause identifiers, deduplicated in engine order.
     pub post: Vec<String>,
+    /// Operation heading locus, falling back to the document head when unlocated.
     pub origin: Origin,
 }
 

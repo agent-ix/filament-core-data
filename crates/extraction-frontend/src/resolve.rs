@@ -120,9 +120,13 @@ impl Unresolved {
 /// The closed classification of one `target` (FR-092 "Outputs").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Resolution {
+    /// The token names a scalar in the native kernel library.
     KernelScalar(KernelScalar),
+    /// The token names a bundle artifact classified as a non-enumeration definition.
     Object(ArtifactRef),
+    /// The token names a bundle artifact classified as an enumeration definition.
     Enumeration(ArtifactRef),
+    /// The classification could supply no definition for the token.
     Unresolved(Unresolved),
 }
 
@@ -149,9 +153,11 @@ impl Resolution {
 pub enum Outcome {
     /// The artifact lowers to a definition.
     Definition,
-    /// It does not; `cause` is the locus of the diagnostic that says why,
-    /// which a `STALE_TYPE_TOKEN` carries in `related`.
-    NotLowered { cause: Locus },
+    /// The artifact is ineligible for lowering in pass one.
+    NotLowered {
+        /// Locus of the finding that a stale reference can carry in `related`.
+        cause: Locus,
+    },
 }
 
 /// Every artifact's [`Outcome`], keyed by id. Pass two takes the completed
@@ -163,22 +169,27 @@ pub struct Outcomes {
 }
 
 impl Outcomes {
+    /// Record a decision for an artifact, replacing any prior decision for that id.
     pub fn insert(&mut self, id: String, outcome: Outcome) {
         self.by_id.insert(id, outcome);
     }
 
+    /// Borrow the pass-one decision for an artifact, if recorded.
     pub fn get(&self, id: &str) -> Option<&Outcome> {
         self.by_id.get(id)
     }
 
+    /// Visit the recorded decisions in lexicographic artifact-id order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Outcome)> {
         self.by_id.iter().map(|(id, o)| (id.as_str(), o))
     }
 
+    /// Count the artifacts with a recorded decision.
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
+    /// Return true when no artifact decisions have been recorded.
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -187,6 +198,7 @@ impl Outcomes {
 /// Pass one: every artifact's outcome and the diagnostics that decided it.
 #[derive(Debug, Clone, Default)]
 pub struct PassOne {
+    /// Eligibility decisions used to classify references during pass two.
     pub outcomes: Outcomes,
     /// `ARTIFACT_NOT_LOWERED` per unavailable artifact and
     /// `KERNEL_NAME_SHADOWED` per artifact named like a kernel scalar, in
@@ -194,11 +206,10 @@ pub struct PassOne {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Where a classified token was declared: a the Properties table row, a
-/// parameter row of one operation, or the `Returns:` line of one
-/// operation (FR-094 "Operations" resolves both through FR-092).
+/// The declaration that supplied a classified type token.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Site {
+    /// A field declaration in the artifact's Properties section.
     Field,
     /// FR-147: the `Payload` cell of one `## Values` row; `field` is the
     /// row's `Value`.
@@ -206,14 +217,19 @@ pub enum Site {
     /// FR-147: the `Type` cell of one `## Positions` row; `field` is
     /// `p<index>`.
     Position,
+    /// A parameter row of a declared operation.
     Param {
+        /// Name of the operation that owns the parameter.
         operation: String,
     },
+    /// An operation's `Returns:` declaration.
     Returns {
+        /// Name of the operation that declares the return type.
         operation: String,
     },
     /// A `Fails:` type token, whose failure-type diagnostics come from the IR reader.
     Fails {
+        /// Name of the operation that declares the failure type.
         operation: String,
     },
 }
@@ -230,15 +246,16 @@ pub struct Resolved {
     pub site: Site,
     /// The row's locus, when the engine's scanner finds the row again.
     pub locus: Option<Locus>,
+    /// Classification of the token at this site.
     pub resolution: Resolution,
 }
 
 /// Pass two: every token classified, in artifact id then row order.
 #[derive(Debug, Clone, Default)]
 pub struct PassTwo {
+    /// Token classifications in artifact-id order and then declaration order.
     pub resolutions: Vec<Resolved>,
-    /// Every kernel scalar some token resolved to; the scalar definitions
-    /// FR-092 "Kernel scalars" mints once per package.
+    /// Every native kernel scalar referenced by the classified tokens.
     pub scalars_used: BTreeSet<KernelScalar>,
     /// One diagnostic per `Unresolved` outside `Fails:`, in resolution order.
     /// The reader diagnoses unresolved `Fails:` members at IR admission.
@@ -248,8 +265,11 @@ pub struct PassTwo {
 /// Both passes over one lift.
 #[derive(Debug, Clone, Default)]
 pub struct Resolutions {
+    /// Pass-one decisions about which artifacts can produce definitions.
     pub outcomes: Outcomes,
+    /// Pass-two classifications of the extracted type tokens.
     pub resolutions: Vec<Resolved>,
+    /// Native kernel scalars referenced by the classified tokens.
     pub scalars_used: BTreeSet<KernelScalar>,
     /// Pass one's diagnostics followed by pass two's. The engine's own
     /// diagnostics stay in [`Extractions::diagnostics`].
