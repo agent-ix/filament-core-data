@@ -288,6 +288,56 @@ pub struct Binding {
     symbol: String,
 }
 
+/// A scoped diagnostic with native fields and independent evidence lineage.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Diagnostic {
+    rule: String,
+    severity: Option<String>,
+    ordinal: usize,
+    finding: Value,
+    evidence: Value,
+}
+
+/// Return findings grouped by native rule and raw severity for one source revision.
+#[implements("FR-165-AC-2")]
+pub fn diagnostics(rows: &[Value], repository: &str, commit: &str) -> Vec<Diagnostic> {
+    let mut findings = Vec::new();
+    for row in rows {
+        if row["provenance"]["repository"] != repository || row["record"]["commit"] != commit {
+            continue;
+        }
+        if let Some(entries) = row["record"]["findings"].as_array() {
+            for (ordinal, finding) in entries.iter().enumerate() {
+                if let Some(rule) = finding["ruleId"].as_str() {
+                    findings.push(Diagnostic {
+                        rule: rule.to_owned(),
+                        severity: finding["severity"].as_str().map(str::to_owned),
+                        ordinal,
+                        finding: finding.clone(),
+                        evidence: row["provenance"].clone(),
+                    });
+                }
+            }
+        }
+    }
+    findings.sort_by(|a, b| {
+        (
+            &a.rule,
+            &a.severity,
+            a.evidence["recordId"].as_str(),
+            a.ordinal,
+        )
+            .cmp(&(
+                &b.rule,
+                &b.severity,
+                b.evidence["recordId"].as_str(),
+                b.ordinal,
+            ))
+    });
+    findings
+}
+
 /// A scoped coverage result that counts bindings separately from executions.
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -308,13 +358,38 @@ pub fn coverage(
     repository: &str,
     revision: &str,
     criterion: &str,
+    artifact: &Value,
     bindings: &[Binding],
     runs: &[Value],
-) -> Coverage {
+) -> Result<Coverage> {
+    let criteria = artifact["acceptanceCriteria"]
+        .as_array()
+        .ok_or_else(|| invalid("admitted ISO ArtifactFR must provide acceptance criteria"))?;
+    let criteria = criteria
+        .iter()
+        .filter(|entry| entry["id"] == criterion)
+        .count();
+    if criteria > 1
+        || !super::hex(revision, 40)
+        || !artifact["provenance"]["path"]
+            .as_str()
+            .is_some_and(|path| super::relative(Path::new(path)))
+        || !artifact["provenance"]["digest"]
+            .as_str()
+            .and_then(|digest| digest.strip_prefix("sha256:"))
+            .is_some_and(|value| super::hex(value, 64))
+    {
+        return Err(invalid(
+            "ISO criterion identity or source lineage is invalid",
+        ));
+    }
     let bound = bindings
         .iter()
         .filter(|b| {
-            b.repository == repository && b.revision == revision && b.criterion == criterion
+            criteria == 1
+                && b.repository == repository
+                && b.revision == revision
+                && b.criterion == criterion
         })
         .map(|b| (b.suite.as_str(), b.symbol.as_str()))
         .collect::<BTreeSet<_>>();
@@ -341,10 +416,10 @@ pub fn coverage(
             }
         }
     }
-    Coverage {
-        criteria: 1,
+    Ok(Coverage {
+        criteria,
         bound: bound.len(),
         executed: executed.len(),
         outcomes,
-    }
+    })
 }

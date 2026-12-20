@@ -8,8 +8,8 @@ mod source;
 
 pub use dataset::{publish, read, Artifact, Format, Manifest, Snapshot};
 pub use query::{
-    coverage, query_json, query_snapshot, scan_status, Binding, Coverage, MeasurementQuery,
-    QueryResult, ScanStatus,
+    coverage, diagnostics, query_json, query_snapshot, scan_status, Binding, Coverage, Diagnostic,
+    MeasurementQuery, QueryResult, ScanStatus,
 };
 pub use source::{inventory, Input, Profile, Request, SourceKind, QUOIN_CONTRACT};
 

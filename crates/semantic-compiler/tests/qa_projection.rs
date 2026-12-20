@@ -307,9 +307,12 @@ fn scoped_native_run_and_finding_outcomes_survive() {
             {"repository":"different","revision":REV,"criterion":"FR-135-AC-1","suite":"S1","symbol":"qux"},
             {"repository":REPO,"revision":"stale","criterion":"FR-135-AC-1","suite":"S1","symbol":"baz"}
         ])).unwrap();
-        let empty = qa::coverage(REPO, REV, "FR-135-AC-1", &bindings, &[]);
+        let artifact = json!({"acceptanceCriteria":[{"id":"FR-135-AC-1"}],
+            "provenance":{"path":"spec/fr.md","digest":format!("sha256:{}", "0".repeat(64))}});
+
+        let empty = qa::coverage(REPO, REV, "FR-135-AC-1", &artifact, &bindings, &[]).unwrap();
         assert_eq!((empty.criteria, empty.bound, empty.executed), (1, 2, 0));
-        let evidence = qa::coverage(REPO, REV, "FR-135-AC-1", &bindings, &rows);
+        let evidence = qa::coverage(REPO, REV, "FR-135-AC-1", &artifact, &bindings, &rows).unwrap();
         assert_eq!(
             (evidence.criteria, evidence.bound, evidence.executed),
             (1, 2, 2)

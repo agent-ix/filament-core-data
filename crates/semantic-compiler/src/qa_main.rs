@@ -56,13 +56,19 @@ fn run(args: &[String]) -> Result<(), Box<dyn Error>> {
             let rows = qa::read(&snapshot, format(selected)?)?;
             output(&qa::scan_status(&rows, repo, suite, commit))
         }
-        [command, dataset, selected, repo, revision, criterion, bindings] if command == "coverage" => {
+        [command, dataset, selected, repo, revision] if command == "diagnostics" => {
+            let snapshot = Snapshot::open(Path::new(dataset))?;
+            let rows = qa::read(&snapshot, format(selected)?)?;
+            output(&qa::diagnostics(&rows, repo, revision))
+        }
+
+        [command, dataset, selected, repo, revision, criterion, artifact, bindings] if command == "coverage" => {
             let snapshot = Snapshot::open(Path::new(dataset))?;
             let rows = qa::read(&snapshot, format(selected)?)?;
             let bindings: Vec<qa::Binding> = load(bindings)?;
-            output(&qa::coverage(repo, revision, criterion, &bindings, &rows))
+            output(&qa::coverage(repo, revision, criterion, &load(artifact)?, &bindings, &rows)?)
         }
-        _ => Err("usage: semantic-qa inventory ROOT REPO REV WORKLOAD TIMESTAMP | build REQUEST ROOT DATASET | read DATASET FORMAT | query-json REQUEST ROOT QUERY | query DATASET FORMAT QUERY | scan-status DATASET FORMAT REPO SUITE COMMIT | coverage DATASET FORMAT REPO REV CRITERION BINDINGS".into()),
+        _ => Err("usage: semantic-qa inventory ROOT REPO REV WORKLOAD TIMESTAMP | build REQUEST ROOT DATASET | read DATASET FORMAT | query-json REQUEST ROOT QUERY | query DATASET FORMAT QUERY | scan-status DATASET FORMAT REPO SUITE COMMIT | diagnostics DATASET FORMAT REPO REV | coverage DATASET FORMAT REPO REV CRITERION ARTIFACT_FR BINDINGS".into()),
     }
 }
 
