@@ -154,24 +154,29 @@ fn make_gate_keeps_its_checks_and_strict_comparison() {
         Command::new("make")
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
             .env_remove("MAKEFLAGS")
-            .args([
-                "compatibility-gate",
-                "BASELINE_TAG=missing-release-for-gate-test",
-            ])
+            .arg("compatibility-gate")
+            .arg(format!(
+                "SEMANTIC_COMPILER={}",
+                env!("CARGO_BIN_EXE_semantic-compiler")
+            ))
+            .arg(format!(
+                "CANDIDATE_RUN={}",
+                scratch.path().join("missing").display()
+            ))
             .arg(format!("RUN_DIR={}", run.display()))
             .output()
             .unwrap()
     };
     let result = retry();
     assert!(!result.status.success(), "{result:?}");
-    assert!(String::from_utf8_lossy(&result.stderr).contains("fatal:"));
-    assert!(!run.join("kernel.json").exists());
-    fs::write(run.join("kernel.json"), "prior run").unwrap();
+    assert!(String::from_utf8_lossy(&result.stderr).contains("No such file"));
+    assert!(!run.join("strict-comparison.json").exists());
+    fs::write(run.join("qualification.json"), "prior run").unwrap();
     let result = retry();
     assert!(!result.status.success(), "{result:?}");
-    assert!(String::from_utf8_lossy(&result.stderr).contains("mkdir:"));
+    assert!(String::from_utf8_lossy(&result.stderr).contains("File exists"));
     assert_eq!(
-        fs::read_to_string(run.join("kernel.json")).unwrap(),
+        fs::read_to_string(run.join("qualification.json")).unwrap(),
         "prior run"
     );
 }
