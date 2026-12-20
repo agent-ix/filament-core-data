@@ -389,13 +389,10 @@ impl Canaries<'_> {
             .filter(|path| path.extension() == Some(std::ffi::OsStr::new("ts")))
             .collect::<Vec<_>>();
         modules.sort();
+        let header = format!("/**\n * SPDX-License-Identifier: {GENERATED_SOURCE_LICENSE}\n");
         for path in &modules {
             let source = fs::read_to_string(path)?;
-            if !source.lines().next().is_some_and(|line| {
-                line.contains(&format!(
-                    "SPDX-License-Identifier: {GENERATED_SOURCE_LICENSE}"
-                ))
-            }) {
+            if !source.starts_with(&header) {
                 return Err(invalid(format!("wrong SPDX header in {}", path.display())).into());
             }
         }

@@ -438,11 +438,12 @@ fn generated_package_manifests_agree_with_the_target_contract() {
                 "identity.ts",
             ] {
                 let source = fs::read_to_string(out.join(name)).unwrap();
-                assert!(source
-                    .lines()
-                    .next()
-                    .unwrap()
-                    .contains(&format!("SPDX-License-Identifier: {declared_license}")));
+                assert!(
+                    source.starts_with(&format!(
+                        "/**\n * SPDX-License-Identifier: {declared_license}\n"
+                    )),
+                    "{name}"
+                );
             }
         }
     }
