@@ -124,7 +124,7 @@ fn checked_contract_companion() {
     generate_edit(
         &fixtures,
         &root.join("signature-change"),
-        ("probe(n: integer)", "probe(n: int32)"),
+        ("probe(n: integer)", "probe(n: boolean)"),
         "changed_signature.rs",
     );
 
@@ -155,7 +155,7 @@ path = "consumer.rs"
 [workspace]
 exclude = ["generated", "clause-change/generated", "signature-change/generated"]
 
-[dependencies]
+[dev-dependencies]
 checked_contracts = {{ package = "agent-ix-checked-contracts", path = {:?} }}
 contract_model = {{ package = "agent-ix-checked-contract-demo", path = "generated" }}
 serde = {{ version = "=1.0.228", features = ["derive"] }}
