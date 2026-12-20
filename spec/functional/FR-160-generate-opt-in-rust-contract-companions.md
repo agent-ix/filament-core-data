@@ -20,7 +20,7 @@ Application code decides when to check and owns execution of the operation.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-160-AC-1 | Rust generation emits a manifested companion derived from the same Rust projection. | Test (TC-2446) |
+| FR-160-AC-1 | Opt-in Rust generation emits a manifested companion derived from the same Rust projection. | Test (TC-2446) |
 | FR-160-AC-2 | Every operation check names the full owner-local clause identity, its phase and source span. | Test (TC-2447) |
 | FR-160-AC-3 | The companion compiles separately from the Serde-only model and preserves the optional-call advisories. | Test (TC-2448) |
 
