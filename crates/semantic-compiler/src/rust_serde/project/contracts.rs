@@ -1,9 +1,12 @@
 //! Derives optional FSL checks from the Rust projection and admitted IR.
 
-use super::{fields, get, list, native_scalar, text, Artifact, Context, Entry};
+use super::{
+    fields, get, list, name_error, native_scalar, text, Artifact, Context, Entry, ProjectionResult,
+};
 use crate::rust_serde::{
     literals::{const_item, rust_string, Literal},
     names::{self, NameCase},
+    rows::{self, FieldRefusal},
 };
 use agent_ix_semantic_ir::json::Json;
 use ix_trace_rs::implements;
@@ -55,7 +58,7 @@ pub(super) fn artifact(
     ir: &Json,
     context: &Context<'_>,
     emitted: &[&Entry<'_>],
-) -> Option<Artifact> {
+) -> ProjectionResult<Option<Artifact>> {
     let entries: Vec<_> = emitted
         .iter()
         .filter(|entry| {
@@ -65,7 +68,7 @@ pub(super) fn artifact(
         })
         .collect();
     if entries.is_empty() {
-        return None;
+        return Ok(None);
     }
     let package = get(ir, "package");
     let identity = text(package, "identity");
@@ -84,13 +87,13 @@ pub(super) fn artifact(
         }
     }
     for entry in entries {
-        owner(&mut output, context, entry);
+        owner(&mut output, context, entry)?;
     }
-    Some(Artifact {
+    Ok(Some(Artifact {
         path: "contracts/checked.rs".to_owned(),
         text: output,
         identity: format!("ix://{identity}"),
-    })
+    }))
 }
 
 fn kind(context: &Context<'_>, reference: &str) -> Option<&'static str> {
@@ -131,11 +134,56 @@ fn field_kinds(context: &Context<'_>, members: &[&Json]) -> String {
     )
 }
 
-fn owner(output: &mut String, context: &Context<'_>, entry: &Entry<'_>) {
+fn unique_names<'a>(
+    mut entries: impl Iterator<Item = (&'a str, &'a str, &'a str)> + Clone,
+) -> ProjectionResult<()> {
+    let claims = entries.clone().map(|(name, identity, _)| (name, identity));
+    if let Some(collision) = names::collisions(claims).first() {
+        let pointer = entries
+            .find(|(_, identity, _)| *identity == collision.second)
+            .map_or("", |(_, _, pointer)| pointer);
+        return Err(rust_error!(
+            "NAME_COLLISION",
+            pointer.to_owned(),
+            format!(
+                "the generated name {} is claimed by {} and {}",
+                collision.identifier, collision.first, collision.second
+            )
+        ));
+    }
+    Ok(())
+}
+
+#[implements("FR-160-AC-1", "FR-160-AC-2")]
+fn owner(output: &mut String, context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<()> {
     let operations = list(entry.node, "operations");
+    let operations = operations
+        .iter()
+        .enumerate()
+        .filter(|(_, operation)| {
+            !list(operation, "pre").is_empty() || !list(operation, "post").is_empty()
+        })
+        .map(|(index, operation)| {
+            let pointer = format!("{}/operations/{index}", entry.pointer());
+            let module = names::derive(
+                text(operation, "name"),
+                text(operation, "identity"),
+                NameCase::Snake,
+            )
+            .map_err(|error| name_error(pointer.clone(), error))?;
+            Ok((operation, pointer, module))
+        })
+        .collect::<ProjectionResult<Vec<_>>>()?;
+    unique_names(operations.iter().map(|(operation, pointer, module)| {
+        (
+            module.as_str(),
+            text(operation, "identity"),
+            pointer.as_str(),
+        )
+    }))?;
     let used: BTreeSet<_> = operations
         .iter()
-        .flat_map(|operation| list(operation, "pre").iter().chain(list(operation, "post")))
+        .flat_map(|(operation, _, _)| list(operation, "pre").iter().chain(list(operation, "post")))
         .filter_map(Json::as_str)
         .collect();
     let fields = context.types.fields(entry.node);
@@ -199,19 +247,20 @@ pub mod {module} {{
         "    ];
 
     /// Evaluate this receiver's current-state invariants.
-    pub fn invariants(runtime: &Runtime<'_>, population: &str, value: &Model) -> Vec<Decision> {{
+    pub fn invariants(runtime: &Runtime<'_>, receiver: &Receiver<'_, Model>) -> Vec<Decision> {{
         INVARIANTS
             .iter()
-            .map(|check| RECEIVER.invariant(runtime, check, Receiver {{ population, value }}))
+            .map(|check| RECEIVER.invariant(runtime, check, receiver))
             .collect()
     }}"
     );
-    for operation in operations {
-        if !list(operation, "pre").is_empty() || !list(operation, "post").is_empty() {
-            render_operation(output, context, entry, operation, clauses);
-        }
+    for (operation, pointer, module) in operations {
+        render_operation(
+            output, context, entry, operation, &pointer, &module, clauses,
+        )?;
     }
     let _ = writeln!(output, "}}");
+    Ok(())
 }
 
 fn span(clause: &Json) -> String {
@@ -264,15 +313,26 @@ fn render_operation(
     context: &Context<'_>,
     entry: &Entry<'_>,
     operation: &Json,
+    pointer: &str,
+    module: &str,
     clauses: &[Json],
-) {
+) -> ProjectionResult<()> {
     let name = text(operation, "name");
     let identity = text(operation, "identity");
-    let Ok(module) = names::derive(name, identity, NameCase::Snake) else {
-        return;
-    };
     let params = list(operation, "params");
     let params_refs: Vec<_> = params.iter().collect();
+    let arguments = params
+        .iter()
+        .enumerate()
+        .map(|(index, parameter)| {
+            let pointer = format!("{pointer}/params/{index}");
+            let mapped = fields::operation_parameter(context, entry, parameter, &pointer)?;
+            Ok((parameter, pointer, mapped))
+        })
+        .collect::<ProjectionResult<Vec<_>>>()?;
+    unique_names(arguments.iter().map(|(parameter, pointer, (name, _, _))| {
+        (name.as_str(), text(parameter, "identity"), pointer.as_str())
+    }))?;
     let returns = get(operation, "returns");
     let (result_type, result_kind) = if matches!(returns, Json::Null) {
         ("()".to_owned(), "Some(None)".to_owned())
@@ -283,11 +343,26 @@ fn render_operation(
         );
         let base = context
             .reference(text(returns, "typeRef"), "", "return type", entry)
-            .unwrap_or_else(|_| "()".to_owned());
+            .map_err(|mut failure| {
+                failure.pointer = format!("{pointer}/returns/typeRef");
+                failure
+            })?;
         let upper = get(get(returns, "multiplicity"), "upper").as_i64();
         let nullable = get(returns, "nullable").as_bool() == Some(true);
-        let ty = super::super::rows::field(&base, upper, nullable, false, None)
-            .map_or(base, |mapping| mapping.rust_type);
+        let ty = rows::field(&base, upper, nullable, false, None)
+            .map_err(|reason| match reason {
+                FieldRefusal::UpperZero => rust_error!(
+                    "UNSUPPORTED_MULTIPLICITY",
+                    format!("{pointer}/returns"),
+                    format!("the return of {identity} has upper multiplicity zero")
+                ),
+                FieldRefusal::MissingRow(key) => rust_error!(
+                    "UNSUPPORTED_CONSTRUCT",
+                    format!("{pointer}/returns"),
+                    format!("the return of {identity} selects the unavailable mapping row {key}")
+                ),
+            })?
+            .rust_type;
         (ty.replace("crate::", "contract_model::"), kind)
     };
     let frame = get(operation, "frame");
@@ -320,23 +395,20 @@ fn render_operation(
         rust_string(identity),
         rust_string(name),
     );
-    for (index, param) in params.iter().enumerate() {
-        if let Ok((name, ty, optional)) = fields::operation_parameter(context, entry, param, index)
-        {
-            let param_name = rust_string(text(param, "name"));
-            let omit = if optional {
-                ", skip_serializing_if = \"Option::is_none\""
-            } else {
-                ""
-            };
-            let _ = writeln!(
-                output,
-                "            /// Native argument.
+    for (param, _, (name, ty, optional)) in arguments {
+        let param_name = rust_string(text(param, "name"));
+        let omit = if optional {
+            ", skip_serializing_if = \"Option::is_none\""
+        } else {
+            ""
+        };
+        let _ = writeln!(
+            output,
+            "            /// Native argument.
             #[serde(rename = {param_name}{omit})]
             pub {name}: {},",
-                ty.replace("crate::", "contract_model::")
-            );
-        }
+            ty.replace("crate::", "contract_model::")
+        );
     }
     let _ = writeln!(output, "        }}");
     for (member, upper, phase) in [("pre", "BEFORE", "Before"), ("post", "AFTER", "After")] {
@@ -370,13 +442,10 @@ fn render_operation(
 
         /// Capture the native receiver and arguments before executing the operation.
         pub fn prepare(
-            population: &str,
-            value: &Model,
+            prior: &Receiver<'_, Model>,
             arguments: &Arguments,
         ) -> Result<Invocation, Failure> {{
-            OPERATION
-                .prepare(Receiver {{ population, value }}, arguments)
-                .map(Invocation)
+            OPERATION.prepare(prior, arguments).map(Invocation)
         }}
 
         impl Invocation {{
@@ -389,19 +458,16 @@ fn render_operation(
             pub fn after(
                 &self,
                 runtime: &Runtime<'_>,
-                final_state: Option<(&str, &Model)>,
+                final_state: Option<&Receiver<'_, Model>>,
                 result: Completion<&{result_type}>,
             ) -> Vec<Decision> {{
                 AFTER
                     .iter()
-                    .map(|check| {{
-                        let receiver =
-                            final_state.map(|(population, value)| Receiver {{ population, value }});
-                        self.0.after(runtime, check, receiver, result)
-                    }})
+                    .map(|check| self.0.after(runtime, check, final_state, result))
                     .collect()
             }}
         }}
     }}",
     );
+    Ok(())
 }

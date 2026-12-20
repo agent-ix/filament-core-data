@@ -14,8 +14,6 @@ use agent_ix_semantic_ir::vocabulary::Shape;
 use ix_trace_rs::implements;
 use std::collections::{BTreeMap, BTreeSet};
 
-mod contracts;
-
 const OWNER: &str = "ix://agent-ix/filament-core-data/rust-backend";
 static NULL: Json = Json::Null;
 type ProjectionResult<T> = Result<T, Box<Located>>;
@@ -175,6 +173,7 @@ macro_rules! rust_error {
 }
 
 mod constructs;
+mod contracts;
 mod defaults;
 mod fields;
 mod graph;
@@ -723,7 +722,16 @@ pub(crate) fn project_with_contracts(
         });
     }
     if include_contracts {
-        files.extend(contracts::artifact(ir, &context, &emitted));
+        match contracts::artifact(ir, &context, &emitted) {
+            Ok(artifact) => files.extend(artifact),
+            Err(failure) => {
+                diagnostics.push(*failure);
+                return Projection {
+                    files: vec![],
+                    diagnostics: with_loci(ir, diagnostics),
+                };
+            }
+        }
     }
     files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
     let records: BTreeSet<_> = emitted

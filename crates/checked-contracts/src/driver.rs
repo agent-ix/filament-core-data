@@ -289,12 +289,15 @@ pub(crate) fn run(
         .args(["run", "request.json", "--format", "json"])
         .output()
         .map_err(|_| FailureCode::Unavailable)?;
-    let code = output.status.code().ok_or(FailureCode::Evaluation)?;
-    if code == 30 {
-        return Err(FailureCode::Evaluation.into());
-    }
-    let report =
-        serde_json::from_slice(&output.stdout).map_err(|_| FailureCode::InvalidResponse)?;
+    decode_outcome(output.status.code(), selector, &output.stdout)
+}
+
+#[implements("FR-164-AC-2")]
+fn decode_outcome(code: Option<i32>, selector: &str, stdout: &[u8]) -> Result<Verdict, Failure> {
+    let code = code
+        .filter(|code| *code != 30)
+        .ok_or(FailureCode::Evaluation)?;
+    let report = serde_json::from_slice(stdout).map_err(|_| FailureCode::InvalidResponse)?;
     classify(code, selector, report)
 }
 
@@ -446,6 +449,16 @@ mod tests {
     #[test]
     #[trace("TC-2459", "FR-164-AC-2")]
     fn verdict_requires_consistent_active_completed_item() {
+        for (code, expected) in [
+            (None, FailureCode::Evaluation),
+            (Some(30), FailureCode::Evaluation),
+            (Some(0), FailureCode::InvalidResponse),
+        ] {
+            assert_eq!(
+                decode_outcome(code, "Ready", b"not-json").unwrap_err().code,
+                expected
+            );
+        }
         let success = report("success", "tested", Some("true"), "decisive-witness");
         let violation = report(
             "violation",

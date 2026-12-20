@@ -78,12 +78,31 @@ pub(crate) struct ReceiverId {
     pub(crate) key: String,
 }
 
-/// A typed receiver and its declared population in a complete singleton observation.
+/// A typed receiver observation with explicit population coverage.
 pub struct Receiver<'a, T> {
-    /// Population identity in the reviewed model.
-    pub population: &'a str,
-    /// Native snapshot of the receiver.
-    pub value: &'a T,
+    population: &'a str,
+    value: &'a T,
+    complete_singleton: bool,
+}
+
+impl<'a, T> Receiver<'a, T> {
+    /// Attests that this receiver is the only member of this population at this observation.
+    pub fn complete_singleton(population: &'a str, value: &'a T) -> Self {
+        Self {
+            population,
+            value,
+            complete_singleton: true,
+        }
+    }
+
+    /// Identifies a receiver when the complete population is unknown or has other members.
+    pub fn partial(population: &'a str, value: &'a T) -> Self {
+        Self {
+            population,
+            value,
+            complete_singleton: false,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -97,12 +116,13 @@ pub(crate) struct Snapshot {
 }
 
 impl ReceiverModel {
+    #[implements("FR-162-AC-1", "FR-162-AC-2", "FR-163-AC-2")]
     fn snapshot<T: Serialize>(
         self,
-        receiver: Receiver<'_, T>,
+        receiver: &Receiver<'_, T>,
         needs_identity: bool,
     ) -> Result<Snapshot, Failure> {
-        if receiver.population.is_empty() {
+        if !receiver.complete_singleton || receiver.population.is_empty() {
             return Err(FailureCode::MissingInput.into());
         }
         let fields = self.fields.ok_or(FailureCode::Unsupported)?;
@@ -140,7 +160,7 @@ impl ReceiverModel {
         self,
         runtime: &Runtime<'_>,
         check: &'static Check,
-        receiver: Receiver<'_, T>,
+        receiver: &Receiver<'_, T>,
     ) -> Decision {
         let outcome = (|| {
             if check.owner != self.owner || check.phase != Phase::Invariant {
@@ -192,7 +212,7 @@ impl Operation {
     #[implements("FR-162-AC-2")]
     pub fn prepare<T: Serialize, A: Serialize>(
         &'static self,
-        prior: Receiver<'_, T>,
+        prior: &Receiver<'_, T>,
         arguments: &A,
     ) -> Result<Capture, Failure> {
         let fields = self.parameters.ok_or(FailureCode::Unsupported)?;
@@ -228,7 +248,7 @@ impl Capture {
         &self,
         runtime: &Runtime<'_>,
         check: &'static Check,
-        final_state: Option<Receiver<'_, T>>,
+        final_state: Option<&Receiver<'_, T>>,
         completion: Completion<R>,
     ) -> Decision {
         let outcome = (|| {

@@ -14,7 +14,7 @@ fn run(command: &mut Command) -> String {
     format!("{stdout}\n{stderr}")
 }
 
-fn generate(package: &Path, root: &Path) -> String {
+fn compile(package: &Path, root: &Path) {
     let compiler = env!("CARGO_BIN_EXE_semantic-compiler");
     run(Command::new(compiler)
         .args(["compile", "--dialect", "typespec", "--package"])
@@ -23,16 +23,21 @@ fn generate(package: &Path, root: &Path) -> String {
         .arg(root.join("ir.json"))
         .arg("--diagnostics")
         .arg(root.join("diagnostics.json")));
-    run(Command::new(compiler)
+}
+
+fn generation(root: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"));
+    command
         .args(["generate", "--target", "rust", "--rust-contracts", "--ir"])
         .arg(root.join("ir.json"))
         .arg("--out-root")
         .arg(root.join("generated"))
         .arg("--manifest")
-        .arg(root.join("manifest.json")))
+        .arg(root.join("manifest.json"));
+    command
 }
 
-fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &str) {
+fn write_edit(fixture: &Path, root: &Path, edit: (&str, &str)) {
     fs::create_dir_all(root.join("fixture/types")).unwrap();
     fs::copy(
         fixture.join("fixture/package-manifest.json"),
@@ -46,12 +51,66 @@ fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &
         authored.replacen(edit.0, edit.1, 1),
     )
     .unwrap();
-    generate(&root.join("fixture"), root);
+}
+
+fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &str) {
+    write_edit(fixture, root, edit);
+    compile(&root.join("fixture"), root);
+    run(&mut generation(root));
     fs::copy(
         root.join("generated/contracts/checked.rs"),
         root.parent().unwrap().join(destination),
     )
     .unwrap();
+}
+
+#[test]
+#[trace("TC-2446", "TC-2447", "FR-055-AC-5", "FR-160-AC-1", "FR-160-AC-2")]
+fn checked_operation_projection_refuses_invalid_rust_names() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/checked_contracts");
+    for (edit, code, tail) in [
+        (
+            ("probe(n: integer)", "`self`(n: integer)"),
+            "UNRENDERABLE_NAME",
+            "",
+        ),
+        (
+            ("set(flag: boolean)", "Probe(flag: boolean)"),
+            "NAME_COLLISION",
+            "",
+        ),
+        (
+            ("probe(n: integer)", "probe(`self`: integer)"),
+            "UNRENDERABLE_NAME",
+            "/params/0",
+        ),
+        (
+            ("probe(n: integer)", "probe(n: integer, N: integer)"),
+            "NAME_COLLISION",
+            "/params/1",
+        ),
+    ] {
+        let workspace = tempfile::tempdir().unwrap();
+        let root = workspace.path();
+        write_edit(&fixtures, root, edit);
+        compile(&root.join("fixture"), root);
+        let output = generation(root).output().unwrap();
+        let diagnostics = String::from_utf8(output.stderr).unwrap();
+        assert!(!output.status.success(), "{edit:?}: {diagnostics}");
+        assert!(
+            diagnostics.lines().any(|line| {
+                line.contains("types/main.tsp:")
+                    && line.contains(&format!("agent-ix.rust-backend.{code}"))
+                    && line.split_whitespace().any(|word| {
+                        word.starts_with("/ir/types/")
+                            && word.contains("/operations/")
+                            && word.ends_with(tail)
+                    })
+            }),
+            "{edit:?}: {diagnostics}"
+        );
+        assert!(!root.join("generated/contracts/checked.rs").exists());
+    }
 }
 
 #[test]
@@ -70,6 +129,7 @@ fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &
     "TC-2456",
     "TC-2457",
     "TC-2458",
+    "TC-2459",
     "FR-160-AC-1",
     "FR-160-AC-2",
     "FR-160-AC-3",
@@ -82,7 +142,8 @@ fn generate_edit(fixture: &Path, root: &Path, edit: (&str, &str), destination: &
     "FR-163-AC-1",
     "FR-163-AC-2",
     "FR-163-AC-3",
-    "FR-164-AC-1"
+    "FR-164-AC-1",
+    "FR-164-AC-2"
 )]
 fn checked_contract_companion() {
     let fsl =
@@ -97,7 +158,8 @@ fn checked_contract_companion() {
     let fixtures = compiler_dir.join("tests/checked_contracts");
     let work = tempfile::tempdir().unwrap();
     let root = work.path();
-    let report = generate(&fixtures.join("fixture"), root);
+    compile(&fixtures.join("fixture"), root);
+    let report = run(&mut generation(root));
     run(
         Command::new(Path::new(env!("CARGO")).with_file_name("rustfmt"))
             .args(["--check", "--edition", "2021"])

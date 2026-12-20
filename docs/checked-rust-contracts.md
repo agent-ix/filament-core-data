@@ -31,7 +31,7 @@ the checked package. Core Data keeps the TypeSpec clause text as metadata.
 Pass the driver path, handoff directory and approved record to
 `checked_contracts::Runtime::new`. Generated modules use names derived from
 the owner and operation. Use the operation's `prepare` to capture its
-receiver, population and typed arguments before application mutation.
+receiver observation and typed arguments before application mutation.
 Evaluate its `before` checks, then let the application run the operation.
 Pass the same invocation, the final receiver and `Completion::Returned` to
 `after`. Use a unit result for void. The pinned driver requires a JSON null
@@ -40,6 +40,13 @@ The capture retains its original state
 and arguments. After verifies that both snapshots identify the same
 receiver. Each result carries the full native clause identity, source span
 and phase.
+
+Construct each observation with `Receiver::complete_singleton` only when
+the supplied value is the entire population at that phase. This explicit
+attestation covers the current, prior and final snapshots independently.
+Use `Receiver::partial` when there are other members or membership is
+unknown. The adapter returns missing input before invoking FSL for partial
+observations.
 
 The pinned route uses complete singleton observations, required non-null
 scalar fields and arguments, scalar or void results, and typed integer
