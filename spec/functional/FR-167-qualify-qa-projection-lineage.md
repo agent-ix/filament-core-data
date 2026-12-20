@@ -24,8 +24,8 @@ Make source provenance and declared loss independently verifiable from both form
 
 | ID | Criteria | Verification |
 | --- | --- | --- |
-| FR-167-AC-1 | Both formats retain record-dependent lineage; manifest, artifact, and physical metadata disagreements fail readback. | Test (TC-2469..TC-2470) |
-| FR-167-AC-2 | The full profile preserves all modeled values and the approved narrower profile records each omission. Unauthorized loss or an unsupported profile is refused. | Test (TC-2471..TC-2472) |
+| FR-167-AC-1 | Both formats retain record-dependent lineage; manifest, artifact, and physical metadata disagreements fail readback. | Test |
+| FR-167-AC-2 | The full profile preserves all modeled values and the approved narrower profile records each omission. Unauthorized loss or an unsupported profile is refused. | Test |
 
 ## Dependencies
 

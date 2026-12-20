@@ -17,6 +17,7 @@ Measure the qualified formats against the retained reporting data before any pro
 ## Behavior
 
 - The qualification SHALL compare full and selective query results in retained JSON, Arrow IPC and Parquet for separately pinned QA exporter and Quoin-native collections.
+- The QA workload recipe SHALL compare the owner-reported decisions for pinned reporting cases for definition, configuration and population change, incomplete populations and not-computed results. It SHALL also exercise a separately labeled changed corpus revision. It SHALL use the same Quoin reporter over the original JSON and each format's semantic readback.
 - Measure durable bytes, elapsed scan time and peak resident memory in fresh processes. Record the source population, predicates, output counts, environment, repetitions, codecs and exercised pruning. Record conversion separately. A lossy output comparison SHALL include an equal-content JSON baseline.
 - The documentation SHALL identify suitable boundaries for IPC, Parquet, JSON and PostgreSQL. Production use requires a separate decision informed by workload evidence.
 
@@ -24,8 +25,8 @@ Measure the qualified formats against the retained reporting data before any pro
 
 | ID | Criteria | Verification |
 | --- | --- | --- |
-| FR-169-AC-1 | The independently counted QA and Quoin queries return equivalent non-empty answers across the formats on the pinned inputs. | Test (TC-2478) |
-| FR-169-AC-2 | The reproducible workload report records measured bytes, scan time and peak memory, and states what the evidence supports for each boundary. | Analysis (TC-2479) |
+| FR-169-AC-1 | The pinned workload recipe verifies equivalent non-empty query results and matching Quoin report comparisons through JSON, IPC and Parquet, including the labeled corpus-revision control. | Test |
+| FR-169-AC-2 | The reproducible workload report records measured bytes, scan time and peak memory, and states what the evidence supports for each boundary. | Analysis |
 
 ## Dependencies
 

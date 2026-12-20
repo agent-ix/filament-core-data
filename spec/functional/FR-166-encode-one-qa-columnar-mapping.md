@@ -25,8 +25,8 @@ Qualify the analytical mapping through paired native representations and semanti
 
 | ID | Criteria | Verification |
 | --- | --- | --- |
-| FR-166-AC-1 | Populated IPC and Parquet read back through the named compiler boundary with equal semantic values and the declared ordered physical schema. | Test (TC-2465..TC-2466) |
-| FR-166-AC-2 | Round trips distinguish missing, explicit null and empty lists. An exact signed fractional decimal survives and incompatible scale or precision produces a refusal. | Test (TC-2467..TC-2468) |
+| FR-166-AC-1 | Populated IPC and Parquet read back through the named compiler boundary with equal semantic values and the declared ordered physical schema. | Test |
+| FR-166-AC-2 | Round trips distinguish missing, explicit null and empty lists. An exact signed fractional decimal survives and incompatible scale or precision produces a refusal. | Test |
 
 ## Dependencies
 
