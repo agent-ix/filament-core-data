@@ -200,7 +200,7 @@ pub(super) fn read_input(request: &Request, root: &Path, input: &Input) -> Resul
             input.path.display()
         )));
     }
-    let parsed = quoin_store::json::parse_strict_json(&raw).map_err(|e| invalid(e.to_string()))?;
+    let parsed = quoin_store::parse_strict_json(&raw).map_err(|e| invalid(e.to_string()))?;
     let record: Value = serde_json::from_slice(&raw)?;
     let object = record
         .as_object()
