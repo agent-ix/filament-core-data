@@ -451,7 +451,9 @@ fn operate(
                 HostCompletion::Void if matches!(operation.result, ResultShape::Void) => {
                     Completion::Returned(&Value::Null)
                 }
-                HostCompletion::Returned(result) if !matches!(operation.result, ResultShape::Void) => {
+                HostCompletion::Returned(result)
+                    if !matches!(operation.result, ResultShape::Void) =>
+                {
                     Completion::Returned(result)
                 }
                 _ => return Err(FailureCode::InvalidInput.into()),
