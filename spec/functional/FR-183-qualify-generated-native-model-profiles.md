@@ -24,7 +24,7 @@ authored defaults, the adapter SHALL distinguish omitted members from explicit n
 | ID | Criteria | Verification |
 |---|---|---|
 | FR-183-AC-1 | Each generated profile constructs and serializes native objects and refuses invalid structural inputs. Rust's generated model depends only on Serde. A wide integer and high-precision decimal retain their exact wire values. | Test (TC-2514) |
-| FR-183-AC-2 | Before exchange, actual dataclass construction preserves omitted and explicit-null implementationLanguage, preserves nested absence, observes nested edits, and refuses an explicit null criticality through direct constructor, adapter and mapping routes. | Test (TC-2515) |
+| FR-183-AC-2 | Before exchange, actual dataclass construction preserves omitted and explicit-null implementationLanguage, preserves nested absence, observes nested edits, and refuses an explicit null criticality through positional and keyword constructor calls, the adapter and mapping decode. | Test (TC-2515) |
 
 ## Dependencies
 
