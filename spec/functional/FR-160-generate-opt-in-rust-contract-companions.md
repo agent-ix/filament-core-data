@@ -16,6 +16,11 @@ relationships:
 The checked Rust path adapts generated native values to the FSL evaluator.
 Application code decides when to check and owns execution of the operation.
 
+In opt-in generation, an unrenderable or colliding Rust operation or
+argument identifier SHALL produce a blocking diagnostic at the offending
+declaration. A failed argument or return projection SHALL refuse companion
+generation at that member.
+
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |

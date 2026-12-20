@@ -14,6 +14,10 @@ relationships:
 The checked Rust path adapts generated native values to the FSL evaluator.
 Application code decides when to check and owns execution of the operation.
 
+To evaluate a singleton snapshot, the caller SHALL attest that the selected
+receiver is the only member of the population at that observation. A partial
+receiver observation SHALL yield a missing-input non-verdict before launch.
+
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
