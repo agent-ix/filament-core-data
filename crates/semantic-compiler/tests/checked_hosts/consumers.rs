@@ -3,8 +3,8 @@
 pub(super) const TYPESCRIPT: &str = r#"
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateWorkflow, validateOther, validatePresence, validateProbeValue } from "./ts/index.js";
-import { WorkflowContracts as W, OtherContracts as O, PresenceContracts as P,
+import { validateWorkflow, validateOther, validateForeign, validatePresence, validateProbeValue } from "./ts/index.js";
+import { WorkflowContracts as W, OtherContracts as O, ForeignContracts as F, PresenceContracts as P,
     completeSingleton, partial, type Prepared, type Runtime, type Decision } from "./ts/contracts/checked.js";
 
 const config = JSON.parse(readFileSync("config.json", "utf8")) as Runtime & {
@@ -54,6 +54,8 @@ const cases: Record<string, Decision[]> = {
     after_foreign_receiver: prepared.after(completeSingleton(population, second), {kind: "returned", value: exact}),
     after_void: transition.after(current, {kind: "void"}),
     foreign_owner: O.invariants(config, completeSingleton(population, admitted(validateOther({class: true})))),
+    foreign_language: F.invariants({...config, driver: config.wrong}, completeSingleton(population,
+        admitted(validateForeign({class: true})))),
     missing_driver: W.invariants({...config, driver: "/missing/fsl"}, current),
     wrong_driver: W.invariants({...config, driver: config.wrong}, current),
     stale: W.invariants({...config, approval: config.stale}, current),
@@ -100,6 +102,7 @@ module = import_module(f"{profile}.checked_contracts")
 models = import_module(profile)
 W = module.WorkflowContracts
 O = module.OtherContracts
+F = module.ForeignContracts
 P = module.PresenceContracts
 singleton = module.complete_singleton
 partial = module.partial
@@ -148,6 +151,8 @@ cases = {
     "after_foreign_receiver": prepared.after(singleton(population, second), {"kind": "returned", "value": exact}),
     "after_void": transition.after(current, {"kind": "void"}),
     "foreign_owner": O.invariants(runtime, singleton(population, native("Other", {"class": True}))),
+    "foreign_language": F.invariants(replace(runtime, driver=config["wrong"]),
+        singleton(population, native("Foreign", {"class": True}))),
     "missing_driver": W.invariants(replace(runtime, driver="/missing/fsl"), current),
     "wrong_driver": W.invariants(replace(runtime, driver=config["wrong"]), current),
     "stale": W.invariants(replace(runtime, approval=config["stale"]), current),

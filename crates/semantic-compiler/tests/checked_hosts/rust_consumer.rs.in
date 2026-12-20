@@ -1,5 +1,5 @@
 use checked_contracts::{ApprovedPackage, Completion, Decision, Receiver, Runtime};
-use contract_model::{Other, Presence, ProbeValue, Workflow};
+use contract_model::{Foreign, Other, Presence, ProbeValue, Workflow};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, fs, path::Path, time::Instant};
 
@@ -8,7 +8,7 @@ mod generated {
 }
 
 use generated::workflow::{self as w, probe, set};
-use generated::{other, presence};
+use generated::{foreign, other, presence};
 
 const POPULATION: &str = "ix://agent-ix/checked-contract-demo/workflows";
 fn complete<T>(value: &T) -> Receiver<'_, T> {
@@ -51,6 +51,8 @@ fn main() {
         ("after_foreign_receiver", prepared.after(&runtime, Some(&complete(&second)), Completion::Returned(&exact))),
         ("after_void", transition.after(&runtime, Some(&current), Completion::Returned(&()))),
         ("foreign_owner", other::invariants(&runtime, &complete(&Other::try_new(true).unwrap()))),
+        ("foreign_language", foreign::invariants(&bind(config["wrong"].as_str().unwrap()),
+            &complete(&Foreign::try_new(true).unwrap()))),
         ("missing_driver", w::invariants(&bind("/missing/fsl"), &current)),
         ("wrong_driver", w::invariants(&bind(config["wrong"].as_str().unwrap()), &current)),
         ("stale", w::invariants(&stale_runtime, &current)),
@@ -76,7 +78,7 @@ fn main() {
     let timer_before_runtime = bind(config["driver"].as_str().unwrap());
     let timer_after_runtime = bind(config["driver"].as_str().unwrap());
     println!("{}", json!({"cases": cases, "times": {
-        "invariant": timer(&mut || { assert_eq!(w::invariants(&timer_runtime, &current).len(), 2); }),
+        "invariant": timer(&mut || { assert_eq!(w::invariants(&timer_runtime, &current).len(), 1); }),
         "prepare": timer(&mut || { let _capture = probe::prepare(&current, &probe::Arguments { n: exact.clone() }).unwrap(); }),
         "before": timer(&mut || { assert_eq!(prepared.before(&timer_before_runtime).len(), 1); }),
         "after": timer(&mut || { assert_eq!(prepared.after(&timer_after_runtime, Some(&current), Completion::Returned(&exact)).len(), 1); }),

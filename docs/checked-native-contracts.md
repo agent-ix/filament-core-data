@@ -1,0 +1,118 @@
+# Checked native contracts
+
+Generate the usual Rust, TypeScript, Pydantic v2, or validating dataclass model
+with `semantic-compiler generate --target TARGET --checked-contracts`. The
+equivalent generation request uses `backend.options.checkedContracts`. Import
+the normal model entry point for model-only use. The TypeScript companion has a
+separate `./contracts` export. Python consumers explicitly import the generated
+package's `checked_contracts` module. Rust consumers use
+[`contracts/checked.rs`](checked-rust-contracts.md).
+
+Install the native `checked-host` binary from the Core Data workspace and the
+matching `fsl` release for the system. The checked driver is filament-driver
+0.3.1 at FSL `b6d0ca0266dc885088d79e7fe696602ca6391b8c`. The adapter checks the
+executable's reported version and revision before its first evaluation in each
+runtime instance. Keep the configured installation stable for that instance.
+
+Prepare the FSL handoff separately with the reviewed program and model. The
+native package/version/content ID and full owner, clause, operation and phase
+identify a reviewed claim. For Node and Python, review the generated
+`contracts/descriptor.json` and its pairing with the existing FSL approval.
+Record the SHA-256 of the exact bytes of each file in the separately controlled
+host approval using format `core-data/checked-host/1`. That record and the FSL
+approval are application configuration. The companion sends its descriptor
+digest, callable identity and native inputs. The bridge resolves rules using
+the verified deployment artifacts.
+
+```json
+{
+  "format": "core-data/checked-host/1",
+  "descriptor_sha256": "<reviewed descriptor digest>",
+  "fsl_approval_sha256": "<reviewed FSL approval digest>"
+}
+```
+
+The host runtime takes the bridge and driver executable paths, handoff
+directory, FSL approval, descriptor and host approval. Pass a complete
+singleton observation to an invariant check. Use the operation's preparation
+call with the prior observation and typed arguments, then call Before. Run the
+application operation and pass its final observation and typed completion to
+After. Each observation must identify the entire population at that boundary.
+After also requires the final receiver to match the capture's owner,
+population and key. The application owns side effects and decisions about
+when and whether to proceed.
+
+Supply the native generated scalar or scalar alias. Wide integers in
+TypeScript use the native canonical integer string representation. Python
+native wrappers are projected through their scalar value. Required non-null
+Boolean, integer and text fields and arguments, scalar results and declared
+void operations have a qualified mapping. Omitted, written-null and unknown
+presence remain distinct at projection. Optional and nullable FSL shapes
+outside the qualification return non-verdicts, and a dataclass observation
+whose omitted/null state is unknown returns missing input. For a declared void
+operation use the `void` completion tag in the Node or Python companion.
+
+Only a selected active, completed, decisive checked FSL item yields Holds or
+Violated. The decisions carry the full clause identity, operation, phase and
+source span, and a refusal's FSL cause when present. Unavailable and
+incompatible runtimes, unsupported languages and shapes, stale bindings,
+skips, and malformed results have explicit classifications. A phase without
+declared checks has no decisions. FR-156's unenforced advisory stays visible
+for callable checks.
+
+## Reproduce the qualification
+
+Install the locked pnpm dependencies and activate the locked Poetry
+environment. Set `FSL` to the absolute path of the qualified driver. The
+focused integration fixture compiles the authored native models and the
+matching FSL package, checks the independent approvals, and runs the generated
+Rust, compiled Node, Pydantic v2 and dataclass consumers. It reports first
+sample, warmed median and p95 with `FCD_HOST_SAMPLES` controlling repetitions.
+
+```sh
+CARGO_TARGET_DIR="$PWD/target" FCD_HOST_SAMPLES=21 ix-build run --class block -- cargo test --locked -j 4 -p agent-ix-semantic-compiler --features module-qualification --test checked_hosts -- --test-threads=4 --nocapture
+```
+
+## WebAssembly feasibility
+
+The qualified route launches a native process against a file-backed checked
+handoff. The following Rust process probe uses the same driver verb and
+checked request as the native run. On macOS ARM64 the native build returned
+success. On `wasm32-unknown-unknown` with no host imports and on
+`wasm32-wasip1` with the fixture directory preopened, it returned
+`ErrorKind::Unsupported`. It tested the process interface with Rust 1.100.0
+and Node 26.13.1. The process probe does not evaluate a checked package in Wasm,
+so comparable Wasm footprint and phase latency are unavailable.
+[Target dispatch](https://github.com/rust-lang/rust/blob/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/sys/process/mod.rs) · [Unsupported process implementation](https://github.com/rust-lang/rust/blob/0ef1bc386059596dada8fb65b50425aab2ea637a/library/std/src/sys/process/unsupported.rs)
+
+```rust
+use std::process::Command;
+
+fn main() {
+    let result = Command::new("/private/tmp/plat-45/fsl")
+        .current_dir("/private/tmp/plat-45")
+        .args(["run", "good-run.json", "--format", "json"])
+        .output();
+    #[cfg(target_family = "wasm")]
+    assert!(matches!(result, Err(error) if error.kind() == std::io::ErrorKind::Unsupported));
+    #[cfg(not(target_family = "wasm"))]
+    assert!(matches!(result, Ok(output) if output.status.success()));
+}
+```
+
+Compile the probe normally for the native control. For the browser target use
+`rustc --target wasm32-unknown-unknown -C link-arg=--export=main` and call
+`instance.exports.main(0, 0)` through `WebAssembly.instantiate`. For WASI use
+`rustc --target wasm32-wasip1` and the Node WASI Preview 1 interface with the
+fixture directory mapped at its absolute path. The `good-run.json` input is
+the checked Requirement pilot from PLAT-2352. A request with the same inputs
+can also be reproduced by the checked Workflow integration fixture.
+
+The FSL 0.3.1 release publishes four native packages. At its pinned source
+revision the command layer includes Unix process facilities and links the
+native Cranelift JIT unconditionally. A separately qualified portable
+interpreter entry point would need an upstream build and embedding boundary
+that can admit the same checked package and typed observations without those
+native facilities. The native bridge avoids a separate Node addon and Python
+extension while adding a process hop to each host call.
+[Driver release](https://github.com/agent-ix/filament-driver/releases/tag/v0.3.1) · [Pinned FSL command manifest](https://github.com/agent-ix/filament-spec-language/blob/b6d0ca0266dc885088d79e7fe696602ca6391b8c/fsl-command/Cargo.toml) · [Pinned JIT manifest](https://github.com/agent-ix/filament-spec-language/blob/b6d0ca0266dc885088d79e7fe696602ca6391b8c/fsl-jit/Cargo.toml)

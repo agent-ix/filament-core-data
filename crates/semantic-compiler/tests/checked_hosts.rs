@@ -275,7 +275,15 @@ fn qualify(root: &Path, profile: &str, command: &mut Command, expected: Option<&
     let elapsed = start.elapsed().as_micros();
     let report: Value = serde_json::from_slice(&output.stdout).unwrap();
     if let Some(expected) = expected {
-        assert_eq!(&report["cases"], expected, "{profile}");
+        let cases = report["cases"].as_object().unwrap();
+        assert_eq!(
+            cases.len(),
+            expected.as_object().unwrap().len(),
+            "{profile}"
+        );
+        for (name, decisions) in cases {
+            assert_eq!(decisions, &expected[name], "{profile} {name}");
+        }
     }
     for phase in ["invariant", "prepare", "before", "after"] {
         let mut times: Vec<_> = report["times"][phase]
@@ -416,7 +424,7 @@ fn assert_verdicts(cases: &Value) {
             .unwrap();
         assert_eq!(check["outcome"]["Err"]["code"], expected, "{name}: {check}");
     }
-    let foreign = cases["invariant_holds"]
+    let foreign = cases["foreign_language"]
         .as_array()
         .unwrap()
         .iter()

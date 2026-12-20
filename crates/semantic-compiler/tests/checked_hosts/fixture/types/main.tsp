@@ -9,7 +9,6 @@ scalar ProbeValue extends int64;
 @clause("filament", "Before", "n >= 0")
 @clause("filament", "After", "result = n")
 @clause("filament", "Changed", "self.class = flag and pre(self.class) != self.class")
-@clause("ocl", "Foreign", "foreign")
 model Workflow {
   @identityField
   id: integer;
@@ -28,6 +27,11 @@ interface WorkflowOperations {
 
 @clause("filament", "Ready", "not self.class")
 model Other {
+  `class`: boolean;
+}
+
+@clause("ocl", "Foreign", "foreign")
+model Foreign {
   `class`: boolean;
 }
 
