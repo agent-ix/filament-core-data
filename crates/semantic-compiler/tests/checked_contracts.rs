@@ -94,23 +94,53 @@ fn checked_operation_projection_refuses_invalid_rust_names() {
         let root = workspace.path();
         write_edit(&fixtures, root, edit);
         compile(&root.join("fixture"), root);
-        let output = generation(root).output().unwrap();
-        let diagnostics = String::from_utf8(output.stderr).unwrap();
-        assert!(!output.status.success(), "{edit:?}: {diagnostics}");
-        assert!(
-            diagnostics.lines().any(|line| {
-                line.contains("types/main.tsp:")
-                    && line.contains(&format!("agent-ix.rust-backend.{code}"))
-                    && line.split_whitespace().any(|word| {
-                        word.starts_with("/ir/types/")
-                            && word.contains("/operations/")
-                            && word.ends_with(tail)
-                    })
-            }),
-            "{edit:?}: {diagnostics}"
-        );
-        assert!(!root.join("generated/contracts/checked.rs").exists());
+        assert_operation_refusal(root, code, tail);
     }
+}
+
+fn assert_operation_refusal(root: &Path, code: &str, tail: &str) {
+    let output = generation(root).output().unwrap();
+    let diagnostics = String::from_utf8(output.stderr).unwrap();
+    assert!(!output.status.success(), "{diagnostics}");
+    assert!(
+        diagnostics.lines().any(|line| {
+            line.contains("types/main.tsp:")
+                && line.contains(&format!("agent-ix.rust-backend.{code}"))
+                && line.split_whitespace().any(|word| {
+                    word.starts_with("/ir/types/")
+                        && word.contains("/operations/")
+                        && word.ends_with(tail)
+                })
+        }),
+        "{diagnostics}"
+    );
+    assert!(!root.join("generated/contracts/checked.rs").exists());
+}
+
+#[test]
+#[trace("TC-2447", "FR-160-AC-2")]
+fn checked_operation_projection_refuses_unrenderable_returns() {
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/checked_contracts");
+    let workspace = tempfile::tempdir().unwrap();
+    let root = workspace.path();
+    compile(&fixtures.join("fixture"), root);
+    let ir_path = root.join("ir.json");
+    let mut ir: Value = serde_json::from_slice(&fs::read(&ir_path).unwrap()).unwrap();
+    let operation = ir["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|node| node["displayName"] == "Workflow")
+        .unwrap()["operations"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|operation| operation["name"] == "probe")
+        .unwrap();
+    operation["returns"]["multiplicity"]["lower"] = 0.into();
+    operation["returns"]["multiplicity"]["upper"] = 0.into();
+    fs::write(&ir_path, serde_json::to_vec(&ir).unwrap()).unwrap();
+    assert_operation_refusal(root, "UNSUPPORTED_MULTIPLICITY", "/returns");
 }
 
 #[test]
