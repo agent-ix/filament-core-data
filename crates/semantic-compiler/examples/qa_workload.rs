@@ -161,12 +161,12 @@ fn bytes(artifacts: &[Artifact], format: Format, overhead: u64) -> u64 {
             .sum::<u64>()
 }
 
-fn comparison(validator: &str, root: &Path) -> Result<Value, Box<dyn Error>> {
+fn comparison(validator: &str, root: &Path, before: &str) -> Result<Value, Box<dyn Error>> {
     let response = Command::new(validator)
         .args([
             "report",
             "--since",
-            "before",
+            before,
             "--format",
             "json",
             "--no-project-config",
@@ -231,7 +231,13 @@ fn compare_reporting_cases(
             fs::write(measurements.join("after.json"), serde_json::to_vec(&after)?)?;
             input = altered;
         }
-        let baseline = comparison(validator, &input)?;
+        let before: Value = serde_json::from_slice(&fs::read(
+            input.join("spec/evidence/measurements/before.json"),
+        )?)?;
+        let before_revision = before["sourceRevision"]
+            .as_str()
+            .ok_or("missing earlier source revision")?;
+        let baseline = comparison(validator, &input, before_revision)?;
         if corpus_control {
             if baseline["before"]["corpusRevision"] == baseline["after"]["corpusRevision"]
                 || baseline["after"]["corpusRevision"] != "analytical-corpus-revision-control"
@@ -268,7 +274,7 @@ fn compare_reporting_cases(
                 };
                 fs::write(measurements.join(name), serde_json::to_vec(&row["record"])?)?;
             }
-            if comparison(validator, staged.path())? != baseline {
+            if comparison(validator, staged.path(), before_revision)? != baseline {
                 return Err(format!("{format:?} disagrees with Quoin in {case}").into());
             }
         }
