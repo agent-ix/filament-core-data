@@ -95,7 +95,7 @@ from sys import argv
 from time import perf_counter_ns
 from importlib import import_module
 from dataclasses import replace
-from pydantic import TypeAdapter
+from pydantic import ConfigDict, TypeAdapter
 
 profile = argv[1]
 module = import_module(f"{profile}.checked_contracts")
@@ -115,6 +115,8 @@ if environ.get("FCD_HOST_STARTUP"):
     raise SystemExit(0)
 
 def native(name, value):
+    if profile == "dc" and name == "ProbeValue":
+        return TypeAdapter(models.ProbeValue, config=ConfigDict(regex_engine="python-re")).validate_python(value)
     return TypeAdapter(getattr(models, name)).validate_python(value)
 
 def captured(invocation):
