@@ -186,13 +186,14 @@ function outcome(value: unknown): value is Outcome {
         && (value.Ok === "holds" || value.Ok === "violated" || isFailure(value.Err));
 }
 
-function pick(value: object, fields: readonly string[]): object {
+function pick(value: object, fields: readonly string[]): object | null {
+    if (!record(value)) return null;
     return Object.fromEntries(fields.flatMap(field => Object.hasOwn(value, field)
-        ? [[field, (value as Record<string, unknown>)[field]]]
+        ? [[field, value[field]]]
         : []));
 }
 
-function snapshot(value: Observation<object>, fields: readonly string[]): Observation<object> {
+function snapshot(value: Observation<object>, fields: readonly string[]): Observation<object | null> {
     return { population: value.population, complete: value.complete, value: pick(value.value, fields) };
 }
 
@@ -248,7 +249,7 @@ function decisions(runtime: Runtime, owner: string, operation: string | null, pa
 }
 
 function prepare<M extends object, R>(runtime: Runtime, owner: string, operation: string,
-        prior: Observation<M>, fields: readonly string[], args: object, before: Check[], after: Check[]): Prepared<M, R> {
+        prior: Observation<M>, fields: readonly string[], args: object | null, before: Check[], after: Check[]): Prepared<M, R> {
     const report = call(runtime, owner, operation, {phase: "prepare", prior: snapshot(prior, fields), arguments: args});
     if (report.kind !== "capture" || !record(report.value) || report.value.format !== format
             || report.value.digest !== digest || report.value.owner !== owner || report.value.operation !== operation) {

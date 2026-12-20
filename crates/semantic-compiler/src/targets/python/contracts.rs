@@ -310,7 +310,9 @@ def _wire(value: Any):
 
 def _snapshot(observation: Observation, names: list[str]) -> dict:
     model = observation.value
-    fields = getattr(type(model), "__pydantic_fields__", {})
+    fields = getattr(type(model), "__pydantic_fields__", None)
+    if fields is None:
+        return {"population": observation.population, "complete": observation.complete, "value": None}
     written = getattr(model, "__pydantic_fields_set__", None)
     recorded = getattr(model, "_semantic_present", None)
     result = {}

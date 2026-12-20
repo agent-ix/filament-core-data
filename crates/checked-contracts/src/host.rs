@@ -190,14 +190,18 @@ struct Response<'a> {
 
 impl Request {
     fn reply(&self, outcome: Outcome<'_>) -> Result<Vec<u8>, Failure> {
-        serde_json::to_vec(&Response {
+        let response = serde_json::to_vec(&Response {
             format: FORMAT,
             digest: &self.digest,
             owner: &self.owner,
             operation: self.operation.as_deref(),
             outcome,
         })
-        .map_err(|_| FailureCode::Evaluation.into())
+        .map_err(|_| FailureCode::Evaluation)?;
+        if u64::try_from(response.len()).map_or(true, |length| length > MAX_BYTES) {
+            return Err(FailureCode::Evaluation.into());
+        }
+        Ok(response)
     }
 }
 

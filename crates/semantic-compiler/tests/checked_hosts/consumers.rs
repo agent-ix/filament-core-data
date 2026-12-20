@@ -28,7 +28,14 @@ const next = admitted(validateProbeValue("9007199254740993"));
 const negative = admitted(validateProbeValue("-1"));
 const current = completeSingleton(population, yes);
 const previous = completeSingleton(population, no);
+const prepareTimes = timing(() => W.operations.probe(config, current, {n: exact}));
 const prepared = captured(W.operations.probe(config, current, {n: exact}));
+const times = {
+    invariant: timing(() => W.invariants(config, current)),
+    prepare: prepareTimes,
+    before: timing(() => prepared.before()),
+    after: timing(() => prepared.after(current, {kind: "returned", value: exact})),
+};
 const refusing = captured(W.operations.probe(config, current, {n: negative}));
 if (false) {
     // @ts-expect-error The generated declaration requires the wide-integer alias.
@@ -79,12 +86,7 @@ function timing(call: () => unknown) {
     }
     return times;
 }
-console.log(JSON.stringify({cases, times: {
-    invariant: timing(() => W.invariants(config, current)),
-    prepare: timing(() => W.operations.probe(config, current, {n: exact})),
-    before: timing(() => prepared.before()),
-    after: timing(() => prepared.after(current, {kind: "returned", value: exact})),
-}}));
+console.log(JSON.stringify({cases, times}));
 "#;
 
 pub(super) const PYTHON: &str = r#"
@@ -123,6 +125,14 @@ def captured(invocation):
     assert isinstance(invocation, module.Invocation), invocation
     return invocation
 
+def timing(call):
+    times = []
+    for _ in range(config["samples"]):
+        start = perf_counter_ns()
+        call()
+        times.append(perf_counter_ns() - start)
+    return times
+
 population = "ix://agent-ix/checked-contract-demo/workflows"
 yes = native("Workflow", {"class": True, "id": 1})
 no = native("Workflow", {"class": False, "id": 1})
@@ -133,7 +143,14 @@ next_value = native("ProbeValue", "9007199254740993")
 negative = native("ProbeValue", "-1")
 current = singleton(population, yes)
 previous = singleton(population, no)
+prepare_times = timing(lambda: W.prepare_probe(runtime, current, {"n": exact}))
 prepared = captured(W.prepare_probe(runtime, current, {"n": exact}))
+times = {
+    "invariant": timing(lambda: W.invariants(runtime, current)),
+    "prepare": prepare_times,
+    "before": timing(prepared.before),
+    "after": timing(lambda: prepared.after(current, {"kind": "returned", "value": exact})),
+}
 refusing = captured(W.prepare_probe(runtime, current, {"n": negative}))
 mutable = native("Workflow", {"class": False, "id": 1})
 transition = captured(W.prepare_set(runtime, singleton(population, mutable), {"flag": True}))
@@ -176,18 +193,5 @@ assert W.invariants(missing, current)[0]["outcome"]["Err"]["code"] == "unavailab
 malformed = replace(runtime, bridge=config["malformed"])
 assert W.invariants(malformed, current)[0]["outcome"]["Err"]["code"] == "invalid_response"
 
-def timing(call):
-    times = []
-    for _ in range(config["samples"]):
-        start = perf_counter_ns()
-        call()
-        times.append(perf_counter_ns() - start)
-    return times
-
-print(json.dumps({"cases": cases, "times": {
-    "invariant": timing(lambda: W.invariants(runtime, current)),
-    "prepare": timing(lambda: W.prepare_probe(runtime, current, {"n": exact})),
-    "before": timing(prepared.before),
-    "after": timing(lambda: prepared.after(current, {"kind": "returned", "value": exact})),
-}}))
+print(json.dumps({"cases": cases, "times": times}))
 "#;

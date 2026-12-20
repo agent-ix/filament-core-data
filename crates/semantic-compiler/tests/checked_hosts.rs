@@ -333,6 +333,7 @@ fn four_generated_consumers_share_checked_verdicts() {
     let root = scratch.path();
     native_artifacts(root, &fixture);
     let config = consumer_runtime(root, &fixture);
+    sizes(root, &config);
 
     let node_modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules");
     fs::write(root.join("package.json"), br#"{"type":"module"}"#).unwrap();
@@ -378,7 +379,6 @@ fn four_generated_consumers_share_checked_verdicts() {
     assert_verdicts(&cases);
     bridge_negatives(root, &config);
     direct_probe(root, &config);
-    sizes(root, &config);
 }
 
 fn assert_verdicts(cases: &Value) {
@@ -497,6 +497,10 @@ fn bridge_negatives(root: &Path, config: &Value) {
         ),
     ];
     let poison = Path::new(config["wrong"].as_str().unwrap());
+    let mut null_receiver = prepare.clone();
+    null_receiver["call"]["prior"]["value"] = Value::Null;
+    let malformed = bridge(root, config, &null_receiver, None, Some(poison));
+    assert_eq!(malformed["value"]["code"], "invalid_input");
     for (archive, expected) in archive_cases {
         let outcome = bridge(
             root,

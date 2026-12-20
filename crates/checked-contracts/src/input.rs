@@ -131,6 +131,7 @@ impl ReceiverModelRef<'_> {
         }
         let fields = self.fields.ok_or(FailureCode::Unsupported)?;
         let wire = serde_json::to_value(receiver.value).map_err(|_| FailureCode::InvalidInput)?;
+        let wire = wire.as_object().ok_or(FailureCode::InvalidInput)?;
         let key = match self.key {
             Some(name) => match wire.get(name) {
                 Some(Value::String(text)) if !text.is_empty() => text.clone(),
@@ -227,6 +228,7 @@ impl<'a> OperationRef<'a> {
     ) -> Result<CaptureRef<'a>, Failure> {
         let fields = self.parameters.ok_or(FailureCode::Unsupported)?;
         let arguments = serde_json::to_value(arguments).map_err(|_| FailureCode::InvalidInput)?;
+        let arguments = arguments.as_object().ok_or(FailureCode::InvalidInput)?;
         let parameters = fields
             .iter()
             .map(|(name, kind)| {
