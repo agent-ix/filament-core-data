@@ -32,10 +32,15 @@ const SPEC_MD: &str = "spec/spec.md";
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Limits {
+    /// Maximum number of documents returned by the bundle loader.
     pub max_documents: usize,
+    /// Maximum raw UTF-8 size in bytes of any loaded document.
     pub max_document_bytes: usize,
+    /// Maximum number of fields in a single artifact's extraction.
     pub max_fields_per_record: usize,
+    /// Maximum UTF-8 size in bytes of a single extracted clause body.
     pub max_clause_bytes: usize,
+    /// Maximum number of nonempty segments in a bundle-relative document path.
     pub max_depth: usize,
 }
 
@@ -43,6 +48,7 @@ pub struct Limits {
 /// rather than replaced by a default that would leave a limit unenforced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LimitsError {
+    /// Parser's explanation of why the embedded limits could not be read.
     pub message: String,
 }
 
@@ -77,10 +83,15 @@ impl Limits {
 /// One declared limit: its `limits.json` key and its `LIMIT_*` code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Limit {
+    /// Bundle-wide limit on loaded document count.
     MaxDocuments,
+    /// Per-document limit on raw text size in bytes.
     MaxDocumentBytes,
+    /// Per-artifact limit on extracted fields.
     MaxFieldsPerRecord,
+    /// Per-clause limit on extracted body size in bytes.
     MaxClauseBytes,
+    /// Per-document limit on bundle-relative path segments.
     MaxDepth,
 }
 

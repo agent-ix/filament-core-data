@@ -25,16 +25,27 @@ pub const NATIVE_PACKAGE: &str = "filament";
 /// The members of the FR-032 kernel scalar library, in library order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum KernelScalar {
+    /// 128-bit UUID carried as a canonical hyphenated string.
     Uuid,
+    /// Truth value carried as a JSON boolean.
     Boolean,
+    /// Whole number whose wire value is a canonical integer string.
     Integer,
+    /// Exact decimal with a declared precision and scale.
     Decimal,
+    /// Finite IEEE 754 binary32 number.
     Float32,
+    /// Finite IEEE 754 binary64 number.
     Float64,
+    /// UTF-8 text with length measured in Unicode code points.
     String,
+    /// UTC instant carried as an RFC 3339 string.
     Timestamp,
+    /// Exact elapsed time carried as an ISO 8601 duration string.
     Duration,
+    /// Octet sequence carried as canonical padded base64.
     Bytes,
+    /// Arbitrary JSON value, including arrays and scalars.
     JsonObject,
 }
 
@@ -56,6 +67,7 @@ struct Library {
 /// FND-1494) rather than hidden behind an empty map.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryError {
+    /// Parser's explanation of why the embedded scalar table could not be read.
     pub message: std::string::String,
 }
 

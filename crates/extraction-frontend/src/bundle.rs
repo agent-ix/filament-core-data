@@ -41,6 +41,7 @@ const SPEC_MD: &str = "spec/spec.md";
 /// small (clippy `result_large_err`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
+    /// The blocking finding returned to the caller.
     pub diagnostic: Box<Diagnostic>,
 }
 
@@ -72,7 +73,9 @@ impl std::error::Error for Refusal {}
 /// `<org>/<name>` of the bundle, read from `spec/spec.md`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Package {
+    /// Organization segment of the bundle's package identity.
     pub org: String,
+    /// Name segment of the bundle's package identity.
     pub name: String,
 }
 
@@ -125,6 +128,7 @@ impl Document {
         self.composed
     }
 
+    /// The loaded frontmatter map, if the document has one.
     pub fn frontmatter(&self) -> Option<&serde_json::Map<String, serde_json::Value>> {
         self.loaded.frontmatter()
     }
@@ -160,13 +164,16 @@ pub struct ObjectType {
 /// package identity and the object type's name.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 pub struct ConstructKind {
+    /// Package identity of the module declaring the object type.
     pub module: String,
+    /// Object type name within the declaring module.
     pub name: String,
 }
 
 /// One construct kind as a lift carries it into the IR's `constructs` table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Construct {
+    /// The module-qualified object type this declaration describes.
     pub kind: ConstructKind,
     /// The declaring module's manifest `version`.
     pub module_version: String,
@@ -332,10 +339,12 @@ impl Bundle {
         })
     }
 
+    /// The filesystem root from which the bundle was loaded.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
+    /// The package identity read from the bundle's specification document.
     pub fn package(&self) -> &Package {
         &self.package
     }

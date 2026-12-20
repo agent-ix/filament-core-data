@@ -17,11 +17,17 @@ use crate::resolve::{classify, ArtifactRef, Outcomes, Resolution};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Population {
+    /// IR identity minted from the artifact declaring the population.
     pub identity: String,
+    /// Name of the population for presentation.
     pub display_name: String,
+    /// Module-qualified construct kind declaring the population shape.
     pub kind: ConstructKind,
+    /// Sorted IR identities of emitted types that belong to the population.
     pub members: Vec<String>,
+    /// Authored kind of extent carried into the IR.
     pub extent: PopulationExtent,
+    /// Source locus of the extent declaration.
     pub origin: Origin,
 }
 

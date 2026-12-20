@@ -44,8 +44,11 @@ impl ModuleManifest {
 /// `source` (semantic-ir.schema.json `#/properties/source`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SourceBlock {
+    /// Source identity in the form `ix://<org>/<name>/spec`.
     pub identity: String,
+    /// Specification document version, or the frontend's default version.
     pub version: String,
+    /// Frontend dialect identifier stamped on the document.
     pub dialect: String,
 }
 
@@ -53,9 +56,13 @@ pub struct SourceBlock {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackageBlock {
+    /// Bundle package identity in the form `<org>/<name>`.
     pub identity: String,
+    /// Package version taken from the same source as the specification version.
     pub version: String,
+    /// Distinct semantic contract versions of the loaded modules, sorted lexically.
     pub mapping_versions: Vec<String>,
+    /// Applied profile versions. The frontend emits an empty list.
     pub profile_versions: Vec<String>,
 }
 
@@ -63,9 +70,13 @@ pub struct PackageBlock {
 /// `package`, and the two lists this frontend always emits empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Envelope {
+    /// Identity, version, and dialect of the source bundle.
     pub source: SourceBlock,
+    /// Package identity and version metadata for the lifted document.
     pub package: PackageBlock,
+    /// Document-level occurrences. The frontend emits an empty list.
     pub occurrences: Vec<serde_json::Value>,
+    /// Document-level extensions. The frontend emits an empty list.
     pub extensions: Vec<serde_json::Value>,
 }
 

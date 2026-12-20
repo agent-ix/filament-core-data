@@ -57,7 +57,9 @@ pub struct RelationshipEnd {
     /// Omitted on the target end when the verb declares no `inverse`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
+    /// Cardinality carried by this endpoint of the relationship.
     pub multiplicity: Multiplicity,
+    /// IR identity of the type named at this endpoint.
     #[serde(rename = "type")]
     pub type_ref: String,
 }
@@ -68,9 +70,13 @@ pub struct RelationshipEnd {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Direction {
+    /// Navigation follows the edge from its source to its target.
     SourceToTarget,
+    /// Navigation follows the edge from its target to its source.
     TargetToSource,
+    /// Navigation follows the edge in either direction.
     Bidirectional,
+    /// The edge carries no direction of navigation.
     Undirected,
 }
 
@@ -81,14 +87,21 @@ pub enum Direction {
 /// declared) and its type is the resolved target.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Relationship {
+    /// IR identity minted from the source artifact and edge declaration.
     pub identity: String,
+    /// Classification assigned to the edge verb by the module vocabulary.
     pub category: EdgeCategory,
+    /// Whether the edge represents a composition.
     pub composite: bool,
+    /// Direction in which callers can navigate the edge.
     pub direction: Direction,
+    /// Owning type and its role and cardinality at the source.
     #[serde(rename = "sourceEnd")]
     pub source_end: RelationshipEnd,
+    /// Resolved type and its role and cardinality at the target.
     #[serde(rename = "targetEnd")]
     pub target_end: RelationshipEnd,
+    /// Source locus of the relationship row or frontmatter declaration.
     pub origin: Origin,
 }
 

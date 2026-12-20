@@ -33,10 +33,12 @@ use ix_trace_rs::implements;
 use crate::bundle::Package;
 use crate::diagnostics::{Code, Diagnostic, Locus};
 
-/// A name whose slug is empty: nothing alphanumeric survives.
+/// An authored name or identifier that cannot supply an identity segment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unsluggable {
+    /// Input that failed the identity-segment rules.
     pub name: String,
+    /// Rule that prevented minting a segment from the input.
     pub reason: UnsluggableReason,
 }
 
@@ -157,8 +159,11 @@ pub fn member_segment(name: &str) -> Result<String, Unsluggable> {
 /// kinds is minted under any other segment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NodeKind {
+    /// Constraint nodes minted under the `constraint/` segment.
     Constraint,
+    /// Relationship nodes minted under the `relationship/` segment.
     Relationship,
+    /// Enumeration variants minted under the `variant/` segment.
     Variant,
 }
 
@@ -189,6 +194,7 @@ pub struct PackageIdentity {
 }
 
 impl PackageIdentity {
+    /// Store the organization and name used to mint identities for a bundle.
     pub fn new(org: impl Into<String>, name: impl Into<String>) -> Self {
         Self {
             org: org.into(),
@@ -196,10 +202,12 @@ impl PackageIdentity {
         }
     }
 
+    /// Borrow the organization segment of the package identity.
     pub fn org(&self) -> &str {
         &self.org
     }
 
+    /// Borrow the name segment of the package identity.
     pub fn name(&self) -> &str {
         &self.name
     }

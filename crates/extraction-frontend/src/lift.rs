@@ -30,6 +30,7 @@ use crate::write::{check_output, read_manifest, write_lift, Emission, OutputPath
 /// One lift as the command line names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LiftRequest {
+    /// Directory containing the specification bundle to lift.
     pub bundle_root: PathBuf,
     /// Every `--module`, in the given order.
     pub module_roots: Vec<PathBuf>,
@@ -40,7 +41,7 @@ pub struct LiftRequest {
 }
 
 impl LiftRequest {
-    /// The three output paths of the request.
+    /// The document and diagnostics paths, with the default sidecar path applied.
     pub fn paths(&self) -> OutputPaths {
         OutputPaths::new(&self.out, self.diagnostics.as_deref())
     }
@@ -49,14 +50,17 @@ impl LiftRequest {
 /// What one lift did.
 #[derive(Debug, Clone)]
 pub enum LiftOutcome {
-    /// Refused before lowering or by the file system: nothing written
-    /// (FR-099 exit `2`).
+    /// The frontend could not set up the lift, load the bundle or its modules,
+    /// or prepare or write the output. The CLI exits with status 2 (FR-099).
     Refused(Refusal),
-    /// At least one blocking diagnostic: `<out>.diagnostics.json` written,
-    /// nothing else touched (exit `1`).
-    Blocked { diagnostics: Vec<Diagnostic> },
+    /// At least one blocking diagnostic. Only the diagnostics sidecar is written (exit `1`).
+    Blocked {
+        /// Findings written to the sidecar, in FR-096 order.
+        diagnostics: Vec<Diagnostic>,
+    },
     /// No blocking diagnostic: both files written (exit `0`).
     Written {
+        /// Non-blocking findings written to the sidecar, in FR-096 order.
         diagnostics: Vec<Diagnostic>,
         /// The reader's verdict over the written document.
         result_state: ResultState,

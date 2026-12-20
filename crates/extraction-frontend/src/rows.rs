@@ -42,7 +42,9 @@ const TABLE_ROW_COLUMN: usize = 3;
 pub struct RowLocus {
     /// The field name the row declares.
     pub name: String,
+    /// One-based document line of the field declaration.
     pub line: usize,
+    /// One-based source column used to locate the field declaration.
     pub column: usize,
 }
 

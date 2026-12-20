@@ -62,50 +62,72 @@ use crate::scalars::KernelScalar;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConstructMembers {
+    /// Identities of the fields that jointly identify instances of the construct.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub identity_fields: Option<Vec<String>>,
+    /// IR identity of the type that owns this construct.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
+    /// Type identities of namespace members or composite children.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub members: Option<Vec<String>>,
+    /// Identity of the single Timestamp field recording when the event occurred.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub occurrence_field: Option<String>,
+    /// Identity of the effective field that stores the state machine's current state.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub state_field: Option<String>,
     #[serde(skip)]
     pub(crate) state_field_locus: Option<Locus>,
+    /// Lifecycle states in declaration order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub states: Option<Vec<State>>,
+    /// Lifecycle transition rows in declaration order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transitions: Option<Vec<Transition>>,
+    /// Workflow steps in declaration order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub steps: Option<Vec<Step>>,
+    /// Identities of types targeted by persistence relationships.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub persists: Option<Vec<String>>,
+    /// Authored terms and definitions for a vocabulary construct.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vocabulary: Option<Vec<Term>>,
+    /// IR identities of directly declared supertypes.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub supertypes: Option<Vec<String>>,
+    /// Explicit abstractness of the type, when the declaration supplies it.
     #[serde(rename = "abstract", skip_serializing_if = "Option::is_none")]
     pub is_abstract: Option<bool>,
+    /// Direction in which a port accepts or sends flow.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direction: Option<Direction>,
+    /// IR identity of the interface type specified for a port.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interface_type: Option<String>,
+    /// Declared cardinality of a part or port.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub multiplicity: Option<Multiplicity>,
+    /// IR identity of the type specified for a part.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub declared_type: Option<String>,
+    /// Direction of flow between a connection's two ends.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flow_direction: Option<FlowDirection>,
+    /// Typed port and optional cardinality at the source of a connection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_end: Option<ConnectionEnd>,
+    /// Typed port and optional cardinality at the target of a connection.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_end: Option<ConnectionEnd>,
+    /// IR identity of the type or operation on the source side of an allocation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_element: Option<String>,
+    /// IR identity of the type on the target side of an allocation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_element: Option<String>,
+    /// Identities of the features in the construct's explicitly declared order.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feature_order: Option<Vec<String>>,
     /// Whether `source_element` names a referenced artifact's operation
@@ -121,21 +143,31 @@ pub struct ConstructMembers {
 /// `semantic-ir.schema.json#/$defs/state`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct State {
+    /// IR identity minted from the lifecycle artifact and state name.
     pub identity: String,
+    /// Authored name used by transition endpoints.
     pub name: String,
+    /// Source locus of the state declaration.
     pub origin: Origin,
 }
 
 /// `semantic-ir.schema.json#/$defs/transition`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Transition {
+    /// IR identity minted from the lifecycle artifact and transition row position.
     pub identity: String,
+    /// IR identity of the state the transition leaves.
     pub from: String,
+    /// IR identity of the state the transition enters.
     pub to: String,
+    /// IR identity of the operation that triggers the transition.
     pub trigger: String,
+    /// Authored identifier of the clause that guards the transition, when present.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guard: Option<String>,
+    /// IR identities of the event types emitted by the transition.
     pub emits: Vec<String>,
+    /// Source locus of the transition row.
     pub origin: Origin,
 }
 
@@ -143,10 +175,15 @@ pub struct Transition {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StepKind {
+    /// A step that invokes a command.
     Command,
+    /// A step centered on an event.
     Event,
+    /// A step that selects the next course of action.
     Decision,
+    /// A step that compensates for earlier work.
     Compensation,
+    /// A step that pauses the workflow until it can continue.
     Wait,
 }
 
@@ -167,19 +204,28 @@ impl From<quire_rs::semantic::StepKind> for StepKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Step {
+    /// IR identity minted from the declaring artifact and step name.
     pub identity: String,
+    /// Authored name of the workflow step.
     pub name: String,
+    /// Classification carried over from the engine's step declaration.
     pub step_kind: StepKind,
+    /// IR identities of the types the step consumes.
     pub consumes: Vec<String>,
+    /// IR identities of the types the step emits.
     pub emits: Vec<String>,
+    /// Source locus of the step row.
     pub origin: Origin,
 }
 
 /// `semantic-ir.schema.json#/$defs/term`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Term {
+    /// Authored name of the vocabulary entry.
     pub term: String,
+    /// Definition text supplied by the vocabulary row.
     pub doc: String,
+    /// Source locus of the vocabulary row.
     pub origin: Origin,
 }
 
@@ -188,8 +234,11 @@ pub struct Term {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
+    /// Flow enters through the port.
     In,
+    /// Flow leaves through the port.
     Out,
+    /// Flow can enter or leave through the port.
     Inout,
 }
 
@@ -208,8 +257,11 @@ impl From<PortDirection> for Direction {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FlowDirection {
+    /// Flow travels from the named source to the named target.
     SourceToTarget,
+    /// Flow travels from the named target to the named source.
     TargetToSource,
+    /// Flow travels in either direction between the ends.
     Bidirectional,
 }
 
@@ -228,8 +280,10 @@ impl From<ConnectionDirection> for FlowDirection {
 /// multiplicity, when the row states one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ConnectionEnd {
+    /// IR identity of the port at this end of the connection.
     #[serde(rename = "type")]
     pub type_ref: String,
+    /// Cardinality of this connection end when stated in the source row.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub multiplicity: Option<Multiplicity>,
 }
