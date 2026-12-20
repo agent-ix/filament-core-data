@@ -1,0 +1,9 @@
+language "ix:native" edition "1-draft";
+domain "agent-ix/checked-contract-demo";
+object Workflow {
+  id: Integer;
+  ready: Boolean;
+  operation probe(n: Integer): Integer;
+  operation set(flag: Boolean) modifies self.ready;
+}
+population workflows: Workflow;

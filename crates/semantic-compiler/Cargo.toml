@@ -80,3 +80,6 @@ optional = true
 [[example]]
 name = "qa_workload"
 required-features = ["qa-projection"]
+[[test]]
+name = "checked_contracts"
+required-features = ["module-qualification"]

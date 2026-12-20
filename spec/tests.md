@@ -2321,3 +2321,17 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2440 | With the original checkout unavailable, an archived compiler builds and compiles a package to IR 2.0.0. The installed reader refuses each retired contract version at contractVersion | Integration | P0 | FR-158-AC-1, FR-158-AC-2 |
 | TC-2441 | The release assessment requires a passing candidate-specific program disposition, technical checks and publication review to recommend go. Mismatched or unresolved evidence and failed checks each hold. The assessment records the publication review and pending human decisions | Inspection | P0 | FR-158-AC-7, FR-158-AC-8, NFR-040-AC-7 |
 | TC-2442 | The bill of materials names the compiler build dependencies and each canary package's dependencies with the resolved versions exercised | Integration | P0 | FR-158-AC-9 |
+| TC-2446 | Generate and inspect the manifested contract companion | Integration | P0 | FR-160-AC-1 |
+| TC-2447 | Resolve operation clauses within the owner | Integration | P0 | FR-160-AC-2 |
+| TC-2448 | Compile generated model and companion independently | Integration | P0 | FR-160-AC-3 |
+| TC-2449 | Refuse checked claims for another owner, operation or phase | Unit | P0 | FR-161-AC-1 |
+| TC-2450 | Refuse stale revisions and changed checked artifacts | Unit | P0 | FR-161-AC-2 |
+| TC-2451 | Refuse same-version contract edits before launch | Unit | P0 | FR-161-AC-3 |
+| TC-2452 | Evaluate both invariant verdicts through FSL | Integration | P0 | FR-162-AC-1 |
+| TC-2453 | Evaluate both precondition verdicts with only pre-call input | Integration | P0 | FR-162-AC-2 |
+| TC-2454 | Qualify exact input and refuse unsupported presence | Integration | P0 | FR-162-AC-3 |
+| TC-2455 | Evaluate postconditions and a void return through FSL | Integration | P0 | FR-163-AC-1 |
+| TC-2456 | Refuse discontinuous or uncompleted operations | Integration | P0 | FR-163-AC-2 |
+| TC-2457 | Check exact adjacent integer results through FSL | Integration | P0 | FR-163-AC-3 |
+| TC-2458 | Preserve missing-input and wrong-kind refusal causes | Unit | P0 | FR-164-AC-1 |
+| TC-2459 | Classify decisive outcomes and non-verdicts | Unit | P0 | FR-164-AC-2 |

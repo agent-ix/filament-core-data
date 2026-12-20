@@ -3,6 +3,9 @@
 /// Semantic identity stamped into Rust Serde target manifests.
 pub const IDENTITY: &str = "ix://agent-ix/filament-core-data/rust-backend";
 
+/// Boolean backend option for the separate checked-contract artifact.
+pub const CONTRACTS_OPTION: &str = "checkedContracts";
+
 /// Published Rust/Serde backend descriptor used by generation requests.
 pub fn backend() -> serde_json::Value {
     use agent_ix_semantic_ir::vocabulary::{Identity, Shape};
