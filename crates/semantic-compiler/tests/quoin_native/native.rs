@@ -113,8 +113,7 @@ impl Consumers {
         typescript.push_str(TYPESCRIPT_CONSUMER);
         write(&root.join("check.ts"), typescript);
         write(&root.join("package.json"), r#"{"type":"module"}"#);
-        let modules = env::var_os("PLAT2354_NODE_MODULES")
-            .map_or_else(|| workspace.join("node_modules"), PathBuf::from);
+        let modules = workspace.join("node_modules");
         successful(
             Command::new(modules.join(".bin/tsc"))
                 .args([

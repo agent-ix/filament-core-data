@@ -110,9 +110,8 @@ named Git objects, so the checked-out branches can differ.
 | semantic-core 0.3.3 schema provider, in Core Data history | `6e2c98fca5d0d63a1226b75fc088cacee2259a87` |
 
 Install the repository's locked Node dependencies and activate the Poetry
-CPython 3.13 environment. Set `PYO3_PYTHON` to that interpreter. The test uses
-`node_modules` in this worktree for TypeScript by default. `PLAT2354_NODE_MODULES`
-can point to another installation from the same lock. Pre-cache the Cargo
+CPython 3.13 environment. Set `PYO3_PYTHON` to that interpreter. The compiler
+and qualification use the worktree's `node_modules`. Pre-cache the Cargo
 locks for the compiler, dataclass adapter and `tests/module_records` consumer.
 The test stages its inputs and builds a scratch consumer without contacting a
 schema registry or resolving Git references over the network.

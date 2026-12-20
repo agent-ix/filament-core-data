@@ -169,7 +169,7 @@ pub(super) fn bind_nullability(
         let optional = not_nullable(&types, node);
         if !optional.is_empty() {
             let model = package.model(text(node, "identity"))?;
-            null_validator(&mut package, &model, &optional)?;
+            null_validator(&mut package, &model, &optional, false)?;
         }
     }
     Ok(())
@@ -205,6 +205,13 @@ pub(super) fn apply(
         return Ok(generated);
     }
     let mut package = Package { request, files };
+    // Direct module declarations are authored by the package itself. A spec
+    // bundle's Markdown root has a separate source identity.
+    let source = get(ir, "source");
+    let module_dataclass = text(request, "profileId") == "pydantic_v2_dataclass"
+        && text(source, "dialect") == "spec-bundle"
+        && text(source, "identity").strip_prefix("ix://")
+            == Some(text(get(ir, "package"), "identity"));
     let mut covered = BTreeSet::new();
     let mut constructs = String::new();
     let mut imports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -243,7 +250,7 @@ pub(super) fn apply(
         }
         let model = package.model(identity)?;
         if !optional.is_empty() {
-            null_validator(&mut package, &model, &optional)?;
+            null_validator(&mut package, &model, &optional, module_dataclass)?;
         }
         if !unique.is_empty() {
             unique_validator(&mut package, &model, &unique, Mode::Unique)?;
@@ -844,8 +851,13 @@ fn not_nullable<'a>(types: &Types<'a>, node: &'a Json) -> Vec<&'a str> {
 
 /// Inserts the model validator that refuses a written `null` for an optional
 /// field that is not nullable, which the producer types as `T | None`.
-#[implements("FR-066-AC-38", "FR-087-AC-20", "FR-183-AC-2")]
-fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> Result<(), String> {
+#[implements("FR-066-AC-38", "FR-066-AC-39", "FR-087-AC-20", "FR-183-AC-2")]
+fn null_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    names: &[&str],
+    module_dataclass: bool,
+) -> Result<(), String> {
     let source = package
         .files
         .get_mut(&model.module)
@@ -863,16 +875,15 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
         ));
     }
     let listed: Vec<String> = names.iter().map(|name| string(name)).collect();
-    let dataclass = text(package.request, "profileId") == "pydantic_v2_dataclass";
     let mut body = vec![
         String::new(),
         "    @_semantic_model_validator(mode='before')".to_owned(),
         "    @classmethod".to_owned(),
         format!("    def {NULL_VALIDATOR}(cls, value: object) -> object:"),
-        "        supplied = value".to_owned(),
     ];
-    if dataclass {
+    let input = if module_dataclass {
         body.extend([
+            "        supplied = value",
             "        if isinstance(value, _SemanticArgsKwargs):",
             "            supplied = dict(value.kwargs or {})",
             "            fields = cls.__pydantic_fields__",
@@ -883,11 +894,14 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
             "                if field.alias and name in supplied and supplied[name] is None:",
             "                    supplied.setdefault(field.alias, None)",
         ].map(str::to_owned));
-    }
+        "supplied"
+    } else {
+        "value"
+    };
     body.extend([
-        "        if isinstance(supplied, _SemanticMapping):".to_owned(),
+        format!("        if isinstance({input}, _SemanticMapping):"),
         format!("            for name in ({},):", listed.join(", ")),
-        "                if name in supplied and supplied[name] is None:".to_owned(),
+        format!("                if name in {input} and {input}[name] is None:"),
         "                    raise _SemanticCustomError(".to_owned(),
         format!("                        {},", string(NULL_REFUSED)),
         "                        'an optional field that is not nullable is written null',"
@@ -903,7 +917,7 @@ fn null_validator(package: &mut Package<'_>, model: &Model, names: &[&str]) -> R
         VALIDATOR_IMPORT.to_owned(),
         ERROR_IMPORT.to_owned(),
     ]);
-    if dataclass {
+    if module_dataclass {
         imports.insert("from pydantic_core import ArgsKwargs as _SemanticArgsKwargs".to_owned());
     }
     add_imports(&mut rewritten, &imports)?;

@@ -8,7 +8,7 @@ mod native;
 
 use ix_trace_rs::{implements, trace};
 use jsonschema::{Draft, Registry, Validator};
-use mapping::{sha256, Loss, Mapping, Source};
+use mapping::{Loss, Mapping, Source};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
@@ -178,7 +178,7 @@ impl InstalledModule {
         for document in documents {
             if let Some(id) = document["$id"].as_str() {
                 registry = registry
-                    .add(id.to_owned(), Draft::Draft202012.create_resource(document))
+                    .add(id, Draft::Draft202012.create_resource(document.clone()))
                     .unwrap();
             }
         }
@@ -461,6 +461,7 @@ fn check_mappings(
     "FR-182-AC-2",
     "FR-183-AC-1",
     "FR-183-AC-2",
+    "FR-066-AC-39",
     "FR-184-AC-1",
     "FR-184-AC-2"
 )]
