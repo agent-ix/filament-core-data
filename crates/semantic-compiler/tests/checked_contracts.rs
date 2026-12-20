@@ -153,6 +153,7 @@ edition = "2021"
 path = "consumer.rs"
 
 [workspace]
+exclude = ["generated", "clause-change/generated", "signature-change/generated"]
 
 [dependencies]
 checked_contracts = {{ package = "agent-ix-checked-contracts", path = {:?} }}
