@@ -1,6 +1,7 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::process::Command;
 
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -23,7 +24,17 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
         subjects.insert(name.into(), subject.clone());
         Ok(subject)
     };
-    let compiler = write("compiler", &[id])?;
+    fs::write(root.join("source-fixture"), [id])?;
+    let archive = Command::new("tar")
+        .current_dir(&root)
+        .args(["-cf", "-", "source-fixture"])
+        .output()?;
+    if !archive.status.success() {
+        return Err(io::Error::other(
+            "could not build qualification fixture archive",
+        ));
+    }
+    let compiler = write("compiler", &archive.stdout)?;
     let binary = write("executable", b"compiler executable fixture")?;
     write("ir", ir)?;
     write("codec", b"locked codec observation")?;
@@ -50,7 +61,7 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
         inventories.push(json!({"language":language,"dependencies":[{"name":target}]}));
     }
     for (name, bytes) in [
-        ("compiler", vec![id]),
+        ("compiler", archive.stdout),
         ("rust", b"rust".to_vec()),
         ("typescript", b"typescript".to_vec()),
         ("python-pydantic-v2", b"python-pydantic-v2".to_vec()),

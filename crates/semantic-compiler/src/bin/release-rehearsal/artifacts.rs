@@ -178,6 +178,10 @@ impl Runner {
         Ok(command)
     }
 
+    pub(super) fn offline_node(&self, source: &Path) -> Result<Command> {
+        self.restricted_command(source, OsStr::new("node"), &[], true)
+    }
+
     pub(super) fn cargo(
         &self,
         directory: &Path,

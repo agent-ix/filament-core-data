@@ -18,6 +18,8 @@ use crate::compatibility::{
 };
 use crate::{read_ir, ImportedExports};
 
+/// Bound FR-088 declaration-profile observations for archive qualification.
+pub mod declaration_profile;
 #[cfg(test)]
 #[path = "../tests/release_routes/fixtures.rs"]
 mod qualification_fixtures;
@@ -168,6 +170,9 @@ impl Run {
             .iter()
             .try_for_each(|(name, artifact)| self.verify_subject(name, artifact).map(|_| ()));
         if let Err(error) = verified.and_then(|()| self.verify_technical()) {
+            holds.push(error.to_string());
+        }
+        if let Err(error) = self.verify_declaration_profile() {
             holds.push(error.to_string());
         }
         holds
@@ -670,6 +675,7 @@ fn approved_evidence(
 
 #[implements("FR-171-AC-3", "FR-171-AC-4", "FR-171-AC-5", "FR-171-AC-7")]
 fn assess_evidence(
+    candidate: &Run,
     target: &ReviewedRelease,
     evidence: &ProgramEvidence,
     root: &Path,
@@ -693,18 +699,30 @@ fn assess_evidence(
             GateDisposition::NotApplicable
         };
         let record = seen.remove(key);
+        let verified = record.map(|record| {
+            if key.family == Family::ProfileAuthority {
+                candidate.verify_profile_gate(&record.evidence, root)
+            } else {
+                record.evidence.verify(root).map(|_| ())
+            }
+        });
         let resolved = record.is_some_and(|record| {
             record.disposition == expected
                 && !record.review_record.trim().is_empty()
                 && !record.reason.trim().is_empty()
-                && record.evidence.verify(root).is_ok()
+                && verified.as_ref().is_some_and(|result| result.is_ok())
         });
         if !resolved || (required.applicable && missing.contains(&key.family)) {
             holds.push(format!(
                 "unresolved {:?}/{}: {}",
                 key.family,
                 key.target,
-                record.map_or("missing reviewed evidence", |record| &record.reason)
+                verified.and_then(Result::err).map_or_else(
+                    || record
+                        .map_or("missing reviewed evidence", |record| &record.reason)
+                        .to_owned(),
+                    |error| error.to_string(),
+                )
             ));
         }
     }
@@ -871,6 +889,7 @@ fn evaluate(
     }
     let (program, root) = program?;
     assess_evidence(
+        candidate,
         target,
         &program,
         &root,
