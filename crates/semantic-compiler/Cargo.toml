@@ -88,3 +88,7 @@ required-features = ["module-qualification"]
 [[test]]
 name = "quoin_native"
 required-features = ["module-qualification"]
+
+[[test]]
+name = "checked_hosts"
+required-features = ["module-qualification"]

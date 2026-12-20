@@ -3,15 +3,15 @@
 use super::{
     fields, get, list, name_error, native_scalar, text, Artifact, Context, Entry, ProjectionResult,
 };
+use crate::rust_serde::model::Types;
 use crate::rust_serde::{
     literals::{const_item, rust_string, Literal},
     names::{self, NameCase},
     rows::{self, FieldRefusal},
 };
 use agent_ix_semantic_ir::json::Json;
-use checked_contracts::{host, ValueKind};
-use crate::rust_serde::model::Types;
 use agent_ix_semantic_ir::vocabulary::Shape;
+use checked_contracts::{host, ValueKind};
 use ix_trace_rs::implements;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fmt::Write};
@@ -121,19 +121,25 @@ fn member_kind(types: &Types<'_>, member: &Json) -> Option<ValueKind> {
 }
 
 fn shape(types: &Types<'_>, members: &[&Json]) -> Option<Vec<(String, ValueKind)>> {
-    members.iter().map(|member| Some((
-        text(member, "name").to_owned(),
-        member_kind(types, member)?,
-    ))).collect()
+    members
+        .iter()
+        .map(|member| Some((text(member, "name").to_owned(), member_kind(types, member)?)))
+        .collect()
 }
 
 fn field_kinds(result: Option<Vec<(String, ValueKind)>>) -> String {
     result.map_or_else(
         || "None".to_owned(),
         |result| {
-            let kinds = result.iter().map(|(name, kind)| {
-                format!("({}, checked_contracts::ValueKind::{kind:?})", rust_string(name))
-            }).collect::<Vec<_>>();
+            let kinds = result
+                .iter()
+                .map(|(name, kind)| {
+                    format!(
+                        "({}, checked_contracts::ValueKind::{kind:?})",
+                        rust_string(name)
+                    )
+                })
+                .collect::<Vec<_>>();
             format!("Some(&[{}])", kinds.join(", "))
         },
     )
@@ -145,22 +151,36 @@ fn receiver_shape<'a>(
 ) -> (Option<&'a str>, Option<Vec<(String, ValueKind)>>) {
     let fields = types.fields(node);
     let declared_keys = list(node, "identityFields");
-    let keys: Vec<_> = fields.iter().filter(|field| {
-        if !declared_keys.is_empty() {
-            return declared_keys.iter().any(|key| key.as_str() == Some(text(field, "identity")));
-        }
-        list(field, "extensions").iter().any(|extension| {
-            text(extension, "identity") == "ix://agent-ix/semantic-core/ext/identity"
-                && get(get(extension, "payload"), "identity").as_bool() == Some(true)
+    let keys: Vec<_> = fields
+        .iter()
+        .filter(|field| {
+            if !declared_keys.is_empty() {
+                return declared_keys
+                    .iter()
+                    .any(|key| key.as_str() == Some(text(field, "identity")));
+            }
+            list(field, "extensions").iter().any(|extension| {
+                text(extension, "identity") == "ix://agent-ix/semantic-core/ext/identity"
+                    && get(get(extension, "payload"), "identity").as_bool() == Some(true)
+            })
         })
-    }).collect();
+        .collect();
     let key = match keys.as_slice() {
-        [field] if matches!(member_kind(types, field), Some(ValueKind::Integer | ValueKind::Text)) => {
+        [field]
+            if matches!(
+                member_kind(types, field),
+                Some(ValueKind::Integer | ValueKind::Text)
+            ) =>
+        {
             Some(text(field, "name"))
         }
         _ => None,
     };
-    let kinds = if !keys.is_empty() && key.is_none() { None } else { shape(types, &fields) };
+    let kinds = if !keys.is_empty() && key.is_none() {
+        None
+    } else {
+        shape(types, &fields)
+    };
     (key, kinds)
 }
 
@@ -178,15 +198,30 @@ fn clause_span(clause: &Json) -> Option<host::Span> {
     Some(host::Span {
         source: text(span, "sourceIdentity").to_owned(),
         path: text(span, "path").to_owned(),
-        start: (get(span, "startLine").as_i64().unwrap_or_default(), get(span, "startColumn").as_i64().unwrap_or_default()),
-        end: (get(span, "endLine").as_i64().unwrap_or_default(), get(span, "endColumn").as_i64().unwrap_or_default()),
+        start: (
+            get(span, "startLine").as_i64().unwrap_or_default(),
+            get(span, "startColumn").as_i64().unwrap_or_default(),
+        ),
+        end: (
+            get(span, "endLine").as_i64().unwrap_or_default(),
+            get(span, "endColumn").as_i64().unwrap_or_default(),
+        ),
     })
 }
 
-fn phase_clauses<'a>(operation: &'a Json, member: &str, clauses: &'a [Json]) -> impl Iterator<Item = &'a Json> {
-    list(operation, member).iter().filter_map(Json::as_str).filter_map(move |reference| {
-        clauses.iter().find(|clause| text(clause, "clauseId") == reference)
-    })
+fn phase_clauses<'a>(
+    operation: &'a Json,
+    member: &str,
+    clauses: &'a [Json],
+) -> impl Iterator<Item = &'a Json> {
+    list(operation, member)
+        .iter()
+        .filter_map(Json::as_str)
+        .filter_map(move |reference| {
+            clauses
+                .iter()
+                .find(|clause| text(clause, "clauseId") == reference)
+        })
 }
 
 #[implements("FR-185-AC-1", "FR-186-AC-1")]
@@ -198,44 +233,64 @@ pub(crate) fn descriptor(ir: &Json) -> host::Descriptor {
         supported: text(clause, "language") == "filament",
         span: clause_span(clause),
     };
-    let owners = list(ir, "types").iter().filter_map(|node| {
-        let clauses = list(node, "clauses");
-        let record = matches!(types.shape(node), Some(Shape::Record | Shape::Sequence | Shape::StateMachine))
-            || types.kind(node) == "record";
-        if clauses.is_empty() || !record || get(node, "abstract").as_bool() == Some(true) {
-            return None;
-        }
-        let operations = list(node, "operations");
-        let used: BTreeSet<_> = operations.iter().flat_map(|op| list(op, "pre").iter().chain(list(op, "post")))
-            .filter_map(Json::as_str).collect();
-        let (key, fields) = receiver_shape(&types, node);
-        Some(host::Owner {
-            identity: text(node, "identity").to_owned(),
-            key: key.map(str::to_owned),
-            fields,
-            invariants: clauses.iter().filter(|item| !used.contains(text(item, "clauseId"))).map(clause).collect(),
-            operations: operations.iter().filter_map(|op| {
-                let before: Vec<_> = phase_clauses(op, "pre", clauses).map(clause).collect();
-                let after: Vec<_> = phase_clauses(op, "post", clauses).map(clause).collect();
-                if before.is_empty() && after.is_empty() {
-                    return None;
-                }
-                let returns = get(op, "returns");
-                Some(host::Operation {
-                    identity: text(op, "identity").to_owned(),
-                    name: text(op, "name").to_owned(),
-                    arguments: parameter_shape(&types, op),
-                    result: if matches!(returns, Json::Null) {
-                        host::ResultShape::Void
-                    } else {
-                        member_kind(&types, returns).map_or(host::ResultShape::Unsupported, host::ResultShape::Scalar)
-                    },
-                    before,
-                    after,
-                })
-            }).collect(),
+    let owners = list(ir, "types")
+        .iter()
+        .filter_map(|node| {
+            let clauses = list(node, "clauses");
+            let record = matches!(
+                types.shape(node),
+                Some(Shape::Record | Shape::Sequence | Shape::StateMachine)
+            ) || types.kind(node) == "record";
+            if clauses.is_empty() || !record || get(node, "abstract").as_bool() == Some(true) {
+                return None;
+            }
+            let operations = list(node, "operations");
+            let used: BTreeSet<_> = operations
+                .iter()
+                .flat_map(|op| list(op, "pre").iter().chain(list(op, "post")))
+                .filter_map(Json::as_str)
+                .collect();
+            let (key, fields) = receiver_shape(&types, node);
+            Some(host::Owner {
+                identity: text(node, "identity").to_owned(),
+                key: key.map(str::to_owned),
+                fields,
+                invariants: clauses
+                    .iter()
+                    .filter(|item| !used.contains(text(item, "clauseId")))
+                    .map(clause)
+                    .collect(),
+                operations: operations
+                    .iter()
+                    .filter_map(|op| {
+                        let before: Vec<_> =
+                            phase_clauses(op, "pre", clauses).map(clause).collect();
+                        let after: Vec<_> =
+                            phase_clauses(op, "post", clauses).map(clause).collect();
+                        if before.is_empty() && after.is_empty() {
+                            return None;
+                        }
+                        let returns = get(op, "returns");
+                        Some(host::Operation {
+                            identity: text(op, "identity").to_owned(),
+                            name: text(op, "name").to_owned(),
+                            arguments: parameter_shape(&types, op),
+                            result: if matches!(returns, Json::Null) {
+                                host::ResultShape::Void
+                            } else {
+                                member_kind(&types, returns).map_or(
+                                    host::ResultShape::Unsupported,
+                                    host::ResultShape::Scalar,
+                                )
+                            },
+                            before,
+                            after,
+                        })
+                    })
+                    .collect(),
+            })
         })
-    }).collect();
+        .collect();
     host::Descriptor {
         format: host::FORMAT.to_owned(),
         package: text(package, "identity").to_owned(),

@@ -1,0 +1,174 @@
+//! Consumer programs emitted by the Rust qualification harness.
+
+pub(super) const TYPESCRIPT: &str = r#"
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { validateWorkflow, validateOther, validatePresence, validateProbeValue } from "./ts/index.js";
+import { WorkflowContracts as W, OtherContracts as O, PresenceContracts as P,
+    completeSingleton, partial, type Prepared, type Runtime, type Decision } from "./ts/contracts/checked.js";
+
+const config = JSON.parse(readFileSync("config.json", "utf8")) as Runtime & { samples: number; wrong: string };
+const population = "ix://agent-ix/checked-contract-demo/workflows";
+function admitted<T>(result: {ok: true; value: T} | {ok: false}): T {
+    if (!result.ok) throw Error(JSON.stringify(result));
+    return result.value;
+}
+function captured<M, R>(result: Prepared<M, R>) {
+    if (!result.ok) throw Error(JSON.stringify(result.failure));
+    return result;
+}
+const yes = admitted(validateWorkflow({class: true, id: 1}));
+const no = admitted(validateWorkflow({class: false, id: 1}));
+const second = admitted(validateWorkflow({class: true, id: 2}));
+const exact = admitted(validateProbeValue("9007199254740992"));
+const next = admitted(validateProbeValue("9007199254740993"));
+const negative = admitted(validateProbeValue("-1"));
+const current = completeSingleton(population, yes);
+const previous = completeSingleton(population, no);
+const prepared = captured(W.operations.probe(config, current, {n: exact}));
+const refusing = captured(W.operations.probe(config, current, {n: negative}));
+if (false) {
+    // @ts-expect-error The generated declaration requires the wide-integer alias.
+    W.operations.probe(config, current, {n: 42});
+    // @ts-expect-error An aliased return also uses the wide-integer representation.
+    prepared.after(current, {kind: "returned", value: 42});
+}
+const mutable = {...no};
+const transition = captured(W.operations.set(config, completeSingleton(population, mutable), {flag: true}));
+mutable.class = true;
+const cases: Record<string, Decision[]> = {
+    invariant_holds: W.invariants(config, current),
+    invariant_violated: W.invariants(config, previous),
+    invariant_partial: W.invariants(config, partial(population, yes)),
+    before_holds: prepared.before(),
+    before_violated: refusing.before(),
+    after_holds: prepared.after(current, {kind: "returned", value: exact}),
+    after_violated: prepared.after(current, {kind: "returned", value: next}),
+    after_skipped: prepared.after(current, {kind: "skipped"}),
+    after_failed: prepared.after(current, {kind: "failed"}),
+    after_missing: prepared.after(current, {kind: "missing"}),
+    after_partial: prepared.after(partial(population, yes), {kind: "returned", value: exact}),
+    after_foreign_receiver: prepared.after(completeSingleton(population, second), {kind: "returned", value: exact}),
+    after_void: transition.after(current, {kind: "void"}),
+    foreign_owner: O.invariants(config, completeSingleton(population, admitted(validateOther({class: true})))),
+    missing_driver: W.invariants({...config, driver: "/missing/fsl"}, current),
+    wrong_driver: W.invariants({...config, driver: config.wrong}, current),
+};
+for (const [name, source] of [["absent", {id: 1}], ["null", {id: 1, note: null}], ["value", {id: 1, note: "x"}]] as const) {
+    const native = admitted(validatePresence(source));
+    assert.equal(Object.hasOwn(native, "note"), name !== "absent");
+    assert.equal(native.note, name === "value" ? "x" : name === "null" ? null : undefined);
+    cases[`presence_${name}`] = P.invariants(config, completeSingleton(population, native));
+}
+const missing = W.invariants({...config, bridge: "/missing/checked-host"}, current)[0].outcome;
+assert.equal("Err" in missing ? missing.Err.code : null, "unavailable");
+function timing(call: () => unknown) {
+    const times = [];
+    for (let sample = 0; sample < config.samples; sample++) {
+        const start = process.hrtime.bigint();
+        call();
+        times.push(Number(process.hrtime.bigint() - start));
+    }
+    return times;
+}
+console.log(JSON.stringify({cases, times: {
+    invariant: timing(() => W.invariants(config, current)),
+    prepare: timing(() => W.operations.probe(config, current, {n: exact})),
+    before: timing(() => prepared.before()),
+    after: timing(() => prepared.after(current, {kind: "returned", value: exact})),
+}}));
+"#;
+
+pub(super) const PYTHON: &str = r#"
+import json
+from pathlib import Path
+from sys import argv
+from time import perf_counter_ns
+from importlib import import_module
+from dataclasses import replace
+from pydantic import TypeAdapter
+
+profile = argv[1]
+module = import_module(f"{profile}.checked_contracts")
+models = import_module(profile)
+W = module.WorkflowContracts
+O = module.OtherContracts
+P = module.PresenceContracts
+singleton = module.complete_singleton
+partial = module.partial
+config = json.loads(Path("config.json").read_text())
+runtime = module.Runtime(
+    config["bridge"], config["driver"], config["handoff"],
+    config["approval"], config["descriptor"], config["hostApproval"],
+)
+
+def native(name, value):
+    return TypeAdapter(getattr(models, name)).validate_python(value)
+
+def captured(invocation):
+    assert isinstance(invocation, module.Invocation), invocation
+    return invocation
+
+population = "ix://agent-ix/checked-contract-demo/workflows"
+yes = native("Workflow", {"class": True, "id": 1})
+no = native("Workflow", {"class": False, "id": 1})
+second = native("Workflow", {"class": True, "id": 2})
+assert yes.class_ is True and no.class_ is False
+exact = native("ProbeValue", "9007199254740992")
+next_value = native("ProbeValue", "9007199254740993")
+negative = native("ProbeValue", "-1")
+current = singleton(population, yes)
+previous = singleton(population, no)
+prepared = captured(W.prepare_probe(runtime, current, {"n": exact}))
+refusing = captured(W.prepare_probe(runtime, current, {"n": negative}))
+mutable = native("Workflow", {"class": False, "id": 1})
+transition = captured(W.prepare_set(runtime, singleton(population, mutable), {"flag": True}))
+mutable.class_ = True
+cases = {
+    "invariant_holds": W.invariants(runtime, current),
+    "invariant_violated": W.invariants(runtime, previous),
+    "invariant_partial": W.invariants(runtime, partial(population, yes)),
+    "before_holds": prepared.before(),
+    "before_violated": refusing.before(),
+    "after_holds": prepared.after(current, {"kind": "returned", "value": exact}),
+    "after_violated": prepared.after(current, {"kind": "returned", "value": next_value}),
+    "after_skipped": prepared.after(current, {"kind": "skipped"}),
+    "after_failed": prepared.after(current, {"kind": "failed"}),
+    "after_missing": prepared.after(current, {"kind": "missing"}),
+    "after_partial": prepared.after(partial(population, yes), {"kind": "returned", "value": exact}),
+    "after_foreign_receiver": prepared.after(singleton(population, second), {"kind": "returned", "value": exact}),
+    "after_void": transition.after(current, {"kind": "void"}),
+    "foreign_owner": O.invariants(runtime, singleton(population, native("Other", {"class": True}))),
+    "missing_driver": W.invariants(replace(runtime, driver="/missing/fsl"), current),
+    "wrong_driver": W.invariants(replace(runtime, driver=config["wrong"]), current),
+}
+for label, fields in (("absent", {"id": 1}), ("null", {"id": 1, "note": None}), ("value", {"id": 1, "note": "x"})):
+    record = native("Presence", fields)
+    observation = singleton(population, record)
+    projection = module._snapshot(observation, ["id", "note"])
+    assert projection["value"] == fields and not projection["unknown_presence"], projection
+    cases[f"presence_{label}"] = P.invariants(runtime, observation)
+if profile == "dc":
+    unknown = singleton(population, models.Presence(id=1, note=None))
+    projection = module._snapshot(unknown, ["id", "note"])
+    assert projection["unknown_presence"] and "note" not in projection["value"], projection
+    assert P.invariants(runtime, unknown)[0]["outcome"]["Err"]["code"] == "missing_input"
+
+missing = replace(runtime, bridge="/missing/checked-host")
+assert W.invariants(missing, current)[0]["outcome"]["Err"]["code"] == "unavailable"
+
+def timing(call):
+    times = []
+    for _ in range(config["samples"]):
+        start = perf_counter_ns()
+        call()
+        times.append(perf_counter_ns() - start)
+    return times
+
+print(json.dumps({"cases": cases, "times": {
+    "invariant": timing(lambda: W.invariants(runtime, current)),
+    "prepare": timing(lambda: W.prepare_probe(runtime, current, {"n": exact})),
+    "before": timing(prepared.before),
+    "after": timing(lambda: prepared.after(current, {"kind": "returned", "value": exact})),
+}}))
+"#;

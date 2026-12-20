@@ -8,7 +8,8 @@ use checked_contracts::{host, CallableRef, Phase};
 pub const DESCRIPTOR: &str = "contracts/descriptor.json";
 
 pub(crate) fn enabled(request: &Json) -> bool {
-    request.get("backend")
+    request
+        .get("backend")
         .and_then(|node| node.get("options"))
         .and_then(|node| node.get(crate::rust_serde::CONTRACTS_OPTION))
         .and_then(Json::as_bool)
@@ -40,7 +41,10 @@ pub(crate) fn checks(
         (Some(op), Phase::After) => &op.after,
         _ => return Err("invalid generated contract phase".to_owned()),
     };
-    let call = operation.map(|op| CallableRef { identity: &op.identity, name: &op.name });
+    let call = operation.map(|op| CallableRef {
+        identity: &op.identity,
+        name: &op.name,
+    });
     serde_json::to_string(&host::checks(descriptor, owner, call, phase, clauses))
         .map_err(|error| error.to_string())
 }

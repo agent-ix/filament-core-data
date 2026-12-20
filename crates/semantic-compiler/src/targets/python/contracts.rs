@@ -5,7 +5,10 @@ use crate::{array, targets::contracts};
 use agent_ix_semantic_ir::json::Json;
 use checked_contracts::{host, Phase};
 use ix_trace_rs::implements;
-use std::{collections::{BTreeMap, BTreeSet}, fmt::Write};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write,
+};
 
 const MODULE: &str = "checked_contracts.py";
 
@@ -43,9 +46,14 @@ impl Models<'_> {
             .ok_or_else(|| format!("no Python schema for {identity}"))?;
         let module = naming::module_file(path);
         let class = naming::class_name(text(document, "title"));
-        let name = self.files.get(&module).and_then(|source| naming::model_name(source, &class))
+        let name = self
+            .files
+            .get(&module)
+            .and_then(|source| naming::model_name(source, &class))
             .ok_or_else(|| format!("no emitted Python model for {identity}"))?;
-        let stem = module.strip_suffix(".py").ok_or("invalid Python module path")?;
+        let stem = module
+            .strip_suffix(".py")
+            .ok_or("invalid Python module path")?;
         let import = format!("from .{stem} import {name}");
         let next = format!("_Native{}", self.imports.len());
         Ok(self.imports.entry(import).or_insert(next).clone())
@@ -53,8 +61,11 @@ impl Models<'_> {
 
     fn annotation(&mut self, member: &Json) -> Result<String, String> {
         let mut name = self.import(text(member, "typeRef"))?;
-        if member.get("multiplicity").and_then(|m| m.get("upper"))
-            .and_then(Json::as_i64).is_none_or(|upper| upper > 1)
+        if member
+            .get("multiplicity")
+            .and_then(|m| m.get("upper"))
+            .and_then(Json::as_i64)
+            .is_none_or(|upper| upper > 1)
         {
             name = format!("list[{name}]");
         }
@@ -93,13 +104,19 @@ pub(super) fn apply(
     if files.contains_key(MODULE) || files.contains_key(&file.path) {
         return Err("generated Python checked contract module collides with a model".to_owned());
     }
-    let mut models = Models { bundle, files, imports: BTreeMap::new() };
+    let mut models = Models {
+        bundle,
+        files,
+        imports: BTreeMap::new(),
+    };
     let types = crate::rust_serde::model::Types::new(ir);
     let mut declarations = String::new();
     let mut functions = String::new();
     let mut export_names = BTreeSet::new();
     for owner in &descriptor.owners {
-        let node = types.get(&owner.identity).ok_or("missing source of Python receiver")?;
+        let node = types
+            .get(&owner.identity)
+            .ok_or("missing source of Python receiver")?;
         let receiver = models.import(&owner.identity)?;
         let class = naming::class_name(text(node, "displayName"));
         let export = format!("{class}Contracts");
@@ -107,9 +124,18 @@ pub(super) fn apply(
             return Err(format!("duplicate checked Python companion {export}"));
         }
         let identity = literal(&owner.identity);
-        let names: Vec<_> = types.fields(node).iter().map(|field| text(field, "name")).collect();
+        let names: Vec<_> = types
+            .fields(node)
+            .iter()
+            .map(|field| text(field, "name"))
+            .collect();
         let names = serde_json::to_string(&names).map_err(|error| error.to_string())?;
-        let invariant = literal(&contracts::checks(&descriptor, owner, None, Phase::Invariant)?);
+        let invariant = literal(&contracts::checks(
+            &descriptor,
+            owner,
+            None,
+            Phase::Invariant,
+        )?);
         let _ = writeln!(functions, "
 class {export}:
     @staticmethod
@@ -123,27 +149,46 @@ class {export}:
                 return Err(format!("duplicate checked Python operation {stem}"));
             }
             let op = literal(&operation.identity);
-            let raw = array(node, "operations").iter().find(|raw| text(raw, "identity") == operation.identity)
+            let raw = array(node, "operations")
+                .iter()
+                .find(|raw| text(raw, "identity") == operation.identity)
                 .ok_or_else(|| format!("missing Python operation {}", operation.identity))?;
             let arguments = format!("_{class}_{stem}_Arguments");
             let params = array(raw, "params");
-            let entries = params.iter().map(|param| {
-                let name = literal(text(param, "name"));
-                let annotation = models.annotation(param)?;
-                let annotation = if text(param, "presence") == "optional" {
-                    format!("NotRequired[{annotation}]")
-                } else {
-                    annotation
-                };
-                Ok(format!("{name}: {annotation}"))
-            }).collect::<Result<Vec<_>, String>>()?.join(", ");
-            let _ = writeln!(declarations, "{arguments} = TypedDict(\"{arguments}\", {{{entries}}})");
+            let entries = params
+                .iter()
+                .map(|param| {
+                    let name = literal(text(param, "name"));
+                    let annotation = models.annotation(param)?;
+                    let annotation = if text(param, "presence") == "optional" {
+                        format!("NotRequired[{annotation}]")
+                    } else {
+                        annotation
+                    };
+                    Ok(format!("{name}: {annotation}"))
+                })
+                .collect::<Result<Vec<_>, String>>()?
+                .join(", ");
+            let _ = writeln!(
+                declarations,
+                "{arguments} = TypedDict(\"{arguments}\", {{{entries}}})"
+            );
             let result = match raw.get("returns") {
                 None | Some(Json::Null) => "None".to_owned(),
                 Some(value) => models.annotation(value)?,
             };
-            let before = literal(&contracts::checks(&descriptor, owner, Some(operation), Phase::Before)?);
-            let after = literal(&contracts::checks(&descriptor, owner, Some(operation), Phase::After)?);
+            let before = literal(&contracts::checks(
+                &descriptor,
+                owner,
+                Some(operation),
+                Phase::Before,
+            )?);
+            let after = literal(&contracts::checks(
+                &descriptor,
+                owner,
+                Some(operation),
+                Phase::After,
+            )?);
             let _ = writeln!(functions, "
     @staticmethod
     def prepare_{stem}(runtime: Runtime, prior: Observation[{receiver}], args: {arguments}) -> Invocation[{receiver}, {result}] | Failure:
@@ -154,7 +199,12 @@ class {export}:
     for (import, name) in &models.imports {
         let _ = writeln!(source, "{import} as {name}");
     }
-    let _ = writeln!(source, "_FORMAT = {}\n_DIGEST = {}\n", literal(host::FORMAT), literal(&digest));
+    let _ = writeln!(
+        source,
+        "_FORMAT = {}\n_DIGEST = {}\n",
+        literal(host::FORMAT),
+        literal(&digest)
+    );
     source.push_str(&declarations);
     source.push_str(&functions);
     files.insert(MODULE.to_owned(), source);

@@ -1,7 +1,13 @@
 //! Renders the opt-in Node companion from the TypeScript native projection.
 
-use super::{model::{text, Model}, types::{literal, member_type_with, property}};
-use crate::{array, targets::{contracts, File}};
+use super::{
+    model::{text, Model},
+    types::{literal, member_type_with, property},
+};
+use crate::{
+    array,
+    targets::{contracts, File},
+};
 use checked_contracts::{host, Phase};
 use ix_trace_rs::implements;
 use std::fmt::Write;
@@ -17,12 +23,19 @@ pub(super) fn render(model: &Model<'_>) -> Result<Vec<File>, String> {
     let digest = literal(&digest);
     let _ = writeln!(output, "const format = {format};\nconst digest = {digest};");
     for owner in &descriptor.owners {
-        let entry = model.entries.iter().find(|entry| text(entry.authored, "identity") == owner.identity)
+        let entry = model
+            .entries
+            .iter()
+            .find(|entry| text(entry.authored, "identity") == owner.identity)
             .ok_or_else(|| format!("no TypeScript receiver for {}", owner.identity))?;
         let receiver = &entry.name;
         let identity = literal(&owner.identity);
-        let fields: Vec<_> = model.types.fields(entry.authored).iter()
-            .map(|field| text(field, "name")).collect();
+        let fields: Vec<_> = model
+            .types
+            .fields(entry.authored)
+            .iter()
+            .map(|field| text(field, "name"))
+            .collect();
         let fields = serde_json::to_string(&fields).map_err(|error| error.to_string())?;
         let invariant = contracts::checks(&descriptor, owner, None, Phase::Invariant)?;
         let _ = writeln!(output, "
@@ -32,27 +45,49 @@ export const {receiver}Contracts = {{
   }},
   operations: {{");
         for operation in &owner.operations {
-            let projected = model.operations.get(operation.identity.as_str())
+            let projected = model
+                .operations
+                .get(operation.identity.as_str())
                 .ok_or_else(|| format!("no TypeScript operation for {}", operation.identity))?;
             let signature = |member: &super::model::Member<'_>, returns| {
-                let element = if model.entries.iter().any(|entry| entry.name == member.element) {
+                let element = if model
+                    .entries
+                    .iter()
+                    .any(|entry| entry.name == member.element)
+                {
                     format!("Models.{}", member.element)
                 } else {
                     member.element.clone()
                 };
                 member_type_with(member, returns, &element)
             };
-            let parameters = projected.params.iter().map(|param| {
-                format!("{}{}: {}", property(param.name), if param.optional { "?" } else { "" }, signature(param, false))
-            }).collect::<Vec<_>>().join("; ");
-            let raw_args = array(entry.authored, "operations").iter()
+            let parameters = projected
+                .params
+                .iter()
+                .map(|param| {
+                    format!(
+                        "{}{}: {}",
+                        property(param.name),
+                        if param.optional { "?" } else { "" },
+                        signature(param, false)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("; ");
+            let raw_args = array(entry.authored, "operations")
+                .iter()
                 .find(|node| text(node, "identity") == operation.identity)
                 .ok_or_else(|| format!("missing operation {}", operation.identity))?;
-            let parameters_names: Vec<_> = array(raw_args, "params").iter().map(|arg| text(arg, "name")).collect();
-            let parameters_names = serde_json::to_string(&parameters_names).map_err(|error| error.to_string())?;
-            let result = projected.returns.as_ref().map_or_else(
-                || "void".to_owned(), |member| signature(member, true),
-            );
+            let parameters_names: Vec<_> = array(raw_args, "params")
+                .iter()
+                .map(|arg| text(arg, "name"))
+                .collect();
+            let parameters_names =
+                serde_json::to_string(&parameters_names).map_err(|error| error.to_string())?;
+            let result = projected
+                .returns
+                .as_ref()
+                .map_or_else(|| "void".to_owned(), |member| signature(member, true));
             let name = property(&operation.name);
             let op = literal(&operation.identity);
             let before = contracts::checks(&descriptor, owner, Some(operation), Phase::Before)?;
@@ -64,12 +99,15 @@ export const {receiver}Contracts = {{
         }
         output.push_str("  },\n};\n");
     }
-    Ok(vec![File {
-        path: "contracts/checked.ts".to_owned(),
-        media_type: "text/typescript",
-        semantic_identities: file.semantic_identities.clone(),
-        text: output,
-    }, file])
+    Ok(vec![
+        File {
+            path: "contracts/checked.ts".to_owned(),
+            media_type: "text/typescript",
+            semantic_identities: file.semantic_identities.clone(),
+            text: output,
+        },
+        file,
+    ])
 }
 
 const RUNTIME: &str = r#"

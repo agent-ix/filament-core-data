@@ -1,0 +1,637 @@
+//! Qualifies the installed bridge with real generated native consumers.
+
+#[path = "checked_hosts/consumers.rs"]
+mod consumers;
+
+use checked_contracts::host;
+use ix_trace_rs::trace;
+use serde_json::{json, Value};
+use std::{
+    env, fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Output, Stdio},
+    time::Instant,
+};
+
+const POPULATION: &str = "ix://agent-ix/checked-contract-demo/workflows";
+const OWNER: &str = "ix://agent-ix/checked-contract-demo/Workflow";
+
+fn command_output(command: &mut Command) -> Output {
+    command
+        .output()
+        .unwrap_or_else(|error| panic!("{command:?}: {error}"))
+}
+
+fn successful(command: &mut Command) -> Output {
+    let output = command_output(command);
+    assert!(
+        output.status.success(),
+        "{command:?}\n{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
+}
+
+fn read(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+fn write(path: &Path, data: &Value) {
+    fs::write(path, serde_json::to_vec(data).unwrap()).unwrap();
+}
+
+fn native_artifacts(root: &Path, fixture: &Path) {
+    let compiler = env!("CARGO_BIN_EXE_semantic-compiler");
+    successful(
+        Command::new(compiler)
+            .args(["compile", "--dialect", "typespec", "--package"])
+            .arg(fixture.join("fixture"))
+            .args(["--entrypoint", "types/main.tsp", "--out"])
+            .arg(root.join("authored.json"))
+            .arg("--diagnostics")
+            .arg(root.join("diagnostics.json")),
+    );
+    let mut ir = read(&root.join("authored.json"));
+    let presence = ir["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|entry| entry["displayName"] == "Presence")
+        .unwrap();
+    // The TypeSpec frontend has no frame decorator. The generate seam accepts the frame.
+    presence["operations"][0]["frame"] = json!({"modifies":[], "creates":[], "deletes":[]});
+    write(&root.join("ir.json"), &ir);
+
+    for (target, label, model) in [
+        ("rust", "rs", "src/lib.rs"),
+        ("typescript", "ts", "index.ts"),
+        ("python-pydantic-v2", "py", "Workflow.py"),
+        ("python-dataclass", "dc", "Workflow.py"),
+    ] {
+        let generate = |destination: &str, checked: bool| {
+            let mut command = Command::new(compiler);
+            command
+                .args(["generate", "--target", target, "--ir"])
+                .arg(root.join("ir.json"))
+                .arg("--out-root")
+                .arg(root.join(destination))
+                .arg("--manifest")
+                .arg(root.join(format!("{destination}.json")));
+            if checked {
+                command.arg("--checked-contracts");
+            }
+            let output = successful(&mut command);
+            assert!(String::from_utf8_lossy(&output.stderr).contains("CONSTRUCT_MEMBER_UNENFORCED"));
+        };
+        let plain = format!("{label}_plain");
+        generate(&plain, false);
+        generate(label, true);
+        let manifest = |name| {
+            read(&root.join(format!("{name}.json")))["files"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| entry["path"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>()
+        };
+        let defaults = manifest(&plain);
+        let checks = manifest(label);
+        assert!(defaults.contains(&model.to_owned()));
+        assert!(defaults
+            .iter()
+            .all(|name| !name.starts_with("contracts/") && name != "checked_contracts.py"));
+        for file in &defaults {
+            assert_eq!(
+                fs::read(root.join(&plain).join(file)).unwrap(),
+                fs::read(root.join(label).join(file)).unwrap(),
+                "{target} {file}"
+            );
+        }
+        assert!(
+            checks.len() > defaults.len(),
+            "{target} omitted its checked companion"
+        );
+    }
+    let path = |profile: &str| root.join(profile).join("contracts/descriptor.json");
+    let descriptor = fs::read(path("ts")).unwrap();
+    assert_eq!(fs::read(path("py")).unwrap(), descriptor);
+    assert_eq!(fs::read(path("dc")).unwrap(), descriptor);
+    assert_eq!(
+        read(&fixture.join("host-approval.json"))["descriptor_sha256"],
+        host::digest(&descriptor)
+    );
+}
+
+fn cargo(root: &Path, command: &str) -> Command {
+    let mut cargo = Command::new(env!("CARGO"));
+    cargo
+        .current_dir(root)
+        .args([command, "--offline", "-j", "4"]);
+    cargo
+}
+
+fn target() -> PathBuf {
+    PathBuf::from(
+        env::var_os("CARGO_TARGET_DIR").expect("set the worktree's private CARGO_TARGET_DIR"),
+    )
+}
+
+fn consumer_runtime(root: &Path, fixture: &Path) -> Value {
+    for name in [
+        "compile.json",
+        "program.fsl",
+        "model.fsl",
+        "approval.json",
+        "host-approval.json",
+    ] {
+        fs::copy(fixture.join(name), root.join(name)).unwrap();
+    }
+    let fsl = fs::canonicalize(env::var_os("FSL").expect("set FSL to the pinned driver")).unwrap();
+    let version = successful(Command::new(&fsl).arg("--version"));
+    assert_eq!(
+        String::from_utf8(version.stdout)
+            .unwrap()
+            .lines()
+            .collect::<Vec<_>>(),
+        [
+            "0.3.1",
+            "FSL revision: b6d0ca0266dc885088d79e7fe696602ca6391b8c"
+        ]
+    );
+    successful(Command::new(&fsl).current_dir(root).args([
+        "compile",
+        "compile.json",
+        "--format",
+        "json",
+    ]));
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    successful(cargo(&workspace, "build").args([
+        "--locked",
+        "-p",
+        "agent-ix-checked-contracts",
+        "--bin",
+        "checked-host",
+    ]));
+    let bridge = target().join("debug/checked-host");
+    let wrong = root.join("wrong-driver");
+    fs::write(
+        root.join("fixture_driver.rs"),
+        include_str!("checked_hosts/fixture_driver.rs.in"),
+    )
+    .unwrap();
+    successful(
+        Command::new(Path::new(env!("CARGO")).with_file_name("rustc"))
+            .current_dir(root)
+            .arg("fixture_driver.rs")
+            .arg("--edition=2021")
+            .arg("-o")
+            .arg(&wrong),
+    );
+    fs::copy(&wrong, root.join("wrong-kind-driver")).unwrap();
+    fs::copy(&wrong, root.join("malformed-bridge")).unwrap();
+    let samples = env::var("FCD_HOST_SAMPLES")
+        .map_or(Ok(3), |number| number.parse::<usize>())
+        .unwrap();
+    assert!(samples >= 2);
+    let config = json!({
+        "bridge": bridge, "driver": fsl, "handoff": root.join("handoff"),
+        "approval": root.join("approval.json"), "hostApproval": root.join("host-approval.json"),
+        "descriptor": root.join("ts/contracts/descriptor.json"), "wrong": wrong, "samples": samples,
+    });
+    write(&root.join("config.json"), &config);
+    config
+}
+
+fn rust_consumer(root: &Path) -> Command {
+    let compiler = Path::new(env!("CARGO_MANIFEST_DIR"));
+    fs::write(
+        root.join("Cargo.toml"),
+        format!(
+            r#"
+[package]
+name = "checked-host-qualification"
+version = "0.0.0"
+edition = "2021"
+[[bin]]
+name = "checked-host-qualification"
+path = "consumer.rs"
+[workspace]
+exclude = ["rs", "rs_plain"]
+[dependencies]
+contract_model = {{ package = "agent-ix-checked-contract-demo", path = "rs" }}
+checked_contracts = {{ package = "agent-ix-checked-contracts", path = {:?} }}
+serde_json = "=1.0.151"
+"#,
+            compiler.join("../checked-contracts")
+        ),
+    )
+    .unwrap();
+    fs::write(
+        root.join("consumer.rs"),
+        include_str!("checked_hosts/rust_consumer.rs.in"),
+    )
+    .unwrap();
+    successful(&mut cargo(root, "build"));
+    Command::new(target().join("debug/checked-host-qualification"))
+}
+
+fn python() -> PathBuf {
+    PathBuf::from(env::var_os("VIRTUAL_ENV").expect("activate the pinned Poetry environment"))
+        .join("bin/python")
+}
+
+fn qualify(root: &Path, profile: &str, command: &mut Command, expected: Option<&Value>) -> Value {
+    let start = Instant::now();
+    let output = successful(command.current_dir(root));
+    let elapsed = start.elapsed().as_micros();
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    if let Some(expected) = expected {
+        assert_eq!(&report["cases"], expected, "{profile}");
+    }
+    for phase in ["invariant", "prepare", "before", "after"] {
+        let mut times: Vec<_> = report["times"][phase]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n.as_u64().unwrap())
+            .collect();
+        let first = times.remove(0);
+        times.sort_unstable();
+        let p95 = (times.len() * 95).div_ceil(100) - 1;
+        println!(
+            "{profile} {phase}: first {first} ns, warm p50 {} ns, p95 {} ns ({} warm)",
+            times[times.len() / 2],
+            times[p95],
+            times.len()
+        );
+    }
+    println!("{profile} process wall including workload: {elapsed} us");
+    report["cases"].clone()
+}
+
+#[test]
+#[trace(
+    "TC-2540",
+    "TC-2541",
+    "TC-2546",
+    "TC-2547",
+    "TC-2552",
+    "TC-2553",
+    "TC-2560",
+    "TC-2561",
+    "TC-2570",
+    "FR-185-AC-1",
+    "FR-185-AC-2",
+    "FR-186-AC-1",
+    "FR-186-AC-2",
+    "FR-187-AC-1",
+    "FR-187-AC-2",
+    "FR-188-AC-1",
+    "FR-188-AC-2",
+    "FR-189-AC-1"
+)]
+fn four_generated_consumers_share_checked_verdicts() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/checked_hosts");
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path();
+    native_artifacts(root, &fixture);
+    let config = consumer_runtime(root, &fixture);
+
+    let node_modules = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules");
+    fs::write(root.join("package.json"), br#"{"type":"module"}"#).unwrap();
+    fs::write(root.join("consumer.ts"), consumers::TYPESCRIPT).unwrap();
+    fs::write(root.join("consumer.py"), consumers::PYTHON).unwrap();
+    successful(
+        Command::new(node_modules.join(".bin/tsc"))
+            .current_dir(root)
+            .args([
+                "--strict",
+                "--target",
+                "es2022",
+                "--module",
+                "NodeNext",
+                "--outDir",
+                "js",
+                "--typeRoots",
+            ])
+            .arg(node_modules.join("@types"))
+            .args(["--types", "node", "consumer.ts", "ts_plain/index.ts"]),
+    );
+
+    let cases = qualify(root, "rust", &mut rust_consumer(root), None);
+    qualify(
+        root,
+        "typescript",
+        Command::new("node").arg("js/consumer.js"),
+        Some(&cases),
+    );
+    for profile in ["py", "dc"] {
+        qualify(
+            root,
+            profile,
+            Command::new(python()).args(["consumer.py", profile]),
+            Some(&cases),
+        );
+    }
+    successful(Command::new("node").current_dir(root).args(["--input-type=module", "-e",
+        "import {validateWorkflow} from './js/ts_plain/index.js'; if (!validateWorkflow({class:true,id:1}).ok) process.exit(1);"]));
+    successful(Command::new(python()).current_dir(root).args(["-c",
+        "from py_plain import Workflow; from dc_plain import Workflow as Dataclass; from pydantic import TypeAdapter; assert Workflow.model_validate({'class':True,'id':1}).class_; assert TypeAdapter(Dataclass).validate_python({'class':True,'id':1}).class_"]));
+    assert!(!root.join("unexpected-driver-run").exists());
+    assert_verdicts(&cases);
+    bridge_negatives(root, &config);
+    direct_probe(root, &config);
+    sizes(root, &config);
+}
+
+fn assert_verdicts(cases: &Value) {
+    for (name, expected) in [
+        ("invariant_holds", "holds"),
+        ("invariant_violated", "violated"),
+        ("before_holds", "holds"),
+        ("before_violated", "violated"),
+        ("after_holds", "holds"),
+        ("after_violated", "violated"),
+        ("after_void", "holds"),
+    ] {
+        let decisions = cases[name].as_array().unwrap();
+        let check = decisions
+            .iter()
+            .find(|decision| decision["check"]["supported"] == true)
+            .unwrap();
+        assert_eq!(check["outcome"]["Ok"], expected, "{name}: {check}");
+        assert_eq!(check["check"]["owner"], OWNER);
+        assert_eq!(check["check"]["span"]["path"], "types/main.tsp");
+        assert_eq!(check["check"]["phase"], name.split('_').next().unwrap());
+    }
+    for (name, expected) in [
+        ("invariant_partial", "missing_input"),
+        ("after_partial", "missing_input"),
+        ("after_foreign_receiver", "invalid_input"),
+        ("after_missing", "missing_input"),
+        ("after_skipped", "skipped"),
+        ("after_failed", "operation_failed"),
+        ("missing_driver", "unavailable"),
+        ("wrong_driver", "incompatible_runtime"),
+        ("foreign_owner", "binding"),
+        ("presence_absent", "unsupported"),
+        ("presence_null", "unsupported"),
+        ("presence_value", "unsupported"),
+    ] {
+        let check = cases[name]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|decision| decision["check"]["supported"] == true)
+            .unwrap();
+        assert_eq!(check["outcome"]["Err"]["code"], expected, "{name}: {check}");
+    }
+    let foreign = cases["invariant_holds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|decision| decision["check"]["supported"] == false)
+        .unwrap();
+    assert_eq!(foreign["outcome"]["Err"]["code"], "unsupported");
+}
+
+fn request(descriptor: &str, operation: Option<&str>, call: Value) -> Value {
+    json!({
+        "format": host::FORMAT, "digest": descriptor, "owner": OWNER,
+        "operation": operation, "call": call,
+    })
+}
+
+fn bridge(
+    root: &Path,
+    config: &Value,
+    request: &Value,
+    changed_descriptor: Option<&Path>,
+    driver: Option<&Path>,
+) -> Value {
+    let text = |key| config[key].as_str().unwrap();
+    let mut command = Command::new(text("bridge"));
+    command
+        .current_dir(root)
+        .arg(driver.unwrap_or_else(|| Path::new(text("driver"))))
+        .args([text("handoff"), text("approval")])
+        .arg(changed_descriptor.unwrap_or_else(|| Path::new(text("descriptor"))))
+        .arg(text("hostApproval"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    let mut child = command.spawn().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(&serde_json::to_vec(request).unwrap())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{command:?}");
+    serde_json::from_slice::<Value>(&output.stdout).unwrap()["outcome"].clone()
+}
+
+fn bridge_negatives(root: &Path, config: &Value) {
+    let descriptor = host::digest(&fs::read(config["descriptor"].as_str().unwrap()).unwrap());
+    let probe = format!("{OWNER}/probe");
+    let prepare = request(
+        &descriptor,
+        Some(&probe),
+        json!({
+            "phase": "prepare", "prior": {
+                "population": POPULATION, "complete": true, "value": {"id":1,"class":true}
+            }, "arguments": {"n":"9007199254740992"},
+        }),
+    );
+    let captured = bridge(root, config, &prepare, None, None);
+    assert_eq!(captured["kind"], "capture");
+    let mut swapped = captured["value"].clone();
+    swapped["operation"] = json!(format!("{OWNER}/set"));
+    let archive_cases = [
+        (swapped, "binding"),
+        (
+            {
+                let mut stale = captured["value"].clone();
+                stale["digest"] = json!("wrong-generation");
+                stale
+            },
+            "binding",
+        ),
+    ];
+    let poison = Path::new(config["wrong"].as_str().unwrap());
+    for (archive, expected) in archive_cases {
+        let outcome = bridge(
+            root,
+            config,
+            &request(
+                &descriptor,
+                Some(&probe),
+                json!({"phase":"before","capture":archive}),
+            ),
+            None,
+            Some(poison),
+        );
+        assert_eq!(outcome["value"]["code"], expected, "{outcome}");
+    }
+    let mut changed = read(Path::new(config["descriptor"].as_str().unwrap()));
+    let workflow = changed["owners"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|owner| owner["identity"] == OWNER)
+        .unwrap();
+    workflow["key"] = json!("class");
+    workflow["operations"][0]["arguments"][0][1] = json!("text");
+    let path = root.join("stale-descriptor.json");
+    write(&path, &changed);
+    let stale = bridge(root, config, &prepare, Some(&path), Some(poison));
+    assert_eq!(stale["value"]["code"], "stale", "{stale}");
+    assert!(!root.join("unexpected-driver-run").exists());
+
+    let final_state =
+        json!({"population": POPULATION,"complete":true,"value":{"id":1,"class":true}});
+    let checked = bridge(
+        root,
+        config,
+        &request(
+            &descriptor,
+            Some(&probe),
+            json!({
+                "phase":"after","capture":captured["value"],"final_state":final_state,
+                "completion":{"kind":"returned","value":"9007199254740992"},
+            }),
+        ),
+        None,
+        Some(&root.join("wrong-kind-driver")),
+    );
+    assert_eq!(
+        checked["value"][0]["outcome"]["Err"],
+        json!({"code":"invalid_input","cause":["invalid_runtime_input","wrong-value-kind"]}),
+        "{checked}"
+    );
+}
+
+fn direct_probe(root: &Path, config: &Value) {
+    let driver = config["driver"].as_str().unwrap();
+    let id = |boundary| json!({"authority":"core-data","identity":boundary});
+    let receiver = json!({"population":POPULATION,"key":"1"});
+    let model = json!({"identity":"agent-ix/checked-contract-demo"});
+    let anchor = json!({"kind":"handler","name":"validate"});
+    for boundary in ["current", "pre", "post"] {
+        let state = json!({
+            "format":"filament.state.snapshot/v1","identity":id(boundary),"observation":boundary,
+            "anchor":anchor,"model":model,"populations":[{
+                "population":POPULATION,"complete":true,"objects":[{
+                    "key":"1","type":OWNER,"fields":{"id":{"integer":"1"},"class":{"boolean":true}}
+                }]
+            }]
+        });
+        write(&root.join(format!("{boundary}.json")), &state);
+    }
+    let invocation = json!({
+        "format":"filament.state.invocation/v1","identity":id("invocation"),"model":model,
+        "context":OWNER,"operation":"probe","self":receiver,"pre":{"identity":id("pre")},
+        "parameters":{"n":{"integer":"9007199254740992"}},"created":[],"deleted":[],
+    });
+    write(&root.join("before.json"), &invocation);
+    let mut invocation = invocation;
+    invocation["post"] = json!({"identity":id("post")});
+    invocation["result"] = json!({"integer":"9007199254740992"});
+    write(&root.join("after.json"), &invocation);
+    let approval = read(&root.join("approval.json"));
+    let native = &approval["models"][0];
+    let models = json!([{
+        "format":native["format"],"source":{"file":"handoff/models/0.json","authority":native["authority"],
+        "identity":native["identity"],"document":native["document"],"formal_revision":native["formal_revision"]}
+    }]);
+    for (phase, selection, observations) in [
+        (
+            "invariant",
+            json!({"name":"Ready","observation":"current","self":receiver,"anchor":anchor}),
+            json!({"current":"current.json"}),
+        ),
+        (
+            "before",
+            json!({"name":"Before","observation":"invocation"}),
+            json!({"pre":"pre.json","invocation":"before.json"}),
+        ),
+        (
+            "after",
+            json!({"name":"After","observation":"invocation"}),
+            json!({"pre":"pre.json","post":"post.json","invocation":"after.json"}),
+        ),
+    ] {
+        let path = root.join(format!("direct-{phase}.json"));
+        write(
+            &path,
+            &json!({"format":"native-run/1","request":{"models":models,
+            "package":{"directory":"handoff"},"clause":{"selection":{"clause":selection},"observations":observations}}}),
+        );
+        let mut times = Vec::new();
+        for _ in 0..config["samples"].as_u64().unwrap() {
+            let start = Instant::now();
+            let checked = successful(
+                Command::new(driver)
+                    .current_dir(root)
+                    .arg("run")
+                    .arg(&path)
+                    .args(["--format", "json"]),
+            );
+            times.push(start.elapsed().as_nanos());
+            let verdict: Value = serde_json::from_slice(&checked.stdout).unwrap();
+            assert_eq!(verdict["last_stage"], "S6a");
+            assert_eq!(verdict["items"][0]["axes"]["truth"], "true");
+            assert_eq!(verdict["items"][0]["clause"], selection["name"]);
+        }
+        let first = times.remove(0);
+        times.sort_unstable();
+        let p95 = (times.len() * 95).div_ceil(100) - 1;
+        println!(
+            "direct {phase}: first {first} ns, warm p50 {} ns, p95 {} ns ({} warm)",
+            times[times.len() / 2],
+            times[p95],
+            times.len()
+        );
+    }
+}
+
+fn sizes(root: &Path, config: &Value) {
+    fn bytes(root: &Path) -> u64 {
+        fs::read_dir(root)
+            .unwrap()
+            .map(|entry| {
+                let entry = entry.unwrap();
+                let metadata = entry.metadata().unwrap();
+                if metadata.is_dir() {
+                    bytes(&entry.path())
+                } else {
+                    metadata.len()
+                }
+            })
+            .sum()
+    }
+    let driver = config["driver"].as_str().unwrap();
+    let bridge = config["bridge"].as_str().unwrap();
+    let compressed = successful(Command::new("gzip").args(["-c", "-n", bridge]))
+        .stdout
+        .len();
+    println!(
+        "bytes: installed driver {}, bridge {}, bridge gzip {compressed}, handoff {}",
+        fs::metadata(driver).unwrap().len(),
+        fs::metadata(bridge).unwrap().len(),
+        bytes(&root.join("handoff"))
+    );
+    for host in ["rs", "ts", "py", "dc"] {
+        let plain = bytes(&root.join(format!("{host}_plain")));
+        let checked = bytes(&root.join(host));
+        println!(
+            "bytes: {host} model {plain}, opt-in total {checked}, companion {}",
+            checked - plain
+        );
+    }
+}

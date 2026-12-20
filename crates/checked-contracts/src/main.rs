@@ -1,7 +1,11 @@
 //! Entry point for the local checked host bridge.
 
 use checked_contracts::host::Installation;
-use std::{io::{self, Write}, path::Path, process::ExitCode};
+use std::{
+    io::{self, Write},
+    path::Path,
+    process::ExitCode,
+};
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args_os().skip(1).collect();

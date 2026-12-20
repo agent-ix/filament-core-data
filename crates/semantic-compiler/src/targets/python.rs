@@ -8,8 +8,8 @@ use agent_ix_semantic_ir::{
     json::{parse, Json},
 };
 
-mod enforce;
 mod contracts;
+mod enforce;
 mod failures;
 mod naming;
 mod structure;
@@ -116,7 +116,11 @@ pub(super) fn render(
                 Some("md") => "text/markdown",
                 _ => "text/plain",
             };
-            let text = if path == super::contracts::DESCRIPTOR { text } else { format(&text, &path) };
+            let text = if path == super::contracts::DESCRIPTOR {
+                text
+            } else {
+                format(&text, &path)
+            };
             File {
                 path,
                 media_type,

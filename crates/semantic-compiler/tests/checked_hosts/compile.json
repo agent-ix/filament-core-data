@@ -1,0 +1,22 @@
+{
+  "format": "native-compile/1",
+  "request": {
+    "models": [{
+      "format": "native-model-unit/1",
+      "source": {
+        "file": "model.fsl", "authority": "agent-ix", "identity": "ix://agent-ix/checked-contract-demo",
+        "document": "DemoModel", "formal_revision": 1
+      }
+    }],
+    "program": {
+      "source": {
+        "file": "program.fsl", "authority": "agent-ix", "identity": "ix://agent-ix/checked-contract-demo/program",
+        "document": "DemoProgram", "formal_revision": 1
+      }
+    },
+    "handoff": {
+      "directory": "handoff", "package_name": "demo",
+      "native_join": { "work_units": 1000000, "storage": 16777216 }
+    }
+  }
+}

@@ -257,7 +257,8 @@ pub(super) fn resolve(bundle: &Json) -> Result<Model<'_>, ModelError<'_>> {
         .map(|field| (text(field, "identity"), text(field, "name")))
         .collect();
     let types = Types::new(ir);
-    let operations = definitions.iter()
+    let operations = definitions
+        .iter()
         .flat_map(|entry| array(entry, "operations"))
         .map(|operation| (text(operation, "identity"), resolver.operation(operation)))
         .collect();
@@ -417,10 +418,16 @@ impl<'a> Resolver<'a> {
         Operation {
             name: text(operation, "name"),
             params: ordered(array(operation, "params"))
-                .into_iter().map(|parameter| self.member(parameter)).collect(),
-            returns: operation.get("returns").filter(|value| !matches!(value, Json::Null))
+                .into_iter()
+                .map(|parameter| self.member(parameter))
+                .collect(),
+            returns: operation
+                .get("returns")
+                .filter(|value| !matches!(value, Json::Null))
                 .map(|returns| self.member(returns)),
-            fails: operation.get("fails").map(|fails| self.element(text(fails, "typeRef"))),
+            fails: operation
+                .get("fails")
+                .map(|fails| self.element(text(fails, "typeRef"))),
         }
     }
 

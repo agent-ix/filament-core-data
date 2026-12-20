@@ -153,7 +153,9 @@ impl<'a> Runtime<'a> {
             return Err(FailureCode::Stale.into());
         }
         let selector = verify_claim(check, approval, claim, &checked)?;
-        self.version.get_or_init(|| verify_runtime(self.driver)).clone()?;
+        self.version
+            .get_or_init(|| verify_runtime(self.driver))
+            .clone()?;
         driver::run(
             self.driver,
             scratch.path(),
@@ -210,7 +212,10 @@ fn verify_runtime(driver: &Path) -> Result<(), Failure> {
         .arg("--version")
         .output()
         .map_err(|_| FailureCode::Unavailable)?;
-    let expected = ["0.3.1", "FSL revision: b6d0ca0266dc885088d79e7fe696602ca6391b8c"];
+    let expected = [
+        "0.3.1",
+        "FSL revision: b6d0ca0266dc885088d79e7fe696602ca6391b8c",
+    ];
     if output.status.success()
         && std::str::from_utf8(&output.stdout).is_ok_and(|text| text.lines().eq(expected))
     {

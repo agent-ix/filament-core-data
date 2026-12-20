@@ -97,7 +97,11 @@ pub(crate) fn generate_with_contracts(read: &ReadIr, include_contracts: bool) ->
             Err(message) => {
                 return Projection::refusal(
                     State::Unsupported,
-                    vec![crate::targets::diagnostic("/ir/types".to_owned(), "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION", message)],
+                    vec![crate::targets::diagnostic(
+                        "/ir/types".to_owned(),
+                        "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
+                        message,
+                    )],
                 );
             }
         }

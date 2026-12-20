@@ -3,9 +3,9 @@
 
 mod binding;
 mod driver;
-mod input;
 #[doc(hidden)]
 pub mod host;
+mod input;
 
 pub use binding::{ApprovedClaim, ApprovedFile, ApprovedPackage, ModelSource, Runtime};
 pub use input::{Capture, Completion, NativeValue, Operation, Receiver, ReceiverModel, ValueKind};

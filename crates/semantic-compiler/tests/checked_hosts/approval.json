@@ -1,0 +1,92 @@
+{
+  "native_package": "agent-ix/checked-contract-demo",
+  "native_version": "1.0.0",
+  "native_content_id": "sha256:4eeaa516d02ae81493698ab2060e732d41a4697999d36e6466097f1e2bd02860",
+  "package": "demo",
+  "document": "DemoProgram",
+  "formal_revision": 1,
+  "authority": "agent-ix",
+  "source": "ix://agent-ix/checked-contract-demo/program",
+  "models": [
+    {
+      "file": "models/0.json",
+      "format": "native-model-unit/1",
+      "authority": "agent-ix",
+      "identity": "ix://agent-ix/checked-contract-demo",
+      "document": "DemoModel",
+      "formal_revision": 1
+    }
+  ],
+  "files": [
+    {
+      "path": "checked-package.json",
+      "sha256": "c2033e7f66df2ad182105368414a61d3dc2b8e37c3618cd932e5bf9e8ab463a0"
+    },
+    {
+      "path": "dependencies.json",
+      "sha256": "e0200926dbf4dafe7ef2cd01b29cf1667716a4d15da3b9e0111df7594494e577"
+    },
+    {
+      "path": "equality.json",
+      "sha256": "9de4efe19312a54c4ed774dcb15be7603f2fd7978965765ab868b1a810d8cb50"
+    },
+    {
+      "path": "identities.json",
+      "sha256": "637deef4f81be93df1d7d85a92de54cdbc4014fca7ccfc7c3f7d4d7e6ada7fb6"
+    },
+    {
+      "path": "inventory.json",
+      "sha256": "a761ab83c657d1c21c8aea8f0064651c4fd57766d47df1fa126d4ad8902f9146"
+    },
+    {
+      "path": "models/0.json",
+      "sha256": "e7258981b34b6537d16e9d6c7ab9935dc161e3d9768337b75e36ada2801cde01"
+    },
+    {
+      "path": "selection.json",
+      "sha256": "57755c7f9c97f5fbf941b77151e6d703451147ef670089c710a50221573353b7"
+    },
+    {
+      "path": "sources/source/program.fsl",
+      "sha256": "a4c5589f475552d1e4cd73d7e2034689826e5969042cef61e8b34633e36c14ca"
+    }
+  ],
+  "claims": [
+    {
+      "owner": "ix://agent-ix/checked-contract-demo/Workflow",
+      "clause": "ix://agent-ix/checked-contract-demo/clause/Workflow-Ready",
+      "operation": null,
+      "phase": "invariant",
+      "claim": [
+        "Ready"
+      ]
+    },
+    {
+      "owner": "ix://agent-ix/checked-contract-demo/Workflow",
+      "clause": "ix://agent-ix/checked-contract-demo/clause/Workflow-Before",
+      "operation": "ix://agent-ix/checked-contract-demo/Workflow/probe",
+      "phase": "precondition",
+      "claim": [
+        "Before"
+      ]
+    },
+    {
+      "owner": "ix://agent-ix/checked-contract-demo/Workflow",
+      "clause": "ix://agent-ix/checked-contract-demo/clause/Workflow-After",
+      "operation": "ix://agent-ix/checked-contract-demo/Workflow/probe",
+      "phase": "postcondition",
+      "claim": [
+        "After"
+      ]
+    },
+    {
+      "owner": "ix://agent-ix/checked-contract-demo/Workflow",
+      "clause": "ix://agent-ix/checked-contract-demo/clause/Workflow-Changed",
+      "operation": "ix://agent-ix/checked-contract-demo/Workflow/set",
+      "phase": "postcondition",
+      "claim": [
+        "Changed"
+      ]
+    }
+  ]
+}
