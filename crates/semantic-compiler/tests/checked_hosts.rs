@@ -88,7 +88,7 @@ fn native_artifacts(root: &Path, fixture: &Path) {
         let plain = format!("{label}_plain");
         generate(&plain, false);
         generate(label, true);
-        let manifest = |name| {
+        let manifest = |name: &str| {
             read(&root.join(format!("{name}.json")))["files"]
                 .as_array()
                 .unwrap()
