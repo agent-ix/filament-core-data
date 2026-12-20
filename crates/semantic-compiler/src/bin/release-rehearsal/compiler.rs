@@ -235,7 +235,7 @@ impl Compiler {
         Ok(())
     }
 
-    #[implements("FR-158-AC-4", "FR-158-CON-3", "NFR-040-AC-2")]
+    #[implements("FR-158-AC-4", "FR-158-CON-3", "FR-171-CON-2", "NFR-040-AC-2")]
     pub(super) fn corpus(&self, runner: &Runner) -> Result<PathBuf> {
         let target = self.root.join("compiler-target");
         logged(
@@ -259,7 +259,13 @@ impl Compiler {
             &adapter_path,
         )?;
         let reader = Subject::new(adapter_path)?;
-        let registry_path = self.source.join("conformance/adapters/registry.json");
+        // Run with an installed-artifact registry in a disposable extraction. The
+        // staged source keeps its tracked registry and provides the locked Node dependencies.
+        let replay = tempfile::tempdir_in(&self.source)?;
+        let unpacked = replay.path().join("unpacked");
+        extract(runner, &self.archive, &self.archive.path, &unpacked)?;
+        let replay_source = unpacked.join("source");
+        let registry_path = replay_source.join("conformance/adapters/registry.json");
         let mut registry: Value = serde_json::from_slice(&fs::read(&registry_path)?)?;
         let adapters = registry["adapters"]
             .as_array_mut()
@@ -315,7 +321,7 @@ impl Compiler {
         let report = self.root.join("differential.json");
         logged(
             runner
-                .command(&self.source, "node", &[])?
+                .command(&replay_source, "node", &[])?
                 .arg("conformance/runner/differential.mjs"),
             &report,
         )?;
@@ -325,7 +331,7 @@ impl Compiler {
         complete_corpus(&summary, &corpus_manifest, adapters)?;
         logged(
             runner
-                .command(&self.source, "node", &[])?
+                .command(&replay_source, "node", &[])?
                 .arg("conformance/runner/schema-sites.mjs"),
             &self.root.join("schema-sites.json"),
         )?;
