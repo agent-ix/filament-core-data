@@ -29,7 +29,18 @@ fn read(path: &Path) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
-fn expected(module: &str, root: &Path, deps: &[PathBuf]) -> BTreeMap<(String, String), Value> {
+#[derive(Clone, Copy)]
+enum Samples<'a> {
+    Business { records: &'a Value, objects: usize },
+    Process { examples: &'a Path },
+}
+
+fn expected(
+    module: &str,
+    root: &Path,
+    deps: &[PathBuf],
+    samples: Samples<'_>,
+) -> BTreeMap<(String, String), Value> {
     let manifest: Value =
         yaml_serde::from_str(&fs::read_to_string(root.join("manifest.yaml")).unwrap()).unwrap();
     let mut registry = Registry::new();
@@ -47,7 +58,6 @@ fn expected(module: &str, root: &Path, deps: &[PathBuf]) -> BTreeMap<(String, St
         }
     }
     let registry = registry.prepare().unwrap();
-    let business: Value = serde_json::from_str(include_str!("business.json")).unwrap();
     let mut records = BTreeMap::new();
     for key in ["artifact_types", "object_types"] {
         let entries = manifest[key]
@@ -56,19 +66,24 @@ fn expected(module: &str, root: &Path, deps: &[PathBuf]) -> BTreeMap<(String, St
             .unwrap_or_default();
         assert_eq!(
             entries.len(),
-            match (module, key) {
-                ("business", "artifact_types") => 0,
-                ("business", _) => 13,
-                (_, "artifact_types") => 18,
-                _ => 1,
-            }
+            match (samples, key) {
+                (Samples::Business { .. }, "artifact_types") => 0,
+                (Samples::Business { objects, .. }, _) => objects,
+                (Samples::Process { .. }, "artifact_types") => 18,
+                (Samples::Process { .. }, _) => 1,
+            },
+            "{module} {key} count"
         );
         for entry in entries {
             let name = entry["name"].as_str().unwrap();
-            let record = match (module, key) {
-                ("business", _) => business[name].clone(),
-                (_, "artifact_types") => read(&root.join(format!("examples/{name}.record.json"))),
-                _ => json!({"code":"ISO 9001","description":"Quality management systems"}),
+            let record = match (samples, key) {
+                (Samples::Business { records, .. }, _) => records[name].clone(),
+                (Samples::Process { examples }, "artifact_types") => {
+                    read(&examples.join(format!("{name}.record.json")))
+                }
+                (Samples::Process { .. }, _) => {
+                    json!({"code":"ISO 9001","description":"Quality management systems"})
+                }
             };
             let schema = if let Some(file) = entry["data_schema"]["schema"].as_str() {
                 read(&root.join(file))
@@ -218,17 +233,95 @@ fn incomplete_coverage_fails_at_affected_binding() {
 )]
 #[test]
 fn native_module_qualification() {
+    let business = input_path("PLAT62_BUSINESS");
+    let process = input_path("PLAT62_PROCESS");
+    let sources = Sources {
+        business_typespec: business.join("../typespec/main.tsp"),
+        process_examples: process.join("examples"),
+        business,
+        process,
+    };
+    let records = serde_json::from_str(include_str!("business.json")).unwrap();
+    qualify(&sources, &records, 13, 32);
+}
+
+#[trace(
+    "TC-1962",
+    "TC-1963",
+    "FR-155-AC-2",
+    "FR-155-AC-4",
+    "FR-155-AC-5",
+    "FR-155-AC-6",
+    "FR-055-AC-2"
+)]
+#[test]
+fn published_native_module_qualification() {
+    let sources = Sources {
+        business: input_path("PLAT2235_BUSINESS"),
+        business_typespec: input_path("PLAT2235_BUSINESS_TYPESPEC"),
+        process: input_path("PLAT2235_PROCESS"),
+        process_examples: input_path("PLAT2235_PROCESS_EXAMPLES"),
+    };
+    for (root, name, version) in [
+        (
+            &sources.business,
+            "@agent-ix/spec-objects-business",
+            "0.15.0",
+        ),
+        (
+            &sources.process,
+            "@agent-ix/spec-artifacts-process",
+            "0.42.0",
+        ),
+    ] {
+        let package = read(&root.join("package.json"));
+        assert_eq!(package["name"], name);
+        assert_eq!(package["version"], version, "{name}");
+    }
+    let mut records: Value = serde_json::from_str(include_str!("business.json")).unwrap();
+    records["schedule"] = serde_json::from_str(include_str!("business-schedule.json")).unwrap();
+    qualify(&sources, &records, 14, 33);
+}
+
+struct Sources {
+    business: PathBuf,
+    business_typespec: PathBuf,
+    process: PathBuf,
+    process_examples: PathBuf,
+}
+
+fn input_path(name: &str) -> PathBuf {
+    PathBuf::from(env::var_os(name).unwrap_or_else(|| panic!("missing {name}")))
+}
+
+fn qualify(
+    sources: &Sources,
+    business_records: &Value,
+    business_objects: usize,
+    expected_inventory: usize,
+) {
     let root = tempfile::tempdir().unwrap();
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let packaged = workspace.join("packages/semantic-core");
-    let path =
-        |name: &str| PathBuf::from(env::var_os(name).unwrap_or_else(|| panic!("missing {name}")));
-    let core = path("PLAT62_CORE");
+    let core = input_path("PLAT62_CORE");
     assert_eq!(read(&core.join("package.json"))["version"], "0.4.5");
     let mut inventory = Vec::new();
-    for (module, input) in [
-        ("business", path("PLAT62_BUSINESS")),
-        ("process", path("PLAT62_PROCESS")),
+    for (module, input, samples) in [
+        (
+            "business",
+            &sources.business,
+            Samples::Business {
+                records: business_records,
+                objects: business_objects,
+            },
+        ),
+        (
+            "process",
+            &sources.process,
+            Samples::Process {
+                examples: &sources.process_examples,
+            },
+        ),
     ] {
         let mut deps = vec![packaged.join("generated/json-schema")];
         if module == "business" {
@@ -237,17 +330,17 @@ fn native_module_qualification() {
                 core.join("generated/json-schema"),
             ]);
         }
-        let fixtures = expected(module, &input, &deps);
+        let fixtures = expected(module, input, &deps, samples);
         let lower = || Command::new(env!("CARGO_BIN_EXE_module-declarations"));
-        let package = output(lower().arg(&input).args(&deps));
+        let package = output(lower().arg(input).args(&deps));
         if module == "business" {
             let typespec = |name: &str| {
                 let mut cmd = lower();
                 cmd.current_dir(root.path())
                     .env("FCD_MODULE_RUNTIME", &workspace)
-                    .arg(&input)
+                    .arg(input)
                     .arg("--typespec")
-                    .arg(input.join("../typespec/main.tsp"))
+                    .arg(&sources.business_typespec)
                     .arg(core.join("main.tsp"))
                     .arg(name)
                     .args(&deps);
@@ -308,7 +401,7 @@ fn native_module_qualification() {
             );
         }
     }
-    assert_eq!(inventory.len(), 32);
+    assert_eq!(inventory.len(), expected_inventory);
     consumers(root.path(), &workspace, &inventory);
 }
 
