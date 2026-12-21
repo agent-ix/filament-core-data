@@ -120,8 +120,23 @@ impl Harness {
         program: Option<&Path>,
         authority: AuthorityCase<'_>,
     ) -> (Value, Option<Value>) {
+        let (qualification, strict, assessment) =
+            self.assess_with_publication(candidate, old, program, None, authority);
+        assert_eq!(assessment["recommendation"], "hold");
+        (qualification, strict)
+    }
+
+    fn assess_with_publication(
+        &mut self,
+        candidate: &Path,
+        old: Option<&Path>,
+        program: Option<&Path>,
+        publication: Option<&Path>,
+        authority: AuthorityCase<'_>,
+    ) -> (Value, Option<Value>, Value) {
         self.run += 1;
         let mut observations = Vec::new();
+        let mut assessment = None;
         let canonical_before = fs::read(self.canonical.join(CATALOG)).unwrap();
         let candidate_before = fs::read(candidate.join("qualification-inputs.json")).ok();
         for (index, program_name) in [
@@ -159,6 +174,9 @@ impl Harness {
             if let Some(program) = program {
                 command.arg("--program-evidence").arg(program);
             }
+            if let Some(publication) = publication {
+                command.arg("--publication-review").arg(publication);
+            }
             let result = command.output().unwrap();
             let qualification_path = output.join("qualification.json");
             assert!(qualification_path.is_file(), "{result:?}");
@@ -183,9 +201,9 @@ impl Harness {
                 "{result:?}"
             );
             if index == 1 {
-                let assessment = read(&output.join("assessment.json"));
-                assert_eq!(assessment["recommendation"], "hold");
-                assert_eq!(assessment["qualification"], qualification);
+                let report = read(&output.join("assessment.json"));
+                assert_eq!(report["qualification"], qualification);
+                assessment = Some(report);
             }
             let strict = output.join("strict-comparison.json");
             observations.push((qualification, strict.exists().then(|| read(&strict))));
@@ -209,7 +227,8 @@ impl Harness {
         if let AuthorityCase::Commit(commit) = authority {
             assert_eq!(self.head(), commit);
         }
-        observations.pop().unwrap()
+        let (qualification, strict) = observations.pop().unwrap();
+        (qualification, strict, assessment.unwrap())
     }
 }
 
@@ -241,6 +260,95 @@ fn program(target: &Value, predecessor: Option<&Value>) -> Value {
     json!({"generation":"fixture","candidateReceipt":target["receiptSha256"],
         "predecessorReceipt":predecessor.map(|old| &old["receiptSha256"]),"gates":gates,
         "matrix":target["requiredMatrix"],"diffInputs":{}})
+}
+
+#[test]
+#[trace("FR-171-AC-5", "FR-158-AC-7", "TC-2490")]
+fn named_pending_consumer_holds_program_and_publication() {
+    let mut harness = Harness::new();
+    let candidate = harness.scratch.path().join("candidate");
+    fixture(&candidate, 1, VALID.as_bytes()).unwrap();
+    let mut target = release(&candidate, "first");
+    let consumer = target["requiredGates"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|gate| gate["key"]["family"] == "deployed-consumers")
+        .unwrap();
+    consumer["key"]["target"] = "quire-rs".into();
+
+    let scope = json!({
+        "issuer":"https://token.actions.githubusercontent.com",
+        "sourceRepository":"agent-ix/filament-core-data",
+        "sourceRef":"refs/tags/semantic-compiler-fixture",
+        "workflow":".github/workflows/compiler-fixture.yml",
+        "artifactRegistry":"compiler-fixture-registry",
+        "artifact":"agent-ix-semantic-compiler"
+    });
+    let review = json!({
+        "candidateRevision":target["sourceRevision"],
+        "route":"fixture compiler publisher",
+        "neededOperations":["publish"],
+        "effectivePermissions":["publish"],
+        "requiredTrustScope":scope,
+        "effectiveTrustScope":scope,
+        "approved":true,
+        "reviewRecord":"controlled publication review fixture"
+    });
+    let publication = candidate.join("publication.json");
+    write_json(&publication, &review).unwrap();
+    target["publicationSha256"] = digest(&fs::read(&publication).unwrap()).into();
+
+    let lock_path = "quire-Cargo.lock";
+    let lock =
+        b"version = 4\n\n[[package]]\nname = \"agent-ix-semantic-schema\"\nversion = \"0.3.1\"\n";
+    fs::write(candidate.join(lock_path), lock).unwrap();
+    let evidence = candidate.join("program.json");
+    let mut observations = program(&target, None);
+    let consumer = observations["gates"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|gate| gate["key"]["target"] == "quire-rs")
+        .unwrap();
+    consumer["evidence"] = json!({"path":lock_path,"sha256":digest(lock)});
+    consumer["reason"] = "active consumer review".into();
+
+    for (disposition, recommendation, holds) in [
+        ("pass", "go", json!([])),
+        (
+            "pending",
+            "hold",
+            json!(["unresolved DeployedConsumers/quire-rs: active consumer review"]),
+        ),
+    ] {
+        let consumer = observations["gates"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|gate| gate["key"]["target"] == "quire-rs")
+            .unwrap();
+        consumer["disposition"] = disposition.into();
+        write_json(&evidence, &observations).unwrap();
+        target["programSha256"] = digest(&fs::read(&evidence).unwrap()).into();
+        let commit = harness.commit(&json!({
+            "generation":"fixture","initialRelease":"first","qualified":[],"target":target
+        }));
+        let (qualification, strict, assessment) = harness.assess_with_publication(
+            &candidate,
+            None,
+            Some(&evidence),
+            Some(&publication),
+            AuthorityCase::Commit(&commit),
+        );
+        assert_eq!(qualification["structural"], "initial");
+        assert!(strict.is_none());
+        assert_eq!(qualification["technicalHolds"], json!([]));
+        assert_eq!(qualification["programHolds"], holds);
+        assert_eq!(assessment["publicationReview"], review);
+        assert_eq!(assessment["recommendation"], recommendation);
+        assert_eq!(assessment["holds"], holds);
+    }
 }
 
 #[test]
