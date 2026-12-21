@@ -4,11 +4,11 @@
   "qualified": [],
   "target": {
     "id": "compiler-generation-2-initial",
-    "sourceRevision": "9dbc7377aa7d2da018f9eb99bc2bf02616c38dce",
+    "sourceRevision": "cc203302fa284eb087daa5ea5c1f5d3205e482f9",
     "compilerVersion": "0.1.0",
-    "archiveSha256": "c46b1f9b6366a89009077c2ad906c06cf8ae66918eda1e304330c68f2d867898",
-    "receiptSha256": "97229d7cc16d230dfed6a3d5a8befc3ce017422fbeec6fbbf672ac2989c923fe",
-    "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-2357#comment-9df1bd5b",
+    "archiveSha256": "77694e479bdffa29925dc438b62c24e70d65dc27b485c1059c58c45611c8566f",
+    "receiptSha256": "2947a01459cf2ca2fe2b21620131853bec034e219474f8352dab0328abe5775a",
+    "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-293#comment-c496d5f6",
     "programSha256": null,
     "publicationSha256": null,
     "requiredGates": [
@@ -129,7 +129,7 @@
         "packageVersion": "1.0.0",
         "artifact": {
           "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
-          "sha256": "31eb2b8a2bc70e26e768b7a9c4df3d041683182550d2e4e45c81cee5ac8ecf6a"
+          "sha256": "b8767e59e5f2cd71e8ad7dd19f6d6471bc1ebbe35f009c0d691317a133e18aae"
         },
         "locks": [
           "Cargo.lock"
@@ -154,7 +154,7 @@
         "packageVersion": "1.0.0",
         "artifact": {
           "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
-          "sha256": "31eb2b8a2bc70e26e768b7a9c4df3d041683182550d2e4e45c81cee5ac8ecf6a"
+          "sha256": "b8767e59e5f2cd71e8ad7dd19f6d6471bc1ebbe35f009c0d691317a133e18aae"
         },
         "locks": [
           "Cargo.lock"
@@ -229,7 +229,7 @@
         "packageVersion": "1.0.0",
         "artifact": {
           "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
-          "sha256": "daa24b20cbc9dfe8a9151d3589e6372fa32b754cb696cecf0c61385403a63de9"
+          "sha256": "159b3c57c465dea50534dc536ed0f516367b5e98c80e03fe9cd60b084f2f1eb0"
         },
         "locks": [
           "poetry.lock"
@@ -254,7 +254,7 @@
         "packageVersion": "1.0.0",
         "artifact": {
           "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
-          "sha256": "daa24b20cbc9dfe8a9151d3589e6372fa32b754cb696cecf0c61385403a63de9"
+          "sha256": "159b3c57c465dea50534dc536ed0f516367b5e98c80e03fe9cd60b084f2f1eb0"
         },
         "locks": [
           "poetry.lock"
