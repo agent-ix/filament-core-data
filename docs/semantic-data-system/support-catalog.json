@@ -8,7 +8,7 @@
     "compilerVersion": "0.1.0",
     "archiveSha256": "77694e479bdffa29925dc438b62c24e70d65dc27b485c1059c58c45611c8566f",
     "receiptSha256": "2947a01459cf2ca2fe2b21620131853bec034e219474f8352dab0328abe5775a",
-    "reviewRecord": "",
+    "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-293#comment-c496d5f6",
     "programSha256": null,
     "publicationSha256": null,
     "requiredGates": [
