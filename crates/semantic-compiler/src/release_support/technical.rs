@@ -26,7 +26,7 @@ fn require(predicate: bool, subject: &str) -> io::Result<()> {
 }
 
 impl Run {
-    fn observation(&self, name: &str) -> io::Result<Value> {
+    pub(super) fn observation(&self, name: &str) -> io::Result<Value> {
         let path = self.receipt.subject(name)?.verify(&self.root)?;
         serde_json::from_slice(&fs::read(path)?)
             .map_err(|error| invalid(format!("{name}: {error}")))

@@ -15,6 +15,7 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
+use agent_ix_semantic_compiler::release_support::declaration_profile;
 use agent_ix_semantic_compiler::release_support::{Artifact, Authority, EvidenceOptions, Receipt};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
@@ -26,7 +27,7 @@ use canaries::{Canaries, Canary};
 use compiler::Compiler;
 use selection::Recovery;
 
-const USAGE: &str = "release-rehearsal CANDIDATE ROLLBACK_BASELINE NEW_OUTPUT_DIR [evidence options]\nrelease-rehearsal --assess RETAINED_RUN_DIR NEW_OUTPUT_DIR [evidence options]\nEvidence options: --predecessor-run DIR --program-evidence FILE --publication-review FILE --historical";
+const USAGE: &str = "release-rehearsal CANDIDATE ROLLBACK_BASELINE NEW_OUTPUT_DIR [--declaration-validator-observation FILE] [evidence options]\nrelease-rehearsal --assess RETAINED_RUN_DIR NEW_OUTPUT_DIR [evidence options]\nEvidence options: --predecessor-run DIR --program-evidence FILE --publication-review FILE --historical";
 
 enum Action {
     Stage {
@@ -40,6 +41,7 @@ struct Options {
     action: Action,
     output: PathBuf,
     evidence: EvidenceOptions,
+    declaration_validator_observation: Option<PathBuf>,
 }
 
 impl Options {
@@ -59,9 +61,20 @@ impl Options {
             action,
             output: position()?.into(),
             evidence: EvidenceOptions::default(),
+            declaration_validator_observation: None,
         };
         while let Some(flag) = arguments.next() {
-            options.evidence.parse(flag, &mut arguments)?;
+            if flag == "--declaration-validator-observation" {
+                if !matches!(options.action, Action::Stage { .. })
+                    || options.declaration_validator_observation.is_some()
+                {
+                    return Err(invalid(USAGE).into());
+                }
+                options.declaration_validator_observation =
+                    Some(arguments.next().ok_or_else(|| invalid(USAGE))?.into());
+            } else {
+                options.evidence.parse(flag, &mut arguments)?;
+            }
         }
         Ok(options)
     }
@@ -244,7 +257,12 @@ impl Rehearsal<'_> {
         Ok(record)
     }
 
-    fn run(&self, candidate: &OsString, baseline: &OsString) -> Result<()> {
+    fn run(
+        &self,
+        candidate: &OsString,
+        baseline: &OsString,
+        validator: Option<&Path>,
+    ) -> Result<()> {
         let baseline_revision = revision(self.checkout, baseline)?;
         let candidate_revision = revision(self.checkout, candidate)?;
         if baseline_revision == candidate_revision {
@@ -353,6 +371,9 @@ impl Rehearsal<'_> {
                 failures.push(format!("Archived compatibility checks: {error}"));
             }
         }
+        if let Err(error) = self.declaration_profile(&candidate, validator) {
+            failures.push(format!("Archived declaration profile: {error}"));
+        }
         for subject in &corpus {
             if let Err(error) = subject.verify(&subject.path) {
                 failures.push(format!(
@@ -361,6 +382,47 @@ impl Rehearsal<'_> {
             }
         }
         self.record_receipt(&candidate, &canaries, failures, &compatibility)
+    }
+
+    #[implements("FR-088-AC-18", "FR-088-AC-19", "FR-088-AC-20", "FR-171-AC-8")]
+    fn declaration_profile(&self, candidate: &Compiler, validator: Option<&Path>) -> Result<()> {
+        let archive = Artifact::record(self.output, &candidate.archive.path)?;
+        if !declaration_profile::selected_for_staging(
+            self.output,
+            &candidate.source,
+            &candidate.revision,
+            &archive,
+        )? {
+            if validator.is_some() {
+                return Err(invalid("validator evidence supplied for an archive outside the FR-088 declaration-profile boundary").into());
+            }
+            return Ok(());
+        }
+        let validator = validator.ok_or_else(|| {
+            invalid(
+                "FR-088 needs --declaration-validator-observation from the exact candidate archive",
+            )
+        })?;
+        let producer = self.output.join("declaration-producer.log");
+        logged(
+            self.runner
+                .offline_node(&candidate.source)?
+                .args([declaration_profile::PRODUCER, "--check"]),
+            &producer,
+        )?;
+        let node = candidate.tools["node"]
+            .as_str()
+            .ok_or_else(|| invalid("archived Node version is missing"))?;
+        declaration_profile::record(
+            self.output,
+            &candidate.source,
+            &candidate.revision,
+            &archive,
+            node,
+            &fs::read_to_string(producer)?,
+            validator,
+        )?;
+        Ok(())
     }
 
     #[implements("FR-170-AC-3", "FR-171-AC-7", "NFR-040-AC-2")]
@@ -384,6 +446,10 @@ impl Rehearsal<'_> {
             ("rollback", self.output.join("rollback.json")),
             ("reproducibility", self.output.join("reproducibility.json")),
             ("parity", compatibility.to_owned()),
+            (
+                declaration_profile::SUBJECT,
+                self.output.join(declaration_profile::REPORT),
+            ),
             ("corpus", candidate.root.join("differential.json")),
             (
                 "corpus-bindings",
@@ -418,7 +484,7 @@ impl Rehearsal<'_> {
                 );
             }
         }
-        let tracked_inputs = candidate
+        let mut tracked_inputs = candidate
             .build_inputs
             .iter()
             .chain(&candidate.schema_subjects)
@@ -429,6 +495,9 @@ impl Rehearsal<'_> {
                     .map(Path::to_owned)
             })
             .collect::<std::result::Result<Vec<_>, _>>()?;
+        if subjects.contains_key(declaration_profile::SUBJECT) {
+            tracked_inputs.push(PathBuf::from(declaration_profile::PROFILE));
+        }
         Receipt {
             source_revision: candidate.revision.clone(),
             compiler_version: candidate.compiler_version.clone(),
@@ -527,7 +596,11 @@ fn execute() -> Result<bool> {
         runner,
         substitute,
     };
-    match rehearsal.run(&candidate, &baseline) {
+    match rehearsal.run(
+        &candidate,
+        &baseline,
+        options.declaration_validator_observation.as_deref(),
+    ) {
         Ok(()) => {
             let passed = assessment::report(&authority, &output, &output, &options.evidence)?;
             println!("{}", output.join("assessment.json").display());

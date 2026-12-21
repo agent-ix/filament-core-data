@@ -1,0 +1,23 @@
+{
+	"contractVersion": "1.0.0",
+	"identity": "ix://agent-ix/filament-core-data/profile/fr088-declaration-schema",
+	"version": "1.0.0",
+	"authority": "derived-projection",
+	"editDirection": "read-only",
+	"roundTrip": "one-way",
+	"unknownPolicy": "reject",
+	"allowedOmissions": [],
+	"enrichment": false,
+	"materializationLifetime": "durable",
+	"options": {
+		"target": "json-schema",
+		"indexPath": "packages/semantic-kernel/json-schema/index.json",
+		"semanticCoreVersion": "0.4.4",
+		"schemaMediaType": "application/schema+json",
+		"indexMediaType": "application/json",
+		"instanceMediaType": "application/json",
+		"schemaIdentity": "indexed-absolute-id",
+		"discriminator": "kind",
+		"canonicalization": "validation-only"
+	}
+}
