@@ -419,6 +419,8 @@ Authority is assigned by concern:
 | Functional | [FR-158](./functional/FR-158-rehearse-the-semantic-compiler-release.md) | Local compiler release rehearsal, artifact canaries, and rollback |
 | Functional | [FR-159](./functional/FR-159-check-a-generated-requirement-with-fsl.md) | Check a generated Requirement with a checked FSL invariant |
 | Functional | [FR-170](./functional/FR-170-resolve-the-supported-compiler-generation.md), [FR-171](./functional/FR-171-qualify-the-supported-compiler-generation.md) | Supported compiler generation authority, release-pair selection and exact compatibility evidence |
+| Functional | [FR-190](./functional/FR-190-distribute-the-semantic-compiler-to-module-authors.md) | Versioned compiler installation and external module authoring |
+| Integration | [IT-001](./integration/IT-001-author-a-module-using-a-compiler-release.md) | Clean installation, author workspace and generated consumers |
 
 ## 6. Decision Status Model
 
@@ -519,7 +521,7 @@ bundle's first requirement and the bundle's own dependencies carry the rest.
 | #21 | FR-054 |
 | #22 | FR-063 |
 | #23 | FR-072 |
-| #26 | FR-158, NFR-040 |
+| #26 | FR-158, FR-190, IT-001, NFR-040 |
 | #37 | FR-138 |
 | #51 | NFR-039 |
 | #52 | FR-140 |
