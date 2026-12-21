@@ -105,7 +105,7 @@ fn strict_diff_refuses_invalid_inputs_and_existing_reports() {
     assert_eq!(fs::read(report).unwrap(), previous);
 }
 
-#[trace("FR-007-AC-4")]
+#[trace("FR-007-AC-4", "FR-007-CON-1")]
 #[test]
 fn make_gate_keeps_its_checks_and_strict_comparison() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -121,16 +121,25 @@ fn make_gate_keeps_its_checks_and_strict_comparison() {
     for expected in [
         "Python test prerequisite missing",
         "packages/semantic-kernel/parity/run.mjs --check",
-        "test/legacy-avro-retirement.test.ts",
         "test/conformance-corpus.test.ts -t TC-298",
         "published_cases_keep_their_dispositions_families_and_schema",
-        "projection_avro_compatibility",
         "--test target_verdicts -- every_row",
     ] {
         let (_, remaining) = tail
             .split_once(expected)
             .unwrap_or_else(|| panic!("missing or out-of-order command: {expected}\n{commands}"));
         tail = remaining;
+    }
+    for retired in [
+        "legacy-avro-retirement",
+        "--test projection",
+        "compatibility-measure",
+        "retained_measurement_carries_locked_inputs_and_observations",
+    ] {
+        assert!(
+            !commands.contains(retired),
+            "retired check {retired:?} still runs in compatibility-checks:\n{commands}"
+        );
     }
     let plan = Command::new("make")
         .current_dir(root)

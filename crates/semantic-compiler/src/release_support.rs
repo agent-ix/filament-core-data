@@ -987,6 +987,45 @@ mod tests {
     }
 
     #[test]
+    #[trace("FR-171-AC-9", "TC-2489", "TC-2490")]
+    fn initial_catalog_lists_only_active_consumers_and_excludes_mapping() -> io::Result<()> {
+        let catalog = include_bytes!("../../../docs/semantic-data-system/support-catalog.json");
+        let authority = Authority::from_snapshot(&"a".repeat(40), catalog)?;
+        let initial = authority
+            .catalog
+            .qualified
+            .first()
+            .or(authority.catalog.target.as_ref())
+            .expect("reviewed initial release");
+        let consumers: BTreeMap<_, _> = initial
+            .required_gates
+            .iter()
+            .filter(|gate| gate.key.family == Family::DeployedConsumers)
+            .map(|gate| (gate.key.target.as_str(), gate.applicable))
+            .collect();
+        assert_eq!(
+            consumers,
+            BTreeMap::from([
+                ("filament-contract-codegen", true),
+                ("quire-rs", true),
+                ("quoin", true),
+                ("spec-objects-business", true),
+            ])
+        );
+        let mapping: Vec<_> = initial
+            .required_gates
+            .iter()
+            .filter(|gate| gate.key.family == Family::MappingLoss)
+            .map(|gate| (gate.key.target.as_str(), gate.applicable))
+            .collect();
+        assert_eq!(
+            mapping,
+            [("declared initial release target inventory", false)]
+        );
+        Ok(())
+    }
+
+    #[test]
     #[trace(
         "FR-170-AC-1",
         "FR-170-AC-2",

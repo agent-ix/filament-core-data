@@ -7,6 +7,16 @@ The published v0.3.1 generation below is excluded from the supported matrix.
 Its strict admission result and exploratory report remain historical evidence.
 PLAT-301 remains on HOLD.
 
+## Initial target scope
+
+The initial compiler target covers Rust, TypeScript, Python Pydantic and
+JSON Schema. The four active consumer dispositions are for Filament Contract
+Codegen, Quire, Quoin and Business Spec Objects. Each applicable consumer
+still needs evidence for the exact release boundary. Mapping and loss and
+Protobuf reservations require reviewed inapplicability dispositions for the
+initial target inventory. Hosted Filament and retired Avro are outside the
+current program scope. [Owner scope decision](https://linear.app/agent-ix/issue/PLAT-293)
+
 ## Excluded generation consumer census
 
 The lock and manifest review below searched the exact excluded tag and
@@ -21,13 +31,10 @@ requires separate evidence.
 | [Quire](https://github.com/agent-ix/quire-rs/blob/df2b2bbf2f6263f0c0e4665e1097371d73ff2a00/Cargo.lock) | FCD schema at `fb2f6ccdd8a24ad50821ddf60db39d04d31d18af`. |
 | [Quoin](https://github.com/agent-ix/quoin/tree/5fde4dcf5e7050f5df9fca116c2cd67cac68a597) | semantic-core npm 0.4.3, semantic-schema npm 0.5.0, FCD schema at `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. |
 | [Business spec objects](https://github.com/agent-ix/spec-objects-business/blob/9f84f4fb265a31a570f69263867003580f2f31c7/package-lock.json) | semantic-core npm 0.4.5. |
-| [Filament Core Service](https://github.com/agent-ix/filament-core-service/blob/2fe1142c87a6e73b62ede3fcc46d19d5488cafa7/pyproject.toml) | Declares retired internal Avro package `agent-ix-core-data ^0.1.0`. |
-| [Sync Filament](https://github.com/agent-ix/sync-filament/blob/5752d1c64c37e544bf0080d126a41faad7655598/pyproject.toml) | Declares the same retired Avro package. |
 
 A deployment still using the excluded IR would encounter the strict
-admission failures below. The two retired-Avro dependencies require a
-separate runtime disposition. These source locks establish neither a
-deployed reader/writer comparison nor an upgrade and rollback result.
+admission failures below. The source locks establish the inspected pins.
+Reader/writer behavior, upgrade and rollback require observations of their own.
 
 ## Historical predecessor comparison
 
@@ -102,7 +109,7 @@ An admitted patch or additive pair would pass the bounded structural check.
 Promotion also requires disposition of the remaining consumer and
 representation gates.
 
-## Serialization sample
+## Historical serialization sample
 
 The measurement command uses the existing governed projection fixture.
 
@@ -140,11 +147,19 @@ and an upgrade and rollback result before the human freeze decision.
 | [Quire](https://github.com/agent-ix/quire-rs/tree/600f80c33a09757a7f81e466966a086ed5e15696), Rust schema consumer | Quire 0.68.1 at `600f80c33a09757a7f81e466966a086ed5e15696` pins the schema crate 0.3.1 to FCD `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. The candidate compiler consumes this Quire release. |
 | [Quoin](https://github.com/agent-ix/quoin/tree/08b5ab848b4e8c526db022edff86ef318795b30d), package install and catalog | At `08b5ab848b4e8c526db022edff86ef318795b30d`, `pnpm-lock.yaml` pins semantic-core 0.4.3 and semantic-schema 0.5.0. `rust/Cargo.lock` pins Quire 0.67.0 at `22d03c0992ea3248822ae32f76656b5f2d250126` and the shared schema to FCD `850129fa6b8499de5d61e6cf916c00838df18953`. Retain the installed package/export digests and the resolved module lock in the exercise. |
 | [Business spec objects](https://github.com/agent-ix/spec-objects-business/tree/61d9f5898c7248a28a28abe7d9d9a83ac99f5b0a), generated semantic-core consumer | At `61d9f5898c7248a28a28abe7d9d9a83ac99f5b0a`, `package-lock.json` names semantic-core 0.4.5, ahead of this candidate's 0.4.4. The business manifest references `agent-ix/spec-objects-enterprise/enterprise@1.0.0`. Use the resolved transitive module dependencies and exact registry artifact integrity when selecting the pair to rehearse. |
-| [Filament Core Service](https://github.com/agent-ix/filament-core-service/tree/2fe1142c87a6e73b62ede3fcc46d19d5488cafa7), legacy shared records | At `2fe1142c87a6e73b62ede3fcc46d19d5488cafa7`, `pyproject.toml` declares internal PyPI `agent-ix-core-data ^0.1.0` and `tests/test_core_data_contract.py` imports the bindings. The checked-in Poetry lock has no matching package entry. |
-| [Sync Filament](https://github.com/agent-ix/sync-filament/tree/5752d1c64c37e544bf0080d126a41faad7655598), legacy graph and sync records | At `5752d1c64c37e544bf0080d126a41faad7655598`, `pyproject.toml` declares internal PyPI `agent-ix-core-data ^0.1.0` and `tests/test_core_data_contract.py` imports the bindings. The checked-in Poetry lock has no matching package entry. |
 
 [FR-135](../../spec/functional/FR-135-freeze-the-first-contract-major.md)
 requires the package and schema set, the consumer census, migration order,
 rehearsed rollback, recorded exceptions, and a human decision for that same
 candidate. PLAT-303 is complete. PLAT-280 and PLAT-283 were canceled and the
 PLAT-283 disposition leaves readiness undecided.
+
+## Historical retired Avro consumer census
+
+These lock snapshots record exposure to the retired internal Avro package.
+Both repositories declared `agent-ix-core-data ^0.1.0` in `pyproject.toml`.
+
+| Consumer snapshot | Observed lock inputs |
+|---|---|
+| [Filament Core Service](https://github.com/agent-ix/filament-core-service/tree/2fe1142c87a6e73b62ede3fcc46d19d5488cafa7), legacy shared records | At `2fe1142c87a6e73b62ede3fcc46d19d5488cafa7`, `pyproject.toml` declares internal PyPI `agent-ix-core-data ^0.1.0` and `tests/test_core_data_contract.py` imports the bindings. The checked-in Poetry lock has no matching package entry. |
+| [Sync Filament](https://github.com/agent-ix/sync-filament/tree/5752d1c64c37e544bf0080d126a41faad7655598), legacy graph and sync records | At `5752d1c64c37e544bf0080d126a41faad7655598`, `pyproject.toml` declares internal PyPI `agent-ix-core-data ^0.1.0` and `tests/test_core_data_contract.py` imports the bindings. The checked-in Poetry lock has no matching package entry. |

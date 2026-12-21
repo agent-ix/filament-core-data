@@ -22,9 +22,9 @@
       {
         "key": {
           "family": "mapping-loss",
-          "target": "governed Avro and retired bridge"
+          "target": "declared initial release target inventory"
         },
-        "applicable": true
+        "applicable": false
       },
       {
         "key": {
@@ -93,20 +93,6 @@
         "key": {
           "family": "deployed-consumers",
           "target": "spec-objects-business"
-        },
-        "applicable": true
-      },
-      {
-        "key": {
-          "family": "deployed-consumers",
-          "target": "filament-core-service"
-        },
-        "applicable": true
-      },
-      {
-        "key": {
-          "family": "deployed-consumers",
-          "target": "sync-filament"
         },
         "applicable": true
       }

@@ -33,8 +33,8 @@ satisfy before disruptive changes merge.
 - The compatibility gate SHALL require full agreement on the kernel instance
   corpus, the expected schema-diff classifications and negative diagnostics,
   and a passing check for each selected format projection.
-- When a boundary is retired, the compatibility gate SHALL require the
-  retirement evidence.
+- The compatibility record SHALL preserve previously observed retirement and
+  compatibility results as historical evidence.
 - When the gate evaluates release compatibility, it SHALL use the boundary
   selected under [FR-170](./FR-170-resolve-the-supported-compiler-generation.md).
 - The gate SHALL apply the admission, structural and program qualification
@@ -44,11 +44,11 @@ satisfy before disruptive changes merge.
   disposition.
 - If the requested run directory already exists, then the gate SHALL refuse
   to run.
-- The bounded structural result is one input to promotion. If consumer
-  evidence is missing, a representation gate is open, or a retirement
-  consumer is unresolved, then the program gate SHALL hold promotion.
-- The gate evidence SHALL retain serialization size and codec latency for a
-  named, locked candidate.
+- The bounded structural result is one input to promotion. If applicable
+  consumer evidence is missing or an applicable representation gate is open,
+  then the program gate SHALL hold promotion.
+- The compatibility record SHALL retain measured serialization size and codec
+  latency for the named, locked candidate that produced the measurements.
 - The evidence record SHALL name the payload, tool and runtime versions, and
   measurement procedure. Timing is observational.
 
@@ -56,7 +56,7 @@ satisfy before disruptive changes merge.
 
 | ID | Constraint | Type | Validation |
 |---|---|---|---|
-| FR-007-CON-1 | Until its known consumers pass cutover, the compatibility policy SHALL preserve Avro as a compatibility representation. | Compatibility | Inspection |
+| FR-007-CON-1 | The release compatibility gate SHALL exclude retired Avro projection, bridge, persistence, and codec measurement checks. | Compatibility | Test |
 | FR-007-CON-2 | A high corpus failure rate SHALL pause promotion rather than automatically weaken the contract. | Safety | Inspection |
 
 ## Acceptance Criteria
@@ -66,7 +66,7 @@ satisfy before disruptive changes merge.
 | FR-007-AC-1 | Compatibility rules cover required fields, removals, renames, enums, unknown fields, and Protobuf reservations. | Inspection (TC-025) |
 | FR-007-AC-2 | The TypeSpec pass/fail criteria are explicit and the recorded decision (ADR-0005) cites them. | Inspection (TC-026) |
 | FR-007-AC-3 | The review method accounts for every canonical repo, declared type, and repeated contract family in scope. | Analysis (TC-027) |
-| FR-007-AC-4 | The bounded compatibility command checks live kernel agreement, published diff cases, stable negative verdicts, the governed Avro projection, and the retired package boundary. It refuses inadmissible IR and reused run directories. A cataloged admitted pair leaves its report available even when the structural or program disposition calls for a hold. | Test |
+| FR-007-AC-4 | The bounded compatibility command checks live kernel agreement, published diff cases, stable negative verdicts, and the selected targets. It refuses inadmissible IR and reused run directories. A cataloged admitted pair leaves its report available even when the structural or program disposition calls for a hold. | Test |
 | FR-007-AC-5 | The retained candidate record names the source and implementation revisions and locks, codec and runtime versions, sample and repeatable procedure, and observed wire bytes and encoding and decoding latency. The retained measurement records its criterion and measurement-input digests. | Test |
 
 ## Dependencies

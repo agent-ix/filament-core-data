@@ -50,6 +50,7 @@ impl Run {
     }
 
     #[implements(
+        "FR-007-CON-1",
         "FR-158-AC-3",
         "FR-158-AC-4",
         "FR-158-AC-6",
@@ -61,7 +62,6 @@ impl Run {
         let compiler = self.receipt.subject("compiler")?;
         let executable = self.receipt.subject("executable")?;
         self.receipt.subject("ir")?;
-        self.receipt.subject("codec")?;
         let provenance = self.observation("provenance")?;
         require(
             provenance["candidate"]["revision"] == self.receipt.source_revision
@@ -215,6 +215,7 @@ impl Run {
     }
 }
 
+#[implements("FR-007-CON-1", "FR-007-AC-4", "FR-158-AC-7")]
 fn verify_compatibility_log(log: &str) -> io::Result<()> {
     require(
         log.lines().last() == Some("Archived compatibility checks completed"),
@@ -231,7 +232,6 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
         "archived kernel parity",
     )?;
     for name in [
-        "projection_avro_compatibility",
         "compatibility_gate_requires_full_package_agreement",
         "the_generated_json_schema_decides_every_row",
         "the_generated_typescript_validators_decide_every_row",
@@ -245,16 +245,13 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
             name,
         )?;
     }
-    for name in ["legacy-avro-retirement", "conformance-corpus"] {
-        require(
-            log.lines().any(|line| {
-                line.trim_start()
-                    .starts_with(&format!("✓ test/{name}.test.ts "))
-            }),
-            name,
-        )?;
-    }
-    Ok(())
+    require(
+        log.lines().any(|line| {
+            line.trim_start()
+                .starts_with("✓ test/conformance-corpus.test.ts ")
+        }),
+        "conformance-corpus",
+    )
 }
 
 #[cfg(test)]
@@ -267,7 +264,7 @@ mod tests {
     fn echoed_make_command_or_completion_without_passes_never_qualifies() {
         for log in ["echo 'Archived compatibility checks completed'\n",
             "Archived compatibility checks completed\n",
-            "test projection_avro_compatibility ... FAILED\nArchived compatibility checks completed\n"] {
+            "test compatibility_gate_requires_full_package_agreement ... FAILED\nArchived compatibility checks completed\n"] {
             assert!(verify_compatibility_log(log).is_err());
         }
     }
