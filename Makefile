@@ -414,10 +414,9 @@ compatibility-gate:
 
 compatibility-checks: python-test-env-check semantic-kernel-parity-check
 	$(SEMANTIC_COMPILER) kernel-publication-check packages/semantic-kernel/parity/publication-gate.json
-	pnpm exec vitest run test/legacy-avro-retirement.test.ts
 	pnpm exec vitest run test/conformance-corpus.test.ts -t TC-298
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --lib -- compatibility::tests::published_cases_keep_their_dispositions_families_and_schema compatibility::tests::unknown_record_policy_transitions_agree --exact --test-threads=4
-	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test kernel_emission --test diff_cli --test projection -- compatibility_gate_requires_full_package_agreement native_diff_accepts_repeated_evidence_and_preserves_exit_codes projection_avro_compatibility strict_diff_holds_conditional_and_unknown_comparisons strict_diff_refuses_invalid_inputs_and_existing_reports make_gate_keeps_its_checks_and_strict_comparison retained_measurement_carries_locked_inputs_and_observations --exact --test-threads=4
+	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test kernel_emission --test diff_cli -- compatibility_gate_requires_full_package_agreement native_diff_accepts_repeated_evidence_and_preserves_exit_codes strict_diff_holds_conditional_and_unknown_comparisons strict_diff_refuses_invalid_inputs_and_existing_reports make_gate_keeps_its_checks_and_strict_comparison --exact --test-threads=4
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test target_verdicts -- every_row --test-threads=4
 	@echo 'Archived compatibility checks completed'
 

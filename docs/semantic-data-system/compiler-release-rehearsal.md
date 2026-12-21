@@ -76,7 +76,10 @@ A catalog release entry carries `id`, `sourceRevision`, `compilerVersion`,
 `diffInputs` in the existing FR-051 evidence format. Every gate names its
 family, affected target and applicability in the catalog. The program
 observation supplies the reviewed disposition and exact retained artifact
-subject. Every matrix entry records the fixture and direction, expected
+subject. An inapplicable gate requires a reviewed `not-applicable`
+observation supported by the exact release inventory. For the initial
+target this applies to mapping and loss and Protobuf reservations. Every
+matrix entry records the fixture and direction, expected
 outcome or diagnostic, tools, profile, the exact artifact and locks.
 Missing, mismatched and contradictory evidence holds.
 
@@ -94,7 +97,8 @@ There is no compiler publication workflow in this qualification path.
 - The candidate's `corpus-bindings.json`, `differential.json`, native
   consumer logs and `schema-sites.json` record observations on installed
   artifacts. `compatibility-checks.log` records the archive's offline
-  parity, projection and compatibility checks.
+  parity, schema-diff and generated-target checks. Retained logs from earlier
+  rehearsals also record the Avro checks run by those source archives.
 - `reproducibility.json` compares the four archive pairs after equal-input
   checks. `rollback.json` records two local restores and refusal to restore
   a substituted baseline. Both original archive subjects remain retrievable.

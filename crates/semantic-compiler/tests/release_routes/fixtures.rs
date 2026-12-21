@@ -37,7 +37,6 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
     let compiler = write("compiler", &archive.stdout)?;
     let binary = write("executable", b"compiler executable fixture")?;
     write("ir", ir)?;
-    write("codec", b"locked codec observation")?;
     fs::write(root.join("baseline"), b"retained baseline")?;
     let baseline = json!({"path":root.join("baseline"),"sha256":digest(b"retained baseline")});
     let mut canaries = Vec::new();
@@ -104,14 +103,12 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
     write(
         "parity",
         b"1/1 documents agree; 0 divergence rows, 0 unadjudicated\n\
-test projection_avro_compatibility ... ok\n\
 test compatibility_gate_requires_full_package_agreement ... ok\n\
 test the_generated_json_schema_decides_every_row ... ok\n\
 test the_generated_typescript_validators_decide_every_row ... ok\n\
 test the_generated_dataclass_models_decide_every_row ... ok\n\
 test the_generated_pydantic_models_decide_every_row ... ok\n\
 test the_generated_rust_crate_decides_every_row ... ok\n\
-\xe2\x9c\x93 test/legacy-avro-retirement.test.ts (fixture)\n\
 \xe2\x9c\x93 test/conformance-corpus.test.ts (fixture)\n\
 Archived compatibility checks completed\n",
     )?;

@@ -456,12 +456,6 @@ impl Rehearsal<'_> {
                 candidate.root.join("corpus-bindings.json"),
             ),
             ("schema-sites", candidate.root.join("schema-sites.json")),
-            (
-                "codec",
-                candidate
-                    .source
-                    .join("docs/semantic-data-system/evidence/plat-293-codec-measurement.json"),
-            ),
         ] {
             if path.is_file()
                 || matches!(

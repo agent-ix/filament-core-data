@@ -282,7 +282,9 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
         compatibility.lines().last(),
         Some("Archived compatibility checks completed")
     );
-    assert!(compatibility.contains("test projection_avro_compatibility ... ok"));
+    assert!(
+        compatibility.contains("test compatibility_gate_requires_full_package_agreement ... ok")
+    );
     assert!(compatibility.contains("documents agree; 0 divergence rows, 0 unadjudicated"));
     for (name, artifact) in receipt["subjects"]
         .as_object()

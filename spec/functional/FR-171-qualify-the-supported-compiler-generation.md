@@ -77,9 +77,9 @@ the reviewed release boundary under [FR-170](./FR-170-resolve-the-supported-comp
   row and direction.
 - The catalog SHALL list only active consumers of the selected compiler and
   generated targets in the required consumer inventory.
-- While an active consumer's applicable disposition is pending, both routes
-  SHALL hold the program result. The release assessment names that consumer
-  in its publication hold.
+- While a required consumer disposition is pending, both routes SHALL hold
+  the program result. The release assessment names that consumer in its
+  publication hold.
 - The assessment SHALL retain the exact semantic-kernel-v0.3.1 strict
   admission refusal with its seven diagnostics and no strict report as
   historical evidence. Exploratory comparisons carry their own input

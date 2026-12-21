@@ -483,12 +483,13 @@ fn both_routes_retain_comparisons_for_technical_holds_on_exact_admitted_pairs() 
 }
 
 #[test]
-#[trace("FR-171-AC-1", "TC-2486")]
+#[trace("FR-171-AC-1", "FR-171-AC-4", "TC-2486", "TC-2489")]
 fn both_routes_record_initial_admission_and_applicable_findings() {
     let mut harness = Harness::new();
     for scenario in [
         "valid",
         "missing-finding",
+        "wrong-mapping-disposition",
         "unknown-member",
         "1.0.0",
         "1.1.0",
@@ -508,6 +509,15 @@ fn both_routes_record_initial_admission_and_applicable_findings() {
                 .as_array_mut()
                 .unwrap()
                 .retain(|gate| gate["key"]["family"] != "deployed-consumers");
+        }
+        if scenario == "wrong-mapping-disposition" {
+            let mapping = observations["gates"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|gate| gate["key"]["family"] == "mapping-loss")
+                .unwrap();
+            mapping["disposition"] = "pass".into();
         }
         let evidence = candidate.join("program.json");
         write_json(&evidence, &observations).unwrap();
@@ -537,6 +547,13 @@ fn both_routes_record_initial_admission_and_applicable_findings() {
                         .unwrap()
                         .contains("DeployedConsumers/fixture"),
                     "{result}"
+                );
+            }
+            "wrong-mapping-disposition" => {
+                assert_eq!(result["structural"], "initial");
+                assert_eq!(
+                    result["programHolds"],
+                    json!(["unresolved MappingLoss/fixture: controlled fixture decision"])
                 );
             }
             _ => {
