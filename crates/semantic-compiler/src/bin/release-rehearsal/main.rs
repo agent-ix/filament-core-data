@@ -386,9 +386,16 @@ impl Rehearsal<'_> {
 
     #[implements("FR-088-AC-18", "FR-088-AC-19", "FR-088-AC-20", "FR-171-AC-8")]
     fn declaration_profile(&self, candidate: &Compiler, validator: Option<&Path>) -> Result<()> {
-        if validator.is_none()
-            && declaration_profile::is_legacy(&candidate.revision, &candidate.archive.sha256)
-        {
+        let archive = Artifact::record(self.output, &candidate.archive.path)?;
+        if !declaration_profile::selected_for_staging(
+            self.output,
+            &candidate.source,
+            &candidate.revision,
+            &archive,
+        )? {
+            if validator.is_some() {
+                return Err(invalid("validator evidence supplied for an archive outside the FR-088 declaration-profile boundary").into());
+            }
             return Ok(());
         }
         let validator = validator.ok_or_else(|| {
@@ -403,7 +410,6 @@ impl Rehearsal<'_> {
                 .args([declaration_profile::PRODUCER, "--check"]),
             &producer,
         )?;
-        let archive = Artifact::record(self.output, &candidate.archive.path)?;
         let node = candidate.tools["node"]
             .as_str()
             .ok_or_else(|| invalid("archived Node version is missing"))?;

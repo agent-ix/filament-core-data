@@ -41,8 +41,7 @@ const LEGACY_REVISION: &str = "9dbc7377aa7d2da018f9eb99bc2bf02616c38dce";
 const LEGACY_ARCHIVE_SHA256: &str =
     "c46b1f9b6366a89009077c2ad906c06cf8ae66918eda1e304330c68f2d867898";
 
-/// Whether a verified archive is the exact earlier initial target.
-pub fn is_legacy(revision: &str, digest: &str) -> bool {
+fn is_legacy(revision: &str, digest: &str) -> bool {
     revision == LEGACY_REVISION && digest == LEGACY_ARCHIVE_SHA256
 }
 
@@ -757,17 +756,44 @@ fn verify_archive_inputs(archive: &Path, root: &Path, inputs: &BTreeSet<String>)
     Ok(())
 }
 
-fn archive_selects_profile(archive: &Path) -> io::Result<bool> {
+fn archive_selects_declarations(archive: &Path) -> io::Result<bool> {
     let listing = Command::new("tar").arg("-tf").arg(archive).output()?;
     require(
         listing.status.success(),
-        "could not inspect verified archive for the tracked profile",
+        format_args!("could not inspect verified archive for {INDEX}"),
     )?;
-    let target = format!("source/{PROFILE}");
-    Ok(listing
-        .stdout
-        .split(|byte| *byte == b'\n')
-        .any(|member| member == target.as_bytes()))
+    let members: BTreeSet<_> = listing.stdout.split(|byte| *byte == b'\n').collect();
+    if !members.contains(format!("source/{INDEX}").as_bytes()) {
+        return Ok(false);
+    }
+    require(
+        members.contains(format!("source/{PROFILE}").as_bytes()),
+        format_args!(
+            "{INDEX} selects the declaration route but the verified archive is missing {PROFILE}"
+        ),
+    )?;
+    Ok(true)
+}
+
+/// Select archive staging by the tracked FR-088 index and check its required companion.
+#[implements("FR-088-AC-18")]
+pub fn selected_for_staging(
+    run: &Path,
+    source: &Path,
+    source_revision: &str,
+    artifact: &Artifact,
+) -> io::Result<bool> {
+    if is_legacy(source_revision, &artifact.sha256) {
+        return Ok(false);
+    }
+    let archive = artifact.verify(run)?;
+    if !archive_selects_declarations(&archive)? {
+        return Ok(false);
+    }
+    let source = source.canonicalize()?;
+    tracked_path(&source, INDEX)?;
+    tracked_path(&source, PROFILE)?;
+    Ok(true)
 }
 
 impl Run {
@@ -780,13 +806,7 @@ impl Run {
         }
         let archive = self.verify_subject("compiler", artifact)?;
         let Some(report) = report else {
-            if self
-                .receipt
-                .tracked_inputs
-                .iter()
-                .any(|path| path == Path::new(PROFILE))
-                || archive_selects_profile(&archive)?
-            {
+            if archive_selects_declarations(&archive)? {
                 return Err(invalid(format!(
                     "missing run subject {SUBJECT} for {PROFILE}"
                 )));

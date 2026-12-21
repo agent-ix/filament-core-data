@@ -30,6 +30,30 @@ fn retain(root: &Path, file: &str, contents: &[u8]) -> io::Result<()> {
     fs::write(path, contents)
 }
 
+fn fixture_archive(root: &Path) -> io::Result<Artifact> {
+    let archive = root.join("candidate.tar");
+    let status = Command::new("tar")
+        .current_dir(root.join("unpacked"))
+        .arg("-cf")
+        .arg(&archive)
+        .arg("source")
+        .status()?;
+    assert!(status.success());
+    Artifact::record(root, &archive)
+}
+
+fn fixture_receipt(root: &Path, compiler: Artifact) -> io::Result<Run> {
+    Receipt {
+        source_revision: "a".repeat(40),
+        compiler_version: "0.1.0".into(),
+        tracked_inputs: vec![],
+        subjects: BTreeMap::from([("compiler".into(), compiler)]),
+        technical_holds: vec![],
+    }
+    .write(root)?;
+    Run::open(root)
+}
+
 #[test]
 #[trace("TC-2499", "FR-088-AC-18")]
 fn admits_exact_profile_and_refuses_scoped_variation_before_emitting_evidence() -> io::Result<()> {
@@ -198,26 +222,12 @@ fn verifies_exact_regular_archive_members_and_refuses_missing_report() -> io::Re
     let root = temporary.path().canonicalize()?;
     let source = root.join("unpacked/source");
     retain(&source, PROFILE, PROFILE_JSON.as_bytes())?;
+    retain(&source, INDEX, b"{}")?;
     let archive = root.join("candidate.tar");
-    let status = Command::new("tar")
-        .current_dir(root.join("unpacked"))
-        .arg("-cf")
-        .arg(&archive)
-        .arg("source")
-        .status()?;
-    assert!(status.success());
+    let compiler = fixture_archive(&root)?;
     let inputs = [PROFILE.to_owned()].into_iter().collect();
     verify_archive_inputs(&archive, &source, &inputs)?;
-    let compiler = Artifact::record(&root, &archive)?;
-    Receipt {
-        source_revision: "a".repeat(40),
-        compiler_version: "0.1.0".into(),
-        tracked_inputs: vec![],
-        subjects: BTreeMap::from([("compiler".into(), compiler)]),
-        technical_holds: vec![],
-    }
-    .write(&root)?;
-    assert!(Run::open(&root)?
+    assert!(fixture_receipt(&root, compiler)?
         .verify_declaration_profile()
         .unwrap_err()
         .to_string()
@@ -238,5 +248,37 @@ fn verifies_exact_regular_archive_members_and_refuses_missing_report() -> io::Re
         error.to_string().contains("outside its permitted root"),
         "{error}"
     );
+    Ok(())
+}
+
+#[test]
+#[trace("TC-2499", "TC-2502", "FR-088-AC-18", "FR-171-AC-8")]
+fn the_archived_index_selects_the_profile_at_staging_and_reassessment() -> io::Result<()> {
+    let scratch = tempfile::tempdir()?;
+    let root = scratch.path().canonicalize()?;
+    let source = root.join("unpacked/source");
+    let revision = "a".repeat(40);
+    retain(&source, "other-target.json", b"{}")?;
+    let unrelated = fixture_archive(&root)?;
+    assert!(!selected_for_staging(
+        &root, &source, &revision, &unrelated
+    )?);
+    fixture_receipt(&root, unrelated)?.verify_declaration_profile()?;
+
+    retain(&source, INDEX, b"{}")?;
+    let missing = fixture_archive(&root)?;
+    let staging = selected_for_staging(&root, &source, &revision, &missing).unwrap_err();
+    let retained = fixture_receipt(&root, missing)?
+        .verify_declaration_profile()
+        .unwrap_err();
+    assert!(staging.to_string().contains(PROFILE));
+    assert_eq!(staging.to_string(), retained.to_string());
+
+    retain(&source, PROFILE, PROFILE_JSON.as_bytes())?;
+    let selected = fixture_archive(&root)?;
+    assert!(selected_for_staging(&root, &source, &revision, &selected)?);
+    fs::remove_file(source.join(PROFILE))?;
+    let error = selected_for_staging(&root, &source, &revision, &selected).unwrap_err();
+    assert!(error.to_string().contains(PROFILE));
     Ok(())
 }
