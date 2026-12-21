@@ -13,12 +13,17 @@ relationships:
 
 ## Description
 
-Designed verification for [FR-171-AC-5](../functional/FR-171-qualify-the-supported-compiler-generation.md), [FR-158-AC-7](../functional/FR-158-rehearse-the-semantic-compiler-release.md).
+Designed verification for [FR-171-AC-5 and FR-171-AC-9](../functional/FR-171-qualify-the-supported-compiler-generation.md) and [FR-158-AC-7](../functional/FR-158-rehearse-the-semantic-compiler-release.md).
 
 ## Test Procedure
 
-Use passing local checks and otherwise complete reviewed evidence. Mark a consumer pending with exact lock input and identify one excluded-generation exposure and one distinct retired-Avro exposure.
+Inspect the initial target's required consumer keys. Use passing local checks
+and otherwise complete reviewed evidence. Mark an active consumer pending with
+its exact lock input.
 
 ## Expected Results
 
-Both routes hold program qualification. The release assessment names the pending consumer and holds publication. The retained consumer findings distinguish the two exposures.
+The initial target requires applicable findings for Filament Contract
+Codegen, Quire, Quoin and Business Spec Objects only. Both routes hold
+program qualification for the pending consumer. The release assessment
+names the consumer and holds publication.
