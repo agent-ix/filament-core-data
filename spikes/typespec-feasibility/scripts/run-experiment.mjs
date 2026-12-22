@@ -25,7 +25,7 @@ const tsp = resolve(root, "node_modules/.bin/tsp");
 const tsc = resolve(root, "node_modules/.bin/tsc");
 const checkMode = process.argv.includes("--check");
 const serdeVersion = "1.0.229";
-const serdeJsonVersion = "1.0.151";
+const serdeJsonVersion = "1.0.157";
 const experimentRoot = mkdtempSync(join(tmpdir(), "filament-typespec-"));
 
 function run(command, args, options = {}) {

@@ -265,7 +265,8 @@ pub fn scan_status(rows: &[Value], repository: &str, suite: &str, commit: &str) 
         return ScanStatus::Absent;
     };
     let source = &scan["record"];
-    if source["rulesEvaluated"].as_u64() == Some(0) {
+    // `as_i64`, so that the integer text `-0` also counts as no rules.
+    if source["rulesEvaluated"].as_i64() == Some(0) {
         return ScanStatus::Vacuous;
     }
     if source["findings"]
@@ -500,4 +501,21 @@ pub fn coverage(
         executed,
         outcomes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    #[trace("FR-165-AC-2")]
+    #[test]
+    fn a_scan_that_read_negative_zero_rules_is_vacuous() {
+        let row: Value = serde_json::from_str(
+            r#"{"provenance":{"repository":"r"},
+                "record":{"suite":"s","commit":"c","findings":[],"rulesEvaluated":-0}}"#,
+        )
+        .unwrap();
+        assert_eq!(scan_status(&[row], "r", "s", "c"), ScanStatus::Vacuous);
+    }
 }

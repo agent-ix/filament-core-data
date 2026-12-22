@@ -317,3 +317,24 @@ impl CaptureRef<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ix_trace_rs::trace;
+
+    #[trace("FR-162-AC-3", "FR-187-AC-2")]
+    #[test]
+    fn integer_adaptation_refuses_negative_zero_read_from_text() {
+        let negative: Value = serde_json::from_str("-0").unwrap();
+        assert_eq!(
+            ValueKind::Integer.encode(&negative).unwrap_err().code,
+            FailureCode::InvalidInput
+        );
+        let zero: Value = serde_json::from_str("0").unwrap();
+        assert!(matches!(
+            ValueKind::Integer.encode(&zero),
+            Ok(NativeValue::Integer { integer }) if integer == "0"
+        ));
+    }
+}

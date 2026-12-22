@@ -9,5 +9,5 @@ exclude = ["generated"]
 
 [dependencies]
 agent-ix-requirement = { path = "generated" }
-serde_json = "=1.0.151"
+serde_json = "=1.0.157"
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.3" }

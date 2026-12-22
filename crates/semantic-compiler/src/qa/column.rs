@@ -630,3 +630,16 @@ fn equivalent(shape: &Shape, left: &Value, right: &Value) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_natural_column_refuses_negative_zero_read_from_text() {
+        let negative: Value = serde_json::from_str("-0").unwrap();
+        assert!(encode_values(&Natural, &DataType::UInt64, &[Some(&negative)]).is_err());
+        let zero: Value = serde_json::from_str("0").unwrap();
+        assert!(encode_values(&Natural, &DataType::UInt64, &[Some(&zero)]).is_ok());
+    }
+}

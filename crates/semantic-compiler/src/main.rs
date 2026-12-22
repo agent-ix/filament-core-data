@@ -283,3 +283,20 @@ fn command_exit(result: Result<u8, (u8, String)>) -> ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::read_json_flag;
+    use ix_trace_rs::trace;
+
+    #[trace("FR-069-AC-21")]
+    #[test]
+    fn a_flag_document_reads_negative_zero_as_zero() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("limits.json");
+        std::fs::write(&path, r#"{"limit":-0}"#).unwrap();
+        let value = read_json_flag(&path, "--limits").unwrap();
+        assert_eq!(value["limit"].as_u64(), Some(0));
+        assert_eq!(value.to_string(), r#"{"limit":0}"#);
+    }
+}

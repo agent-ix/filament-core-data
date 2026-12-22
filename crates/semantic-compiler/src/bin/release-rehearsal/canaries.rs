@@ -312,7 +312,7 @@ impl Canaries<'_> {
         )?;
         fs::write(
             consumer.join("Cargo.toml"),
-            "[package]\nname = \"release-canary\"\nversion = \"0.0.0\"\nedition = \"2021\"\npublish = false\n[workspace]\n[dependencies]\nagent-ix-shared-scalars = { path = \"installed/agent-ix-shared-scalars-1.0.0\" }\nserde_json = \"=1.0.151\"\n",
+            "[package]\nname = \"release-canary\"\nversion = \"0.0.0\"\nedition = \"2021\"\npublish = false\n[workspace]\n[dependencies]\nagent-ix-shared-scalars = { path = \"installed/agent-ix-shared-scalars-1.0.0\" }\nserde_json = \"=1.0.157\"\n",
         )?;
         fs::write(consumer.join("src/main.rs"), RUST_PROBE)?;
         logged(
