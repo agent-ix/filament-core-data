@@ -192,6 +192,13 @@ pub(crate) fn compare_with_missing_families(
     new: &Value,
     evidence: &Value,
 ) -> Result<(CompatibilityReport, Vec<Family>), DiffError> {
+    // Every read below sees the integer text `-0` as `0`: serde_json keeps it
+    // apart, where an unsigned read fails and value equality differs.
+    let (old, new, evidence) = (
+        &without_negative_zero(old),
+        &without_negative_zero(new),
+        &without_negative_zero(evidence),
+    );
     for (side, document) in [("old", old), ("new", new)] {
         if document["contractVersion"].as_str() != Some("2.0.0") {
             return Err(DiffError::UnsupportedContract {
@@ -239,6 +246,21 @@ pub(crate) fn compare_with_missing_families(
     };
     validate_report(&report)?;
     Ok((report, missing))
+}
+
+/// A copy of `value` with every integer `-0` written as `0`.
+fn without_negative_zero(value: &Value) -> Value {
+    let mut copy = value.clone();
+    let mut pending = vec![&mut copy];
+    while let Some(node) = pending.pop() {
+        match node {
+            Value::Number(number) if number.as_str() == "-0" => *number = 0.into(),
+            Value::Array(items) => pending.extend(items),
+            Value::Object(members) => pending.extend(members.values_mut()),
+            _ => {}
+        }
+    }
+    copy
 }
 
 fn validate_report(report: &CompatibilityReport) -> Result<(), DiffError> {

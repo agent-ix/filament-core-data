@@ -149,6 +149,57 @@ fn published_cases_keep_their_dispositions_families_and_schema() {
     assert_eq!(families, declared);
 }
 
+#[trace("FR-051-AC-1")]
+#[test]
+fn an_upper_bound_of_negative_zero_narrows_like_zero() {
+    let record = |upper: &str| {
+        let mut document = pair_document();
+        document["types"] = json!([string_type("Name"), {
+            "identity": named("Record"),
+            "kind": "record",
+            "fields": [{
+                "identity": named("Record/names"),
+                "name": "names",
+                "typeRef": named("Name"),
+                "multiplicity": {
+                    "lower": 0,
+                    "upper": serde_json::from_str::<Value>(upper).unwrap()
+                }
+            }]
+        }]);
+        document
+    };
+    let report = diff(&record("3"), &record("-0"), &Value::Null).unwrap();
+    assert_eq!(report.aggregate_disposition, Disposition::Breaking);
+    assert_eq!(
+        report,
+        diff(&record("3"), &record("0"), &Value::Null).unwrap()
+    );
+}
+
+#[trace("FR-051-AC-18")]
+#[test]
+fn a_decimal_scale_of_negative_zero_compares_like_zero() {
+    let money = |precision: u8, scale: &str| {
+        let mut document = pair_document();
+        document["types"] = json!([{
+            "identity": named("Money"),
+            "kind": "scalar",
+            "scalar": "decimal",
+            "constraints": [],
+            "decimal": {
+                "precision": precision,
+                "scale": serde_json::from_str::<Value>(scale).unwrap()
+            }
+        }]);
+        document
+    };
+    assert_eq!(
+        aggregate(&money(5, "0"), &money(7, "-0"), &Value::Null),
+        Disposition::Conditional
+    );
+}
+
 #[trace("FR-051-AC-3", "FR-051-AC-4", "FR-051-AC-6")]
 #[test]
 fn evidence_and_required_gates_are_explicit() {

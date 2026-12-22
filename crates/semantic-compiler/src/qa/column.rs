@@ -634,9 +634,7 @@ fn equivalent(shape: &Shape, left: &Value, right: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ix_trace_rs::trace;
 
-    #[trace("FR-166-AC-1")]
     #[test]
     fn a_natural_column_refuses_negative_zero_read_from_text() {
         let negative: Value = serde_json::from_str("-0").unwrap();
