@@ -1266,7 +1266,7 @@ fn write_crate(root: &Path, generation: &Generation, probes: &str) {
     let text = fs::read_to_string(&manifest).unwrap();
     fs::write(
         manifest,
-        format!("{text}\n[dev-dependencies]\nserde_json = \"=1.0.151\"\n"),
+        format!("{text}\n[dev-dependencies]\nserde_json = \"=1.0.157\"\n"),
     )
     .unwrap();
     fs::create_dir(root.join("tests")).unwrap();

@@ -452,7 +452,7 @@ fn run_rust(ir: &Value, driver: &str, scratch: &Path) -> Vec<String> {
     let manifest = fs::read_to_string(crate_root.join("Cargo.toml")).unwrap();
     fs::write(
         crate_root.join("Cargo.toml"),
-        format!("{manifest}\n[dev-dependencies]\nserde_json = \"=1.0.151\"\n"),
+        format!("{manifest}\n[dev-dependencies]\nserde_json = \"=1.0.157\"\n"),
     )
     .unwrap();
     fs::create_dir(crate_root.join("examples")).unwrap();

@@ -275,7 +275,7 @@ it("TC-648 / TC-653 generated Rust preserves presence and unconstrained defaults
 		const manifest = join(directory, "Cargo.toml");
 		writeFileSync(
 			manifest,
-			`${readFileSync(manifest, "utf8")}\n[dev-dependencies]\nserde_json = "=1.0.151"\n`,
+			`${readFileSync(manifest, "utf8")}\n[dev-dependencies]\nserde_json = "=1.0.157"\n`,
 		);
 		const testPath = join(directory, "tests/wire.rs");
 		mkdirSync(dirname(testPath), { recursive: true });

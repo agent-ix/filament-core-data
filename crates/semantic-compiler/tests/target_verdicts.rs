@@ -438,7 +438,7 @@ fn decide_with_rust(fixture: Value) {
         .replace('-', "_");
     fs::write(
         crate_root.join("Cargo.toml"),
-        format!("{manifest}\n[dev-dependencies]\nserde_json = \"=1.0.151\"\n"),
+        format!("{manifest}\n[dev-dependencies]\nserde_json = \"=1.0.157\"\n"),
     )
     .unwrap();
     let types: BTreeSet<_> = cases(&fixture)

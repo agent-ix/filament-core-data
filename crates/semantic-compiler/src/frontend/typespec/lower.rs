@@ -1222,3 +1222,25 @@ fn extension(name: &str, required: bool, payload: Value) -> Value {
 fn sort_identities(values: &mut [Value]) {
     values.sort_by(|left, right| left["identity"].as_str().cmp(&right["identity"].as_str()));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_ix_semantic_ir::json::{parse, to_canonical_string};
+    use ix_trace_rs::trace;
+
+    #[trace("FR-069-AC-21")]
+    #[test]
+    fn a_negative_zero_float_default_canonicalizes_as_zero() {
+        let packet: Packet =
+            serde_json::from_str(r#"{"version":1,"diagnostics":[],"roots":[],"nodes":[]}"#)
+                .unwrap();
+        let text = CheckedValue::NumericValue { text: "-0".into() };
+        let value = lower_value(&packet, &text, Some("float64")).unwrap();
+        let document = json!({ "defaultValue": value }).to_string();
+        assert_eq!(
+            to_canonical_string(&parse(&document).unwrap()),
+            r#"{"defaultValue":0}"#
+        );
+    }
+}

@@ -33,4 +33,4 @@ warnings = "deny"
 agent-ix-conformance = { path = "../agent-ix-conformance-1.0.0" }
 
 [dev-dependencies]
-serde_json = "=1.0.151"
+serde_json = "=1.0.157"
