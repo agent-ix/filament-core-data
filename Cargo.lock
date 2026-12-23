@@ -57,6 +57,7 @@ dependencies = [
  "arrow-buffer",
  "arrow-ipc",
  "arrow-schema",
+ "base64",
  "chrono",
  "ix-trace-rs",
  "jsonschema",

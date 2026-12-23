@@ -6,6 +6,7 @@ use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
+use std::{fs, path::Path};
 
 mod shape;
 
@@ -126,7 +127,58 @@ fn public_name(registry: &str, name: &str) -> Result<String, String> {
     Ok(output)
 }
 
+/// Read the JSON documents directly inside one schema directory. Links are
+/// refused because they can leave the directory.
+#[implements("FR-155-AC-3")]
+pub fn schema_documents(root: &Path) -> Result<BTreeMap<String, Value>, String> {
+    if root.is_symlink() {
+        return Err(format!("schema directory link {}", root.display()));
+    }
+    let mut documents = BTreeMap::new();
+    for entry in fs::read_dir(root).map_err(|e| format!("{}: {e}", root.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().is_none_or(|extension| extension != "json") {
+            continue;
+        }
+        if path.is_symlink() {
+            return Err(format!("schema link {}", path.display()));
+        }
+        let file = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| format!("invalid file name {}", path.display()))?;
+        let bytes = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let document = serde_json::from_slice(&bytes).map_err(|e| format!("{file}: {e}"))?;
+        documents.insert(format!("schemas/{file}"), document);
+    }
+    Ok(documents)
+}
+
 impl Module<'_> {
+    /// The record schema of each declaration, by registry and name.
+    #[implements("FR-155-AC-3")]
+    pub fn record_schemas(&self) -> Result<BTreeMap<String, BTreeMap<String, Value>>, String> {
+        let manifest: Manifest =
+            yaml_serde::from_str(self.manifest).map_err(|e| format!("manifest.yaml: {e}"))?;
+        [
+            ("artifact_types", manifest.artifact_types),
+            ("object_types", manifest.object_types),
+        ]
+        .into_iter()
+        .map(|(registry, entries)| {
+            let schemas = entries
+                .into_iter()
+                .map(|entry| {
+                    let (_, schema) = record(&entry, self.documents)
+                        .map_err(|e| format!("manifest.yaml/{registry} ({}): {e}", entry.name))?;
+                    Ok((entry.name, schema))
+                })
+                .collect::<Result<_, String>>()?;
+            Ok((registry.to_owned(), schemas))
+        })
+        .collect()
+    }
+
     /// Resolve both registries and lower their transitive schema graph.
     /// No filesystem or network resolution occurs during this operation.
     #[implements(

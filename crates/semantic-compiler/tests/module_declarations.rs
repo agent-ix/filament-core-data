@@ -4,10 +4,6 @@ use ix_trace_rs::trace;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
-#[cfg(feature = "module-qualification")]
-#[path = "module_records/qualification.rs"]
-mod qualification;
-
 fn lower(entries: Value, docs: &BTreeMap<String, Value>) -> Result<Value, String> {
     let manifest =
         json!({"semantic":{"package":"example/widget"},"version":"1.0.0","object_types":entries})

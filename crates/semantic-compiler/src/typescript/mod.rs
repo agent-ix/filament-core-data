@@ -16,6 +16,7 @@ mod types;
 mod validators;
 
 pub use adapter::conformance_answer;
+pub(crate) use package::npm_name;
 
 use agent_ix_semantic_ir::diag::Located;
 use ix_trace_rs::implements;

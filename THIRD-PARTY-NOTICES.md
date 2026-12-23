@@ -271,6 +271,7 @@ npm archives.
 | Component | Licence | Role |
 |---|---|---|
 | [Apache Avro for Rust](https://github.com/apache/avro-rs) 0.20.0 | Apache-2.0 | Supplied-schema datum bridge |
+| [base64](https://github.com/marshallpierce/rust-base64) 0.22.1 | MIT OR Apache-2.0 | npm integrity values and wheel records |
 | bigdecimal, bon, bon-macros, ident_case, prettyplease, regex-lite, serde_bytes | MIT OR Apache-2.0 | Avro transitive dependencies |
 | darling, darling_core, darling_macro, libm, quad-rand (Wasm only), strum, strum_macros | MIT | Avro transitive dependencies |
 | adler2 | 0BSD OR MIT OR Apache-2.0 | Avro compression dependency |

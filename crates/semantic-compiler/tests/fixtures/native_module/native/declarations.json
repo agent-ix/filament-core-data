@@ -1,0 +1,15 @@
+{
+	"providers": { "module": ["providers"] },
+	"samples": {
+		"artifact_types": {
+			"Report": {
+				"record": "samples/report.json",
+				"refused": ["samples/refused-report.json"]
+			}
+		},
+		"object_types": {
+			"part": { "record": "samples/objects.json#/records/part" },
+			"report": { "record": "samples/objects.json#/records/report" }
+		}
+	}
+}
