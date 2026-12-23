@@ -40,6 +40,8 @@ outputs.
 
 - The staged release directory, served by a local server that refuses requests
   carrying credentials, and a copy of the bundle with one altered byte.
+- The `@agent-ix/semantic-core` package, built from the source archive at the
+  version the guide states and served in the same way.
 - The commands of the author guide, read from the guide in the source archive.
 - One valid and one invalid value for a rule the author declares in each
   dialect.
@@ -50,8 +52,8 @@ outputs.
 Steps 1 to 6 run the guide's own commands. The FR-158 rehearsal runs the whole
 procedure.
 
-1. Download the bundle and `SHA256SUMS` from the local server, and
-   `@agent-ix/semantic-core` 0.4.5 from the public npm registry.
+1. Download the bundle, `SHA256SUMS` and the `@agent-ix/semantic-core` package
+   from the local server.
    - IT-001-SC-01: All three files arrive without credentials. The bundle
      download fails when the server lacks the bundle.
 2. Verify and extract the exact bundle, then the altered copy.

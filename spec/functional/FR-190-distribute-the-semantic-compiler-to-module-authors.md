@@ -45,7 +45,8 @@ The bundle carries the locked TypeSpec, Biome and Python packages because
 installing them on the author's host would need two more package managers and
 network access. Node.js and Python stay host prerequisites: both are common,
 and carrying them would add two runtimes whose security updates this project
-would then have to ship.
+would then have to ship. Node.js 26 is the current long-term support release.
+Support for Node.js 22 ends on 2027-04-30.
 
 A checksum delivered beside the bundle detects a damaged or altered download.
 It gives no protection against someone who can replace the whole release.
@@ -74,7 +75,7 @@ One release directory per compiler version, holding:
 | Part | Carried in the bundle | Host prerequisite |
 |---|---|---|
 | Commands | `semantic-compiler` and `module-declarations` ([FR-155](./FR-155-generate-module-declaration-types.md)) | None |
-| TypeSpec frontend | The checker, the module bridge, and the locked TypeSpec compiler and JSON Schema emitter with their dependencies | Node.js, major version 22 only |
+| TypeSpec frontend | The checker, the module bridge, and the locked TypeSpec compiler and JSON Schema emitter with their dependencies | Node.js, major version 26 only |
 | TypeScript formatter | The locked Biome executable for the host and its configuration | None |
 | Python producer | The Python backend, and the locked Python packages listed below | CPython, version 3.13 only |
 | Licences | This project's licence, and a notice for each third-party component | None |
@@ -140,10 +141,15 @@ and is outside the author workflow.
 - The guide SHALL give the commands that prepare the author's module declarations
   with `module-declarations`, from the module's schemas and, with `--typespec`,
   from its TypeSpec source.
-- For the `--typespec` route, the guide SHALL give the command that downloads the
-  public npm package `@agent-ix/semantic-core` 0.4.5 without credentials. Its
-  `main.tsp` is the semantic-core input of that route. The bundle does not carry
-  the package.
+- For the `--typespec` route, the guide SHALL state the one version of the public
+  npm package `@agent-ix/semantic-core` that goes with the bundle, and give the
+  command that downloads it without credentials. Its `main.tsp` is the
+  semantic-core input of that route. The bundle does not carry the package.
+- The stated version SHALL be the release of the semantic-core source in the
+  bundle's own source archive. That package names the TypeSpec version that the
+  bundle carries.
+- While the publication disposition is on hold, the guide SHALL state that the
+  download of that version is pending the publication decision.
 - The guide SHALL list which prerequisite each command needs.
 
 ### Refuse and report
@@ -156,6 +162,11 @@ and is outside the author workflow.
   command SHALL exit unsuccessfully, write no output, and name what it needs.
 - If a generation needs a Python package that the bundle does not carry, then
   `generate` SHALL exit unsuccessfully, write no output, and name that package.
+- If the semantic-core package given to `--typespec` is for another TypeSpec
+  version than the bundle carries, then `module-declarations` SHALL exit
+  unsuccessfully, write no output, and name the semantic-core version and both
+  TypeSpec versions. If the `package.json` beside the given `main.tsp` is absent,
+  it SHALL name that file.
 - If the setup command has not been run with CPython 3.13, then Python generation
   SHALL name CPython 3.13 and the setup command.
 
@@ -230,8 +241,8 @@ and its notice is the library copyright file that the pinned toolchain ships.
   for the staged bundle, then the release assessment SHALL hold the technical
   result and the release recommendation, naming the author workflow and the host.
 - When a release has been published, the release team SHALL run the guide's
-  download, verification and setup commands against the public location before
-  announcing it.
+  download, verification, setup, semantic-core and `--typespec` commands against
+  the public locations before announcing it.
 
 ## Acceptance Criteria
 
@@ -242,14 +253,14 @@ and its notice is the library copyright file that the pinned toolchain ships.
 | FR-190-AC-3 | With an empty home directory, the network denied, the source tree and the build tree unreadable, and only the stated prerequisites on `PATH`, the guide's setup succeeds. After the unpacked directory is moved, both dialects compile, `module-declarations` runs, and the four targets generate the same bytes as before the move. | Test |
 | FR-190-AC-4 | With an unrelated Python environment active, and `PYTHONPATH`, `PYTHONHOME`, `NODE_PATH`, `NODE_OPTIONS` and `BIOME_BINARY` set to values that break an unprotected run, the setup, compile, declaration and generation commands succeed and give the same outputs as in AC-3. | Test |
 | FR-190-AC-5 | In the author workspace the bundled compiler compiles the TypeSpec package and the spec bundle with its explicit module definition. `inspect` admits each IR as version 2.0.0, and each IR contains the type and the required field declared in that workspace. | Test |
-| FR-190-AC-6 | `module-declarations` prepares the author's module from its schemas and from its TypeSpec source, the latter with `main.tsp` of `@agent-ix/semantic-core` 0.4.5. Both routes use the guide's commands. Both results map the author's declared type, and `inspect` admits the IR of each. | Test |
+| FR-190-AC-6 | `module-declarations` prepares the author's module from its schemas and from its TypeSpec source, the latter with `main.tsp` of `@agent-ix/semantic-core`. That package is built from the bundle's source archive at the version the guide states, and served by a local server. The guide states one version only. Both routes use the guide's commands. Both results map the author's declared type, and `inspect` admits the IR of each. | Test |
 | FR-190-AC-7 | Each of the two IR documents of AC-5 generates the Rust, TypeScript, Python/Pydantic and JSON Schema outputs. For each of the eight outputs a separate consumer accepts a valid value and refuses a value that breaks a rule the author declared. | Test |
 | FR-190-AC-8 | Each input in the invalid input table gives the listed exit status and diagnostic, and leaves an existing IR output byte-for-byte unchanged. | Test |
 | FR-190-AC-9 | Each case in the prerequisite table gives the listed exit status, writes no generated file or IR, and names the listed item in its message. With neither Node.js nor Python available, spec bundle compilation, `inspect`, and Rust and JSON Schema generation succeed. | Test |
 | FR-190-AC-10 | The bundle carries this project's licence and a notice with licence text for every component that the FR-158 bill of materials lists for the bundle, including the Rust standard library and Biome. The notices for `quire-rs` and `ix-trace-rs` give the commits in `Cargo.lock`. Removing one notice, or giving a component a licence that is not accepted for it, fails staging and names the component. | Test |
 | FR-190-AC-11 | With all other technical checks passing, a failed author workflow, an absent one, and one bound to a different bundle each hold the technical result and the recommendation, and the hold names the author workflow and the host. Removing a compile command from the guide makes the author workflow fail. With a passing author workflow and no program evidence, the program and publication results still hold. | Test |
 | FR-190-AC-12 | No native file in the bundle has a glibc version reference above 2.35, not counting references marked weak, and the guide states 2.35. A native file with a strong reference to a later version fails the check. | Test |
-| FR-190-AC-13 | Before a published release is announced, the guide's download, verification and setup commands succeed against the public location without credentials. | Demonstration |
+| FR-190-AC-13 | Before a published release is announced, the guide's download, verification, setup, semantic-core and `--typespec` commands succeed against the public locations without credentials. | Demonstration |
 | FR-190-AC-14 | Neither command executable contains the path of its build directory, the path of the Cargo home, or the building user's name as a path component. | Test |
 | FR-190-AC-15 | The Python packages in the bundle are exactly the listed ones. A package that is not listed and a listed package that is absent each fail staging, and the refusal names the package. | Test |
 | FR-190-AC-16 | The comparison covers every IR 2.0.0 document of `fixtures/semantic/v1` for both Python targets, and each result is the same with the bundle and with the complete locked environment. A bundled run that fails or gives another file where the complete environment succeeds, a target for which nothing generates, and an absent observation each hold the technical result, and the hold names the target or the absent observation. | Test |
@@ -267,10 +278,11 @@ and its notice is the library copyright file that the pinned toolchain ships.
 
 | Case | Command | Exit | Named in the message |
 |---|---|---|---|
-| No Node.js on `PATH` | TypeSpec `compile` | 1 | Node.js 22 |
-| No Node.js on `PATH` | `module-declarations --typespec` | 1 | Node.js 22 |
-| Node.js of another major version | TypeSpec `compile` | 1 | Node.js 22 and the version found |
+| No Node.js on `PATH` | TypeSpec `compile` | 1 | Node.js 26 |
+| No Node.js on `PATH` | `module-declarations --typespec` | 1 | Node.js 26 |
+| Node.js of another major version | TypeSpec `compile` | 1 | Node.js 26 and the version found |
 | Bundled TypeSpec packages missing | TypeSpec `compile` | 1 | `@typespec/compiler` |
+| semantic-core package for another TypeSpec version | `module-declarations --typespec` | 1 | The semantic-core version, the TypeSpec version it needs and the bundled one |
 | No CPython 3.13 on `PATH` | The guide's setup command | 127 | `python3.13` |
 | Setup not run | `generate --target python-pydantic-v2` | 1 | CPython 3.13 and the setup command |
 | Setup run with another Python version | `generate --target python-pydantic-v2` | 1 | CPython 3.13 and the setup command |
