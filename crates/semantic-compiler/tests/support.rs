@@ -22,7 +22,7 @@ fn run(path: &Path, arguments: &[&OsStr]) -> Output {
 
 #[test]
 #[trace("FR-190-AC-9", "TC-2598")]
-fn typespec_names_an_absent_or_unsupported_node_and_keeps_the_output() {
+fn a_source_tree_build_needs_node_of_any_major_version() {
     let directory = tempfile::tempdir().unwrap();
     let tools = directory.path().join("bin");
     fs::create_dir(&tools).unwrap();
@@ -55,11 +55,9 @@ fn typespec_names_an_absent_or_unsupported_node_and_keeps_the_output() {
     let node = tools.join("node");
     fs::write(&node, "#!/bin/sh\necho v22.22.1\n").unwrap();
     fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).unwrap();
-    let unsupported = refusal();
-    assert!(
-        unsupported.contains("Node.js 26") && unsupported.contains("v22.22.1"),
-        "{unsupported}"
-    );
+    // The stand-in gives no TypeSpec program, so the compile fails after admission.
+    let admitted = refusal();
+    assert!(!admitted.contains("needs Node.js"), "{admitted}");
 }
 
 #[test]
