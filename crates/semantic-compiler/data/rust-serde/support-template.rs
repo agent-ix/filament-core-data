@@ -654,7 +654,9 @@ where
 /// about the value rather than about a parser's normalization. The text a
 /// deserializer can hand back is limited by what the deserializer exposes:
 /// serde's data model carries `i64`, `u64` and `f64`, so a number written
-/// `1.0` arrives as the `f64` one and is rendered `1`.
+/// `1.0` arrives as the `f64` one and is rendered `1`. A `serde_json` built
+/// with `arbitrary_precision` does expose the source text; it is reduced to the
+/// same three types, so one document reads the same in both builds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NumberLexeme(String);
 
@@ -686,6 +688,49 @@ impl Serialize for NumberLexeme {
             ))),
         }
     }
+}
+
+/// The name of the only member of the object that `serde_json`, built with
+/// `arbitrary_precision`, hands a visitor in place of a number.
+const NUMBER_TEXT_MEMBER: &str = "$serde_json::private::Number";
+
+/// Whether the whole text is one number of the JSON grammar.
+fn is_json_number(text: &str) -> bool {
+    let all_digits =
+        |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let (mantissa, exponent) = match unsigned.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (
+            mantissa,
+            Some(exponent.strip_prefix(['+', '-']).unwrap_or(exponent)),
+        ),
+        None => (unsigned, None),
+    };
+    let (whole, fraction) = match mantissa.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (mantissa, None),
+    };
+    all_digits(whole)
+        && (whole == "0" || !whole.starts_with('0'))
+        && fraction.is_none_or(all_digits)
+        && exponent.is_none_or(all_digits)
+}
+
+/// Reads the text of a JSON number as the `i64`, `u64` or `f64` it denotes and
+/// renders that, refusing a magnitude no finite `f64` holds.
+/// Implements: FR-054-AC-33.
+fn read_number_text<E: de::Error>(text: &str) -> Result<NumberLexeme, E> {
+    if let Ok(value) = text.parse::<i64>() {
+        return Ok(NumberLexeme::new(value.to_string()));
+    }
+    if let Ok(value) = text.parse::<u64>() {
+        return Ok(NumberLexeme::new(value.to_string()));
+    }
+    let value = text.parse::<f64>().map_err(E::custom)?;
+    if !value.is_finite() {
+        return Err(E::custom("number out of range"));
+    }
+    Ok(NumberLexeme::new(format_number(value)))
 }
 
 /// The JSON value space, declared in this crate rather than borrowed.
@@ -768,6 +813,14 @@ impl<'de> Visitor<'de> for SemanticValueVisitor {
         Ok(SemanticValue::Number(NumberLexeme::new(value.to_string())))
     }
 
+    fn visit_i128<E: de::Error>(self, value: i128) -> Result<Self::Value, E> {
+        read_number_text(&value.to_string()).map(SemanticValue::Number)
+    }
+
+    fn visit_u128<E: de::Error>(self, value: u128) -> Result<Self::Value, E> {
+        read_number_text(&value.to_string()).map(SemanticValue::Number)
+    }
+
     fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
         Ok(SemanticValue::Number(NumberLexeme::new(format_number(
             value,
@@ -790,12 +843,25 @@ impl<'de> Visitor<'de> for SemanticValueVisitor {
         Ok(SemanticValue::Array(items))
     }
 
+    /// Reads an object, or the number `serde_json` hands over as an object.
+    ///
+    /// A document that spells that object out carries the same name and string,
+    /// so it reads as the number too. Any other member count, member type or
+    /// text stays an object.
+    /// Implements: FR-054-AC-33, FR-054-AC-34.
     fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
         let mut members = Vec::new();
         while let Some((name, value)) = access.next_entry::<String, SemanticValue>()? {
             members.push((name, value));
         }
-        Ok(SemanticValue::Object(members))
+        match members.as_slice() {
+            [(name, SemanticValue::String(text))]
+                if name == NUMBER_TEXT_MEMBER && is_json_number(text) =>
+            {
+                read_number_text(text).map(SemanticValue::Number)
+            }
+            _ => Ok(SemanticValue::Object(members)),
+        }
     }
 }
 
