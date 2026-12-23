@@ -5,64 +5,91 @@ type: IT
 relationships:
   - target: "ix://agent-ix/filament-core-data/FR-190"
     type: "verifies"
+  - target: "ix://agent-ix/filament-core-data/FR-158"
+    type: "verifies"
 ---
 # IT-001: Author a module using a compiler release
 
 ## Objective
 
-Verify that a module author can install the staged semantic compiler and use
-its documented commands to produce usable artifacts from the author's own
-declarations.
+Verify that a module author outside the project can obtain the compiler bundle,
+set it up, and turn their own declarations into outputs that work, using only
+the author guide.
 
 ## Target Integration
 
-The released source archive, locked host toolchains and dependencies, the
-author's module workspace, and independent consumers of the generated Rust,
-TypeScript, Python/Pydantic and JSON Schema outputs.
+The staged command line bundle of
+[FR-190](../functional/FR-190-distribute-the-semantic-compiler-to-module-authors.md),
+the host's Node.js and CPython, the author's module workspace, and separate
+consumers of the generated Rust, TypeScript, Python/Pydantic and JSON Schema
+outputs.
 
 ## Preconditions
 
-Use a clean environment on a host type named in the installation guide. The
-original compiler checkout is unavailable. Use the guide's public dependency
-sources without private credentials. Keep the installer, author workspace and
-generated-output consumers in separate directories.
+- The host is one the guide advertises.
+- The environment has an empty home directory, no credentials, no package
+  caches and no active Python environment.
+- `PATH` holds only the prerequisites the guide states.
+- The compiler checkout, the extracted source archive and the build directory
+  are unreadable.
+- The bundle, the author workspace and each consumer have separate directories.
+- The network is denied, except to the local server in step 1.
 
 ## Inputs
 
-- The exact staged compiler archive, version, source revision and expected
-  digest, along with a copy containing altered bytes.
-- A TypeSpec package and a spec bundle with module definitions written into the
-  author workspace.
-- A valid and invalid payload for an author-defined constraint, invalid module
-  input and an existing IR output to check refusal behavior.
+- The staged release directory, served by a local server that refuses requests
+  carrying credentials, and a copy of the bundle with one altered byte.
+- The commands of the author guide, read from the guide in the source archive.
+- One valid and one invalid value for a rule the author declares in each
+  dialect.
+- The invalid inputs listed under FR-190-AC-8 and an existing IR output.
 
 ## Test Procedure
 
-1. Follow the guide to verify and install the selected compiler artifact.
-   - IT-001-SC-01: Altered bytes fail the documented check before extraction.
-     The matching archive installs using the named host tools and dependencies.
-2. Run the documented compile and inspect commands from the author workspace.
-   - IT-001-SC-02: Each dialect produces admitted IR 2.0.0 containing the
-     author-defined declaration.
-3. Generate the four outputs from the compiled IR. Exercise each output using
-   a separate consumer.
-   - IT-001-SC-03: Each consumer accepts the valid value and rejects the
-     invalid value through the generated interface or schema validator.
-4. Compile the invalid module using the existing IR output path. Run the
-   TypeSpec compile and Python generation commands separately with the helper
-   needed by each command missing from the installation.
-   - IT-001-SC-04: The invalid module is refused with the expected diagnostic
-     and the output remains unchanged. Both missing helper probes produce an
-     unsuccessful exit and a diagnostic identifying the failed prerequisite.
-5. Record the archive, executable, host, versions, input identities and
-   outcomes in the rehearsal evidence.
-   - IT-001-SC-05: The release candidate in the evidence matches the artifact
-     used for installation, compilation and generation.
+Steps 1 to 6 run the guide's own commands. The FR-158 rehearsal runs the whole
+procedure.
+
+1. Download the bundle and `SHA256SUMS` from the local server.
+   - IT-001-SC-01: Both files arrive without credentials. The command fails when
+     the server lacks the bundle.
+2. Verify and extract the exact bundle, then the altered copy.
+   - IT-001-SC-02: The exact bundle is extracted. The altered copy stops the
+     sequence and no file is extracted.
+3. Run the setup command, then move the unpacked directory.
+   - IT-001-SC-03: Setup succeeds with the network denied. The later steps give
+     the same outputs before and after the move.
+4. Compile the TypeSpec package and the spec bundle, and inspect each IR.
+   - IT-001-SC-04: Each IR is admitted as version 2.0.0 and contains the type
+     and the required field the author declared.
+5. Prepare the module declarations from the schemas. Repeat from the TypeSpec
+   source, outside the guide.
+   - IT-001-SC-05: Both results map the author's type to an admitted IR.
+6. Generate the four outputs from each of the two compiled IR documents, and
+   use each output in a separate consumer.
+   - IT-001-SC-06: All eight consumers accept the valid value and refuse the
+     invalid value.
+7. Repeat steps 3 to 6 with an unrelated Python environment active and the
+   variables of FR-190-AC-4 set.
+   - IT-001-SC-07: The outputs equal those of the clean run.
+8. Compile each invalid input over the existing IR output.
+   - IT-001-SC-08: Each row of the FR-190-AC-8 table gives its exit status and
+     diagnostic, and the existing output is unchanged.
+9. Remove each item of the FR-190-AC-9 table in turn and run its command.
+   - IT-001-SC-09: Each command exits 1, writes no output, and names the missing
+     item.
+10. Read the candidate receipt and assess the run.
+    - IT-001-SC-10: The receipt holds the author workflow outcome bound to the
+      staged bundle. The assessment has no hold for the author workflow, and the
+      program and publication holds remain.
 
 ## Expected Results
 
-The staged compiler is usable by an outside author with the documented public
-prerequisites. Compile and generation succeed from the author workspace.
-Failure probes produce the documented unsuccessful outcomes. The rehearsal host
-and results are bound to the tested candidate. Program qualification and
-publication still follow the separately reviewed release process.
+Every success criterion holds on every advertised host. A failure in any step is
+recorded as a failed author workflow, and the release assessment holds.
+
+## Notes
+
+The hold for a failed, absent or mismatched author workflow is tested on retained
+run fixtures under FR-190-AC-11, because a real failing release run would test
+the same decision at a much higher cost. The download from the public location is
+a separate demonstration under FR-190-AC-13.
