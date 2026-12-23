@@ -1,0 +1,26 @@
+# FR-149. The module manifest schema compared with the manifest reader it
+# mirrors.
+#
+# Its own workspace, with its own lock, so that the reader revision of this
+# comparison is not a second `quire-rs` in the root lock: the crates that
+# generate code pin their own (NFR-033).
+[package]
+name = "agent-ix-module-manifest-reader"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[workspace]
+
+[dev-dependencies]
+agent-ix-semantic-schema = { path = "../semantic-schema" }
+ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.3" }
+jsonschema = { version = "=0.56.0", default-features = false }
+quire-rs = { git = "https://github.com/agent-ix/quire-rs", rev = "fc22b71b5fdd7a906b04c1ffbe36eecaff0dbcf5", default-features = false }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "=1.0.157"
+
+# The reader embeds these schemas by git revision; here it reads this tree's.
+[patch."https://github.com/agent-ix/filament-core-data"]
+agent-ix-semantic-schema = { path = "../semantic-schema" }

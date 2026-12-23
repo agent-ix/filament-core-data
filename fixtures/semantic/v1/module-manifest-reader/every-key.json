@@ -1,0 +1,436 @@
+{
+	"manifest_version": "1.0.0",
+	"name": "every-key",
+	"version": "1.0.0",
+	"artifact_types": [
+		{
+			"name": "FR",
+			"grammar_ref": "grammar.md",
+			"frontmatter_schema_ref": "frontmatter.json",
+			"data_schema": {
+				"type": "object",
+				"properties": { "priority": { "type": "string" } }
+			}
+		},
+		{
+			"name": "StR",
+			"grammar_ref": "grammar.md",
+			"frontmatter_schema_ref": "frontmatter.json",
+			"data_schema": {
+				"type": "object",
+				"properties": { "priority": { "type": "string" } }
+			}
+		},
+		{
+			"name": "US",
+			"grammar_ref": "grammar.md",
+			"frontmatter_schema_ref": "frontmatter.json",
+			"data_schema": {
+				"type": "object",
+				"properties": { "priority": { "type": "string" } }
+			}
+		},
+		{
+			"name": "NFR",
+			"grammar_ref": "grammar.md",
+			"frontmatter_schema_ref": "frontmatter.json",
+			"data_schema": {
+				"type": "object",
+				"properties": { "priority": { "type": "string" } }
+			}
+		},
+		{
+			"name": "TC",
+			"grammar_ref": "grammar.md",
+			"frontmatter_schema_ref": "frontmatter.json",
+			"data_schema": {
+				"type": "object",
+				"properties": { "priority": { "type": "string" } }
+			}
+		},
+		{
+			"name": "TestMatrix",
+			"grammar_ref": "grammar.md",
+			"frontmatter_schema_ref": "frontmatter.json",
+			"data_schema": {
+				"type": "object",
+				"properties": { "priority": { "type": "string" } }
+			}
+		}
+	],
+	"edge_types": {
+		"implements": { "description": "implements", "category": "traceability" },
+		"depends_on": { "description": "depends_on", "category": "traceability" },
+		"derives_from": {
+			"description": "derives_from",
+			"category": "traceability"
+		},
+		"verifies": { "description": "verifies", "category": "traceability" }
+	},
+	"traceability": {
+		"exclude": ["fixtures/**"],
+		"source_exclude": ["tests/fixtures/**"],
+		"trace_targets": [
+			{
+				"name": "criteria",
+				"archetype": "FR",
+				"section": "Acceptance Criteria",
+				"id_column": "ID"
+			},
+			{
+				"name": "children",
+				"archetype": "FR",
+				"section": "Children",
+				"from": "table_row",
+				"id_column": "ID",
+				"required": false,
+				"evidence": "reference-only",
+				"exclude": ["drafts/**"],
+				"parent_target": "criteria",
+				"parent_id_column": "Parent",
+				"required_references": ["matrix"],
+				"all_children_value_warning": { "column": "Status", "value": "skipped" }
+			},
+			{
+				"name": "items",
+				"archetype": "FR",
+				"section": ["Items", "More Items"],
+				"from": "list_item",
+				"pattern": "^(IT-[0-9]+)"
+			},
+			{
+				"name": "headings",
+				"archetype": "FR",
+				"section": "Headings",
+				"from": "heading",
+				"pattern": "^(HD-[0-9]+)"
+			},
+			{ "name": "documents", "archetype": "FR", "from": "frontmatter_id" },
+			{
+				"name": "listed",
+				"archetype": "FR",
+				"section": "Listed",
+				"id_column": ["ID", "Id"]
+			}
+		],
+		"table_assertions": [
+			{ "kind": "unique_ids", "name": "unique-criteria", "target": "criteria" },
+			{
+				"kind": "all_pairs_unequal",
+				"name": "parent-not-child",
+				"left_target": "criteria",
+				"left_column": "ID",
+				"right_target": "children",
+				"right_column": "ID"
+			}
+		],
+		"document_references": [
+			{
+				"name": "matrix",
+				"archetype": "TestMatrix",
+				"section": "Matrix",
+				"column": "Traces",
+				"targets": ["criteria", "children"],
+				"pattern": "([A-Z]+-[0-9]+)",
+				"expand_ranges": true,
+				"strip_annotations": true,
+				"status_column": "Status",
+				"row_id_column": "ID",
+				"exclude": ["drafts/**"],
+				"kind_column": "Kind",
+				"kind_targets": { "Unit": ["criteria"] }
+			}
+		],
+		"status": {
+			"column": "Status",
+			"complete": ["done"],
+			"pending": ["planned"],
+			"failed": ["failed"],
+			"retired": ["retired"]
+		},
+		"trace_tags": {
+			"markers": [
+				{
+					"name": "rust",
+					"language": "rust",
+					"pattern": "trace\\((.*)\\)",
+					"template": "#[trace(\"{id}\")]"
+				},
+				{
+					"name": "python",
+					"language": "python",
+					"pattern": "trace\\((.*)\\)"
+				},
+				{
+					"name": "typescript",
+					"language": "typescript",
+					"pattern": "trace\\((.*)\\)"
+				},
+				{ "name": "ts", "language": "ts", "pattern": "trace\\((.*)\\)" },
+				{
+					"name": "shell",
+					"language": "shell",
+					"syntax": "comment",
+					"pattern": "# trace: (.*)",
+					"entry_paths": ["scripts/*.sh"]
+				},
+				{
+					"name": "c",
+					"language": "c",
+					"syntax": "comment",
+					"pattern": "// trace: (.*)"
+				},
+				{
+					"name": "cpp",
+					"language": "cpp",
+					"syntax": "comment",
+					"pattern": "// trace: (.*)"
+				}
+			],
+			"implements": [
+				{
+					"name": "rust-implements",
+					"language": "rust",
+					"syntax": "rust_attribute",
+					"pattern": "implements\\((.*)\\)"
+				},
+				{
+					"name": "python-implements",
+					"language": "python",
+					"syntax": "python_decorator",
+					"pattern": "implements\\((.*)\\)"
+				},
+				{
+					"name": "ts-implements",
+					"language": "typescript",
+					"syntax": "typescript_decorator",
+					"pattern": "implements\\((.*)\\)"
+				},
+				{
+					"name": "ts-wrapper",
+					"language": "ts",
+					"syntax": "typescript_wrapper",
+					"pattern": "implements\\((.*)\\)"
+				},
+				{
+					"name": "shell-implements",
+					"language": "shell",
+					"syntax": "comment",
+					"pattern": "# implements: (.*)"
+				},
+				{
+					"name": "c-implements",
+					"language": "c",
+					"syntax": "comment",
+					"pattern": "// implements: (.*)"
+				},
+				{
+					"name": "cpp-implements",
+					"language": "cpp",
+					"syntax": "comment",
+					"pattern": "// implements: (.*)"
+				}
+			],
+			"formalizes": [
+				{
+					"name": "qsl",
+					"language": "qsl",
+					"syntax": "comment",
+					"pattern": "// formalizes: (.*)",
+					"template": "// formalizes: {id}"
+				}
+			]
+		},
+		"trace_id_qualifiers": [
+			{ "prefix": "Other-", "repository": "example/other" }
+		],
+		"vocabularies": {
+			"test_type": ["Unit", "Manual"],
+			"test_type_column": "Type",
+			"no_source_symbol": ["Manual"],
+			"retired": ["Retired"]
+		},
+		"obligations": [
+			{
+				"name": "criterion",
+				"target": "criteria",
+				"statement_column": "Criteria",
+				"method_column": "Verification",
+				"criticality_column": "Criticality",
+				"criticality_field": "criticality",
+				"parameters": { "bound": "Bound" },
+				"combinatorial": {
+					"dimension_column": "Dimension",
+					"values_column": "Values",
+					"excludes_column": "Excludes",
+					"strength": 2
+				},
+				"exclude": ["drafts/**"]
+			},
+			{
+				"name": "budget",
+				"archetype": "NFR",
+				"section": "Budget",
+				"statement_column": "Budget",
+				"id_format": "{id}-B{row}"
+			}
+		],
+		"required_relations": [
+			{
+				"name": "implements-story",
+				"from": "FR",
+				"edges": ["implements"],
+				"to": ["StR"],
+				"direction": "outgoing",
+				"check": "orphan-fr",
+				"exclude": ["drafts/**"],
+				"where": { "field": "status", "values": ["approved"] },
+				"to_where": { "field": "status", "values": ["approved"] },
+				"when_any": [
+					{ "verb": "depends_on", "direction": "incoming", "other": ["NFR"] }
+				],
+				"record_keys": ["priority"]
+			}
+		],
+		"acyclic_edges": ["depends_on"],
+		"design_relations": ["implements-story"],
+		"vocabulary_coverage": [
+			{
+				"name": "quality",
+				"field": "quality_attribute",
+				"check": "quality-coverage",
+				"from": "NFR",
+				"exclude": ["drafts/**"],
+				"enabled_when_any": ["NFR"],
+				"justified_absence_field": "absent_because"
+			}
+		],
+		"carried_fields": [
+			{ "name": "priority", "from": ["FR", "NFR"], "key": "priority" }
+		],
+		"field_consistency": [
+			{
+				"name": "priority-kept",
+				"from": "FR",
+				"field": "priority",
+				"via": {
+					"archetype": "US",
+					"edges": ["implements"],
+					"direction": "outgoing"
+				},
+				"edges": ["derives_from"],
+				"direction": "incoming",
+				"to": ["StR"],
+				"to_field": "priority",
+				"order_from": { "archetype": "StR", "field": "priority" },
+				"rule": "not_below",
+				"check": "priority-below"
+			}
+		],
+		"required_fields": [
+			{
+				"name": "priority-stated",
+				"from": "FR",
+				"field": "priority",
+				"exclude": ["drafts/**"],
+				"where": { "field": "status", "values": ["approved"] },
+				"check": "priority-missing"
+			}
+		],
+		"vocabulary": [
+			{
+				"name": "priority-known",
+				"from": "US",
+				"field": "priority",
+				"carried": "priority",
+				"check": "priority-unknown"
+			}
+		],
+		"flow_rules": [
+			{
+				"name": "unverified",
+				"subject": ["FR"],
+				"match": [
+					{ "path": [], "field": "status", "any_of": ["approved"] },
+					{
+						"any_path": [
+							[{ "edge": "verifies", "direction": "incoming", "to": ["TC"] }]
+						],
+						"field": "status",
+						"absent": true
+					},
+					{
+						"path": [
+							{ "edge": "verifies", "direction": "incoming", "to": ["TC"] }
+						],
+						"field": "waiver",
+						"present": true
+					}
+				],
+				"unless_any": [
+					{ "path": [], "field": "waiver", "present": true },
+					{ "path": [], "field": "status", "any_of": ["draft"] },
+					{
+						"path": [
+							{ "edge": "verifies", "direction": "incoming", "to": ["TC"] }
+						],
+						"field": "status",
+						"any_of": ["planned"]
+					}
+				],
+				"check": "unverified",
+				"remediations": ["add-test", "set-status", "drop-edge"],
+				"rationale": "An approved requirement needs a test."
+			}
+		],
+		"path_policies": [
+			{
+				"id": "default",
+				"version": "1.0.0",
+				"families": {
+					"every-key:verification": {
+						"directions": ["forward", "reverse"],
+						"minimum_confidence": "declared"
+					}
+				}
+			}
+		],
+		"path_families": {
+			"every-key:verification": {
+				"verb": "verifies",
+				"from_types": ["TC"],
+				"to_types": ["FR"],
+				"declarations": ["frontmatter", "relationship_row"],
+				"edge_fields": {
+					"label": "string",
+					"primary": "boolean",
+					"rank": "integer"
+				},
+				"metadata_field": "metadata"
+			}
+		},
+		"remediations": [
+			{
+				"name": "add-test",
+				"description": "Add a test.",
+				"adds": {
+					"edge": "verifies",
+					"direction": "incoming",
+					"from": "TC",
+					"field": "status",
+					"value": "planned"
+				}
+			},
+			{
+				"name": "set-status",
+				"description": "Set the status.",
+				"sets": { "field": "status", "value": "draft" }
+			},
+			{
+				"name": "drop-edge",
+				"description": "Drop the edge.",
+				"removes": { "edge": "verifies", "direction": "incoming" }
+			}
+		]
+	}
+}

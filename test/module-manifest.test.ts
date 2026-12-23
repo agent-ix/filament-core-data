@@ -491,8 +491,8 @@ describe("traceability", () => {
 			accepts(trace({ trace_tags: { implements: [valid] } }));
 			rejects(
 				trace({ trace_tags: { markers: [valid] } }),
-				`${T}/trace_tags/markers/0`,
-				"additionalProperties",
+				`${T}/trace_tags/markers/0/syntax`,
+				"enum",
 			);
 			for (const other of ["rust", "python", "typescript", "ts"]) {
 				if (other === language) continue;
@@ -987,4 +987,140 @@ describe("where and record_validation", () => {
 			rejects(wrap({ bogus: 1 }), RV, "additionalProperties");
 		});
 	}
+});
+
+describe("the keys Quire reads", () => {
+	const everyKey = JSON.parse(
+		readFileSync(
+			resolve(fixtureRoot, "module-manifest-reader/every-key.json"),
+			"utf8",
+		),
+	) as Record<string, unknown>;
+
+	/// Trace: FR-149-AC-12
+	it("compiles strictly and accepts the manifest that declares every key", () => {
+		const validate = validator(buildAjv());
+		expect(validate(everyKey), JSON.stringify(validate.errors)).toBe(true);
+	});
+
+	const family = {
+		verb: "verifies",
+		from_types: ["TC"],
+		to_types: ["FR"],
+		declarations: ["frontmatter"],
+		edge_fields: { rank: "integer" },
+	};
+	const disposition = {
+		directions: ["forward"],
+		minimum_confidence: "declared",
+	};
+	const policy = {
+		id: "p",
+		version: "1",
+		families: { "m:v": disposition },
+	};
+	const families = (value: Record<string, unknown>) => ({
+		traceability: { path_families: { "m:v": value } },
+	});
+	const policies = (value: Record<string, unknown>) => ({
+		traceability: { path_policies: [value] },
+	});
+	const F = "/traceability/path_families/m:v";
+	const P = "/traceability/path_policies/0";
+
+	/// Trace: FR-149-AC-15, TC-2653
+	it("refuses a malformed path family", () => {
+		accepts(families(family));
+		rejects(
+			families({ ...family, declarations: ["table"] }),
+			`${F}/declarations/0`,
+			"enum",
+		);
+		rejects(
+			families({ ...family, edge_fields: { rank: "number" } }),
+			`${F}/edge_fields/rank`,
+			"enum",
+		);
+		const { verb: _, ...noVerb } = family;
+		rejects(families(noVerb), F, "required");
+		rejects(families({ ...family, verb: "" }), `${F}/verb`, "minLength");
+		for (const key of ["from_types", "to_types", "declarations"]) {
+			rejects(families({ ...family, [key]: [] }), `${F}/${key}`, "minItems");
+		}
+	});
+
+	/// Trace: FR-149-AC-15, TC-2653
+	it("refuses a malformed path policy", () => {
+		accepts(policies(policy));
+		const at = `${P}/families/m:v`;
+		const dispose = (value: Record<string, unknown>) =>
+			policies({ ...policy, families: { "m:v": value } });
+		rejects(
+			dispose({ ...disposition, directions: ["up"] }),
+			`${at}/directions/0`,
+			"enum",
+		);
+		rejects(
+			dispose({ ...disposition, minimum_confidence: "guessed" }),
+			`${at}/minimum_confidence`,
+			"enum",
+		);
+		rejects(dispose({ directions: ["forward"] }), at, "required");
+		const { families: _, ...noFamilies } = policy;
+		rejects(policies(noFamilies), P, "required");
+		for (const key of ["id", "version"]) {
+			rejects(policies({ ...policy, [key]: "" }), `${P}/${key}`, "minLength");
+		}
+	});
+
+	const keyProduct = (key_product: unknown) => ({
+		object_types: [
+			{
+				name: "O",
+				body_extraction: {
+					yield_pattern: {
+						match: {
+							rows: {
+								from: "table_row",
+								assert: { key_product },
+							},
+						},
+					},
+				},
+			},
+		],
+	});
+	const links = (allowed_links: unknown) => ({
+		artifact_types: [
+			{
+				name: "A",
+				grammar_ref: "g",
+				frontmatter_schema_ref: "schemas/a.json",
+				allowed_links,
+			},
+		],
+	});
+
+	/// Trace: FR-149-AC-16, TC-2654
+	it("types key_product and both forms of allowed_links", () => {
+		const source = { section: "S", column: "C" };
+		accepts(keyProduct({ keys: { Id: source }, references: { Ref: source } }));
+		accepts(links(["implements"]));
+		accepts(links({ implements: ["StR"] }));
+		expect(validator(buildAjv())({ ...base, ...links("implements") })).toBe(
+			false,
+		);
+		for (const bad of [
+			{},
+			{ keys: {} },
+			{ keys: { Id: { section: "S" } } },
+			{ keys: { Id: { column: "C" } } },
+		]) {
+			const validate = validator(buildAjv());
+			expect(
+				validate({ ...base, ...keyProduct(bad) }),
+				JSON.stringify(bad),
+			).toBe(false);
+		}
+	});
 });

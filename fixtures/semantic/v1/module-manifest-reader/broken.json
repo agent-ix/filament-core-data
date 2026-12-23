@@ -1,0 +1,229 @@
+[
+	{
+		"rule": "an undeclared traceability key",
+		"set": "/traceability/unknown_key",
+		"value": [],
+		"refused_at": "/traceability"
+	},
+	{
+		"rule": "table_row target without section",
+		"remove": "/traceability/trace_targets/1/section",
+		"refused_at": "/traceability/trace_targets/1"
+	},
+	{
+		"rule": "list_item target without pattern",
+		"remove": "/traceability/trace_targets/2/pattern",
+		"refused_at": "/traceability/trace_targets/2"
+	},
+	{
+		"rule": "frontmatter_id target with a section",
+		"set": "/traceability/trace_targets/4/section",
+		"value": "Summary",
+		"refused_at": "/traceability/trace_targets/4"
+	},
+	{
+		"rule": "empty id_column list",
+		"set": "/traceability/trace_targets/0/id_column",
+		"value": [],
+		"refused_at": "/traceability/trace_targets/0"
+	},
+	{
+		"rule": "parent_target without parent_id_column",
+		"remove": "/traceability/trace_targets/1/parent_id_column",
+		"refused_at": "/traceability/trace_targets/1"
+	},
+	{
+		"rule": "child value warning with an extra member",
+		"set": "/traceability/trace_targets/1/all_children_value_warning/extra",
+		"value": "x",
+		"refused_at": "/traceability/trace_targets/1"
+	},
+	{
+		"rule": "repeated required reference",
+		"set": "/traceability/trace_targets/1/required_references",
+		"value": ["matrix", "matrix"],
+		"refused_at": "/traceability/trace_targets/1"
+	},
+	{
+		"rule": "unique_ids without target",
+		"remove": "/traceability/table_assertions/0/target",
+		"refused_at": "/traceability/table_assertions/0"
+	},
+	{
+		"rule": "all_pairs_unequal without a column",
+		"remove": "/traceability/table_assertions/1/left_column",
+		"refused_at": "/traceability/table_assertions/1"
+	},
+	{
+		"rule": "kind_column without kind_targets",
+		"remove": "/traceability/document_references/0/kind_targets",
+		"refused_at": "/traceability/document_references/0"
+	},
+	{
+		"rule": "empty kind_targets",
+		"set": "/traceability/document_references/0/kind_targets",
+		"value": {},
+		"refused_at": "/traceability/document_references/0"
+	},
+	{
+		"rule": "shell marker without syntax",
+		"remove": "/traceability/trace_tags/markers/4/syntax",
+		"refused_at": "/traceability/trace_tags/markers/4"
+	},
+	{
+		"rule": "rust marker with a syntax",
+		"set": "/traceability/trace_tags/markers/0/syntax",
+		"value": "comment",
+		"refused_at": "/traceability/trace_tags/markers/0"
+	},
+	{
+		"rule": "entry_paths outside a shell marker",
+		"set": "/traceability/trace_tags/markers/0/entry_paths",
+		"value": ["*.rs"],
+		"refused_at": "/traceability/trace_tags/markers/0"
+	},
+	{
+		"rule": "entry_paths on an implements form",
+		"set": "/traceability/trace_tags/implements/4/entry_paths",
+		"value": ["*.sh"],
+		"refused_at": "/traceability/trace_tags/implements/4"
+	},
+	{
+		"rule": "entry_paths on a formalizes form",
+		"set": "/traceability/trace_tags/formalizes/0/entry_paths",
+		"value": ["*.qsl"],
+		"refused_at": "/traceability/trace_tags/formalizes/0"
+	},
+	{
+		"rule": "mismatched implements syntax",
+		"set": "/traceability/trace_tags/implements/0/syntax",
+		"value": "python_decorator",
+		"refused_at": "/traceability/trace_tags/implements/0"
+	},
+	{
+		"rule": "c implements form without syntax",
+		"remove": "/traceability/trace_tags/implements/5/syntax",
+		"refused_at": "/traceability/trace_tags/implements/5"
+	},
+	{
+		"rule": "formalizes form without syntax",
+		"remove": "/traceability/trace_tags/formalizes/0/syntax",
+		"refused_at": "/traceability/trace_tags/formalizes/0"
+	},
+	{
+		"rule": "qualifier repository without an org",
+		"set": "/traceability/trace_id_qualifiers/0/repository",
+		"value": "other",
+		"refused_at": "/traceability/trace_id_qualifiers/0"
+	},
+	{
+		"rule": "qualifier prefix with whitespace",
+		"set": "/traceability/trace_id_qualifiers/0/prefix",
+		"value": "Other -",
+		"refused_at": "/traceability/trace_id_qualifiers/0"
+	},
+	{
+		"rule": "empty when_any",
+		"set": "/traceability/required_relations/0/when_any",
+		"value": [],
+		"refused_at": "/traceability/required_relations/0"
+	},
+	{
+		"rule": "when_any direction either",
+		"set": "/traceability/required_relations/0/when_any/0/direction",
+		"value": "either",
+		"refused_at": "/traceability/required_relations/0"
+	},
+	{
+		"rule": "when_any condition with an empty other",
+		"set": "/traceability/required_relations/0/when_any/0/other",
+		"value": [],
+		"refused_at": "/traceability/required_relations/0"
+	},
+	{
+		"rule": "to_where without values",
+		"remove": "/traceability/required_relations/0/to_where/values",
+		"refused_at": "/traceability/required_relations/0"
+	},
+	{
+		"rule": "repeated record key",
+		"set": "/traceability/required_relations/0/record_keys",
+		"value": ["priority", "priority"],
+		"refused_at": "/traceability/required_relations/0"
+	},
+	{
+		"rule": "repeated design relation",
+		"set": "/traceability/design_relations",
+		"value": ["implements-story", "implements-story"],
+		"refused_at": "/traceability/design_relations"
+	},
+	{
+		"rule": "carried field name with a capital",
+		"set": "/traceability/carried_fields/0/name",
+		"value": "Priority",
+		"refused_at": "/traceability/carried_fields/0"
+	},
+	{
+		"rule": "unknown consistency rule",
+		"set": "/traceability/field_consistency/0/rule",
+		"value": "equal",
+		"refused_at": "/traceability/field_consistency/0"
+	},
+	{
+		"rule": "consistency direction either",
+		"set": "/traceability/field_consistency/0/direction",
+		"value": "either",
+		"refused_at": "/traceability/field_consistency/0"
+	},
+	{
+		"rule": "required field without check",
+		"remove": "/traceability/required_fields/0/check",
+		"refused_at": "/traceability/required_fields/0"
+	},
+	{
+		"rule": "vocabulary entry with an extra member",
+		"set": "/traceability/vocabulary/0/extra",
+		"value": "x",
+		"refused_at": "/traceability/vocabulary/0"
+	},
+	{
+		"rule": "flow rule with an empty match",
+		"set": "/traceability/flow_rules/0/match",
+		"value": [],
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "condition with both path and any_path",
+		"set": "/traceability/flow_rules/0/match/1/path",
+		"value": [],
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "condition with two tests",
+		"set": "/traceability/flow_rules/0/match/0/present",
+		"value": true,
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "absent set to false",
+		"set": "/traceability/flow_rules/0/match/1/absent",
+		"value": false,
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "three path steps",
+		"set": "/traceability/flow_rules/0/match/0/path",
+		"value": [
+			{ "edge": "a", "direction": "incoming", "to": ["FR"] },
+			{ "edge": "a", "direction": "incoming", "to": ["FR"] },
+			{ "edge": "a", "direction": "incoming", "to": ["FR"] }
+		],
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "remediation with two changes",
+		"set": "/traceability/remediations/1/removes",
+		"value": { "edge": "verifies", "direction": "incoming" },
+		"refused_at": "/traceability/remediations/1"
+	}
+]
