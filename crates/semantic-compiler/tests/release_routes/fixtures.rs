@@ -97,6 +97,8 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
             json!({"adapter":name,"compilerArchiveSha256":compiler["sha256"],"executableSha256":binary["sha256"]})))),
         ("schema-sites", json!({"bundles":1,"adapters":{"compiler-frontend":{"agree":1,"differ":0},
             "typescript-backend":{"agree":1,"differ":0}}})),
+        ("python-route", json!(["python-pydantic-v2", "python-dataclass"].map(|target|
+            json!({"document":"model.json","target":target,"status":0,"equal":true,"message":""})))),
         ("rollback",json!({"qualification":recovery(true,true),"failedCandidateControl":recovery(false,true),
             "substitutedBaselineControl":recovery(true,false)})),
         ("reproducibility",json!(pairs)),

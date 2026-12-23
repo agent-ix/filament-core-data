@@ -24,6 +24,7 @@ pub mod declaration_profile;
 #[path = "../tests/release_routes/fixtures.rs"]
 mod qualification_fixtures;
 mod technical;
+pub use technical::{check_python_route, PYTHON_TARGETS};
 
 const REPOSITORY: &str = "https://github.com/agent-ix/filament-core-data.git";
 const CATALOG: &str = "docs/semantic-data-system/support-catalog.json";

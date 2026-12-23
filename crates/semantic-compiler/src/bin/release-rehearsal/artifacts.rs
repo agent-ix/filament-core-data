@@ -1,5 +1,6 @@
 //! Staged archive subjects and commands restricted to the release workspace.
 
+use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -36,6 +37,23 @@ pub(super) fn json_file(path: &Path, value: &impl Serialize) -> Result<()> {
     let mut bytes = serde_json::to_vec_pretty(value)?;
     bytes.push(b'\n');
     fs::write(path, bytes)?;
+    Ok(())
+}
+
+/// Read a file, or every file below a directory, by its path from `root`.
+pub(super) fn read_files(
+    root: &Path,
+    path: &Path,
+    files: &mut BTreeMap<PathBuf, Vec<u8>>,
+) -> Result<()> {
+    let full = root.join(path);
+    if full.is_dir() {
+        for entry in fs::read_dir(full)? {
+            read_files(root, &path.join(entry?.file_name()), files)?;
+        }
+    } else {
+        files.insert(path.to_owned(), fs::read(full)?);
+    }
     Ok(())
 }
 

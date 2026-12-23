@@ -28,17 +28,15 @@ const ACCEPTED: [&str; 11] = [
 ];
 
 /// The FR-190 licences that are accepted for the named components only.
-const RESTRICTED: [(&str, Ecosystem, &str); 3] = [
-    ("MPL-2.0", Ecosystem::Python, "pathspec"),
+const RESTRICTED: [(&str, Ecosystem, &str); 2] = [
     ("AGPL-3.0-or-later", Ecosystem::Cargo, "quire-rs"),
     ("AGPL-3.0-or-later", Ecosystem::Cargo, "ix-trace-rs"),
 ];
 
-const PYTHON_CLASSIFIERS: [(&str, &str); 4] = [
+const PYTHON_CLASSIFIERS: [(&str, &str); 3] = [
     ("MIT License", "MIT"),
     ("Apache Software License", "Apache-2.0"),
     ("BSD License", "BSD-3-Clause"),
-    ("Mozilla Public License 2.0 (MPL 2.0)", "MPL-2.0"),
 ];
 
 const BON: &str = include_str!("licences/bon.txt");
@@ -445,9 +443,8 @@ mod tests {
             let found = component(Ecosystem::Cargo, "example", license).accepted();
             assert_eq!(found, accepted, "{license}");
         }
-        assert!(component(Ecosystem::Python, "pathspec", "MPL-2.0").accepted());
-        assert!(!component(Ecosystem::Npm, "pathspec", "MPL-2.0").accepted());
         assert!(component(Ecosystem::Cargo, "quire-rs", "AGPL-3.0-or-later").accepted());
+        assert!(!component(Ecosystem::Npm, "quire-rs", "AGPL-3.0-or-later").accepted());
     }
 
     #[test]

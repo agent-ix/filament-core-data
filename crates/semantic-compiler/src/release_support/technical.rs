@@ -15,6 +15,48 @@ const TARGETS: [(&str, &str); 3] = [
     ("python-pydantic-v2", "Python"),
 ];
 
+/// The targets that the bundled Python packages generate.
+pub const PYTHON_TARGETS: [&str; 2] = ["python-pydantic-v2", "python-dataclass"];
+
+/// Require the bundled Python packages to give the result of the complete locked
+/// environment for every document, and each target to generate from one.
+///
+/// # Errors
+///
+/// Names each document and target with another result and the message of its
+/// bundled run, or the target without a generated document.
+#[implements("FR-190-AC-16")]
+pub fn check_python_route(record: &Value) -> io::Result<()> {
+    let rows: &[Value] = record.as_array().map_or(&[], Vec::as_slice);
+    let different = rows
+        .iter()
+        .filter(|row| row["equal"] != true)
+        .map(|row| {
+            let field = |name: &str| row[name].as_str().unwrap_or_default();
+            format!(
+                "{} from {}: {}",
+                field("target"),
+                field("document"),
+                field("message")
+            )
+        })
+        .collect::<Vec<_>>();
+    if !different.is_empty() {
+        return Err(invalid(format!(
+            "the bundled Python packages gave another result for {}",
+            different.join("; ")
+        )));
+    }
+    for target in PYTHON_TARGETS {
+        require(
+            rows.iter()
+                .any(|row| row["target"] == target && row["status"] == 0),
+            &format!("bundled Python generation of {target}"),
+        )?;
+    }
+    Ok(())
+}
+
 fn require(predicate: bool, subject: &str) -> io::Result<()> {
     if predicate {
         Ok(())
@@ -201,6 +243,7 @@ impl Run {
                 "schema-site agreement",
             )?;
         }
+        check_python_route(&self.observation("python-route")?)?;
         self.verify_recovery(&provenance)?;
         verify_compatibility_log(&fs::read_to_string(
             self.receipt.subject("parity")?.verify(&self.root)?,
@@ -301,6 +344,24 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use ix_trace_rs::trace;
+    use serde_json::json;
+
+    #[test]
+    #[trace("FR-190-AC-16", "TC-2605")]
+    fn a_python_target_without_a_generated_document_is_named() {
+        let [first, second] = PYTHON_TARGETS;
+        let row = |target: &str, status: i32| {
+            json!({"document": "model.json", "target": target, "status": status, "equal": true, "message": ""})
+        };
+        check_python_route(&json!([row(first, 0), row(second, 0), row(second, 1)])).unwrap();
+        for record in [
+            json!([]),
+            json!([row(first, 0)]),
+            json!([row(first, 0), row(second, 1)]),
+        ] {
+            assert!(check_python_route(&record).is_err(), "{record}");
+        }
+    }
 
     #[test]
     #[trace("FR-007-AC-4", "FR-158-AC-7", "FR-171-CON-2")]

@@ -76,12 +76,34 @@ fn verify_bundle(run: &Path, provenance: &Value, inventory: &Value) -> Result<()
         assert_eq!(repository, format!("https://github.com/agent-ix/{name}"));
         assert!(lock.contains(&format!("#{commit}\"")), "{source}");
     }
+    let mut python = components
+        .iter()
+        .filter(|component| component["ecosystem"] == "python")
+        .filter_map(|component| component["name"].as_str())
+        .map(|name| name.to_lowercase().replace('_', "-"))
+        .collect::<Vec<_>>();
+    python.sort();
+    assert_eq!(
+        python,
+        [
+            "annotated-types",
+            "datamodel-code-generator",
+            "inflect",
+            "jinja2",
+            "markupsafe",
+            "more-itertools",
+            "pydantic",
+            "pydantic-core",
+            "pyyaml",
+            "typeguard",
+            "typing-extensions",
+            "typing-inspection",
+        ]
+    );
     for name in [
         "Rust standard library",
         "@biomejs/cli-linux-x64",
         "@typespec/compiler",
-        "datamodel-code-generator",
-        "pathspec",
         "serde",
     ] {
         assert!(
@@ -317,6 +339,17 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
                 provenance["candidate"]["binary"]["sha256"]
             );
         }
+    }
+
+    let route = document(&run, "candidate/python-route.json")?;
+    let route = route.as_array().ok_or("missing Python comparison")?;
+    assert!(route.iter().all(|row| row["equal"] == true));
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        assert!(route.iter().any(|row| {
+            row["document"] == "target-verdicts.json"
+                && row["target"] == target
+                && row["status"] == 0
+        }));
     }
 
     let rollback = document(&run, "rollback.json")?;

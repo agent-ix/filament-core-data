@@ -16,7 +16,7 @@ use agent_ix_semantic_compiler::support::{biome_package, SITE_PACKAGES};
 use ix_trace_rs::implements;
 use serde_json::Value;
 
-use crate::artifacts::{invalid, json_file, text, Result, Runner};
+use crate::artifacts::{invalid, json_file, read_files, text, Result, Runner};
 use crate::bundle::{copy, Bundle, CHECKSUMS};
 use crate::compiler::Compiler;
 use crate::guide::Guide;
@@ -638,6 +638,14 @@ impl<'a> Author<'a> {
             1,
             &["datamodel-code-generator"],
         )?;
+        check(
+            "package-missing",
+            session.tools,
+            Some(&Path::new("python").join(SITE_PACKAGES).join("pydantic")),
+            &python_target,
+            1,
+            &["No module named 'pydantic'"],
+        )?;
         check("no-node", &python, None, &typespec, 1, &["Node.js 22"])?;
         check(
             "no-node-declarations",
@@ -948,18 +956,6 @@ fn find(program: &str) -> Result<PathBuf> {
     } else {
         found
     })
-}
-
-fn read_files(root: &Path, path: &Path, files: &mut BTreeMap<PathBuf, Vec<u8>>) -> Result<()> {
-    let full = root.join(path);
-    if full.is_dir() {
-        for entry in fs::read_dir(full)? {
-            read_files(root, &path.join(entry?.file_name()), files)?;
-        }
-    } else {
-        files.insert(path.to_owned(), fs::read(full)?);
-    }
-    Ok(())
 }
 
 fn named_type<'a>(ir: &'a Value, name: &str) -> Option<&'a Value> {
