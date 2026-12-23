@@ -46,7 +46,7 @@ pub fn codec() -> &'static Path {
     })
 }
 
-fn only_file(directory: &Path) -> PathBuf {
+pub fn only_file(directory: &Path) -> PathBuf {
     let files: Vec<_> = fs::read_dir(directory)
         .unwrap()
         .map(|entry| entry.unwrap().path())

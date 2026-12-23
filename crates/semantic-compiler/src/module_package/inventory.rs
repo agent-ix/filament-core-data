@@ -22,56 +22,58 @@ const TARGETS: [&str; 4] = [
 ];
 
 /// Require one sample and one uniquely named, typed record for each
-/// declaration in each target.
+/// declaration in one target.
 #[implements("FR-155-AC-7", "FR-191-AC-1")]
-fn coverage(declarations: &Declarations, samples: &Samples) -> std::result::Result<(), String> {
+fn coverage(
+    declarations: &Declarations,
+    samples: &Samples,
+    target: &str,
+) -> std::result::Result<(), String> {
     let module = declarations.ir["package"]["identity"]
         .as_str()
         .unwrap_or_default();
     let types = declarations.ir["types"].as_array();
-    for target in TARGETS {
-        let mut exports = BTreeSet::new();
-        for (registry, bindings) in &declarations.bindings {
-            for (entry, name) in bindings {
-                let refused =
-                    |reason: &str| Err(format!("{module} {registry} {entry} {target} {reason}"));
-                if samples
-                    .get(registry)
-                    .is_none_or(|entries| !entries.contains_key(entry))
-                {
-                    return refused("has no sample");
-                }
-                let typed = types.into_iter().flatten().filter(|declared| {
-                    declared["displayName"] == *name
-                        && declared["kind"] == "record"
-                        && declared["fields"]
-                            .as_array()
-                            .is_some_and(|fields| !fields.is_empty())
-                });
-                if typed.count() != 1 {
-                    return refused("has no single typed record");
-                }
-                let export = if target == "rust" {
-                    declarations.rust_names.get(name)
-                } else {
-                    Some(name)
-                };
-                if export.is_none_or(|export| export.trim().is_empty() || !exports.insert(export)) {
-                    return refused("has no unique public name");
-                }
+    let mut exports = BTreeSet::new();
+    for (registry, bindings) in &declarations.bindings {
+        for (entry, name) in bindings {
+            let refused =
+                |reason: &str| Err(format!("{module} {registry} {entry} {target} {reason}"));
+            if samples
+                .get(registry)
+                .is_none_or(|entries| !entries.contains_key(entry))
+            {
+                return refused("has no sample");
+            }
+            let typed = types.into_iter().flatten().filter(|declared| {
+                declared["displayName"] == *name
+                    && declared["kind"] == "record"
+                    && declared["fields"]
+                        .as_array()
+                        .is_some_and(|fields| !fields.is_empty())
+            });
+            if typed.count() != 1 {
+                return refused("has no single typed record");
+            }
+            let export = if target == "rust" {
+                declarations.rust_names.get(name)
+            } else {
+                Some(name)
+            };
+            if export.is_none_or(|export| export.trim().is_empty() || !exports.insert(export)) {
+                return refused("has no unique public name");
             }
         }
-        for (registry, entries) in samples {
-            for entry in entries.keys() {
-                if declarations
-                    .bindings
-                    .get(registry)
-                    .is_none_or(|bindings| !bindings.contains_key(entry))
-                {
-                    return Err(format!(
-                        "{module} {registry} {entry} {target} has a sample and no declaration"
-                    ));
-                }
+    }
+    for (registry, entries) in samples {
+        for entry in entries.keys() {
+            if declarations
+                .bindings
+                .get(registry)
+                .is_none_or(|bindings| !bindings.contains_key(entry))
+            {
+                return Err(format!(
+                    "{module} {registry} {entry} {target} has a sample and no declaration"
+                ));
             }
         }
     }
@@ -81,8 +83,10 @@ fn coverage(declarations: &Declarations, samples: &Samples) -> std::result::Resu
 /// Collect the records that every installed type is tested with.
 #[implements("FR-191-AC-1", "FR-191-AC-4")]
 pub(super) fn cases(module: &Declared, repository: &Path, samples: &Samples) -> Result<Vec<Case>> {
-    coverage(&module.declarations, samples)
-        .map_err(|detail| Refusal::new(Check::Inventory, detail))?;
+    for target in TARGETS {
+        coverage(&module.declarations, samples, target)
+            .map_err(|detail| Refusal::new(Check::Inventory, detail))?;
+    }
     let mut cases = Vec::new();
     for (registry, bindings) in &module.declarations.bindings {
         for (entry, name) in bindings {
@@ -259,49 +263,65 @@ mod tests {
 
     #[trace("TC-1964", "FR-155-AC-7")]
     #[test]
-    fn incomplete_coverage_names_the_affected_declaration() {
+    fn incomplete_coverage_names_the_affected_declaration_and_target() {
         let record = json!({"kind":"record","displayName":"Item","fields":[{"name":"x"}]});
         let ir = |types: Value| json!({"package":{"identity":"a/sample"},"types":types});
         let named = [("Item", "Item")];
-        let label = "a/sample object_types item rust";
-        coverage(&item(ir(json!([record])), named), &samples(&["item"])).unwrap();
-        let refused = |declarations: &Declarations, samples: &Samples| {
-            coverage(declarations, samples).unwrap_err()
-        };
-        assert_eq!(
-            refused(&item(ir(json!([record])), named), &samples(&[])),
-            format!("{label} has no sample")
-        );
-        let untyped = json!({"kind":"any","displayName":"Item"});
-        for types in [json!([]), json!([untyped]), json!([record, record])] {
+        let complete = item(ir(json!([record])), named);
+        for target in TARGETS {
+            let label = format!("a/sample object_types item {target}");
+            coverage(&complete, &samples(&["item"]), target).unwrap();
+            let refused = |declarations: &Declarations, samples: &Samples| {
+                coverage(declarations, samples, target).unwrap_err()
+            };
             assert_eq!(
-                refused(&item(ir(types), named), &samples(&["item"])),
-                format!("{label} has no single typed record")
+                refused(&complete, &samples(&[])),
+                format!("{label} has no sample")
+            );
+            let untyped = json!({"kind":"any","displayName":"Item"});
+            for types in [json!([]), json!([untyped]), json!([record, record])] {
+                assert_eq!(
+                    refused(&item(ir(types), named), &samples(&["item"])),
+                    format!("{label} has no single typed record")
+                );
+            }
+            let mut unmapped = item(ir(json!([record])), named);
+            unmapped.bindings.clear();
+            assert_eq!(
+                refused(&unmapped, &samples(&["item"])),
+                format!("{label} has a sample and no declaration")
+            );
+            let mut repeated = item(ir(json!([record])), named);
+            let bindings = repeated.bindings.get_mut("object_types").unwrap();
+            bindings.insert("twin".into(), "Item".into());
+            assert_eq!(
+                refused(&repeated, &samples(&["item", "twin"])),
+                format!("a/sample object_types twin {target} has no unique public name")
             );
         }
-        for names in [[("Other", "Item")], [("Item", " ")]] {
-            assert_eq!(
-                refused(&item(ir(json!([record])), names), &samples(&["item"])),
-                format!("{label} has no unique public name")
-            );
-        }
-        let mut repeated = item(ir(json!([record])), named);
-        repeated
-            .bindings
-            .get_mut("object_types")
-            .unwrap()
-            .insert("twin".into(), "Item".into());
+        // Rust derives its own public names, so it can repeat or lack one
+        // that the other targets have.
+        let other = json!({"kind":"record","displayName":"Other","fields":[{"name":"x"}]});
+        let mut collision = item(ir(json!([record, other])), named);
+        let bindings = collision.bindings.get_mut("object_types").unwrap();
+        bindings.insert("twin".into(), "Other".into());
+        collision.rust_names.insert("Other".into(), "Item".into());
+        coverage(&collision, &samples(&["item", "twin"]), "typescript").unwrap();
         assert_eq!(
-            refused(&repeated, &samples(&["item", "twin"])),
+            coverage(&collision, &samples(&["item", "twin"]), "rust").unwrap_err(),
             "a/sample object_types twin rust has no unique public name"
         );
-        assert_eq!(
-            refused(
-                &item(ir(json!([record])), named),
-                &samples(&["item", "extra"])
-            ),
-            "a/sample object_types extra rust has a sample and no declaration"
-        );
+        for names in [[("Other", "Item")], [("Item", " ")]] {
+            assert_eq!(
+                coverage(
+                    &item(ir(json!([record])), names),
+                    &samples(&["item"]),
+                    "rust"
+                )
+                .unwrap_err(),
+                "a/sample object_types item rust has no unique public name"
+            );
+        }
     }
 
     #[trace("TC-2614", "FR-191-AC-4")]

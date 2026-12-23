@@ -112,6 +112,28 @@ fn restore<'py>(
     }
 }
 
+/// Require the presence state that a record without the member decodes to.
+fn check_presence(changed: &Bound<'_, PyAny>, record: &Value, restored: &Restored) -> PyResult<()> {
+    let target = select(changed, &restored.object)?;
+    let null = record
+        .pointer(&restored.object)
+        .and_then(|object| object.get(&restored.member))
+        .is_some();
+    if target.is_instance_of::<PyDict>() {
+        assert_eq!(target.contains(&restored.member)?, null, "{restored:?}");
+        return Ok(());
+    }
+    let name = attribute(&target, &restored.member)?;
+    let value = target.getattr(name.as_str())?;
+    if null {
+        assert!(value.is_none(), "{restored:?} is not None");
+    } else {
+        let missing = changed.py().import("pydantic_core")?.getattr("MISSING")?;
+        assert!(value.is(&missing), "{restored:?} is not MISSING");
+    }
+    Ok(())
+}
+
 fn check_python(py: Python<'_>, profile: &str, case: &Case) -> PyResult<()> {
     let name = case.name.as_str();
     let model = Model {
@@ -142,6 +164,7 @@ fn check_python(py: Python<'_>, profile: &str, case: &Case) -> PyResult<()> {
         for restored in &case.restored {
             let complete = model.decode(&case.accepted[0])?;
             let changed = model.decode(&case.accepted[restored.record])?;
+            check_presence(&changed, &case.accepted[restored.record], restored)?;
             restore(&changed, &complete, restored)?;
             assert_eq!(
                 model.encode(&changed)?,
