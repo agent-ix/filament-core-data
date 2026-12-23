@@ -505,6 +505,7 @@ fn four_generated_consumers_share_checked_verdicts() {
         Command::new(node_modules.join(".bin/tsc"))
             .current_dir(root)
             .args([
+                "--ignoreConfig",
                 "--strict",
                 "--target",
                 "es2022",

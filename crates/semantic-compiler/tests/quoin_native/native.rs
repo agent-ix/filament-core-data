@@ -117,6 +117,7 @@ impl Consumers {
         successful(
             Command::new(modules.join(".bin/tsc"))
                 .args([
+                    "--ignoreConfig",
                     "--strict",
                     "--target",
                     "es2022",

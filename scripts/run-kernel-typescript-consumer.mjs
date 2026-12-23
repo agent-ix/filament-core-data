@@ -67,6 +67,7 @@ try {
 	run(
 		TSC,
 		[
+			"--ignoreConfig",
 			"--outDir",
 			packageRoot,
 			"--module",
@@ -93,6 +94,7 @@ try {
 	run(
 		TSC,
 		[
+			"--ignoreConfig",
 			"--outDir",
 			join(app, "dist"),
 			"--module",
