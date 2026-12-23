@@ -42,7 +42,7 @@ class Columnar:
     types: dict[str, Any]
 
 
-class Kind3(Enum):
+class Kind4(Enum):
     csv = 'csv'
     tsv = 'tsv'
 
@@ -56,7 +56,7 @@ class Delimited:
     flatnessLimit: Annotated[int, Field(ge=1)]
     headerIdentity: Annotated[str, Field(min_length=1)]
     implicitTypeInference: Literal[False]
-    kind: Kind3
+    kind: Kind4
     nullToken: str
 
 

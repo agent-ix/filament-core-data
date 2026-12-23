@@ -509,7 +509,7 @@ class StepKind(Enum):
     wait = 'wait'
 
 
-class Direction2(Enum):
+class Direction3(Enum):
     in_ = 'in'
     out = 'out'
     inout = 'inout'
@@ -827,7 +827,7 @@ class TypeDefinition:
     clauses: list[Clause] | None = None
     decimal: DecimalPolicy | None = None
     declaredType: common_schema.SemanticIdentity | None = None
-    direction: Direction2 | None = None
+    direction: Direction3 | None = None
     featureOrder: Annotated[
         list[common_schema.SemanticIdentity] | None, Field(min_length=1)
     ] = None
@@ -851,6 +851,7 @@ class TypeDefinition:
     scalar: Scalar | None = None
     sourceElement: common_schema.SemanticIdentity | None = None
     sourceEnd: ConnectionEnd | None = None
+    stateField: common_schema.SemanticIdentity | None = None
     states: list[State] | None = None
     steps: list[Step] | None = None
     supertypes: IdentityList | None = None
