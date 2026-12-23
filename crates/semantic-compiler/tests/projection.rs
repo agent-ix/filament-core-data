@@ -256,6 +256,11 @@ fn projection_arrow_and_tabular_cycles() {
 #[trace("FR-151-AC-7")]
 #[test]
 fn projection_markdown_loci_are_unique() {
+    let engine = include_str!("../../../Cargo.lock")
+        .split_once("name = \"quire-rs\"\nversion = \"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .expect("Cargo.lock names quire-rs")
+        .0;
     let tmp = tempdir().unwrap();
     let mut req = request("markdown");
     req["fixture"]["document"]=json!("---\nid: example\nrelationships:\n  - type: parent\n    target: doc-1\n---\n# Revision\n42\n\n| Key |\n| --- |\n| one |\n");
@@ -266,7 +271,7 @@ fn projection_markdown_loci_are_unique() {
     ] {
         req["mapping"]["correspondences"][1]["targetLocus"] = json!(locus);
         let result = run(tmp.path(), &req, "success");
-        assert_eq!(result["tools"]["quire-rs"], "0.73.1");
+        assert_eq!(result["tools"]["quire-rs"], engine);
         let rows: Value =
             serde_json::from_slice(&fs::read(tmp.path().join("out/loci.json")).unwrap()).unwrap();
         assert_eq!(rows[1]["value"], expected);
