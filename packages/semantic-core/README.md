@@ -23,7 +23,7 @@ JSON with the generated schemas and no build step.
 npm install @agent-ix/semantic-core
 ```
 
-`@typespec/compiler` and `@typespec/json-schema` (both 1.15.0) are peer dependencies.
+`@typespec/compiler` and `@typespec/json-schema` (both 1.19.0) are peer dependencies.
 You need them only to compile `main.tsp`; the generated JSON Schema files need no build step.
 
 To build from a clone of [filament-core-data](https://github.com/agent-ix/filament-core-data),

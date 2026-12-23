@@ -50,7 +50,7 @@ function boundedInteger(value, maximum) {
 function validateRequest(request) {
 	if (
 		request?.version !== VERSION ||
-		MANIFEST.version !== "1.15.0" ||
+		MANIFEST.version !== "1.19.0" ||
 		!Array.isArray(request.roots) ||
 		request.roots.length === 0 ||
 		request.roots.some(
