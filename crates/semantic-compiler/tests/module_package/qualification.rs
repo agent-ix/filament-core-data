@@ -1,8 +1,8 @@
-//! The released Business and Process modules, packed and verified from the
-//! sources of their local Git repositories.
+//! The published Business release and a fixed Process commit, packed and
+//! verified with the sources of their local Git repositories.
 use super::{
     read,
-    release::{codec, commit, release_command},
+    release::{codec, commit, only_file, release_command},
     successful, write, Value,
 };
 use ix_trace_rs::trace;
@@ -36,8 +36,9 @@ struct Module {
 }
 
 impl Module {
-    /// Take the sources from `repository` and pack them as the release `tag`.
-    fn stage(repository: &Path, source: &str, tag: Option<&str>) -> Self {
+    /// Take the sources from `repository`, and the npm archive from
+    /// `published` or else from a pack of those sources.
+    fn stage(repository: &Path, source: &str, published: Option<PathBuf>) -> Self {
         let root = tempfile::tempdir().unwrap();
         let path = root.path();
         for directory in ["repository", "npm", "unpacked"] {
@@ -59,22 +60,18 @@ impl Module {
                 .arg("-C")
                 .arg(path.join("repository")),
         );
-        // The module's own staging script reads the release tag from here.
-        let mut pack = Command::new("npm");
-        pack.args(["pack", "--pack-destination"])
-            .arg(path.join("npm"))
-            .current_dir(path.join("repository"))
-            .env_remove("GITHUB_REF_NAME");
-        if let Some(tag) = tag {
-            pack.env("GITHUB_REF_NAME", tag);
-        }
-        successful(&mut pack);
-        let archive = fs::read_dir(path.join("npm"))
-            .unwrap()
-            .next()
-            .unwrap()
-            .unwrap()
-            .path();
+        let archive = published.unwrap_or_else(|| {
+            // The module's own staging script reads a release tag from the
+            // variable, and this pack is not a release.
+            successful(
+                Command::new("npm")
+                    .args(["pack", "--pack-destination"])
+                    .arg(path.join("npm"))
+                    .current_dir(path.join("repository"))
+                    .env_remove("GITHUB_REF_NAME"),
+            );
+            only_file(&path.join("npm"))
+        });
         successful(
             Command::new("tar")
                 .arg("-xzf")
@@ -169,8 +166,11 @@ fn business_release_qualifies() {
     let module = Module::stage(
         &input("PLAT2235_BUSINESS"),
         "ecfd4b5d19a1cd770af9c54de0d0208452fed60d",
-        Some("v0.15.0"),
+        Some(input("PLAT2235_BUSINESS_ARCHIVE")),
     );
+    let package = read(&module.package().join("package.json"));
+    assert_eq!(package["name"], "@agent-ix/spec-objects-business");
+    assert_eq!(package["version"], "0.15.0");
     let objects = module.registry("object_types");
     assert_eq!(objects.len(), 14);
     assert!(module.registry("artifact_types").is_empty());
@@ -235,13 +235,39 @@ fn business_release_qualifies() {
         .iter()
         .map(|name| (name.clone(), json!({"record":format!("{RECORDS}#/{name}")})))
         .collect();
+    let mut records: Value = serde_json::from_str(include_str!("business.json")).unwrap();
+    records["schedule"] = extracted_schedule();
     module.qualify(
-        &serde_json::from_str(include_str!("business.json")).unwrap(),
+        &records,
         &json!({
             "providers":{"module":[provider],"compiler":[KERNEL, RELATIONS]},
             "samples":{"object_types":samples}
         }),
     );
+}
+
+/// The record that Quire extracts from the `schedule.md` of Business 0.15.0.
+fn extracted_schedule() -> Value {
+    let extraction: Value = serde_json::from_str(include_str!("schedule.json")).unwrap();
+    assert_eq!(extraction["engine"]["cli"], "0.58.0");
+    assert_eq!(extraction["engine"]["engine"], "0.72.0");
+    let records = extraction["extraction"]["records"].as_array().unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["id"], "schedule_001");
+    assert_eq!(records[0]["type"], "schedule");
+    let semantic = &extraction["semantic"];
+    assert_eq!(semantic["package"], "agent-ix/spec-objects-business");
+    assert_eq!(semantic["diagnostics"], json!([]));
+    assert!(semantic["recordSources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|source| source["key"] == "time_basis"
+            && source["sourceSpan"]["path"] == "spec/schedule.md"
+            && source["sourceSpan"]["sourceIdentity"]
+                == "ix://agent-ix/spec-objects-business/spec"));
+    assert_eq!(semantic["record"]["time_basis"], "local-recurrence");
+    semantic["record"].clone()
 }
 
 #[trace(
@@ -251,6 +277,7 @@ fn business_release_qualifies() {
     "FR-155-AC-4",
     "FR-155-AC-5",
     "FR-155-AC-6",
+    "FR-055-AC-2",
     "FR-191-AC-4",
     "FR-191-AC-5"
 )]

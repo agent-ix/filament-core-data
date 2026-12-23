@@ -3,16 +3,32 @@
 		"fields": [
 			{
 				"name": "order_id",
-				"type": { "target": { "kind": "KernelScalar", "value": "UUID" } },
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "UUID"
+					}
+				},
 				"identity": true
 			}
 		],
-		"clauses": [{ "language": "filament", "clauseId": "invariant" }]
+		"clauses": [
+			{
+				"language": "filament",
+				"clauseId": "invariant"
+			}
+		]
 	},
 	"domain": {
 		"vocabulary": [
-			{ "term": "Order", "doc": "A purchase." },
-			{ "term": "Invoice", "doc": "A bill." }
+			{
+				"term": "Order",
+				"doc": "A purchase."
+			},
+			{
+				"term": "Invoice",
+				"doc": "A bill."
+			}
 		]
 	},
 	"entity": {
@@ -20,7 +36,10 @@
 			{
 				"name": "customer_id",
 				"type": {
-					"target": { "kind": "KernelScalar", "value": "UUID" },
+					"target": {
+						"kind": "KernelScalar",
+						"value": "UUID"
+					},
 					"multiplicity": {
 						"lower": 1,
 						"upper": 1,
@@ -32,21 +51,47 @@
 			}
 		]
 	},
-	"enumeration": { "values": [{ "value": "Draft" }, { "value": "Placed" }] },
+	"enumeration": {
+		"values": [
+			{
+				"value": "Draft"
+			},
+			{
+				"value": "Placed"
+			}
+		]
+	},
 	"event": {
 		"fields": [
 			{
 				"name": "occurred",
-				"type": { "target": { "kind": "KernelScalar", "value": "Timestamp" } }
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "Timestamp"
+					}
+				}
 			}
 		]
 	},
-	"graph": { "clauses": [{ "language": "ocl", "clauseId": "reachable" }] },
+	"graph": {
+		"clauses": [
+			{
+				"language": "ocl",
+				"clauseId": "reachable"
+			}
+		]
+	},
 	"nested_entity": {
 		"fields": [
 			{
 				"name": "line_id",
-				"type": { "target": { "kind": "KernelScalar", "value": "Integer" } },
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "Integer"
+					}
+				},
 				"identity": true
 			}
 		]
@@ -56,7 +101,10 @@
 		"members": [
 			{
 				"type": {
-					"target": { "kind": "SemanticId", "value": "ix://acme/shop/Order" }
+					"target": {
+						"kind": "SemanticId",
+						"value": "ix://acme/shop/Order"
+					}
 				}
 			}
 		]
@@ -65,78 +113,60 @@
 		"fields": [
 			{
 				"name": "process_id",
-				"type": { "target": { "kind": "KernelScalar", "value": "UUID" } },
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "UUID"
+					}
+				},
 				"identity": true
 			}
 		]
 	},
-	"repository": { "operations": [{ "name": "find", "params": [] }] },
-	"schedule": {
-		"time_basis": "local-recurrence",
-		"rrule": "FREQ=DAILY;BYHOUR=2;BYMINUTE=0",
-		"time_zone": "Europe/Paris",
-		"expected_output": "A sweep summary listing every stalled run and the action taken",
-		"on_delay": "Run as soon as the window reopens and notify the owning role",
-		"relations": [
+	"repository": {
+		"operations": [
 			{
-				"name": "sweeps",
-				"verb": "schedules_process",
-				"category": "behavioral",
-				"target": "ix://agent-ix/spec-objects-business/process_001",
-				"sourceMultiplicity": { "lower": 0, "ordered": false, "unique": false },
-				"multiplicity": {
-					"lower": 1,
-					"upper": 1,
-					"ordered": false,
-					"unique": false
-				},
-				"sourceSpan": {
-					"sourceIdentity": "ix://agent-ix/spec-objects-business/spec",
-					"path": "spec/schedule.md",
-					"startLine": 62,
-					"startColumn": 1,
-					"endLine": 62,
-					"endColumn": 62
-				}
-			},
-			{
-				"name": "owner",
-				"verb": "owned_by_role",
-				"category": "governance",
-				"target": "ix://agent-ix/spec-artifacts-process/ROLE",
-				"sourceMultiplicity": { "lower": 0, "ordered": false, "unique": false },
-				"multiplicity": {
-					"lower": 1,
-					"upper": 1,
-					"ordered": false,
-					"unique": false
-				},
-				"sourceSpan": {
-					"sourceIdentity": "ix://agent-ix/spec-objects-business/spec",
-					"path": "spec/schedule.md",
-					"startLine": 63,
-					"startColumn": 1,
-					"endLine": 63,
-					"endColumn": 63
-				}
+				"name": "find",
+				"params": []
 			}
 		]
 	},
-	"state_machine": { "operations": [{ "name": "submit", "params": [] }] },
+	"state_machine": {
+		"operations": [
+			{
+				"name": "submit",
+				"params": []
+			}
+		]
+	},
 	"value_object": {
 		"fields": [
 			{
 				"name": "name",
-				"type": { "target": { "kind": "KernelScalar", "value": "String" } },
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "String"
+					}
+				},
 				"nullable": true,
-				"default": { "kind": "semantic", "value": null }
+				"default": {
+					"kind": "semantic",
+					"value": "unnamed"
+				},
+				"doc": "The display name."
 			}
 		]
 	},
 	"variant_set": {
 		"variants": [
-			{ "name": "Created" },
-			{ "name": "Paid", "description": "Settled" }
+			{
+				"name": "Created"
+			},
+			{
+				"name": "Paid",
+				"description": "Settled"
+			}
 		]
 	}
 }

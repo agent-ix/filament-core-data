@@ -134,11 +134,12 @@ no registry and publishes nothing.
 
 The `module_package` test packs a small fixture module and the pinned Business
 and Process modules, checks the bundles in new consumers and tampers with them.
-It reads the modules from local Git repositories.
+It reads the module sources from local Git repositories.
 
 | Environment | Input |
 | --- | --- |
 | `PLAT2235_BUSINESS` | A `spec-objects-business` repository with commit `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) |
+| `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
 | `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `0e144a1` |
 | `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5 |
 
@@ -149,6 +150,21 @@ codec and `src/module_package/consumer/Cargo.lock.in` locks.
 ix-build run --ticket PLAT-2235 --class block -- \
   cargo test --locked --offline -j 4 -p agent-ix-semantic-compiler \
   --features module-qualification --test module_package -- --test-threads=4
+```
+
+The Schedule record in `tests/module_package/schedule.json` is the output of
+Quire CLI 0.58.0 (engine 0.72.0) for `schedule.md` of Business v0.15.0. `STAGE`
+holds the module directories of ISO v0.30.0, Process v0.42.0, Enterprise v0.9.3
+and Business v0.15.0, and `tests/fixtures/valid` of Business v0.15.0 as
+`fixtures`. To extract it again:
+
+```sh
+quire --diagnostics-format json extract \
+  "$STAGE/fixtures/business/spec/schedule.md" --semantic \
+  --module "$STAGE/spec_artifacts_iso" --module "$STAGE/spec_artifacts_process" \
+  --module "$STAGE/spec_objects_enterprise" --module "$STAGE/spec_objects_business" \
+  --repo "agent-ix/spec-objects-business=$STAGE/fixtures/business" \
+  --repo "agent-ix/spec-artifacts-process=$STAGE/fixtures/process" > schedule.json
 ```
 
 Without the feature, the test covers only `module-package check`. The Business
