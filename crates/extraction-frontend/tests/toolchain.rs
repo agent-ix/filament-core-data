@@ -258,7 +258,9 @@ fn resolver_rewrite_rules(
             }
 
             let Some(before_values) = before else {
-                return Err(format!("new resolver dependency {name} is not a removal"));
+                // A dependency the moved pin gained. `added_by_moved_pins`
+                // says which new lock entries that admits.
+                continue;
             };
             if after != Some(&BTreeSet::from([name.clone()])) {
                 return Err(format!(
@@ -317,6 +319,49 @@ fn resolver_rewrite_rules(
     Ok((deversions, removals))
 }
 
+/// The lock entry a dependency value (`name`, `name version` or
+/// `name version (source)`) names.
+fn is_named_by(key: &LockKey, value: &str) -> bool {
+    let (name, version, source) = key;
+    let mut parts = value.split_whitespace();
+    parts.next() == Some(name.as_str())
+        && parts.next().is_none_or(|part| part == version)
+        && parts.next().is_none_or(|part| {
+            source
+                .strip_prefix(part.trim_matches(['(', ')']))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('#'))
+        })
+}
+
+/// The entries new in the lock that a moved pin reaches through new entries
+/// only. An entry the base lock holds is not followed: it may not change.
+fn added_by_moved_pins(
+    old: &BTreeMap<LockKey, String>,
+    new: &BTreeMap<LockKey, String>,
+    moved_pins: &BTreeSet<String>,
+) -> BTreeSet<LockKey> {
+    let mut added = BTreeSet::new();
+    let mut open = new
+        .iter()
+        .filter(|((name, _, _), _)| moved_pins.contains(name))
+        .map(|(_, entry)| entry)
+        .collect::<Vec<_>>();
+    while let Some(entry) = open.pop() {
+        for value in dependency_values(entry).into_values().flatten() {
+            for (key, reached) in new {
+                if !old.contains_key(key)
+                    && is_named_by(key, &value)
+                    && !moved_pins.contains(&key.0)
+                    && added.insert(key.clone())
+                {
+                    open.push(reached);
+                }
+            }
+        }
+    }
+    added
+}
+
 fn normalize_resolver_references(entry: &str, deversions: &BTreeMap<String, String>) -> String {
     let mut normalized = Vec::new();
     let mut in_dependencies = false;
@@ -358,6 +403,7 @@ fn lock_delta_matches_pin_move(
     let old = lock_entries(base_lock);
     let new = lock_entries(current_lock);
     let (deversions, removals) = resolver_rewrite_rules(&old, &new, moved_pins)?;
+    let additions = added_by_moved_pins(&old, &new, moved_pins);
     let resolver_names: BTreeSet<_> = removals.keys().cloned().collect();
     let names: BTreeSet<_> = old
         .keys()
@@ -418,6 +464,7 @@ fn lock_delta_matches_pin_move(
                     normalize_resolver_references(before, &deversions)
                         == normalize_resolver_references(after, &deversions)
                 }
+                (None, Some(_)) => additions.contains(&key),
                 (None, None) => true,
                 _ => false,
             };
@@ -479,7 +526,7 @@ fn tc_1320_shared_lock_move_is_scoped() {
 
     let quire_revision = shared_pin_move(&base_manifests, &current_manifests, "quire-rs")
         .expect("every member manifest naming shared quire-rs moves to one revision");
-    assert_eq!(quire_revision, "4b5ea0866de3f66c3a9bf08ec8c83e1678d174c5");
+    assert_eq!(quire_revision, "419fa77b0604783f1b11ff2ba711503eac7dd615");
     let moved_pins = BTreeSet::from(["quire-rs".to_string()]);
     let base_lock = git_file(&base, "Cargo.lock");
     let current_lock = read(&workspace_dir().join("Cargo.lock"));
@@ -492,7 +539,7 @@ fn tc_1320_shared_lock_move_is_scoped() {
         .collect::<Vec<_>>();
     assert_eq!(quire_entries.len(), 1, "one resolved Quire source");
     let ((_, version, source), _) = &quire_entries[0];
-    assert_eq!(version, "0.69.0");
+    assert_eq!(version, "0.73.1");
     assert!(source.contains(&quire_revision));
 
     let trace_entries = lock_entries(&current_lock)
@@ -533,6 +580,19 @@ fn tc_1320_shared_lock_move_is_scoped() {
     assert!(
         lock_delta_matches_pin_move(&base_lock, &unrelated_shared_move, &moved_pins).is_err(),
         "the control must reject an unrelated shared Cargo.lock entry move"
+    );
+
+    let unreached_entry =
+        format!("{current_lock}\n[[package]]\nname = \"unreached\"\nversion = \"1.0.0\"\n");
+    assert!(
+        lock_delta_matches_pin_move(&base_lock, &unreached_entry, &moved_pins).is_err(),
+        "the control must reject a new entry the moved pin does not reach"
+    );
+    let dropped_edge = current_lock.replacen(" \"saphyr-parser\",\n", "", 1);
+    assert_ne!(dropped_edge, current_lock);
+    assert!(
+        lock_delta_matches_pin_move(&base_lock, &dropped_edge, &moved_pins).is_err(),
+        "a new entry is admitted only through the moved pin's dependencies"
     );
 }
 

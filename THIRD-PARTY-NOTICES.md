@@ -116,6 +116,7 @@ licence as this work.
 | `anstyle-parse` | `MIT OR Apache-2.0` | https://github.com/rust-cli/anstyle.git | licence files in the published crate archive |
 | `anstyle-query` | `MIT OR Apache-2.0` | https://github.com/rust-cli/anstyle.git | licence files in the published crate archive |
 | `anstyle-wincon` | `MIT OR Apache-2.0` | https://github.com/rust-cli/anstyle.git | licence files in the published crate archive |
+| `arraydeque` | `MIT/Apache-2.0` | https://github.com/andylokandy/arraydeque | licence files in the published crate archive |
 | `autocfg` | `Apache-2.0 OR MIT` | https://github.com/cuviper/autocfg | licence files in the published crate archive |
 | `bit-set` | `MIT/Apache-2.0` | https://github.com/contain-rs/bit-set | licence files in the published crate archive |
 | `bit-set` | `Apache-2.0 OR MIT` | https://github.com/contain-rs/bit-set | licence files in the published crate archive |
@@ -213,6 +214,7 @@ licence as this work.
 | `rusty-fork` | `MIT/Apache-2.0` | https://github.com/altsysrq/rusty-fork | licence files in the published crate archive |
 | `ryu` | `Apache-2.0 OR BSL-1.0` | https://github.com/dtolnay/ryu | licence files in the published crate archive |
 | `same-file` | `Unlicense/MIT` | https://github.com/BurntSushi/same-file | licence files in the published crate archive |
+| `saphyr-parser` | `MIT OR Apache-2.0` | https://github.com/saphyr-rs/saphyr | licence files in the published crate archive |
 | `scoped-tls` | `MIT/Apache-2.0` | https://github.com/alexcrichton/scoped-tls | licence files in the published crate archive |
 | `scopeguard` | `MIT OR Apache-2.0` | https://github.com/bluss/scopeguard | licence files in the published crate archive |
 | `serde` | `MIT OR Apache-2.0` | https://github.com/serde-rs/serde | licence files in the published crate archive |

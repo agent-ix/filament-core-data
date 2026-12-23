@@ -202,6 +202,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "arrow-array"
 version = "55.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1395,8 +1401,8 @@ checksum = "a1d01941d82fa2ab50be1e79e6714289dd7cde78eba4c074bc5a4374f650dfe0"
 
 [[package]]
 name = "quire-rs"
-version = "0.69.0"
-source = "git+https://github.com/agent-ix/quire-rs?rev=4b5ea0866de3f66c3a9bf08ec8c83e1678d174c5#4b5ea0866de3f66c3a9bf08ec8c83e1678d174c5"
+version = "0.73.1"
+source = "git+https://github.com/agent-ix/quire-rs?rev=419fa77b0604783f1b11ff2ba711503eac7dd615#419fa77b0604783f1b11ff2ba711503eac7dd615"
 dependencies = [
  "agent-ix-semantic-schema",
  "globset",
@@ -1406,8 +1412,10 @@ dependencies = [
  "jsonschema",
  "loom",
  "num-bigint",
+ "percent-encoding",
  "rayon",
  "regex",
+ "saphyr-parser",
  "serde",
  "serde_json",
  "thiserror",
@@ -1628,6 +1636,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
+]
+
+[[package]]
+name = "saphyr-parser"
+version = "0.0.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0b1b76852c5643f558e7347e4de549474c3ecb7154295a189f4668428c1b453"
+dependencies = [
+ "arraydeque",
+ "thiserror",
 ]
 
 [[package]]

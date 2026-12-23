@@ -197,10 +197,7 @@ impl Generated {
 #[derive(Debug)]
 enum Expect {
     /// The `Debug` text of the decoded value and the bytes it writes.
-    Held {
-        value: String,
-        written: String,
-    },
+    Held { value: String, written: String },
     /// A part of the error text.
     Refused(&'static str),
 }

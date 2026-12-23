@@ -266,7 +266,7 @@ fn projection_markdown_loci_are_unique() {
     ] {
         req["mapping"]["correspondences"][1]["targetLocus"] = json!(locus);
         let result = run(tmp.path(), &req, "success");
-        assert_eq!(result["tools"]["quire-rs"], "0.69.0");
+        assert_eq!(result["tools"]["quire-rs"], "0.73.1");
         let rows: Value =
             serde_json::from_slice(&fs::read(tmp.path().join("out/loci.json")).unwrap()).unwrap();
         assert_eq!(rows[1]["value"], expected);
