@@ -71,7 +71,14 @@ impl Artifact {
         Ok(artifact)
     }
 
-    fn verify(&self, root: &Path) -> io::Result<PathBuf> {
+    /// The recorded path, relative to the run directory.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Locate the subject inside a run and compare its bytes. An absent file
+    /// is reported as `NotFound`.
+    pub fn verify(&self, root: &Path) -> io::Result<PathBuf> {
         if self.path.as_os_str().is_empty()
             || self
                 .path

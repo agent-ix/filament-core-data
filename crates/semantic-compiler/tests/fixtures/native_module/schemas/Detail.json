@@ -1,0 +1,11 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://example.invalid/widget-module/Detail.json",
+	"type": "object",
+	"properties": {
+		"label": { "$ref": "https://example.invalid/provider/Label.json" },
+		"note": { "type": "string" }
+	},
+	"required": ["label"],
+	"unevaluatedProperties": { "not": {} }
+}

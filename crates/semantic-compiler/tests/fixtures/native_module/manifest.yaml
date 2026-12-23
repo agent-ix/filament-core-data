@@ -1,0 +1,21 @@
+name: widget-module
+version: 0.3.0
+semantic:
+  package: agent-ix/widget-module
+artifact_types:
+- name: Report
+  data_schema:
+    schema: schemas/Report.json
+object_types:
+- name: part
+  data_schema:
+    schema: schemas/Part.json
+- name: report
+  body_extraction:
+    yield_pattern:
+      match:
+        code:
+          from: section_body
+          required: true
+        note:
+          from: section_body

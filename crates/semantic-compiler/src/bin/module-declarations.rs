@@ -1,33 +1,8 @@
 //! Prepare one module's native generation input and declaration map.
-use agent_ix_semantic_compiler::frontend::module::Module;
+use agent_ix_semantic_compiler::frontend::module::{schema_documents, Module};
 use ix_trace_rs::implements;
 use serde_json::Value;
 use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
-
-#[implements("FR-155-AC-3")]
-fn schemas(root: &Path) -> Result<BTreeMap<String, Value>, String> {
-    if root.is_symlink() {
-        return Err(format!("schema directory link {}", root.display()));
-    }
-    let mut docs = BTreeMap::new();
-    for entry in fs::read_dir(root).map_err(|e| format!("{}: {e}", root.display()))? {
-        let path = entry.map_err(|e| e.to_string())?.path();
-        if path.extension().is_some_and(|s| s == "json") {
-            if path.is_symlink() {
-                return Err(format!("schema link {}", path.display()));
-            }
-            let file = path
-                .file_name()
-                .unwrap()
-                .to_str()
-                .ok_or("invalid filename")?;
-            let doc = serde_json::from_slice(&fs::read(&path).map_err(|e| e.to_string())?)
-                .map_err(|e| format!("{file}: {e}"))?;
-            docs.insert(format!("schemas/{file}"), doc);
-        }
-    }
-    Ok(docs)
-}
 
 #[implements("FR-155-AC-2")]
 fn emit(source: &Path, core: &Path, namespace: &str) -> Result<BTreeMap<String, Value>, String> {
@@ -90,11 +65,11 @@ fn main() -> Result<(), String> {
             .ok_or("expected module namespace")?;
         emit(Path::new(&source), Path::new(&core), &namespace)?
     } else {
-        schemas(&root.join("schemas"))?
+        schema_documents(&root.join("schemas"))?
     };
     let mut imports = Vec::new();
     for dep in args {
-        imports.extend(schemas(Path::new(&dep))?.into_values());
+        imports.extend(schema_documents(Path::new(&dep))?.into_values());
     }
     let lowered = Module {
         manifest: &manifest,

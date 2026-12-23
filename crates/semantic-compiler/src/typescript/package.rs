@@ -205,6 +205,12 @@ fn banner() -> String {
     )
 }
 
+/// The npm package name of an `owner/name` package identity.
+#[implements("FR-065-AC-1")]
+pub(crate) fn npm_name(owner: &str, name: &str) -> String {
+    format!("@agent-ix/semantic-{owner}__{name}")
+}
+
 #[implements("FR-024-AC-9")]
 fn manifest(owner: &str, name: &str, version: &str, checked: bool) -> String {
     let mut output = String::new();
@@ -220,7 +226,7 @@ fn manifest(owner: &str, name: &str, version: &str, checked: bool) -> String {
     writeln!(
         output,
         "\t\"name\": {},\n\t\"version\": {},\n\t\"license\": {},",
-        literal(&format!("@agent-ix/semantic-{owner}__{name}")),
+        literal(&npm_name(owner, name)),
         literal(version),
         literal(GENERATED_SOURCE_LICENSE)
     )
