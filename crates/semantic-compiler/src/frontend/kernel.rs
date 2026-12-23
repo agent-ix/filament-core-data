@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 
 mod artifact;
 mod lower;
-pub(super) use lower::adjacent_branch;
 pub use artifact::artifact_json;
+pub(super) use lower::adjacent_branch;
 pub use lower::lower_bundle;
 
 const INVENTORY_MISMATCH: &str = "agent-ix.compiler.KERNEL_INVENTORY_MISMATCH";
