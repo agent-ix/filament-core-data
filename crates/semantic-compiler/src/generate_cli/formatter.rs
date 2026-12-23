@@ -1,8 +1,9 @@
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::thread;
 
+use agent_ix_semantic_compiler::support;
 use ix_trace_rs::implements;
 
 use super::read_bounded;
@@ -15,23 +16,22 @@ pub(super) fn pinned(text: &str, path: &str) -> Result<String, String> {
     if path == agent_ix_semantic_compiler::targets::contracts::DESCRIPTOR {
         return Ok(text.to_owned());
     }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let binary = root.join("node_modules/.bin/biome");
     let extension = Path::new(path)
         .extension()
         .and_then(|extension| extension.to_str());
     if !matches!(extension, Some("ts" | "json")) {
         return Ok(text.to_owned());
     }
-    run(&root, &binary, text, path)
-        .map_err(|error| format!("the pinned Biome formatter failed on {path}: {error}"))
+    run(text, path).map_err(|error| format!("the pinned Biome formatter failed on {path}: {error}"))
 }
 
-fn run(root: &Path, binary: &Path, text: &str, path: &str) -> Result<String, String> {
-    let mut child = Command::new(binary)
-        .arg("format")
+fn run(text: &str, path: &str) -> Result<String, String> {
+    // The ignore file concerns files on disk. The text arrives on standard input,
+    // and a bundle is not a Git checkout.
+    let mut child = support::biome()
+        .map_err(|error| error.to_string())?
+        .args(["format", "--vcs-enabled=false"])
         .arg(format!("--stdin-file-path={path}"))
-        .current_dir(root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

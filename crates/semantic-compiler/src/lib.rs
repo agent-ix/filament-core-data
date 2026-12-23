@@ -19,6 +19,7 @@ pub mod projection;
 pub mod qa;
 pub mod release_support;
 pub mod rust_serde;
+pub mod support;
 pub mod sysml;
 pub mod targets;
 
