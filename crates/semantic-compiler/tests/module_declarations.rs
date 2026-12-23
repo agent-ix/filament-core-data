@@ -14,6 +14,7 @@ fn lower(entries: Value, docs: &BTreeMap<String, Value>) -> Result<Value, String
             .to_string();
     Module {
         manifest: &manifest,
+        release: "1.0.0",
         documents: docs,
         imports: &[],
     }
@@ -146,6 +147,54 @@ fn inline_and_provider_fields_preserve_bounds_and_reject_competing_shapes() {
         error.contains("ambiguous schema") && error.contains("oneOf") && error.contains("item"),
         "{error}"
     );
+}
+
+#[trace("TC-2610", "FR-155-AC-10")]
+#[test]
+fn the_release_version_is_the_package_version() {
+    let module = tempfile::tempdir().unwrap();
+    std::fs::create_dir(module.path().join("schemas")).unwrap();
+    std::fs::write(
+        module.path().join("manifest.yaml"),
+        json!({"semantic":{"package":"example/widget"},"version":"0.12.0","object_types":[
+            {"name":"item","data_schema":{"type":"object","properties":{"label":{"type":"string"}}}}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    let run = |arguments: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_module-declarations"))
+            .arg(module.path())
+            .args(arguments)
+            .output()
+            .unwrap()
+    };
+    let released = run(&["--release-version", "0.15.0"]);
+    assert!(
+        released.status.success(),
+        "{}",
+        String::from_utf8_lossy(&released.stderr)
+    );
+    let declarations: Value = serde_json::from_slice(&released.stdout).unwrap();
+    assert_eq!(declarations["ir"]["package"]["version"], "0.15.0");
+    assert_eq!(declarations["ir"]["source"]["version"], "0.12.0");
+    for (arguments, message) in [
+        (vec![], "expected --release-version"),
+        (vec!["--release-version"], "expected a release version"),
+        (vec!["--release-version", "0.15"], "release version"),
+        (vec!["--release-version", "v0.15.0"], "release version"),
+        (vec!["--release-version", "0.15.0-rc.1"], "release version"),
+        (vec!["--release-version", "0.15.0+1"], "release version"),
+        (vec!["--release-version", "0.015.0"], "release version"),
+    ] {
+        let refused = run(&arguments);
+        assert!(
+            !refused.status.success()
+                && refused.stdout.is_empty()
+                && String::from_utf8_lossy(&refused.stderr).contains(message),
+            "{arguments:?}: {refused:?}"
+        );
+    }
 }
 
 #[trace("TC-2443", "FR-155-AC-9")]

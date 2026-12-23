@@ -53,6 +53,13 @@ impl<'a> Version<'a> {
     }
 }
 
+/// The three release numbers of a version, without pre-release and build suffixes.
+/// A text that equals its own release part is a release version.
+#[implements("FR-155-AC-10")]
+pub fn release_part(text: &str) -> Option<String> {
+    Version::parse(text).map(|version| version.release.join("."))
+}
+
 fn split_suffix(text: &str, separator: char) -> Option<(&str, Option<&str>)> {
     match text.split_once(separator) {
         Some((_, "")) => None,
