@@ -117,7 +117,7 @@ To prepare a release archive locally, give the same staging command used by the
 release workflow an explicit version and output directory.
 
 ```sh
-cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin semantic-core-release -- 0.4.5 /tmp/semantic-core-release
+cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin semantic-core-release -- 0.4.6 /tmp/semantic-core-release
 ```
 
 The command generates the versioned TypeSpec and JSON Schema in scratch space.
