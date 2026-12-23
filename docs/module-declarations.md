@@ -77,8 +77,9 @@ Install the locked pnpm dependencies and activate the Poetry environment
 (CPython 3.13, `VIRTUAL_ENV` set). Set `PYO3_PYTHON` to its interpreter.
 Pre-cache the root and dataclass crate locks and the consumer dependencies
 listed in `crates/semantic-compiler/tests/module_records/Cargo.lock.in`.
-The other two provider sets, 0.4.4 and the 0.5.0 relation carrier, ship in
-this repository.
+The 0.5.0 relation carrier ships in this repository. The test reads the 0.4.4
+provider set from commit `0c557b802b2eac3448c275d1c6f6fd903f6da75f`, so run it
+in a clone that holds that commit.
 
 ```sh
 ix-build run --owner peter@draco:FCD-layer3 --ticket PLAT-62 --class block -- \

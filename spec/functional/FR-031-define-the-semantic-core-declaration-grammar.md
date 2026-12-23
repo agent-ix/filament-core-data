@@ -43,7 +43,7 @@ constraint, relation, operation, clause reference, and enum value.
 - `TypeRef` SHALL be `{ target: TypeRefTarget; multiplicity?: Multiplicity; unit?: UnitSymbol; decimal?: DecimalPolicy }` where `TypeRefTarget` is the adjacent helper union for `SemanticId` or `KernelScalar`, and `DecimalPolicy` is `{ precision: int32; scale: int32 }` with `@minValue(1)` and `@maxValue(38)` on `precision` and `@minValue(0)` on `scale`, the ranges [FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md) gives the IR's decimal policy.
 - `FieldDecl` SHALL be `{ name: Identifier; type: TypeRef; identity?: boolean; nullable?: boolean; default?: DefaultDecl; doc?: string; constraints?: ConstraintDecl[] }` where `DefaultDecl` is `{ kind: DefaultKind; value?: unknown }` and `DefaultKind` enumerates `semantic`, `representation`, `migration`.
 - Each per-keyword constraint model SHALL carry `keyword: ConstraintKeyword.<member>` and exactly the FR-029 operands for that keyword, so the emitted schema closes both the keyword set and each operand shape.
-- The active `0.4.4` `RelationDecl` SHALL be `{ verb: Identifier; category: EdgeCategory; composite?: boolean; target: SemanticId; multiplicity?: Multiplicity }`.
+- The active `0.4.5` `RelationDecl` SHALL be `{ verb: Identifier; category: EdgeCategory; composite?: boolean; target: SemanticId; multiplicity?: Multiplicity }`.
 - `OperationDecl` SHALL be `{ name: Identifier; params: FieldDecl[]; returns?: TypeRef; pre?: ClauseRef[]; post?: ClauseRef[] }`.
 - `ClauseRef` SHALL be `{ language: ClauseLanguage; clauseId: Identifier; sourceSpan?: SourceLocus }`.
 - `EnumValue` SHALL be `{ value: EnumValueName; doc?: string }`. An enum member name SHALL start with a letter or underscore; it MAY contain letters, digits and underscores, with single hyphens between nonempty name segments.
@@ -62,9 +62,9 @@ constraint, relation, operation, clause reference, and enum value.
 
 ### Selectable relationship carrier
 
-- The `0.5.0` relationship carrier SHALL be independently selectable from `packages/semantic-core/relation-carrier/` and the Rust schema crate. The required relationship members are a breaking pre-1.0 carrier change. The TypeSpec package, embedded default bundle, and generated kernel targets retain the published `0.4.4` shape until the producer adopts the new carrier.
+- The `0.5.0` relationship carrier SHALL be independently selectable from `packages/semantic-core/relation-carrier/` and the Rust schema crate. The required relationship members are a breaking pre-1.0 carrier change. The TypeSpec package, embedded default bundle, and generated kernel targets retain the published `0.4.5` shape until the producer adopts the new carrier.
 - Its `RelationDecl` SHALL be `{ name: Identifier; verb: Identifier; category: EdgeCategory; composite?: boolean; target: SemanticId; sourceMultiplicity: Multiplicity; multiplicity: Multiplicity; sourceSpan: RelationSourceSpan }`.
-- The `0.5.0` carrier SHALL reference the existing `0.4.4` definitions of `Identifier`, `EdgeCategory`, `SemanticId`, and `Multiplicity`.
+- The `0.5.0` carrier SHALL reference the existing `0.4.5` definitions of `Identifier`, `EdgeCategory`, `SemanticId`, and `Multiplicity`.
 - The `multiplicity` member carries the target bound. Both bounds are required in the carrier. When the authored source bound is absent, the row producer supplies lower zero with no upper bound and with both flags false. The authored target bound is required. The producer SHALL refuse an inverted bound at either end.
 - `RelationSourceSpan` SHALL have the `SourceLocus` coordinates with both end coordinates required. For a Markdown relationship row, the producer SHALL carry its bundle-relative path and 1-based whole-row span ending one byte past the row.
 - The `0.5.0` producer SHALL enforce uniqueness by exact `name` within the declaration set. Distinct names may share the same verb and target.
@@ -82,7 +82,7 @@ rule SHALL have a negative fixture:
 - A `DecimalPolicy.scale` SHALL be at most its `precision`.
 - `TypeRef.unit` SHALL appear only when `target` is a `KernelScalar` other than `Boolean`, `Bytes`, `JsonObject`, `String`, `UUID`.
 - `OperationDecl.returns` SHALL NOT carry `unit`.
-- Within one declaration set, `FieldDecl` and `OperationDecl` SHALL be unique by `name`, `params` by `name`, the `0.4.4` `RelationDecl` by (`verb`, `target`), `EnumValue` by `value`, and `ClauseRef` by `clauseId`, where a `clauseId` shared between `pre` and `post` names one clause.
+- Within one declaration set, `FieldDecl` and `OperationDecl` SHALL be unique by `name`, `params` by `name`, the `0.4.5` `RelationDecl` by (`verb`, `target`), `EnumValue` by `value`, and `ClauseRef` by `clauseId`, where a `clauseId` shared between `pre` and `post` names one clause.
 - `FieldDecl.identity: true` SHALL appear only on a field whose multiplicity is `1..1` and whose target is not `JsonObject`.
 
 ## Constraints

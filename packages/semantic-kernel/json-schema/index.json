@@ -1,6 +1,6 @@
 {
 	"$comment": "Issue #11, FR-088. An index over packages/semantic-core/generated/json-schema/, never a copy of it.",
-	"base": "https://schemas.agent-ix.org/semantic-core/0.4.4/",
+	"base": "https://schemas.agent-ix.org/semantic-core/0.4.5/",
 	"license": "AGPL-3.0-or-later",
 	"publication": {
 		"published": false,

@@ -15,6 +15,30 @@ const TARGETS: [(&str, &str); 4] = [
     ("python-dataclass", "dataclass"),
 ];
 const CONSUMER_LOCK: &str = include_str!("Cargo.lock.in");
+/// Commit whose tree holds the semantic-core 0.4.4 schemas that Process refers to.
+const CORE_044_REVISION: &str = "0c557b802b2eac3448c275d1c6f6fd903f6da75f";
+
+fn core_044_schemas(workspace: &Path, destination: &Path) {
+    let git = || {
+        let mut command = Command::new("git");
+        command
+            .args(["--no-replace-objects", "--no-lazy-fetch", "-C"])
+            .arg(workspace);
+        command
+    };
+    let directory = format!("{CORE_044_REVISION}:packages/semantic-core/generated/json-schema");
+    let listing =
+        String::from_utf8(output(git().args(["ls-tree", "--name-only", &directory]))).unwrap();
+    fs::create_dir_all(destination).unwrap();
+    for name in listing.lines().filter(|name| name.ends_with(".json")) {
+        let blob = output(git().arg("show").arg(format!("{directory}/{name}")));
+        fs::write(destination.join(name), blob).unwrap();
+    }
+    assert_eq!(
+        read(&destination.join("FieldDecl.json"))["$id"],
+        "https://schemas.agent-ix.org/semantic-core/0.4.4/FieldDecl.json"
+    );
+}
 
 fn output(command: &mut Command) -> Vec<u8> {
     let result = command.output().unwrap();
@@ -360,6 +384,8 @@ fn qualify(
     let root = tempfile::tempdir().unwrap();
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let packaged = workspace.join("packages/semantic-core");
+    let core_044 = root.path().join("core-0.4.4");
+    core_044_schemas(&workspace, &core_044);
     let core = input_path("PLAT62_CORE");
     assert_eq!(read(&core.join("package.json"))["version"], "0.4.5");
     let mut inventory = Vec::new();
@@ -373,7 +399,7 @@ fn qualify(
             },
         ),
     ] {
-        let mut deps = vec![packaged.join("generated/json-schema")];
+        let mut deps = vec![core_044.clone()];
         if module == "business" {
             deps.extend([
                 packaged.join("relation-carrier/generated/json-schema"),

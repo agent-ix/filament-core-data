@@ -12,7 +12,7 @@
 	"options": {
 		"target": "json-schema",
 		"indexPath": "packages/semantic-kernel/json-schema/index.json",
-		"semanticCoreVersion": "0.4.4",
+		"semanticCoreVersion": "0.4.5",
 		"schemaMediaType": "application/schema+json",
 		"indexMediaType": "application/json",
 		"instanceMediaType": "application/json",
