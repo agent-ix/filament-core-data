@@ -35,8 +35,8 @@ authored rows in `spec/tests.md` and leave those three outputs untracked.
 
 ## Running tests locally
 
-Install Poetry and pnpm, then run `make install` from the repository root. This
-creates the repository's `.venv` and installs the Node dependencies. Run
+Install Node 26, Poetry and pnpm, then run `make install` from the repository
+root. This creates the repository's `.venv` and installs the Node dependencies. Run
 `make test` for the default test gate or `make test-all` when the Rust toolchain
 is also available. Both commands check for Poetry and an executable
 `.venv/bin/python` before running tests; the Node tests use that interpreter
