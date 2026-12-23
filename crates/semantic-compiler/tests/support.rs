@@ -48,16 +48,16 @@ fn typespec_names_an_absent_or_unsupported_node_and_keeps_the_output() {
     };
     let absent = refusal();
     assert!(
-        absent.contains("Node.js 22") && absent.contains("no Node.js"),
+        absent.contains("Node.js 26") && absent.contains("no Node.js"),
         "{absent}"
     );
 
     let node = tools.join("node");
-    fs::write(&node, "#!/bin/sh\necho v24.1.0\n").unwrap();
+    fs::write(&node, "#!/bin/sh\necho v22.22.1\n").unwrap();
     fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).unwrap();
     let unsupported = refusal();
     assert!(
-        unsupported.contains("Node.js 22") && unsupported.contains("v24.1.0"),
+        unsupported.contains("Node.js 26") && unsupported.contains("v22.22.1"),
         "{unsupported}"
     );
 }

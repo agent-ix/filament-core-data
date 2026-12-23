@@ -17,13 +17,13 @@ need these tools on `PATH`:
 |---|---|
 | Download, verification and extraction | `curl`, `sha256sum`, `tar`, `gzip` |
 | Setup | CPython 3.13 |
-| `compile` for a TypeSpec package | Node.js 22 |
+| `compile` for a TypeSpec package | Node.js 26 |
 | `compile` for a spec bundle, and `inspect` | Nothing else |
-| `module-declarations` | Nothing else. With `--typespec`, Node.js 22 |
+| `module-declarations` | Nothing else. With `--typespec`, Node.js 26 |
 | `generate` for `rust`, `typescript` and `json-schema` | Nothing else |
 | `generate` for `python-pydantic-v2` | CPython 3.13 and the setup command |
 
-Node.js must be major version 22 and Python must be CPython 3.13. The TypeSpec
+Node.js must be major version 26 and Python must be CPython 3.13. The TypeSpec
 compiler, the Biome formatter and the Python generator are in the bundle.
 
 ## Download and verify
@@ -165,7 +165,7 @@ cat > sensors/schemas/Reading.json <<'JSON'
     "fields": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/FieldDecl.json" }
+      "items": { "$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/FieldDecl.json" }
     }
   },
   "required": ["fields"]
@@ -239,17 +239,21 @@ semantic-compiler inspect --ir station.ir.json
 
 `module-declarations` turns the object types of a module into a Semantic IR
 document and a map from each registered name to its generated type. The schemas
-of `sensors` refer to semantic-core, which is a public npm package.
+of `sensors` refer to semantic-core, which is an npm package. This bundle goes with
+`@agent-ix/semantic-core` 0.4.6, which is made for the TypeSpec version in the
+bundle. Its public download is pending the publication decision, so this address
+answers only after that version is published.
 
 ```sh semantic-core
-curl --fail --location --remote-name https://registry.npmjs.org/@agent-ix/semantic-core/-/semantic-core-0.4.5.tgz
+curl --fail --location --remote-name https://registry.npmjs.org/@agent-ix/semantic-core/-/semantic-core-0.4.6.tgz
 mkdir -p semantic-core
-tar -xzf semantic-core-0.4.5.tgz -C semantic-core --strip-components=1
+tar -xzf semantic-core-0.4.6.tgz -C semantic-core --strip-components=1
 ```
 
 Read the declarations from the module's JSON Schemas, or from its TypeSpec
 source with `--typespec`. That option takes the source, the `main.tsp` of
-semantic-core and the namespace to read.
+semantic-core and the namespace to read. It refuses a semantic-core package for
+another TypeSpec version and names both versions.
 
 ```sh declarations
 module-declarations sensors semantic-core/generated/json-schema > sensors-schemas.json

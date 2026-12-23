@@ -11,8 +11,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use ix_trace_rs::implements;
+use serde_json::Value;
 
-const NODE_MAJOR: &str = "22";
+const NODE_MAJOR: &str = "26";
+const COMPILER_MANIFEST: &str = "node_modules/@typespec/compiler/package.json";
 const PRODUCER: [&str; 2] = ["-m", "python_backend.runner.seam"];
 
 /// Where Python looks for the installed packages below a bundle's `python`.
@@ -37,6 +39,15 @@ pub enum SupportError {
     },
     /// Node.js is absent or has another major version, which is given.
     Node(Option<String>),
+    /// The semantic-core package is for another TypeSpec version.
+    SemanticCore {
+        /// The version of the semantic-core package.
+        version: String,
+        /// The TypeSpec version that the package needs.
+        needed: String,
+        /// The TypeSpec version that the commands use.
+        carried: String,
+    },
     /// Setup did not bind the Python directory to a present CPython 3.13.
     Python(PathBuf),
 }
@@ -58,6 +69,15 @@ impl fmt::Display for SupportError {
                     "TypeSpec needs Node.js {NODE_MAJOR}, and PATH has {found}"
                 )
             }
+            Self::SemanticCore {
+                version,
+                needed,
+                carried,
+            } => write!(
+                out,
+                "semantic-core {version} is for TypeSpec {needed}, and this compiler has \
+                 TypeSpec {carried}. Use the semantic-core version that the author guide states"
+            ),
             Self::Python(directory) => write!(
                 out,
                 "Python generation needs CPython 3.13. Run the setup command: {} {}",
@@ -145,11 +165,51 @@ pub fn typespec(script: &str) -> Result<Command, SupportError> {
     let root = root()?;
     required(
         "the package @typespec/compiler",
-        root.join("node_modules/@typespec/compiler/package.json"),
+        root.join(COMPILER_MANIFEST),
     )?;
     let mut command = isolated("node");
     command.arg(root.join("crates/semantic-compiler/typespec").join(script));
     Ok(command)
+}
+
+/// Require a semantic-core package made for the TypeSpec version of the commands.
+///
+/// `entrypoint` is the package's `main.tsp`.
+///
+/// # Errors
+///
+/// Names the version of the package and both TypeSpec versions when they differ,
+/// and the package's or the TypeSpec compiler's manifest when it is absent.
+#[implements("FR-190-AC-9")]
+pub fn check_semantic_core(entrypoint: &Path) -> Result<(), SupportError> {
+    compare_semantic_core(entrypoint, &root()?)
+}
+
+fn compare_semantic_core(entrypoint: &Path, root: &Path) -> Result<(), SupportError> {
+    let core = manifest(
+        "the package.json of semantic-core",
+        entrypoint.with_file_name("package.json"),
+    )?;
+    let compiler = manifest("the package @typespec/compiler", root.join(COMPILER_MANIFEST))?;
+    let stated = |version: &Value| version.as_str().unwrap_or("(not stated)").to_owned();
+    let needed = &core["peerDependencies"]["@typespec/compiler"];
+    let carried = &compiler["version"];
+    if needed.is_string() && needed == carried {
+        return Ok(());
+    }
+    Err(SupportError::SemanticCore {
+        version: stated(&core["version"]),
+        needed: stated(needed),
+        carried: stated(carried),
+    })
+}
+
+fn manifest(name: &'static str, path: PathBuf) -> Result<Value, SupportError> {
+    let path = required(name, path)?;
+    std::fs::read(&path)
+        .map_err(|error| error.to_string())
+        .and_then(|bytes| serde_json::from_slice(&bytes).map_err(|error| error.to_string()))
+        .map_err(|error| SupportError::Location(format!("{}: {error}", path.display())))
 }
 
 /// Biome's name for the package that carries its executable for this host.
@@ -251,17 +311,51 @@ mod tests {
 
     #[test]
     #[trace("FR-190-AC-9", "TC-2598")]
-    fn only_node_22_is_admitted_and_the_version_found_is_named() {
-        admit_node(Some("v22.22.1")).unwrap();
-        for found in ["v20.19.0", "v24.0.0", "v220.0.0", "22.1.0", ""] {
+    fn only_node_26_is_admitted_and_the_version_found_is_named() {
+        admit_node(Some("v26.13.1")).unwrap();
+        for found in ["v22.22.1", "v24.0.0", "v260.0.0", "26.1.0", ""] {
             let message = admit_node(Some(found)).unwrap_err().to_string();
-            assert!(message.contains("Node.js 22"), "{message}");
+            assert!(message.contains("Node.js 26"), "{message}");
             assert!(message.ends_with(found), "{message}");
         }
         assert!(admit_node(None)
             .unwrap_err()
             .to_string()
-            .contains("Node.js 22"));
+            .contains("Node.js 26"));
+    }
+
+    #[test]
+    #[trace("FR-190-AC-9", "TC-2598")]
+    fn semantic_core_for_another_typespec_version_is_named() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("support");
+        let core = directory.path().join("semantic-core");
+        let write = |path: PathBuf, text: &str| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        write(root.join(COMPILER_MANIFEST), r#"{"version":"3.2.1"}"#);
+        let entrypoint = core.join("main.tsp");
+        let refusal = || {
+            compare_semantic_core(&entrypoint, &root)
+                .unwrap_err()
+                .to_string()
+        };
+        write(entrypoint.clone(), "");
+        assert!(refusal().contains("the package.json of semantic-core is missing"));
+
+        let package = |needed: &str| {
+            format!(r#"{{"version":"0.9.8","peerDependencies":{{"@typespec/compiler":"{needed}"}}}}"#)
+        };
+        write(core.join("package.json"), &package("3.2.0"));
+        let message = refusal();
+        for named in ["semantic-core 0.9.8", "TypeSpec 3.2.0", "TypeSpec 3.2.1"] {
+            assert!(message.contains(named), "{message}");
+        }
+        write(core.join("package.json"), r#"{"version":"0.9.8"}"#);
+        assert!(refusal().contains("(not stated)"));
+        write(core.join("package.json"), &package("3.2.1"));
+        compare_semantic_core(&entrypoint, &root).unwrap();
     }
 
     #[test]
