@@ -598,7 +598,7 @@ active test cases for those criteria.
 | TC-622 | A union variant whose `payloadType` no type declares is rejected at that variant's locus; two variants sharing one payload type are accepted | Unit | P0 | FR-038-AC-7 |
 | TC-623 | An export added and removed produces the stated result | Unit | P0 | FR-038-AC-8 |
 | TC-624 | Every register row's `sources` resolve, and every listed issue #19 criterion is quoted in its row and covered by a case | Unit | P0 | FR-038-AC-9, FR-038-CON-1, FR-038-CON-2 |
-| TC-625 | The register omits the closed serialization parity area and its linked closure evidence matches the agreement and divergence reports for all 115 kernel documents | Static | P0 | FR-038-CON-3 |
+| TC-625 | The register omits the closed serialization parity area and its linked closure evidence matches the agreement and divergence reports for all 118 kernel documents | Static | P0 | FR-038-CON-3 |
 | TC-626 | Adding a case to the corpus raises the coverage account's `totalCases` by one | Unit | P0 | FR-039-AC-1 |
 | TC-627 | `thresholds.json` declares a `proposed` row for each of issues #19, #21, #22, and #23 with all four thresholds and an owning issue | Unit | P0 | FR-039-AC-2 |
 | TC-628 | Every catalogued mutation is detected by at least one case; suppressing a detecting case drops the score and fails the gate | Unit | P0 | FR-039-AC-3, FR-039-CON-3 |
@@ -1422,7 +1422,10 @@ active test cases for those criteria.
 | TC-1923 | Check edge targets, omitted and supplied verbs, malformed entries and extension keys. | Unit | P0 | FR-150-AC-2 |
 | TC-1924 | Validate optional module pins, exact versions and profile ownership and values. | Unit | P0 | FR-150-AC-3 |
 | TC-1925 | Pack the module, compare generated and embedded bytes, and refuse release drift. | Integration | P0 | FR-150-AC-4 |
-| TC-1926 | Stage npm 0.1.0 and 0.1.1 from one source, compare the unchanged 1.0.0 contract and profile, and reject an incorrect baseline, malformed, prerelease or earlier npm version. | Integration | P0 | FR-150-AC-4, FR-150-AC-5 |
+| TC-1926 | Stage npm 0.1.0 and 0.1.1 from one source, compare the unchanged 1.1.0 and 1.0.0 contracts and profiles, and reject an incorrect baseline, malformed, prerelease or earlier npm version. | Integration | P0 | FR-150-AC-4, FR-150-AC-5 |
+| TC-2630 | Check `owner` as a plain name, a reference and an owner with a steward, and refuse empty, null, mistyped, list and ownerless values. | Unit | P0 | FR-150-AC-6 |
+| TC-2631 | Check the three `sourcing` states with and without a source, and refuse `sourced` without one, unknown or differently cased states and mistyped values. | Unit | P0 | FR-150-AC-7 |
+| TC-2632 | Compare the retained 1.0.0 record schema with 1.1.0 and find no difference except `owner` and `sourcing`. | Unit | P0 | FR-150-AC-8 |
 | TC-1819 | A `@relationship` whose decorator `category` disagrees with the loaded edge vocabulary's declared `category` for that verb is refused `EDGE_CATEGORY_MISMATCH` | Unit | P1 | FR-094-AC-16 |
 
 ## Option Permutation Matrix
@@ -2092,6 +2095,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | EC-154 | Two documents whose titles differ only by case (`Status`, `status`) | FR-093, FR-095 | TC-1334, TC-1347 | A lowercasing slug folds two names into one identity set, or a case-only difference is refused as a duplicate name although the shared rule mints two distinct identity sets |
 | EC-161 | An author-named artifact whose `displayName` equals the alias a constrained field mints (`NoteRevision` beside `Note.revision`, `DUPLICATE_IDENTITY`), two enumeration values whose slugs coincide (`a_b`, `a__b`, `UNSLUGGABLE_NAME`), and a name carrying `_` (`Config_Version`, slugged to `Config-Version` on both sides) | FR-093, FR-095 | TC-1334, TC-1351, TC-1352, TC-1353, TC-1354 | The frontend assumes the slug is injective and emits two nodes under one identity, which the reader refuses as `DUPLICATE_IDENTITY` only after the document is written; or one frontend keeps the `type` name verbatim and the other slugs it |
 | TC-1812 | The emitted `EnumValue` schema accepts a kebab-case spelling and refuses names with a leading digit, leading hyphen, trailing hyphen or repeated hyphens | Unit | P0 | FR-031-AC-9 |
+| TC-2634 | The emitted `Rfc3339Instant` schema accepts offsets, fractions and second 60, refuses each component out of range and every other spelling, and an importing module's property references it | Unit | P0 | FR-031-AC-13 |
 | TC-1909 | Only the `filament.meaning.model.value-type/v1` construct may add optional `target`; a record value type with `target` is refused while aliases and target-free value types retain their existing admission, in the Rust reader, the Node reader and the published schema | Unit | P0 | FR-142-AC-17 |
 | TC-1910 | The readers and published schema carry bounded and unbounded Rational value types, defer Filament's bound interpretation, and refuse out-of-scope Rational members and invalid constraint envelopes. | Unit | P0 | FR-142-AC-18 |
 | TC-1911 | The public lift preserves authored Boolean and Integer targets and exact Int bounds in a module construct, and refuses missing, duplicate, invalid and unsupported bindings. | Integration | P0 | FR-143-AC-13 |
