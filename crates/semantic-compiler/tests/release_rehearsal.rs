@@ -15,6 +15,83 @@ fn document(run: &Path, path: &str) -> Result<Value> {
     Ok(serde_json::from_slice(&fs::read(run.join(path))?)?)
 }
 
+/// Check the release directory, the archived executable, and that the bill of
+/// materials names every component with a notice in the bundle.
+fn verify_bundle(run: &Path, provenance: &Value, inventory: &Value) -> Result<()> {
+    let candidate = &provenance["candidate"];
+    let version = candidate["compilerVersion"].as_str().ok_or("no version")?;
+    let name = format!("semantic-compiler-{version}-x86_64-linux");
+    let release = run.join("candidate/release");
+    let archive = release.join(format!("{name}.tar.gz"));
+    assert_eq!(
+        candidate["bundle"]["archive"]["path"]
+            .as_str()
+            .map(Path::new),
+        Some(archive.as_path())
+    );
+    assert_eq!(
+        fs::read_to_string(release.join("SHA256SUMS"))?,
+        format!(
+            "{}  semantic-compiler-{version}-source.tar\n{}  {name}.tar.gz\n",
+            candidate["archive"]["sha256"].as_str().ok_or("no digest")?,
+            candidate["bundle"]["archive"]["sha256"]
+                .as_str()
+                .ok_or("no digest")?
+        )
+    );
+    assert_eq!(fs::read_dir(&release)?.count(), 3);
+    assert_eq!(
+        document(run, "candidate/bundle-substitution.json")?["subject"],
+        candidate["bundle"]["archive"]
+    );
+    let executable = Command::new("tar")
+        .arg("-xzOf")
+        .arg(&archive)
+        .arg(format!("{name}/bin/semantic-compiler"))
+        .output()?;
+    assert!(executable.status.success());
+    assert_eq!(
+        candidate["binary"]["sha256"],
+        format!("{:x}", Sha256::digest(&executable.stdout))
+    );
+
+    let components = inventory["bundleComponents"]
+        .as_array()
+        .ok_or("no bundle components")?;
+    let listing = Command::new("tar").arg("-tzf").arg(&archive).output()?;
+    let listing = String::from_utf8(listing.stdout)?;
+    let notices = listing
+        .lines()
+        .filter(|path| path.starts_with(&format!("{name}/notices/")) && !path.ends_with('/'))
+        .count();
+    assert_eq!(notices, components.len());
+    let lock = fs::read_to_string(run.join("candidate/unpacked/source/Cargo.lock"))?;
+    for name in ["quire-rs", "ix-trace-rs"] {
+        let source = components
+            .iter()
+            .find(|component| component["name"] == name)
+            .and_then(|component| component["source"].as_str())
+            .ok_or(name)?;
+        let (repository, commit) = source.split_once(" at commit ").ok_or("no commit")?;
+        assert_eq!(repository, format!("https://github.com/agent-ix/{name}"));
+        assert!(lock.contains(&format!("#{commit}\"")), "{source}");
+    }
+    for name in [
+        "Rust standard library",
+        "@biomejs/cli-linux-x64",
+        "@typespec/compiler",
+        "datamodel-code-generator",
+        "pathspec",
+        "serde",
+    ] {
+        assert!(
+            components.iter().any(|component| component["name"] == name),
+            "{name}"
+        );
+    }
+    Ok(())
+}
+
 #[test]
 #[ignore = "builds three independent source archives and requires host isolation plus pinned packaging tools"]
 #[trace(
@@ -25,6 +102,19 @@ fn document(run: &Path, path: &str) -> Result<Value> {
     "TC-2440",
     "TC-2441",
     "TC-2442",
+    "TC-2590",
+    "TC-2591",
+    "TC-2592",
+    "TC-2593",
+    "TC-2594",
+    "TC-2595",
+    "TC-2596",
+    "TC-2597",
+    "TC-2598",
+    "TC-2599",
+    "TC-2600",
+    "TC-2601",
+    "TC-2603",
     "FR-158-AC-1",
     "FR-158-AC-2",
     "FR-158-AC-3",
@@ -35,6 +125,19 @@ fn document(run: &Path, path: &str) -> Result<Value> {
     "FR-158-AC-9",
     "FR-170-AC-1",
     "FR-171-CON-2",
+    "FR-190-AC-1",
+    "FR-190-AC-2",
+    "FR-190-AC-3",
+    "FR-190-AC-4",
+    "FR-190-AC-5",
+    "FR-190-AC-6",
+    "FR-190-AC-7",
+    "FR-190-AC-8",
+    "FR-190-AC-9",
+    "FR-190-AC-10",
+    "FR-190-AC-11",
+    "FR-190-AC-12",
+    "FR-190-AC-14",
     "NFR-040-AC-1",
     "NFR-040-AC-2",
     "NFR-040-AC-3",
@@ -170,6 +273,8 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
         .iter()
         .all(|entry| entry["dependencies"].is_object() || entry["dependencies"].is_array()));
 
+    verify_bundle(&run, &provenance, &inventory)?;
+
     let input = document(&run, "repeatability-inputs.json")?;
     assert_eq!(input["stageToolsAndLocksMatch"], true);
     assert_eq!(input["canaryPackagingInputsMatch"], true);
@@ -177,7 +282,7 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let pairs = reproducibility
         .as_array()
         .ok_or("missing archive comparisons")?;
-    assert_eq!(pairs.len(), 4);
+    assert_eq!(pairs.len(), 5);
     assert!(pairs.iter().all(
         |entry| entry["equal"] == true && entry["first"]["sha256"] == entry["second"]["sha256"]
     ));
@@ -277,6 +382,21 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let receipt = document(&run, "qualification-inputs.json")?;
     assert_eq!(receipt["sourceRevision"], candidate);
     assert_eq!(receipt["technicalHolds"], serde_json::json!([]));
+    assert_eq!(
+        receipt["authorWorkflows"],
+        serde_json::json!({"x86_64-linux": {
+            "bundleSha256": receipt["subjects"]["bundle-x86_64-linux"]["sha256"],
+            "failure": null,
+        }})
+    );
+    assert_eq!(
+        assessment["qualification"]["technicalHolds"],
+        serde_json::json!([])
+    );
+    assert_eq!(
+        assessment["publicDownload"],
+        "pending the publication decision"
+    );
     let compatibility = fs::read_to_string(run.join("compatibility-checks.log"))?;
     assert_eq!(
         compatibility.lines().last(),

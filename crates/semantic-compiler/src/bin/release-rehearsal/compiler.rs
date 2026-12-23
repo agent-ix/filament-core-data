@@ -12,6 +12,7 @@ use crate::artifacts::{
     channel, extract, invalid, json_file, logged, stage_archive, substitution_refusal, text,
     Result, Runner, Subject,
 };
+use crate::bundle::{Bundle, Staging};
 
 const FIXTURE: &str = "test/fixtures/compiler/shared/typespec/scalars-and-records";
 
@@ -29,6 +30,17 @@ pub(super) struct Compiler {
     pub(super) schema_subjects: Vec<Subject>,
     pub(super) build_inputs: Vec<Subject>,
     pub(super) tools: Value,
+    /// The bundle that carries `binary`. A baseline runs from its source tree.
+    pub(super) bundle: Option<Bundle>,
+}
+
+/// How a staged compiler reaches the checks that run it.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Delivery {
+    /// The bundle an author receives.
+    Bundle,
+    /// The archive's own source installation, which every revision supports.
+    Source,
 }
 
 impl Compiler {
@@ -39,6 +51,7 @@ impl Compiler {
         revision: &str,
         root: PathBuf,
         substitute: &Path,
+        delivery: Delivery,
     ) -> Result<Self> {
         fs::create_dir(&root)?;
         let archive = stage_archive(checkout, revision, root.join("compiler-source.tar"))?;
@@ -94,30 +107,27 @@ impl Compiler {
         )?;
         let workspace: Value = serde_json::from_slice(&fs::read(&metadata)?)?;
         let compiler_version = compiler_version(&workspace)?;
-        let install = root.join("installed");
-        let target = root.join("compiler-target");
-        logged(
-            runner
-                .cargo(&source, &[], &rust_channel)?
-                .args([
-                    "install",
-                    "--offline",
-                    "--locked",
-                    "--debug",
-                    "-j",
-                    "4",
-                    "--bin",
-                    "semantic-compiler",
-                    "--path",
-                    "crates/semantic-compiler",
-                    "--root",
-                ])
-                .arg(&install)
-                .env("CARGO_TARGET_DIR", &target),
-            &root.join("install.log"),
-        )?;
-        let binary = Subject::new(install.join("bin/semantic-compiler"))?;
-        let compiler = Self {
+        prepare_frontend(runner, &source, &root)?;
+        let (installed, bundle) = match delivery {
+            Delivery::Source => (source_install(runner, &source, &root, &rust_channel)?, None),
+            Delivery::Bundle => {
+                prepare_generators(runner, &source, &root)?;
+                let bundle = Staging {
+                    runner,
+                    source_archive: &archive,
+                    source: &source,
+                    root: &root,
+                    version: &compiler_version,
+                    channel: &rust_channel,
+                    epoch: &repository_epoch(checkout, revision)?,
+                    metadata: &workspace,
+                }
+                .stage(substitute)?;
+                (bundle.root.clone(), Some(bundle))
+            }
+        };
+        let binary = Subject::new(installed.join("bin/semantic-compiler"))?;
+        Ok(Self {
             revision: revision.to_owned(),
             archive,
             binary,
@@ -129,50 +139,8 @@ impl Compiler {
             schema_subjects,
             build_inputs,
             tools,
-        };
-        compiler.prepare_frontend(runner)?;
-        Ok(compiler)
-    }
-
-    #[implements("FR-158-AC-1", "FR-158-AC-9")]
-    fn prepare_frontend(&self, runner: &Runner) -> Result<()> {
-        logged(
-            runner.command(&self.source, "pnpm", &[])?.args([
-                "install",
-                "--frozen-lockfile",
-                "--ignore-scripts",
-                "--registry",
-                "https://registry.npmjs.org",
-            ]),
-            &self.root.join("pnpm-install.log"),
-        )?;
-        logged(
-            runner
-                .command(&self.source, "pnpm", &[])?
-                .args(["list", "--depth", "0", "--json"]),
-            &self.root.join("generator-npm-dependencies.json"),
-        )
-    }
-
-    #[implements("FR-158-AC-3", "FR-158-AC-9", "NFR-040-AC-3")]
-    pub(super) fn prepare_generators(&self, runner: &Runner) -> Result<()> {
-        logged(
-            runner
-                .command(&self.source, "poetry", &[])?
-                .args(["env", "use", "python3.13"]),
-            &self.root.join("python-environment.log"),
-        )?;
-        logged(
-            runner.command(&self.source, "poetry", &[])?.args([
-                "install",
-                "--only",
-                "python-backend",
-                "--no-root",
-                "--no-interaction",
-            ]),
-            &self.root.join("python-install.log"),
-        )?;
-        Ok(())
+            bundle,
+        })
     }
 
     #[implements("FR-158-AC-1", "FR-158-AC-6")]
@@ -253,7 +221,7 @@ impl Compiler {
                 .env("CARGO_TARGET_DIR", &target),
             &self.root.join("build-reader.log"),
         )?;
-        let adapter_path = self.root.join("installed/bin/rust-reader");
+        let adapter_path = self.root.join("rust-reader");
         fs::copy(
             target.join("debug/agent-ix-conformance-adapter"),
             &adapter_path,
@@ -339,6 +307,76 @@ impl Compiler {
     }
 }
 
+fn source_install(
+    runner: &Runner,
+    source: &Path,
+    root: &Path,
+    rust_channel: &str,
+) -> Result<PathBuf> {
+    let install = root.join("installed");
+    logged(
+        runner
+            .cargo(source, &[], rust_channel)?
+            .args([
+                "install",
+                "--offline",
+                "--locked",
+                "--debug",
+                "-j",
+                "4",
+                "--bin",
+                "semantic-compiler",
+                "--path",
+                "crates/semantic-compiler",
+                "--root",
+            ])
+            .arg(&install)
+            .env("CARGO_TARGET_DIR", root.join("compiler-target")),
+        &root.join("install.log"),
+    )?;
+    Ok(install)
+}
+
+#[implements("FR-158-AC-1", "FR-158-AC-9")]
+fn prepare_frontend(runner: &Runner, source: &Path, root: &Path) -> Result<()> {
+    logged(
+        runner.command(source, "pnpm", &[])?.args([
+            "install",
+            "--frozen-lockfile",
+            "--ignore-scripts",
+            "--registry",
+            "https://registry.npmjs.org",
+        ]),
+        &root.join("pnpm-install.log"),
+    )?;
+    logged(
+        runner
+            .command(source, "pnpm", &[])?
+            .args(["list", "--depth", "0", "--json"]),
+        &root.join("generator-npm-dependencies.json"),
+    )
+}
+
+#[implements("FR-158-AC-3", "FR-158-AC-9", "NFR-040-AC-3")]
+fn prepare_generators(runner: &Runner, source: &Path, root: &Path) -> Result<()> {
+    logged(
+        runner
+            .command(source, "poetry", &[])?
+            .args(["env", "use", "python3.13"]),
+        &root.join("python-environment.log"),
+    )?;
+    logged(
+        runner.command(source, "poetry", &[])?.args([
+            "install",
+            "--only",
+            "python-backend",
+            "--no-root",
+            "--no-interaction",
+        ]),
+        &root.join("python-install.log"),
+    )
+}
+
 fn compiler_version(workspace: &Value) -> Result<String> {
     let packages = workspace["packages"]
         .as_array()
@@ -363,6 +401,7 @@ fn tool_versions(runner: &Runner, source: &Path, channel: &str) -> Result<Value>
             vec!["run", channel, "cargo", "--version"],
         ),
         ("git", "git", vec!["--version"]),
+        ("gzip", "gzip", vec!["--version"]),
         ("node", "node", vec!["--version"]),
         ("npm", "npm", vec!["--version"]),
         ("pnpm", "pnpm", vec!["--version"]),

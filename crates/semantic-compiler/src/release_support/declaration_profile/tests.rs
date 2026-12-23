@@ -48,6 +48,7 @@ fn fixture_receipt(root: &Path, compiler: Artifact) -> io::Result<Run> {
         compiler_version: "0.1.0".into(),
         tracked_inputs: vec![],
         subjects: BTreeMap::from([("compiler".into(), compiler)]),
+        author_workflows: BTreeMap::new(),
         technical_holds: vec![],
     }
     .write(root)?;

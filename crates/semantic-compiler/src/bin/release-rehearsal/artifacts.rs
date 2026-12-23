@@ -10,6 +10,10 @@ use ix_trace_rs::implements;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+/// Where every bundle build sees its source and target directories, so that no
+/// stage's own directory changes the executables.
+pub(super) const BUILD_ROOT: &str = "/srv";
+
 pub(super) type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 pub(super) fn invalid(message: impl Into<String>) -> io::Error {
@@ -141,9 +145,14 @@ impl Runner {
     ) -> Result<Command> {
         let mut hidden = hidden.to_vec();
         hidden.push(&self.source_checkout);
-        let mut command = isolation_command(program, &hidden, offline)?;
+        let mut command = isolation_command(program, &hidden, offline, &[])?;
+        command.current_dir(directory);
+        self.set_environment(&mut command);
+        Ok(command)
+    }
+
+    fn set_environment(&self, command: &mut Command) {
         command
-            .current_dir(directory)
             .env("CARGO_TARGET_DIR", &self.target)
             .env("CARGO_BUILD_JOBS", "4")
             .env("CARGO_PROFILE_DEV_DEBUG", "0")
@@ -162,6 +171,26 @@ impl Runner {
             .env_remove("RUSTC_WORKSPACE_WRAPPER")
             .env_remove("RUSTFLAGS")
             .env_remove("CARGO_ENCODED_RUSTFLAGS");
+    }
+
+    /// Cargo in a source and target directory mounted under [`BUILD_ROOT`].
+    #[implements("FR-190-AC-14", "NFR-040-AC-3")]
+    pub(super) fn bundle_cargo(
+        &self,
+        source: &Path,
+        target: &Path,
+        channel: &str,
+    ) -> Result<Command> {
+        let mut command = isolation_command(
+            OsStr::new("rustup"),
+            &[&self.source_checkout],
+            true,
+            &[(source, "source"), (target, "target")],
+        )?;
+        self.set_environment(&mut command);
+        command
+            .env("CARGO_TARGET_DIR", format!("{BUILD_ROOT}/target"))
+            .args(["run", channel, "cargo"]);
         Ok(command)
     }
 
@@ -228,8 +257,15 @@ pub(super) fn channel(config: &str) -> Option<&str> {
     })
 }
 
-fn isolation_command(program: &OsStr, hidden: &[&Path], offline: bool) -> Result<Command> {
-    if cfg!(target_os = "macos") {
+/// Start a program with some paths hidden. Each mount shows a directory under
+/// [`BUILD_ROOT`] by the given name, and the first one is the working directory.
+fn isolation_command(
+    program: &OsStr,
+    hidden: &[&Path],
+    offline: bool,
+    mounts: &[(&Path, &str)],
+) -> Result<Command> {
+    if cfg!(target_os = "macos") && mounts.is_empty() {
         let mut profile = String::from("(version 1)(allow default)");
         if offline {
             profile.push_str("(deny network*)");
@@ -265,6 +301,16 @@ fn isolation_command(program: &OsStr, hidden: &[&Path], offline: bool) -> Result
         ]);
         for path in hidden {
             command.arg("--tmpfs").arg(path);
+        }
+        if let Some((_, first)) = mounts.first() {
+            command.args(["--tmpfs", BUILD_ROOT]);
+            for (directory, name) in mounts {
+                command
+                    .arg("--bind")
+                    .arg(directory)
+                    .arg(format!("{BUILD_ROOT}/{name}"));
+            }
+            command.arg("--chdir").arg(format!("{BUILD_ROOT}/{first}"));
         }
         command.arg("--").arg(program);
         return Ok(command);
