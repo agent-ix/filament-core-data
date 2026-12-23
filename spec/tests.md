@@ -2113,7 +2113,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1961 | Refuse a duplicate or missing provider, escaping path, absent record shape or colliding export with a source location. | Unit | P0 | FR-155-AC-3 |
 | TC-1962 | Compare the Business and Process registries to their declaration maps and compare both Business frontends. | Integration | P0 | FR-155-AC-1, FR-155-AC-2 |
 | TC-1963 | Decode and encode every declaration with Serde, strict TypeScript, BaseModel and Pydantic dataclass consumers. Reject missing required members and unknown comparators and preserve edited values and nested member presence. | Integration | P0 | FR-155-AC-4, FR-155-AC-5, FR-155-AC-6 |
-| TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
+| TC-1964 | Fail the inventory check on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
 | TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |
 | TC-1971 | A reference target provided only by a graph export is accepted, an alias target provided only by a graph export is refused, and a reference or relationship target no source provides is refused at its target pointer | Unit | P0 | FR-036-AC-12, FR-036-AC-13, FR-036-AC-14, FR-036-AC-15, FR-036-AC-16 |
 | TC-1988 | Answer every corpus case through the compiler-frontend adapter with the corpus alias-depth bound and compare result state, ordered diagnostics and classification with the authored expectation | Integration | P0 | FR-140-AC-8, FR-140-AC-9 |
@@ -2352,3 +2352,12 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2560 | Compare all generated host verdicts and clause diagnostics against FSL | Integration | P0 | FR-188-AC-1 |
 | TC-2561 | Require explicit non-verdicts for skipped, unbound, unsupported and failed checks | Integration | P0 | FR-188-AC-2 |
 | TC-2570 | Measure the real checked driver and generated native companion routes | Integration | P1 | FR-189-AC-1 |
+| TC-2610 | Lower one module for a release version that differs from its manifest version and refuse absent and malformed release versions | Unit | P0 | FR-155-AC-10 |
+| TC-2611 | Check a module's sample inventory and Rust target without Node or Python and refuse each incomplete or contradictory sample | Integration | P0 | FR-191-AC-1, FR-191-CON-1 |
+| TC-2612 | Accept a published archive that matches its registry record and refuse changed bytes, names, versions, commits and checkouts | Integration | P0 | FR-191-AC-2 |
+| TC-2613 | Inspect the names, versions, licenses, exports, dependencies and provenance of the packed archives | Integration | P0 | FR-191-AC-3, FR-191-AC-7 |
+| TC-2614 | Install the packed archives in a new consumer and round-trip samples with absent, null and reassigned members in four profiles | Integration | P0 | FR-191-AC-4, FR-191-AC-5 |
+| TC-2615 | Refuse tampered, missing, swapped, incomplete and misattributed archives with the name of the failed check | Integration | P0 | FR-191-AC-6, FR-191-CON-2 |
+| TC-2616 | Compare two bundles built from the same input in different directories | Integration | P0 | FR-191-AC-8 |
+| TC-2617 | Build the presence codec wheel and refuse a wheel that differs from the module's pin and a published build without a pin | Integration | P0 | FR-191-AC-9 |
+| TC-2618 | Refuse unknown members in the declaration input and the release record | Unit | P0 | FR-191-AC-10 |
