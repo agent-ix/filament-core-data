@@ -67,14 +67,15 @@ limits the rehearsal to the compiler release and its consumers.
 
 - A local rehearsal command SHALL stage the named source revision as a
   compiler archive in caller-selected scratch storage.
-- The rehearsal SHALL build and run the compiler from the extracted source
-  artifact with the locked toolchain and dependencies. The extracted tree
-  supplies the required workspace crates, schemas, and generator sources.
+- The rehearsal SHALL build the compiler from the extracted source artifact
+  with the locked toolchain and dependencies. The extracted tree supplies the
+  required workspace crates, schemas, and generator sources to the build.
   The original checkout is unavailable to the build and generation commands.
 - The rehearsal SHALL assemble the candidate's command line bundle from that
   build under [FR-190](./FR-190-distribute-the-semantic-compiler-to-module-authors.md).
 - The rehearsal SHALL run every candidate check with the compiler executable
-  carried in the bundle, which is the one an author receives.
+  carried in the bundle, which is the one an author receives. It compiles and
+  generates with the bundle's own support files.
 - The rehearsal SHALL run the author workflow on the bundle and record its
   outcome in the candidate receipt.
 - The rehearsal SHALL use the installed compiler's public generation command
@@ -99,8 +100,9 @@ limits the rehearsal to the compiler release and its consumers.
 ### Record the rehearsal
 
 - The rehearsal SHALL derive its software bill of materials from the
-  resolved build and package dependency data, and list every third-party
-  component that the bundle redistributes.
+  resolved build and package dependency data, and list every component that
+  the bundle redistributes from outside this repository, including the Rust
+  standard library of the pinned toolchain.
 - The rehearsal SHALL record provenance that identifies the staged contents,
   source revision, compiler version, IR contract, schema material, relevant
   backend and toolchain.
@@ -159,7 +161,7 @@ limits the rehearsal to the compiler release and its consumers.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-158-AC-1 | With the original checkout unavailable, the compiler builds from the extracted archive and locked dependencies and compiles a representative package to IR 2.0.0. Generation, including the qualified Python producer, uses inputs from the extracted tree. | Test |
+| FR-158-AC-1 | With the original checkout unavailable, the compiler and its bundle are built from the extracted archive and locked dependencies. The bundled compiler compiles a representative package to IR 2.0.0. Compilation and generation, including the qualified Python producer, use the bundle's own support files. | Test |
 | FR-158-AC-2 | The installed compiler admits an IR 2.0.0 input. With only `contractVersion` changed to `1.0.0` or `1.1.0`, it reports `SCHEMA_VIOLATION` at `contractVersion` for each input. | Test |
 | FR-158-AC-3 | Independent consumers install the Rust crate archive, npm tarball and Pydantic wheel. Each accepts the expected value and reports the expected refusal through the installed API. The consumers have no access to the generator output tree. | Test |
 | FR-158-AC-4 | The recorded corpus run accounts for every registered comparison and required adapter. Each compiler-dependent adapter uses the extracted candidate's installed executable, whose path and SHA-256 match the rehearsal record. That SHA-256 equals the one of the executable inside the candidate's bundle archive. A checkout-built stand-in is refused and an unavailable required adapter yields an incomplete result. | Test |
@@ -167,7 +169,7 @@ limits the rehearsal to the compiler release and its consumers.
 | FR-158-AC-6 | After a successful candidate check and again after a failed check following candidate selection, rollback reselects and runs the original baseline without rebuilding or deleting either artifact. Both exact archives remain retrievable and fresh selection of the withdrawn candidate is refused. A failed restore reports rollback failure separately from the candidate outcome. | Test |
 | FR-158-AC-7 | The assessment reports separate technical, program and publication results. An accepted authoritative boundary, a passing applicable program disposition, passing technical checks and approved least-privilege publication route evidence are each necessary for a go recommendation to the owner. The assessment holds for missing or mismatched authority or subjects, unresolved program evidence, an absent route, a failed technical check, or a failed or missing author workflow. The rehearsal runs no registry operation. | Test |
 | FR-158-AC-8 | The assessment records the proposed publication route, required operations, effective permissions and trust scope, and the least-privilege review or explicit publication hold. It lists the local canaries, downstream decisions and rollback steps. | Inspection |
-| FR-158-AC-9 | The bill of materials names the compiler build dependencies, the dependencies of each packaged canary, and every third-party component in the bundle, with the versions used in the rehearsal. | Test |
+| FR-158-AC-9 | The bill of materials names the compiler build dependencies, the dependencies of each packaged canary, and every component the bundle redistributes from outside this repository, including the Rust standard library, with the versions used in the rehearsal. | Test |
 
 ## Dependencies
 
