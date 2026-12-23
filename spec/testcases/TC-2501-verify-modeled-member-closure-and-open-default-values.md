@@ -17,7 +17,8 @@ Verify the structural boundary in
 ## Test Procedure
 
 Use the archived pinned Node/Ajv validator and register the exact indexed
-schema set. Validate `PAR-0006` and the two single-member mutations `PAR-0010`
+schema set. Read the locked Ajv version from the document of the project in
+`pnpm-lock.yaml`, which can follow a document for pnpm itself. Validate `PAR-0006` and the two single-member mutations `PAR-0010`
 at `/extra` and `PAR-0114` at `/target/extra`. Retain the keyword, schema path,
 instance path and parameters for the closure errors. For the nested mutation,
 locate the error for the selected `KernelScalar` envelope.
