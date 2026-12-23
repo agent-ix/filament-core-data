@@ -43,7 +43,7 @@ requirement restates none of them.
 - `packages/semantic-kernel/semantic-ir.json`, the kernel IR document FR-082 produces at `contractVersion` `2.0.0`, and the representability register FR-084 records on it — the same document FR-085 consumes, read and not re-lowered
 - The native `semantic-compiler generate --target rust` command, which writes the generated crate under the supplied output root
 - `rust-toolchain.toml`, pinning the channel with the `rustfmt` and `clippy` components — the toolchain every fixed-point and build claim below is measured against
-- The offline dependency supply: a cargo cache or vendor directory already holding the Rust target's exact `serde` pin, its `derive` feature, and its transitive crates.
+- The offline dependency supply: a cargo cache or vendor directory already holding a `serde` release that the Rust target's manifest accepts, its `derive` feature, and its transitive crates.
 - `THIRD-PARTY-NOTICES.md`, the third-party attribution register FR-056 owns
 - `test/fixtures/rust-serde/goldens/`, read as the byte-comparison discipline FR-060 established, and as the record of how that discipline was left broken on `main`
 
@@ -122,7 +122,7 @@ is gated on the freshly generated copy in the scratch directory instead.
 | FR-086-CON-2 | The committed `Cargo.toml` SHALL carry `publish = false` unconditionally, and no step of this requirement SHALL invoke `cargo publish` or pass `--registry`, `--index`, or a publish `--dry-run`. The manifest marker enforces the blocked step. | Safety | Analysis |
 | FR-086-CON-3 | The byte comparison SHALL regenerate into a scratch directory outside the working tree, and the build run over a scratch copy with `CARGO_TARGET_DIR` outside the working tree, so no check can pass by comparing a file to itself and none can leave the tree dirty. | Correctness | Test |
 | FR-086-CON-6 | `make semantic-kernel-check` SHALL measure the build gate on an actual `cargo build --offline --locked` over the committed bytes under `warnings = "deny"`, `missing_docs = "deny"` and `unsafe_code = "forbid"`, never on a recorded prior result standing in for a run. | Honesty | Test |
-| FR-086-CON-7 | No step SHALL contact a package registry, either to publish or to resolve; every build SHALL run offline against the cached or vendored `serde` at the exact pinned version, and removing that crate from the cache SHALL make the build fail rather than fetch it. | Safety | Test |
+| FR-086-CON-7 | No step SHALL contact a package registry, either to publish or to resolve; every build SHALL run offline against a cached or vendored `serde` that the manifest accepts, and removing that crate from the cache SHALL make the build fail rather than fetch it. | Safety | Test |
 | FR-086-CON-8 | A gate whose toolchain is absent SHALL fail naming what it could not run, never skip. | Honesty | Test |
 | FR-086-CON-9 | The generated crate SHALL declare `serde` and nothing else and contain no `unsafe` block, which `unsafe_code = "forbid"` enforces at compile time rather than by review. | Portability | Analysis |
 

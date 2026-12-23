@@ -19,8 +19,9 @@ a silent one. Versions are the lock's business and are not repeated here.
 `serde` is the only entry of the generated crate's `[dependencies]` table, which
 is what the published `rust` row of
 `fixtures/semantic/v1/positive/target-contracts.json` declares
-(`"runtimeDependencies": ["serde"]`). It is pinned with `=` so a resolve cannot
-move it, and it is compatible with AGPL-3.0-or-later: a permissive licence may be
+(`"runtimeDependencies": ["serde"]`). The table accepts compatible releases from
+the locked one, so a consumer resolves one `serde` for several generated crates.
+It is compatible with AGPL-3.0-or-later: a permissive licence may be
 combined into a copyleft distribution, and the reverse is what is forbidden.
 
 `serde` with `features = ["derive"]` pulls `serde_derive` and its proc-macro
