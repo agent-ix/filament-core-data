@@ -83,7 +83,7 @@ fn publication_pass(review: &PublicationReview, revision: &str) -> bool {
         && effective == needed
 }
 
-#[implements("FR-158-AC-7", "FR-158-AC-8", "NFR-040-AC-7")]
+#[implements("FR-158-AC-7", "FR-158-AC-8", "FR-190-AC-2", "NFR-040-AC-7")]
 pub(super) fn report(
     authority: &io::Result<Authority>,
     retained_run: &Path,
@@ -126,6 +126,8 @@ pub(super) fn report(
             "supportedIrContract": "2.0.0",
             "qualification": qualification,
             "publicationReview": review,
+            // The guide's commands run against the public location only after publication.
+            "publicDownload": "pending the publication decision",
             "localCanaries": ["Rust crate", "npm tarball", "Pydantic wheel"],
             "localRollback": "Withdraw candidate, verify baseline archive, reselect the retained compiler, rerun the baseline canary",
             "firstSupportedCompilerVersion": "pending owner decision",

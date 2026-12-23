@@ -684,3 +684,72 @@ fn both_routes_record_initial_admission_and_applicable_findings() {
         }
     }
 }
+
+#[test]
+#[trace("FR-158-AC-7", "FR-190-AC-11", "TC-2441", "TC-2600")]
+fn author_workflow_must_pass_on_the_staged_bundle() {
+    let mut harness = Harness::new();
+    let receipt = "qualification-inputs.json";
+    let host = "x86_64-linux";
+    let assess = |harness: &mut Harness, name: &str, edit: &dyn Fn(&mut Value)| {
+        let run = harness.scratch.path().join(name);
+        fixture(&run, 1, VALID.as_bytes()).unwrap();
+        let mut document = read(&run.join(receipt));
+        edit(&mut document);
+        write_json(&run.join(receipt), &document).unwrap();
+        let commit = harness.commit(&json!({
+            "generation":"fixture","initialRelease":"first","qualified":[],
+            "target":release(&run, "first")
+        }));
+        let (_, _, assessment) =
+            harness.assess_with_publication(&run, None, None, None, AuthorityCase::Commit(&commit));
+        assert_eq!(assessment["recommendation"], "hold", "{name}");
+        assessment
+    };
+
+    let passing = assess(&mut harness, "passing", &|_| {});
+    assert_eq!(passing["qualification"]["technicalHolds"], json!([]));
+    assert_eq!(
+        passing["qualification"]["programHolds"],
+        json!(["PLAT-293 program evidence is pending"])
+    );
+    assert!(passing["holds"].as_array().unwrap().iter().any(|hold| {
+        hold == "The compiler publication route and its least-privilege review are pending"
+    }));
+    assert_eq!(
+        passing["publicDownload"],
+        "pending the publication decision"
+    );
+
+    let cases: [(&str, &dyn Fn(&mut Value), &str); 3] = [
+        (
+            "failed",
+            &|receipt| {
+                receipt["authorWorkflows"][host]["failure"] = "compile: exit status 1".into();
+            },
+            "compile: exit status 1",
+        ),
+        (
+            "absent",
+            &|receipt| {
+                receipt.as_object_mut().unwrap().remove("authorWorkflows");
+            },
+            "no outcome was recorded",
+        ),
+        (
+            "mismatched",
+            &|receipt| {
+                receipt["authorWorkflows"][host]["bundleSha256"] = "0".repeat(64).into();
+            },
+            "the recorded outcome is for a different bundle",
+        ),
+    ];
+    for (name, edit, reason) in cases {
+        let assessment = assess(&mut harness, name, edit);
+        assert_eq!(
+            assessment["qualification"]["technicalHolds"],
+            json!([format!("author workflow on {host}: {reason}")]),
+            "{name}"
+        );
+    }
+}
