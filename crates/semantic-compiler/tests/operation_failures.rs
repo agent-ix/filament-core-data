@@ -225,6 +225,7 @@ fn a_strict_typescript_consumer_must_return_the_declared_result() {
         fs::write(out.join("consumer.ts"), consumer).unwrap();
         Command::new(&tsc)
             .args([
+                "--ignoreConfig",
                 "--strict",
                 "--noEmit",
                 "--target",

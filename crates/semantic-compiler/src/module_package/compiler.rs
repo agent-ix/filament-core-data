@@ -72,9 +72,12 @@ impl Installation {
         write(&work.join(file), read(&self.root.join(file))?)
     }
 
+    /// The compiler, told to ignore a `tsconfig.json` above its directory.
     pub(super) fn tsc(&self) -> Command {
         let mut command = Command::new("node");
-        command.arg(self.root.join("node_modules/typescript/bin/tsc"));
+        command
+            .arg(self.root.join("node_modules/typescript/bin/tsc"))
+            .arg("--ignoreConfig");
         command
     }
 

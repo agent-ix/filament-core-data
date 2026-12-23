@@ -59,6 +59,7 @@ fn assert_compiles(sources: &[(&str, &str)]) {
     let compiler = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/.bin/tsc");
     let result = Command::new(compiler)
         .args([
+            "--ignoreConfig",
             "--noEmit",
             "--strict",
             "--noUnusedLocals",
@@ -477,6 +478,7 @@ fn compile_package(files: &[crate::targets::File]) -> tempfile::TempDir {
     let compiled = Command::new(compiler)
         .current_dir(scratch.path())
         .args([
+            "--ignoreConfig",
             "--strict",
             "--exactOptionalPropertyTypes",
             "--noUnusedLocals",

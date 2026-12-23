@@ -642,6 +642,7 @@ fn decide_with_typescript(fixture: Value) {
     let compiled = scratch.path().join("compiled");
     let tsc = Command::new(root.join("node_modules/.bin/tsc"))
         .args([
+            "--ignoreConfig",
             "--module",
             "NodeNext",
             "--moduleResolution",

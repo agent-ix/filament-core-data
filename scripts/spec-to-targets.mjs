@@ -149,6 +149,7 @@ function compileTypescript(outRoot) {
 	const result = spawnSync(
 		tsc,
 		[
+			"--ignoreConfig",
 			"--noEmit",
 			"--strict",
 			"--module",

@@ -557,6 +557,7 @@ fn run_typescript(ir: &Value, scenario: &str, scratch: &Path) -> Vec<String> {
     let compiled = scratch.join("compiled");
     let tsc = Command::new(root.join("node_modules/.bin/tsc"))
         .args([
+            "--ignoreConfig",
             "--strict",
             "--module",
             "NodeNext",
