@@ -51,6 +51,7 @@ artefacts rather than asserted in a pull-request description.
 - For FR-146 graph observations, the diff SHALL read only the document's top-level `dimensions`, `units` and `dimensionEquivalences` arrays. Each entry is identified by its FR-146 `identity`; array position and `origin` do not supply identity. A `dimensionEquivalences` entry carries the representation FR-146 defines, including its ordered dimension pair and `rootScale`.
 - The graph-specific dimension, unit-definition and dimension-equivalence rows below take precedence over the generic stable-identity row. A rename is represented by the removed old graph identity and added new graph identity, each with its actual identity; it is not reported as a change in the `identity` family. A dimension or unit rename therefore yields old `type`/`semantic` `breaking` and new `type`/`semantic` `additive` entries, with aggregate `breaking`. A changed dimension-equivalence pair is represented the same way because FR-146 mints its identity from the pair.
 - The diff SHALL compare the `positions` of a tuple type (FR-147) by index and classify a changed count, identity or resolved type as `breaking` in the `tuple` observed family, which `family-map.json` maps to `type`/`semantic`.
+- The diff SHALL take a position's resolved type to be the type its `typeRef` reaches through alias definitions alone. If an unchanged `typeRef` reaches a different type because an alias was retargeted, then the diff SHALL classify the position as `breaking`. If it reaches the same type, then the diff SHALL leave a changed constraint, decimal policy or unit on the way to the entry of the type that declares it.
 - The diff SHALL classify by this closed table, whose observed-change families include those of `fixtures/semantic/v1/compatibility/cases.json` and the FR-146 dimension and unit graph observations, and whose report families are those of `compatibility-report.schema.json`:
 
 | Observed change | Report `family` | `surface` | Disposition |
@@ -60,12 +61,17 @@ artefacts rather than asserted in a pull-request description.
 | Optional field added, consumer evidence unknown, no more restrictive target result | `field` | `semantic` | `unknown` |
 | Optional field added, a field-scoped target result reports rejection | `field` | `semantic` | `breaking` |
 | Required field added or any field removed | `field` | `semantic` | `breaking` |
+| A field became required; became optional | `field` | `semantic` | `breaking`; `additive` |
+| A field's `nullable` changed, in either direction, because each direction breaks one side of the contract ([FR-069](./FR-069-canonicalize-and-classify-the-ir-surface.md)) | `field` | `semantic` | `breaking` |
+| A field's `defaultKind` or `defaultValue` changed | `field` | `semantic` | `conditional` |
+| Type added; removed; its structural `kind` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Stable identity changed outside the FR-146 dimension, unit-definition and dimension-equivalence graph observations | `identity` | `semantic` | `breaking` |
 | Scalar domain widened | `type` | `semantic` | `conditional` |
 | A subject's numeric scalar changed ([FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md)): `float32` to `float64`; any other change among `integer`, `decimal`, `float32`, `float64` | `type` | `semantic` | `conditional`; `breaking` |
 | A decimal policy changed: neither `precision - scale` nor `scale` decreased; either decreased | `type` | `semantic` | `conditional`; `breaking` |
 | An `integer` subject moved between safe and wide ([FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md)), in either direction and by any change (a widened or added bound can only move it safe to wide, a tightened or removed bound only wide to safe), which changes its instance wire form and generated types; this row takes precedence over "Scalar domain widened" | `type` | `semantic` | `breaking` |
 | Union variant removed | `union` | `semantic` | `breaking` |
+| Enum member removed | `enum` | `semantic` | `breaking` |
 | Constraint operand corrected with no semantic value change | `constraint` | `semantic` | `patch` |
 | Enum member or union variant added, no consumer policy supplied, evidence current | `enum` | `semantic` | `breaking` |
 | Enum member or union variant added, a supplied policy's `unknownExtensions` `reject` | `enum` | `semantic` | `breaking` |
@@ -78,7 +84,7 @@ artefacts rather than asserted in a pull-request description.
 | Unit definition added; removed; or, under an unchanged identity, `name`, `dimension`, `target`, `scale` or `offset` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Dimension equivalence added; removed; or, under an unchanged identity, `dimensions` or `rootScale` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Relationship added; removed; retargeted; `composite`, `category`, `direction` or an end changed | `type` | `semantic` | `conditional`; `breaking`; `breaking`; `breaking` |
-| Operation added; its `name`, `params`, `returns`, `fails`, `pre`, `post`, `frame` or `redefines` changed | `type` | `semantic` | `additive`; `breaking` |
+| Operation added; removed; its `name`, `params`, `returns`, `fails`, `pre`, `post`, `frame` or `redefines` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Clause added; removed; `language` or `clauseId` changed | `type` | `semantic` | `additive`; `breaking`; `breaking` |
 | Clause `text` changed with identity and `language` unchanged | `type` | `semantic` | `unknown` |
 | A `reference` or alias `target`, a sequence's `items` or a map's `values` changed, outside the numeric alias rows above | `type` | `semantic` | `breaking` |
@@ -87,7 +93,7 @@ artefacts rather than asserted in a pull-request description.
 | A document extension added with `required` false | `type` | `semantic` | `additive` |
 | A field, element, tuple position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit | `type` | `semantic` | `patch` |
 | A field, element, tuple position or payload type reference moved to an alias of the same terminal type whose accumulated constraints differ | `type` | `semantic` | `breaking` if the move refuses a formerly admitted value; `additive` if the move widens the supported domain or only drops constraints; `conditional` if it adds or replaces predicates with no proven domain change |
-| A change to supported integer, fixed-policy decimal or string length bounds under the same constraint keyword | `constraint` | `semantic` | `breaking` if a previously admitted value is refused; `patch` if the effective domain is unchanged; widening follows the existing scalar or constraint rule |
+| A change to supported integer, fixed-policy decimal or string length bounds under the same constraint keyword | `constraint` | `semantic` | `breaking` if a previously admitted value is refused; `patch` if the effective domain is unchanged; a widened integer or decimal domain is `conditional`; a widened string length is `conditional` if an operand changed and `additive` if a bound was only removed |
 | A constraint whose effect cannot be established from supported bounds added; its operands changed; removed | `constraint` | `semantic` | `conditional`; `conditional`; `additive` |
 | A constraint's `keyword` changed | `constraint` | `semantic` | `breaking` |
 | A package's `version`, `mappingVersions` or `profileVersions`; a document's `source`, `canonicalization` or `occurrences`; a constraint's `diagnosticCode`; `origin`, `sourceSpan` or a documentation extension at any depth; a type's, field's or population's `displayName` | `documentation` | `semantic` | `patch` |
@@ -147,7 +153,7 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-21 | Where every supplied policy's `unknownExtensions` is `preserve` or `surface` and evidence is current, an added enum member or union variant is classified `additive`. | Test |
 | FR-051-AC-22 | Where a supplied policy's `unknownExtensions` is `reject`, an added enum member or union variant is classified `breaking`. | Test |
 | FR-051-AC-23 | A policy whose `unknownModules` is `reject` and whose `unknownExtensions` is `surface` does not make an added enum member or union variant `breaking`. | Test |
-| FR-051-AC-24 | If two documents' normalized bytes differ in a member of a population, dimension, unit, dimension equivalence, type, field or any other node that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
+| FR-051-AC-24 | If two documents' normalized bytes differ in a member of a population, dimension, unit, dimension equivalence, type, field, construct table entry or any other node that no classification row reads and that is not in the declared non-semantic set, then the diff records a change of disposition `unknown` and does not report `patch`. | Test |
 | FR-051-AC-25 | A change to a `reference` or alias `target`, a sequence's `items` or a map's `values` is classified `breaking`, except where a numeric alias row applies, the move is alias-equivalent, or it is a move to a constrained alias of the same type that FR-051-AC-40 classifies. | Test |
 | FR-051-AC-26 | A document extension added with `required` true, removed, or made required is classified `breaking`; one added with `required` false is classified `additive`. | Test |
 | FR-051-AC-27 | A field, element, tuple-position or payload type reference moved to a type that resolves through alias definitions alone to the same terminal type with equal constraints, decimal policy and unit is classified `patch`. | Test |
@@ -168,6 +174,9 @@ artefacts rather than asserted in a pull-request description.
 | FR-051-AC-42 | For the same optional field addition, any extension-only policy leaves a `conditional` result when consumer evidence is current or stale. Unknown evidence yields `unknown`. A `breaking` target result for that field makes the result `breaking`. An `additive` target result alone does not establish complete payload acceptance. | Test |
 | FR-051-AC-43 | Adding, removing or retargeting `stateField` on the same type yields one breaking semantic type change. Adding a new state-machine type with a binding follows the type-addition rule. An unchanged binding contributes no change. | Test (TC-2391) |
 | FR-051-AC-44 | Tightening integer, fixed-policy decimal, or string length bounds classifies `breaking` when the old domain contains a value the new one refuses. An edit to a redundant supported bound that leaves the domain unchanged classifies `patch`. An opaque predicate that prevents the comparison leaves the assessment `conditional`. | Test |
+| FR-051-AC-45 | A field whose `nullable` changed in either direction, or that became required, is classified `breaking`. One that became optional is classified `additive`, and one whose `defaultKind` or `defaultValue` changed is classified `conditional`. | Test (TC-2630) |
+| FR-051-AC-46 | A tuple position whose unchanged `typeRef` reaches a different type after an alias is retargeted is classified `breaking` under the position's identity, also where the alias's own entry is `conditional`. A position whose `typeRef` still reaches the same type has no entry of its own. | Test (TC-2631) |
+| FR-051-AC-47 | Raising a string `maxLength` or lowering a `minLength` is classified `conditional`. Removing a string length bound is classified `additive`. | Test (TC-2633) |
 
 ## Dependencies
 
