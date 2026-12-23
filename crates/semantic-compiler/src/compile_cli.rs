@@ -301,6 +301,12 @@ fn compiler_findings(error: lower::CompileError, graph: &ResolvedPackages) -> Ve
             })
             .collect(),
         lower::CompileError::Admission(entries) => entries.iter().map(reader_finding).collect(),
+        lower::CompileError::Checker(error) => vec![finding(
+            "agent-ix.compiler.TYPESPEC_COMPILE_ERROR",
+            error.to_string(),
+            None,
+            Vec::new(),
+        )],
         error => vec![finding(
             "agent-ix.compiler.TYPESPEC_COMPILE_ERROR",
             format!("{error:?}"),
