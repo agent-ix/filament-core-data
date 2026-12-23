@@ -9,6 +9,7 @@ mod canaries;
 mod compiler;
 mod guide;
 mod notices;
+mod python_route;
 mod selection;
 
 use std::collections::BTreeMap;
@@ -181,6 +182,11 @@ impl Rehearsal<'_> {
         )?;
         if let Err(error) = compiler.corpus(&self.runner) {
             failures.push(error.to_string());
+        }
+        if let Some(bundle) = &compiler.bundle {
+            if let Err(error) = python_route::compare(&self.runner, compiler, bundle) {
+                failures.push(error.to_string());
+            }
         }
         let second = repeated_compiler.insert(self.install(
             &compiler.revision,
@@ -486,6 +492,7 @@ impl Rehearsal<'_> {
                 candidate.root.join("corpus-bindings.json"),
             ),
             ("schema-sites", candidate.root.join("schema-sites.json")),
+            ("python-route", candidate.root.join("python-route.json")),
         ] {
             if path.is_file()
                 || matches!(

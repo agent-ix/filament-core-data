@@ -478,11 +478,20 @@ fn canonical_git_and_adjacent_comparisons_run_through_both_commands() {
 }
 
 #[test]
-#[trace("FR-007-AC-4", "FR-158-AC-7", "FR-170-AC-2", "FR-171-AC-2", "TC-2487")]
+#[trace(
+    "FR-007-AC-4",
+    "FR-158-AC-7",
+    "FR-170-AC-2",
+    "FR-171-AC-2",
+    "FR-190-AC-16",
+    "TC-2487",
+    "TC-2605"
+)]
 fn both_routes_retain_comparisons_for_technical_holds_on_exact_admitted_pairs() {
     let mut harness = Harness::new();
     for scenario in [
         "missing-subject",
+        "missing-python-route",
         "corrupt-subject",
         "predecessor-technical-hold",
         "missing-receipt",
@@ -516,13 +525,18 @@ fn both_routes_retain_comparisons_for_technical_holds_on_exact_admitted_pairs() 
             },
         )
         .unwrap();
-        if scenario == "missing-subject" {
+        let removed = match scenario {
+            "missing-subject" => Some("rust-install"),
+            "missing-python-route" => Some("python-route"),
+            _ => None,
+        };
+        if let Some(removed) = removed {
             let receipt = candidate.join("qualification-inputs.json");
             let mut content = read(&receipt);
             content["subjects"]
                 .as_object_mut()
                 .unwrap()
-                .remove("rust-install");
+                .remove(removed);
             write_json(&receipt, &content).unwrap();
         }
         if scenario == "predecessor-technical-hold" {
@@ -559,6 +573,7 @@ fn both_routes_retain_comparisons_for_technical_holds_on_exact_admitted_pairs() 
         );
         let expected = match scenario {
             "missing-subject" => "missing run subject rust-install",
+            "missing-python-route" => "missing run subject python-route",
             "corrupt-subject" => "retained subject corpus",
             "predecessor-technical-hold" => "predecessor: archived predecessor check failed",
             "missing-receipt" => "retained receipt",
@@ -571,7 +586,10 @@ fn both_routes_retain_comparisons_for_technical_holds_on_exact_admitted_pairs() 
         };
         if matches!(
             scenario,
-            "missing-subject" | "corrupt-subject" | "predecessor-technical-hold"
+            "missing-subject"
+                | "missing-python-route"
+                | "corrupt-subject"
+                | "predecessor-technical-hold"
         ) {
             assert_eq!(strict.unwrap()["aggregateDisposition"], "patch");
             assert_eq!(hold["structural"], "pass");

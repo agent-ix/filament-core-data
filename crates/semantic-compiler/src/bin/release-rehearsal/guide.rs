@@ -129,6 +129,28 @@ pub(crate) mod tests {
     }
 
     #[test]
+    #[trace("FR-190-AC-7", "TC-2596")]
+    fn the_guide_names_the_locked_consumer_packages() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let guide = tracked().0;
+        for (lockfile, entry, key, stated) in [
+            ("pnpm-lock.yaml", "\n      typescript:\n", "version: ", "`typescript` "),
+            ("pnpm-lock.yaml", "\n      ajv:\n", "version: ", "`ajv` "),
+            ("poetry.lock", "\nname = \"pydantic\"\n", "version = \"", "`pydantic` "),
+            ("Cargo.lock", "\nname = \"serde_json\"\n", "version = \"", "serde_json = \"="),
+        ] {
+            let lock = fs::read_to_string(root.join(lockfile)).unwrap();
+            let (_, rest) = lock.split_once(entry).unwrap();
+            let (_, rest) = rest.split_once(key).unwrap();
+            let version = rest.split(['\n', '"']).next().unwrap();
+            assert!(
+                guide.contains(&format!("{stated}{version}")),
+                "the guide does not state {stated}{version}"
+            );
+        }
+    }
+
+    #[test]
     #[trace("FR-190-AC-11", "TC-2600")]
     fn an_absent_repeated_or_open_block_is_refused() {
         let guide = |text: &str| Guide(text.to_owned());

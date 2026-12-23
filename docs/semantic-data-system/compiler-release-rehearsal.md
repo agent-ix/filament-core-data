@@ -131,6 +131,10 @@ There is no compiler publication workflow in this qualification path.
   artifacts. `compatibility-checks.log` records the archive's offline
   parity, schema-diff and generated-target checks. Retained logs from earlier
   rehearsals also record the Avro checks run by those source archives.
+- The candidate's `python-route.json` has one row for each IR 2.0.0 document of
+  `fixtures/semantic/v1` and Python target. It compares the bundle's Python
+  packages with the complete locked environment. A model that needs a package the
+  bundle leaves out is a difference, and its message names the package.
 - `author-workflow.log` has the output of each author command. The outcome is in
   the receipt under `authorWorkflows`, bound to the bundle's SHA-256.
 - `reproducibility.json` compares the five archive pairs after equal-input
@@ -140,9 +144,9 @@ There is no compiler publication workflow in this qualification path.
   release and runtime observations, and technical and program holds. A
   technical pass requires the checked receipt subjects and affirmative
   observations from the archived compatibility checks, native consumers,
-  corpus, both schema sites, reproducibility, and rollback. Missing or
-  mismatched retained evidence is named in the hold. A strict report is
-  present for an admitted adjacent pair only.
+  corpus, both schema sites, the Python comparison, reproducibility, and
+  rollback. Missing or mismatched retained evidence is named in the hold. A
+  strict report is present for an admitted adjacent pair only.
 - `excluded-generation.json` carries the historical
   `semantic-kernel-v0.3.1` admission refusal and seven diagnostics. The
   historical exploratory diff is identified in

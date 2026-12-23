@@ -1,6 +1,6 @@
 //! Assembly of the command line bundle for Linux x86-64.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,23 +33,16 @@ const UNUSED_NODE_PACKAGES: [&str; 6] = [
     "yargs",
 ];
 
-/// The locked generator and Pydantic, with the dependencies the producer needs.
-const PYTHON_DISTRIBUTIONS: [&str; 19] = [
+/// The FR-190 list of carried Python packages, by the names of their records.
+const PYTHON_DISTRIBUTIONS: [&str; 12] = [
     "annotated_types",
-    "black",
-    "click",
     "datamodel_code_generator",
     "inflect",
     "jinja2",
     "markupsafe",
     "more_itertools",
-    "mypy_extensions",
-    "packaging",
-    "pathspec",
-    "platformdirs",
     "pydantic",
     "pydantic_core",
-    "pytokens",
     "pyyaml",
     "typeguard",
     "typing_extensions",
@@ -238,6 +231,7 @@ impl Staging<'_> {
         )?;
         let site = bundle.join("python").join(SITE_PACKAGES);
         python_distributions(&self.source.join(".venv").join(SITE_PACKAGES), &site)?;
+        check_python_packages(&site)?;
         for path in PYTHON_BACKEND {
             copy(
                 &self.source.join("python_backend").join(path),
@@ -442,6 +436,28 @@ fn python_distributions(installed: &Path, site: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Require the installed packages of a directory to be exactly the listed ones.
+#[implements("FR-190-AC-15")]
+fn check_python_packages(site: &Path) -> Result<()> {
+    let mut absent = BTreeSet::from(PYTHON_DISTRIBUTIONS.map(str::to_owned));
+    for entry in fs::read_dir(site)? {
+        let entry = entry?.file_name().to_string_lossy().into_owned();
+        let Some((name, _)) = entry
+            .strip_suffix(".dist-info")
+            .and_then(|identity| identity.split_once('-'))
+        else {
+            continue;
+        };
+        if !absent.remove(name) {
+            return Err(invalid(format!("the Python package {name} is not listed")).into());
+        }
+    }
+    match absent.first() {
+        Some(name) => Err(invalid(format!("the bundle has no Python package {name}")).into()),
+        None => Ok(()),
+    }
+}
+
 fn native_files(directory: &Path) -> Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     for entry in fs::read_dir(directory)? {
@@ -558,6 +574,39 @@ mod tests {
         ] {
             assert!(trace(found).is_some(), "{found}");
         }
+    }
+
+    #[test]
+    #[trace("FR-190-AC-15", "TC-2604")]
+    fn only_listed_python_packages_are_carried() {
+        let root = tempfile::tempdir().unwrap();
+        let installed = root.path().join("installed");
+        for name in PYTHON_DISTRIBUTIONS.into_iter().chain(["black", "pathspec"]) {
+            let information = format!("{name}-1.0.dist-info");
+            for directory in [name, information.as_str()] {
+                fs::create_dir_all(installed.join(directory)).unwrap();
+            }
+            fs::write(installed.join(name).join("__init__.py"), "").unwrap();
+            fs::write(installed.join(&information).join("METADATA"), "").unwrap();
+            let record = format!(
+                "{name}/__init__.py,,\n{information}/METADATA,,\n{information}/RECORD,,\n../bin/{name},,\n"
+            );
+            fs::write(installed.join(&information).join("RECORD"), record).unwrap();
+        }
+        let site = root.path().join("site");
+        python_distributions(&installed, &site).unwrap();
+        check_python_packages(&site).unwrap();
+        assert!(site.join("pydantic/__init__.py").is_file());
+        assert!(!site.join("black").exists());
+
+        let refusal = check_python_packages(&installed).unwrap_err().to_string();
+        assert!(
+            refusal.contains("black") || refusal.contains("pathspec"),
+            "{refusal}"
+        );
+        fs::remove_dir_all(site.join("inflect-1.0.dist-info")).unwrap();
+        let refusal = check_python_packages(&site).unwrap_err().to_string();
+        assert!(refusal.contains("inflect"), "{refusal}");
     }
 
     #[test]
