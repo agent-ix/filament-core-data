@@ -285,6 +285,21 @@ fn unsupported_property_alternatives_fail_at_the_property() {
             "{shape}: {error}"
         );
     }
+    // The TypeSpec emitter writes `string | null` as one list of types.
+    let listed = json!({"type":["string","null"]});
+    for shape in [listed.clone(), json!({"type":"array","items":listed})] {
+        let error = lower(
+            json!([{"name":"item","data_schema":{
+                "type":"object","properties":{"choice":shape}
+            }}]),
+            &BTreeMap::new(),
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("/properties/choice") && error.contains("unsupported type"),
+            "{shape}: {error}"
+        );
+    }
     let missing = lower(
         json!([{"name":"item","data_schema":{"type":"object","properties":{
             "language":{"anyOf":[{"$ref":"https://example.org/X.json"},{"type":"null"}]}
