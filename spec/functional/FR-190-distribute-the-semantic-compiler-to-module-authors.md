@@ -160,6 +160,9 @@ and is outside the author workflow.
 - If a prerequisite or a bundled support package is missing, or a prerequisite
   has another version than the bundle content table states, then the affected
   command SHALL exit unsuccessfully, write no output, and name what it needs.
+- A compiler that a developer builds to run from its source tree is not a bundle.
+  It SHALL refuse a TypeSpec compile without Node.js, and accept Node.js of any
+  major version.
 - If a generation needs a Python package that the bundle does not carry, then
   `generate` SHALL exit unsuccessfully, write no output, and name that package.
 - If the semantic-core package given to `--typespec` is for another TypeSpec
@@ -256,7 +259,7 @@ and its notice is the library copyright file that the pinned toolchain ships.
 | FR-190-AC-6 | `module-declarations` prepares the author's module from its schemas and from its TypeSpec source, the latter with `main.tsp` of `@agent-ix/semantic-core`. That package is built from the bundle's source archive at the version the guide states, and served by a local server. The guide states one version only. Both routes use the guide's commands. Both results map the author's declared type, and `inspect` admits the IR of each. | Test |
 | FR-190-AC-7 | Each of the two IR documents of AC-5 generates the Rust, TypeScript, Python/Pydantic and JSON Schema outputs. For each of the eight outputs a separate consumer accepts a valid value and refuses a value that breaks a rule the author declared. | Test |
 | FR-190-AC-8 | Each input in the invalid input table gives the listed exit status and diagnostic, and leaves an existing IR output byte-for-byte unchanged. | Test |
-| FR-190-AC-9 | Each case in the prerequisite table gives the listed exit status, writes no generated file or IR, and names the listed item in its message. With neither Node.js nor Python available, spec bundle compilation, `inspect`, and Rust and JSON Schema generation succeed. | Test |
+| FR-190-AC-9 | Each case in the prerequisite table gives the listed exit status, writes no generated file or IR, and names the listed item in its message. A source tree build refuses a TypeSpec compile without Node.js and does not refuse Node.js of another major version. With neither Node.js nor Python available, spec bundle compilation, `inspect`, and Rust and JSON Schema generation succeed. | Test |
 | FR-190-AC-10 | The bundle carries this project's licence and a notice with licence text for every component that the FR-158 bill of materials lists for the bundle, including the Rust standard library and Biome. The notices for `quire-rs` and `ix-trace-rs` give the commits in `Cargo.lock`. Removing one notice, or giving a component a licence that is not accepted for it, fails staging and names the component. | Test |
 | FR-190-AC-11 | With all other technical checks passing, a failed author workflow, an absent one, and one bound to a different bundle each hold the technical result and the recommendation, and the hold names the author workflow and the host. Removing a compile command from the guide makes the author workflow fail. With a passing author workflow and no program evidence, the program and publication results still hold. | Test |
 | FR-190-AC-12 | No native file in the bundle has a glibc version reference above 2.35, not counting references marked weak, and the guide states 2.35. A native file with a strong reference to a later version fails the check. | Test |

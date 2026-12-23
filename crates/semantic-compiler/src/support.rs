@@ -134,8 +134,10 @@ fn isolated(program: impl AsRef<OsStr>) -> Command {
     command
 }
 
-fn admit_node(version: Option<&str>) -> Result<(), SupportError> {
+/// Admit Node.js of the required major version, or of any one.
+fn admit_node(version: Option<&str>, any_major: bool) -> Result<(), SupportError> {
     match version {
+        Some(_) if any_major => Ok(()),
         Some(version)
             if version
                 .strip_prefix('v')
@@ -152,8 +154,8 @@ fn admit_node(version: Option<&str>) -> Result<(), SupportError> {
 ///
 /// # Errors
 ///
-/// Names Node.js when it is absent or has another major version, and the
-/// TypeSpec compiler when its package is absent.
+/// Names Node.js when it is absent or, in a bundle, has another major version,
+/// and the TypeSpec compiler when its package is absent.
 #[implements("FR-190-AC-3", "FR-190-AC-4", "FR-190-AC-9")]
 pub fn typespec(script: &str) -> Result<Command, SupportError> {
     let reported = isolated("node").arg("--version").output();
@@ -161,7 +163,7 @@ pub fn typespec(script: &str) -> Result<Command, SupportError> {
         .ok()
         .filter(|output| output.status.success())
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned());
-    admit_node(version.as_deref())?;
+    admit_node(version.as_deref(), SOURCE_TREE.is_some())?;
     let root = root()?;
     required(
         "the package @typespec/compiler",
@@ -311,17 +313,18 @@ mod tests {
 
     #[test]
     #[trace("FR-190-AC-9", "TC-2598")]
-    fn only_node_26_is_admitted_and_the_version_found_is_named() {
-        admit_node(Some("v26.13.1")).unwrap();
+    fn a_bundle_admits_only_node_26_and_a_source_tree_any_version() {
+        admit_node(Some("v26.13.1"), false).unwrap();
         for found in ["v22.22.1", "v24.0.0", "v260.0.0", "26.1.0", ""] {
-            let message = admit_node(Some(found)).unwrap_err().to_string();
+            let message = admit_node(Some(found), false).unwrap_err().to_string();
             assert!(message.contains("Node.js 26"), "{message}");
             assert!(message.ends_with(found), "{message}");
         }
-        assert!(admit_node(None)
-            .unwrap_err()
-            .to_string()
-            .contains("Node.js 26"));
+        admit_node(Some("v22.22.1"), true).unwrap();
+        for any_major in [false, true] {
+            let message = admit_node(None, any_major).unwrap_err().to_string();
+            assert!(message.contains("Node.js 26"), "{message}");
+        }
     }
 
     #[test]
