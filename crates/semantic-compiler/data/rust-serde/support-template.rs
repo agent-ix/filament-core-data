@@ -648,25 +648,23 @@ where
     T::deserialize(deserializer).map(Some)
 }
 
-/// The source text of a JSON number.
+/// The text of a JSON number's value.
 ///
-/// A retained value's number is kept as text so that a round trip is a fact
-/// about the value rather than about a parser's normalization. The text a
-/// deserializer can hand back is limited by what the deserializer exposes:
-/// serde's data model carries `i64`, `u64` and `f64`, so a number written
-/// `1.0` arrives as the `f64` one and is rendered `1`. A `serde_json` built
-/// with `arbitrary_precision` does expose the source text; it is reduced to the
-/// same three types, so one document reads the same in both builds.
+/// A number read from a document is held as the digits of its `i64` or `u64`,
+/// or as the ECMAScript rendering of its `f64`, and not as its source text: a
+/// number written `1.0` is held as `1`. serde's data model carries those types
+/// and no text. A `serde_json` built with `arbitrary_precision` does expose the
+/// source text; it is reduced to the same types.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NumberLexeme(String);
 
 impl NumberLexeme {
-    /// Builds a lexeme from source text.
+    /// Builds a lexeme from the text of a JSON number.
     pub fn new(text: impl Into<String>) -> Self {
         Self(text.into())
     }
 
-    /// The retained source text.
+    /// The retained text.
     pub fn text(&self) -> &str {
         &self.0
     }
@@ -739,19 +737,27 @@ fn read_number_text<E: de::Error>(text: &str) -> Result<NumberLexeme, E> {
 /// with `UnknownMembers` and `Extension`. `Object` keeps its members in the
 /// order they arrived and keeps a repeated name twice, because both are facts
 /// about the retained value that a map would discard.
+///
+/// One object does not read as an `Object`. Where the only member is named
+/// `$serde_json::private::Number` and its value is a string that holds a JSON
+/// number, the object reads as that `Number`, and writing it back writes the
+/// number. `serde_json` built with `arbitrary_precision` hands numbers over in
+/// that form, and a document that spells the form out cannot be told from it.
+/// The rule holds in every build, with that feature or without it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SemanticValue {
     /// JSON `null`.
     Null,
     /// A JSON boolean.
     Bool(bool),
-    /// A JSON number, with its lexeme retained.
+    /// A JSON number, held as the text of its value.
     Number(NumberLexeme),
     /// A JSON string.
     String(String),
     /// A JSON array.
     Array(Vec<SemanticValue>),
-    /// A JSON object, in arrival order, with repeated names retained.
+    /// A JSON object other than the number form described above, in arrival
+    /// order, with repeated names retained.
     Object(Vec<(String, SemanticValue)>),
 }
 

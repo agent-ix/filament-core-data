@@ -58,7 +58,8 @@ fn identity(name: &str) -> Value {
 }
 
 /// The core document with an `any` and a `float64` scalar, a record that holds
-/// an `any` member and keeps unknown members, and a union with both payloads.
+/// an `any` member and keeps unknown members, and a union with both payloads
+/// and a map payload.
 fn document() -> Value {
     let mut ir = serde_json::from_str::<Value>(CORE).expect("the core document")["ir"].take();
     let named = |from: &str, name: &str| {
@@ -88,7 +89,13 @@ fn document() -> Value {
     carrier["fields"][0]["name"] = json!("value");
     carrier["fields"][0]["typeRef"] = identity("Anything");
     let mut reading = named("Payload", "Reading");
-    for (at, name, payload) in [(0, "free", "Anything"), (1, "measured", "Measure")] {
+    let variant = reading["variants"][0].clone();
+    reading["variants"].as_array_mut().unwrap().push(variant);
+    for (at, name, payload) in [
+        (0, "free", "Anything"),
+        (1, "measured", "Measure"),
+        (2, "mapped", "TextMap"),
+    ] {
         reading["variants"][at]["identity"] = identity(&format!("variant/reading-{name}"));
         reading["variants"][at]["name"] = json!(name);
         reading["variants"][at]["payloadType"] = identity(payload);
@@ -174,9 +181,9 @@ impl Generated {
                     Expect::Held { value, written } => {
                         answer["held"] == *value && answer["written"] == *written
                     }
-                    Expect::OutOfRange => answer["refused"]
+                    Expect::Refused(reason) => answer["refused"]
                         .as_str()
-                        .is_some_and(|message| message.contains("number out of range")),
+                        .is_some_and(|message| message.contains(reason)),
                 };
                 if !met {
                     problems.push(format!("{build}: {row:?} returned {answer}"));
@@ -194,7 +201,8 @@ enum Expect {
         value: String,
         written: String,
     },
-    OutOfRange,
+    /// A part of the error text.
+    Refused(&'static str),
 }
 
 #[derive(Debug)]
@@ -229,7 +237,7 @@ fn out_of_range(route: &'static str, text: &str) -> Row {
         ty: "Carrier",
         route,
         text: format!(r#"{{"value":{text}}}"#),
-        expect: Expect::OutOfRange,
+        expect: Expect::Refused("number out of range"),
     }
 }
 
@@ -249,6 +257,11 @@ fn an_any_member_reads_the_same_numbers_with_and_without_arbitrary_precision() {
             ("2.5e+30", "2.5e+30", "2.5e+30"),
             ("1e-400", "0", "0"),
             ("9007199254740993", "9007199254740993", "9007199254740993"),
+            (
+                "9223372036854775807",
+                "9223372036854775807",
+                "9223372036854775807",
+            ),
             (
                 "18446744073709551615",
                 "18446744073709551615",
@@ -387,7 +400,55 @@ fn an_object_spelling_the_number_form_reads_as_a_number_and_any_other_stays_an_o
     ] {
         rows.push(member("text", &object, &held, &object));
     }
+    rows.push(member(
+        "value",
+        &format!(r#"{{"other":true,"{key}":"1.5"}}"#),
+        &format!(r#"Object([{text}, ("other", Bool(true))])"#),
+        &format!(r#"{{"{key}":"1.5","other":true}}"#),
+    ));
+    let payload = format!(r#"{{"{key}":"1.5"}}"#);
+    let kind_first = format!(r#"{{"kind":"mapped","value":{payload}}}"#);
+    rows.push(Row {
+        ty: "Reading",
+        route: "text",
+        text: kind_first.clone(),
+        expect: Expect::Held {
+            value: format!(r#"Mapped(TextMap({{"{key}": Text("1.5")}}))"#),
+            written: kind_first,
+        },
+    });
+    rows.push(Row {
+        ty: "Reading",
+        route: "text",
+        text: format!(r#"{{"value":{payload},"kind":"mapped"}}"#),
+        expect: Expect::Refused("invalid type: floating point `1.5`, expected a map"),
+    });
     Generated::new().check(&rows);
+}
+
+/// With `arbitrary_precision`, `serde_json` takes the private name at the head
+/// of an object for a number when it parses a `Value`, and refuses an object
+/// that begins with it and is none.
+#[trace("TC-2398", "FR-054-AC-34")]
+#[test]
+fn a_value_refuses_an_object_headed_by_the_private_name_only_with_arbitrary_precision() {
+    let key = "$serde_json::private::Number";
+    let documents: Vec<_> = [r#""one""#, "1.5", "null", r#""1.5","other":true"#]
+        .iter()
+        .map(|rest| format!(r#"{{"value":{{"{key}":{rest}}}}}"#))
+        .collect();
+    let cases: Vec<_> = documents
+        .iter()
+        .map(|text| ("Carrier", "value", text.clone()))
+        .collect();
+    let generated = Generated::new();
+    for (text, answer) in documents.iter().zip(generated.read(PLAIN, &cases)) {
+        assert_eq!(answer["written"], *text, "{answer}");
+    }
+    let precise = generated.read(ARBITRARY_PRECISION, &cases);
+    for (text, answer) in documents.iter().zip(precise) {
+        assert!(answer["refused"].is_string(), "{text}: {answer}");
+    }
 }
 
 /// `serde` buffers the members a flattened map keeps and holds no 128-bit
