@@ -15,8 +15,9 @@ toolchain, Git, GNU tar, gzip, curl, readelf, Bubblewrap, Node 22, pnpm, npm,
 Poetry, and Python 3.13. A bundle is staged on the host it is for, and Linux
 x86-64 is the only one. Provision locked Cargo packages for offline use. The
 rehearsal installs generator dependencies from the archived Node and Python
-lockfiles, and the author workflow downloads `@agent-ix/semantic-core` from the
-public npm registry.
+lockfiles. The Python canary installs its dependencies with the hashes in the
+archived `poetry.lock`. The author workflow downloads
+`@agent-ix/semantic-core` from the public npm registry.
 
 Set `CANDIDATE` and `ROLLBACK_BASELINE` to distinct Git revisions. Set
 `REHEARSAL_OUT` to an unused directory outside the checkout with an existing
