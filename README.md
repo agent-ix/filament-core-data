@@ -72,8 +72,8 @@ metadata and domain profiles independently of semantic-core. After
 Run `cargo run --offline --locked -j 4 -p agent-ix-semantic-schema --features release-tools --bin quire-record-release -- 0.1.0 target/record`
 to verify and stage the npm archive locally. The release tool checks the
 committed 0.1.0 baseline and sets the requested stable npm version in a
-temporary directory. The record version stays at 1.0.0, and the enterprise
-profile ships as 1.0.0 and 2.0.0.
+temporary directory. The record schema ships as 1.0.0 and 1.1.0, and the
+enterprise profile as 1.0.0 and 2.0.0.
 
 The release owner dispatches **Quire Record Release** on main. This workflow
 publishes a checked subpackage archive like the sibling schema release.

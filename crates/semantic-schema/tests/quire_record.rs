@@ -2,7 +2,7 @@
 #![cfg(feature = "release-tools")]
 
 use agent_ix_semantic_schema::{
-    CORE_RECORD, ENTERPRISE_PROFILE, ENTERPRISE_PROFILE_V2, MODULE_MANIFEST,
+    CORE_RECORD, CORE_RECORD_V1_0, ENTERPRISE_PROFILE, ENTERPRISE_PROFILE_V2, MODULE_MANIFEST,
 };
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
@@ -81,6 +81,103 @@ fn tc_1923_edges_distinguish_an_omitted_verb_from_an_invalid_one() {
             assert!(!accepts(json!([edge])), "{edge}");
         }
     }
+}
+
+#[test]
+#[trace("TC-2630", "FR-150-AC-6")]
+fn tc_2630_owner_is_a_name_a_reference_or_an_owner_with_a_steward() {
+    let validate = validator(CORE_RECORD);
+    let accepts = |owner: &Value| validate.is_valid(&json!({"type":"Decision","owner":owner}));
+    for owner in [
+        json!("ada"),
+        json!("Ada Example, platform team"),
+        json!("TEAM-1"),
+        json!("ix://example/records/TEAM-1"),
+        json!({"owner":"TEAM-1"}),
+        json!({"owner":"TEAM-1","steward":"ada"}),
+        json!({"owner":"TEAM-1","steward":"ada","since":"2024-02-29"}),
+    ] {
+        assert!(accepts(&owner), "{owner}");
+    }
+    for owner in [
+        json!(""),
+        json!(null),
+        json!(false),
+        json!(42),
+        json!([]),
+        json!(["ada"]),
+        json!({}),
+        json!({"steward":"ada"}),
+    ] {
+        assert!(!accepts(&owner), "{owner}");
+    }
+    for key in ["owner", "steward"] {
+        for invalid in [json!(""), json!(null), json!(42), json!(["ada"]), json!({})] {
+            let mut owner = json!({"owner":"TEAM-1","steward":"ada"});
+            owner[key] = invalid;
+            assert!(!accepts(&owner), "{owner}");
+        }
+    }
+}
+
+#[test]
+#[trace("TC-2631", "FR-150-AC-7")]
+fn tc_2631_sourcing_closes_the_state_and_requires_a_source_when_sourced() {
+    let validate = validator(CORE_RECORD);
+    let accepts =
+        |sourcing: &Value| validate.is_valid(&json!({"type":"Decision","sourcing":sourcing}));
+    assert!(!accepts(&json!({"state":"sourced"})));
+    for state in ["proposed", "confirmed"] {
+        assert!(accepts(&json!({"state":state})), "{state}");
+    }
+    for state in ["sourced", "proposed", "confirmed"] {
+        for source in ["DOC-1", "https://example.org/policy", "Example Act, s. 4"] {
+            let sourcing = json!({"state":state,"source":source,"note":"local"});
+            assert!(accepts(&sourcing), "{sourcing}");
+        }
+        for source in [json!(""), json!(null), json!(42), json!(["DOC-1"])] {
+            let sourcing = json!({"state":state,"source":source});
+            assert!(!accepts(&sourcing), "{sourcing}");
+        }
+    }
+    for invalid in [
+        json!({}),
+        json!({"source":"DOC-1"}),
+        json!({"state":"Sourced","source":"DOC-1"}),
+        json!({"state":"assumed","source":"DOC-1"}),
+        json!({"state":null,"source":"DOC-1"}),
+        json!({"state":["sourced"],"source":"DOC-1"}),
+        json!("confirmed"),
+        json!(["confirmed"]),
+        json!(null),
+        json!(true),
+    ] {
+        assert!(!accepts(&invalid), "{invalid}");
+    }
+}
+
+#[test]
+#[trace("TC-2632", "FR-150-AC-8")]
+fn tc_2632_the_retained_contract_differs_only_by_the_new_members() {
+    let old: Value = serde_json::from_str(CORE_RECORD_V1_0).unwrap();
+    let mut current: Value = serde_json::from_str(CORE_RECORD).unwrap();
+    let members = current["properties"].as_object_mut().unwrap();
+    for added in ["owner", "sourcing"] {
+        assert!(old["properties"].get(added).is_none(), "{added}");
+        assert!(members.remove(added).is_some(), "{added}");
+    }
+    assert_eq!(current["properties"], old["properties"]);
+    for keyword in [
+        "type",
+        "required",
+        "additionalProperties",
+        "unevaluatedProperties",
+    ] {
+        assert_eq!(current.get(keyword), old.get(keyword), "{keyword}");
+    }
+    let record = json!({"type":"Decision","owner":["ada"],"sourcing":"confirmed"});
+    assert!(validator(CORE_RECORD_V1_0).is_valid(&record));
+    assert!(!validator(CORE_RECORD).is_valid(&record));
 }
 
 #[test]

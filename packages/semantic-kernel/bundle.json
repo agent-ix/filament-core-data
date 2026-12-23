@@ -35,6 +35,7 @@
 		"OperationDecl.json",
 		"PatternConstraint.json",
 		"RelationDecl.json",
+		"Rfc3339Instant.json",
 		"SemanticId.json",
 		"SourceLocus.json",
 		"TypeRef.json",

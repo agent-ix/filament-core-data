@@ -1,0 +1,24 @@
+{
+	"id": "PAR-0117",
+	"title": "`Rfc3339Instant` admits `2016-12-31T23:59:60.123456789-23:59`",
+	"declaration": "Rfc3339Instant",
+	"class": "boundary",
+	"properties": ["serialized-member-names", "round-trip"],
+	"unknownPolicy": "not-applicable",
+	"instance": "2016-12-31T23:59:60.123456789-23:59",
+	"expected": {
+		"resultState": "success",
+		"wire": "2016-12-31T23:59:60.123456789-23:59"
+	},
+	"derivedFrom": [
+		{
+			"artifact": "packages/semantic-core/generated/json-schema/Rfc3339Instant.json",
+			"locator": "#/pattern",
+			"quote": "\"pattern\": \"^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)([.][0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$\","
+		}
+	],
+	"provenance": {
+		"authoredFor": "FR-090",
+		"blessedFromRun": false
+	}
+}

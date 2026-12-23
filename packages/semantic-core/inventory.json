@@ -39,6 +39,7 @@
 		"EnumValueName",
 		"SemanticId",
 		"UnitSymbol",
-		"ClauseLanguage"
+		"ClauseLanguage",
+		"Rfc3339Instant"
 	]
 }

@@ -14,7 +14,7 @@ JSON with the generated schemas and no build step.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/hero-dark.svg">
-  <img alt="main.tsp, the TypeSpec source for the AgentIx.Semantic.Core namespace, compiles with the @typespec/json-schema emitter into 37 JSON Schema documents under generated/json-schema/. A JSON Schema validator checks a field declaration against FieldDecl.json and answers true or false. Three tables ship beside them: inventory.json, kernel-scalars.json (11 scalars) and lowering.json (62 rows)." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/hero-light.svg">
+  <img alt="main.tsp, the TypeSpec source for the AgentIx.Semantic.Core namespace, compiles with the @typespec/json-schema emitter into 38 JSON Schema documents under generated/json-schema/. A JSON Schema validator checks a field declaration against FieldDecl.json and answers true or false. Three tables ship beside them: inventory.json, kernel-scalars.json (11 scalars) and lowering.json (62 rows)." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/hero-light.svg">
 </picture>
 
 ## Getting started
@@ -88,7 +88,7 @@ Replace `0.4.4` in the `$id` with the installed package version.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/inventory-dark.svg">
-  <img alt="The AgentIx.Semantic.Core namespace declares 21 models, 1 union, 6 wire unions, 4 enums, 5 scalars, 37 in all, and each one has a generated JSON Schema document." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/inventory-light.svg">
+  <img alt="The AgentIx.Semantic.Core namespace declares 21 models, 1 union, 6 wire unions, 4 enums, 6 scalars, 38 in all, and each one has a generated JSON Schema document." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/inventory-light.svg">
 </picture>
 
 | Group | Members |

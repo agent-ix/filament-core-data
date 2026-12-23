@@ -14,12 +14,14 @@
 			"typespec": "./main.tsp"
 		},
 		"./CoreRecord.json": "./generated/json-schema/CoreRecord.json",
+		"./CoreRecord-1.0.0.json": "./CoreRecord-1.0.0.json",
 		"./profiles/enterprise.json": "./profiles/enterprise.json",
 		"./profiles/enterprise-2.0.0.json": "./profiles/enterprise-2.0.0.json"
 	},
 	"files": [
 		"main.tsp",
 		"generated/json-schema/CoreRecord.json",
+		"CoreRecord-1.0.0.json",
 		"profiles/enterprise.json",
 		"profiles/enterprise-2.0.0.json"
 	],

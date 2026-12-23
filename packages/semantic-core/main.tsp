@@ -40,6 +40,15 @@ scalar UnitSymbol extends string;
 @pattern("^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$")
 scalar ClauseLanguage extends string;
 
+/**
+ * An RFC 3339 `date-time` with an upper-case `T` and `Z` and a required offset,
+ * for example `2026-11-01T00:00:00Z`. A pattern, because a consumer cannot rely
+ * on a `format` assertion being enforced. Each component is bounded on its own,
+ * so a day its month does not have is admitted.
+ */
+@pattern("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)([.][0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$")
+scalar Rfc3339Instant extends string;
+
 // ---------------------------------------------------------------------------
 // Closed vocabularies
 // ---------------------------------------------------------------------------

@@ -12,9 +12,15 @@
 
 #![forbid(unsafe_code)]
 
-/// Open Quire record schema. Enable format assertions for UUIDs and dates.
+/// Current open Quire record schema, contract 1.1.0. Enable format assertions
+/// for UUIDs and dates.
 pub const CORE_RECORD: &str =
     include_str!("../../../packages/quire-record/generated/json-schema/CoreRecord.json");
+
+/// Quire record contract 1.0.0, without `owner` and `sourcing`. Kept so
+/// existing pins still resolve.
+pub const CORE_RECORD_V1_0: &str =
+    include_str!("../../../packages/quire-record/CoreRecord-1.0.0.json");
 
 /// Enterprise-owned classification profile 1.0.0 (`staff`, `leadership`).
 /// Match owner, ID and version together. Kept so existing pins still resolve.
@@ -236,6 +242,10 @@ pub const SC_PATTERN_CONSTRAINT: &str =
 pub const SC_RELATION_DECL: &str =
     include_str!("../../../packages/semantic-core/generated/json-schema/RelationDecl.json");
 
+/// `Rfc3339Instant.json`.
+pub const SC_RFC3339_INSTANT: &str =
+    include_str!("../../../packages/semantic-core/generated/json-schema/Rfc3339Instant.json");
+
 /// `SemanticId.json`.
 pub const SC_SEMANTIC_ID: &str =
     include_str!("../../../packages/semantic-core/generated/json-schema/SemanticId.json");
@@ -305,6 +315,7 @@ pub const SEMANTIC_CORE_SCHEMAS: &[(&str, &str)] = &[
     ("OperationDecl.json", SC_OPERATION_DECL),
     ("PatternConstraint.json", SC_PATTERN_CONSTRAINT),
     ("RelationDecl.json", SC_RELATION_DECL),
+    ("Rfc3339Instant.json", SC_RFC3339_INSTANT),
     ("SemanticId.json", SC_SEMANTIC_ID),
     ("SourceLocus.json", SC_SOURCE_LOCUS),
     ("TypeRef.json", SC_TYPE_REF),

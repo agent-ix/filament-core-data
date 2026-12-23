@@ -1,0 +1,8 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.4/Rfc3339Instant.json",
+	"type": "string",
+	"pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:([0-5][0-9]|60)([.][0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$",
+	"description": "An RFC 3339 `date-time` with an upper-case `T` and `Z` and a required offset,\nfor example `2026-11-01T00:00:00Z`. A pattern, because a consumer cannot rely\non a `format` assertion being enforced. Each component is bounded on its own,\nso a day its month does not have is admitted.",
+	"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/Rfc3339Instant"
+}

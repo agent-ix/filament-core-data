@@ -513,6 +513,104 @@ describe("FR-033 JSON Schema projection and fixtures (Task-043)", () => {
 			expect(validatesModel(ajv, "EnumValue", { value }), value).toBe(false);
 	});
 
+	/** Traces: TC-2634; FR-031-AC-13. */
+	it("bounds every component of Rfc3339Instant", () => {
+		const ajv = grammarAjv();
+		for (const value of [
+			"2026-11-01T00:00:00Z",
+			"2026-12-31T23:59:59+23:59",
+			"2026-11-01T09:30:00-07:00",
+			"2026-11-01T00:00:00.1Z",
+			"2026-11-01T00:00:00.1234567890123Z",
+			"2016-12-31T23:59:60Z",
+			// Components are bounded one by one, so the calendar is not checked.
+			"2026-02-30T00:00:00Z",
+		])
+			expect(validatesModel(ajv, "Rfc3339Instant", value), value).toBe(true);
+		for (const value of [
+			"2026-00-01T00:00:00Z",
+			"2026-13-01T00:00:00Z",
+			"2026-11-00T00:00:00Z",
+			"2026-11-32T00:00:00Z",
+			"2026-11-01T24:00:00Z",
+			"2026-11-01T00:60:00Z",
+			"2026-11-01T00:00:61Z",
+			"2026-11-01T00:00:00+24:00",
+			"2026-11-01T00:00:00+00:60",
+			"2026-11-01T00:00:00",
+			"2026-11-01T00:00Z",
+			"2026-11-01T00:00:00.Z",
+			"2026-11-01 00:00:00Z",
+			"2026-11-01t00:00:00Z",
+			"2026-11-01T00:00:00z",
+			"2026-11-01",
+			" 2026-11-01T00:00:00Z",
+			"2026-11-01T00:00:00Z.",
+			"",
+			1793491200,
+			null,
+		])
+			expect(
+				validatesModel(ajv, "Rfc3339Instant", value),
+				JSON.stringify(value),
+			).toBe(false);
+	});
+
+	/** Traces: TC-2634; FR-031-AC-13. */
+	it("lets an importing module type a property as Rfc3339Instant", () => {
+		const cache = resolve(root, "node_modules/.cache");
+		mkdirSync(cache, { recursive: true });
+		const dir = mkdtempSync(resolve(cache, "semantic-core-import-"));
+		try {
+			writeFileSync(
+				resolve(dir, "main.tsp"),
+				`import "@typespec/json-schema";
+import "${resolve(packageRoot, "main.tsp")}";
+
+using AgentIx.Semantic.Core;
+
+@TypeSpec.JsonSchema.jsonSchema("https://example.org/module/")
+namespace Example;
+
+model Grant {
+  revokedAt: Rfc3339Instant;
+}
+`,
+			);
+			const out = resolve(dir, "out");
+			execFileSync(
+				"pnpm",
+				[
+					"exec",
+					"tsp",
+					"compile",
+					dir,
+					"--emit",
+					"@typespec/json-schema",
+					"--option",
+					"@typespec/json-schema.file-type=json",
+					"--option",
+					`@typespec/json-schema.emitter-output-dir=${out}`,
+				],
+				{ cwd: root, stdio: "pipe" },
+			);
+			const grant = object(
+				JSON.parse(readFileSync(resolve(out, "Grant.json"), "utf8")),
+				"Grant",
+			);
+			const id = `https://schemas.agent-ix.org/semantic-core/${semanticCoreVersion}/Rfc3339Instant.json`;
+			expect(object(grant.properties, "properties").revokedAt).toEqual({
+				$ref: id,
+			});
+			const ajv = grammarAjv();
+			const validate = ajv.compile(grant);
+			expect(validate({ revokedAt: "2026-11-01T00:00:00Z" })).toBe(true);
+			expect(validate({ revokedAt: "2026-13-01T00:00:00Z" })).toBe(false);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	/** Traces: TC-263, TC-250; FR-033-AC-3, FR-031-AC-3. */
 	it("rejects every negative shape fixture at its model schema, at least one per grammar model", () => {
 		const ajv = grammarAjv();

@@ -4,13 +4,16 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use agent_ix_semantic_schema::{CORE_RECORD, ENTERPRISE_PROFILE, ENTERPRISE_PROFILE_V2};
+use agent_ix_semantic_schema::{
+    CORE_RECORD, CORE_RECORD_V1_0, ENTERPRISE_PROFILE, ENTERPRISE_PROFILE_V2,
+};
 use ix_trace_rs::implements;
 use serde_json::Value;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const SCHEMA: &str = "generated/json-schema/CoreRecord.json";
+const SCHEMA_V1_0: &str = "CoreRecord-1.0.0.json";
 const PROFILE: &str = "profiles/enterprise.json";
 const PROFILE_V2: &str = "profiles/enterprise-2.0.0.json";
 
@@ -91,6 +94,7 @@ fn package_to_pack(package: &Path, scratch: &Path, version: &str) -> Result<Path
         "main.tsp",
         "README.md",
         SCHEMA,
+        SCHEMA_V1_0,
         PROFILE,
         PROFILE_V2,
     ] {
@@ -107,13 +111,16 @@ fn package_to_pack(package: &Path, scratch: &Path, version: &str) -> Result<Path
 }
 
 #[implements("FR-150-AC-4")]
-fn check_contract(schema: &Value) -> Result<()> {
-    if schema["$id"] != "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json" {
-        return Err("expected the CoreRecord 1.0.0 schema identifier".into());
+fn check_contract(text: &str, version: &str) -> Result<()> {
+    let schema: Value = serde_json::from_str(text)?;
+    if schema["$id"]
+        != format!("https://schemas.agent-ix.org/quire-record/{version}/CoreRecord.json")
+    {
+        return Err(format!("expected the CoreRecord {version} schema identifier").into());
     }
     jsonschema::draft202012::options()
         .should_validate_formats(true)
-        .build(schema)?;
+        .build(&schema)?;
     Ok(())
 }
 
@@ -133,19 +140,22 @@ fn check_archive(archive: &Path, version: &str) -> Result<()> {
         || manifest["tspMain"] != "main.tsp"
         || manifest["exports"]["."]["typespec"] != "./main.tsp"
         || manifest["exports"]["./CoreRecord.json"] != format!("./{SCHEMA}")
+        || manifest["exports"]["./CoreRecord-1.0.0.json"] != format!("./{SCHEMA_V1_0}")
         || manifest["exports"]["./profiles/enterprise.json"] != format!("./{PROFILE}")
         || manifest["exports"]["./profiles/enterprise-2.0.0.json"] != format!("./{PROFILE_V2}")
     {
         return Err("expected the requested quire-record version and public exports".into());
     }
     if read(SCHEMA)? != CORE_RECORD.as_bytes()
+        || read(SCHEMA_V1_0)? != CORE_RECORD_V1_0.as_bytes()
         || read(PROFILE)? != ENTERPRISE_PROFILE.as_bytes()
         || read(PROFILE_V2)? != ENTERPRISE_PROFILE_V2.as_bytes()
         || read("main.tsp")? != include_bytes!("../../../../packages/quire-record/main.tsp")
     {
         return Err("packed Quire record files differ from their sources".into());
     }
-    check_contract(&serde_json::from_str(CORE_RECORD)?)
+    check_contract(CORE_RECORD, "1.1.0")?;
+    check_contract(CORE_RECORD_V1_0, "1.0.0")
 }
 
 #[implements("FR-150-AC-4")]
@@ -229,15 +239,21 @@ mod tests {
                 serde_json::from_slice::<Value>(&read("package.json")).unwrap(),
                 expected
             );
-            for name in [SCHEMA, PROFILE, PROFILE_V2, "main.tsp", "README.md"] {
+            for name in [
+                SCHEMA,
+                SCHEMA_V1_0,
+                PROFILE,
+                PROFILE_V2,
+                "main.tsp",
+                "README.md",
+            ] {
                 assert_eq!(read(name), fs::read(source.join(name)).unwrap(), "{name}");
             }
-            let schema: Value = serde_json::from_slice(&read(SCHEMA)).unwrap();
+            for (name, contract) in [(SCHEMA, "1.1.0"), (SCHEMA_V1_0, "1.0.0")] {
+                let schema = String::from_utf8(read(name)).unwrap();
+                check_contract(&schema, contract).expect(name);
+            }
             let profile: Value = serde_json::from_slice(&read(PROFILE)).unwrap();
-            assert_eq!(
-                schema["$id"],
-                "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json"
-            );
             assert_eq!(profile["version"], "1.0.0");
             let profile: Value = serde_json::from_slice(&read(PROFILE_V2)).unwrap();
             assert_eq!(profile["version"], "2.0.0");
@@ -271,11 +287,10 @@ mod tests {
         }
         let drift = serde_json::json!({"version":"1.0.0"});
         assert!(check_release_version(&drift, "1.0.0").is_err());
-        let mut schema: Value = serde_json::from_str(CORE_RECORD).unwrap();
-        schema["$id"] =
-            Value::from("https://schemas.agent-ix.org/quire-record/0.1.0/CoreRecord.json");
-        let error = check_contract(&schema).unwrap_err();
-        assert!(error.to_string().contains("schema identifier"), "{error}");
+        for (schema, other) in [(CORE_RECORD, "1.0.0"), (CORE_RECORD_V1_0, "1.1.0")] {
+            let error = check_contract(schema, other).unwrap_err();
+            assert!(error.to_string().contains("schema identifier"), "{error}");
+        }
     }
 
     #[test]

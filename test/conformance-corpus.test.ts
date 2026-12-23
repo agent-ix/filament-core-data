@@ -1701,7 +1701,7 @@ describe("TC-314..319 and TC-622..401 the construct register and the defect regi
 			rows: { agreement: boolean }[];
 		};
 		const divergences = read(join(parity, "divergences.json"));
-		expect(agreement.documents).toBe(115);
+		expect(agreement.documents).toBe(118);
 		expect(agreement.agreeing).toBe(agreement.documents);
 		expect(agreement.rows).toHaveLength(agreement.documents);
 		expect(agreement.rows.filter((row) => row.agreement)).toHaveLength(

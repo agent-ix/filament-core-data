@@ -130,7 +130,7 @@ fn admits_exact_profile_and_refuses_scoped_variation_before_emitting_evidence() 
 fn binds_all_declarations_and_refuses_inventory_and_reference_drift() -> io::Result<()> {
     let source = repository()?;
     let declarations = Declarations::read(&source)?;
-    assert_eq!(declarations.exports.len(), 37);
+    assert_eq!(declarations.exports.len(), 38);
     assert_eq!(declarations.external_resolutions, 0);
     assert!(declarations.references > 0);
 

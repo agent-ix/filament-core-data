@@ -1,6 +1,6 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://schemas.agent-ix.org/quire-record/1.0.0/CoreRecord.json",
+	"$id": "https://schemas.agent-ix.org/quire-record/1.1.0/CoreRecord.json",
 	"type": "object",
 	"properties": {
 		"type": {
@@ -27,6 +27,65 @@
 			"type": "string",
 			"format": "date"
 		},
+		"owner": {
+			"anyOf": [
+				{
+					"$ref": "#/$defs/NonEmptyText"
+				},
+				{
+					"type": "object",
+					"properties": {
+						"owner": {
+							"$ref": "#/$defs/NonEmptyText"
+						},
+						"steward": {
+							"$ref": "#/$defs/NonEmptyText"
+						}
+					},
+					"required": ["owner"]
+				}
+			],
+			"description": "Who answers for the record: a record reference or a plain name, alone or with a steward."
+		},
+		"sourcing": {
+			"anyOf": [
+				{
+					"type": "object",
+					"properties": {
+						"state": {
+							"type": "string",
+							"const": "sourced"
+						},
+						"source": {
+							"$ref": "#/$defs/NonEmptyText"
+						}
+					},
+					"required": ["state", "source"]
+				},
+				{
+					"type": "object",
+					"properties": {
+						"state": {
+							"anyOf": [
+								{
+									"type": "string",
+									"const": "proposed"
+								},
+								{
+									"type": "string",
+									"const": "confirmed"
+								}
+							]
+						},
+						"source": {
+							"$ref": "#/$defs/NonEmptyText"
+						}
+					},
+					"required": ["state"]
+				}
+			],
+			"description": "How far the content can be relied on. A `sourced` record names its source."
+		},
 		"relationships": {
 			"type": "array",
 			"items": {
@@ -46,5 +105,11 @@
 		}
 	},
 	"required": ["type"],
-	"description": "Shared Quire metadata. A module may add fields and narrow these constraints."
+	"description": "Shared Quire metadata. A module may add fields and narrow these constraints.",
+	"$defs": {
+		"NonEmptyText": {
+			"type": "string",
+			"minLength": 1
+		}
+	}
 }
