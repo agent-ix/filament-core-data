@@ -33,6 +33,9 @@ exclude = [
 	# NFR-030 does not permit this issue to write — stays byte-unchanged. It
 	# carries its own lock file beside its manifest.
 	"packages/semantic-kernel/parity/emitters/rust",
+	# The FR-149 reader comparison pins its own quire-rs revision, so it keeps
+	# its own lock.
+	"crates/module-manifest-reader",
 ]
 
 [workspace.package]

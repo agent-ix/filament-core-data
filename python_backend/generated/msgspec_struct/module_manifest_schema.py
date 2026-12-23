@@ -195,6 +195,14 @@ class AmbiguityTermEntry(Struct):
 type AllowedLink = Annotated[str, Meta(min_length=1)]
 
 
+type AllowedLinks = Annotated[
+    list[AllowedLink],
+    Meta(
+        description='Link verbs a document of this type may use: a list of verbs, each allowed against any target, or a map from verb to allowed target tokens as on ObjectTypeEntry.'
+    ),
+]
+
+
 class DataSchema(Struct):
     schema: Annotated[
         str, Meta(min_length=1, pattern='^(?!/)(?!.*\\.\\.)[^\\u0000]+\\.json$')
@@ -230,6 +238,21 @@ class IterateOver(Struct):
     kind: Kind
     section_path: list[SectionPathItem]
     depth: Annotated[int, Meta(ge=1)] | UnsetType = UNSET
+
+
+type From = Annotated[
+    str, Meta(description='Archetypes the value is read from.', pattern='\\S')
+]
+
+
+class ChildValueWarning(Struct):
+    column: Annotated[str, Meta(pattern='\\S')]
+    value: Annotated[str, Meta(pattern='\\S')]
+
+
+class ColumnSource(Struct):
+    column: str
+    section: str
 
 
 class ColumnVocabularies(Struct):
@@ -333,6 +356,14 @@ class ConstructDeclaration(Struct):
     ) = UNSET
 
 
+type KindTargetsAdditionalPropertyItem = Annotated[str, Meta(pattern='\\S')]
+
+
+type KindTargetsAdditionalProperty = Annotated[
+    list[KindTargetsAdditionalPropertyItem], Meta(min_length=1)
+]
+
+
 type Section = Annotated[
     str,
     Meta(
@@ -343,6 +374,11 @@ type Section = Annotated[
 
 
 type Target2 = Annotated[str, Meta(min_length=1)]
+
+
+class EdgeDirection(StrEnum):
+    incoming = 'incoming'
+    outgoing = 'outgoing'
 
 
 class Category1(StrEnum):
@@ -388,11 +424,65 @@ class EdgeTypeEntry(Struct):
     ) = UNSET
 
 
+type From1 = Annotated[
+    str, Meta(description='Archetypes of the judged documents.', pattern='\\S')
+]
+
+
+class Rule1(Enum):
+    not_below = 'not_below'
+
+
+type To = Annotated[
+    str, Meta(description='Archetypes of the target document.', pattern='\\S')
+]
+
+
+class FlowAddRemediation(Struct):
+    direction: EdgeDirection
+    edge: Annotated[str, Meta(pattern='\\S')]
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+    from_: Annotated[str, Meta(pattern='\\S')] = field(name='from')
+    value: Annotated[str, Meta(pattern='\\S')]
+
+
+class FlowRemoveRemediation(Struct):
+    direction: EdgeDirection
+    edge: Annotated[str, Meta(pattern='\\S')]
+
+
+type Remediation = Annotated[str, Meta(pattern='\\S')]
+
+
+class FlowSetRemediation(Struct):
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+    value: Annotated[str, Meta(pattern='\\S')]
+
+
 class GrammarEntry(Struct):
     name: Annotated[str, Meta(min_length=1)]
     description: str | UnsetType = UNSET
     doc_kinds: list[DocKind] | UnsetType = UNSET
     version: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
+
+
+class KeyProduct(Struct):
+    keys: Annotated[
+        dict[str, ColumnSource],
+        Meta(
+            description='Column of this table -> source of its values, in the order a combination is named.',
+            min_length=1,
+        ),
+    ]
+    references: (
+        Annotated[
+            dict[str, ColumnSource],
+            Meta(
+                description='Column whose cells must come from the source but are not part of the combination.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
 
 
 class Severity(Enum):
@@ -478,6 +568,15 @@ class LocatorAssert(Struct):
     ) = UNSET
     id_column: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
     id_pattern: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
+    key_product: (
+        Annotated[
+            KeyProduct,
+            Meta(
+                description="The rows cover each combination of the key columns' values exactly once (table_row only)."
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     level: Annotated[int, Meta(ge=1, le=6)] | UnsetType = UNSET
     matches: (
         Annotated[
@@ -499,7 +598,7 @@ class LocatorAssert(Struct):
     ) = UNSET
 
 
-class From(StrEnum):
+class From2(StrEnum):
     frontmatter_field = 'frontmatter_field'
     section_body = 'section_body'
     code_block = 'code_block'
@@ -509,13 +608,56 @@ class From(StrEnum):
 
 
 class LocatorPrimitive(Struct):
-    from_: From = field(name='from')
+    from_: From2 = field(name='from')
     assert_: LocatorAssert | UnsetType = field(name='assert', default=UNSET)
     regex: str | UnsetType = UNSET
     required: bool | UnsetType = True
 
 
+type NameListItem = Annotated[str, Meta(pattern='\\S')]
+
+
+type NameList = Annotated[list[NameListItem], Meta(min_length=1)]
+
+
 type Role = Annotated[str, Meta(min_length=1)]
+
+
+class OrderFrom(Struct):
+    archetype: Annotated[str, Meta(pattern='\\S')]
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+
+
+class Declaration(Enum):
+    frontmatter = 'frontmatter'
+    relationship_row = 'relationship_row'
+
+
+class EdgeFields(Enum):
+    string = 'string'
+    boolean = 'boolean'
+    integer = 'integer'
+
+
+class PathFamily(Struct):
+    declarations: Annotated[list[Declaration], Meta(min_length=1)]
+    edge_fields: Annotated[
+        dict[str, EdgeFields],
+        Meta(description='Scalar types of the metadata fields of an edge.'),
+    ]
+    from_types: Annotated[list[str], Meta(min_length=1)]
+    to_types: Annotated[list[str], Meta(min_length=1)]
+    verb: Annotated[str, Meta(min_length=1)]
+    metadata_field: (
+        Annotated[
+            str,
+            Meta(
+                description='Source property holding the metadata of its edges.',
+                min_length=1,
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
 
 
 type DocumentType = Annotated[str, Meta(min_length=1)]
@@ -528,6 +670,21 @@ class PlainLanguageProfile(Struct):
     document_types: list[DocumentType] | UnsetType = UNSET
     ignored_uppercase_terms: list[str] | UnsetType = UNSET
     known_acronyms: dict[str, str] | UnsetType = UNSET
+
+
+class Direction(Enum):
+    forward = 'forward'
+    reverse = 'reverse'
+
+
+class MinimumConfidence(Enum):
+    declared = 'declared'
+    verified = 'verified'
+
+
+class PolicyDisposition(Struct):
+    directions: list[Direction]
+    minimum_confidence: MinimumConfidence
 
 
 class Shape1(Enum):
@@ -559,13 +716,21 @@ type RecordVersion = Annotated[
 ]
 
 
-class Direction(Enum):
+type From3 = Annotated[
+    str, Meta(description='Archetypes of the judged documents.', pattern='\\S')
+]
+
+
+class Direction1(Enum):
     outgoing = 'outgoing'
     incoming = 'incoming'
     either = 'either'
 
 
 type Edge = Annotated[str, Meta(min_length=1)]
+
+
+type RecordKey = Annotated[str, Meta(pattern='\\S')]
 
 
 type ToItem = Annotated[str, Meta(min_length=1)]
@@ -589,27 +754,75 @@ class StatusVocabulary(Struct):
     retired: list[str] | UnsetType = UNSET
 
 
+class Kind2(Enum):
+    unique_ids = 'unique_ids'
+    all_pairs_unequal = 'all_pairs_unequal'
+
+
+class TableAssertion(Struct):
+    kind: Kind2
+    name: Annotated[str, Meta(pattern='\\S')]
+    left_column: Annotated[str, Meta(pattern='\\S')] | UnsetType = UNSET
+    left_target: Annotated[str, Meta(pattern='\\S')] | UnsetType = UNSET
+    right_column: Annotated[str, Meta(pattern='\\S')] | UnsetType = UNSET
+    right_target: Annotated[str, Meta(pattern='\\S')] | UnsetType = UNSET
+    target: Annotated[str, Meta(pattern='\\S')] | UnsetType = UNSET
+
+
 class Language(Enum):
+    qsl = 'qsl'
+
+
+class Syntax(Enum):
+    comment = 'comment'
+
+
+class TraceFormalizesForm(Struct):
+    language: Language
+    name: Annotated[str, Meta(min_length=1)]
+    pattern: Annotated[str, Meta(min_length=1)]
+    syntax: Syntax
+    template: str | UnsetType = UNSET
+
+
+class TraceIdQualifier(Struct):
+    prefix: Annotated[str, Meta(pattern='^\\S+$')]
+    repository: Annotated[
+        str,
+        Meta(
+            description='`<org>/<repo>`.',
+            pattern='^[^/]*[^/\\s][^/]*/[^/]*[^/\\s][^/]*$',
+        ),
+    ]
+
+
+class Language1(Enum):
     rust = 'rust'
     python = 'python'
     typescript = 'typescript'
     ts = 'ts'
+    c = 'c'
+    cpp = 'cpp'
+    shell = 'shell'
 
 
-class Syntax(Enum):
+class Syntax1(Enum):
     rust_attribute = 'rust_attribute'
     python_decorator = 'python_decorator'
+    typescript_decorator = 'typescript_decorator'
+    typescript_wrapper = 'typescript_wrapper'
+    comment = 'comment'
 
 
 class TraceImplementsForm(Struct):
-    language: Language
+    language: Language1
     name: Annotated[str, Meta(min_length=1)]
     pattern: Annotated[str, Meta(min_length=1)]
     syntax: (
         Annotated[
-            Syntax,
+            Syntax1,
             Meta(
-                description='A Rust attribute or Python decorator attached to a declaration in the corresponding language.'
+                description='How the tag is attached to a declaration in the corresponding language.'
             ),
         ]
         | UnsetType
@@ -617,14 +830,29 @@ class TraceImplementsForm(Struct):
     template: str | UnsetType = UNSET
 
 
+class Syntax2(Enum):
+    comment = 'comment'
+
+
 class TraceMarkerForm(Struct):
-    language: Language
+    language: Language1
     name: Annotated[str, Meta(min_length=1)]
     pattern: Annotated[str, Meta(min_length=1)]
+    entry_paths: (
+        Annotated[
+            list[str],
+            Meta(
+                description='Path globs of the shell files whose tag binds an entry point (shell only).'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    syntax: Syntax2 | UnsetType = UNSET
     template: str | UnsetType = UNSET
 
 
 class TraceTagGrammar(Struct):
+    formalizes: list[TraceFormalizesForm] | UnsetType = UNSET
     implements: list[TraceImplementsForm] | UnsetType = UNSET
     markers: list[TraceMarkerForm] | UnsetType = UNSET
 
@@ -634,15 +862,33 @@ class Evidence(Enum):
     reference_only = 'reference-only'
 
 
-class From1(Enum):
+class From4(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
+    frontmatter_id = 'frontmatter_id'
+
+
+type IdColumn = Annotated[
+    str,
+    Meta(
+        description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.',
+        min_length=1,
+    ),
+]
+
+
+type RequiredReference = Annotated[str, Meta(pattern='\\S')]
 
 
 class TraceTarget1(Struct):
     archetype: Annotated[str, Meta(min_length=1)]
-    id_column: Annotated[str, Meta(min_length=1)]
+    id_column: Annotated[
+        IdColumn | NameList,
+        Meta(
+            description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.'
+        ),
+    ]
     name: Annotated[str, Meta(min_length=1)]
     section: Annotated[
         Section | SectionList,
@@ -650,13 +896,30 @@ class TraceTarget1(Struct):
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
     ]
+    all_children_value_warning: ChildValueWarning | UnsetType = UNSET
     evidence: (
         Annotated[Evidence, Meta(description='Defaults to source.')] | UnsetType
     ) = UNSET
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
-    from_: Annotated[From1, Meta(description='Defaults to table_row.')] | UnsetType = field(
+    from_: Annotated[From4, Meta(description='Defaults to table_row.')] | UnsetType = field(
         name='from', default=UNSET
     )
+    parent_id_column: (
+        Annotated[
+            str, Meta(description="Column holding the parent row's id.", pattern='\\S')
+        ]
+        | UnsetType
+    ) = UNSET
+    parent_target: (
+        Annotated[
+            str,
+            Meta(
+                description='Name of the trace target whose ids these rows name as their parent.',
+                pattern='\\S',
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     pattern: (
         Annotated[
             str,
@@ -668,19 +931,29 @@ class TraceTarget1(Struct):
         | UnsetType
     ) = UNSET
     required: bool | UnsetType = True
+    required_references: (
+        Annotated[
+            list[RequiredReference],
+            Meta(
+                description='Names of the document_references that must reference each minted id.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
 
 
-class From2(Enum):
+class From5(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
+    frontmatter_id = 'frontmatter_id'
     list_item_1 = 'list_item'
     heading_1 = 'heading'
 
 
 class TraceTarget2(Struct):
     archetype: Annotated[str, Meta(min_length=1)]
-    from_: Annotated[From2, Meta(description='Defaults to table_row.')] = field(
+    from_: Annotated[From5, Meta(description='Defaults to table_row.')] = field(
         name='from'
     )
     name: Annotated[str, Meta(min_length=1)]
@@ -697,23 +970,135 @@ class TraceTarget2(Struct):
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
     ]
+    all_children_value_warning: ChildValueWarning | UnsetType = UNSET
     evidence: (
         Annotated[Evidence, Meta(description='Defaults to source.')] | UnsetType
     ) = UNSET
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
-    id_column: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
+    id_column: (
+        Annotated[
+            IdColumn | NameList,
+            Meta(
+                description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    parent_id_column: (
+        Annotated[
+            str, Meta(description="Column holding the parent row's id.", pattern='\\S')
+        ]
+        | UnsetType
+    ) = UNSET
+    parent_target: (
+        Annotated[
+            str,
+            Meta(
+                description='Name of the trace target whose ids these rows name as their parent.',
+                pattern='\\S',
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     required: bool | UnsetType = True
+    required_references: (
+        Annotated[
+            list[RequiredReference],
+            Meta(
+                description='Names of the document_references that must reference each minted id.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+
+
+class From6(Enum):
+    table_row = 'table_row'
+    list_item = 'list_item'
+    heading = 'heading'
+    frontmatter_id = 'frontmatter_id'
+    frontmatter_id_1 = 'frontmatter_id'
+
+
+class TraceTarget3(Struct):
+    archetype: Annotated[str, Meta(min_length=1)]
+    from_: Annotated[From6, Meta(description='Defaults to table_row.')] = field(
+        name='from'
+    )
+    name: Annotated[str, Meta(min_length=1)]
+    all_children_value_warning: ChildValueWarning | UnsetType = UNSET
+    evidence: (
+        Annotated[Evidence, Meta(description='Defaults to source.')] | UnsetType
+    ) = UNSET
+    exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
+    id_column: (
+        Annotated[
+            IdColumn | NameList,
+            Meta(
+                description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    parent_id_column: (
+        Annotated[
+            str, Meta(description="Column holding the parent row's id.", pattern='\\S')
+        ]
+        | UnsetType
+    ) = UNSET
+    parent_target: (
+        Annotated[
+            str,
+            Meta(
+                description='Name of the trace target whose ids these rows name as their parent.',
+                pattern='\\S',
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    pattern: (
+        Annotated[
+            str,
+            Meta(
+                description='Regex with a capture group, for from: list_item or heading.',
+                min_length=1,
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    required: bool | UnsetType = True
+    required_references: (
+        Annotated[
+            list[RequiredReference],
+            Meta(
+                description='Names of the document_references that must reference each minted id.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    section: (
+        Annotated[
+            Section | SectionList,
+            Meta(
+                description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
 
 
 type TraceTarget = Annotated[
-    TraceTarget1 | TraceTarget2,
+    TraceTarget1 | TraceTarget2 | TraceTarget3,
     Meta(
-        description='A document section whose rows or items mint trace ids. `from` (default table_row) selects the shape: table_row reads `id_column`; list_item and heading read capture group 1 of `pattern`.'
+        description="A declaration that mints trace ids from documents. `from` (default table_row) selects the source: table_row reads `id_column`; list_item and heading read capture group 1 of `pattern`; frontmatter_id reads the document's frontmatter id."
     ),
 ]
 
 
 type AcyclicEdge = Annotated[str, Meta(min_length=1)]
+
+
+type DesignRelation = Annotated[str, Meta(pattern='\\S')]
 
 
 class VerificationMethodEntry(Struct):
@@ -732,13 +1117,51 @@ class VerificationMethodEntry(Struct):
     tooling: list[str] | UnsetType = UNSET
 
 
+class ViaHop(Struct):
+    archetype: Annotated[str, Meta(pattern='\\S')]
+    direction: EdgeDirection
+    edges: NameList
+
+
 class VocabularyCoverage(Struct):
     check: Annotated[str, Meta(pattern='^[^\\s:]+$')]
     field_: Annotated[str, Meta(min_length=1)] = field(name='field')
     from_: Annotated[str, Meta(min_length=1)] = field(name='from')
     name: Annotated[str, Meta(min_length=1)]
+    enabled_when_any: (
+        Annotated[
+            list[str],
+            Meta(
+                description='The check runs only when a document of one of these archetypes exists.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
     justified_absence_field: str | UnsetType = UNSET
+
+
+type From7 = Annotated[
+    str, Meta(description='Archetypes of the judged documents.', pattern='\\S')
+]
+
+
+class VocabularyRule(Struct):
+    carried: Annotated[
+        str, Meta(description='Name of the carried_fields entry.', pattern='\\S')
+    ]
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+    from_: Annotated[From7 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+        name='from'
+    )
+    name: Annotated[str, Meta(pattern='\\S')]
 
 
 class VocabularyTerm(Struct):
@@ -777,6 +1200,14 @@ class ArchetypeEntry(Struct):
     supports_membership: bool | UnsetType = False
 
 
+class CarriedField(Struct):
+    from_: Annotated[From | NameList, Meta(description='Archetypes the value is read from.')] = field(
+        name='from'
+    )
+    key: Annotated[str, Meta(description='Frontmatter key.', pattern='\\S')]
+    name: Annotated[str, Meta(pattern='^[a-z][a-z0-9_]*$')]
+
+
 class DocumentReference(Struct):
     archetype: Annotated[str, Meta(min_length=1)]
     column: Annotated[str, Meta(min_length=1)]
@@ -802,9 +1233,75 @@ class DocumentReference(Struct):
     ]
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
     expand_ranges: bool | UnsetType = False
+    kind_column: (
+        Annotated[
+            str, Meta(description="Column holding the row's kind.", pattern='\\S')
+        ]
+        | UnsetType
+    ) = UNSET
+    kind_targets: (
+        Annotated[
+            dict[str, KindTargetsAdditionalProperty],
+            Meta(
+                description='Kind -> the names in `targets` that a row of this kind may reference.',
+                min_length=1,
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     row_id_column: str | UnsetType = UNSET
     status_column: str | UnsetType = UNSET
     strip_annotations: bool | UnsetType = False
+
+
+class EdgeCondition(Struct):
+    direction: EdgeDirection
+    other: NameList
+    verb: Annotated[str, Meta(pattern='\\S')]
+
+
+class FieldConsistency(Struct):
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    direction: EdgeDirection
+    edges: NameList
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+    from_: Annotated[From1 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+        name='from'
+    )
+    name: Annotated[str, Meta(pattern='\\S')]
+    order_from: OrderFrom
+    rule: Rule1
+    to: Annotated[To | NameList, Meta(description='Archetypes of the target document.')]
+    to_field: Annotated[str, Meta(pattern='\\S')]
+    via: (
+        Annotated[
+            ViaHop,
+            Meta(
+                description='The document between the `from` document and the target, when no edge joins them directly.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+
+
+class FlowRemediation(Struct):
+    description: Annotated[str, Meta(pattern='\\S')]
+    name: Annotated[str, Meta(pattern='\\S')]
+    adds: FlowAddRemediation | UnsetType = UNSET
+    removes: FlowRemoveRemediation | UnsetType = UNSET
+    sets: FlowSetRemediation | UnsetType = UNSET
+
+
+class FlowStep(Struct):
+    direction: EdgeDirection
+    edge: Annotated[str, Meta(pattern='\\S')]
+    to: NameList
 
 
 type Locator1 = Annotated[
@@ -831,6 +1328,15 @@ class ObligationSource1(Struct):
     archetype: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
     combinatorial: CombinatorialColumns | UnsetType = UNSET
     criticality_column: str | UnsetType = UNSET
+    criticality_field: (
+        Annotated[
+            str,
+            Meta(
+                description='Frontmatter field holding the criticality.', pattern='\\S'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
     id_format: (
         Annotated[str, Meta(description='Template naming {document} and/or {row}.')]
@@ -864,6 +1370,15 @@ class ObligationSource2(Struct):
     statement_column: Annotated[str, Meta(min_length=1)]
     combinatorial: CombinatorialColumns | UnsetType = UNSET
     criticality_column: str | UnsetType = UNSET
+    criticality_field: (
+        Annotated[
+            str,
+            Meta(
+                description='Frontmatter field holding the criticality.', pattern='\\S'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
     method_column: str | UnsetType = UNSET
     parameters: dict[str, str] | UnsetType = UNSET
@@ -878,78 +1393,18 @@ type ObligationSource = Annotated[
 ]
 
 
-class Where(Struct):
+class PathPolicy(Struct):
+    families: Annotated[
+        dict[str, PolicyDisposition],
+        Meta(description='`<package>:<family>` -> disposition.'),
+    ]
+    id: Annotated[str, Meta(min_length=1)]
+    version: Annotated[str, Meta(min_length=1)]
+
+
+class WhereSelector(Struct):
     field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
     values: Annotated[list[WhereValue], Meta(min_length=1)]
-
-
-class RequiredRelation(Struct):
-    check: Annotated[
-        str,
-        Meta(
-            description='The <check> half of a `trace:<check>` severity key.',
-            pattern='^[^\\s:]+$',
-        ),
-    ]
-    direction: Direction
-    edges: Annotated[
-        list[Edge],
-        Meta(
-            description='Accepted edge verbs; any one satisfies the relation.',
-            min_length=1,
-        ),
-    ]
-    from_: Annotated[str, Meta(min_length=1)] = field(name='from')
-    name: Annotated[str, Meta(min_length=1)]
-    exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
-    to: (
-        Annotated[
-            list[ToItem],
-            Meta(description='Accepted archetypes at the other end; empty means any.'),
-        ]
-        | UnsetType
-    ) = UNSET
-    where: (
-        Annotated[
-            Where,
-            Meta(
-                description='Narrows the obliged `from` documents to those whose frontmatter `field` holds one of `values` (FR-149-AC-10; semantics in quire-rs FR-058). Uniqueness of `values` after trim and ASCII case folding is not expressible in JSON Schema; the loader enforces it.'
-            ),
-        ]
-        | UnsetType
-    ) = UNSET
-
-
-class TraceabilityModel(Struct):
-    acyclic_edges: (
-        Annotated[
-            list[AcyclicEdge],
-            Meta(description='Edge verbs that must not form a cycle.'),
-        ]
-        | UnsetType
-    ) = UNSET
-    document_references: list[DocumentReference] | UnsetType = UNSET
-    exclude: (
-        Annotated[
-            list[str],
-            Meta(description='Document path globs holding no traceable data.'),
-        ]
-        | UnsetType
-    ) = UNSET
-    obligations: list[ObligationSource] | UnsetType = UNSET
-    required_relations: list[RequiredRelation] | UnsetType = UNSET
-    source_exclude: (
-        Annotated[
-            list[str],
-            Meta(description='Code-root path globs holding no traceable source.'),
-        ]
-        | UnsetType
-    ) = UNSET
-    status: StatusVocabulary | UnsetType = UNSET
-    trace_tags: TraceTagGrammar | UnsetType = UNSET
-    trace_targets: list[TraceTarget] | UnsetType = UNSET
-    vocabularies: ColumnVocabularies | UnsetType = UNSET
-    vocabulary_coverage: list[VocabularyCoverage] | UnsetType = UNSET
 
 
 class YieldPattern(Struct):
@@ -966,6 +1421,15 @@ class BodyExtraction(Struct):
         ),
     ]
     emit_edges: list[EmitEdge] | UnsetType = UNSET
+
+
+type FlowPath = Annotated[
+    list[FlowStep],
+    Meta(
+        description='Steps from the subject document; no steps means the subject itself.',
+        max_length=2,
+    ),
+]
 
 
 class ObjectTypeEntry(Struct):
@@ -1003,11 +1467,100 @@ class ObjectTypeEntry(Struct):
     ) = UNSET
 
 
+class RequiredField(Struct):
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+    from_: Annotated[From3 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+        name='from'
+    )
+    name: Annotated[str, Meta(pattern='\\S')]
+    exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
+    where: WhereSelector | UnsetType = UNSET
+
+
+class RequiredRelation(Struct):
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    direction: Direction1
+    edges: Annotated[
+        list[Edge],
+        Meta(
+            description='Accepted edge verbs; any one satisfies the relation.',
+            min_length=1,
+        ),
+    ]
+    from_: Annotated[str, Meta(min_length=1)] = field(name='from')
+    name: Annotated[str, Meta(min_length=1)]
+    exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
+    record_keys: (
+        Annotated[
+            list[RecordKey],
+            Meta(
+                description='Record keys that the two-way report carries from each document of the relation.',
+                min_length=1,
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    to: (
+        Annotated[
+            list[ToItem],
+            Meta(description='Accepted archetypes at the other end; empty means any.'),
+        ]
+        | UnsetType
+    ) = UNSET
+    to_where: (
+        Annotated[
+            WhereSelector,
+            Meta(description='Narrows the accepted documents at the other end.'),
+        ]
+        | UnsetType
+    ) = UNSET
+    when_any: (
+        Annotated[
+            list[EdgeCondition],
+            Meta(
+                description='The relation is required only of a document that has one of these edges.',
+                min_length=1,
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    where: (
+        Annotated[
+            WhereSelector,
+            Meta(
+                description='Narrows the obliged `from` documents (FR-149-AC-10; semantics in quire-rs FR-058).'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+
+
 class ArtifactTypeEntry(Struct):
     frontmatter_schema_ref: Annotated[str, Meta(min_length=1)]
     grammar_ref: Annotated[str, Meta(min_length=1)]
     name: Annotated[str, Meta(min_length=1)]
-    allowed_links: list[AllowedLink] | UnsetType = UNSET
+    allowed_links: (
+        Annotated[
+            AllowedLinks | dict[str, list[AllowedLink]],
+            Meta(
+                description='Link verbs a document of this type may use: a list of verbs, each allowed against any target, or a map from verb to allowed target tokens as on ObjectTypeEntry.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     body_extraction: (
         Annotated[
             BodyExtraction,
@@ -1030,6 +1583,95 @@ class ArtifactTypeEntry(Struct):
     examples: list[Example] | UnsetType = UNSET
     lint_rules_ref: list[LintRulesRefItem] | UnsetType = UNSET
     record_validation: RecordValidation | UnsetType = UNSET
+
+
+class FlowCondition(Struct):
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+    absent: bool | UnsetType = UNSET
+    any_of: NameList | UnsetType = UNSET
+    any_path: Annotated[list[FlowPath], Meta(min_length=1)] | UnsetType = UNSET
+    path: FlowPath | UnsetType = UNSET
+    present: bool | UnsetType = UNSET
+
+
+class FlowRule(Struct):
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    match: Annotated[list[FlowCondition], Meta(min_length=1)]
+    name: Annotated[str, Meta(pattern='\\S')]
+    rationale: Annotated[str, Meta(pattern='\\S')]
+    subject: NameList
+    remediations: (
+        Annotated[
+            list[Remediation], Meta(description='Names of declared remediations.')
+        ]
+        | UnsetType
+    ) = UNSET
+    unless_any: list[FlowCondition] | UnsetType = UNSET
+
+
+class TraceabilityModel(Struct):
+    acyclic_edges: (
+        Annotated[
+            list[AcyclicEdge],
+            Meta(description='Edge verbs that must not form a cycle.'),
+        ]
+        | UnsetType
+    ) = UNSET
+    carried_fields: list[CarriedField] | UnsetType = UNSET
+    design_relations: (
+        Annotated[
+            list[DesignRelation],
+            Meta(
+                description='Names of the required_relations that the design-element report joins, in order.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    document_references: list[DocumentReference] | UnsetType = UNSET
+    exclude: (
+        Annotated[
+            list[str],
+            Meta(description='Document path globs holding no traceable data.'),
+        ]
+        | UnsetType
+    ) = UNSET
+    field_consistency: list[FieldConsistency] | UnsetType = UNSET
+    flow_rules: list[FlowRule] | UnsetType = UNSET
+    obligations: list[ObligationSource] | UnsetType = UNSET
+    path_families: (
+        Annotated[
+            dict[str, PathFamily],
+            Meta(
+                description='`<package>:<family>` -> family declaration. The consumer checks the form of the name.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    path_policies: list[PathPolicy] | UnsetType = UNSET
+    remediations: list[FlowRemediation] | UnsetType = UNSET
+    required_fields: list[RequiredField] | UnsetType = UNSET
+    required_relations: list[RequiredRelation] | UnsetType = UNSET
+    source_exclude: (
+        Annotated[
+            list[str],
+            Meta(description='Code-root path globs holding no traceable source.'),
+        ]
+        | UnsetType
+    ) = UNSET
+    status: StatusVocabulary | UnsetType = UNSET
+    table_assertions: list[TableAssertion] | UnsetType = UNSET
+    trace_id_qualifiers: list[TraceIdQualifier] | UnsetType = UNSET
+    trace_tags: TraceTagGrammar | UnsetType = UNSET
+    trace_targets: list[TraceTarget] | UnsetType = UNSET
+    vocabularies: ColumnVocabularies | UnsetType = UNSET
+    vocabulary: list[VocabularyRule] | UnsetType = UNSET
+    vocabulary_coverage: list[VocabularyCoverage] | UnsetType = UNSET
 
 
 class FilamentModuleManifest(Struct):

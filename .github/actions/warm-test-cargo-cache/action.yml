@@ -13,6 +13,7 @@ runs:
       run: |
         cargo fetch --locked
         cargo fetch --locked --manifest-path packages/semantic-kernel/parity/emitters/rust/Cargo.toml
+        cargo fetch --locked --manifest-path crates/module-manifest-reader/Cargo.toml
       shell: bash
     - name: Fetch generated crate dependencies from scratch copies
       env:

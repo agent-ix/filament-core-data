@@ -1,0 +1,10 @@
+{
+	"type": "object",
+	"properties": {
+		"status": { "type": "string", "enum": ["draft", "planned", "approved"] },
+		"priority": { "type": "string", "enum": ["low", "high"] },
+		"quality_attribute": { "type": "string", "enum": ["safety"] },
+		"criticality": { "type": "string" },
+		"waiver": { "type": "string" }
+	}
+}

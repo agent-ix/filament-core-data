@@ -669,7 +669,7 @@ class StepKind(Enum):
     wait = 'wait'
 
 
-class Direction2(Enum):
+class Direction3(Enum):
     in_ = 'in'
     out = 'out'
     inout = 'inout'
@@ -1044,7 +1044,7 @@ class TypeDefinition(BaseModel):
     constraints: list[RationalBoundConstraint | Constraint]
     decimal: DecimalPolicy | None = None
     declaredType: common_schema.SemanticIdentity | None = None
-    direction: Direction2 | None = None
+    direction: Direction3 | None = None
     displayName: Annotated[str, Field(min_length=1)]
     extensions: list[common_schema.Extension]
     featureOrder: Annotated[
@@ -1074,6 +1074,7 @@ class TypeDefinition(BaseModel):
     scalar: Scalar | None = None
     sourceElement: common_schema.SemanticIdentity | None = None
     sourceEnd: ConnectionEnd | None = None
+    stateField: common_schema.SemanticIdentity | None = None
     states: list[State] | None = None
     steps: list[Step] | None = None
     supertypes: IdentityList | None = None
