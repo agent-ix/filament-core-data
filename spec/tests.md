@@ -733,7 +733,7 @@ active test cases for those criteria.
 | TC-664 | Derivation is position-independent, order-independent, ambient-free and injective-or-refusing | Property | P0 | FR-055-AC-7..FR-055-AC-9, FR-055-CON-3 |
 | TC-665 | The pinned reserved-word list matches the language reference for the declared edition | Analysis | P1 | FR-055-AC-10, FR-055-CON-2 |
 | TC-666 | Each corpus base generates a crate that builds offline with warnings denied | Integration | P0 | FR-056-AC-1 |
-| TC-667 | The emitted manifest declares the licence, publish false, one pinned dependency and the MSRV | Analysis | P0 | FR-056-AC-2, FR-056-CON-3 |
+| TC-667 | The emitted manifest declares the licence, publish false, one dependency with a caret requirement and the MSRV | Analysis | P0 | FR-056-AC-2, FR-056-CON-3 |
 | TC-669 | The SemanticType export is exhaustive and an added type breaks a consumer match | Compile | P0 | FR-056-AC-4 |
 | TC-670 | The output manifest names exactly the files written | Unit | P0 | FR-056-AC-5 |
 | TC-671 | A blocking diagnostic writes zero files and leaves the output root empty | Unit | P0 | FR-056-AC-6 |
