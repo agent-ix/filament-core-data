@@ -65,7 +65,7 @@ pub(super) fn emit(req: &Request<'_>) -> Result<Output> {
         pins["ajv-formats"] = json!("3.0.1");
         schema(req, root, pins)
     } else {
-        pins["protobufjs"] = json!("8.8.0");
+        pins["protobufjs"] = json!("8.8.1");
         wire(req, root, pins, &declaration)
     }
 }
