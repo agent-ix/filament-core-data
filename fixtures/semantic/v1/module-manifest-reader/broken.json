@@ -225,5 +225,67 @@
 		"set": "/traceability/remediations/1/removes",
 		"value": { "edge": "verifies", "direction": "incoming" },
 		"refused_at": "/traceability/remediations/1"
+	},
+	{
+		"rule": "parent_id_column without parent_target",
+		"set": "/traceability/trace_targets/0/parent_id_column",
+		"value": "Parent",
+		"refused_at": "/traceability/trace_targets/0"
+	},
+	{
+		"rule": "child value warning without a parent",
+		"set": "/traceability/trace_targets/0/all_children_value_warning",
+		"value": { "column": "Status", "value": "skipped" },
+		"refused_at": "/traceability/trace_targets/0"
+	},
+	{
+		"rule": "kind_targets without kind_column",
+		"remove": "/traceability/document_references/0/kind_column",
+		"refused_at": "/traceability/document_references/0"
+	},
+	{
+		"rule": "unique_ids with a pair member",
+		"set": "/traceability/table_assertions/0/left_target",
+		"value": "criteria",
+		"refused_at": "/traceability/table_assertions/0"
+	},
+	{
+		"rule": "all_pairs_unequal with a target",
+		"set": "/traceability/table_assertions/1/target",
+		"value": "criteria",
+		"refused_at": "/traceability/table_assertions/1"
+	},
+	{
+		"rule": "condition with neither path nor any_path",
+		"remove": "/traceability/flow_rules/0/match/0/path",
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "condition with absent and present",
+		"set": "/traceability/flow_rules/0/match/1/present",
+		"value": true,
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "condition with no test",
+		"remove": "/traceability/flow_rules/0/match/0/any_of",
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "present set to false",
+		"set": "/traceability/flow_rules/0/match/2/present",
+		"value": false,
+		"refused_at": "/traceability/flow_rules/0"
+	},
+	{
+		"rule": "remediation that adds and sets",
+		"set": "/traceability/remediations/0/sets",
+		"value": { "field": "status", "value": "draft" },
+		"refused_at": "/traceability/remediations/0"
+	},
+	{
+		"rule": "remediation with no change",
+		"remove": "/traceability/remediations/1/sets",
+		"refused_at": "/traceability/remediations/1"
 	}
 ]
