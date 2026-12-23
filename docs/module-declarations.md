@@ -1,8 +1,11 @@
 # Native module declarations
 
 Use the compiler's `module-declarations` binary on an installed module. It reads
-`manifest.yaml` and `schemas/*.json` under the first argument. Subsequent
-directories supply offline schema providers. Each provider must have a unique
+`manifest.yaml` and `schemas/*.json` under the first argument. `--release-version`
+gives the version that consumers of the module release install, for example
+`0.15.0`. It becomes the version of the generated packages. The manifest version
+is the contract version that other modules import, and it stays in the source
+record. Subsequent directories supply offline schema providers. Each provider must have a unique
 published identifier. The optional TypeSpec arguments select a single source,
 its pinned semantic-core source and the namespace to emit instead of reading
 the installed schemas. The bridge accepts only semantic-core and the official
@@ -16,7 +19,7 @@ Business package with these commands. Write the intermediate file in a fresh
 directory so a shell redirect cannot truncate an earlier result.
 
 ```sh
-module-declarations "$PLAT62_BUSINESS" \
+module-declarations "$PLAT62_BUSINESS" --release-version 0.15.0 \
   --typespec "$PLAT62_BUSINESS/../typespec/main.tsp" "$PLAT62_CORE/main.tsp" AgentIx.SpecObjects.Business \
   packages/semantic-core/generated/json-schema \
   packages/semantic-core/relation-carrier/generated/json-schema \
@@ -26,11 +29,9 @@ semantic-compiler generate --ir business-ir.json --out-root business-rust --targ
 ```
 
 Omit the `--typespec` line to use the installed Business schemas. For Process
-use `module-declarations "$PLAT62_PROCESS" packages/semantic-core/generated/json-schema`.
+use its own release version and the provider `packages/semantic-core/generated/json-schema`.
 For other consumers choose `typescript`, `python-pydantic-v2` or
-`python-dataclass` and a fresh output directory. The generated package version
-comes from the module manifest. The release archive versions differ from
-the manifest versions (Business 0.10.0 and Process 0.3.0).
+`python-dataclass` and a fresh output directory.
 
 Look up an entry in `bindings` under its registry, then use that display name
 directly in TypeScript and Python, or consult `rust_names` for Rust. For

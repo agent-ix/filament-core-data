@@ -145,6 +145,7 @@ impl Consumers {
                 "agent-ix-spec-artifacts-iso",
             )
             .replace("agent-ix-spec-objects-business", "agent-ix-verdicts")
+            .replace("version = \"0.3.0\"", "version = \"0.30.0\"")
             .replace("version = \"0.10.0\"", "version = \"1.0.0\"")
             .replace("module-consumer", "quoin-native-consumer");
         write(&root.join("Cargo.lock"), lock);

@@ -1,5 +1,6 @@
 //! Compile the declaration records of one installed module. A declaration
 //! describes an authored document, independently of the instances it models.
+use crate::package_version::release_part;
 use agent_ix_semantic_ir::diag::is_relative_wire_path;
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
@@ -23,11 +24,14 @@ pub struct Declarations {
     pub providers: BTreeMap<String, String>,
 }
 
-/// A staged manifest and its local schema inventory. All paths are relative
+/// A staged manifest, its release version and its local schema inventory. All paths are relative
 /// to the module root. Imports are resolved by exact document identifier.
 pub struct Module<'a> {
     /// Raw module manifest.
     pub manifest: &'a str,
+    /// Version that consumers of this module release install. The manifest
+    /// carries the contract version, which other modules import.
+    pub release: &'a str,
     /// Module-local schema paths and parsed documents.
     pub documents: &'a BTreeMap<String, Value>,
     /// Additional offline providers, e.g. a pinned semantic-core release.
@@ -130,13 +134,19 @@ impl Module<'_> {
         "FR-155-AC-2",
         "FR-155-AC-3",
         "FR-155-AC-4",
-        "FR-155-AC-9"
+        "FR-155-AC-9",
+        "FR-155-AC-10"
     )]
     pub fn lower(&self) -> Result<Declarations, String> {
+        if release_part(self.release).as_deref() != Some(self.release) {
+            return Err(format!(
+                "release version {:?} is not three dot-separated numbers",
+                self.release
+            ));
+        }
         let manifest: Manifest =
             yaml_serde::from_str(self.manifest).map_err(|e| format!("manifest.yaml: {e}"))?;
         let package = manifest.semantic.package;
-        let version = manifest.version;
         let source = format!("ix://{package}");
         let mut graph = shape::Graph::new(&source, self.documents, self.imports)?;
         let mut bindings = BTreeMap::new();
@@ -181,8 +191,8 @@ impl Module<'_> {
         let (types, providers) = graph.finish();
         let ir = json!({
             "contractVersion":"2.0.0","canonicalization":{"algorithm":"rfc8785-v1"},
-            "source":{"identity":source,"version":version,"dialect":"spec-bundle"},
-            "package":{"identity":package,"version":version,"mappingVersions":[],"profileVersions":[]},
+            "source":{"identity":source,"version":manifest.version,"dialect":"spec-bundle"},
+            "package":{"identity":package,"version":self.release,"mappingVersions":[],"profileVersions":[]},
             "occurrences":[],"extensions":[],"constructs":[],"types":types
         });
         let checked = crate::read_ir(ir.to_string().as_bytes(), crate::ImportedExports::Unknown)

@@ -63,11 +63,18 @@ fn emit(source: &Path, core: &Path, namespace: &str) -> Result<BTreeMap<String, 
         .map(|(file, schema)| (format!("schemas/{file}"), schema))
         .collect())
 }
-#[implements("FR-155-AC-1", "FR-155-AC-2", "FR-155-AC-3")]
+#[implements("FR-155-AC-1", "FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-10")]
 fn main() -> Result<(), String> {
     let mut args = env::args_os().skip(1);
     let root = args.next().ok_or("expected module root")?;
     let root = Path::new(&root);
+    if args.next().is_none_or(|flag| flag != "--release-version") {
+        return Err("expected --release-version after the module root".into());
+    }
+    let release = args
+        .next()
+        .and_then(|version| version.into_string().ok())
+        .ok_or("expected a release version")?;
     let manifest = fs::read_to_string(root.join("manifest.yaml")).map_err(|e| e.to_string())?;
     let mut args = args.peekable();
     let from_typespec = args.peek().is_some_and(|flag| flag == "--typespec");
@@ -91,6 +98,7 @@ fn main() -> Result<(), String> {
     }
     let lowered = Module {
         manifest: &manifest,
+        release: &release,
         documents: &docs,
         imports: &imports,
     }
