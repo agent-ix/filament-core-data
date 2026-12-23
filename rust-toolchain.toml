@@ -5,6 +5,6 @@
 # rather than about whichever formatter happened to be on the path.
 
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 profile = "minimal"
