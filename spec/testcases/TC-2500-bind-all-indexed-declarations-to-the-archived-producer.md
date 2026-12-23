@@ -31,7 +31,7 @@ target cannot resolve locally. Run the relevant comparison or resolution check.
 
 ## Expected Results
 
-The 0.4.4 fixture accounts for all 37 files and resolves every reference in
+The 0.4.5 fixture accounts for all 37 files and resolves every reference in
 the local set through the existing index-relative paths. The index is
 byte-identical to the committed input. The report ties the derived package,
 schema identities, dialect and reference facts to the archived producer and

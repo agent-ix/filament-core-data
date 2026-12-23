@@ -6,37 +6,37 @@
 		"fields": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/FieldDecl.json"
+				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/FieldDecl.json"
 			}
 		},
 		"operations": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/OperationDecl.json"
+				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/OperationDecl.json"
 			}
 		},
 		"featureOrder": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/Identifier.json"
+				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/Identifier.json"
 			}
 		},
 		"associated_types": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/TypeRef.json"
+				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/TypeRef.json"
 			}
 		},
 		"clauses": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/ClauseRef.json"
+				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/ClauseRef.json"
 			}
 		},
 		"relations": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/RelationDecl.json"
+				"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/RelationDecl.json"
 			}
 		}
 	},

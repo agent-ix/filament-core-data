@@ -58,7 +58,7 @@ fn fixture_receipt(root: &Path, compiler: Artifact) -> io::Result<Run> {
 #[trace("TC-2499", "FR-088-AC-18")]
 fn admits_exact_profile_and_refuses_scoped_variation_before_emitting_evidence() -> io::Result<()> {
     let default_limits = IrLimits::default();
-    let version = "0.4.4";
+    let version = "0.4.5";
     let exact = scoped_profile(PROFILE_JSON.as_bytes(), default_limits, version)?;
     let mismatches = [
         (
@@ -79,7 +79,7 @@ fn admits_exact_profile_and_refuses_scoped_variation_before_emitting_evidence() 
         ("/materializationLifetime", json!("run")),
         ("/options/target", json!("avro")),
         ("/options/indexPath", json!("alternate.json")),
-        ("/options/semanticCoreVersion", json!("0.4.5")),
+        ("/options/semanticCoreVersion", json!("0.4.6")),
         ("/options/schemaMediaType", json!("application/json")),
         ("/options/indexMediaType", json!("application/schema+json")),
         (
