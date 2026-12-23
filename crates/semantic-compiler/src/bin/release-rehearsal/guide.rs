@@ -1,6 +1,6 @@
 //! The author guide: its named command blocks and the hosts it advertises.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -9,6 +9,10 @@ use ix_trace_rs::implements;
 use crate::artifacts::{invalid, Result};
 
 const LOCATION: &str = "docs/author-a-module.md";
+
+/// The public directory of the semantic-core packages.
+pub(super) const SEMANTIC_CORE_LOCATION: &str =
+    "https://registry.npmjs.org/@agent-ix/semantic-core/-";
 
 /// The lowest glibc version on which a bundle runs.
 pub(super) const LOWEST_GLIBC: (u32, u32) = (2, 35);
@@ -41,6 +45,30 @@ impl Guide {
             .find(|line| line.contains(text))
             .map(|line| line.trim().to_owned())
             .ok_or_else(|| invalid(format!("the guide's block {name} has no {text}")).into())
+    }
+
+    /// The one semantic-core version that the guide names, in its text, its
+    /// commands and the schemas of its example module.
+    #[implements("FR-190-AC-6")]
+    pub(super) fn semantic_core(&self) -> Result<String> {
+        let versions = ["semantic-core-", "semantic-core/", "semantic-core` "]
+            .iter()
+            .flat_map(|name| self.0.split(name).skip(1))
+            .filter_map(|rest| {
+                rest.split(|letter: char| !letter.is_ascii_digit() && letter != '.')
+                    .next()
+            })
+            .map(|version| version.trim_end_matches('.'))
+            .filter(|version| !version.is_empty())
+            .collect::<BTreeSet<_>>();
+        let mut versions = versions.into_iter();
+        match (versions.next(), versions.next()) {
+            (Some(version), None) => Ok(version.to_owned()),
+            (first, second) => Err(invalid(format!(
+                "the guide needs one semantic-core version, and names {first:?} and {second:?}"
+            ))
+            .into()),
+        }
     }
 
     /// The advertised hosts, each with its stated lowest glibc version.
@@ -126,6 +154,23 @@ pub(crate) mod tests {
             HOSTS[0]
         );
         assert_eq!(setup, format!("{} {bundle}/python", SETUP.join(" ")));
+    }
+
+    #[test]
+    #[trace("FR-190-AC-6", "TC-2595")]
+    fn the_guide_names_one_semantic_core_version() {
+        let guide = tracked();
+        let version = guide.semantic_core().unwrap();
+        for stated in [
+            format!("`@agent-ix/semantic-core` {version}"),
+            format!("{SEMANTIC_CORE_LOCATION}/semantic-core-{version}.tgz"),
+            format!("https://schemas.agent-ix.org/semantic-core/{version}/FieldDecl.json"),
+        ] {
+            assert!(guide.0.contains(&stated), "{stated}");
+            let other = Guide(guide.0.replace(&stated, &stated.replace(&version, "0.0.1")));
+            assert!(other.semantic_core().is_err(), "{stated}");
+        }
+        assert!(Guide(String::new()).semantic_core().is_err());
     }
 
     #[test]

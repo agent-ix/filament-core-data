@@ -11,13 +11,14 @@ comes from the reviewed catalog and can name a different release.
 ## Stage the candidate
 
 Use the compiler repository on a Linux x86-64 host with the pinned Rust
-toolchain, Git, GNU tar, gzip, curl, readelf, Bubblewrap, Node 22, pnpm, npm,
+toolchain, Git, GNU tar, gzip, curl, readelf, Bubblewrap, Node 26, pnpm, npm,
 Poetry, and Python 3.13. A bundle is staged on the host it is for, and Linux
 x86-64 is the only one. Provision locked Cargo packages for offline use. The
 rehearsal installs generator dependencies from the archived Node and Python
 lockfiles. The Python canary installs its dependencies with the hashes in the
-archived `poetry.lock`. The author workflow downloads
-`@agent-ix/semantic-core` from the public npm registry.
+archived `poetry.lock`. The author workflow builds `@agent-ix/semantic-core` from
+the candidate's archive with `semantic-core-release`, at the version the author
+guide states, and downloads it from a local server.
 
 Set `CANDIDATE` and `ROLLBACK_BASELINE` to distinct Git revisions. Set
 `REHEARSAL_OUT` to an unused directory outside the checkout with an existing

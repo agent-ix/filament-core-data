@@ -16,10 +16,10 @@ use agent_ix_semantic_compiler::support::{biome_package, SITE_PACKAGES};
 use ix_trace_rs::implements;
 use serde_json::Value;
 
-use crate::artifacts::{invalid, json_file, read_files, text, Result, Runner};
+use crate::artifacts::{invalid, json_file, logged, read_files, text, Result, Runner};
 use crate::bundle::{copy, Bundle, CHECKSUMS};
 use crate::compiler::Compiler;
-use crate::guide::Guide;
+use crate::guide::{Guide, SEMANTIC_CORE_LOCATION};
 
 /// Every file or directory that the guide's compile, declaration and generation
 /// commands write.
@@ -79,6 +79,8 @@ struct Author<'a> {
     /// The author's writable directory.
     work: PathBuf,
     programs: PathBuf,
+    /// Where the npm package of semantic-core is built and served from.
+    semantic_core: PathBuf,
     /// The author's home, the compiler checkout and the rehearsal output.
     hidden: [PathBuf; 3],
     log: PathBuf,
@@ -105,6 +107,7 @@ impl<'a> Author<'a> {
             name: Bundle::name(&compiler.compiler_version),
             work: root.join("work"),
             programs: root.join("programs"),
+            semantic_core: output.join("semantic-core"),
             hidden: [home, checkout.to_owned(), output.to_owned()],
             log: output.join("author-workflow.log"),
         };
@@ -260,13 +263,55 @@ impl<'a> Author<'a> {
                 self.shell(directory, &session, script)
             },
         )?;
+        self.build_semantic_core()?;
+        let base = serve(self.semantic_core.clone())?;
         let session = Session {
             network: true,
             ..Session::offline(&download)
         };
+        let script = self
+            .guide
+            .block("semantic-core")?
+            .replace(SEMANTIC_CORE_LOCATION, &base);
         text(
-            self.shell(directory, &session, &self.guide.block("semantic-core")?)?,
+            self.shell(directory, &session, &script)?,
             "guide command semantic-core",
+        )?;
+        Ok(())
+    }
+
+    /// Build the npm package of the candidate's own semantic-core, under the
+    /// version the guide states and the file name the npm registry gives it.
+    #[implements("FR-190-AC-6")]
+    fn build_semantic_core(&self) -> Result<()> {
+        let version = self.guide.semantic_core()?;
+        fs::create_dir(&self.semantic_core)?;
+        logged(
+            self.runner
+                .cargo(&self.compiler.source, &[], &self.compiler.rust_channel)?
+                .args([
+                    "run",
+                    "--offline",
+                    "--locked",
+                    "-j",
+                    "4",
+                    "-p",
+                    "agent-ix-semantic-schema",
+                    "--features",
+                    "release-tools",
+                    "--bin",
+                    "semantic-core-release",
+                    "--",
+                    version.as_str(),
+                ])
+                .arg(&self.semantic_core),
+            &self.log.with_file_name("semantic-core.log"),
+        )?;
+        let packed = format!("agent-ix-semantic-core-{version}.tgz");
+        let published = format!("semantic-core-{version}.tgz");
+        fs::rename(
+            self.semantic_core.join(packed),
+            self.semantic_core.join(published),
         )?;
         Ok(())
     }
@@ -557,7 +602,7 @@ impl<'a> Author<'a> {
         let neither = self.tools("neither", &[])?;
         let other_node = self.tools("other-node", &["python3.13"])?;
         let stand_in = other_node.join("node");
-        fs::write(&stand_in, "#!/bin/sh\necho v20.19.0\n")?;
+        fs::write(&stand_in, "#!/bin/sh\necho v22.22.1\n")?;
         fs::set_permissions(&stand_in, fs::Permissions::from_mode(0o755))?;
 
         let typespec = self.guide.line("compile", "readings.ir.json")?;
@@ -646,14 +691,14 @@ impl<'a> Author<'a> {
             1,
             &["No module named 'pydantic'"],
         )?;
-        check("no-node", &python, None, &typespec, 1, &["Node.js 22"])?;
+        check("no-node", &python, None, &typespec, 1, &["Node.js 26"])?;
         check(
             "no-node-declarations",
             &python,
             None,
             &declarations,
             1,
-            &["Node.js 22"],
+            &["Node.js 26"],
         )?;
         check(
             "other-node",
@@ -661,7 +706,7 @@ impl<'a> Author<'a> {
             None,
             &typespec,
             1,
-            &["Node.js 22", "v20.19.0"],
+            &["Node.js 26", "v22.22.1"],
         )?;
         check(
             "typespec-missing",
@@ -680,6 +725,8 @@ impl<'a> Author<'a> {
             &["Biome"],
         )?;
 
+        self.refuse_other_semantic_core(first, session, &place, &declarations)?;
+
         let directory = self.case(first, "neither")?;
         let script = [
             self.guide.line("compile", "station.ir.json")?,
@@ -696,6 +743,44 @@ impl<'a> Author<'a> {
             )?,
             "spec bundle commands without Node.js and Python",
         )?;
+        Ok(())
+    }
+
+    /// Give the declaration command a semantic-core for another TypeSpec version.
+    #[implements("FR-190-AC-9")]
+    fn refuse_other_semantic_core(
+        &self,
+        first: &Path,
+        session: &Session,
+        place: &str,
+        declarations: &str,
+    ) -> Result<()> {
+        const OTHER: &str = "0.0.1";
+        let directory = self.case(first, "other-semantic-core")?;
+        let path = directory.join("semantic-core/package.json");
+        let mut package: Value = serde_json::from_slice(&fs::read(&path)?)?;
+        let version = self.guide.semantic_core()?;
+        let needed = &mut package["peerDependencies"]["@typespec/compiler"];
+        let carried = needed
+            .as_str()
+            .ok_or_else(|| invalid("semantic-core names no TypeSpec version"))?
+            .to_owned();
+        *needed = OTHER.into();
+        json_file(&path, &package)?;
+        let command = declarations.split(" > ").next().unwrap_or_default();
+        let result = self.shell(&directory, session, &self.with_bundle(place, command)?)?;
+        if result.status.code() != Some(1)
+            || !result.stdout.is_empty()
+            || ![version.as_str(), OTHER, carried.as_str()]
+                .iter()
+                .all(|text| said(&result, text))
+        {
+            return Err(invalid(format!(
+                "a semantic-core for another TypeSpec version had another result: {}",
+                result.status
+            ))
+            .into());
+        }
         Ok(())
     }
 
@@ -1080,7 +1165,9 @@ mod tests {
         }
         guide.line("declarations", "--typespec")?;
         guide.line("inspect", "station.ir.json")?;
-        guide.block("semantic-core")?;
+        let version = guide.semantic_core()?;
+        let package = format!("{SEMANTIC_CORE_LOCATION}/semantic-core-{version}.tgz");
+        assert!(guide.block("semantic-core")?.contains(&package));
         guide.block("values")?;
         for language in LANGUAGES {
             guide.block(&format!("{language}-consumer"))?;
