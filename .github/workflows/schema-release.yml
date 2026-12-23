@@ -133,11 +133,11 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "22" # OIDC Trusted Publishing requires Node >= 22.14
+          node-version: "26"
           # Deliberately no registry-url: it writes an _authToken=${NODE_AUTH_TOKEN}
           # line, and a token line stops npm doing the OIDC exchange.
 
-      # setup-node ships npm 10.x, which cannot do Trusted Publishing.
+      # Trusted Publishing needs npm 11.5.1 or later.
       - name: Upgrade npm for Trusted Publishing
         run: npm install -g npm@latest
 

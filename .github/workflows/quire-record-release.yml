@@ -32,7 +32,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "26"
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Install the repository's pinned Rust toolchain
         run: rustup toolchain install --no-self-update
@@ -59,7 +59,7 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: https://registry.npmjs.org/
       - uses: actions/download-artifact@v4
         with:
@@ -79,7 +79,7 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version: "26"
       - uses: actions/download-artifact@v4
         with:
           name: quire-record
