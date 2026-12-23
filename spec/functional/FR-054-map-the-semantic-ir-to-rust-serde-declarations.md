@@ -309,6 +309,34 @@ construct's disposition is written down rather than decided at the keyboard.
 - `NumberLexeme` SHALL retain the JSON number's source text, and `Object` SHALL
   retain member order and repeated names, so a preserved value's round trip is a
   fact about the value and not about a parser's normalization.
+- `serde_json` built with `arbitrary_precision`, which any crate of the
+  consuming build can turn on, hands a visitor most numbers as an object whose
+  only member is named `$serde_json::private::Number` and holds the number's
+  text as a string, and hands some integers over as `i128` or `u128`.
+  `SemanticValue` SHALL read each of these as the number: an integer in the
+  range of `i64` or `u64` exactly, any other number as the `f64` nearest its
+  text, and a number whose magnitude no finite `f64` holds as the error
+  `number out of range`. A build without the feature, where `serde_json` hands
+  over the `i64`, `u64` or `f64` itself, gives the same result, except for the
+  first of the following two differences.
+- Two differences lie outside the generated crate. Without
+  `arbitrary_precision` and without its `float_roundtrip` feature, `serde_json`
+  can parse a number that has more than 15 significant digits, or a power of
+  ten beyond 22, to a neighbour of the nearest `f64`, and the source text that
+  would show it is gone when the generated crate is called. With
+  `arbitrary_precision`, a `serde_json::Value` read into a type with an
+  `UnknownMembers` member is refused where an unknown member holds an integer
+  outside the range of `i64` and `u64` that fits 128 bits, because the buffer
+  serde fills for a flattened member holds no such integer.
+- A document can spell that object out itself. Its name, its member count and
+  its text are then the ones `serde_json` uses, so the two cannot be told
+  apart. `SemanticValue` SHALL therefore read an object as a number exactly
+  when it has one member, the member's name is `$serde_json::private::Number`,
+  and its value is a string that is one number of the JSON grammar; it does so
+  in every build, whether or not `arbitrary_precision` is on. Every other
+  object that has the name, because its value is no string, its text is no JSON
+  number, or it has another member or the name twice, SHALL stay an object with
+  its members unchanged.
 - A round-trip obligation over a `SemanticValue` SHALL be stated as equality
   under the declared canonical form of
   [FR-059](./FR-059-answer-the-conformance-corpus-from-rust.md), and
@@ -392,6 +420,8 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-30 | The generated Rust support orders two date-times that differ only after the eighteenth fraction digit by their fractions (FR-100-AC-39). | Test (TC-2202) |
 | FR-054-AC-31 | The generated Rust crate for an alias over an alias whose chain ends at a native type compiles, and the alias enforces the constraint of each alias along the chain on the value it holds. | Test (TC-2200) |
 | FR-054-AC-32 | The generated Rust crate for a record whose member is typed by an alias chain of one, two or three aliases over an integer, or over a `float32`, that states a `min`, `max` or `enumValues` compiles, and the member refuses a value that breaks it. | Test (TC-2240) |
+| FR-054-AC-33 | A generated crate built against `serde_json` with and without `arbitrary_precision` reads `1.5`, `-0`, `1.0`, a number with an exponent, the limits of `i64` and `u64`, and integers beyond them into an `any` member, from text and from a `serde_json::Value`, and both builds hold the same number and write the same bytes wherever `serde_json` without the feature parses the text to the nearest `f64`; so do a number nested in an array or an object, kept as an unknown member, and held by a union payload whose `value` precedes its `kind`. `1e400` is refused as `number out of range` in both. | Test (TC-2397) |
+| FR-054-AC-34 | In both builds `{"$serde_json::private::Number":"1.5"}` in an `any` member reads as the number `1.5`, and the same object with `"1e400"` is refused as `number out of range`; the object stays an object with its members unchanged where the member's value is no string, its text is no JSON number, a second member is present, or the name is repeated. | Test (TC-2398) |
 
 ## Dependencies
 
