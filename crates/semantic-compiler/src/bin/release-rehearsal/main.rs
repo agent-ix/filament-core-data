@@ -3,8 +3,12 @@
 
 mod artifacts;
 mod assessment;
+mod author;
+mod bundle;
 mod canaries;
 mod compiler;
+mod guide;
+mod notices;
 mod selection;
 
 use std::collections::BTreeMap;
@@ -15,8 +19,10 @@ use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use agent_ix_semantic_compiler::release_support::declaration_profile;
-use agent_ix_semantic_compiler::release_support::{Artifact, Authority, EvidenceOptions, Receipt};
+use agent_ix_semantic_compiler::release_support::{
+    bundle_subject, declaration_profile, Artifact, AuthorWorkflow, Authority, EvidenceOptions,
+    Receipt,
+};
 use ix_trace_rs::implements;
 use serde_json::{json, Value};
 
@@ -24,7 +30,7 @@ use artifacts::{
     git_checkout, invalid, json_file, logged, revision, text, Result, Runner, Subject,
 };
 use canaries::{Canaries, Canary};
-use compiler::Compiler;
+use compiler::{Compiler, Delivery};
 use selection::Recovery;
 
 const USAGE: &str = "release-rehearsal CANDIDATE ROLLBACK_BASELINE NEW_OUTPUT_DIR [--declaration-validator-observation FILE] [evidence options]\nrelease-rehearsal --assess RETAINED_RUN_DIR NEW_OUTPUT_DIR [evidence options]\nEvidence options: --predecessor-run DIR --program-evidence FILE --publication-review FILE --historical";
@@ -105,7 +111,7 @@ struct Rehearsal<'a> {
 }
 
 impl Rehearsal<'_> {
-    fn install(&self, revision: &str, directory: &str) -> Result<Compiler> {
+    fn install(&self, revision: &str, directory: &str, delivery: Delivery) -> Result<Compiler> {
         eprintln!("Staging and installing {directory} from {revision}");
         Compiler::install(
             &self.runner,
@@ -113,6 +119,7 @@ impl Rehearsal<'_> {
             revision,
             self.output.join(directory),
             &self.substitute,
+            delivery,
         )
     }
 
@@ -121,7 +128,6 @@ impl Rehearsal<'_> {
             "Generating native packages with {}",
             compiler.binary.path.display()
         );
-        compiler.prepare_generators(&self.runner)?;
         let ir = compiler.compile_probe(&self.runner, "canary-ir")?;
         let epoch = compiler::repository_epoch(self.checkout, &compiler.revision)?;
         Canaries {
@@ -176,13 +182,20 @@ impl Rehearsal<'_> {
         if let Err(error) = compiler.corpus(&self.runner) {
             failures.push(error.to_string());
         }
-        let second = repeated_compiler.insert(self.install(&compiler.revision, "repeat")?);
+        let second = repeated_compiler.insert(self.install(
+            &compiler.revision,
+            "repeat",
+            Delivery::Bundle,
+        )?);
         *repeated = self.stage_canaries(second)?;
         let original_canary_ir = Subject::new(compiler.root.join("canary-ir.json"))?;
         let repeated_canary_ir = Subject::new(second.root.join("canary-ir.json"))?;
         original_canary_ir.verify(&repeated_canary_ir.path)?;
         let mut comparisons = Vec::new();
         same_artifact(&compiler.archive, &second.archive, &mut comparisons)?;
+        if let (Some(first), Some(second)) = (&compiler.bundle, &second.bundle) {
+            same_artifact(&first.archive, &second.archive, &mut comparisons)?;
+        }
         let stage_inputs_match = compiler.tools == second.tools
             && compiler
                 .build_inputs
@@ -215,9 +228,9 @@ impl Rehearsal<'_> {
             &self.output.join("repeated-canary-input.json"),
             &[original_canary_ir, repeated_canary_ir],
         )?;
-        if comparisons.len() != 4 || comparisons.iter().any(|row| row["equal"] != true) {
+        if comparisons.len() != 5 || comparisons.iter().any(|row| row["equal"] != true) {
             failures
-                .push("Independent stages did not produce all four byte-identical archives".into());
+                .push("Independent stages did not produce all five byte-identical archives".into());
         }
         if failures.is_empty() {
             Ok(())
@@ -270,8 +283,8 @@ impl Rehearsal<'_> {
                 invalid("candidate and rollback baseline must be separate revisions").into(),
             );
         }
-        let baseline = self.install(&baseline_revision, "baseline")?;
-        let candidate = self.install(&candidate_revision, "candidate")?;
+        let baseline = self.install(&baseline_revision, "baseline", Delivery::Source)?;
+        let candidate = self.install(&candidate_revision, "candidate", Delivery::Bundle)?;
         let corpus = [
             "conformance/corpus.json",
             "conformance/divergences.json",
@@ -381,7 +394,23 @@ impl Rehearsal<'_> {
                 ));
             }
         }
-        self.record_receipt(&candidate, &canaries, failures, &compatibility)
+        let author_workflows = candidate
+            .bundle
+            .iter()
+            .map(|bundle| {
+                eprintln!("Running the author workflow on {}", bundle.host);
+                let outcome =
+                    author::workflow(&self.runner, self.checkout, self.output, &candidate, bundle);
+                (bundle.host.to_owned(), outcome)
+            })
+            .collect();
+        self.record_receipt(
+            &candidate,
+            &canaries,
+            author_workflows,
+            failures,
+            &compatibility,
+        )
     }
 
     #[implements("FR-088-AC-18", "FR-088-AC-19", "FR-088-AC-20", "FR-171-AC-8")]
@@ -430,6 +459,7 @@ impl Rehearsal<'_> {
         &self,
         candidate: &Compiler,
         canaries: &[Canary],
+        author_workflows: BTreeMap<String, AuthorWorkflow>,
         failures: Vec<String>,
         compatibility: &Path,
     ) -> Result<()> {
@@ -478,6 +508,12 @@ impl Rehearsal<'_> {
                 );
             }
         }
+        if let Some(bundle) = &candidate.bundle {
+            subjects.insert(
+                bundle_subject(bundle.host),
+                Artifact::record(self.output, &bundle.archive.path)?,
+            );
+        }
         let mut tracked_inputs = candidate
             .build_inputs
             .iter()
@@ -497,6 +533,7 @@ impl Rehearsal<'_> {
             compiler_version: candidate.compiler_version.clone(),
             tracked_inputs,
             subjects,
+            author_workflows,
             technical_holds: failures,
         }
         .write(self.output)?;
@@ -537,6 +574,7 @@ impl Rehearsal<'_> {
                 "candidateCompilerBuild": serde_json::from_slice::<Value>(&fs::read(&candidate.workspace_dependencies)?)?,
                 "baselineCompilerBuild": serde_json::from_slice::<Value>(&fs::read(&baseline.workspace_dependencies)?)?,
                 "installedCanaryDependencies": installs,
+                "bundleComponents": candidate.bundle.as_ref().map(|bundle| &bundle.components),
             }),
         )
     }
