@@ -2366,3 +2366,5 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2601 | Refuse a bundle whose native files have a strong glibc reference above 2.35 | Integration | P0 | FR-190-AC-12 |
 | TC-2602 | Run the guide against the public location before the release is announced | Manual | P0 | FR-190-AC-13 |
 | TC-2603 | Refuse a command executable that contains a build path, the Cargo home or the building user's name | Integration | P0 | FR-190-AC-14 |
+| TC-2604 | Refuse a bundle with a Python package that is not listed, or without a listed one | Unit | P0 | FR-190-AC-15 |
+| TC-2605 | Compare the bundled Python generation with the complete locked environment, and hold a difference, an empty target or an absent record | Integration | P0 | FR-190-AC-16 |
