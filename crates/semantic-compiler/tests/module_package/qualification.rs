@@ -1,5 +1,5 @@
-//! The published Business release and a fixed Process commit, packed and
-//! verified with the sources of their local Git repositories.
+//! The published Business release and fixed Business and Process commits of
+//! main, packed and verified with the sources of their local Git repositories.
 use super::{
     read,
     release::{codec, commit, only_file, release_command},
@@ -17,6 +17,10 @@ use std::{
 /// Schema providers inside the compiler checkout.
 const KERNEL: &str = "packages/semantic-core/generated/json-schema";
 const RELATIONS: &str = "packages/semantic-core/relation-carrier/generated/json-schema";
+
+/// The commits of main that the module tests pack.
+const BUSINESS: &str = "244122c28d15803a9e01dec4b120c7cfbe09b1fc";
+const PROCESS: &str = "0e144a184f67d5ca6ce21f3a7fff84234a9fee07";
 
 /// Records that a module does not supply, relative to its repository.
 const RECORDS: &str = "native/records.json";
@@ -161,16 +165,39 @@ fn assert_registered(module: &Module, declarations: &Value) {
 )]
 #[test]
 fn business_release_qualifies() {
-    let core = input("PLAT2235_CORE");
-    assert_eq!(read(&core.join("package.json"))["version"], "0.4.5");
     let module = Module::stage(
         &input("PLAT2235_BUSINESS"),
         "ecfd4b5d19a1cd770af9c54de0d0208452fed60d",
         Some(input("PLAT2235_BUSINESS_ARCHIVE")),
     );
     let package = read(&module.package().join("package.json"));
-    assert_eq!(package["name"], "@agent-ix/spec-objects-business");
     assert_eq!(package["version"], "0.15.0");
+    qualify_business(&module, "0.15.0");
+}
+
+#[trace(
+    "TC-1962",
+    "TC-1963",
+    "FR-155-AC-1",
+    "FR-155-AC-2",
+    "FR-155-AC-4",
+    "FR-155-AC-5",
+    "FR-155-AC-6",
+    "FR-191-AC-4",
+    "FR-191-AC-5"
+)]
+#[test]
+fn business_main_qualifies() {
+    let module = Module::stage(&input("PLAT2235_BUSINESS"), BUSINESS, None);
+    // No release has this version.
+    qualify_business(&module, "0.16.0");
+}
+
+fn qualify_business(module: &Module, release: &str) {
+    let core = input("PLAT2235_CORE");
+    assert_eq!(read(&core.join("package.json"))["version"], "0.4.5");
+    let package = read(&module.package().join("package.json"));
+    assert_eq!(package["name"], "@agent-ix/spec-objects-business");
     let objects = module.registry("object_types");
     assert_eq!(objects.len(), 14);
     assert!(module.registry("artifact_types").is_empty());
@@ -181,9 +208,9 @@ fn business_release_qualifies() {
         compiler.join(RELATIONS),
         core.join("generated/json-schema"),
     ];
-    let package = successful(module.lower("0.15.0").args(&providers));
+    let package = successful(module.lower(release).args(&providers));
     let typespec = |namespace: &str| {
-        let mut command = module.lower("0.15.0");
+        let mut command = module.lower(release);
         command
             .current_dir(module.root.path())
             .env("FCD_MODULE_RUNTIME", &compiler)
@@ -215,8 +242,8 @@ fn business_release_qualifies() {
         assert!(report.contains(reason), "{report}");
     }
     let declarations: Value = serde_json::from_slice(&package).unwrap();
-    assert_registered(&module, &declarations);
-    assert_eq!(declarations["ir"]["package"]["version"], "0.15.0");
+    assert_registered(module, &declarations);
+    assert_eq!(declarations["ir"]["package"]["version"], release);
     assert_eq!(declarations["ir"]["source"]["version"], "0.12.0");
     assert_eq!(
         declarations["providers"]["Core0V4V5FieldDecl"],
@@ -246,7 +273,7 @@ fn business_release_qualifies() {
     );
 }
 
-/// The record that Quire extracts from the `schedule.md` of Business 0.15.0.
+/// The record that Quire extracts from the `schedule.md` of Business main.
 fn extracted_schedule() -> Value {
     let extraction: Value = serde_json::from_str(include_str!("schedule.json")).unwrap();
     assert_eq!(extraction["engine"]["cli"], "0.58.0");
@@ -283,7 +310,7 @@ fn extracted_schedule() -> Value {
 )]
 #[test]
 fn process_module_qualifies() {
-    let module = Module::stage(&input("PLAT2235_PROCESS"), "0e144a1", None);
+    let module = Module::stage(&input("PLAT2235_PROCESS"), PROCESS, None);
     let artifacts = module.registry("artifact_types");
     assert_eq!(artifacts.len(), 19);
     assert_eq!(
