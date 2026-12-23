@@ -76,8 +76,16 @@ One release directory per compiler version, holding:
 | Commands | `semantic-compiler` and `module-declarations` ([FR-155](./FR-155-generate-module-declaration-types.md)) | None |
 | TypeSpec frontend | The checker, the module bridge, and the locked TypeSpec compiler and JSON Schema emitter with their dependencies | Node.js, major version 22 only |
 | TypeScript formatter | The locked Biome executable for the host and its configuration | None |
-| Python producer | The Python backend, and the locked generator and Pydantic with their dependencies | CPython, version 3.13 only |
+| Python producer | The Python backend, and the locked Python packages listed below | CPython, version 3.13 only |
 | Licences | This project's licence, and a notice for each third-party component | None |
+
+The bundle carries these Python packages and no other: `annotated-types`,
+`datamodel-code-generator`, `inflect`, `jinja2`, `markupsafe`, `more-itertools`,
+`pydantic`, `pydantic-core`, `pyyaml`, `typeguard`, `typing-extensions` and
+`typing-inspection`. The lockfile also gives the generator `argcomplete`, `black`,
+`genson` and `isort`. The bundle carries neither these four nor a package that
+only they need, because the qualified profiles read JSON Schema and use the
+generator's built-in formatter.
 
 The download, verification and extraction also use `curl`, `sha256sum` and `tar`.
 Rust, Git, pnpm, npm and Poetry are not prerequisites of the bundle. The type
@@ -146,6 +154,8 @@ and is outside the author workflow.
 - If a prerequisite or a bundled support package is missing, or a prerequisite
   has another version than the bundle content table states, then the affected
   command SHALL exit unsuccessfully, write no output, and name what it needs.
+- If a generation needs a Python package that the bundle does not carry, then
+  `generate` SHALL exit unsuccessfully, write no output, and name that package.
 - If the setup command has not been run with CPython 3.13, then Python generation
   SHALL name CPython 3.13 and the setup command.
 
@@ -183,7 +193,6 @@ This table is the only list of licences accepted in the bundle.
 | Unicode-3.0 | Any component | None |
 | CC0-1.0 | Any component | None |
 | PSF-2.0 | Any component | None |
-| MPL-2.0 | `pathspec` only, carried unmodified in source form | Mozilla Public License 2.0 (MPL 2.0) |
 | AGPL-3.0-or-later | `quire-rs` and `ix-trace-rs` only | None |
 
 A component's licence is the one its own package metadata declares: the Cargo
@@ -192,6 +201,20 @@ that is absent, the Python licence classifier. A component is accepted when the
 listed licences satisfy its whole licence expression; a slash in an older Cargo
 manifest means OR. The Rust standard library is under MIT or Apache-2.0,
 and its notice is the library copyright file that the pinned toolchain ships.
+
+### Compare the Python generation
+
+- The rehearsal SHALL generate both Python targets from each IR 2.0.0 document of
+  `fixtures/semantic/v1`, once with the staged bundle and once with the same
+  executable and every package of the locked Python environment. A document is a
+  JSON file, or the `ir` member of one.
+- The rehearsal SHALL record, as an observation in the FR-158 receipt, the exit
+  status for each document and target, and whether both runs gave the same exit
+  status and the same files.
+- If a result differs, no document generates for a target, or the receipt has
+  no such observation, then the release assessment SHALL hold the technical result.
+  The hold SHALL name the target and, for a difference, the document and the
+  message of the bundled run.
 
 ### Hold the release
 
@@ -222,11 +245,13 @@ and its notice is the library copyright file that the pinned toolchain ships.
 | FR-190-AC-7 | Each of the two IR documents of AC-5 generates the Rust, TypeScript, Python/Pydantic and JSON Schema outputs. For each of the eight outputs a separate consumer accepts a valid value and refuses a value that breaks a rule the author declared. | Test |
 | FR-190-AC-8 | Each input in the invalid input table gives the listed exit status and diagnostic, and leaves an existing IR output byte-for-byte unchanged. | Test |
 | FR-190-AC-9 | Each case in the prerequisite table gives the listed exit status, writes no generated file or IR, and names the listed item in its message. With neither Node.js nor Python available, spec bundle compilation, `inspect`, and Rust and JSON Schema generation succeed. | Test |
-| FR-190-AC-10 | The bundle carries this project's licence and a notice with licence text for every component that the FR-158 bill of materials lists for the bundle, including the Rust standard library, Biome and `pathspec`. The notices for `quire-rs` and `ix-trace-rs` give the commits in `Cargo.lock`. Removing one notice, giving a component a licence outside the accepted licences, or giving a component other than `pathspec` the MPL-2.0 licence fails staging and names the component. | Test |
+| FR-190-AC-10 | The bundle carries this project's licence and a notice with licence text for every component that the FR-158 bill of materials lists for the bundle, including the Rust standard library and Biome. The notices for `quire-rs` and `ix-trace-rs` give the commits in `Cargo.lock`. Removing one notice, or giving a component a licence that is not accepted for it, fails staging and names the component. | Test |
 | FR-190-AC-11 | With all other technical checks passing, a failed author workflow, an absent one, and one bound to a different bundle each hold the technical result and the recommendation, and the hold names the author workflow and the host. Removing a compile command from the guide makes the author workflow fail. With a passing author workflow and no program evidence, the program and publication results still hold. | Test |
 | FR-190-AC-12 | No native file in the bundle has a glibc version reference above 2.35, not counting references marked weak, and the guide states 2.35. A native file with a strong reference to a later version fails the check. | Test |
 | FR-190-AC-13 | Before a published release is announced, the guide's download, verification and setup commands succeed against the public location without credentials. | Demonstration |
 | FR-190-AC-14 | Neither command executable contains the path of its build directory, the path of the Cargo home, or the building user's name as a path component. | Test |
+| FR-190-AC-15 | The Python packages in the bundle are exactly the listed ones. A package that is not listed and a listed package that is absent each fail staging, and the refusal names the package. | Test |
+| FR-190-AC-16 | The comparison covers every IR 2.0.0 document of `fixtures/semantic/v1` for both Python targets, and each result is the same with the bundle and with the complete locked environment. A bundled run that fails or gives another file where the complete environment succeeds, a target for which nothing generates, and an absent record each hold the technical result, and the hold names the target. | Test |
 
 ### FR-190-AC-8
 
@@ -250,6 +275,7 @@ and its notice is the library copyright file that the pinned toolchain ships.
 | Setup run with another Python version | `generate --target python-pydantic-v2` | 1 | CPython 3.13 and the setup command |
 | Host Python removed after setup | `generate --target python-pydantic-v2` | 1 | CPython 3.13 and the setup command |
 | Bundled Python generator package missing | `generate --target python-pydantic-v2` | 1 | `datamodel-code-generator` |
+| Bundled `pydantic` package missing | `generate --target python-pydantic-v2` | 1 | `pydantic` |
 | Bundled Biome executable missing | `generate --target typescript` | 1 | Biome |
 
 ## Dependencies
