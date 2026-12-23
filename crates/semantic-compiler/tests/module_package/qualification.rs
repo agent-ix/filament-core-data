@@ -194,8 +194,15 @@ fn business_main_qualifies() {
 }
 
 fn qualify_business(module: &Module, release: &str) {
-    let core = input("PLAT2235_CORE");
-    assert_eq!(read(&core.join("package.json"))["version"], "0.4.5");
+    // The installed schemas of Business refer to semantic-core 0.4.5. Its peer
+    // is an older TypeSpec, so the TypeSpec frontend takes a build of this tree.
+    let released_core = input("PLAT2235_CORE");
+    assert_eq!(
+        read(&released_core.join("package.json"))["version"],
+        "0.4.5"
+    );
+    let core = input("PLAT2235_CORE_SOURCE");
+    assert_eq!(read(&core.join("package.json"))["version"], "0.4.6");
     let package = read(&module.package().join("package.json"));
     assert_eq!(package["name"], "@agent-ix/spec-objects-business");
     let objects = module.registry("object_types");
@@ -206,7 +213,7 @@ fn qualify_business(module: &Module, release: &str) {
     let providers = [
         compiler.join(KERNEL),
         compiler.join(RELATIONS),
-        core.join("generated/json-schema"),
+        released_core.join("generated/json-schema"),
     ];
     let package = successful(module.lower(release).args(&providers));
     let typespec = |namespace: &str| {
@@ -218,12 +225,19 @@ fn qualify_business(module: &Module, release: &str) {
             .arg(module.repository().join("typespec/main.tsp"))
             .arg(core.join("main.tsp"))
             .arg(namespace)
-            .args(&providers);
+            .args(&providers[..2])
+            .arg(core.join("generated/json-schema"));
         command
     };
+    let source = successful(&mut typespec("AgentIx.SpecObjects.Business"));
+    let source = String::from_utf8(source).unwrap();
+    assert!(source.contains("semantic-core/0.4.6/FieldDecl.json"));
+    let source = source
+        .replace("semantic-core/0.4.6/", "semantic-core/0.4.5/")
+        .replace("Core0V4V6", "Core0V4V5");
     assert!(
-        successful(&mut typespec("AgentIx.SpecObjects.Business")) == package,
-        "Business frontends produced different declarations"
+        source.as_bytes() == package,
+        "Business frontends differ in more than the semantic-core version"
     );
     for (mut command, reason) in [
         (typespec("AgentIx.Other"), "missing module namespace"),

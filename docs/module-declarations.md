@@ -16,10 +16,16 @@ root containing that bridge and its locked pnpm installation.
 
 From the repository root with both compiler binaries on PATH, generate one
 Business package with these commands. `BUSINESS` is the module repository and
-`CORE` the unpacked `@agent-ix/semantic-core` 0.4.5 package. Write the intermediate file in a fresh
-directory so a shell redirect cannot truncate an earlier result.
+`CORE` the `@agent-ix/semantic-core` 0.4.6 package built from this repository.
+npm does not have this version yet, and the published 0.4.5 requires TypeSpec
+1.15.0, so the TypeSpec frontend cannot use it. Write the intermediate file in a
+fresh directory so a shell redirect cannot truncate an earlier result.
 
 ```sh
+cargo run --offline --locked -j 4 -p agent-ix-semantic-schema \
+  --features release-tools --bin semantic-core-release -- 0.4.6 core
+tar -xzf core/agent-ix-semantic-core-0.4.6.tgz -C core
+CORE="$PWD/core/package"
 module-declarations "$BUSINESS/spec_objects_business" --release-version 0.15.0 \
   --typespec "$BUSINESS/typespec/main.tsp" "$CORE/main.tsp" AgentIx.SpecObjects.Business \
   packages/semantic-core/generated/json-schema \
@@ -29,9 +35,10 @@ jq '.ir' business.json > business-ir.json
 semantic-compiler generate --ir business-ir.json --out-root business-rust --target rust
 ```
 
-Omit the `--typespec` line to use the installed Business schemas. For Process
-use its own release version and the provider `packages/semantic-core/generated/json-schema`.
-For other consumers choose `typescript`, `python-pydantic-v2` or
+Omit the `--typespec` line to use the installed Business schemas. They refer to
+semantic-core 0.4.5, so set `CORE` to that published package, which then only
+supplies schemas. For Process use its own release version and the provider
+`packages/semantic-core/generated/json-schema`. For other consumers choose `typescript`, `python-pydantic-v2` or
 `python-dataclass` and a fresh output directory.
 
 Look up an entry in `bindings` under its registry, then use that display name
@@ -142,7 +149,8 @@ repositories.
 | `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `244122c28d15803a9e01dec4b120c7cfbe09b1fc` (main) |
 | `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
 | `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `0e144a184f67d5ca6ce21f3a7fff84234a9fee07` (main) |
-| `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5 |
+| `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5, the schema provider that the installed Business schemas name |
+| `PLAT2235_CORE_SOURCE` | Root of the unpacked `@agent-ix/semantic-core` 0.4.6 package built as above, for the TypeSpec frontend |
 
 Install the locked pnpm and Poetry dependencies. Cache the crates of the root,
 codec and `src/module_package/consumer/Cargo.lock.in` locks.
