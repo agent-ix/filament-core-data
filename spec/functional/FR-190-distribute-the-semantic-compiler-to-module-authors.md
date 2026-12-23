@@ -66,7 +66,7 @@ One release directory per compiler version, holding:
 | File | Content |
 |---|---|
 | `semantic-compiler-<version>-x86_64-linux.tar.gz` | The bundle for Linux x86-64 |
-| `semantic-compiler-<version>-source.tar` | The FR-158 source archive, which is also the corresponding source for the bundle |
+| `semantic-compiler-<version>-source.tar` | The FR-158 source archive |
 | `SHA256SUMS` | The SHA-256 of both archives |
 
 ### Bundle content
@@ -74,9 +74,9 @@ One release directory per compiler version, holding:
 | Part | Carried in the bundle | Host prerequisite |
 |---|---|---|
 | Commands | `semantic-compiler` and `module-declarations` ([FR-155](./FR-155-generate-module-declaration-types.md)) | None |
-| TypeSpec frontend | The checker, the module bridge, and the locked TypeSpec compiler and JSON Schema emitter with their dependencies | Node.js 22 |
+| TypeSpec frontend | The checker, the module bridge, and the locked TypeSpec compiler and JSON Schema emitter with their dependencies | Node.js, major version 22 only |
 | TypeScript formatter | The locked Biome executable for the host and its configuration | None |
-| Python producer | The Python backend, and the locked generator and Pydantic with their dependencies | CPython 3.13 |
+| Python producer | The Python backend, and the locked generator and Pydantic with their dependencies | CPython, version 3.13 only |
 | Licences | This project's licence, and a notice for each third-party component | None |
 
 The download, verification and extraction also use `curl`, `sha256sum` and `tar`.
@@ -103,8 +103,10 @@ and is outside the author workflow.
   public download is pending the publication decision.
 - The guide SHALL advertise only a host for which the rehearsal staged a bundle
   and passed the author workflow.
-- The guide SHALL state the lowest supported glibc version of each advertised
-  Linux host.
+- The bundle for Linux x86-64 SHALL run with glibc 2.35, and the guide SHALL
+  state 2.35 as the lowest supported version.
+- The two command executables SHALL contain no path of their build directory or
+  Cargo home, and no path component that is the building user's name.
 
 ### Verify and set up
 
@@ -127,8 +129,13 @@ and is outside the author workflow.
   IR, and generate the Rust, TypeScript, Python/Pydantic and JSON Schema outputs.
 - The guide SHALL show how to use each generated output and name the tools that a
   consumer of that output needs.
-- The guide SHALL give the command that prepares the author's module declarations
-  with `module-declarations`.
+- The guide SHALL give the commands that prepare the author's module declarations
+  with `module-declarations`, from the module's schemas and, with `--typespec`,
+  from its TypeSpec source.
+- For the `--typespec` route, the guide SHALL give the command that downloads the
+  public npm package `@agent-ix/semantic-core` 0.4.5 without credentials. Its
+  `main.tsp` is the semantic-core input of that route. The bundle does not carry
+  the package.
 - The guide SHALL list which prerequisite each command needs.
 
 ### Refuse and report
@@ -136,25 +143,55 @@ and is outside the author workflow.
 - If the author gives invalid input, then the bundled commands SHALL give the
   refusal, diagnostic and exit status of [FR-052](./FR-052-provide-the-compiler-command-line.md)
   and [FR-099](./FR-099-provide-the-extraction-frontend-command-line.md).
-- If a prerequisite or a bundled support package is missing, then the affected
-  command SHALL exit 1, write no output, and name what is missing.
-- If the setup command has not been run, then Python generation SHALL name
-  CPython 3.13 and the setup command.
+- If a prerequisite or a bundled support package is missing, or a prerequisite
+  has another version than the bundle content table states, then the affected
+  command SHALL exit unsuccessfully, write no output, and name what it needs.
+- If the setup command has not been run with CPython 3.13, then Python generation
+  SHALL name CPython 3.13 and the setup command.
 
 ### Carry licences
 
-- The bundle SHALL carry a notice for each third-party component it
-  redistributes, giving its name, version, licence and licence text.
-- If a redistributed component has no licence on the reviewed list in
-  `THIRD-PARTY-NOTICES.md`, then staging SHALL fail and name the component.
+- The bundle SHALL carry a notice for each component it redistributes from
+  outside this repository, giving its name, version, licence and licence text.
+  These are the linked Cargo packages, the npm packages, Biome, the Python
+  packages, and the Rust standard library of the pinned toolchain.
+- The notices for `quire-rs` and `ix-trace-rs` SHALL give each repository's public
+  location and locked commit.
+- If a redistributed component is not covered by the accepted licences below,
+  then staging SHALL fail and name the component.
 
 The bundle is AGPL-3.0-or-later. Distributing the executable obliges the
-project to offer the corresponding source, which the source archive in the same
-release directory provides. The carried components keep their own licences. The
-npm packages are under MIT, ISC, BSD, Apache-2.0 or BlueOak-1.0.0 terms, and the
-Python packages under MIT, BSD, Apache-2.0 or PSF-2.0 terms, except `pathspec`,
-which is under MPL-2.0 and is carried unmodified in source form. The Rust crates
-linked into the executables are covered by the same notices and reviewed list.
+project to offer the corresponding source. That source is the source archive in
+the same release directory, plus the public repositories `agent-ix/quire-rs` and
+`agent-ix/ix-trace-rs` at the commits that the archive's `Cargo.lock` names. The
+carried components keep their own licences.
+
+### Accepted licences
+
+This table is the only list of licences accepted in the bundle.
+
+| Licence | Accepted for | Python classifier with the same meaning |
+|---|---|---|
+| MIT | Any component | MIT License |
+| MIT-0 | Any component | None |
+| Apache-2.0 | Any component | Apache Software License |
+| BSD-2-Clause | Any component | None |
+| BSD-3-Clause | Any component | BSD License |
+| ISC | Any component | None |
+| Zlib | Any component | None |
+| BlueOak-1.0.0 | Any component | None |
+| Unicode-3.0 | Any component | None |
+| CC0-1.0 | Any component | None |
+| PSF-2.0 | Any component | None |
+| MPL-2.0 | `pathspec` only, carried unmodified in source form | Mozilla Public License 2.0 (MPL 2.0) |
+| AGPL-3.0-or-later | `quire-rs` and `ix-trace-rs` only | None |
+
+A component's licence is the one its own package metadata declares: the Cargo
+manifest, the npm `package.json`, or the Python licence expression and, where
+that is absent, the Python licence classifier. A component is accepted when the
+listed licences satisfy its whole licence expression; a slash in an older Cargo
+manifest means OR. The Rust standard library is under MIT or Apache-2.0,
+and its notice is the library copyright file that the pinned toolchain ships.
 
 ### Hold the release
 
@@ -178,17 +215,18 @@ linked into the executables are covered by the same notices and reviewed list.
 |---|---|---|
 | FR-190-AC-1 | Staging writes the bundle, the source archive and `SHA256SUMS`. Each `SHA256SUMS` entry equals the digest FR-158 records for that archive. The set of hosts the guide advertises is not empty and equals the set of staged bundles. A guide that also advertises a host without a bundle is refused. | Test |
 | FR-190-AC-2 | The guide's download command, run without credentials against a local server that holds only the release directory, fetches the bundle and `SHA256SUMS`. It fails when the bundle is absent. The guide's verification accepts the exact bundle, and one altered byte stops the sequence with no extracted file. The release assessment lists the public download as pending. | Test |
-| FR-190-AC-3 | With an empty home directory, the network denied, the source tree and the build tree unreadable, and only the stated prerequisites on `PATH`, the guide's setup succeeds. After the unpacked directory is moved, both dialects compile, `module-declarations` runs, and the four targets generate the same bytes as before the move. Neither executable contains the path of its build directory. | Test |
+| FR-190-AC-3 | With an empty home directory, the network denied, the source tree and the build tree unreadable, and only the stated prerequisites on `PATH`, the guide's setup succeeds. After the unpacked directory is moved, both dialects compile, `module-declarations` runs, and the four targets generate the same bytes as before the move. | Test |
 | FR-190-AC-4 | With an unrelated Python environment active, and `PYTHONPATH`, `PYTHONHOME`, `NODE_PATH`, `NODE_OPTIONS` and `BIOME_BINARY` set to values that break an unprotected run, the setup, compile, declaration and generation commands succeed and give the same outputs as in AC-3. | Test |
 | FR-190-AC-5 | In the author workspace the bundled compiler compiles the TypeSpec package and the spec bundle with its explicit module definition. `inspect` admits each IR as version 2.0.0, and each IR contains the type and the required field declared in that workspace. | Test |
-| FR-190-AC-6 | `module-declarations` prepares the author's module from its schemas and from its TypeSpec source. Both results map the author's declared type, and `inspect` admits the IR of each. | Test |
+| FR-190-AC-6 | `module-declarations` prepares the author's module from its schemas and from its TypeSpec source, the latter with `main.tsp` of `@agent-ix/semantic-core` 0.4.5. Both routes use the guide's commands. Both results map the author's declared type, and `inspect` admits the IR of each. | Test |
 | FR-190-AC-7 | Each of the two IR documents of AC-5 generates the Rust, TypeScript, Python/Pydantic and JSON Schema outputs. For each of the eight outputs a separate consumer accepts a valid value and refuses a value that breaks a rule the author declared. | Test |
 | FR-190-AC-8 | Each input in the invalid input table gives the listed exit status and diagnostic, and leaves an existing IR output byte-for-byte unchanged. | Test |
-| FR-190-AC-9 | Each case in the missing prerequisite table exits 1, writes no generated file or IR, and names the listed item in its message. With neither Node.js nor Python available, spec bundle compilation, `inspect`, and Rust and JSON Schema generation succeed. | Test |
-| FR-190-AC-10 | The bundle carries this project's licence and a notice with licence text for every component that the FR-158 bill of materials lists for the bundle. Removing one notice, or giving a component a licence outside the reviewed list, fails staging and names the component. | Test |
+| FR-190-AC-9 | Each case in the prerequisite table gives the listed exit status, writes no generated file or IR, and names the listed item in its message. With neither Node.js nor Python available, spec bundle compilation, `inspect`, and Rust and JSON Schema generation succeed. | Test |
+| FR-190-AC-10 | The bundle carries this project's licence and a notice with licence text for every component that the FR-158 bill of materials lists for the bundle, including the Rust standard library, Biome and `pathspec`. The notices for `quire-rs` and `ix-trace-rs` give the commits in `Cargo.lock`. Removing one notice, giving a component a licence outside the accepted licences, or giving a component other than `pathspec` the MPL-2.0 licence fails staging and names the component. | Test |
 | FR-190-AC-11 | With all other technical checks passing, a failed author workflow, an absent one, and one bound to a different bundle each hold the technical result and the recommendation, and the hold names the author workflow and the host. Removing a compile command from the guide makes the author workflow fail. With a passing author workflow and no program evidence, the program and publication results still hold. | Test |
-| FR-190-AC-12 | The highest glibc symbol version that any native file in the bundle requires is no higher than the version the guide states for that host. | Test |
+| FR-190-AC-12 | No native file in the bundle has a glibc version reference above 2.35, not counting references marked weak, and the guide states 2.35. A native file with a strong reference to a later version fails the check. | Test |
 | FR-190-AC-13 | Before a published release is announced, the guide's download, verification and setup commands succeed against the public location without credentials. | Demonstration |
+| FR-190-AC-14 | Neither command executable contains the path of its build directory, the path of the Cargo home, or the building user's name as a path component. | Test |
 
 ### FR-190-AC-8
 
@@ -201,15 +239,18 @@ linked into the executables are covered by the same notices and reviewed list.
 
 ### FR-190-AC-9
 
-| Missing item | Command | Named in the message |
-|---|---|---|
-| Node.js on `PATH` | TypeSpec `compile` | Node.js |
-| Node.js on `PATH` | `module-declarations --typespec` | Node.js |
-| Bundled TypeSpec packages | TypeSpec `compile` | `@typespec/compiler` |
-| Setup not run | `generate --target python-pydantic-v2` | CPython 3.13 and the setup command |
-| Host Python removed after setup | `generate --target python-pydantic-v2` | CPython 3.13 and the setup command |
-| Bundled Python generator package | `generate --target python-pydantic-v2` | `datamodel-code-generator` |
-| Bundled Biome executable | `generate --target typescript` | Biome |
+| Case | Command | Exit | Named in the message |
+|---|---|---|---|
+| No Node.js on `PATH` | TypeSpec `compile` | 1 | Node.js 22 |
+| No Node.js on `PATH` | `module-declarations --typespec` | 1 | Node.js 22 |
+| Node.js of another major version | TypeSpec `compile` | 1 | Node.js 22 and the version found |
+| Bundled TypeSpec packages missing | TypeSpec `compile` | 1 | `@typespec/compiler` |
+| No CPython 3.13 on `PATH` | The guide's setup command | 127 | `python3.13` |
+| Setup not run | `generate --target python-pydantic-v2` | 1 | CPython 3.13 and the setup command |
+| Setup run with another Python version | `generate --target python-pydantic-v2` | 1 | CPython 3.13 and the setup command |
+| Host Python removed after setup | `generate --target python-pydantic-v2` | 1 | CPython 3.13 and the setup command |
+| Bundled Python generator package missing | `generate --target python-pydantic-v2` | 1 | `datamodel-code-generator` |
+| Bundled Biome executable missing | `generate --target typescript` | 1 | Biome |
 
 ## Dependencies
 

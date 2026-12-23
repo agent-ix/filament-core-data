@@ -27,13 +27,14 @@ outputs.
 ## Preconditions
 
 - The host is one the guide advertises.
-- The environment has an empty home directory, no credentials, no package
-  caches and no active Python environment.
-- `PATH` holds only the prerequisites the guide states.
-- The compiler checkout, the extracted source archive and the build directory
-  are unreadable.
 - The bundle, the author workspace and each consumer have separate directories.
-- The network is denied, except to the local server in step 1.
+- Every step that downloads, sets up or runs the bundle has an empty home
+  directory, no credentials, no package caches and no active Python environment.
+  `PATH` holds only the prerequisites the guide states. The compiler checkout,
+  the extracted source archive and the build directory are unreadable.
+- Those steps have no network access, except in step 1.
+- Each consumer in step 6 runs outside that isolation, in its own environment.
+  Its toolchain and locked dependencies are supplied before the procedure starts.
 
 ## Inputs
 
@@ -49,9 +50,10 @@ outputs.
 Steps 1 to 6 run the guide's own commands. The FR-158 rehearsal runs the whole
 procedure.
 
-1. Download the bundle and `SHA256SUMS` from the local server.
-   - IT-001-SC-01: Both files arrive without credentials. The command fails when
-     the server lacks the bundle.
+1. Download the bundle and `SHA256SUMS` from the local server, and
+   `@agent-ix/semantic-core` 0.4.5 from the public npm registry.
+   - IT-001-SC-01: All three files arrive without credentials. The bundle
+     download fails when the server lacks the bundle.
 2. Verify and extract the exact bundle, then the altered copy.
    - IT-001-SC-02: The exact bundle is extracted. The altered copy stops the
      sequence and no file is extracted.
@@ -62,7 +64,7 @@ procedure.
    - IT-001-SC-04: Each IR is admitted as version 2.0.0 and contains the type
      and the required field the author declared.
 5. Prepare the module declarations from the schemas. Repeat from the TypeSpec
-   source, outside the guide.
+   source with `main.tsp` of the downloaded `@agent-ix/semantic-core`.
    - IT-001-SC-05: Both results map the author's type to an admitted IR.
 6. Generate the four outputs from each of the two compiled IR documents, and
    use each output in a separate consumer.
@@ -74,9 +76,9 @@ procedure.
 8. Compile each invalid input over the existing IR output.
    - IT-001-SC-08: Each row of the FR-190-AC-8 table gives its exit status and
      diagnostic, and the existing output is unchanged.
-9. Remove each item of the FR-190-AC-9 table in turn and run its command.
-   - IT-001-SC-09: Each command exits 1, writes no output, and names the missing
-     item.
+9. Set up each case of the FR-190-AC-9 table in turn and run its command.
+   - IT-001-SC-09: Each command gives the listed exit status, writes no output,
+     and names the listed item.
 10. Read the candidate receipt and assess the run.
     - IT-001-SC-10: The receipt holds the author workflow outcome bound to the
       staged bundle. The assessment has no hold for the author workflow, and the
