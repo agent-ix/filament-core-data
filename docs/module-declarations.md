@@ -132,15 +132,16 @@ no registry and publishes nothing.
 
 ## Qualify the Business and Process modules
 
-The `module_package` test packs a small fixture module and the pinned Business
-and Process modules, checks the bundles in new consumers and tampers with them.
-It reads the module sources from local Git repositories.
+The `module_package` test packs a small fixture module, the published Business
+release and fixed commits of Business and Process main. It checks the bundles in
+new consumers and tampers with them. It reads the module sources from local Git
+repositories.
 
 | Environment | Input |
 | --- | --- |
-| `PLAT2235_BUSINESS` | A `spec-objects-business` repository with commit `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) |
+| `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `244122c28d15803a9e01dec4b120c7cfbe09b1fc` (main) |
 | `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
-| `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `0e144a1` |
+| `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `0e144a184f67d5ca6ce21f3a7fff84234a9fee07` (main) |
 | `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5 |
 
 Install the locked pnpm and Poetry dependencies. Cache the crates of the root,
@@ -153,10 +154,18 @@ ix-build run --ticket PLAT-2235 --class block -- \
 ```
 
 The Schedule record in `tests/module_package/schedule.json` is the output of
-Quire CLI 0.58.0 (engine 0.72.0) for `schedule.md` of Business v0.15.0. `STAGE`
-holds the module directories of ISO v0.30.0, Process v0.42.0, Enterprise v0.9.3
-and Business v0.15.0, and `tests/fixtures/valid` of Business v0.15.0 as
-`fixtures`. To extract it again:
+Quire CLI 0.58.0 (engine 0.72.0) for `schedule.md` of Business main. `STAGE`
+holds the module directories at the commits below, and `tests/fixtures/valid` of
+Business as `fixtures`.
+
+| Module | Commit of main |
+| --- | --- |
+| `spec-artifacts-iso` | `0542b718e8cd0ac3de40c31ed56c7bfc06547f82` |
+| `spec-artifacts-process` | `0e144a184f67d5ca6ce21f3a7fff84234a9fee07` |
+| `spec-objects-enterprise` | `3764dec914bad8815ac8d5ad367b14be53362126` |
+| `spec-objects-business` | `244122c28d15803a9e01dec4b120c7cfbe09b1fc` |
+
+To extract it again:
 
 ```sh
 quire --diagnostics-format json extract \
