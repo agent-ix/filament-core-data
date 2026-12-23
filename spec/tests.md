@@ -2352,3 +2352,10 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2560 | Compare all generated host verdicts and clause diagnostics against FSL | Integration | P0 | FR-188-AC-1 |
 | TC-2561 | Require explicit non-verdicts for skipped, unbound, unsupported and failed checks | Integration | P0 | FR-188-AC-2 |
 | TC-2570 | Measure the real checked driver and generated native companion routes | Integration | P1 | FR-189-AC-1 |
+| TC-2650 | A manifest with every `traceability` key and member is accepted by the schema and loads in the pinned quire-rs reader with no dropped declaration. | Integration | P0 | FR-149-AC-12 |
+| TC-2651 | Each single rule-breaking change to that manifest is refused by the schema at the changed entry and refused or dropped by the pinned quire-rs reader. | Integration | P0 | FR-149-AC-13 |
+| TC-2652 | The schema's manifest, traceability and locator `assert` keys equal the keys that the pinned quire-rs reader declares, read from its deserializers. | Integration | P0 | FR-149-AC-14 |
+| TC-2653 | `path_policies` and `path_families` refuse unknown directions, confidences, declarations and edge-field types, missing members and empty values. | Unit | P0 | FR-149-AC-15 |
+| TC-2654 | `key_product` and both forms of an artifact type's `allowed_links` are accepted, and malformed ones are refused. | Unit | P0 | FR-149-AC-16 |
+| TC-2655 | The schema package version equals the first change-record version and follows from the previous version and the highest change class. | Unit | P0 | FR-192-AC-1 |
+| TC-2656 | Every published schema document keeps the `v1` address and its file name as its `$id`. | Unit | P0 | FR-192-AC-2 |
