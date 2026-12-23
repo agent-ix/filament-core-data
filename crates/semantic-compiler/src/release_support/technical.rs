@@ -7,7 +7,7 @@ use std::path::Path;
 use ix_trace_rs::implements;
 use serde_json::Value;
 
-use super::{invalid, Artifact, Run};
+use super::{bundle_subject, invalid, Artifact, Run, HOSTS};
 
 const TARGETS: [(&str, &str); 3] = [
     ("rust", "Rust"),
@@ -26,6 +26,25 @@ fn require(predicate: bool, subject: &str) -> io::Result<()> {
 }
 
 impl Run {
+    #[implements("FR-158-AC-7", "FR-190-AC-11")]
+    pub(super) fn author_workflow_holds(&self) -> Vec<String> {
+        HOSTS
+            .into_iter()
+            .filter_map(|host| {
+                let bundle = self.receipt.subjects.get(&bundle_subject(host));
+                let reason = match (bundle, self.receipt.author_workflows.get(host)) {
+                    (None, _) => "no bundle was staged",
+                    (_, None) => "no outcome was recorded",
+                    (Some(bundle), Some(run)) if run.bundle_sha256 != bundle.sha256 => {
+                        "the recorded outcome is for a different bundle"
+                    }
+                    (_, Some(run)) => run.failure.as_deref()?,
+                };
+                Some(format!("author workflow on {host}: {reason}"))
+            })
+            .collect()
+    }
+
     pub(super) fn observation(&self, name: &str) -> io::Result<Value> {
         let path = self.receipt.subject(name)?.verify(&self.root)?;
         serde_json::from_slice(&fs::read(path)?)
@@ -71,7 +90,26 @@ impl Run {
                 && provenance["irContract"] == "2.0.0",
             "candidate provenance",
         )?;
+        for host in HOSTS {
+            let name = bundle_subject(host);
+            require(
+                provenance["candidate"]["bundle"]["archive"]["sha256"]
+                    == self.receipt.subject(&name)?.sha256,
+                &format!("{name} provenance"),
+            )?;
+        }
         let inventory = self.observation("dependencies")?;
+        require(
+            inventory["bundleComponents"]
+                .as_array()
+                .is_some_and(|rows| {
+                    !rows.is_empty()
+                        && rows
+                            .iter()
+                            .all(|row| row["name"].is_string() && row["version"].is_string())
+                }),
+            "bundle component inventory",
+        )?;
         let installs = inventory["installedCanaryDependencies"]
             .as_array()
             .filter(|rows| rows.len() == TARGETS.len())
@@ -189,11 +227,16 @@ impl Run {
             )?;
         }
         let repeatability = self.observation("reproducibility")?;
+        let names = ["compiler", "rust", "typescript", "python-pydantic-v2"]
+            .map(str::to_owned)
+            .into_iter()
+            .chain(HOSTS.map(bundle_subject))
+            .collect::<Vec<_>>();
         let pairs = repeatability
             .as_array()
-            .filter(|rows| rows.len() == 4)
+            .filter(|rows| rows.len() == names.len())
             .ok_or_else(|| invalid("missing archive reproducibility observations"))?;
-        for name in ["compiler", "rust", "typescript", "python-pydantic-v2"] {
+        for name in &names {
             let subject = self.receipt.subject(name)?;
             let original = self.root.join(&subject.path);
             let row = pairs
