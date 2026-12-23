@@ -72,6 +72,8 @@ block requires `contract_version` and `package`.
 Each document's `$id` has the form
 `https://schemas.agent-ix.org/filament-core-data/v1/<file>`. The `v1` segment is the
 contract version and does not change with the package version.
+[CHANGELOG.md](https://github.com/agent-ix/filament-core-data/blob/main/schema/CHANGELOG.md)
+lists what each package version changed.
 
 ## Contributing
 
