@@ -28,8 +28,13 @@ validity, one status value in one class) are checked by the consumer at module
 load and are not restated here. Which members of one entry go together is
 stated here, because a JSON Schema can express it.
 
-The Quire revision these shapes follow is the one the workspace `Cargo.toml`
-pins. Moving that pin is the moment a new Quire key reaches this schema.
+The Quire revision these shapes follow is the one
+`crates/module-manifest-reader/Cargo.toml` pins for this comparison. The crates that generate code pin their own revision. Moving the
+comparison's pin is the moment a new Quire key reaches this schema.
+
+The comparison covers the key lists that the reader declares. The reader checks
+the members of a `where` selector and of a `when_any` condition by hand and
+declares no list for them.
 
 ## Inputs
 
