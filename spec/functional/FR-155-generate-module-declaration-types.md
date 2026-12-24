@@ -59,7 +59,7 @@ instance of the entity carries values for those fields.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-155-AC-1 | Lowering maps each entry of both manifest registries exactly once and adds no other registration. Business 0.15.0 and Business at commit `ec2dcb35` each yield 14 object mappings and no artifact mapping. Process at commit `886da173` yields 19 artifact mappings and one object mapping. The artifact `Standard` and the object `standard` remain distinct. | Test |
+| FR-155-AC-1 | Lowering maps each entry of both manifest registries exactly once and adds no other registration. Business 0.15.0 and Business at commit `ec2dcb35` each yield 14 object mappings and no artifact mapping. Process at commit `311ee822` yields 19 artifact mappings and one object mapping. The artifact `Standard` and the object `standard` remain distinct. | Test |
 | FR-155-AC-2 | Lowering Business from `AgentIx.SpecObjects.Business` and from its JSON Schemas yields the same declaration identities, field types, presence and reference targets. Imported kernel declarations retain their exact external schema identifiers in the provider map. Their local helper types receive no module registry bindings. An unrelated namespace contributes no declarations. | Test |
 | FR-155-AC-3 | Equivalent inline and file-backed data schemas produce the same record shape. A missing dependency, duplicate schema identifier, escaping path or ambiguous binding produces a located refusal without fetching a document or replacing existing output. | Test |
 | FR-155-AC-4 | The generated Rust crate compiles. A consumer uses each mapped public type to deserialize and serialize its fixtures through Serde and passes the record comparisons below. | Test |

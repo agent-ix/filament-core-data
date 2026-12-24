@@ -20,7 +20,7 @@ const RELATIONS: &str = "packages/semantic-core/relation-carrier/generated/json-
 
 /// The commits of main that the module tests pack.
 const BUSINESS: &str = "ec2dcb355da5325ecbc1fd24aa694412487b7cd3";
-const PROCESS: &str = "886da173ced8538b001d1079822d3f15b7a53882";
+const PROCESS: &str = "311ee822e5d871f0fd2d1fd089d884c4b67406cf";
 /// Commit whose tree holds the semantic-core 0.4.4 schemas that Process refers to.
 const CORE_044: &str = "0c557b802b2eac3448c275d1c6f6fd903f6da75f";
 

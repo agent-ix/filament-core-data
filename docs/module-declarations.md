@@ -151,7 +151,7 @@ repositories.
 | --- | --- |
 | `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `ec2dcb355da5325ecbc1fd24aa694412487b7cd3` (main) |
 | `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
-| `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `886da173ced8538b001d1079822d3f15b7a53882` (main) |
+| `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `311ee822e5d871f0fd2d1fd089d884c4b67406cf` (main) |
 | `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5, the schema provider that the installed Business schemas name |
 | `PLAT2235_CORE_SOURCE` | Root of the unpacked `@agent-ix/semantic-core` 0.4.6 package built as above, for the TypeSpec frontend |
 
@@ -172,7 +172,7 @@ Business as `fixtures`.
 | Module | Commit of main |
 | --- | --- |
 | `spec-artifacts-iso` | `0542b718e8cd0ac3de40c31ed56c7bfc06547f82` |
-| `spec-artifacts-process` | `886da173ced8538b001d1079822d3f15b7a53882` |
+| `spec-artifacts-process` | `311ee822e5d871f0fd2d1fd089d884c4b67406cf` |
 | `spec-objects-enterprise` | `3764dec914bad8815ac8d5ad367b14be53362126` |
 | `spec-objects-business` | `ec2dcb355da5325ecbc1fd24aa694412487b7cd3` |
 
