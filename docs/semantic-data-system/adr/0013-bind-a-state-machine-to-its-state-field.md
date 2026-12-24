@@ -2,7 +2,7 @@
 id: ADR-0013
 title: "Bind a state machine to its state field"
 type: ADR
-status: proposed
+status: normative
 relationships:
   - target: "ix://agent-ix/filament-core-data/FR-141"
     type: relates_to
@@ -13,7 +13,7 @@ relationships:
 
 PLAT-2290 adds one opt-in IR member to the [FR-142](../../../spec/functional/FR-142-declare-one-construct-per-object-type.md) state-machine shape. `stateField` names the identity of a field already declared by the type or inherited by it. The field's closed enumeration supplies the snapshot domain. The state names and transition rows retain their existing identities, inheritance, trigger references, and guard bindings.
 
-## Decision for review
+## Decision
 
 - Keep the single prerelease `contractVersion` at `2.0.0`, consistent with the standing prerelease ruling in [FCD #179](https://github.com/agent-ix/filament-core-data/issues/179) and the optional `fails` change in [FR-157](../../../spec/functional/FR-157-declare-typed-operation-failures.md). Updated readers admit existing documents without a binding. Older sealed readers reject a document carrying `stateField` with `SCHEMA_VIOLATION`, even though its version string is `2.0.0`. Ship reader support before authoring or distributing bound IR. Changing the binding on an existing type is breaking for semantic-package compatibility, including when removing it, because the public mutation and admission guarantees change. A newly added bound type follows the ordinary type-addition rule.
 - Admit `stateField` as a shape-specific member on a concrete mutable state machine, following the shape-specific allowance pattern in FR-142. Keep the module's existing construct declaration and dispatch by shape. A concrete subtype opts in with its own binding, which may name an effective inherited field. It uses the FR-156 effective states and transitions, including inherited ones. For a diamond, each ancestor contributes once. A redefined ancestor field is superseded by the effective field and cannot be the binding target.
@@ -32,6 +32,6 @@ PLAT-2290 adds one opt-in IR member to the [FR-142](../../../spec/functional/FR-
 
 Filament Spec Language's domain-package intake pins the FCD Rust reader and uses a separate symbolic state-machine model. Its existing pin rejects field-bearing IR. A consumer adopting the new documents must first consume the new FCD reader and verify its own binding against FSpec FR-154 and FR-208. The generated Rust mutation rule does not change the symbolic model's semantics.
 
-## Evidence to review before code
+## Evidence reviewed before code
 
 Review the one-member data contract, the opt-in rule for a concrete subtype, the name bijection between state and enum, the sealed-reader version impact, the two authored routes, and the scope of the Rust mutation guarantee. Compare the complete normalized used construct entry between both public frontend inputs using the release and again with a valid module variation that changes the version and stops selecting `min_operations`. Use separate evidence for schema and reader admission, target snapshot admission, checked Rust mutation, and coverage advisories. Exercise a true-guard edge that succeeds on one receiver and violates an ordinary subset constraint on another, then retry the successful receiver from its new state. Compare a fully covered Rust fixture against one with an unbound inheritor and one with an abstract transition without a concrete receiver. Unbound inputs serve as compatibility controls.
