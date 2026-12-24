@@ -40,6 +40,8 @@ package whose types read and write the JSON the model states, through Jackson.
 - An integer SHALL be `BigInteger`, a number `BigDecimal`, and `date`,
   `date-time`, `uuid`, decimal and byte text SHALL be `String`, exactly as
   written. An unrestricted value SHALL be `JsonNode`.
+- A member whose own restrictions make it a wide integer over a safe integer
+  type SHALL be `String`, the wire form of the member (FR-144).
 - No field, list element or map value SHALL be typed `Object`, except the
   extra members of a record that preserves unknown members.
 - The package SHALL carry a mapper that refuses a fraction read as an integer,

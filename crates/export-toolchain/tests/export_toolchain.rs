@@ -16,6 +16,7 @@ fn artifact(source: &Path) -> Artifact {
         kind: Kind::File,
         url: format!("file://{}", source.display()),
         sha256: PINNED.to_owned(),
+        role: None,
     }
 }
 

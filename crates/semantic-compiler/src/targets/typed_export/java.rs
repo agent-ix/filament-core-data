@@ -249,6 +249,8 @@ fn package_name(identity: &str) -> String {
 /// Java types of schema nodes in one package.
 struct Types<'a> {
     package: &'a str,
+    /// The documents of the bundle that are integers on the wire.
+    integers: BTreeSet<&'a str>,
 }
 
 impl Types<'_> {
@@ -275,6 +277,18 @@ impl Types<'_> {
         }
         let restrictions = list(node, "allOf");
         if !restrictions.is_empty() {
+            // A member whose restrictions are wide over a safe integer type is
+            // written as text: the form of the member, not of the type.
+            let widened = restrictions
+                .iter()
+                .any(|branch| text(branch, "type") == "string")
+                && restrictions.iter().any(|branch| {
+                    prepare::sibling(text(branch, "$ref"))
+                        .is_some_and(|name| self.integers.contains(name))
+                });
+            if widened {
+                return STRING.to_owned();
+            }
             return restrictions
                 .iter()
                 .find(|branch| branch.has("$ref"))
@@ -493,7 +507,14 @@ pub fn plan(package_identity: &str, documents: &[(String, String, Json)]) -> Res
         }
     }
 
-    let types = Types { package: &package };
+    let types = Types {
+        package: &package,
+        integers: documents
+            .iter()
+            .filter(|(.., schema)| text(schema, "type") == "integer")
+            .map(|(name, ..)| name.as_str())
+            .collect(),
+    };
     let mut schemas = BTreeMap::new();
     let mut sources = BTreeMap::new();
     let mut records = BTreeMap::new();
