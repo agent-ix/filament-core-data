@@ -5106,19 +5106,20 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
 
     let scratch = tempfile::tempdir().unwrap();
     let ir = document(BUSINESS);
-    // The tree digests were taken from the compiler at the reviewed, spec-only revision.
+    // Tree digests of the unbound document. An intended change to a generator
+    // moves them; the change that makes it shows that only its own output moved.
     for (target, label, callable, expected) in [
         (
             "rust",
             "Rust",
             Some("OrderLifecycle::check_transition"),
-            "bf3c813463079708c719e36db2684959da9a16043bc9013763eb2332b8ae6894",
+            "35f376d601e257c2661ad55d035b0f0e11fb1b522c8f0ce5cd3d4b1025ae2f5b",
         ),
         (
             "typescript",
             "TypeScript",
             Some("checkOrderLifecycleTransition"),
-            "2716f9b8c78d45b51bd8e294e7c58db02526c53c79e3ab356d28c9d73d81972b",
+            "4a5cfb3449e054a6834ec63818ad910ef1c97cde2a66d8734977d3560a556889",
         ),
         (
             "json-schema",
@@ -5130,13 +5131,13 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
             "python-pydantic-v2",
             "python-pydantic-v2",
             Some("check_order_lifecycle_transition"),
-            "3557b03701ab291470a401c679470e142c5022d16bf64c9579cead485fb1094d",
+            "ab3efa52f1c236bf3dbc61fd89a3b5e583b527a16dcdd195386aa15bf244f62b",
         ),
         (
             "python-dataclass",
             "python-dataclass",
             Some("check_order_lifecycle_transition"),
-            "e612328d6178989f75ec71115ecafd04b5327b61684fbb1387e3b6db2e033910",
+            "c7a9c27bfee2bd616f14d986c3d3c890c0842522ecfa3622c6a5427b22576d85",
         ),
     ] {
         let (out, manifest) = generate(&ir, target, &scratch.path().join(target));

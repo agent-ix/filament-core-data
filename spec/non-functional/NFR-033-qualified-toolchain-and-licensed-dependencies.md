@@ -18,9 +18,8 @@ relationships:
 ## Statement
 
 The extraction frontend SHALL build, lint, and test on the toolchain
-`rust-toolchain.toml` selects, while declaring the workspace's supported
-minimum (`rust-version.workspace = true`) in its manifest so that a
-`--workspace` build still compiles it, with every dependency declared at an
+`rust-toolchain.toml` selects, while declaring in its manifest the minimum its
+dependencies require (`rust-version = "1.98.1"`), with every dependency declared at an
 exact, reviewed, licence-compatible version and its own licence and attribution
 files beside it, so that the crate is qualified on the toolchain the program
 has fixed for first-party Rust rather than on whichever compiler is on the
@@ -32,10 +31,9 @@ path, and so that nothing it links can change the licence of what it produces.
   `LICENSE`, `THIRD-PARTY-NOTICES.md`, its test sources, the synthetic module
   fixtures under `crates/extraction-frontend/fixtures/modules/`, and every gate
   the `Makefile` block of FR-099 runs over the crate.
-- Does not apply to: the workspace's other members, which keep the
-  workspace's own `rust-version`. The `rust-toolchain.toml` channel is the
-  one `quire-rs` requires, so at the pinned revision no older channel
-  compiles this crate.
+- Does not apply to: the workspace's other members and the workspace's own
+  `rust-version`. The `rust-toolchain.toml` channel is the one `quire-rs`
+  requires, so at the pinned revision no older channel compiles this crate.
 - Operational context: an authoring host with the `rust-toolchain.toml`
   channel installed through `rustup`.
 
@@ -44,18 +42,13 @@ path, and so that nothing it links can change the licence of what it produces.
 The owner directive fixes first-party production Rust on one toolchain. The
 supported minimum and the qualification compiler are two different facts and
 are named separately, in the shape `agent-ix/filament-contract-ir` PR #62 fixed.
-The manifest declares `rust-version.workspace = true` — the workspace's
-minimum, as the sibling members do — because `cargo` enforces every member's
-`rust-version` under `--workspace`, so a member-level `rust-version` above
-the workspace's would make `make rust-build` and `make rust-test` on an older
-`rust-toolchain.toml` channel refuse the whole workspace and break `make test`
-for every other member — the non-disruption NFR-032 forbids (CR-036-1). The
-qualification compiler is the channel `rust-toolchain.toml` pins, which is
-also the FR-060 rustfmt fixed point; the workspace `rust-version` stays
-untouched. That the crate also compiles on the workspace's supported minimum is
-measured, not assumed: `cargo check` is a gate of this crate (NFR-033-AC-11),
-so a language feature newer than the supported minimum surfaces as a red gate
-rather than as a broken `make test`.
+The manifest declares `rust-version = "1.98.1"` because `quire-rs` and
+`ix-trace-rs`, at their declared pins, require that compiler, as
+`agent-ix-semantic-ir` does. The workspace's lower `rust-version` would claim a
+support that `cargo` refuses to build. The qualification compiler is the
+channel `rust-toolchain.toml` pins, which is also the FR-060 rustfmt fixed
+point; the workspace `rust-version` stays untouched, and `cargo check` is a
+gate of this crate (NFR-033-AC-11).
 
 The dependency posture follows the Phase 0 gate. `quire-rs` is the extraction
 contract this crate consumes in-process; FR-091 loads modules only through
@@ -105,7 +98,7 @@ is the first member to adopt it.
 
 | Metric | Target | Threshold | Method |
 |---|---|---|---|
-| `rust-version` declared by the crate manifest | `rust-version.workspace = true` | exact | Manifest inspection |
+| `rust-version` declared by the crate manifest | `rust-version = "1.98.1"` | exact | Manifest inspection |
 | `cargo check -p agent-ix-extraction-frontend --locked --offline` failures on the `rust-toolchain.toml` channel | 0 | 0 | Check on the workspace channel |
 | Changes to the workspace `rust-version` and `rust-toolchain.toml` | 0 | 0 | Change-set diff |
 | `Cargo.lock` entries of other workspace members moved by a `quire-rs` revision move beyond what NFR-033-AC-1 admits | 0 | 0 | Lock diff against the range's base |
@@ -123,7 +116,7 @@ is the first member to adopt it.
 ## Verification
 
 Read `rust-version` from the crate manifest and confirm it is
-`rust-version.workspace = true`; run `cargo check -p agent-ix-extraction-frontend --locked --offline` on the
+`rust-version = "1.98.1"`; run `cargo check -p agent-ix-extraction-frontend --locked --offline` on the
 `rust-toolchain.toml` channel and confirm it exits zero; diff the workspace `Cargo.toml` `rust-version` key,
 `rust-toolchain.toml` and, when the `quire-rs` revision moves, every `Cargo.lock`
 entry not reachable only from this crate against the range's base; inspect every `[dependencies]` and `[dev-dependencies]`
@@ -142,7 +135,7 @@ reports the metric it could not measure.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| NFR-033-AC-1 | `crates/extraction-frontend/Cargo.toml` declares `rust-version.workspace = true`, `license = "AGPL-3.0-or-later"`, `publish = false`, and `edition = "2021"`; the workspace `rust-version` is byte-unchanged. A change that does not move the declared `quire-rs` revision has no `Cargo.lock` entries to compare. In a change that moves it, every `Cargo.lock` entry of the range's base is byte-unchanged after `cargo build --locked` except the entries of crates reachable only from this crate: computed from the base lock, those this crate reaches and no other workspace member reaches. An entry another member also reaches moves only when the same change moves its declared pin in every member manifest that names it, to one revision, which `Cargo.lock` resolves. A lock entry the resolver must rewrite or remove as a direct result (including a duplicate source disappearing or a dependency name no longer needing its version) belongs to that move. So does a new lock entry that the moved pin reaches through its new dependencies. A workspace member's entry also changes where the same change declares in that member's manifest a dependency on a package the base lock already holds: the entry gains that dependency. A workspace member the same change adds brings its own lock entry and the edges to it that member manifests declare. Every other entry stays byte-unchanged. | Analysis (TC-1320) |
+| NFR-033-AC-1 | `crates/extraction-frontend/Cargo.toml` declares `rust-version = "1.98.1"`, `license = "AGPL-3.0-or-later"`, `publish = false`, and `edition = "2021"`; the workspace `rust-version` is byte-unchanged. A change that does not move the declared `quire-rs` revision has no `Cargo.lock` entries to compare. In a change that moves it, every `Cargo.lock` entry of the range's base is byte-unchanged after `cargo build --locked` except the entries of crates reachable only from this crate: computed from the base lock, those this crate reaches and no other workspace member reaches. An entry another member also reaches moves only when the same change moves its declared pin in every member manifest that names it, to one revision, which `Cargo.lock` resolves. A lock entry the resolver must rewrite or remove as a direct result (including a duplicate source disappearing or a dependency name no longer needing its version) belongs to that move. So does a new lock entry that the moved pin reaches through its new dependencies. A workspace member's entry also changes where the same change declares in that member's manifest a dependency on a package the base lock already holds: the entry gains that dependency. A workspace member the same change adds brings its own lock entry and the edges to it that member manifests declare. Every other entry stays byte-unchanged. | Analysis (TC-1320) |
 | NFR-033-AC-3 | `quire-rs` is declared as a git dependency; `ix-trace-rs` is a pinned compile-time annotation macro; `agent-ix-semantic-ir` is a `path` dependency on `../semantic-ir`; no `jsonschema` crate is declared; no `path` dependency names a crate outside the workspace `members`, and no `file:` or `link:` dependency exists | Analysis (TC-1322) |
 | NFR-033-AC-4 | `make extraction-frontend-deny` passes with zero errors against a `deny.toml` whose licence allowlist is exactly the set the program permits, and `quire-rs`'s `AGPL-3.0-or-later` is admitted by an explicit entry. | Static (TC-1323) |
 | NFR-033-AC-5 | `make extraction-frontend-audit` reports zero advisories against the locked graph. | Static (TC-1324) |

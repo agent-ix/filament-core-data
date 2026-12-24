@@ -624,17 +624,16 @@ fn tc_1320_manifest_pins_toolchain() {
         key(&package, "name").as_deref(),
         Some(&*format!("\"{PACKAGE}\""))
     );
-    // CR-036-1: the supported minimum is the workspace's (cargo enforces every
-    // member's `rust-version` under `--workspace`); the compiler is whatever
+    // The minimum the crate's dependencies require; the compiler is whatever
     // `rust-toolchain.toml` selects.
     assert_eq!(
-        key(&package, "rust-version.workspace").as_deref(),
-        Some("true"),
-        "the crate inherits the workspace rust-version"
+        key(&package, "rust-version").as_deref(),
+        Some("\"1.98.1\""),
+        "the crate states the minimum its dependencies require"
     );
     assert!(
-        key(&package, "rust-version").is_none(),
-        "no member-level rust-version override"
+        key(&package, "rust-version.workspace").is_none(),
+        "the workspace rust-version is below that minimum"
     );
     assert_eq!(
         key(&package, "license").as_deref(),
