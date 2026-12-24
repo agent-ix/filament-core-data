@@ -179,10 +179,25 @@ pub(crate) mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let guide = tracked().0;
         for (lockfile, entry, key, stated) in [
-            ("pnpm-lock.yaml", "\n      typescript:\n", "version: ", "`typescript` "),
+            (
+                "pnpm-lock.yaml",
+                "\n      typescript:\n",
+                "version: ",
+                "`typescript` ",
+            ),
             ("pnpm-lock.yaml", "\n      ajv:\n", "version: ", "`ajv` "),
-            ("poetry.lock", "\nname = \"pydantic\"\n", "version = \"", "`pydantic` "),
-            ("Cargo.lock", "\nname = \"serde_json\"\n", "version = \"", "serde_json = \"="),
+            (
+                "poetry.lock",
+                "\nname = \"pydantic\"\n",
+                "version = \"",
+                "`pydantic` ",
+            ),
+            (
+                "Cargo.lock",
+                "\nname = \"serde_json\"\n",
+                "version = \"",
+                "serde_json = \"=",
+            ),
         ] {
             let lock = fs::read_to_string(root.join(lockfile)).unwrap();
             let (_, rest) = lock.split_once(entry).unwrap();

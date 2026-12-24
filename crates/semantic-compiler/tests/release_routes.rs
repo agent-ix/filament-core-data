@@ -533,10 +533,7 @@ fn both_routes_retain_comparisons_for_technical_holds_on_exact_admitted_pairs() 
         if let Some(removed) = removed {
             let receipt = candidate.join("qualification-inputs.json");
             let mut content = read(&receipt);
-            content["subjects"]
-                .as_object_mut()
-                .unwrap()
-                .remove(removed);
+            content["subjects"].as_object_mut().unwrap().remove(removed);
             write_json(&receipt, &content).unwrap();
         }
         if scenario == "predecessor-technical-hold" {
@@ -739,7 +736,8 @@ fn author_workflow_must_pass_on_the_staged_bundle() {
         "pending the publication decision"
     );
 
-    let cases: [(&str, &dyn Fn(&mut Value), &str); 3] = [
+    type Edit<'a> = &'a dyn Fn(&mut Value);
+    let cases: [(&str, Edit, &str); 3] = [
         (
             "failed",
             &|receipt| {

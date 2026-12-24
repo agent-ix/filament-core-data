@@ -192,7 +192,10 @@ fn compare_semantic_core(entrypoint: &Path, root: &Path) -> Result<(), SupportEr
         "the package.json of semantic-core",
         entrypoint.with_file_name("package.json"),
     )?;
-    let compiler = manifest("the package @typespec/compiler", root.join(COMPILER_MANIFEST))?;
+    let compiler = manifest(
+        "the package @typespec/compiler",
+        root.join(COMPILER_MANIFEST),
+    )?;
     let stated = |version: &Value| version.as_str().unwrap_or("(not stated)").to_owned();
     let needed = &core["peerDependencies"]["@typespec/compiler"];
     let carried = &compiler["version"];
@@ -348,7 +351,9 @@ mod tests {
         assert!(refusal().contains("the package.json of semantic-core is missing"));
 
         let package = |needed: &str| {
-            format!(r#"{{"version":"0.9.8","peerDependencies":{{"@typespec/compiler":"{needed}"}}}}"#)
+            format!(
+                r#"{{"version":"0.9.8","peerDependencies":{{"@typespec/compiler":"{needed}"}}}}"#
+            )
         };
         write(core.join("package.json"), &package("3.2.0"));
         let message = refusal();

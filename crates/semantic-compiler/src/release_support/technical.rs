@@ -350,9 +350,7 @@ mod tests {
     #[trace("FR-190-AC-16", "TC-2605")]
     fn a_python_target_without_a_generated_document_is_named() {
         let [first, second] = PYTHON_TARGETS;
-        let row = |target: &str, status: i32| {
-            json!({"document": "model.json", "target": target, "status": status, "equal": true, "message": ""})
-        };
+        let row = |target: &str, status: i32| json!({"document": "model.json", "target": target, "status": status, "equal": true, "message": ""});
         check_python_route(&json!([row(first, 0), row(second, 0), row(second, 1)])).unwrap();
         for record in [
             json!([]),

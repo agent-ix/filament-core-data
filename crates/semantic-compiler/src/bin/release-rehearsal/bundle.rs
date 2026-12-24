@@ -581,7 +581,10 @@ mod tests {
     fn only_listed_python_packages_are_carried() {
         let root = tempfile::tempdir().unwrap();
         let installed = root.path().join("installed");
-        for name in PYTHON_DISTRIBUTIONS.into_iter().chain(["black", "pathspec"]) {
+        for name in PYTHON_DISTRIBUTIONS
+            .into_iter()
+            .chain(["black", "pathspec"])
+        {
             let information = format!("{name}-1.0.dist-info");
             for directory in [name, information.as_str()] {
                 fs::create_dir_all(installed.join(directory)).unwrap();
