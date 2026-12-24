@@ -8,5 +8,8 @@ export default defineConfig({
 		exclude: [...configDefaults.exclude, "**/.worktrees/**"],
 		// The tests start compilers and interpreters of their own.
 		maxWorkers: 2,
+		// Those runs take over a minute, and a synchronous test cannot be given
+		// more time once it is running.
+		testTimeout: 300_000,
 	},
 });

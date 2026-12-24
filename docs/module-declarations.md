@@ -149,11 +149,14 @@ repositories.
 
 | Environment | Input |
 | --- | --- |
-| `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `ec2dcb355da5325ecbc1fd24aa694412487b7cd3` (main) |
+| `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `962fadae694c96f86cae8cfeb65415f544772a86` (main) |
 | `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
 | `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `311ee822e5d871f0fd2d1fd089d884c4b67406cf` (main) |
 | `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5, the schema provider that the installed Business schemas name |
 | `PLAT2235_CORE_SOURCE` | Root of the unpacked `@agent-ix/semantic-core` 0.4.6 package built as above, for the TypeSpec frontend |
+| `PLAT2235_ISO` | A `spec-artifacts-iso` repository with commit `0542b718e8cd0ac3de40c31ed56c7bfc06547f82` |
+| `PLAT2235_ENTERPRISE` | A `spec-objects-enterprise` repository with commit `3764dec914bad8815ac8d5ad367b14be53362126` |
+| `PLAT2235_QUIRE` | The `quire` program of Quire CLI 0.58.0 (engine 0.72.0) |
 
 Install the locked pnpm and Poetry dependencies. Cache the crates of the root,
 codec and `src/module_package/consumer/Cargo.lock.in` locks.
@@ -164,31 +167,15 @@ ix-build run --ticket PLAT-2235 --class block -- \
   --features module-qualification --test module_package -- --test-threads=4
 ```
 
-The Schedule record in `tests/module_package/schedule.json` is the output of
-Quire CLI 0.58.0 (engine 0.72.0) for `schedule.md` of Business main. `STAGE`
-holds the module directories at the commits below, and `tests/fixtures/valid` of
-Business as `fixtures`.
+Each Business test extracts its Schedule record with `PLAT2235_QUIRE` while it
+runs. The document is `tests/fixtures/valid/business/spec/schedule.md` of the
+Business commit under test. The other modules come from the Process commit above
+and from the ISO and Enterprise commits in the table. The test writes them to a
+temporary directory.
 
-| Module | Commit of main |
-| --- | --- |
-| `spec-artifacts-iso` | `0542b718e8cd0ac3de40c31ed56c7bfc06547f82` |
-| `spec-artifacts-process` | `311ee822e5d871f0fd2d1fd089d884c4b67406cf` |
-| `spec-objects-enterprise` | `3764dec914bad8815ac8d5ad367b14be53362126` |
-| `spec-objects-business` | `ec2dcb355da5325ecbc1fd24aa694412487b7cd3` |
-
-To extract it again:
-
-```sh
-quire --diagnostics-format json extract \
-  "$STAGE/fixtures/business/spec/schedule.md" --semantic \
-  --module "$STAGE/spec_artifacts_iso" --module "$STAGE/spec_artifacts_process" \
-  --module "$STAGE/spec_objects_enterprise" --module "$STAGE/spec_objects_business" \
-  --repo "agent-ix/spec-objects-business=$STAGE/fixtures/business" \
-  --repo "agent-ix/spec-artifacts-process=$STAGE/fixtures/process" > schedule.json
-```
-
-Without the feature, the test covers only `module-package check`. The Business
-test also compares the TypeSpec and JSON Schema frontends. Business has 14
+Without the feature, the test covers only `module-package check`. The test of
+Business main also compares the TypeSpec and JSON Schema frontends. The TypeSpec
+source of Business 0.15.0 does not compile with TypeSpec 1.19.0. Business has 14
 declarations and Process has 20.
 
 ## Qualify Quoin Markdown across native profiles

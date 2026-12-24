@@ -19,8 +19,11 @@ const KERNEL: &str = "packages/semantic-core/generated/json-schema";
 const RELATIONS: &str = "packages/semantic-core/relation-carrier/generated/json-schema";
 
 /// The commits of main that the module tests pack.
-const BUSINESS: &str = "ec2dcb355da5325ecbc1fd24aa694412487b7cd3";
+const BUSINESS: &str = "962fadae694c96f86cae8cfeb65415f544772a86";
 const PROCESS: &str = "311ee822e5d871f0fd2d1fd089d884c4b67406cf";
+/// Commits of main of the other modules that the Schedule extraction reads.
+const ISO: &str = "0542b718e8cd0ac3de40c31ed56c7bfc06547f82";
+const ENTERPRISE: &str = "3764dec914bad8815ac8d5ad367b14be53362126";
 /// Commit whose tree holds the semantic-core 0.4.4 schemas that Process refers to.
 const CORE_044: &str = "0c557b802b2eac3448c275d1c6f6fd903f6da75f";
 
@@ -53,6 +56,26 @@ fn compiler_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Write the tree of one commit of `repository` into `destination`.
+fn export(repository: &Path, source: &str, destination: &Path) {
+    let sources = tempfile::NamedTempFile::new().unwrap();
+    successful(
+        Command::new("git")
+            .arg("-C")
+            .arg(repository)
+            .args(["archive", "--output"])
+            .arg(sources.path())
+            .arg(source),
+    );
+    successful(
+        Command::new("tar")
+            .arg("-xf")
+            .arg(sources.path())
+            .arg("-C")
+            .arg(destination),
+    );
+}
+
 /// One module at a fixed commit, its npm archive and the unpacked package.
 struct Module {
     root: tempfile::TempDir,
@@ -68,22 +91,7 @@ impl Module {
         for directory in ["repository", "npm", "unpacked"] {
             fs::create_dir(path.join(directory)).unwrap();
         }
-        let sources = path.join("sources.tar");
-        successful(
-            Command::new("git")
-                .arg("-C")
-                .arg(repository)
-                .args(["archive", "--output"])
-                .arg(&sources)
-                .arg(source),
-        );
-        successful(
-            Command::new("tar")
-                .arg("-xf")
-                .arg(&sources)
-                .arg("-C")
-                .arg(path.join("repository")),
-        );
+        export(repository, source, &path.join("repository"));
         let archive = published.unwrap_or_else(|| {
             // The module's own staging script reads a release tag from the
             // variable, and this pack is not a release.
@@ -176,7 +184,6 @@ fn assert_registered(module: &Module, declarations: &Value) {
     "TC-1962",
     "TC-1963",
     "FR-155-AC-1",
-    "FR-155-AC-2",
     "FR-155-AC-4",
     "FR-155-AC-5",
     "FR-155-AC-6",
@@ -192,6 +199,8 @@ fn business_release_qualifies() {
     );
     let package = read(&module.package().join("package.json"));
     assert_eq!(package["version"], "0.15.0");
+    // The TypeSpec source of this release does not compile with TypeSpec 1.19.0,
+    // so only the test of main compares the two frontends.
     qualify_business(&module, "0.15.0");
 }
 
@@ -210,19 +219,13 @@ fn business_release_qualifies() {
 fn business_main_qualifies() {
     let module = Module::stage(&input("PLAT2235_BUSINESS"), BUSINESS, None);
     // No release has this version.
-    qualify_business(&module, "0.16.0");
+    let package = qualify_business(&module, "0.16.0");
+    compare_frontends(&module, "0.16.0", &package);
 }
 
-fn qualify_business(module: &Module, release: &str) {
-    // The installed schemas of Business refer to semantic-core 0.4.5. Its peer
-    // is an older TypeSpec, so the TypeSpec frontend takes a build of this tree.
-    let released_core = input("PLAT2235_CORE");
-    assert_eq!(
-        read(&released_core.join("package.json"))["version"],
-        "0.4.5"
-    );
-    let core = input("PLAT2235_CORE_SOURCE");
-    assert_eq!(read(&core.join("package.json"))["version"], "0.4.6");
+/// Qualify one Business module and return its lowered declarations.
+fn qualify_business(module: &Module, release: &str) -> Vec<u8> {
+    let released_core = released_core();
     let package = read(&module.package().join("package.json"));
     assert_eq!(package["name"], "@agent-ix/spec-objects-business");
     let objects = module.registry("object_types");
@@ -235,6 +238,55 @@ fn qualify_business(module: &Module, release: &str) {
         released_core.join("generated/json-schema"),
     ];
     let package = successful(module.lower(release).args(&providers));
+    let declarations: Value = serde_json::from_slice(&package).unwrap();
+    assert_registered(module, &declarations);
+    assert_eq!(declarations["ir"]["package"]["version"], release);
+    assert_eq!(declarations["ir"]["source"]["version"], "0.12.0");
+    assert_eq!(
+        declarations["providers"]["Core0V4V5FieldDecl"],
+        "https://schemas.agent-ix.org/semantic-core/0.4.5/FieldDecl.json"
+    );
+
+    let provider = "native/semantic-core";
+    fs::create_dir_all(module.repository().join("native")).unwrap();
+    successful(
+        Command::new("cp")
+            .arg("-R")
+            .arg(&providers[1])
+            .arg(module.repository().join(provider)),
+    );
+    let samples: serde_json::Map<_, _> = objects
+        .iter()
+        .map(|name| (name.clone(), json!({"record":format!("{RECORDS}#/{name}")})))
+        .collect();
+    let mut records: Value = serde_json::from_str(include_str!("business.json")).unwrap();
+    records["schedule"] = extracted_schedule(module);
+    module.qualify(
+        &records,
+        &json!({
+            "providers":{"module":[provider],"compiler":[RELATIONS]},
+            "samples":{"object_types":samples}
+        }),
+    );
+    package
+}
+
+/// The semantic-core 0.4.5 schemas that the installed Business schemas name.
+fn released_core() -> PathBuf {
+    let core = input("PLAT2235_CORE");
+    assert_eq!(read(&core.join("package.json"))["version"], "0.4.5");
+    core
+}
+
+/// Require the TypeSpec frontend to lower Business to the same declarations as
+/// its JSON Schemas, given as `package`.
+fn compare_frontends(module: &Module, release: &str, package: &[u8]) {
+    // The installed schemas of Business refer to semantic-core 0.4.5. Its peer
+    // is an older TypeSpec, so the TypeSpec frontend takes a build of this tree.
+    let released_core = released_core();
+    let core = input("PLAT2235_CORE_SOURCE");
+    assert_eq!(read(&core.join("package.json"))["version"], "0.4.6");
+    let compiler = compiler_root();
     let typespec = |namespace: &str| {
         let mut command = module.lower(release);
         command
@@ -274,41 +326,47 @@ fn qualify_business(module: &Module, release: &str) {
         assert!(!output.status.success() && output.stdout.is_empty());
         assert!(report.contains(reason), "{report}");
     }
-    let declarations: Value = serde_json::from_slice(&package).unwrap();
-    assert_registered(module, &declarations);
-    assert_eq!(declarations["ir"]["package"]["version"], release);
-    assert_eq!(declarations["ir"]["source"]["version"], "0.12.0");
-    assert_eq!(
-        declarations["providers"]["Core0V4V5FieldDecl"],
-        "https://schemas.agent-ix.org/semantic-core/0.4.5/FieldDecl.json"
-    );
-
-    let provider = "native/semantic-core";
-    fs::create_dir_all(module.repository().join("native")).unwrap();
-    successful(
-        Command::new("cp")
-            .arg("-R")
-            .arg(&providers[1])
-            .arg(module.repository().join(provider)),
-    );
-    let samples: serde_json::Map<_, _> = objects
-        .iter()
-        .map(|name| (name.clone(), json!({"record":format!("{RECORDS}#/{name}")})))
-        .collect();
-    let mut records: Value = serde_json::from_str(include_str!("business.json")).unwrap();
-    records["schedule"] = extracted_schedule();
-    module.qualify(
-        &records,
-        &json!({
-            "providers":{"module":[provider],"compiler":[RELATIONS]},
-            "samples":{"object_types":samples}
-        }),
-    );
 }
 
-/// The record that Quire extracts from the `schedule.md` of Business main.
-fn extracted_schedule() -> Value {
-    let extraction: Value = serde_json::from_str(include_str!("schedule.json")).unwrap();
+/// The record that Quire extracts from the `schedule.md` fixture of the staged
+/// Business sources.
+fn extracted_schedule(business: &Module) -> Value {
+    let stage = tempfile::tempdir().unwrap();
+    let staged = |variable: &str, source: &str, directory: &str| {
+        let destination = stage.path().join(directory);
+        fs::create_dir(&destination).unwrap();
+        export(&input(variable), source, &destination);
+        destination
+    };
+    let iso = staged("PLAT2235_ISO", ISO, "iso");
+    let process = staged("PLAT2235_PROCESS", PROCESS, "process");
+    let enterprise = staged("PLAT2235_ENTERPRISE", ENTERPRISE, "enterprise");
+    let fixtures = business.repository().join("tests/fixtures/valid");
+    let corpus = |repository: &str, directory: &str| {
+        format!(
+            "agent-ix/{repository}={}",
+            fixtures.join(directory).display()
+        )
+    };
+    let output = successful(
+        Command::new(input("PLAT2235_QUIRE"))
+            .args(["--diagnostics-format", "json", "extract"])
+            .arg(fixtures.join("business/spec/schedule.md"))
+            .arg("--semantic")
+            .arg("--module")
+            .arg(iso.join("spec_artifacts_iso"))
+            .arg("--module")
+            .arg(process.join("spec_artifacts_process"))
+            .arg("--module")
+            .arg(enterprise.join("spec_objects_enterprise"))
+            .arg("--module")
+            .arg(business.repository().join("spec_objects_business"))
+            .arg("--repo")
+            .arg(corpus("spec-objects-business", "business"))
+            .arg("--repo")
+            .arg(corpus("spec-artifacts-process", "process")),
+    );
+    let extraction: Value = serde_json::from_slice(&output).unwrap();
     assert_eq!(extraction["engine"]["cli"], "0.58.0");
     assert_eq!(extraction["engine"]["engine"], "0.72.0");
     let records = extraction["extraction"]["records"].as_array().unwrap();
