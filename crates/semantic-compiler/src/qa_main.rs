@@ -10,7 +10,9 @@ use std::path::Path;
 use std::process::ExitCode;
 
 fn load<T: DeserializeOwned>(path: &str) -> Result<T, Box<dyn Error>> {
-    Ok(serde_json::from_slice(&fs::read(path)?)?)
+    Ok(agent_ix_extraction_frontend::json_input::from_slice(
+        &fs::read(path)?,
+    )?)
 }
 
 fn format(value: &str) -> Result<Format, &'static str> {

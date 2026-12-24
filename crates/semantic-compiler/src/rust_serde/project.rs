@@ -265,7 +265,7 @@ fn named<'a>(node: &'a Json, index: usize, types: &Types<'a>) -> ProjectionResul
     })
 }
 
-fn native_scalar(reference: &str) -> Option<&'static str> {
+pub(crate) fn native_scalar(reference: &str) -> Option<&'static str> {
     let name = reference.strip_prefix(agent_ix_semantic_ir::rules::NATIVE_PREFIX)?;
     Some(match name {
         "UUID" => "uuid",

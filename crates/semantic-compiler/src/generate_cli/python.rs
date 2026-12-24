@@ -18,7 +18,8 @@ pub(super) fn protocol_input(request: &Json) -> Result<String, String> {
     {
         return Ok(text);
     }
-    let mut input: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    let mut input: Value = agent_ix_extraction_frontend::json_input::from_str(&text)
+        .map_err(|error| error.to_string())?;
     for document in input["documents"]
         .as_object_mut()
         .into_iter()

@@ -21,7 +21,8 @@
 			"!test/fixtures/compiler/compatibility/cases/**",
 			"!test/fixtures/compiler/evolution/**",
 			"!crates/semantic-compiler/tests/checked_contracts/**",
-			"!crates/semantic-compiler/tests/checked_hosts/**"
+			"!crates/semantic-compiler/tests/checked_hosts/**",
+			"!crates/semantic-compiler/tests/typed_export/presence-manifest.json"
 		]
 	},
 	"formatter": {

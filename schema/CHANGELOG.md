@@ -5,6 +5,10 @@ version before it. A change is `breaking` when a document that the version
 before accepts can be refused, `additive` when further documents are accepted,
 and `patch` when the same documents are accepted. No `$id` changes.
 
+## 0.8.0
+
+- additive: `common` and `module-manifest`: the targets `java`, `csharp` and `c99`.
+
 ## 0.7.0
 
 - breaking: `common`, `compiler-request` and `output-manifest`: a relative path that holds a backslash or a line terminator is refused.

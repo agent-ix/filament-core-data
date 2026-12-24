@@ -667,7 +667,9 @@ fn admitted(run: &Run, side: &str) -> io::Result<Value> {
     if !findings.is_empty() {
         return Err(invalid(findings.join("\n")));
     }
-    Ok(serde_json::from_str(&to_document_string(ir.document()))?)
+    Ok(agent_ix_extraction_frontend::json_input::from_str(
+        &to_document_string(ir.document()),
+    )?)
 }
 
 fn approved_evidence(

@@ -648,23 +648,23 @@ where
     T::deserialize(deserializer).map(Some)
 }
 
-/// The source text of a JSON number.
+/// The text of a JSON number's value.
 ///
-/// A retained value's number is kept as text so that a round trip is a fact
-/// about the value rather than about a parser's normalization. The text a
-/// deserializer can hand back is limited by what the deserializer exposes:
-/// serde's data model carries `i64`, `u64` and `f64`, so a number written
-/// `1.0` arrives as the `f64` one and is rendered `1`.
+/// A number read from a document is held as the digits of its `i64` or `u64`,
+/// or as the ECMAScript rendering of its `f64`, and not as its source text: a
+/// number written `1.0` is held as `1`. serde's data model carries those types
+/// and no text. A `serde_json` built with `arbitrary_precision` does expose the
+/// source text; it is reduced to the same types.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NumberLexeme(String);
 
 impl NumberLexeme {
-    /// Builds a lexeme from source text.
+    /// Builds a lexeme from the text of a JSON number.
     pub fn new(text: impl Into<String>) -> Self {
         Self(text.into())
     }
 
-    /// The retained source text.
+    /// The retained text.
     pub fn text(&self) -> &str {
         &self.0
     }
@@ -688,19 +688,87 @@ impl Serialize for NumberLexeme {
     }
 }
 
+/// The name of the only member of the object that `serde_json`, built with
+/// `arbitrary_precision`, hands a visitor in place of a number.
+const NUMBER_TEXT_MEMBER: &str = "$serde_json::private::Number";
+
+/// Whether the whole text is one number of the JSON grammar.
+fn is_json_number(text: &str) -> bool {
+    let all_digits =
+        |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let unsigned = text.strip_prefix('-').unwrap_or(text);
+    let (mantissa, exponent) = match unsigned.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (
+            mantissa,
+            Some(exponent.strip_prefix(['+', '-']).unwrap_or(exponent)),
+        ),
+        None => (unsigned, None),
+    };
+    let (whole, fraction) = match mantissa.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (mantissa, None),
+    };
+    all_digits(whole)
+        && (whole == "0" || !whole.starts_with('0'))
+        && fraction.is_none_or(all_digits)
+        && exponent.is_none_or(all_digits)
+}
+
+/// A JSON number in the types serde's data model carries.
+#[derive(Clone, Copy, Debug)]
+enum WireNumber {
+    Signed(i64),
+    Unsigned(u64),
+    Float(f64),
+}
+
+impl WireNumber {
+    /// Reads the text of a JSON number as `serde_json` does without
+    /// `arbitrary_precision`: `-0` and `1.0` are floats, and a magnitude no
+    /// finite `f64` holds is refused.
+    /// Implements: FR-054-AC-33.
+    fn read<E: de::Error>(text: &str) -> Result<Self, E> {
+        match text.parse::<i64>() {
+            Ok(0) if text.starts_with('-') => return Ok(Self::Float(-0.0)),
+            Ok(value) => return Ok(Self::Signed(value)),
+            Err(_) => {}
+        }
+        if let Ok(value) = text.parse::<u64>() {
+            return Ok(Self::Unsigned(value));
+        }
+        let value = text.parse::<f64>().map_err(E::custom)?;
+        if !value.is_finite() {
+            return Err(E::custom("number out of range"));
+        }
+        Ok(Self::Float(value))
+    }
+
+    fn lexeme(self) -> NumberLexeme {
+        NumberLexeme::new(match self {
+            Self::Signed(value) => value.to_string(),
+            Self::Unsigned(value) => value.to_string(),
+            Self::Float(value) => format_number(value),
+        })
+    }
+}
+
 /// The JSON value space, declared in this crate rather than borrowed.
 ///
 /// The dynamic surface of the generated crate is exactly this type, together
 /// with `UnknownMembers` and `Extension`. `Object` keeps its members in the
 /// order they arrived and keeps a repeated name twice, because both are facts
 /// about the retained value that a map would discard.
+///
+/// `serde_json` built with `arbitrary_precision` hands a number over as an object
+/// with the one member `$serde_json::private::Number`. That object reads as the
+/// `Number`; the same object written in a document stays an `Object`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SemanticValue {
     /// JSON `null`.
     Null,
     /// A JSON boolean.
     Bool(bool),
-    /// A JSON number, with its lexeme retained.
+    /// A JSON number, held as the text of its value.
     Number(NumberLexeme),
     /// A JSON string.
     String(String),
@@ -735,51 +803,148 @@ impl Serialize for SemanticValue {
     }
 }
 
-struct SemanticValueVisitor;
+impl<'de> Deserialize<'de> for SemanticValue {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        BufferedPayload::deserialize(deserializer).map(Self::from)
+    }
+}
 
-impl<'de> Visitor<'de> for SemanticValueVisitor {
-    type Value = SemanticValue;
+impl From<BufferedPayload> for SemanticValue {
+    fn from(value: BufferedPayload) -> Self {
+        match value.0 {
+            Buffered::Null => Self::Null,
+            Buffered::Bool(value) => Self::Bool(value),
+            Buffered::Number(value) => Self::Number(value.lexeme()),
+            Buffered::Text(value) | Buffered::OwnedText(value) => Self::String(value),
+            Buffered::Array(items) => Self::Array(items.into_iter().map(Self::from).collect()),
+            Buffered::Object(members) => Self::Object(
+                members
+                    .into_iter()
+                    .map(|(name, value)| (name, Self::from(value)))
+                    .collect(),
+            ),
+        }
+    }
+}
+
+/// A JSON value held until the type that reads it is known.
+///
+/// It keeps the type each number arrived in, so a declared type accepts and
+/// refuses the same values from here as from the document.
+#[derive(Clone, Debug)]
+pub struct BufferedPayload(Buffered);
+
+#[derive(Clone, Debug)]
+enum Buffered {
+    Null,
+    Bool(bool),
+    Number(WireNumber),
+    /// A string the deserializer lent.
+    Text(String),
+    /// A string the deserializer handed over.
+    OwnedText(String),
+    Array(Vec<BufferedPayload>),
+    Object(Vec<(String, BufferedPayload)>),
+}
+
+impl BufferedPayload {
+    /// Reads the held value as a declared payload type.
+    pub fn read<'de, T: Deserialize<'de>>(self) -> Result<T, de::value::Error> {
+        T::deserialize(self)
+    }
+}
+
+/// A member name, and whether the deserializer lent it.
+struct MemberName {
+    text: String,
+    borrowed: bool,
+}
+
+struct MemberNameVisitor;
+
+impl<'de> Visitor<'de> for MemberNameVisitor {
+    type Value = MemberName;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a member name")
+    }
+
+    fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
+        Ok(MemberName {
+            text: value.to_owned(),
+            borrowed: true,
+        })
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(MemberName {
+            text: value.to_owned(),
+            borrowed: false,
+        })
+    }
+}
+
+impl<'de> Deserialize<'de> for MemberName {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        deserializer.deserialize_str(MemberNameVisitor)
+    }
+}
+
+struct BufferedPayloadVisitor;
+
+impl<'de> Visitor<'de> for BufferedPayloadVisitor {
+    type Value = BufferedPayload;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("any JSON value")
     }
 
     fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(SemanticValue::Null)
+        Ok(BufferedPayload(Buffered::Null))
     }
 
     fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
-        Ok(SemanticValue::Null)
+        Ok(BufferedPayload(Buffered::Null))
     }
 
     fn visit_some<D: Deserializer<'de>>(self, deserializer: D) -> Result<Self::Value, D::Error> {
-        deserializer.deserialize_any(SemanticValueVisitor)
+        deserializer.deserialize_any(self)
     }
 
     fn visit_bool<E: de::Error>(self, value: bool) -> Result<Self::Value, E> {
-        Ok(SemanticValue::Bool(value))
+        Ok(BufferedPayload(Buffered::Bool(value)))
     }
 
     fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
-        Ok(SemanticValue::Number(NumberLexeme::new(value.to_string())))
+        Ok(BufferedPayload(Buffered::Number(WireNumber::Signed(value))))
     }
 
     fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
-        Ok(SemanticValue::Number(NumberLexeme::new(value.to_string())))
-    }
-
-    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
-        Ok(SemanticValue::Number(NumberLexeme::new(format_number(
+        Ok(BufferedPayload(Buffered::Number(WireNumber::Unsigned(
             value,
         ))))
     }
 
+    fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
+        Ok(BufferedPayload(Buffered::Number(WireNumber::Float(value))))
+    }
+
+    fn visit_i128<E: de::Error>(self, value: i128) -> Result<Self::Value, E> {
+        let number = WireNumber::read(&value.to_string())?;
+        Ok(BufferedPayload(Buffered::Number(number)))
+    }
+
+    fn visit_u128<E: de::Error>(self, value: u128) -> Result<Self::Value, E> {
+        let number = WireNumber::read(&value.to_string())?;
+        Ok(BufferedPayload(Buffered::Number(number)))
+    }
+
     fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
-        Ok(SemanticValue::String(value.to_owned()))
+        Ok(BufferedPayload(Buffered::Text(value.to_owned())))
     }
 
     fn visit_string<E: de::Error>(self, value: String) -> Result<Self::Value, E> {
-        Ok(SemanticValue::String(value))
+        Ok(BufferedPayload(Buffered::OwnedText(value)))
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
@@ -787,33 +952,39 @@ impl<'de> Visitor<'de> for SemanticValueVisitor {
         while let Some(item) = access.next_element()? {
             items.push(item);
         }
-        Ok(SemanticValue::Array(items))
+        Ok(BufferedPayload(Buffered::Array(items)))
     }
 
+    /// Reads an object, or the number `serde_json` hands over as an object.
+    ///
+    /// `serde_json` lends the private name and hands over the text. A document
+    /// or a `Value` lends both or neither, so an object that spells the form
+    /// out stays an object.
+    /// Implements: FR-054-AC-33, FR-054-AC-34.
     fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
-        let mut members = Vec::new();
-        while let Some((name, value)) = access.next_entry::<String, SemanticValue>()? {
-            members.push((name, value));
+        let mut members = Vec::<(String, BufferedPayload)>::new();
+        let mut number_form = false;
+        while let Some(name) = access.next_key::<MemberName>()? {
+            number_form = members.is_empty() && name.borrowed && name.text == NUMBER_TEXT_MEMBER;
+            members.push((name.text, access.next_value()?));
         }
-        Ok(SemanticValue::Object(members))
+        if let [(_, BufferedPayload(Buffered::OwnedText(text)))] = members.as_slice() {
+            if number_form && is_json_number(text) {
+                let number = WireNumber::read(text)?;
+                return Ok(BufferedPayload(Buffered::Number(number)));
+            }
+        }
+        Ok(BufferedPayload(Buffered::Object(members)))
     }
 }
 
-impl<'de> Deserialize<'de> for SemanticValue {
+impl<'de> Deserialize<'de> for BufferedPayload {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(SemanticValueVisitor)
+        deserializer.deserialize_any(BufferedPayloadVisitor)
     }
 }
 
-/// Replays a buffered JSON value to a declared payload type when `value`
-/// precedes `kind` in an adjacent union object.
-pub fn deserialize_semantic<'de, T: Deserialize<'de>>(
-    value: SemanticValue,
-) -> Result<T, serde::de::value::Error> {
-    T::deserialize(value)
-}
-
-impl<'de> IntoDeserializer<'de, de::value::Error> for SemanticValue {
+impl<'de> IntoDeserializer<'de, de::value::Error> for BufferedPayload {
     type Deserializer = Self;
 
     fn into_deserializer(self) -> Self::Deserializer {
@@ -821,37 +992,30 @@ impl<'de> IntoDeserializer<'de, de::value::Error> for SemanticValue {
     }
 }
 
-impl<'de> Deserializer<'de> for SemanticValue {
-    type Error = serde::de::value::Error;
+impl<'de> Deserializer<'de> for BufferedPayload {
+    type Error = de::value::Error;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        match self {
-            SemanticValue::Null => visitor.visit_unit(),
-            SemanticValue::Bool(value) => visitor.visit_bool(value),
-            SemanticValue::Number(value) => {
-                if let Ok(number) = value.text().parse::<i64>() {
-                    visitor.visit_i64(number)
-                } else if let Ok(number) = value.text().parse::<u64>() {
-                    visitor.visit_u64(number)
-                } else {
-                    let number = value.text().parse::<f64>().map_err(de::Error::custom)?;
-                    visitor.visit_f64(number)
-                }
-            }
-            SemanticValue::String(value) => visitor.visit_string(value),
-            SemanticValue::Array(values) => {
+        match self.0 {
+            Buffered::Null => visitor.visit_unit(),
+            Buffered::Bool(value) => visitor.visit_bool(value),
+            Buffered::Number(WireNumber::Signed(value)) => visitor.visit_i64(value),
+            Buffered::Number(WireNumber::Unsigned(value)) => visitor.visit_u64(value),
+            Buffered::Number(WireNumber::Float(value)) => visitor.visit_f64(value),
+            Buffered::Text(value) | Buffered::OwnedText(value) => visitor.visit_string(value),
+            Buffered::Array(values) => {
                 visitor.visit_seq(de::value::SeqDeserializer::new(values.into_iter()))
             }
-            SemanticValue::Object(members) => {
+            Buffered::Object(members) => {
                 visitor.visit_map(de::value::MapDeserializer::new(members.into_iter()))
             }
         }
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        match self {
-            SemanticValue::Null => visitor.visit_none(),
-            value => visitor.visit_some(value),
+        match self.0 {
+            Buffered::Null => visitor.visit_none(),
+            _ => visitor.visit_some(self),
         }
     }
 
@@ -869,8 +1033,10 @@ impl<'de> Deserializer<'de> for SemanticValue {
         _variants: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Self::Error> {
-        match self {
-            SemanticValue::String(value) => visitor.visit_enum(value.into_deserializer()),
+        match self.0 {
+            Buffered::Text(value) | Buffered::OwnedText(value) => {
+                visitor.visit_enum(value.into_deserializer())
+            }
             _ => Err(de::Error::invalid_type(
                 de::Unexpected::Other("non-string enum"),
                 &name,
@@ -929,6 +1095,110 @@ impl UnknownMembers {
     /// The number of retained members.
     pub fn len(&self) -> usize {
         self.0.len()
+    }
+}
+
+/// Reads a record and sets aside the members its fields do not name.
+///
+/// serde's flattened map holds every such member in a buffer without 128-bit
+/// integers; here each one is read as a `SemanticValue` where it stands.
+pub struct OpenRecord<'a, D> {
+    deserializer: D,
+    unknown: &'a mut UnknownMembers,
+}
+
+impl<'a, D> OpenRecord<'a, D> {
+    /// Reads from `deserializer` and keeps the undeclared members in `unknown`.
+    pub fn new(deserializer: D, unknown: &'a mut UnknownMembers) -> Self {
+        Self {
+            deserializer,
+            unknown,
+        }
+    }
+}
+
+impl<'de, D: Deserializer<'de>> Deserializer<'de> for OpenRecord<'_, D> {
+    type Error = D::Error;
+
+    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+        self.deserializer.deserialize_any(visitor)
+    }
+
+    fn deserialize_struct<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        fields: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value, Self::Error> {
+        self.deserializer.deserialize_map(OpenRecordVisitor {
+            visitor,
+            fields,
+            unknown: self.unknown,
+        })
+    }
+
+    fn is_human_readable(&self) -> bool {
+        self.deserializer.is_human_readable()
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes
+        byte_buf option unit unit_struct newtype_struct seq tuple tuple_struct map
+        enum identifier ignored_any
+    }
+}
+
+struct OpenRecordVisitor<'a, V> {
+    visitor: V,
+    fields: &'static [&'static str],
+    unknown: &'a mut UnknownMembers,
+}
+
+impl<'de, V: Visitor<'de>> Visitor<'de> for OpenRecordVisitor<'_, V> {
+    type Value = V::Value;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.visitor.expecting(formatter)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, access: A) -> Result<Self::Value, A::Error> {
+        self.visitor.visit_map(DeclaredMembers {
+            access,
+            fields: self.fields,
+            unknown: self.unknown,
+        })
+    }
+}
+
+/// The members `fields` names; each other member goes to `unknown`.
+struct DeclaredMembers<'a, A> {
+    access: A,
+    fields: &'static [&'static str],
+    unknown: &'a mut UnknownMembers,
+}
+
+impl<'de, A: MapAccess<'de>> MapAccess<'de> for DeclaredMembers<'_, A> {
+    type Error = A::Error;
+
+    fn next_key_seed<K: de::DeserializeSeed<'de>>(
+        &mut self,
+        seed: K,
+    ) -> Result<Option<K::Value>, Self::Error> {
+        while let Some(name) = self.access.next_key::<String>()? {
+            if self.fields.contains(&name.as_str()) {
+                return seed.deserialize(name.into_deserializer()).map(Some);
+            }
+            let value = self.access.next_value()?;
+            self.unknown.0.insert(name, value);
+        }
+        Ok(None)
+    }
+
+    fn next_value_seed<S: de::DeserializeSeed<'de>>(
+        &mut self,
+        seed: S,
+    ) -> Result<S::Value, Self::Error> {
+        self.access.next_value_seed(seed)
     }
 }
 
@@ -1536,19 +1806,6 @@ impl<'de> Deserialize<'de> for Bytes {
             .map(Self)
             .ok_or_else(|| de::Error::custom("not canonical padded standard base64"))
     }
-}
-
-/// Refuses a `value` member on a payload-free adjacent union variant.
-///
-/// Serde otherwise accepts `{"kind":"b","value":null}` for a unit variant.
-/// The variant attribute calls this helper only when the member is present;
-/// omitting `value` still deserializes to the unit variant.
-pub fn reject_unit_variant_value<'de, D: Deserializer<'de>>(
-    _deserializer: D,
-) -> Result<(), D::Error> {
-    Err(de::Error::custom(
-        "a payload-free variant must omit its value member",
-    ))
 }
 
 /// True where the civil date exists in the proleptic Gregorian calendar.

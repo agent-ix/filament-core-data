@@ -25,6 +25,7 @@ features; this crate declares no `jsonschema` dependency of its own
 | `anstyle` | MIT OR Apache-2.0 | crates.io |
 | `anstyle-parse` | MIT OR Apache-2.0 | crates.io |
 | `anstyle-query` | MIT OR Apache-2.0 | crates.io |
+| `arraydeque` | MIT/Apache-2.0 | crates.io |
 | `autocfg` | Apache-2.0 OR MIT | crates.io |
 | `bit-set` | MIT/Apache-2.0 | crates.io |
 | `bit-vec` | MIT/Apache-2.0 | crates.io |
@@ -100,6 +101,7 @@ features; this crate declares no `jsonschema` dependency of its own
 | `regex-syntax` | MIT OR Apache-2.0 | crates.io |
 | `ryu` | Apache-2.0 OR BSL-1.0 | crates.io |
 | `same-file` | Unlicense/MIT | crates.io |
+| `saphyr-parser` | MIT OR Apache-2.0 | crates.io |
 | `scopeguard` | MIT OR Apache-2.0 | crates.io |
 | `serde` | MIT OR Apache-2.0 | crates.io |
 | `serde_core` | MIT OR Apache-2.0 | crates.io |

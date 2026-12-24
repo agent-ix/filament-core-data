@@ -33,6 +33,18 @@ required extension naming any capability is rejected, and that a
 Every constructed path is traversal-free and contains no line terminators
 (issue #56). The published pattern still requires lookahead (GAP-002).
 
+## Numbers in untyped members
+
+Turn on the `float_roundtrip` feature of `serde_json` in the consuming build.
+Without it `serde_json` can parse a number with many digits, or a large
+exponent, to a neighbour of the nearest value, and the difference depends on
+whether another crate of the build turns on `arbitrary_precision`. With
+`float_roundtrip` on, both builds read the same number.
+
+With `arbitrary_precision`, `serde_json` itself turns an object headed by
+`$serde_json::private::Number` into a number when it parses text to a `Value`.
+Read such a document from text straight into the generated type.
+
 ## Licence
 
 @LICENSE@. The repository `LICENSE` is carried verbatim beside this file.

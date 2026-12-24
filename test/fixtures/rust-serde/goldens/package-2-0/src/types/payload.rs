@@ -69,7 +69,7 @@ impl<'de> serde::de::Visitor<'de> for PayloadVisitor {
         let (tag, mut buffered) = match member.as_str() {
             "kind" => (access.next_value::<String>()?, None),
             "value" => {
-                let value = access.next_value::<crate::support::SemanticValue>()?;
+                let value = access.next_value::<crate::support::BufferedPayload>()?;
                 let Some(member) = access.next_key::<String>()? else {
                     return Err(serde::de::Error::missing_field("kind"));
                 };
@@ -83,23 +83,21 @@ impl<'de> serde::de::Visitor<'de> for PayloadVisitor {
         let value = match tag.as_str() {
             "text" => {
                 let payload = match buffered.take() {
-                    Some(value) => crate::support::deserialize_semantic(value)
-                        .map_err(serde::de::Error::custom)?,
+                    Some(value) => value.read().map_err(serde::de::Error::custom)?,
                     None => crate::support::read_adjacent_payload(&mut access)?,
                 };
                 Payload::Text(payload)
             }
             "count" => {
                 let payload = match buffered.take() {
-                    Some(value) => crate::support::deserialize_semantic(value)
-                        .map_err(serde::de::Error::custom)?,
+                    Some(value) => value.read().map_err(serde::de::Error::custom)?,
                     None => crate::support::read_adjacent_payload(&mut access)?,
                 };
                 Payload::Count(payload)
             }
             _ => {
                 let unknown = match buffered.take() {
-                    Some(value) => crate::support::UnknownVariant::Tagged(tag, value),
+                    Some(value) => crate::support::UnknownVariant::Tagged(tag, value.into()),
                     None => match access.next_key::<String>()? {
                         None => crate::support::UnknownVariant::Tag(tag),
                         Some(member) if member == "value" => {

@@ -478,7 +478,8 @@ fn render_state_field(
     ]);
 }
 
-fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, empty: bool) {
+fn wire_struct(model: &Record<'_>, output: &mut Vec<String>) {
+    let empty = model.fields.is_empty();
     let name = model.name;
     output.push(format!("/// The deserialization shape of \x60{name}\x60."));
     lines(output, &[
@@ -488,9 +489,7 @@ fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
         "/// would be a value the contract's constraints never saw.",
         "#[derive(Deserialize)]",
     ]);
-    if !retained {
-        output.push("#[serde(deny_unknown_fields)]".to_owned());
-    }
+    output.push("#[serde(deny_unknown_fields)]".to_owned());
     let open = if empty { "{}" } else { "{" };
     output.extend(struct_header("struct", &format!("{name}Wire"), open));
     for field in model.fields {
@@ -501,10 +500,6 @@ fn wire_struct(model: &Record<'_>, output: &mut Vec<String>, retained: bool, emp
             &field.mapping.rust_type,
             true,
         ));
-    }
-    if retained {
-        output.push("    #[serde(flatten)]".to_owned());
-        output.push(format!("    unknown_members: {UNKNOWN_TYPE},"));
     }
     if !empty {
         output.push("}".to_owned());
@@ -596,7 +591,7 @@ fn constructor(
     lines(output, &["    }", ""]);
 }
 
-fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool, empty: bool) {
+fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool) {
     let name = model.name;
     output.extend(deserialize_header("Deserialize", name));
     lines(
@@ -608,26 +603,34 @@ fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool,
             "    {",
         ],
     );
-    let wire = if empty { "_wire" } else { "wire" };
-    let inline = format!("        let {wire} = {name}Wire::deserialize(deserializer)?;");
+    let wire = if model.fields.is_empty() {
+        "_wire"
+    } else {
+        "wire"
+    };
+    let source = if retained { "record" } else { "deserializer" };
+    if retained {
+        output.push(format!(
+            "        let mut unknown_members = {UNKNOWN_TYPE}::default();"
+        ));
+        lines(output, &[
+            "        let record = crate::support::OpenRecord::new(deserializer, &mut unknown_members);",
+        ]);
+    }
+    let inline = format!("        let {wire} = {name}Wire::deserialize({source})?;");
     if width(&inline) <= 100 {
         output.push(inline);
-    } else if width(&format!(
-        "            {name}Wire::deserialize(deserializer)?;"
-    )) <= 100
-    {
+    } else if width(&format!("            {name}Wire::deserialize({source})?;")) <= 100 {
         output.push(format!("        let {wire} ="));
-        output.push(format!(
-            "            {name}Wire::deserialize(deserializer)?;"
-        ));
+        output.push(format!("            {name}Wire::deserialize({source})?;"));
     } else if width(&format!("        let {wire} = {name}Wire::deserialize(")) < 100 {
         output.push(format!("        let {wire} = {name}Wire::deserialize("));
-        output.push("            deserializer,".to_owned());
+        output.push(format!("            {source},"));
         output.push("        )?;".to_owned());
     } else {
         output.push(format!("        let {wire} ="));
         output.push(format!("            {name}Wire::deserialize("));
-        output.push("                deserializer,".to_owned());
+        output.push(format!("                {source},"));
         output.push("            )?;".to_owned());
     }
     let mut arguments: Vec<_> = model
@@ -636,7 +639,7 @@ fn deserialization(model: &Record<'_>, output: &mut Vec<String>, retained: bool,
         .map(|field| format!("wire.{}", field.identifier))
         .collect();
     if retained {
-        arguments.push("wire.unknown_members".to_owned());
+        arguments.push("unknown_members".to_owned());
     }
     let tail = ".map_err(serde::de::Error::custom)";
     let joined = arguments.join(", ");
@@ -838,7 +841,7 @@ pub(crate) fn render_construct_record(
     );
     identity_equality(model, &mut output);
     output.extend_from_slice(construct.implementations);
-    wire_struct(model, &mut output, retained, empty);
+    wire_struct(model, &mut output);
     output.extend(inherent_header(model.name));
     constructor(model, &mut output, retained, construct.subsets);
     validate(model, &mut output);
@@ -891,7 +894,7 @@ pub(crate) fn render_construct_record(
         }
         lines(&mut output, &["}", ""]);
     }
-    deserialization(model, &mut output, retained, empty);
+    deserialization(model, &mut output, retained);
     output.push(String::new());
     output.join("\n")
 }

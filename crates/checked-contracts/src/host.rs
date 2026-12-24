@@ -1,7 +1,7 @@
 //! Local process transport for the generated TypeScript and Python companions.
 
 use crate::{
-    binding::ApprovedPackage,
+    binding::{from_input, ApprovedPackage},
     input::{OperationRef, ReceiverModelRef},
     CallableRef, CheckRef, Completion, DecisionRef, Failure, FailureCode, Phase, Receiver, Runtime,
     SourceSpanRef, ValueKind,
@@ -238,8 +238,7 @@ impl Installation<'_> {
     #[implements("FR-186-AC-1", "FR-188-AC-1", "FR-188-AC-2")]
     pub fn call(&self, input: impl Read) -> Result<Vec<u8>, Failure> {
         let bytes = bounded(input, FailureCode::InvalidInput)?;
-        let request: Request =
-            serde_json::from_slice(&bytes).map_err(|_| FailureCode::InvalidInput)?;
+        let request: Request = from_input(&bytes).ok_or(FailureCode::InvalidInput)?;
         let result = self.approved(&request);
         let (descriptor, approved) = match result {
             Ok(bound) => bound,
@@ -299,8 +298,7 @@ impl Installation<'_> {
     }
 
     fn approved(&self, request: &Request) -> Result<(Descriptor, ApprovedPackage), Failure> {
-        let host: Approval =
-            serde_json::from_slice(&file(self.host_approval)?).map_err(|_| FailureCode::Binding)?;
+        let host: Approval = from_input(&file(self.host_approval)?).ok_or(FailureCode::Binding)?;
         if host.format != FORMAT || request.format != FORMAT {
             return Err(FailureCode::Binding.into());
         }
@@ -312,10 +310,8 @@ impl Installation<'_> {
         {
             return Err(FailureCode::Stale.into());
         }
-        let descriptor: Descriptor =
-            serde_json::from_slice(&native).map_err(|_| FailureCode::Binding)?;
-        let approval: ApprovedPackage =
-            serde_json::from_slice(&fsl).map_err(|_| FailureCode::Binding)?;
+        let descriptor: Descriptor = from_input(&native).ok_or(FailureCode::Binding)?;
+        let approval: ApprovedPackage = from_input(&fsl).ok_or(FailureCode::Binding)?;
         if descriptor.format != FORMAT {
             return Err(FailureCode::Binding.into());
         }

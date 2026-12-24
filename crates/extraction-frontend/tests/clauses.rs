@@ -144,7 +144,7 @@ const OPERATIONS: &str = "spec/functional/operations.md";
 
 #[trace("TC-2381", "FR-157-AC-28")]
 #[test]
-fn invalid_failure_types_point_to_the_authored_type_in_the_sidecar() {
+fn tc_2381_invalid_failure_types_point_to_the_authored_type_in_the_sidecar() {
     use agent_ix_extraction_frontend::{lift as lift_request, LiftOutcome, LiftRequest};
     use agent_ix_semantic_ir::{constructs::INVALID_FAILURE_TYPE, rules::UNRESOLVED_TYPE_REF};
 

@@ -92,7 +92,7 @@ fn tc_1311_no_edge_from_semantic_ir_or_the_adapter_and_the_only_path_edge_is_sem
         let source = trace["source"].as_str().expect("trace package source");
         let (tagged_source, _) = source.split_once('#').expect("resolved Git source");
         assert_eq!(
-            tagged_source, "git+https://github.com/agent-ix/ix-trace-rs?tag=v0.1.1",
+            tagged_source, "git+https://github.com/agent-ix/ix-trace-rs?tag=v0.1.3",
             "unexpected reader trace source: {source}"
         );
         let targets = trace["targets"].as_array().expect("trace targets");
@@ -259,6 +259,8 @@ fn tc_1330_loaders_only_in_bundle_rs_std_fs_only_in_write_rs_resolver_closed_and
     let allowed_use = [
         "std::collections",
         "std::fmt",
+        // The compile-time trace annotation: it reads nothing.
+        "ix_trace_rs::implements;",
         "quire_rs::semantic",
         "crate::bundle",
         "crate::diagnostics",

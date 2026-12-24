@@ -49,6 +49,7 @@ fn published_registers_cover_native_diagnostics() {
         serde_json::from_str(include_str!("../data/rust-serde/diagnostics.json")).unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     for (prefix, registry) in [
+        ("agent-ix.c99.", &compiler),
         ("agent-ix.compiler.", &compiler),
         ("agent-ix.rust-backend.", &backend),
     ] {
@@ -384,19 +385,27 @@ fn generated_text(directory: &Path) -> String {
     text
 }
 
+const C99_BOUNDS: &str = r#"{"stringBytes":64,"bytes":64,"items":8,"mapEntries":8,
+    "depth":16,"nodes":8,"rawJsonBytes":256}"#;
+
 /// What `target` generates for the document at `ir`.
 fn generate(ir: &Value, target: &str, scratch: &Path) -> String {
     fs::create_dir_all(scratch).unwrap();
     let input = scratch.join(format!("{target}.ir.json"));
     fs::write(&input, serde_json::to_vec(ir).unwrap()).unwrap();
     let out = scratch.join(target);
-    let result = std::process::Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
+    let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_semantic-compiler"));
+    command
         .args(["generate", "--target", target, "--ir"])
         .arg(&input)
         .arg("--out-root")
-        .arg(&out)
-        .output()
-        .unwrap();
+        .arg(&out);
+    if target == "c99" {
+        let bounds = scratch.join("c99-bounds.json");
+        fs::write(&bounds, C99_BOUNDS).unwrap();
+        command.arg("--c99-bounds").arg(bounds);
+    }
+    let result = command.output().unwrap();
     assert!(
         result.status.success(),
         "{target}: {}",
@@ -480,6 +489,7 @@ fn instance_codes_form_a_closed_register_generated_code_carries() {
     .unwrap();
     let documents = [verdicts["ir"].clone(), constructs_with_ungranted_field()];
     for target in [
+        "c99",
         "rust",
         "typescript",
         "python-pydantic-v2",

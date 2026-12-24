@@ -1,6 +1,36 @@
 {
 	"entries": [
 		{
+			"code": "agent-ix.c99.BOUND_ABOVE_MODEL",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/backend/c99"
+		},
+		{
+			"code": "agent-ix.c99.INVALID_BOUNDS",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/backend/c99"
+		},
+		{
+			"code": "agent-ix.c99.STRUCT_TOO_LARGE",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/backend/c99"
+		},
+		{
+			"code": "agent-ix.c99.UNBOUNDED_MEMBER",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/backend/c99"
+		},
+		{
+			"code": "agent-ix.c99.UNSUPPORTED_VALIDATOR",
+			"severity": "error",
+			"blocking": true,
+			"owner": "ix://agent-ix/filament-core-data/backend/c99"
+		},
+		{
 			"code": "agent-ix.compiler.AMBIGUOUS_NUMERIC",
 			"severity": "error",
 			"blocking": true,

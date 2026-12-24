@@ -180,21 +180,23 @@ declarations and Process has 20.
 
 ## Qualify Quoin Markdown across native profiles
 
-The PLAT-2354 test reads two real Quoin FRs from Git, applies the pinned ISO
+The PLAT-2354 test reads two real Quoin FRs from Git (the Lean proof example
+and FR-071), applies the current ISO
 FR mapping, and validates the result against the ISO release schemas. It
 constructs generated Rust, TypeScript, Pydantic v2 and Pydantic dataclass
 objects and sends every profile's emitted bytes to each of the other three
 profiles. It uses the exact wire forms for wide integer and decimal controls.
 The generated models run without the FSL evaluator.
 
-Use local Git repositories with the following objects. The test reads from the
-named Git objects, so the checked-out branches can differ.
+Use local Git repositories of Quoin and `spec-artifacts-iso` and fetch their
+`origin/main` first. The test reads Git objects, so the checked-out branches can
+differ, and it prints the commits it used.
 
-| Input | Required Git object |
+| Input | Git object |
 | --- | --- |
-| Quoin, selected by `PLAT2354_QUOIN` | `5fde4dcf5e7050f5df9fca116c2cd67cac68a597` |
-| ISO module, selected by `PLAT2354_ISO` | `093ec4b065c571b9992708eeaebe1c766451b456` |
-| semantic-core 0.3.3 schema provider, in Core Data history | `6e2c98fca5d0d63a1226b75fc088cacee2259a87` |
+| Quoin, selected by `PLAT2354_QUOIN` | `origin/main` |
+| ISO module, selected by `PLAT2354_ISO` | `origin/main` |
+| semantic-core 0.4.5 schema provider, in this checkout | `HEAD` |
 | semantic-core 0.4.4 provider for the incompatible-revision control | `0ad0da1c3cf7cb09b5bffc59a2a51e10ec038c82` |
 
 Install the repository's locked Node dependencies and activate the Poetry
@@ -223,8 +225,8 @@ refuses a null where the field is optional and non-nullable. `encode` writes
 current values with aliases. This adapter is for generated module dataclasses
 without authored defaults.
 
-The qualification retains the original Markdown bytes separately. FR-135's
-Rationale and prose Constraints remain in those bytes and are reported as
+The qualification retains the original Markdown bytes separately. FR-071's
+Rationale and Constraints remain in those bytes and are reported as
 unmapped. The mapping covers the FR profile used by these examples. Formal
 clauses, separate test bindings, proof observations, inferred links and Markdown
 presentation are outside its projection. The exchange qualification carries

@@ -496,6 +496,66 @@ fn tuple_change_follows_position_and_resolved_reference() {
     assert_eq!(position.family, "type");
 }
 
+#[trace("TC-2631", "FR-051-AC-46")]
+#[test]
+fn an_unchanged_position_moves_with_the_type_its_alias_reaches() {
+    const POSITION: &str = "ix://agent-ix/assurance/type/Pair/p0";
+    let document = |target: &str| {
+        let mut document = pair_document();
+        document["types"] = json!([
+            string_type("Text"),
+            {"identity": named("Words"), "displayName": "Words", "kind": "alias",
+             "target": named("Text"), "constraints": []},
+            {"identity": named("Strict"), "displayName": "Strict", "kind": "alias",
+             "target": named("Text"), "constraints": [{
+                "identity": "ix://agent-ix/assurance/constraint/strict-min",
+                "keyword": "minLength", "operands": {"value": 1},
+                "appliesTo": named("Strict")
+            }]},
+            {"identity": named("Part"), "displayName": "Part", "kind": "alias",
+             "target": target, "constraints": []},
+            {"identity": named("Pair"), "displayName": "Pair",
+             "kind": {"module": "agent-ix/foundation", "name": "tuple"},
+             "positions": [{"identity": POSITION, "typeRef": named("Part")}]}
+        ]);
+        document
+    };
+    let native = |name: &str| format!("ix://filament/native/{name}");
+    for (from, to, alias, position) in [
+        (
+            native("Float32"),
+            native("Float64"),
+            Disposition::Conditional,
+            Some(Disposition::Breaking),
+        ),
+        (
+            native("Integer"),
+            named("Text"),
+            Disposition::Breaking,
+            Some(Disposition::Breaking),
+        ),
+        (named("Text"), named("Words"), Disposition::Patch, None),
+        (named("Text"), named("Strict"), Disposition::Breaking, None),
+    ] {
+        let report = diff(&document(&from), &document(&to), &Value::Null).expect("tuple report");
+        let worst = |identity: &str| {
+            report
+                .changes
+                .iter()
+                .filter(|change| change.identity == identity)
+                .map(|change| change.disposition)
+                .max()
+        };
+        assert_eq!(worst(&named("Part")), Some(alias), "{from} to {to}");
+        assert_eq!(worst(POSITION), position, "{from} to {to}");
+        assert_eq!(
+            Some(report.aggregate_disposition),
+            position.max(Some(alias)),
+            "{from} to {to}"
+        );
+    }
+}
+
 const HOST: &str = "ix://agent-ix/assurance/type/Host";
 const NODE: &str = "ix://agent-ix/assurance/node/Member";
 
@@ -544,9 +604,15 @@ enum Expect {
     Elsewhere,
 }
 
-fn hosted(kind: &str, member: &str, value: &Value) -> Value {
+/// A document whose node of `kind` carries `member`, or lacks it for `None`.
+fn hosted(kind: &str, member: &str, value: Option<&Value>) -> Value {
+    let set = |node: &mut Value| {
+        if let Some(value) = value {
+            node[member] = value.clone();
+        }
+    };
     let mut node = json!({"identity": NODE});
-    node[member] = value.clone();
+    set(&mut node);
     let mut document = pair_document();
     let host = |extra: Value| {
         let mut host = json!({
@@ -560,12 +626,27 @@ fn hosted(kind: &str, member: &str, value: &Value) -> Value {
         host
     };
     match kind {
-        "document" => document[member] = value.clone(),
-        "package" => document["package"] = json!({"identity": "ix://agent-ix/assurance/package"}),
+        "document" => set(&mut document),
+        "package" => {
+            document["package"] = json!({"identity": "ix://agent-ix/assurance/package"});
+            set(&mut document["package"]);
+        }
+        "construct" | "constructDeclaration" => {
+            let mut entry = json!({
+                "kind": {"module": "agent-ix/business", "name": "entity"},
+                "construct": {"identity": "none"}
+            });
+            set(if kind == "construct" {
+                &mut entry
+            } else {
+                &mut entry["construct"]
+            });
+            document["constructs"] = json!([entry]);
+        }
         "extension" => document["extensions"] = json!([node]),
         "type" => {
             let mut host = host(json!({}));
-            host[member] = value.clone();
+            set(&mut host);
             document["types"] = json!([host]);
         }
         "field" => document["types"] = json!([host(json!({"fields": [node]}))]),
@@ -587,9 +668,6 @@ fn hosted(kind: &str, member: &str, value: &Value) -> Value {
         "unit" => document["units"] = json!([node]),
         "dimensionEquivalence" => document["dimensionEquivalences"] = json!([node]),
         other => panic!("unknown node kind {other}"),
-    }
-    if kind == "package" {
-        document["package"][member] = value.clone();
     }
     document
 }
@@ -642,7 +720,8 @@ fn expected_for(kind: &str, member: &str) -> Option<Expect> {
             ("relationships", Elsewhere),
             ("operations", Elsewhere),
             ("clauses", Elsewhere),
-            ("roles", Elsewhere),
+            ("roles", Unknown),
+            ("stateField", Breaking),
             ("extensions", Unknown),
             ("textProfile", Unknown),
             ("unit", Unknown),
@@ -752,6 +831,19 @@ fn expected_for(kind: &str, member: &str) -> Option<Expect> {
             ("dimensions", Breaking),
             ("rootScale", Breaking),
         ],
+        "construct" => &[
+            ("kind", Elsewhere),
+            ("construct", Elsewhere),
+            ("moduleVersion", Unknown),
+        ],
+        "constructDeclaration" => &[
+            ("shape", Breaking),
+            ("members", Breaking),
+            ("rules", Breaking),
+            ("references", Breaking),
+            ("immutable", Breaking),
+            ("meaning", Breaking),
+        ],
         other => panic!("unknown node kind {other}"),
     };
     table
@@ -761,12 +853,15 @@ fn expected_for(kind: &str, member: &str) -> Option<Expect> {
 }
 
 #[trace(
+    "TC-2632",
+    "FR-051-AC-17",
     "FR-051-AC-24",
     "FR-051-AC-29",
     "FR-051-AC-35",
     "FR-051-AC-37",
     "FR-051-AC-38",
-    "FR-051-AC-39"
+    "FR-051-AC-39",
+    "FR-051-AC-43"
 )]
 #[test]
 fn every_schema_member_is_classified_or_declared_non_semantic() {
@@ -788,6 +883,8 @@ fn every_schema_member_is_classified_or_declared_non_semantic() {
         ("population", defs["population"].clone()),
         ("dimension", defs["dimension"].clone()),
         ("unit", defs["unit"].clone()),
+        ("construct", defs["construct"].clone()),
+        ("constructDeclaration", defs["constructDeclaration"].clone()),
         (
             "dimensionEquivalence",
             json!({"properties": {"dimensions": {}, "rootScale": {}, "origin": {}}}),
@@ -811,18 +908,27 @@ fn every_schema_member_is_classified_or_declared_non_semantic() {
             } else {
                 (json!("before"), json!("after"))
             };
-            let disposition = aggregate(
-                &hosted(kind, &member, &before),
-                &hosted(kind, &member, &after),
-                &Value::Null,
-            );
             let wanted = match expect {
                 Expect::Breaking => Disposition::Breaking,
                 Expect::Unknown => Disposition::Unknown,
                 Expect::Patch => Disposition::Patch,
                 Expect::Elsewhere => unreachable!("skipped above"),
             };
-            assert_eq!(disposition, wanted, "{kind}.{member}");
+            for (old, new, change) in [
+                (Some(&before), Some(&after), "changed"),
+                (None, Some(&after), "added"),
+                (Some(&after), None, "removed"),
+            ] {
+                assert_eq!(
+                    aggregate(
+                        &hosted(kind, &member, old),
+                        &hosted(kind, &member, new),
+                        &Value::Null
+                    ),
+                    wanted,
+                    "{kind}.{member}: {change}"
+                );
+            }
             checked += 1;
         }
     }
@@ -1241,7 +1347,71 @@ fn package_release_metadata_alone_is_a_patch() {
     );
 }
 
-#[trace("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32")]
+#[trace("TC-2630", "FR-051-AC-45")]
+#[test]
+fn field_nullability_presence_and_default_changes() {
+    let document = |member: &str, value: &str| {
+        let mut field = json!({
+            "identity": NODE, "name": "f", "typeRef": named("Text"), "presence": "optional",
+            "nullable": false, "defaultKind": "semantic", "defaultValue": "a"
+        });
+        field[member] = serde_json::from_str(value).unwrap();
+        let mut document = pair_document();
+        document["types"] = json!([
+            string_type("Text"),
+            {"identity": HOST, "displayName": "Host", "kind": "record", "fields": [field]}
+        ]);
+        document
+    };
+    for (member, from, to, wanted) in [
+        ("nullable", "false", "true", Disposition::Breaking),
+        ("nullable", "true", "false", Disposition::Breaking),
+        (
+            "presence",
+            r#""optional""#,
+            r#""required""#,
+            Disposition::Breaking,
+        ),
+        (
+            "presence",
+            r#""required""#,
+            r#""optional""#,
+            Disposition::Additive,
+        ),
+        (
+            "defaultKind",
+            r#""semantic""#,
+            r#""representation""#,
+            Disposition::Conditional,
+        ),
+        ("defaultValue", r#""a""#, r#""b""#, Disposition::Conditional),
+    ] {
+        let report = diff(&document(member, from), &document(member, to), &Value::Null)
+            .expect("field report");
+        assert_eq!(
+            report
+                .changes
+                .iter()
+                .map(|change| (
+                    change.identity.as_str(),
+                    change.family.as_str(),
+                    change.disposition
+                ))
+                .collect::<Vec<_>>(),
+            [(NODE, "field", wanted)],
+            "{member}: {from} to {to}"
+        );
+    }
+}
+
+#[trace(
+    "TC-2633",
+    "FR-051-AC-30",
+    "FR-051-AC-31",
+    "FR-051-AC-32",
+    "FR-051-AC-44",
+    "FR-051-AC-47"
+)]
 #[test]
 fn non_numeric_constraint_changes() {
     let schema: Value = serde_json::from_str(agent_ix_semantic_schema::SEMANTIC_IR).expect("IR");
@@ -1253,11 +1423,15 @@ fn non_numeric_constraint_changes() {
         "pattern" => json!({"regex": if changed { "b" } else { "a" }, "dialect": "ecma-262"}),
         "enumValues" => json!({"values": [if changed { "y" } else { "x" }]}),
         "format" => json!({"name": if changed { "x:b" } else { "x:a" }}),
+        "minNumerator" | "maxNumerator" | "minDenominator" | "maxDenominator" => {
+            json!({"value": if changed { "9" } else { "1" }})
+        }
         _ => json!({}),
     };
-    let subject = |constraints: Vec<Value>| {
+    let subject = |scalar: &str, constraints: Vec<Value>| {
         let mut document = pair_document();
         let mut text = string_type("Text");
+        text["scalar"] = json!(scalar);
         text["constraints"] = Value::Array(constraints);
         document["types"] = json!([text]);
         document
@@ -1268,31 +1442,63 @@ fn non_numeric_constraint_changes() {
             "appliesTo": named("Text"), "diagnosticCode": "agent-ix.test.code"
         })
     };
+    let keywords_of = |shape: &Value| {
+        shape["properties"]["keyword"]["enum"]
+            .as_array()
+            .expect("keywords")
+            .iter()
+            .map(|keyword| keyword.as_str().expect("keyword").to_owned())
+            .collect::<Vec<_>>()
+    };
     let mut keywords = BTreeSet::new();
     for branch in schema["$defs"]["constraint"]["oneOf"]
         .as_array()
         .expect("branches")
     {
-        for keyword in branch["properties"]["keyword"]["enum"]
-            .as_array()
-            .expect("enum")
-        {
-            keywords.insert(keyword.as_str().expect("keyword").to_owned());
-        }
+        keywords.extend(keywords_of(branch).into_iter().map(|name| (name, "string")));
     }
+    keywords.extend(
+        keywords_of(&schema["$defs"]["rationalBoundConstraint"])
+            .into_iter()
+            .map(|name| (name, "rational")),
+    );
     assert_eq!(
         keywords.len(),
-        11,
+        15,
         "the constraint keyword vocabulary changed"
     );
-    for keyword in keywords {
+    for (keyword, scalar) in &keywords {
         let keyword = keyword.as_str();
+        let subject = |constraints: Vec<Value>| subject(scalar, constraints);
+        // Only the string length keywords have supported bounds on these subjects.
+        let (added, raised, lowered) = match keyword {
+            "minLength" => (
+                Disposition::Breaking,
+                Disposition::Breaking,
+                Disposition::Conditional,
+            ),
+            "maxLength" => (
+                Disposition::Breaking,
+                Disposition::Conditional,
+                Disposition::Breaking,
+            ),
+            "nonEmpty" => (
+                Disposition::Breaking,
+                Disposition::Conditional,
+                Disposition::Conditional,
+            ),
+            _ => (
+                Disposition::Conditional,
+                Disposition::Conditional,
+                Disposition::Conditional,
+            ),
+        };
         let base = constraint(keyword, false);
         let empty = subject(vec![]);
         let held = subject(vec![base.clone()]);
         assert_eq!(
             aggregate(&empty, &held, &Value::Null),
-            Disposition::Conditional,
+            added,
             "{keyword}: added"
         );
         assert_eq!(
@@ -1301,14 +1507,16 @@ fn non_numeric_constraint_changes() {
             "{keyword}: removed"
         );
         if operands(keyword, true) != operands(keyword, false) {
+            let changed = subject(vec![constraint(keyword, true)]);
             assert_eq!(
-                aggregate(
-                    &held,
-                    &subject(vec![constraint(keyword, true)]),
-                    &Value::Null
-                ),
-                Disposition::Conditional,
-                "{keyword}: operands changed"
+                aggregate(&held, &changed, &Value::Null),
+                raised,
+                "{keyword}: operands raised"
+            );
+            assert_eq!(
+                aggregate(&changed, &held, &Value::Null),
+                lowered,
+                "{keyword}: operands lowered"
             );
         }
         let mut renamed = base.clone();

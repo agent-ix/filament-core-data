@@ -134,5 +134,63 @@
 		"qualificationEvidence": "spikes/typespec-feasibility/evidence/custom.json",
 		"customSourceLicense": "AGPL-3.0-or-later",
 		"pythonAuthoring": "generated-stdlib-dataclass"
+	},
+	{
+		"contractVersion": "1.0.0",
+		"target": "java",
+		"nativeApi": ["class", "record", "enum", "sealed interface"],
+		"runtimeValidation": "Jackson strict decoding; no constraint validators",
+		"identityMetadata": "output manifest semantic identities",
+		"unsupportedFeaturePolicy": "fail",
+		"prohibitedDependencies": [
+			"ui",
+			"orm",
+			"sqlalchemy",
+			"tauri",
+			"network-client",
+			"database-migration",
+			"application-service"
+		],
+		"runtimeDependencies": ["com.fasterxml.jackson.core:jackson-databind"],
+		"executableGeneratorDependencies": [
+			{
+				"name": "org.jsonschema2pojo:jsonschema2pojo-cli",
+				"exactVersion": "1.3.3",
+				"provenance": "crates/export-toolchain/export-toolchain.lock"
+			}
+		],
+		"securityFindings": [],
+		"backendQualification": "upstream-qualified",
+		"qualificationEvidence": "crates/semantic-compiler/tests/typed_export_java.rs",
+		"customSourceLicense": "AGPL-3.0-or-later"
+	},
+	{
+		"contractVersion": "1.0.0",
+		"target": "csharp",
+		"nativeApi": ["readonly partial struct"],
+		"runtimeValidation": "JSON Schema evaluation by EvaluateSchema, format asserted",
+		"identityMetadata": "output manifest semantic identities",
+		"unsupportedFeaturePolicy": "fail",
+		"prohibitedDependencies": [
+			"ui",
+			"orm",
+			"sqlalchemy",
+			"tauri",
+			"network-client",
+			"database-migration",
+			"application-service"
+		],
+		"runtimeDependencies": ["Corvus.Text.Json"],
+		"executableGeneratorDependencies": [
+			{
+				"name": "Corvus.Json.Cli",
+				"exactVersion": "5.8.15",
+				"provenance": "crates/export-toolchain/export-toolchain.lock"
+			}
+		],
+		"securityFindings": [],
+		"backendQualification": "upstream-qualified",
+		"qualificationEvidence": "crates/semantic-compiler/tests/typed_export_csharp.rs",
+		"customSourceLicense": "AGPL-3.0-or-later"
 	}
 ]

@@ -3600,9 +3600,54 @@ fn tc_1787_no_business_kind_name_is_a_literal_in_source() {
     files.retain(|path| path.file_name().is_none_or(|name| name != "tests.rs"));
     assert!(files.len() > 100, "{} source files", files.len());
 
-    // Permit exact lines for core vocabulary and inline Rust test fixtures.
-    // The compatibility report uses `population` for a top-level IR node.
+    // Permit exact lines for core vocabulary and inline Rust test fixtures,
+    // and lines where the word names something other than a construct kind:
+    // a record member, a column or a generated-code keyword.
     const ALLOWED: &[(&str, &str)] = &[
+        (
+            "crates/semantic-compiler/src/qa/column.rs",
+            r#""population","#,
+        ),
+        (
+            "crates/semantic-compiler/src/qa/column.rs",
+            r#"member("repository", Text, Required),"#,
+        ),
+        (
+            "crates/semantic-compiler/src/qa/query.rs",
+            r#"population: item.get("population").map(normalize_population),"#,
+        ),
+        (
+            "crates/semantic-compiler/src/qa/query.rs",
+            r#"row["provenance"]["repository"] == repository"#,
+        ),
+        (
+            "crates/semantic-compiler/src/qa/query.rs",
+            r#"if row["provenance"]["repository"] != repository || row["record"]["commit"] != commit {"#,
+        ),
+        (
+            "crates/semantic-compiler/src/qa/query.rs",
+            r#"if run["provenance"]["repository"] != selection.repository"#,
+        ),
+        (
+            "crates/semantic-compiler/src/qa/query.rs",
+            r##"r#"{"provenance":{"repository":"r"},"##,
+        ),
+        (
+            "crates/semantic-compiler/src/targets/python/contracts.rs",
+            r#"return {"population": observation.population, "complete": observation.complete, "value": None}"#,
+        ),
+        (
+            "crates/semantic-compiler/src/targets/python/contracts.rs",
+            r#"return {"population": observation.population, "complete": observation.complete,"#,
+        ),
+        (
+            "crates/semantic-compiler/src/targets/typed_export/csharp.rs",
+            r#""event","#,
+        ),
+        (
+            "crates/checked-contracts/src/driver.rs",
+            r#"population: "population".to_owned(),"#,
+        ),
         (
             "crates/semantic-ir/src/schema.rs",
             r#"const STEP_KINDS: &[&str] = &["command", "event", "decision", "compensation", "wait"];"#,
@@ -3711,5 +3756,39 @@ fn tc_1794_a_construct_requiring_feature_order_refuses_its_artifacts_for_want_of
             .iter()
             .any(|t| t.identity == type_ref("FR-001")),
         "no type of the refused entity is emitted"
+    );
+}
+
+#[trace("TC-1752", "FR-143-AC-2")]
+#[test]
+fn tc_1752_a_hyphenated_state_machine_id_lowers_to_a_type_named_by_that_id() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().join("business");
+    copy_tree(&fixture("business"), &root);
+    for relative in [
+        "spec/functional/SM_001-order-lifecycle.md",
+        "spec/functional/FR-001-order.md",
+    ] {
+        let path = root.join(relative);
+        let text = fs::read_to_string(&path).expect("read");
+        fs::write(&path, text.replace("SM_001", "SM-ORDER-LIFECYCLE")).expect("write");
+    }
+    let lowered = lower(&root);
+    assert!(
+        lowered.diagnostics.iter().all(|d| !d.blocking),
+        "{:#?}",
+        lowered.diagnostics
+    );
+    assert!(
+        lowered
+            .types
+            .iter()
+            .any(|t| t.identity == type_ref("SM-ORDER-LIFECYCLE")),
+        "{:?}",
+        lowered
+            .types
+            .iter()
+            .map(|t| &t.identity)
+            .collect::<Vec<_>>()
     );
 }

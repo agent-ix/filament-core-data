@@ -1,0 +1,316 @@
+{
+	"contractVersion": "1.0.0",
+	"backend": "ix://agent-ix/filament-core-data/backend/csharp",
+	"state": "success",
+	"files": [
+		{
+			"path": "Combo.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.OtEntity.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.OtEntity.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.OtEntity.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.RtEntity.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.RtEntity.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.RtEntity.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "Combo.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "ComboCollection.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.RowsEntity.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.RowsEntity.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.RowsEntity.WordArray.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.RowsEntity.WordArray.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.RowsEntity.WordArray.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.RowsEntity.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "ComboCollection.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "CorvusJsonSchemaProgram.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "CorvusJsonSchemaRegularExpressions.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Corvus__UnionAttribute.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.CapabilityEntity.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.CapabilityEntity.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.CapabilityEntity.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.IdentityEntity.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.IdentityEntity.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.IdentityEntity.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.VersionEntity.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.VersionEntity.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.VersionEntity.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Extension.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Ix.AgentIx.Instances.csproj",
+			"mediaType": "application/xml",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "JsonBoolean.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "JsonBoolean.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "JsonBoolean.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "JsonNull.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "JsonNull.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "JsonNull.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "Word.JsonSchema.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Word"
+			]
+		},
+		{
+			"path": "Word.Mutable.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Word"
+			]
+		},
+		{
+			"path": "Word.cs",
+			"mediaType": "text/x-csharp",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Word"
+			]
+		},
+		{
+			"path": "packages.lock.json",
+			"mediaType": "application/json",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		}
+	],
+	"diagnostics": []
+}

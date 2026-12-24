@@ -234,7 +234,18 @@ fn safe_relative(path: &Path) -> bool {
 
 fn read_document(path: &Path) -> Result<Value, Failure> {
     let data = fs::read(path).map_err(|_| FailureCode::Binding)?;
-    serde_json::from_slice(&data).map_err(|_| FailureCode::Binding.into())
+    from_input(&data).ok_or_else(|| FailureCode::Binding.into())
+}
+
+/// Reads JSON input, refusing a member named as `serde_json` names its own
+/// number and raw forms, which it would otherwise read as something else.
+#[implements("FR-063-AC-24")]
+pub(crate) fn from_input<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Option<T> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    if agent_ix_semantic_ir::json::reserved_member(text).is_some() {
+        return None;
+    }
+    serde_json::from_str(text).ok()
 }
 
 #[implements("FR-161-AC-1")]
@@ -335,4 +346,18 @@ fn verify_claim<'a>(
 
 fn index(element: &Value, key: &str) -> Option<usize> {
     usize::try_from(element.get(key)?.as_u64()?).ok()
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::from_input;
+    use ix_trace_rs::trace;
+    use serde_json::Value;
+
+    #[trace("TC-2657", "FR-063-AC-24")]
+    #[test]
+    fn a_reserved_member_name_is_no_input() {
+        assert!(from_input::<Value>(br#"{"a":{"$serde_json::private::Number":"1"}}"#).is_none());
+        assert!(from_input::<Value>(br#"{"a":"$serde_json::private::Number"}"#).is_some());
+    }
 }

@@ -94,8 +94,7 @@ separate pieces of evidence.
   [FR-059](./FR-059-answer-the-conformance-corpus-from-rust.md) declares.
 - The round-trip obligation SHALL be canonical equality under that form. Byte
   identity SHALL be asserted only for a value whose source bytes the crate
-  retained — a `NumberLexeme`'s source text and a `SemanticValue::Object`'s
-  member order and repeated names, as
+  retained — a `SemanticValue::Object`'s member order and repeated names, as
   [FR-054](./FR-054-map-the-semantic-ir-to-rust-serde-declarations.md) states.
   The consumer SHALL NOT assert a byte-identical round trip of arbitrary JSON,
   because a value the crate did not retain the bytes of has no byte to compare.

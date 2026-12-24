@@ -135,47 +135,186 @@ fn dependency_revision(manifest: &str, dependency: &str) -> Option<String> {
     })
 }
 
+/// The revision the members move `dependency` to, or `None` when the change
+/// leaves its declared revisions as they are.
 fn shared_pin_move(
     base_manifests: &BTreeMap<String, String>,
     current_manifests: &BTreeMap<String, String>,
     dependency: &str,
-) -> Result<String, String> {
-    let owners: BTreeSet<_> = base_manifests
-        .iter()
-        .filter_map(|(path, manifest)| {
-            dependency_revision(manifest, dependency).map(|_| path.clone())
-        })
-        .chain(current_manifests.iter().filter_map(|(path, manifest)| {
-            dependency_revision(manifest, dependency).map(|_| path.clone())
-        }))
-        .collect();
-    if owners.len() < 2 {
-        return Err(format!("{dependency} is not named by multiple members"));
+) -> Result<Option<String>, String> {
+    let revisions = |manifests: &BTreeMap<String, String>| {
+        manifests
+            .values()
+            .filter_map(|manifest| dependency_revision(manifest, dependency))
+            .collect::<BTreeSet<_>>()
+    };
+    let current = revisions(current_manifests);
+    if current == revisions(base_manifests) {
+        return Ok(None);
     }
-
-    let mut current_revisions = BTreeSet::new();
-    let mut changed = false;
-    for path in owners {
-        let base = base_manifests
-            .get(&path)
-            .and_then(|manifest| dependency_revision(manifest, dependency));
-        let current = current_manifests
-            .get(&path)
-            .and_then(|manifest| dependency_revision(manifest, dependency));
-        let Some(current) = current else {
-            return Err(format!("{dependency} is no longer declared by {path}"));
-        };
-        if base.as_deref() != Some(current.as_str()) {
-            changed = true;
-        }
-        current_revisions.insert(current);
-    }
-    if current_revisions.len() != 1 || !changed {
+    if current.len() != 1 {
         return Err(format!(
-            "{dependency} pins did not move together to one revision: {current_revisions:?}"
+            "{dependency} pins did not move together to one revision: {current:?}"
         ));
     }
-    Ok(current_revisions.into_iter().next().expect("one revision"))
+    Ok(current.into_iter().next())
+}
+
+/// NFR-033-AC-1 for one change: with no move of `dependency` there is nothing
+/// to compare; with one, the lock resolves the declared revision and holds no
+/// other change than the move forces.
+fn check_pin_move(
+    base_manifests: &BTreeMap<String, String>,
+    current_manifests: &BTreeMap<String, String>,
+    base_lock: &str,
+    current_lock: &str,
+    dependency: &str,
+) -> Result<(), String> {
+    let Some(revision) = shared_pin_move(base_manifests, current_manifests, dependency)? else {
+        return Ok(());
+    };
+    let resolved = lock_entries(current_lock)
+        .into_keys()
+        .filter(|(name, _, _)| name == dependency)
+        .map(|(_, _, source)| source)
+        .collect::<Vec<_>>();
+    if !matches!(resolved.as_slice(), [source] if source.ends_with(&format!("#{revision}"))) {
+        return Err(format!(
+            "Cargo.lock does not resolve {dependency} to {revision} alone: {resolved:?}"
+        ));
+    }
+    lock_delta_matches_pin_move(
+        base_lock,
+        &without_declared_additions(base_manifests, current_manifests, base_lock, current_lock),
+        &BTreeSet::from([dependency.to_string()]),
+    )
+}
+
+/// The dependency names a member manifest declares, over every dependency table.
+fn declared_dependencies(manifest: &str) -> BTreeSet<String> {
+    let mut table = false;
+    let mut names = BTreeSet::new();
+    for line in manifest.lines().map(str::trim) {
+        if let Some(header) = line.strip_prefix('[') {
+            table = header.trim_end_matches(']').ends_with("dependencies");
+        } else if table && !line.starts_with('#') {
+            if let Some((name, _)) = line.split_once('=') {
+                names.insert(name.trim().trim_end_matches(".workspace").to_string());
+            }
+        }
+    }
+    names
+}
+
+/// `current_lock` without the entry of a workspace member the change adds, and
+/// without the dependency lines a member gained because the change declares them
+/// in its manifest, on an added member or a package the base lock already holds.
+fn without_declared_additions(
+    base_manifests: &BTreeMap<String, String>,
+    current_manifests: &BTreeMap<String, String>,
+    base_lock: &str,
+    current_lock: &str,
+) -> String {
+    let added: BTreeSet<String> = current_manifests
+        .iter()
+        .filter(|(path, _)| !base_manifests.contains_key(*path))
+        .filter_map(|(_, manifest)| key(&section(manifest, "[package]"), "name"))
+        .map(|name| name.trim_matches('"').to_string())
+        .collect();
+    let locked: BTreeSet<String> = lock_entries(base_lock)
+        .into_keys()
+        .map(|(name, _, _)| name)
+        .chain(added.iter().cloned())
+        .collect();
+    let mut result = current_lock.to_string();
+    // A member has no source.
+    for ((name, _, source), entry) in lock_entries(current_lock) {
+        if source.is_empty() && added.contains(&name) {
+            result = result.replace(&entry, "");
+        }
+    }
+    for (path, manifest) in current_manifests {
+        let Some(before) = base_manifests.get(path) else {
+            continue;
+        };
+        let Some(member) = key(&section(manifest, "[package]"), "name") else {
+            continue;
+        };
+        let old = declared_dependencies(before);
+        let Some(entry) = lock_entries(current_lock)
+            .into_iter()
+            .find(|((name, _, _), _)| member.trim_matches('"') == name)
+            .map(|(_, entry)| entry)
+        else {
+            continue;
+        };
+        let mut kept = entry.clone();
+        for name in declared_dependencies(manifest)
+            .difference(&old)
+            .filter(|name| locked.contains(*name))
+        {
+            kept = kept.replace(&format!("\n \"{name}\","), "");
+        }
+        result = result.replace(&entry, &kept);
+    }
+    result
+}
+
+#[trace("TC-1320", "NFR-033-AC-1")]
+#[test]
+fn tc_1320_an_added_member_brings_its_entry_and_declared_edges() {
+    let manifest = |name: &str, dependencies: String| {
+        (
+            format!("{name}/Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\n\n[dependencies]\n{dependencies}"),
+        )
+    };
+    let pin = |revision: &str| {
+        format!("pin = {{ git = \"https://example.invalid/pin\", rev = \"{revision}\" }}\n")
+    };
+    let base = BTreeMap::from([manifest("member", pin("old"))]);
+    let added = manifest("added", "shared = \"=1.0.0\"\n".to_string());
+    let declaring = format!("{}added = {{ path = \"../added\" }}\n", pin("new"));
+    let current = BTreeMap::from([manifest("member", declaring), added.clone()]);
+    let undeclaring = BTreeMap::from([manifest("member", pin("new")), added]);
+    let edges = "dependencies = [\n \"pin\",";
+    let lock = format!(
+        "{}\n[[package]]\nname = \"added\"\nversion = \"0.1.0\"\ndependencies = [\n \"shared\",\n]\n",
+        MOVED_LOCK.replacen(edges, "dependencies = [\n \"added\",\n \"pin\",", 1)
+    );
+    let check = |current: &BTreeMap<String, String>, lock: &str| {
+        check_pin_move(&base, current, BASE_LOCK, lock, "pin")
+    };
+    check(&current, &lock).expect("the added member and the edge to it");
+
+    let unrelated = format!("{lock}\n[[package]]\nname = \"unreached\"\nversion = \"1.0.0\"\n");
+    for (current, lock, reason) in [
+        (&current, &unrelated, "unreached"),
+        (&undeclaring, &lock, "member"),
+    ] {
+        let error = check(current, lock).expect_err(reason);
+        assert_eq!(error, format!("unrelated Cargo.lock entry moved: {reason}"));
+    }
+}
+
+#[trace("TC-1320", "NFR-033-AC-1")]
+#[test]
+fn tc_1320_a_declared_dependency_on_a_locked_package_is_not_a_pin_move_change() {
+    let manifest = |dependencies: &str| {
+        BTreeMap::from([(
+            "member/Cargo.toml".to_string(),
+            format!("[package]\nname = \"member\"\n\n[dependencies]\n{dependencies}"),
+        )])
+    };
+    let member = "\"pin\",\n \"shared\",\n \"trace\",\n";
+    assert!(MOVED_LOCK.contains(member));
+    let current = MOVED_LOCK.replacen(member, &format!("{member} \"shared-two\",\n"), 1);
+    let base = format!("{BASE_LOCK}\n[[package]]\nname = \"shared-two\"\nversion = \"1.0.0\"\n");
+    let strip = |declared: &str| {
+        without_declared_additions(&manifest(""), &manifest(declared), &base, &current)
+    };
+    assert_eq!(strip("shared-two = \"=1.0.0\"\n"), MOVED_LOCK);
+    assert_eq!(strip(""), current);
 }
 
 fn lock_entries(lock: &str) -> BTreeMap<LockKey, String> {
@@ -258,7 +397,9 @@ fn resolver_rewrite_rules(
             }
 
             let Some(before_values) = before else {
-                return Err(format!("new resolver dependency {name} is not a removal"));
+                // A dependency the moved pin gained. `added_by_moved_pins`
+                // says which new lock entries that admits.
+                continue;
             };
             if after != Some(&BTreeSet::from([name.clone()])) {
                 return Err(format!(
@@ -317,6 +458,49 @@ fn resolver_rewrite_rules(
     Ok((deversions, removals))
 }
 
+/// The lock entry a dependency value (`name`, `name version` or
+/// `name version (source)`) names.
+fn is_named_by(key: &LockKey, value: &str) -> bool {
+    let (name, version, source) = key;
+    let mut parts = value.split_whitespace();
+    parts.next() == Some(name.as_str())
+        && parts.next().is_none_or(|part| part == version)
+        && parts.next().is_none_or(|part| {
+            source
+                .strip_prefix(part.trim_matches(['(', ')']))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('#'))
+        })
+}
+
+/// The entries new in the lock that a moved pin reaches through new entries
+/// only. An entry the base lock holds is not followed: it may not change.
+fn added_by_moved_pins(
+    old: &BTreeMap<LockKey, String>,
+    new: &BTreeMap<LockKey, String>,
+    moved_pins: &BTreeSet<String>,
+) -> BTreeSet<LockKey> {
+    let mut added = BTreeSet::new();
+    let mut open = new
+        .iter()
+        .filter(|((name, _, _), _)| moved_pins.contains(name))
+        .map(|(_, entry)| entry)
+        .collect::<Vec<_>>();
+    while let Some(entry) = open.pop() {
+        for value in dependency_values(entry).into_values().flatten() {
+            for (key, reached) in new {
+                if !old.contains_key(key)
+                    && is_named_by(key, &value)
+                    && !moved_pins.contains(&key.0)
+                    && added.insert(key.clone())
+                {
+                    open.push(reached);
+                }
+            }
+        }
+    }
+    added
+}
+
 fn normalize_resolver_references(entry: &str, deversions: &BTreeMap<String, String>) -> String {
     let mut normalized = Vec::new();
     let mut in_dependencies = false;
@@ -358,6 +542,7 @@ fn lock_delta_matches_pin_move(
     let old = lock_entries(base_lock);
     let new = lock_entries(current_lock);
     let (deversions, removals) = resolver_rewrite_rules(&old, &new, moved_pins)?;
+    let additions = added_by_moved_pins(&old, &new, moved_pins);
     let resolver_names: BTreeSet<_> = removals.keys().cloned().collect();
     let names: BTreeSet<_> = old
         .keys()
@@ -418,6 +603,7 @@ fn lock_delta_matches_pin_move(
                     normalize_resolver_references(before, &deversions)
                         == normalize_resolver_references(after, &deversions)
                 }
+                (None, Some(_)) => additions.contains(&key),
                 (None, None) => true,
                 _ => false,
             };
@@ -438,17 +624,16 @@ fn tc_1320_manifest_pins_toolchain() {
         key(&package, "name").as_deref(),
         Some(&*format!("\"{PACKAGE}\""))
     );
-    // CR-036-1: the supported minimum is the workspace's (cargo enforces every
-    // member's `rust-version` under `--workspace`); the compiler is whatever
+    // The minimum the crate's dependencies require; the compiler is whatever
     // `rust-toolchain.toml` selects.
     assert_eq!(
-        key(&package, "rust-version.workspace").as_deref(),
-        Some("true"),
-        "the crate inherits the workspace rust-version"
+        key(&package, "rust-version").as_deref(),
+        Some("\"1.98.1\""),
+        "the crate states the minimum its dependencies require"
     );
     assert!(
-        key(&package, "rust-version").is_none(),
-        "no member-level rust-version override"
+        key(&package, "rust-version.workspace").is_none(),
+        "the workspace rust-version is below that minimum"
     );
     assert_eq!(
         key(&package, "license").as_deref(),
@@ -462,78 +647,186 @@ fn tc_1320_manifest_pins_toolchain() {
 #[test]
 fn tc_1320_shared_lock_move_is_scoped() {
     let base = lock_base();
-    let base_root_manifest = git_file(&base, "Cargo.toml");
-    let current_root_manifest = read(&workspace_dir().join("Cargo.toml"));
-    let mut base_manifests = BTreeMap::new();
-    let mut current_manifests = BTreeMap::new();
-    for member in workspace_members(&base_root_manifest)
-        .into_iter()
-        .chain(workspace_members(&current_root_manifest))
-    {
-        let path = format!("{member}/Cargo.toml");
-        if !base_manifests.contains_key(&path) {
-            base_manifests.insert(path.clone(), git_file(&base, &path));
-            current_manifests.insert(path.clone(), read(&workspace_dir().join(&path)));
-        }
-    }
+    let manifests = |root: String, read_file: &dyn Fn(&str) -> String| {
+        workspace_members(&root)
+            .into_iter()
+            .map(|member| format!("{member}/Cargo.toml"))
+            .map(|path| (path.clone(), read_file(&path)))
+            .collect::<BTreeMap<_, _>>()
+    };
+    let at_base = |path: &str| git_file(&base, path);
+    let in_tree = |path: &str| read(&workspace_dir().join(path));
+    check_pin_move(
+        &manifests(at_base("Cargo.toml"), &at_base),
+        &manifests(in_tree("Cargo.toml"), &in_tree),
+        &at_base("Cargo.lock"),
+        &in_tree("Cargo.lock"),
+        "quire-rs",
+    )
+    .expect("a quire-rs move changes only the lock entries it forces");
+}
 
-    let quire_revision = shared_pin_move(&base_manifests, &current_manifests, "quire-rs")
-        .expect("every member manifest naming shared quire-rs moves to one revision");
-    assert_eq!(quire_revision, "4b5ea0866de3f66c3a9bf08ec8c83e1678d174c5");
-    let moved_pins = BTreeSet::from(["quire-rs".to_string()]);
-    let base_lock = git_file(&base, "Cargo.lock");
-    let current_lock = read(&workspace_dir().join("Cargo.lock"));
-    lock_delta_matches_pin_move(&base_lock, &current_lock, &moved_pins)
-        .expect("only the shared pin and direct resolver consequences move in Cargo.lock");
+/// A lock whose `pin` and `member` resolve two versions of `trace`.
+const BASE_LOCK: &str = r#"version = 4
 
-    let quire_entries = lock_entries(&current_lock)
-        .into_iter()
-        .filter(|((name, _, _), _)| name == "quire-rs")
-        .collect::<Vec<_>>();
-    assert_eq!(quire_entries.len(), 1, "one resolved Quire source");
-    let ((_, version, source), _) = &quire_entries[0];
-    assert_eq!(version, "0.69.0");
-    assert!(source.contains(&quire_revision));
+[[package]]
+name = "member"
+version = "0.1.0"
+dependencies = [
+ "pin",
+ "shared",
+ "trace 0.2.0",
+]
 
-    let trace_entries = lock_entries(&current_lock)
-        .into_iter()
-        .filter(|((name, _, _), _)| name == "ix-trace-rs")
-        .collect::<Vec<_>>();
-    assert_eq!(trace_entries.len(), 1, "one surviving trace source");
-    let (_, _, survivor_source) = &trace_entries[0].0;
-    let original_source_line = format!("source = \"{survivor_source}\"");
-    let changed_source_line = format!(
-        "source = \"{}\"",
-        survivor_source.replace(
-            "9eef9db8656726039e56b185b4905a9b832e290d",
-            "0000000000000000000000000000000000000000"
+[[package]]
+name = "pin"
+version = "1.0.0"
+source = "git+https://example.invalid/pin?rev=old#old"
+dependencies = [
+ "shared",
+ "trace 0.1.0",
+]
+
+[[package]]
+name = "shared"
+version = "1.0.0"
+source = "registry+https://example.invalid/index"
+
+[[package]]
+name = "trace"
+version = "0.1.0"
+source = "git+https://example.invalid/trace#first"
+
+[[package]]
+name = "trace"
+version = "0.2.0"
+source = "git+https://example.invalid/trace#second"
+"#;
+
+/// [`BASE_LOCK`] after `pin` moves: it gains `gained`, which needs `nested`,
+/// and joins `member` on one `trace`.
+const MOVED_LOCK: &str = r#"version = 4
+
+[[package]]
+name = "gained"
+version = "1.0.0"
+source = "registry+https://example.invalid/index"
+dependencies = [
+ "nested",
+]
+
+[[package]]
+name = "member"
+version = "0.1.0"
+dependencies = [
+ "pin",
+ "shared",
+ "trace",
+]
+
+[[package]]
+name = "nested"
+version = "1.0.0"
+source = "registry+https://example.invalid/index"
+
+[[package]]
+name = "pin"
+version = "1.1.0"
+source = "git+https://example.invalid/pin?rev=new#new"
+dependencies = [
+ "gained",
+ "shared",
+ "trace",
+]
+
+[[package]]
+name = "shared"
+version = "1.0.0"
+source = "registry+https://example.invalid/index"
+
+[[package]]
+name = "trace"
+version = "0.2.0"
+source = "git+https://example.invalid/trace#second"
+"#;
+
+#[trace("TC-1320", "NFR-033-AC-1")]
+#[test]
+fn tc_1320_lock_move_controls() {
+    let manifests = |revisions: &[&str]| {
+        revisions
+            .iter()
+            .enumerate()
+            .map(|(index, revision)| {
+                (
+                    format!("crates/member-{index}/Cargo.toml"),
+                    format!(
+                        "pin = {{ git = \"https://example.invalid/pin\", rev = \"{revision}\" }}\n"
+                    ),
+                )
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    let base = manifests(&["old", "old"]);
+    let moved = manifests(&["new", "new"]);
+    let check = |current: &BTreeMap<String, String>, lock: &str| {
+        check_pin_move(&base, current, BASE_LOCK, lock, "pin")
+    };
+    let edited = |lock: &str, from: &str, to: &str| {
+        assert_eq!(lock.matches(from).count(), 1, "{from}");
+        lock.replacen(from, to, 1)
+    };
+    let shared_moved = |lock: &str| {
+        edited(
+            lock,
+            "name = \"shared\"\nversion = \"1.0.0\"",
+            "name = \"shared\"\nversion = \"1.0.1\"",
         )
-    );
-    assert_ne!(original_source_line, changed_source_line);
-    let mutated_survivor = current_lock.replacen(&original_source_line, &changed_source_line, 1);
-    assert_ne!(mutated_survivor, current_lock);
-    assert!(
-        lock_delta_matches_pin_move(&base_lock, &mutated_survivor, &moved_pins).is_err(),
-        "a surviving ix-trace-rs source must remain byte-unchanged"
-    );
+    };
 
-    let current_entries = lock_entries(&current_lock);
-    let serde_users = current_entries
-        .iter()
-        .filter(|((name, _, _), entry)| {
-            name != "serde" && dependency_values(entry).contains_key("serde")
-        })
-        .count();
-    assert!(serde_users > 1, "serde is an unrelated shared entry");
-    let unrelated_shared_move = current_lock.replace(
-        "name = \"serde\"\nversion = \"1.0.228\"",
-        "name = \"serde\"\nversion = \"1.0.229\"",
-    );
-    assert_ne!(unrelated_shared_move, current_lock);
-    assert!(
-        lock_delta_matches_pin_move(&base_lock, &unrelated_shared_move, &moved_pins).is_err(),
-        "the control must reject an unrelated shared Cargo.lock entry move"
-    );
+    // No move: nothing is compared, whatever else the lock changes and
+    // whether or not another member adopts the same revision.
+    check(&base, BASE_LOCK).expect("no change");
+    check(&base, &shared_moved(BASE_LOCK)).expect("a lock change without a pin move");
+    check(&manifests(&["old", "old", "old"]), BASE_LOCK).expect("a new user of the pin");
+
+    check(&moved, MOVED_LOCK).expect("a move with its resolver consequences");
+
+    for (current, lock, reason) in [
+        (
+            manifests(&["old", "new"]),
+            MOVED_LOCK.to_string(),
+            "did not move together",
+        ),
+        (
+            moved.clone(),
+            BASE_LOCK.to_string(),
+            "does not resolve pin to new",
+        ),
+        (
+            moved.clone(),
+            shared_moved(MOVED_LOCK),
+            "unrelated Cargo.lock entry moved: shared",
+        ),
+        (
+            moved.clone(),
+            edited(MOVED_LOCK, "trace#second", "trace#third"),
+            "trace did not lose exactly one duplicate source",
+        ),
+        (
+            moved.clone(),
+            format!("{MOVED_LOCK}\n[[package]]\nname = \"unreached\"\nversion = \"1.0.0\"\n"),
+            "unrelated Cargo.lock entry moved: unreached",
+        ),
+        (
+            moved.clone(),
+            edited(MOVED_LOCK, " \"gained\",\n", ""),
+            "unrelated Cargo.lock entry moved: gained",
+        ),
+    ] {
+        let error = check(&current, &lock).expect_err(reason);
+        assert!(error.contains(reason), "expected {reason:?}, got {error:?}");
+    }
 }
 
 #[trace("TC-1325", "NFR-033-AC-6")]

@@ -1119,6 +1119,9 @@ describe("semantic package contract v1", () => {
 			"typescript",
 			"python-pydantic-v2",
 			"python-dataclass",
+			"java",
+			"csharp",
+			"c99",
 		]);
 		expect(matrix.contractVersion).toBe("2.0.0");
 		const registered = new Set(

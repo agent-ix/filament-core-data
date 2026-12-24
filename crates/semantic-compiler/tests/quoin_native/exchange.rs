@@ -1,6 +1,6 @@
 use super::mapping::{sha256, Source};
 use super::native::{Consumers, Kind, Profile};
-use super::{read_json, InstalledModule, CORE, ISO, ISO_PACKAGE, ISO_VERSION, PROVIDER, QUOIN};
+use super::{read_json, revisions, InstalledModule, ISO_PACKAGE, PROVIDER};
 use ix_trace_rs::implements;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -92,7 +92,7 @@ struct ScopedIdentities {
     edges: Vec<(String, String, String, String)>,
 }
 
-fn declaration(kind: Kind, fr: &str, master: &str) -> Declaration {
+fn declaration(kind: Kind, fr: &str, master: &str, version: &str) -> Declaration {
     if kind == Kind::Exact {
         return Declaration {
             identity: "ix://agent-ix/verdicts/ExactValues".into(),
@@ -106,10 +106,10 @@ fn declaration(kind: Kind, fr: &str, master: &str) -> Declaration {
     Declaration {
         identity: if kind == Kind::Fr { fr } else { master }.into(),
         package: ISO_PACKAGE.into(),
-        version: ISO_VERSION.into(),
-        iso_revision: ISO.into(),
+        version: version.into(),
+        iso_revision: revisions().iso.clone(),
         provider: PROVIDER.into(),
-        provider_revision: CORE.into(),
+        provider_revision: revisions().core.clone(),
     }
 }
 
@@ -121,7 +121,7 @@ fn source_binding(source: &Source<'_>) -> SourceBinding {
         artifact: id.into(),
         path: source.path.into(),
         digest: sha256(source.text.as_bytes()),
-        revision: QUOIN.into(),
+        revision: revisions().quoin.clone(),
     }
 }
 
@@ -264,7 +264,8 @@ pub fn qualify(
 ) {
     let fr = module.binding("FR");
     let master = module.binding("master-requirements");
-    let bindings = |kind| declaration(kind, &fr.identity, &master.identity);
+    let version = module.manifest["version"].as_str().expect("an ISO version");
+    let bindings = |kind| declaration(kind, &fr.identity, &master.identity, version);
     let consumers = Consumers::build(
         workspace,
         scratch,
@@ -394,7 +395,7 @@ fn refusal_controls(consumers: &Consumers, lean: &Case<'_>, quoin: &Case<'_>, ex
     }
     let mut positional = quoin.record.clone();
     positional["constraints"] = json!([{
-        "id":"FR-135-CON-1", "constraint":"One row per clause", "type":"Structural",
+        "id":"FR-071-CON-1", "constraint":"One row per clause", "type":"Structural",
         "validation":{"method":"Test","testRefs":[]}, "line":95
     }]);
     positional["criticality"] = json!("high");
@@ -469,13 +470,13 @@ fn swap_controls(
         check(&changed, case, Refusal::Source);
         check(other, case, Refusal::Selector);
         changed = original.clone();
-        changed.producer.source.as_mut().unwrap().revision = CORE.into();
+        changed.producer.source.as_mut().unwrap().revision = revisions().core.clone();
         check(&changed, case, Refusal::Source);
         changed = original.clone();
-        changed.producer.declaration.iso_revision = QUOIN.into();
+        changed.producer.declaration.iso_revision = revisions().quoin.clone();
         check(&changed, case, Refusal::Declaration);
         changed = original.clone();
-        changed.producer.declaration.provider_revision = QUOIN.into();
+        changed.producer.declaration.provider_revision = revisions().quoin.clone();
         check(&changed, case, Refusal::Declaration);
     }
 }

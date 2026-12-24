@@ -496,8 +496,8 @@ fn decode_packet(
         },
     )
     .map_err(|error| CheckerError::Packet(error.to_string()))?;
-    let packet: Packet =
-        serde_json::from_str(text).map_err(|error| CheckerError::Packet(error.to_string()))?;
+    let packet: Packet = agent_ix_extraction_frontend::json_input::from_str(text)
+        .map_err(|error| CheckerError::Packet(error.to_string()))?;
     if !packet.validate(roots, limits.max_nodes) {
         return Err(CheckerError::Packet(
             "checker protocol, bounds, node references or spans are invalid".to_owned(),

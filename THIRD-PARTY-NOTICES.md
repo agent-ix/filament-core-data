@@ -117,6 +117,7 @@ licence as this work.
 | `anstyle-parse` | `MIT OR Apache-2.0` | https://github.com/rust-cli/anstyle.git | licence files in the published crate archive |
 | `anstyle-query` | `MIT OR Apache-2.0` | https://github.com/rust-cli/anstyle.git | licence files in the published crate archive |
 | `anstyle-wincon` | `MIT OR Apache-2.0` | https://github.com/rust-cli/anstyle.git | licence files in the published crate archive |
+| `arraydeque` | `MIT/Apache-2.0` | https://github.com/andylokandy/arraydeque | licence files in the published crate archive |
 | `autocfg` | `Apache-2.0 OR MIT` | https://github.com/cuviper/autocfg | licence files in the published crate archive |
 | `bit-set` | `MIT/Apache-2.0` | https://github.com/contain-rs/bit-set | licence files in the published crate archive |
 | `bit-set` | `Apache-2.0 OR MIT` | https://github.com/contain-rs/bit-set | licence files in the published crate archive |
@@ -214,6 +215,7 @@ licence as this work.
 | `rusty-fork` | `MIT/Apache-2.0` | https://github.com/altsysrq/rusty-fork | licence files in the published crate archive |
 | `ryu` | `Apache-2.0 OR BSL-1.0` | https://github.com/dtolnay/ryu | licence files in the published crate archive |
 | `same-file` | `Unlicense/MIT` | https://github.com/BurntSushi/same-file | licence files in the published crate archive |
+| `saphyr-parser` | `MIT OR Apache-2.0` | https://github.com/saphyr-rs/saphyr | licence files in the published crate archive |
 | `scoped-tls` | `MIT/Apache-2.0` | https://github.com/alexcrichton/scoped-tls | licence files in the published crate archive |
 | `scopeguard` | `MIT OR Apache-2.0` | https://github.com/bluss/scopeguard | licence files in the published crate archive |
 | `serde` | `MIT OR Apache-2.0` | https://github.com/serde-rs/serde | licence files in the published crate archive |
@@ -281,3 +283,29 @@ npm archives.
 | [protobufjs](https://github.com/protobufjs/protobuf.js) | BSD-3-Clause | Wire descriptor validation |
 | [Apache Arrow JS](https://github.com/apache/arrow-js) | Apache-2.0 | IPC schema writing and read-back |
 | [Sysand](https://github.com/sensmetry/sysand/tree/v0.2.1) | MIT OR Apache-2.0 | Separately installed local archive tool |
+
+## Tools and runtime of the Java export
+
+None of these is redistributed: `make export-toolchain` downloads each from its
+publisher, and the generated source is licensed as the generated package
+contract states.
+
+| Component | SPDX | Upstream | Use |
+|---|---|---|---|
+| Eclipse Temurin JDK | `GPL-2.0-only WITH Classpath-exception-2.0` | https://adoptium.net | runs the generator |
+| jsonschema2pojo and the jars of its release | `Apache-2.0`, with `MIT`, `BSD`, `EPL-2.0` and `GPL-2.0-only WITH Classpath-exception-2.0` parts | https://github.com/joelittlejohn/jsonschema2pojo | writes record classes |
+| Jackson (`jackson-databind`, `jackson-core`, `jackson-annotations`) | `Apache-2.0` | https://github.com/FasterXML/jackson | runtime of the generated types |
+
+## Tools and runtime of the C# export
+
+None of these is redistributed: `make export-toolchain` downloads each from its
+publisher. The generated source is licensed as the generated package contract
+states, and the consumer restores the runtime packages.
+
+| Component | SPDX | Upstream | Use |
+|---|---|---|---|
+| .NET SDK | `MIT`, with third-party notices in the archive | https://dotnet.microsoft.com | runs the generator and builds the types |
+| Corvus.Json.Cli | `Apache-2.0` | https://github.com/corvus-dotnet/Corvus.JsonSchema | writes the types |
+| Corvus.Text.Json, Corvus.Regex.Ecma262 | `Apache-2.0` | https://github.com/corvus-dotnet/Corvus.JsonSchema | runtime of the generated types |
+| NodaTime | `Apache-2.0` | https://nodatime.org | runtime of the generated types |
+
