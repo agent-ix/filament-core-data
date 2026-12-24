@@ -651,7 +651,12 @@ fn tc_1308_the_crate_root_forbids_unsafe_code_and_the_compile_fail_doctest_rejec
     );
     let manifest = fs::read_to_string(crate_dir().join("Cargo.toml")).expect("Cargo.toml");
     assert!(
-        manifest.contains("[lints.rust]\nunsafe_code = \"forbid\""),
+        manifest
+            .split_once("\n[lints.rust]\n")
+            .is_some_and(|(_, rest)| rest
+                .lines()
+                .take_while(|line| !line.starts_with('['))
+                .any(|line| line == "unsafe_code = \"forbid\"")),
         "Cargo.toml forbids unsafe_code"
     );
     let unsafe_sites: Vec<String> = sources(&crate_dir().join("src"))

@@ -1612,7 +1612,7 @@ fn tc_1347_equal_status_names_refuse_at_the_second_document_and_mint_no_field_tw
 
 #[trace("TC-1334", "FR-093-AC-13")]
 #[test]
-fn a_multi_word_title_without_a_name_lowers_to_an_upper_camel_case_type() {
+fn tc_1334_a_multi_word_title_without_a_name_lowers_to_an_upper_camel_case_type() {
     let root = tempfile::tempdir().expect("tempdir");
     scratch_spec(root.path());
     write_fixture(
