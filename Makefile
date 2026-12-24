@@ -300,6 +300,12 @@ rust-clippy: rust-toolchain-check
 	@command -v cargo-clippy >/dev/null 2>&1 || cargo clippy --version >/dev/null 2>&1 || { echo "cargo clippy is not installed (rustup component add clippy): the workspace lint gate cannot run, and this is a failure rather than a skip"; exit 1; }
 	cargo clippy --workspace --locked --all-targets --no-deps -- -D warnings
 
+# Downloads the pinned generators of the Java and C# exports into the user
+# cache and checks each against the committed lock.
+.PHONY: export-toolchain
+export-toolchain: rust-toolchain-check
+	cargo run --locked -j 4 -p agent-ix-export-toolchain -- fetch
+
 .PHONY: rust-test
 rust-test: rust-toolchain-check
 	cargo test --offline --workspace --locked
