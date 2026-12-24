@@ -185,9 +185,83 @@ fn check_pin_move(
     }
     lock_delta_matches_pin_move(
         base_lock,
-        current_lock,
+        &without_declared_additions(base_manifests, current_manifests, base_lock, current_lock),
         &BTreeSet::from([dependency.to_string()]),
     )
+}
+
+/// The dependency names a member manifest declares, over every dependency table.
+fn declared_dependencies(manifest: &str) -> BTreeSet<String> {
+    let mut table = false;
+    let mut names = BTreeSet::new();
+    for line in manifest.lines().map(str::trim) {
+        if let Some(header) = line.strip_prefix('[') {
+            table = header.trim_end_matches(']').ends_with("dependencies");
+        } else if table && !line.starts_with('#') {
+            if let Some((name, _)) = line.split_once('=') {
+                names.insert(name.trim().trim_end_matches(".workspace").to_string());
+            }
+        }
+    }
+    names
+}
+
+/// `current_lock` without the dependency lines a member gained because the change
+/// declares them in its manifest, on packages the base lock already holds.
+fn without_declared_additions(
+    base_manifests: &BTreeMap<String, String>,
+    current_manifests: &BTreeMap<String, String>,
+    base_lock: &str,
+    current_lock: &str,
+) -> String {
+    let locked: BTreeSet<String> = lock_entries(base_lock)
+        .into_keys()
+        .map(|(name, _, _)| name)
+        .collect();
+    let mut result = current_lock.to_string();
+    for (path, manifest) in current_manifests {
+        let Some(before) = base_manifests.get(path) else {
+            continue;
+        };
+        let Some(member) = key(&section(manifest, "[package]"), "name") else {
+            continue;
+        };
+        let old = declared_dependencies(before);
+        let Some(entry) = lock_entries(current_lock)
+            .into_iter()
+            .find(|((name, _, _), _)| member.trim_matches('"') == name)
+            .map(|(_, entry)| entry)
+        else {
+            continue;
+        };
+        let mut kept = entry.clone();
+        for name in declared_dependencies(manifest)
+            .difference(&old)
+            .filter(|name| locked.contains(*name))
+        {
+            kept = kept.replace(&format!("\n \"{name}\","), "");
+        }
+        result = result.replace(&entry, &kept);
+    }
+    result
+}
+
+#[trace("TC-1320", "NFR-033-AC-1")]
+#[test]
+fn tc_1320_a_declared_dependency_on_a_locked_package_is_not_a_pin_move_change() {
+    let manifest = |dependencies: &str| {
+        BTreeMap::from([(
+            "member/Cargo.toml".to_string(),
+            format!("[package]\nname = \"member\"\n\n[dependencies]\n{dependencies}"),
+        )])
+    };
+    let current = MOVED_LOCK.replace(" \"trace\",\n]", " \"trace\",\n \"shared-two\",\n]");
+    let base = format!("{BASE_LOCK}\n[[package]]\nname = \"shared-two\"\nversion = \"1.0.0\"\n");
+    let strip = |declared: &str| {
+        without_declared_additions(&manifest(""), &manifest(declared), &base, &current)
+    };
+    assert_eq!(strip("shared-two = \"=1.0.0\"\n"), MOVED_LOCK);
+    assert_eq!(strip(""), current);
 }
 
 fn lock_entries(lock: &str) -> BTreeMap<LockKey, String> {

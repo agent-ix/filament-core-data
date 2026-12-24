@@ -85,7 +85,7 @@ mod tests {
 
     #[trace("TC-2657", "FR-063-AC-24")]
     #[test]
-    fn a_reserved_member_name_is_refused_with_its_pointer() {
+    fn tc_2657_a_reserved_member_name_is_refused_with_its_pointer() {
         for name in ["Number", "RawValue"] {
             let text = format!(r#"{{"a":[0,{{"$serde_json::private::{name}":"1"}}]}}"#);
             let error = from_str::<Value>(&text).unwrap_err().to_string();
@@ -93,7 +93,7 @@ mod tests {
                 error.contains(&format!("at `/a/1/$serde_json::private::{name}`")),
                 "{error}"
             );
-            let escaped = format!(r#"{{"\\u0024serde_json::private::{name}":"1"}}"#);
+            let escaped = format!(r#"{{"\u0024serde_json::private::{name}":"1"}}"#);
             assert!(from_slice::<Value>(escaped.as_bytes()).is_err());
             let document = format!("---\nid: A\nx:\n  - $serde_json::private::{name}: '1'\n---\n");
             let refused = reserved_frontmatter_member(&document).unwrap();

@@ -20,6 +20,7 @@ use crate::rules::Document;
 mod domain;
 pub use domain::{
     alias_domain_change, bounded_domain_change, constraint_keyword_changed, edited_bounds_change,
+    referenced_bounds_change,
 };
 
 /// One of the six dispositions.
