@@ -147,9 +147,9 @@ keyword can mean anything about:
 | `min`, `max`, `exclusiveMin`, `exclusiveMax` | `scalar` of `integer`, `number`, `date`, `datetime`, `duration` |
 | `minLength`, `maxLength` | `scalar` of `string`, `bytes` |
 | `pattern`, `format` | `scalar` of `string` |
-| `enumValues` | `scalar` or `enum` |
+| `enumValues` | `scalar` other than `any` |
 | `nonEmpty` | `scalar` of `string` or `bytes`, or `sequence` or `map` |
-| `unique` | `sequence` or `map` |
+| `unique` | `sequence` |
 
 ## The compatibility classifier (Task-089)
 
