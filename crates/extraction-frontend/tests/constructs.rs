@@ -3714,7 +3714,7 @@ fn tc_1794_a_construct_requiring_feature_order_refuses_its_artifacts_for_want_of
     );
 }
 
-#[trace("TC-1755", "FR-143-AC-12")]
+#[trace("TC-1752", "FR-143-AC-2")]
 #[test]
 fn a_hyphenated_state_machine_id_lowers_to_a_type_named_by_that_id() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -3738,7 +3738,7 @@ fn a_hyphenated_state_machine_id_lowers_to_a_type_named_by_that_id() {
         lowered
             .types
             .iter()
-            .any(|t| t.identity.ends_with("/SM-ORDER-LIFECYCLE")),
+            .any(|t| t.identity == type_ref("SM-ORDER-LIFECYCLE")),
         "{:?}",
         lowered
             .types

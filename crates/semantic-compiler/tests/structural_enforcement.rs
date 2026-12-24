@@ -4956,7 +4956,10 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
         .map(|diagnostic| diagnostic.message.clone())
         .expect("a scalar state field is refused");
     assert!(
-        message.contains(STATE_BASE) && message.contains("String") && message.contains("closed enumeration"),
+        message.contains(STATE_BASE)
+            && message.contains("ix://agent-ix/orders/String")
+            && message.contains("closed enumeration")
+            && message.contains("one-to-one"),
         "{message}"
     );
     let mut defaulted = bound.clone();

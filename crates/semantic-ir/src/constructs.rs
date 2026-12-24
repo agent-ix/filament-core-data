@@ -528,7 +528,7 @@ fn state_field(
         sink.emit(
             at,
             UNRESOLVED_CONSTRUCT_REF,
-            "a state field names one effective field of the machine",
+            format!("state field `{name}` names no effective field of the machine"),
         );
         return;
     };
@@ -554,17 +554,24 @@ fn state_field(
     });
     let multiplicity = field.get("multiplicity");
     let bound = |key| multiplicity.and_then(|m| m.get(key)).and_then(Json::as_i64);
-    if identity_field
-        || field.get("presence").and_then(Json::as_str) != Some("required")
-        || field.get("nullable").and_then(Json::as_bool) != Some(false)
-        || bound("lower") != Some(1)
-        || bound("upper") != Some(1)
-        || field.get("defaultKind").and_then(Json::as_str) == Some("semantic")
-    {
+    let failed_rule = if identity_field {
+        Some("it must not be one of the machine's identity fields")
+    } else if field.get("presence").and_then(Json::as_str) != Some("required") {
+        Some("its presence must be required")
+    } else if field.get("nullable").and_then(Json::as_bool) != Some(false) {
+        Some("it must not be nullable")
+    } else if bound("lower") != Some(1) || bound("upper") != Some(1) {
+        Some("its multiplicity must be 1..1")
+    } else if field.get("defaultKind").and_then(Json::as_str) == Some("semantic") {
+        Some("it must not declare a semantic default")
+    } else {
+        None
+    };
+    if let Some(rule) = failed_rule {
         sink.emit(
             at,
             INVALID_STATE_FIELD,
-            format!("state field `{name}` must be required, non-null, 1..1, without a semantic default and outside the identity fields"),
+            format!("state field `{name}` is refused: {rule}"),
         );
         return;
     }
@@ -584,7 +591,7 @@ fn state_field(
             at,
             INVALID_STATE_FIELD,
             format!(
-                "state field `{name}` has type `{}`; a state field's type must be a local closed enumeration (an `enum` or an enumeration construct with unknownPolicy reject), not a scalar such as String",
+                "state field `{name}` has type `{}`; a state field's type must be a local closed enumeration (an `enum` or an enumeration construct with unknownPolicy reject) whose nullary cases match the machine's effective states one-to-one; a scalar type is not accepted",
                 field.get("typeRef").and_then(Json::as_str).unwrap_or("unknown")
             ),
         );
