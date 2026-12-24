@@ -255,7 +255,9 @@ fn tc_1320_a_declared_dependency_on_a_locked_package_is_not_a_pin_move_change() 
             format!("[package]\nname = \"member\"\n\n[dependencies]\n{dependencies}"),
         )])
     };
-    let current = MOVED_LOCK.replace(" \"trace\",\n]", " \"trace\",\n \"shared-two\",\n]");
+    let member = "\"pin\",\n \"shared\",\n \"trace\",\n";
+    assert!(MOVED_LOCK.contains(member));
+    let current = MOVED_LOCK.replacen(member, &format!("{member} \"shared-two\",\n"), 1);
     let base = format!("{BASE_LOCK}\n[[package]]\nname = \"shared-two\"\nversion = \"1.0.0\"\n");
     let strip = |declared: &str| {
         without_declared_additions(&manifest(""), &manifest(declared), &base, &current)

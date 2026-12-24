@@ -666,7 +666,7 @@ fn payload_pair(plan: &Plan, case: usize) -> Pair {
             broken["attrs"]["k0"] = json!("x".repeat(plan.text_min - 1));
             "map value below the text minimum"
         }
-        2 if (case / 6) % 2 == 0 => {
+        2 if (case / 6).is_multiple_of(2) => {
             broken["elapsed"] = json!(plan.count_max + 1);
             "integer above its maximum"
         }

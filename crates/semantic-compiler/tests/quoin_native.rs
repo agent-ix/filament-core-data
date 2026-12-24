@@ -523,7 +523,11 @@ fn check_mappings(
             "alias collision",
         ),
         (
-            changed.replacen("| --- | --- | --- |", "| --- |", 1),
+            changed.replacen(
+                "| ID | Criteria | Verification |\n|---|---|---|",
+                "| ID | Criteria | Verification |\n|---|",
+                1,
+            ),
             "malformed acceptance separator",
         ),
         (
