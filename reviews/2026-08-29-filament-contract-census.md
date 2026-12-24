@@ -29,8 +29,10 @@ relationships:
 > - Recommendation 3 no longer applies: the Avro boundary is
 >   [retired](../docs/semantic-data-system/legacy-avro-retirement.md) and
 >   [TypeSpec is the structural source](../docs/semantic-data-system/adr/0005-typespec-structural-source.md).
-> - The semantic-module reviews that recommendation 4 waits on are complete
->   (quoin#288 and quoin#289).
+> - The semantic-module reviews that recommendation 4 waits on ran
+>   (quoin#288 and quoin#289). Quoin later withdrew the quoin#288 audit and
+>   deleted its retained output in
+>   [quoin#654](https://github.com/agent-ix/quoin/pull/654) (2026-09-29).
 
 ## Summary
 

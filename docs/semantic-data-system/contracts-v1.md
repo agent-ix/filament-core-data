@@ -814,8 +814,10 @@ legacy path. Those actions remain separately ticketed and gated.
 
 The structural-source decision is recorded: the owner selected TypeSpec on
 [issue #4](https://github.com/agent-ix/filament-core-data/issues/4)
-(2026-09-03, ADR-0005). This document remains provisional on issue #9 only for
-its IR field set and must not trigger downstream adoption on its own.
+(2026-09-03, ADR-0005). This document remains provisional only for its IR field
+set, until that set is frozen under
+[FR-135](../../spec/functional/FR-135-freeze-the-first-contract-major.md), and
+must not trigger downstream adoption on its own.
 
 ### Semantic IR package revisions
 
