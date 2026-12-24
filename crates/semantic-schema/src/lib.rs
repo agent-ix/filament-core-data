@@ -323,7 +323,7 @@ pub fn semantic_core_by_name(name: &str) -> Option<&'static str> {
 }
 
 /// Independently selected semantic-core 0.5.0 relationship schemas. Load these
-/// by their full identifiers alongside their 0.4.4 shared dependencies.
+/// by their full identifiers alongside their 0.4.5 shared dependencies.
 pub const RELATION_CARRIER_SCHEMAS: &[(&str, &str)] = &[
     (
         "RelationDecl.json",

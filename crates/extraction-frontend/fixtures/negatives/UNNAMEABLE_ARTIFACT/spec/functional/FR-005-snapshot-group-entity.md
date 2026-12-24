@@ -1,11 +1,11 @@
 ---
 id: FR-005
-title: Snapshot Group Entity
+title: 123 456
 object: entity
 type: entity
 ---
 
-# FR-005: Snapshot Group Entity
+# FR-005: 123 456
 
 ## Description
 

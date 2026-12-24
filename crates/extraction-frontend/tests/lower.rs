@@ -691,18 +691,20 @@ fn applicability_doc(kind: &str, scalar: &str, keyword: &str) -> Value {
         other => panic!("unknown kind {other}"),
     }
     let operands = match keyword {
-        "min" | "max" | "exclusiveMin" | "exclusiveMax" => {
-            if matches!(scalar, "integer" | "decimal") {
-                json!({"value": "1"})
-            } else {
-                json!({"value": 1})
-            }
-        }
+        "min" | "max" | "exclusiveMin" | "exclusiveMax" => match scalar {
+            "integer" | "decimal" => json!({"value": "1"}),
+            "date" => json!({"value": "2020-01-01"}),
+            "datetime" => json!({"value": "2020-01-01T00:00:00Z"}),
+            "duration" => json!({"value": "PT1S"}),
+            _ => json!({"value": 1}),
+        },
         "minLength" | "maxLength" => json!({"value": 1}),
         "pattern" => json!({"regex": "^a$", "dialect": "ecma-262"}),
         "enumValues" => {
             if matches!(scalar, "integer" | "decimal") {
                 json!({"values": ["1"]})
+            } else if scalar == "boolean" {
+                json!({"values": [true]})
             } else if matches!(scalar, "float32" | "float64") {
                 json!({"values": [1]})
             } else {
@@ -727,15 +729,23 @@ fn applicability_doc(kind: &str, scalar: &str, keyword: &str) -> Value {
     if scalar == "decimal" {
         field["decimal"] = json!({"precision": 10, "scale": 2});
     }
+    let constraint = json!({
+        "identity": "ix://agent-ix/test/constraint/r-f-k",
+        "keyword": keyword, "operands": operands,
+        "appliesTo": applies_to,
+        "diagnosticCode": "agent-ix.test.F_K", "origin": origin
+    });
+    // A constraint that names a field belongs in that field's own list.
+    let type_constraints = if scalar == "decimal" {
+        field["constraints"] = json!([constraint]);
+        json!([])
+    } else {
+        json!([constraint])
+    };
     let record = json!({
         "identity": "ix://agent-ix/test/R", "displayName": "R", "kind": "record",
         "roles": [], "origin": origin, "extensions": [], "unknownPolicy": "reject",
-        "constraints": [{
-            "identity": "ix://agent-ix/test/constraint/r-f-k",
-            "keyword": keyword, "operands": operands,
-            "appliesTo": applies_to,
-            "diagnosticCode": "agent-ix.test.F_K", "origin": origin
-        }],
+        "constraints": type_constraints,
         "fields": [field]
     });
     json!({"ir": {
@@ -802,6 +812,7 @@ fn tc_1225_min_on_string_is_blocking_constraint_not_applicable_and_the_reader_ag
         ("scalar", "datetime"),
         ("scalar", "duration"),
         ("scalar", "uuid"),
+        ("scalar", "any"),
         ("record", ""),
         ("enum", ""),
         ("union", ""),
@@ -838,6 +849,10 @@ fn tc_1225_min_on_string_is_blocking_constraint_not_applicable_and_the_reader_ag
         }
     }
     assert_eq!(pairs, kinds.len() * KEYWORDS.len());
+    // An enumeration takes no enumValues, and neither does the `any` scalar
+    // (FR-029-AC-10, AC-11).
+    assert!(!applies_to("enumValues", "enumeration", ""));
+    assert!(!applies_to("enumValues", "scalar", "any"));
     // An alias resolves through to its target: the reader decides on the
     // string scalar behind it, and so does the table on the resolved kind.
     let doc = applicability_doc("alias", "", "min");
@@ -1324,7 +1339,7 @@ fn tc_1334_status_and_status_collide_and_repeated_or_colliding_constraints_are_d
         ))
     );
     assert!(
-        unnameable[0].message.contains("Snapshot Group Entity"),
+        unnameable[0].message.contains("123 456"),
         "{}",
         unnameable[0].message
     );
@@ -1592,5 +1607,31 @@ fn tc_1347_equal_status_names_refuse_at_the_second_document_and_mint_no_field_tw
             .any(|t| t.display_name == "String"),
         "FR-007 lowers to its own type/String: {:?}",
         shadowed.lowered.types
+    );
+}
+
+#[trace("TC-1334", "FR-093-AC-13")]
+#[test]
+fn a_multi_word_title_without_a_name_lowers_to_an_upper_camel_case_type() {
+    let root = tempfile::tempdir().expect("tempdir");
+    scratch_spec(root.path());
+    write_fixture(
+        root.path(),
+        "spec/functional/FR-001-change-lifecycle.md",
+        "---\nid: FR-001\ntitle: Change lifecycle\nobject: entity\ntype: entity\n---\n# Change lifecycle\n\n## Properties\n\n| Field | Type | Multiplicity | Constraints |\n| --- | --- | --- | --- |\n| id | UUID | 1 | identity |\n",
+    );
+    let lift = lift_at(root.path(), &[&business_module(), &edge_vocabulary()]);
+    assert!(
+        with_code(&lift.lowered.diagnostics, Code::UnnameableArtifact).is_empty(),
+        "{:?}",
+        lift.lowered.diagnostics
+    );
+    assert!(
+        lift.lowered
+            .types
+            .iter()
+            .any(|t| t.display_name == "ChangeLifecycle"),
+        "{:?}",
+        lift.lowered.types
     );
 }

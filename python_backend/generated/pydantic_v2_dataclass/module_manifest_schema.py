@@ -177,6 +177,14 @@ class AmbiguityTermEntry:
 type AllowedLink = Annotated[str, Field(min_length=1)]
 
 
+type AllowedLinks = Annotated[
+    list[AllowedLink],
+    Field(
+        description='Link verbs a document of this type may use: a list of verbs, each allowed against any target, or a map from verb to allowed target tokens as on ObjectTypeEntry.'
+    ),
+]
+
+
 @dataclass(config=ConfigDict(extra='forbid', regex_engine="python-re"))
 class DataSchema:
     schema: Annotated[
@@ -216,6 +224,23 @@ class IterateOver:
     kind: Kind
     section_path: list[SectionPathItem]
     depth: Annotated[int | None, Field(ge=1)] = None
+
+
+type From = Annotated[
+    str, Field(description='Archetypes the value is read from.', pattern='\\S')
+]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class ChildValueWarning:
+    column: Annotated[str, Field(pattern='\\S')]
+    value: Annotated[str, Field(pattern='\\S')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class ColumnSource:
+    column: str
+    section: str
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
@@ -310,6 +335,14 @@ class ConstructDeclaration:
     ] = None
 
 
+type KindTargetsAdditionalPropertyItem = Annotated[str, Field(pattern='\\S')]
+
+
+type KindTargetsAdditionalProperty = Annotated[
+    list[KindTargetsAdditionalPropertyItem], Field(min_length=1)
+]
+
+
 type Section = Annotated[
     str,
     Field(
@@ -320,6 +353,11 @@ type Section = Annotated[
 
 
 type Target2 = Annotated[str, Field(min_length=1)]
+
+
+class EdgeDirection(StrEnum):
+    incoming = 'incoming'
+    outgoing = 'outgoing'
 
 
 class Category1(StrEnum):
@@ -357,12 +395,67 @@ class EdgeTypeEntry:
     ] = None
 
 
+type From1 = Annotated[
+    str, Field(description='Archetypes of the judged documents.', pattern='\\S')
+]
+
+
+class Rule1(Enum):
+    not_below = 'not_below'
+
+
+type To = Annotated[
+    str, Field(description='Archetypes of the target document.', pattern='\\S')
+]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FlowAddRemediation:
+    direction: EdgeDirection
+    edge: Annotated[str, Field(pattern='\\S')]
+    field: Annotated[str, Field(pattern='\\S')]
+    from_: Annotated[str, Field(alias='from', pattern='\\S')]
+    value: Annotated[str, Field(pattern='\\S')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FlowRemoveRemediation:
+    direction: EdgeDirection
+    edge: Annotated[str, Field(pattern='\\S')]
+
+
+type Remediation = Annotated[str, Field(pattern='\\S')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FlowSetRemediation:
+    field: Annotated[str, Field(pattern='\\S')]
+    value: Annotated[str, Field(pattern='\\S')]
+
+
 @dataclass(config=ConfigDict(extra='allow'))
 class GrammarEntry:
     name: Annotated[str, Field(min_length=1)]
     description: str | None = None
     doc_kinds: list[DocKind] | None = None
     version: Annotated[str | None, Field(min_length=1)] = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class KeyProduct:
+    keys: Annotated[
+        dict[str, ColumnSource],
+        Field(
+            description='Column of this table -> source of its values, in the order a combination is named.',
+            min_length=1,
+        ),
+    ]
+    references: Annotated[
+        dict[str, ColumnSource] | None,
+        Field(
+            description='Column whose cells must come from the source but are not part of the combination.'
+        ),
+    ] = None
 
 
 class Severity(Enum):
@@ -435,6 +528,12 @@ class LocatorAssert:
     ] = None
     id_column: Annotated[str | None, Field(min_length=1)] = None
     id_pattern: Annotated[str | None, Field(min_length=1)] = None
+    key_product: Annotated[
+        KeyProduct | None,
+        Field(
+            description="The rows cover each combination of the key columns' values exactly once (table_row only)."
+        ),
+    ] = None
     level: Annotated[int | None, Field(ge=1, le=6)] = None
     matches: Annotated[
         str | None,
@@ -449,7 +548,7 @@ class LocatorAssert:
     ] = None
 
 
-class From(StrEnum):
+class From2(StrEnum):
     frontmatter_field = 'frontmatter_field'
     section_body = 'section_body'
     code_block = 'code_block'
@@ -460,13 +559,55 @@ class From(StrEnum):
 
 @dataclass
 class LocatorPrimitive:
-    from_: Annotated[From, Field(alias='from')]
+    from_: Annotated[From2, Field(alias='from')]
     assert_: Annotated[LocatorAssert | None, Field(alias='assert')] = None
     regex: str | None = None
     required: bool = True
 
 
+type NameListItem = Annotated[str, Field(pattern='\\S')]
+
+
+type NameList = Annotated[list[NameListItem], Field(min_length=1)]
+
+
 type Role = Annotated[str, Field(min_length=1)]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class OrderFrom:
+    archetype: Annotated[str, Field(pattern='\\S')]
+    field: Annotated[str, Field(pattern='\\S')]
+
+
+class Declaration(Enum):
+    frontmatter = 'frontmatter'
+    relationship_row = 'relationship_row'
+
+
+class EdgeFields(Enum):
+    string = 'string'
+    boolean = 'boolean'
+    integer = 'integer'
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class PathFamily:
+    declarations: Annotated[list[Declaration], Field(min_length=1)]
+    edge_fields: Annotated[
+        dict[str, EdgeFields],
+        Field(description='Scalar types of the metadata fields of an edge.'),
+    ]
+    from_types: Annotated[list[str], Field(min_length=1)]
+    to_types: Annotated[list[str], Field(min_length=1)]
+    verb: Annotated[str, Field(min_length=1)]
+    metadata_field: Annotated[
+        str | None,
+        Field(
+            description='Source property holding the metadata of its edges.',
+            min_length=1,
+        ),
+    ] = None
 
 
 type DocumentType = Annotated[str, Field(min_length=1)]
@@ -480,6 +621,22 @@ class PlainLanguageProfile:
     document_types: list[DocumentType] | None = None
     ignored_uppercase_terms: list[str] | None = None
     known_acronyms: dict[str, str] | None = None
+
+
+class Direction(Enum):
+    forward = 'forward'
+    reverse = 'reverse'
+
+
+class MinimumConfidence(Enum):
+    declared = 'declared'
+    verified = 'verified'
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class PolicyDisposition:
+    directions: list[Direction]
+    minimum_confidence: MinimumConfidence
 
 
 class Shape1(Enum):
@@ -513,13 +670,21 @@ type RecordVersion = Annotated[
 ]
 
 
-class Direction(Enum):
+type From3 = Annotated[
+    str, Field(description='Archetypes of the judged documents.', pattern='\\S')
+]
+
+
+class Direction1(Enum):
     outgoing = 'outgoing'
     incoming = 'incoming'
     either = 'either'
 
 
 type Edge = Annotated[str, Field(min_length=1)]
+
+
+type RecordKey = Annotated[str, Field(pattern='\\S')]
 
 
 type ToItem = Annotated[str, Field(min_length=1)]
@@ -545,42 +710,105 @@ class StatusVocabulary:
     retired: list[str] | None = None
 
 
+class Kind2(Enum):
+    unique_ids = 'unique_ids'
+    all_pairs_unequal = 'all_pairs_unequal'
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class TableAssertion:
+    kind: Kind2
+    name: Annotated[str, Field(pattern='\\S')]
+    left_column: Annotated[str | None, Field(pattern='\\S')] = None
+    left_target: Annotated[str | None, Field(pattern='\\S')] = None
+    right_column: Annotated[str | None, Field(pattern='\\S')] = None
+    right_target: Annotated[str | None, Field(pattern='\\S')] = None
+    target: Annotated[str | None, Field(pattern='\\S')] = None
+
+
 class Language(Enum):
+    qsl = 'qsl'
+
+
+class Syntax(Enum):
+    comment = 'comment'
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class TraceFormalizesForm:
+    language: Language
+    name: Annotated[str, Field(min_length=1)]
+    pattern: Annotated[str, Field(min_length=1)]
+    syntax: Syntax
+    template: str | None = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class TraceIdQualifier:
+    prefix: Annotated[str, Field(pattern='^\\S+$')]
+    repository: Annotated[
+        str,
+        Field(
+            description='`<org>/<repo>`.',
+            pattern='^[^/]*[^/\\s][^/]*/[^/]*[^/\\s][^/]*$',
+        ),
+    ]
+
+
+class Language1(Enum):
     rust = 'rust'
     python = 'python'
     typescript = 'typescript'
     ts = 'ts'
+    c = 'c'
+    cpp = 'cpp'
+    shell = 'shell'
 
 
-class Syntax(Enum):
+class Syntax1(Enum):
     rust_attribute = 'rust_attribute'
     python_decorator = 'python_decorator'
+    typescript_decorator = 'typescript_decorator'
+    typescript_wrapper = 'typescript_wrapper'
+    comment = 'comment'
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
 class TraceImplementsForm:
-    language: Language
+    language: Language1
     name: Annotated[str, Field(min_length=1)]
     pattern: Annotated[str, Field(min_length=1)]
     syntax: Annotated[
-        Syntax | None,
+        Syntax1 | None,
         Field(
-            description='A Rust attribute or Python decorator attached to a declaration in the corresponding language.'
+            description='How the tag is attached to a declaration in the corresponding language.'
         ),
     ] = None
     template: str | None = None
 
 
+class Syntax2(Enum):
+    comment = 'comment'
+
+
 @dataclass(config=ConfigDict(extra='forbid'))
 class TraceMarkerForm:
-    language: Language
+    language: Language1
     name: Annotated[str, Field(min_length=1)]
     pattern: Annotated[str, Field(min_length=1)]
+    entry_paths: Annotated[
+        list[str] | None,
+        Field(
+            description='Path globs of the shell files whose tag binds an entry point (shell only).'
+        ),
+    ] = None
+    syntax: Syntax2 | None = None
     template: str | None = None
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
 class TraceTagGrammar:
+    formalizes: list[TraceFormalizesForm] | None = None
     implements: list[TraceImplementsForm] | None = None
     markers: list[TraceMarkerForm] | None = None
 
@@ -590,16 +818,34 @@ class Evidence(Enum):
     reference_only = 'reference-only'
 
 
-class From1(Enum):
+class From4(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
+    frontmatter_id = 'frontmatter_id'
+
+
+type IdColumn = Annotated[
+    str,
+    Field(
+        description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.',
+        min_length=1,
+    ),
+]
+
+
+type RequiredReference = Annotated[str, Field(pattern='\\S')]
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
 class TraceTarget1:
     archetype: Annotated[str, Field(min_length=1)]
-    id_column: Annotated[str, Field(min_length=1)]
+    id_column: Annotated[
+        IdColumn | NameList,
+        Field(
+            description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.'
+        ),
+    ]
     name: Annotated[str, Field(min_length=1)]
     section: Annotated[
         Section | SectionList,
@@ -607,12 +853,24 @@ class TraceTarget1:
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
     ]
+    all_children_value_warning: ChildValueWarning | None = None
     evidence: Annotated[Evidence | None, Field(description='Defaults to source.')] = (
         None
     )
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     from_: Annotated[
-        From1 | None, Field(alias='from', description='Defaults to table_row.')
+        From4 | None, Field(alias='from', description='Defaults to table_row.')
+    ] = None
+    parent_id_column: Annotated[
+        str | None,
+        Field(description="Column holding the parent row's id.", pattern='\\S'),
+    ] = None
+    parent_target: Annotated[
+        str | None,
+        Field(
+            description='Name of the trace target whose ids these rows name as their parent.',
+            pattern='\\S',
+        ),
     ] = None
     pattern: Annotated[
         str | None,
@@ -622,12 +880,19 @@ class TraceTarget1:
         ),
     ] = None
     required: bool = True
+    required_references: Annotated[
+        list[RequiredReference] | None,
+        Field(
+            description='Names of the document_references that must reference each minted id.'
+        ),
+    ] = None
 
 
-class From2(Enum):
+class From5(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
+    frontmatter_id = 'frontmatter_id'
     list_item_1 = 'list_item'
     heading_1 = 'heading'
 
@@ -635,7 +900,7 @@ class From2(Enum):
 @dataclass(config=ConfigDict(extra='forbid'))
 class TraceTarget2:
     archetype: Annotated[str, Field(min_length=1)]
-    from_: Annotated[From2, Field(alias='from', description='Defaults to table_row.')]
+    from_: Annotated[From5, Field(alias='from', description='Defaults to table_row.')]
     name: Annotated[str, Field(min_length=1)]
     pattern: Annotated[
         str,
@@ -650,23 +915,106 @@ class TraceTarget2:
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
     ]
+    all_children_value_warning: ChildValueWarning | None = None
     evidence: Annotated[Evidence | None, Field(description='Defaults to source.')] = (
         None
     )
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
-    id_column: Annotated[str | None, Field(min_length=1)] = None
+    id_column: Annotated[
+        IdColumn | NameList | None,
+        Field(
+            description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.'
+        ),
+    ] = None
+    parent_id_column: Annotated[
+        str | None,
+        Field(description="Column holding the parent row's id.", pattern='\\S'),
+    ] = None
+    parent_target: Annotated[
+        str | None,
+        Field(
+            description='Name of the trace target whose ids these rows name as their parent.',
+            pattern='\\S',
+        ),
+    ] = None
     required: bool = True
+    required_references: Annotated[
+        list[RequiredReference] | None,
+        Field(
+            description='Names of the document_references that must reference each minted id.'
+        ),
+    ] = None
+
+
+class From6(Enum):
+    table_row = 'table_row'
+    list_item = 'list_item'
+    heading = 'heading'
+    frontmatter_id = 'frontmatter_id'
+    frontmatter_id_1 = 'frontmatter_id'
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class TraceTarget3:
+    archetype: Annotated[str, Field(min_length=1)]
+    from_: Annotated[From6, Field(alias='from', description='Defaults to table_row.')]
+    name: Annotated[str, Field(min_length=1)]
+    all_children_value_warning: ChildValueWarning | None = None
+    evidence: Annotated[Evidence | None, Field(description='Defaults to source.')] = (
+        None
+    )
+    exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
+    id_column: Annotated[
+        IdColumn | NameList | None,
+        Field(
+            description='Column holding the id, or any-of list of columns. `*` is the only metacharacter.'
+        ),
+    ] = None
+    parent_id_column: Annotated[
+        str | None,
+        Field(description="Column holding the parent row's id.", pattern='\\S'),
+    ] = None
+    parent_target: Annotated[
+        str | None,
+        Field(
+            description='Name of the trace target whose ids these rows name as their parent.',
+            pattern='\\S',
+        ),
+    ] = None
+    pattern: Annotated[
+        str | None,
+        Field(
+            description='Regex with a capture group, for from: list_item or heading.',
+            min_length=1,
+        ),
+    ] = None
+    required: bool = True
+    required_references: Annotated[
+        list[RequiredReference] | None,
+        Field(
+            description='Names of the document_references that must reference each minted id.'
+        ),
+    ] = None
+    section: Annotated[
+        Section | SectionList | None,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
+        ),
+    ] = None
 
 
 type TraceTarget = Annotated[
-    TraceTarget1 | TraceTarget2,
+    TraceTarget1 | TraceTarget2 | TraceTarget3,
     Field(
-        description='A document section whose rows or items mint trace ids. `from` (default table_row) selects the shape: table_row reads `id_column`; list_item and heading read capture group 1 of `pattern`.'
+        description="A declaration that mints trace ids from documents. `from` (default table_row) selects the source: table_row reads `id_column`; list_item and heading read capture group 1 of `pattern`; frontmatter_id reads the document's frontmatter id."
     ),
 ]
 
 
 type AcyclicEdge = Annotated[str, Field(min_length=1)]
+
+
+type DesignRelation = Annotated[str, Field(pattern='\\S')]
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
@@ -684,13 +1032,51 @@ class VerificationMethodEntry:
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
+class ViaHop:
+    archetype: Annotated[str, Field(pattern='\\S')]
+    direction: EdgeDirection
+    edges: NameList
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
 class VocabularyCoverage:
     check: Annotated[str, Field(pattern='^[^\\s:]+$')]
     field: Annotated[str, Field(min_length=1)]
     from_: Annotated[str, Field(alias='from', min_length=1)]
     name: Annotated[str, Field(min_length=1)]
+    enabled_when_any: Annotated[
+        list[str] | None,
+        Field(
+            description='The check runs only when a document of one of these archetypes exists.'
+        ),
+    ] = None
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     justified_absence_field: str | None = None
+
+
+type From7 = Annotated[
+    str, Field(description='Archetypes of the judged documents.', pattern='\\S')
+]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class VocabularyRule:
+    carried: Annotated[
+        str, Field(description='Name of the carried_fields entry.', pattern='\\S')
+    ]
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    field: Annotated[str, Field(pattern='\\S')]
+    from_: Annotated[
+        From7 | NameList,
+        Field(alias='from', description='Archetypes of the judged documents.'),
+    ]
+    name: Annotated[str, Field(pattern='\\S')]
 
 
 @dataclass
@@ -734,6 +1120,16 @@ class ArchetypeEntry:
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
+class CarriedField:
+    from_: Annotated[
+        From | NameList,
+        Field(alias='from', description='Archetypes the value is read from.'),
+    ]
+    key: Annotated[str, Field(description='Frontmatter key.', pattern='\\S')]
+    name: Annotated[str, Field(pattern='^[a-z][a-z0-9_]*$')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
 class DocumentReference:
     archetype: Annotated[str, Field(min_length=1)]
     column: Annotated[str, Field(min_length=1)]
@@ -759,9 +1155,73 @@ class DocumentReference:
     ]
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     expand_ranges: bool = False
+    kind_column: Annotated[
+        str | None, Field(description="Column holding the row's kind.", pattern='\\S')
+    ] = None
+    kind_targets: Annotated[
+        dict[str, KindTargetsAdditionalProperty] | None,
+        Field(
+            description='Kind -> the names in `targets` that a row of this kind may reference.',
+            min_length=1,
+        ),
+    ] = None
     row_id_column: str | None = None
     status_column: str | None = None
     strip_annotations: bool = False
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class EdgeCondition:
+    direction: EdgeDirection
+    other: NameList
+    verb: Annotated[str, Field(pattern='\\S')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FieldConsistency:
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    direction: EdgeDirection
+    edges: NameList
+    field: Annotated[str, Field(pattern='\\S')]
+    from_: Annotated[
+        From1 | NameList,
+        Field(alias='from', description='Archetypes of the judged documents.'),
+    ]
+    name: Annotated[str, Field(pattern='\\S')]
+    order_from: OrderFrom
+    rule: Rule1
+    to: Annotated[
+        To | NameList, Field(description='Archetypes of the target document.')
+    ]
+    to_field: Annotated[str, Field(pattern='\\S')]
+    via: Annotated[
+        ViaHop | None,
+        Field(
+            description='The document between the `from` document and the target, when no edge joins them directly.'
+        ),
+    ] = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FlowRemediation:
+    description: Annotated[str, Field(pattern='\\S')]
+    name: Annotated[str, Field(pattern='\\S')]
+    adds: FlowAddRemediation | None = None
+    removes: FlowRemoveRemediation | None = None
+    sets: FlowSetRemediation | None = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FlowStep:
+    direction: EdgeDirection
+    edge: Annotated[str, Field(pattern='\\S')]
+    to: NameList
 
 
 type Locator1 = Annotated[
@@ -789,6 +1249,10 @@ class ObligationSource1:
     archetype: Annotated[str | None, Field(min_length=1)] = None
     combinatorial: CombinatorialColumns | None = None
     criticality_column: str | None = None
+    criticality_field: Annotated[
+        str | None,
+        Field(description='Frontmatter field holding the criticality.', pattern='\\S'),
+    ] = None
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     id_format: Annotated[
         str | None, Field(description='Template naming {document} and/or {row}.')
@@ -819,6 +1283,10 @@ class ObligationSource2:
     statement_column: Annotated[str, Field(min_length=1)]
     combinatorial: CombinatorialColumns | None = None
     criticality_column: str | None = None
+    criticality_field: Annotated[
+        str | None,
+        Field(description='Frontmatter field holding the criticality.', pattern='\\S'),
+    ] = None
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     method_column: str | None = None
     parameters: dict[str, str] | None = None
@@ -834,65 +1302,19 @@ type ObligationSource = Annotated[
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
-class Where:
+class PathPolicy:
+    families: Annotated[
+        dict[str, PolicyDisposition],
+        Field(description='`<package>:<family>` -> disposition.'),
+    ]
+    id: Annotated[str, Field(min_length=1)]
+    version: Annotated[str, Field(min_length=1)]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class WhereSelector:
     field: Annotated[str, Field(pattern='\\S')]
     values: Annotated[list[WhereValue], Field(min_length=1)]
-
-
-@dataclass(config=ConfigDict(extra='forbid'))
-class RequiredRelation:
-    check: Annotated[
-        str,
-        Field(
-            description='The <check> half of a `trace:<check>` severity key.',
-            pattern='^[^\\s:]+$',
-        ),
-    ]
-    direction: Direction
-    edges: Annotated[
-        list[Edge],
-        Field(
-            description='Accepted edge verbs; any one satisfies the relation.',
-            min_length=1,
-        ),
-    ]
-    from_: Annotated[str, Field(alias='from', min_length=1)]
-    name: Annotated[str, Field(min_length=1)]
-    exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
-    to: Annotated[
-        list[ToItem] | None,
-        Field(description='Accepted archetypes at the other end; empty means any.'),
-    ] = None
-    where: Annotated[
-        Where | None,
-        Field(
-            description='Narrows the obliged `from` documents to those whose frontmatter `field` holds one of `values` (FR-149-AC-10; semantics in quire-rs FR-058). Uniqueness of `values` after trim and ASCII case folding is not expressible in JSON Schema; the loader enforces it.'
-        ),
-    ] = None
-
-
-@dataclass(config=ConfigDict(extra='forbid'))
-class TraceabilityModel:
-    acyclic_edges: Annotated[
-        list[AcyclicEdge] | None,
-        Field(description='Edge verbs that must not form a cycle.'),
-    ] = None
-    document_references: list[DocumentReference] | None = None
-    exclude: Annotated[
-        list[str] | None,
-        Field(description='Document path globs holding no traceable data.'),
-    ] = None
-    obligations: list[ObligationSource] | None = None
-    required_relations: list[RequiredRelation] | None = None
-    source_exclude: Annotated[
-        list[str] | None,
-        Field(description='Code-root path globs holding no traceable source.'),
-    ] = None
-    status: StatusVocabulary | None = None
-    trace_tags: TraceTagGrammar | None = None
-    trace_targets: list[TraceTarget] | None = None
-    vocabularies: ColumnVocabularies | None = None
-    vocabulary_coverage: list[VocabularyCoverage] | None = None
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
@@ -911,6 +1333,15 @@ class BodyExtraction:
         ),
     ]
     emit_edges: list[EmitEdge] | None = None
+
+
+type FlowPath = Annotated[
+    list[FlowStep],
+    Field(
+        description='Steps from the subject document; no steps means the subject itself.',
+        max_length=2,
+    ),
+]
 
 
 @dataclass(config=ConfigDict(extra='allow', regex_engine="python-re"))
@@ -940,12 +1371,86 @@ class ObjectTypeEntry:
     ] = None
 
 
+@dataclass(config=ConfigDict(extra='forbid'))
+class RequiredField:
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    field: Annotated[str, Field(pattern='\\S')]
+    from_: Annotated[
+        From3 | NameList,
+        Field(alias='from', description='Archetypes of the judged documents.'),
+    ]
+    name: Annotated[str, Field(pattern='\\S')]
+    exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
+    where: WhereSelector | None = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class RequiredRelation:
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    direction: Direction1
+    edges: Annotated[
+        list[Edge],
+        Field(
+            description='Accepted edge verbs; any one satisfies the relation.',
+            min_length=1,
+        ),
+    ]
+    from_: Annotated[str, Field(alias='from', min_length=1)]
+    name: Annotated[str, Field(min_length=1)]
+    exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
+    record_keys: Annotated[
+        list[RecordKey] | None,
+        Field(
+            description='Record keys that the two-way report carries from each document of the relation.',
+            min_length=1,
+        ),
+    ] = None
+    to: Annotated[
+        list[ToItem] | None,
+        Field(description='Accepted archetypes at the other end; empty means any.'),
+    ] = None
+    to_where: Annotated[
+        WhereSelector | None,
+        Field(description='Narrows the accepted documents at the other end.'),
+    ] = None
+    when_any: Annotated[
+        list[EdgeCondition] | None,
+        Field(
+            description='The relation is required only of a document that has one of these edges.',
+            min_length=1,
+        ),
+    ] = None
+    where: Annotated[
+        WhereSelector | None,
+        Field(
+            description='Narrows the obliged `from` documents (FR-149-AC-10; semantics in quire-rs FR-058).'
+        ),
+    ] = None
+
+
 @dataclass(config=ConfigDict(extra='forbid', regex_engine="python-re"))
 class ArtifactTypeEntry:
     frontmatter_schema_ref: Annotated[str, Field(min_length=1)]
     grammar_ref: Annotated[str, Field(min_length=1)]
     name: Annotated[str, Field(min_length=1)]
-    allowed_links: list[AllowedLink] | None = None
+    allowed_links: Annotated[
+        AllowedLinks | dict[str, list[AllowedLink]] | None,
+        Field(
+            description='Link verbs a document of this type may use: a list of verbs, each allowed against any target, or a map from verb to allowed target tokens as on ObjectTypeEntry.'
+        ),
+    ] = None
     body_extraction: Annotated[
         BodyExtraction | None,
         Field(
@@ -962,6 +1467,80 @@ class ArtifactTypeEntry:
     examples: list[Example] | None = None
     lint_rules_ref: list[LintRulesRefItem] | None = None
     record_validation: RecordValidation | None = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FlowCondition:
+    field: Annotated[str, Field(pattern='\\S')]
+    absent: bool | None = None
+    any_of: NameList | None = None
+    any_path: Annotated[list[FlowPath] | None, Field(min_length=1)] = None
+    path: FlowPath | None = None
+    present: bool | None = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FlowRule:
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    match: Annotated[list[FlowCondition], Field(min_length=1)]
+    name: Annotated[str, Field(pattern='\\S')]
+    rationale: Annotated[str, Field(pattern='\\S')]
+    subject: NameList
+    remediations: Annotated[
+        list[Remediation] | None, Field(description='Names of declared remediations.')
+    ] = None
+    unless_any: list[FlowCondition] | None = None
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class TraceabilityModel:
+    acyclic_edges: Annotated[
+        list[AcyclicEdge] | None,
+        Field(description='Edge verbs that must not form a cycle.'),
+    ] = None
+    carried_fields: list[CarriedField] | None = None
+    design_relations: Annotated[
+        list[DesignRelation] | None,
+        Field(
+            description='Names of the required_relations that the design-element report joins, in order.'
+        ),
+    ] = None
+    document_references: list[DocumentReference] | None = None
+    exclude: Annotated[
+        list[str] | None,
+        Field(description='Document path globs holding no traceable data.'),
+    ] = None
+    field_consistency: list[FieldConsistency] | None = None
+    flow_rules: list[FlowRule] | None = None
+    obligations: list[ObligationSource] | None = None
+    path_families: Annotated[
+        dict[str, PathFamily] | None,
+        Field(
+            description='`<package>:<family>` -> family declaration. The consumer checks the form of the name.'
+        ),
+    ] = None
+    path_policies: list[PathPolicy] | None = None
+    remediations: list[FlowRemediation] | None = None
+    required_fields: list[RequiredField] | None = None
+    required_relations: list[RequiredRelation] | None = None
+    source_exclude: Annotated[
+        list[str] | None,
+        Field(description='Code-root path globs holding no traceable source.'),
+    ] = None
+    status: StatusVocabulary | None = None
+    table_assertions: list[TableAssertion] | None = None
+    trace_id_qualifiers: list[TraceIdQualifier] | None = None
+    trace_tags: TraceTagGrammar | None = None
+    trace_targets: list[TraceTarget] | None = None
+    vocabularies: ColumnVocabularies | None = None
+    vocabulary: list[VocabularyRule] | None = None
+    vocabulary_coverage: list[VocabularyCoverage] | None = None
 
 
 @dataclass(config=ConfigDict(extra='forbid', regex_engine="python-re"))

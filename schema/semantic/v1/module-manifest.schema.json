@@ -504,12 +504,28 @@
 					"additionalProperties": true
 				},
 				"allowed_links": {
-					"type": "array",
-					"items": {
-						"type": "string",
-						"minLength": 1
-					},
-					"uniqueItems": true
+					"description": "Link verbs a document of this type may use: a list of verbs, each allowed against any target, or a map from verb to allowed target tokens as on ObjectTypeEntry.",
+					"oneOf": [
+						{
+							"type": "array",
+							"items": {
+								"type": "string",
+								"minLength": 1
+							},
+							"uniqueItems": true
+						},
+						{
+							"type": "object",
+							"additionalProperties": {
+								"type": "array",
+								"uniqueItems": true,
+								"items": {
+									"type": "string",
+									"minLength": 1
+								}
+							}
+						}
+					]
 				},
 				"examples": {
 					"type": "array",
@@ -804,6 +820,10 @@
 						"type": "string",
 						"minLength": 1
 					}
+				},
+				"key_product": {
+					"$ref": "#/$defs/KeyProduct",
+					"description": "The rows cover each combination of the key columns' values exactly once (table_row only)."
 				}
 			}
 		},
@@ -1137,6 +1157,12 @@
 						"$ref": "#/$defs/TraceTarget"
 					}
 				},
+				"table_assertions": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/TableAssertion"
+					}
+				},
 				"document_references": {
 					"type": "array",
 					"items": {
@@ -1148,6 +1174,12 @@
 				},
 				"trace_tags": {
 					"$ref": "#/$defs/TraceTagGrammar"
+				},
+				"trace_id_qualifiers": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/TraceIdQualifier"
+					}
 				},
 				"vocabularies": {
 					"$ref": "#/$defs/ColumnVocabularies"
@@ -1172,18 +1204,76 @@
 						"minLength": 1
 					}
 				},
+				"design_relations": {
+					"type": "array",
+					"description": "Names of the required_relations that the design-element report joins, in order.",
+					"uniqueItems": true,
+					"items": {
+						"type": "string",
+						"pattern": "\\S"
+					}
+				},
 				"vocabulary_coverage": {
 					"type": "array",
 					"items": {
 						"$ref": "#/$defs/VocabularyCoverage"
+					}
+				},
+				"carried_fields": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/CarriedField"
+					}
+				},
+				"field_consistency": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/FieldConsistency"
+					}
+				},
+				"required_fields": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/RequiredField"
+					}
+				},
+				"vocabulary": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/VocabularyRule"
+					}
+				},
+				"flow_rules": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/FlowRule"
+					}
+				},
+				"path_policies": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/PathPolicy"
+					}
+				},
+				"path_families": {
+					"type": "object",
+					"description": "`<package>:<family>` -> family declaration. The consumer checks the form of the name.",
+					"additionalProperties": {
+						"$ref": "#/$defs/PathFamily"
+					}
+				},
+				"remediations": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/FlowRemediation"
 					}
 				}
 			}
 		},
 		"TraceTarget": {
 			"type": "object",
-			"description": "A document section whose rows or items mint trace ids. `from` (default table_row) selects the shape: table_row reads `id_column`; list_item and heading read capture group 1 of `pattern`.",
-			"required": ["name", "archetype", "section"],
+			"description": "A declaration that mints trace ids from documents. `from` (default table_row) selects the source: table_row reads `id_column`; list_item and heading read capture group 1 of `pattern`; frontmatter_id reads the document's frontmatter id.",
+			"required": ["name", "archetype"],
 			"additionalProperties": false,
 			"properties": {
 				"name": {
@@ -1214,8 +1304,16 @@
 					]
 				},
 				"id_column": {
-					"type": "string",
-					"minLength": 1
+					"description": "Column holding the id, or any-of list of columns. `*` is the only metacharacter.",
+					"oneOf": [
+						{
+							"type": "string",
+							"minLength": 1
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
 				},
 				"required": {
 					"type": "boolean",
@@ -1226,18 +1324,40 @@
 					"description": "Defaults to source."
 				},
 				"from": {
-					"enum": ["table_row", "list_item", "heading"],
+					"enum": ["table_row", "list_item", "heading", "frontmatter_id"],
 					"description": "Defaults to table_row."
 				},
 				"pattern": {
 					"type": "string",
 					"minLength": 1,
 					"description": "Regex with a capture group, for from: list_item or heading."
+				},
+				"parent_target": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Name of the trace target whose ids these rows name as their parent."
+				},
+				"parent_id_column": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Column holding the parent row's id."
+				},
+				"required_references": {
+					"type": "array",
+					"description": "Names of the document_references that must reference each minted id.",
+					"uniqueItems": true,
+					"items": {
+						"type": "string",
+						"pattern": "\\S"
+					}
+				},
+				"all_children_value_warning": {
+					"$ref": "#/$defs/ChildValueWarning"
 				}
 			},
 			"oneOf": [
 				{
-					"required": ["id_column"],
+					"required": ["section", "id_column"],
 					"not": {
 						"anyOf": [
 							{
@@ -1247,7 +1367,7 @@
 								"required": ["from"],
 								"properties": {
 									"from": {
-										"enum": ["list_item", "heading"]
+										"enum": ["list_item", "heading", "frontmatter_id"]
 									}
 								}
 							}
@@ -1255,17 +1375,53 @@
 					}
 				},
 				{
-					"required": ["from", "pattern"],
+					"required": ["from", "section", "pattern"],
 					"properties": {
 						"from": {
 							"enum": ["list_item", "heading"]
 						}
 					},
 					"not": {
-						"required": ["id_column"]
+						"anyOf": [
+							{
+								"required": ["id_column"]
+							},
+							{
+								"required": ["parent_target"]
+							}
+						]
+					}
+				},
+				{
+					"required": ["from"],
+					"properties": {
+						"from": {
+							"enum": ["frontmatter_id"]
+						}
+					},
+					"not": {
+						"anyOf": [
+							{
+								"required": ["section"]
+							},
+							{
+								"required": ["id_column"]
+							},
+							{
+								"required": ["pattern"]
+							},
+							{
+								"required": ["parent_target"]
+							}
+						]
 					}
 				}
-			]
+			],
+			"dependentRequired": {
+				"parent_target": ["parent_id_column"],
+				"parent_id_column": ["parent_target"],
+				"all_children_value_warning": ["parent_target"]
+			}
 		},
 		"DocumentReference": {
 			"type": "object",
@@ -1337,7 +1493,29 @@
 				"strip_annotations": {
 					"type": "boolean",
 					"default": false
+				},
+				"kind_column": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Column holding the row's kind."
+				},
+				"kind_targets": {
+					"type": "object",
+					"description": "Kind -> the names in `targets` that a row of this kind may reference.",
+					"minProperties": 1,
+					"additionalProperties": {
+						"type": "array",
+						"minItems": 1,
+						"items": {
+							"type": "string",
+							"pattern": "\\S"
+						}
+					}
 				}
+			},
+			"dependentRequired": {
+				"kind_column": ["kind_targets"],
+				"kind_targets": ["kind_column"]
 			}
 		},
 		"StatusVocabulary": {
@@ -1393,12 +1571,18 @@
 					"items": {
 						"$ref": "#/$defs/TraceImplementsForm"
 					}
+				},
+				"formalizes": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/TraceFormalizesForm"
+					}
 				}
 			}
 		},
 		"TraceMarkerForm": {
 			"type": "object",
-			"description": "A current trace-marker form in source.",
+			"description": "A trace-marker form in source. A shell, C or C++ form reads comments and declares `syntax: comment`.",
 			"required": ["name", "language", "pattern"],
 			"additionalProperties": false,
 			"properties": {
@@ -1407,7 +1591,7 @@
 					"minLength": 1
 				},
 				"language": {
-					"enum": ["rust", "python", "typescript", "ts"]
+					"enum": ["rust", "python", "typescript", "ts", "c", "cpp", "shell"]
 				},
 				"pattern": {
 					"type": "string",
@@ -1415,8 +1599,49 @@
 				},
 				"template": {
 					"type": "string"
+				},
+				"syntax": {
+					"enum": ["comment"]
+				},
+				"entry_paths": {
+					"type": "array",
+					"description": "Path globs of the shell files whose tag binds an entry point (shell only).",
+					"items": {
+						"type": "string"
+					}
 				}
-			}
+			},
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"language": {
+								"enum": ["c", "cpp", "shell"]
+							}
+						}
+					},
+					"then": {
+						"required": ["syntax"]
+					},
+					"else": {
+						"not": {
+							"required": ["syntax"]
+						}
+					}
+				},
+				{
+					"if": {
+						"required": ["entry_paths"]
+					},
+					"then": {
+						"properties": {
+							"language": {
+								"const": "shell"
+							}
+						}
+					}
+				}
+			]
 		},
 		"ColumnVocabularies": {
 			"type": "object",
@@ -1497,6 +1722,11 @@
 				},
 				"criticality_column": {
 					"type": "string"
+				},
+				"criticality_field": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Frontmatter field holding the criticality."
 				},
 				"parameters": {
 					"type": "object",
@@ -1582,22 +1812,29 @@
 					"enum": ["outgoing", "incoming", "either"]
 				},
 				"where": {
-					"type": "object",
-					"description": "Narrows the obliged `from` documents to those whose frontmatter `field` holds one of `values` (FR-149-AC-10; semantics in quire-rs FR-058). Uniqueness of `values` after trim and ASCII case folding is not expressible in JSON Schema; the loader enforces it.",
-					"required": ["field", "values"],
-					"additionalProperties": false,
-					"properties": {
-						"field": {
-							"type": "string",
-							"pattern": "\\S"
-						},
-						"values": {
-							"type": "array",
-							"minItems": 1,
-							"items": {
-								"$ref": "#/$defs/WhereValue"
-							}
-						}
+					"$ref": "#/$defs/WhereSelector",
+					"description": "Narrows the obliged `from` documents (FR-149-AC-10; semantics in quire-rs FR-058)."
+				},
+				"to_where": {
+					"$ref": "#/$defs/WhereSelector",
+					"description": "Narrows the accepted documents at the other end."
+				},
+				"when_any": {
+					"type": "array",
+					"description": "The relation is required only of a document that has one of these edges.",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/EdgeCondition"
+					}
+				},
+				"record_keys": {
+					"type": "array",
+					"description": "Record keys that the two-way report carries from each document of the relation.",
+					"minItems": 1,
+					"uniqueItems": true,
+					"items": {
+						"type": "string",
+						"pattern": "\\S"
 					}
 				},
 				"check": {
@@ -1636,6 +1873,13 @@
 					"type": "string",
 					"pattern": "^[^\\s:]+$"
 				},
+				"enabled_when_any": {
+					"type": "array",
+					"description": "The check runs only when a document of one of these archetypes exists.",
+					"items": {
+						"type": "string"
+					}
+				},
 				"justified_absence_field": {
 					"type": "string"
 				},
@@ -1658,7 +1902,7 @@
 		},
 		"TraceImplementsForm": {
 			"type": "object",
-			"description": "A trace_tags.implements form: a marker form that may also declare `syntax`. `markers` forms cannot.",
+			"description": "A trace_tags.implements form: a tag naming the requirement that a declaration implements. A C or C++ form declares `syntax: comment`.",
 			"required": ["name", "language", "pattern"],
 			"additionalProperties": false,
 			"properties": {
@@ -1667,7 +1911,7 @@
 					"minLength": 1
 				},
 				"language": {
-					"enum": ["rust", "python", "typescript", "ts"]
+					"enum": ["rust", "python", "typescript", "ts", "c", "cpp", "shell"]
 				},
 				"pattern": {
 					"type": "string",
@@ -1677,26 +1921,871 @@
 					"type": "string"
 				},
 				"syntax": {
-					"enum": ["rust_attribute", "python_decorator"],
-					"description": "A Rust attribute or Python decorator attached to a declaration in the corresponding language."
+					"enum": [
+						"rust_attribute",
+						"python_decorator",
+						"typescript_decorator",
+						"typescript_wrapper",
+						"comment"
+					],
+					"description": "How the tag is attached to a declaration in the corresponding language."
 				}
 			},
-			"if": { "required": ["syntax"] },
+			"if": {
+				"required": ["syntax"]
+			},
 			"then": {
 				"anyOf": [
 					{
 						"properties": {
-							"language": { "const": "rust" },
-							"syntax": { "const": "rust_attribute" }
+							"language": {
+								"enum": ["rust"]
+							},
+							"syntax": {
+								"enum": ["rust_attribute"]
+							}
 						}
 					},
 					{
 						"properties": {
-							"language": { "const": "python" },
-							"syntax": { "const": "python_decorator" }
+							"language": {
+								"enum": ["python"]
+							},
+							"syntax": {
+								"enum": ["python_decorator"]
+							}
+						}
+					},
+					{
+						"properties": {
+							"language": {
+								"enum": ["typescript", "ts"]
+							},
+							"syntax": {
+								"enum": ["typescript_decorator", "typescript_wrapper"]
+							}
+						}
+					},
+					{
+						"properties": {
+							"language": {
+								"enum": ["c", "cpp", "shell"]
+							},
+							"syntax": {
+								"enum": ["comment"]
+							}
 						}
 					}
 				]
+			},
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"language": {
+								"enum": ["c", "cpp"]
+							}
+						}
+					},
+					"then": {
+						"required": ["syntax"]
+					}
+				}
+			]
+		},
+		"NameList": {
+			"type": "array",
+			"minItems": 1,
+			"items": {
+				"type": "string",
+				"pattern": "\\S"
+			}
+		},
+		"EdgeDirection": {
+			"type": "string",
+			"enum": ["incoming", "outgoing"]
+		},
+		"WhereSelector": {
+			"type": "object",
+			"description": "Selects documents whose frontmatter `field` holds one of `values`. That no two `values` are equal after trim and ASCII case folding is not expressible in JSON Schema; the loader enforces it.",
+			"required": ["field", "values"],
+			"additionalProperties": false,
+			"properties": {
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"values": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/WhereValue"
+					}
+				}
+			}
+		},
+		"EdgeCondition": {
+			"type": "object",
+			"description": "An edge of a document: its verb, its direction and the archetypes accepted at the other end.",
+			"required": ["verb", "direction", "other"],
+			"additionalProperties": false,
+			"properties": {
+				"verb": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"direction": {
+					"$ref": "#/$defs/EdgeDirection"
+				},
+				"other": {
+					"$ref": "#/$defs/NameList"
+				}
+			}
+		},
+		"ChildValueWarning": {
+			"type": "object",
+			"description": "Warns when every child row of one parent holds `value` in `column`.",
+			"required": ["column", "value"],
+			"additionalProperties": false,
+			"properties": {
+				"column": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"value": {
+					"type": "string",
+					"pattern": "\\S"
+				}
+			}
+		},
+		"TableAssertion": {
+			"type": "object",
+			"description": "A check over the rows of declared trace targets. unique_ids: no id of `target` repeats. all_pairs_unequal: no value of the left column equals a value of the right column.",
+			"required": ["kind", "name"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"enum": ["unique_ids", "all_pairs_unequal"]
+				},
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"target": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"left_target": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"left_column": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"right_target": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"right_column": {
+					"type": "string",
+					"pattern": "\\S"
+				}
+			},
+			"if": {
+				"properties": {
+					"kind": {
+						"const": "unique_ids"
+					}
+				}
+			},
+			"then": {
+				"required": ["target"],
+				"not": {
+					"anyOf": [
+						{
+							"required": ["left_target"]
+						},
+						{
+							"required": ["left_column"]
+						},
+						{
+							"required": ["right_target"]
+						},
+						{
+							"required": ["right_column"]
+						}
+					]
+				}
+			},
+			"else": {
+				"required": [
+					"left_target",
+					"left_column",
+					"right_target",
+					"right_column"
+				],
+				"not": {
+					"required": ["target"]
+				}
+			}
+		},
+		"TraceIdQualifier": {
+			"type": "object",
+			"description": "Reads a tagged id that starts with `prefix` as an id of `repository`.",
+			"required": ["prefix", "repository"],
+			"additionalProperties": false,
+			"properties": {
+				"prefix": {
+					"type": "string",
+					"pattern": "^\\S+$"
+				},
+				"repository": {
+					"type": "string",
+					"pattern": "^[^/]*[^/\\s][^/]*/[^/]*[^/\\s][^/]*$",
+					"description": "`<org>/<repo>`."
+				}
+			}
+		},
+		"TraceFormalizesForm": {
+			"type": "object",
+			"description": "A trace_tags.formalizes form: a comment in a QSL file naming the requirement that a rule formalizes.",
+			"required": ["name", "language", "pattern", "syntax"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"minLength": 1
+				},
+				"language": {
+					"enum": ["qsl"]
+				},
+				"pattern": {
+					"type": "string",
+					"minLength": 1
+				},
+				"template": {
+					"type": "string"
+				},
+				"syntax": {
+					"enum": ["comment"]
+				}
+			}
+		},
+		"CarriedField": {
+			"type": "object",
+			"description": "A frontmatter value carried as written onto the coverage matrix entry of its document.",
+			"required": ["name", "from", "key"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "^[a-z][a-z0-9_]*$"
+				},
+				"from": {
+					"description": "Archetypes the value is read from.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"key": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Frontmatter key."
+				}
+			}
+		},
+		"FieldConsistency": {
+			"type": "object",
+			"description": "Two documents that an edge joins must agree on an ordered value.",
+			"required": [
+				"name",
+				"from",
+				"field",
+				"edges",
+				"direction",
+				"to",
+				"to_field",
+				"order_from",
+				"rule",
+				"check"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the judged documents.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"via": {
+					"$ref": "#/$defs/ViaHop",
+					"description": "The document between the `from` document and the target, when no edge joins them directly."
+				},
+				"edges": {
+					"$ref": "#/$defs/NameList"
+				},
+				"direction": {
+					"$ref": "#/$defs/EdgeDirection"
+				},
+				"to": {
+					"description": "Archetypes of the target document.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"to_field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"order_from": {
+					"$ref": "#/$defs/OrderFrom"
+				},
+				"rule": {
+					"enum": ["not_below"]
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			}
+		},
+		"ViaHop": {
+			"type": "object",
+			"description": "An intermediate document between the two that a field_consistency entry compares.",
+			"required": ["archetype", "edges", "direction"],
+			"additionalProperties": false,
+			"properties": {
+				"archetype": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"edges": {
+					"$ref": "#/$defs/NameList"
+				},
+				"direction": {
+					"$ref": "#/$defs/EdgeDirection"
+				}
+			}
+		},
+		"OrderFrom": {
+			"type": "object",
+			"description": "The archetype and frontmatter field whose schema enum gives the order of the values.",
+			"required": ["archetype", "field"],
+			"additionalProperties": false,
+			"properties": {
+				"archetype": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				}
+			}
+		},
+		"RequiredField": {
+			"type": "object",
+			"description": "Documents of these archetypes must state a frontmatter value.",
+			"required": ["name", "from", "field", "check"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the judged documents.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"exclude": {
+					"type": "array",
+					"description": "Path globs.",
+					"items": {
+						"type": "string"
+					}
+				},
+				"where": {
+					"$ref": "#/$defs/WhereSelector"
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			}
+		},
+		"VocabularyRule": {
+			"type": "object",
+			"description": "A stated value must be in the vocabulary of a carried field.",
+			"required": ["name", "from", "field", "carried", "check"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"from": {
+					"description": "Archetypes of the judged documents.",
+					"oneOf": [
+						{
+							"type": "string",
+							"pattern": "\\S"
+						},
+						{
+							"$ref": "#/$defs/NameList"
+						}
+					]
+				},
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"carried": {
+					"type": "string",
+					"pattern": "\\S",
+					"description": "Name of the carried_fields entry."
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				}
+			}
+		},
+		"FlowRule": {
+			"type": "object",
+			"description": "Reports each `subject` document for which every `match` condition holds and no `unless_any` condition does (quire-rs FR-096).",
+			"required": ["name", "subject", "match", "check", "rationale"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"subject": {
+					"$ref": "#/$defs/NameList"
+				},
+				"match": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/FlowCondition"
+					}
+				},
+				"unless_any": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/FlowCondition"
+					}
+				},
+				"check": {
+					"type": "string",
+					"pattern": "^[^\\s:]+$",
+					"description": "The <check> half of a `trace:<check>` severity key."
+				},
+				"remediations": {
+					"type": "array",
+					"description": "Names of declared remediations.",
+					"items": {
+						"type": "string",
+						"pattern": "\\S"
+					}
+				},
+				"rationale": {
+					"type": "string",
+					"pattern": "\\S"
+				}
+			}
+		},
+		"FlowCondition": {
+			"type": "object",
+			"description": "A test of `field` on the documents a path reaches. Exactly one of `path` and `any_path`, and exactly one of `any_of`, `absent` and `present`.",
+			"required": ["field"],
+			"additionalProperties": false,
+			"properties": {
+				"path": {
+					"$ref": "#/$defs/FlowPath"
+				},
+				"any_path": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/FlowPath"
+					}
+				},
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"any_of": {
+					"$ref": "#/$defs/NameList"
+				},
+				"absent": {
+					"type": "boolean",
+					"not": {
+						"const": false
+					}
+				},
+				"present": {
+					"type": "boolean",
+					"not": {
+						"const": false
+					}
+				}
+			},
+			"allOf": [
+				{
+					"if": {
+						"required": ["path"]
+					},
+					"then": {
+						"not": {
+							"required": ["any_path"]
+						}
+					},
+					"else": {
+						"required": ["any_path"]
+					}
+				},
+				{
+					"if": {
+						"required": ["any_of"]
+					},
+					"then": {
+						"not": {
+							"anyOf": [
+								{
+									"required": ["absent"]
+								},
+								{
+									"required": ["present"]
+								}
+							]
+						}
+					},
+					"else": {
+						"if": {
+							"required": ["absent"]
+						},
+						"then": {
+							"not": {
+								"required": ["present"]
+							}
+						},
+						"else": {
+							"required": ["present"]
+						}
+					}
+				}
+			]
+		},
+		"FlowPath": {
+			"type": "array",
+			"description": "Steps from the subject document; no steps means the subject itself.",
+			"maxItems": 2,
+			"items": {
+				"$ref": "#/$defs/FlowStep"
+			}
+		},
+		"FlowStep": {
+			"type": "object",
+			"description": "One edge to documents of the named archetypes.",
+			"required": ["edge", "direction", "to"],
+			"additionalProperties": false,
+			"properties": {
+				"edge": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"direction": {
+					"$ref": "#/$defs/EdgeDirection"
+				},
+				"to": {
+					"$ref": "#/$defs/NameList"
+				}
+			}
+		},
+		"FlowRemediation": {
+			"type": "object",
+			"description": "A change that a flow rule offers as its repair. Exactly one of `adds`, `sets` and `removes`.",
+			"required": ["name", "description"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"description": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"adds": {
+					"$ref": "#/$defs/FlowAddRemediation"
+				},
+				"sets": {
+					"$ref": "#/$defs/FlowSetRemediation"
+				},
+				"removes": {
+					"$ref": "#/$defs/FlowRemoveRemediation"
+				}
+			},
+			"allOf": [
+				{
+					"if": {
+						"required": ["adds"]
+					},
+					"then": {
+						"not": {
+							"anyOf": [
+								{
+									"required": ["sets"]
+								},
+								{
+									"required": ["removes"]
+								}
+							]
+						}
+					},
+					"else": {
+						"if": {
+							"required": ["sets"]
+						},
+						"then": {
+							"not": {
+								"required": ["removes"]
+							}
+						},
+						"else": {
+							"required": ["removes"]
+						}
+					}
+				}
+			]
+		},
+		"FlowAddRemediation": {
+			"type": "object",
+			"description": "Adds an edge declared by a document of `from`, with the frontmatter `field` and `value` that accompany it.",
+			"required": ["edge", "direction", "from", "field", "value"],
+			"additionalProperties": false,
+			"properties": {
+				"edge": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"direction": {
+					"$ref": "#/$defs/EdgeDirection"
+				},
+				"from": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"value": {
+					"type": "string",
+					"pattern": "\\S"
+				}
+			}
+		},
+		"FlowSetRemediation": {
+			"type": "object",
+			"description": "Sets a frontmatter field.",
+			"required": ["field", "value"],
+			"additionalProperties": false,
+			"properties": {
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"value": {
+					"type": "string",
+					"pattern": "\\S"
+				}
+			}
+		},
+		"FlowRemoveRemediation": {
+			"type": "object",
+			"description": "Removes an edge.",
+			"required": ["edge", "direction"],
+			"additionalProperties": false,
+			"properties": {
+				"edge": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"direction": {
+					"$ref": "#/$defs/EdgeDirection"
+				}
+			}
+		},
+		"PathPolicy": {
+			"type": "object",
+			"description": "Which path families a query may follow (quire-rs FR-103).",
+			"required": ["id", "version", "families"],
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1
+				},
+				"version": {
+					"type": "string",
+					"minLength": 1
+				},
+				"families": {
+					"type": "object",
+					"description": "`<package>:<family>` -> disposition.",
+					"additionalProperties": {
+						"$ref": "#/$defs/PolicyDisposition"
+					}
+				}
+			}
+		},
+		"PolicyDisposition": {
+			"type": "object",
+			"description": "The directions a policy permits in a family and the confidence it asks of a declaration.",
+			"required": ["directions", "minimum_confidence"],
+			"additionalProperties": false,
+			"properties": {
+				"directions": {
+					"type": "array",
+					"items": {
+						"enum": ["forward", "reverse"]
+					}
+				},
+				"minimum_confidence": {
+					"enum": ["declared", "verified"]
+				}
+			}
+		},
+		"PathFamily": {
+			"type": "object",
+			"description": "One kind of link that a path query can follow (quire-rs FR-103).",
+			"required": [
+				"verb",
+				"from_types",
+				"to_types",
+				"declarations",
+				"edge_fields"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"verb": {
+					"type": "string",
+					"minLength": 1
+				},
+				"from_types": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "string"
+					}
+				},
+				"to_types": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "string"
+					}
+				},
+				"declarations": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"enum": ["frontmatter", "relationship_row"]
+					}
+				},
+				"edge_fields": {
+					"type": "object",
+					"description": "Scalar types of the metadata fields of an edge.",
+					"additionalProperties": {
+						"enum": ["string", "boolean", "integer"]
+					}
+				},
+				"metadata_field": {
+					"type": "string",
+					"minLength": 1,
+					"description": "Source property holding the metadata of its edges."
+				}
+			}
+		},
+		"KeyProduct": {
+			"type": "object",
+			"description": "The columns whose values form the required combinations, and where the values come from (quire-rs FR-033).",
+			"required": ["keys"],
+			"additionalProperties": false,
+			"properties": {
+				"keys": {
+					"type": "object",
+					"description": "Column of this table -> source of its values, in the order a combination is named.",
+					"minProperties": 1,
+					"additionalProperties": {
+						"$ref": "#/$defs/ColumnSource"
+					}
+				},
+				"references": {
+					"type": "object",
+					"description": "Column whose cells must come from the source but are not part of the combination.",
+					"additionalProperties": {
+						"$ref": "#/$defs/ColumnSource"
+					}
+				}
+			}
+		},
+		"ColumnSource": {
+			"type": "object",
+			"description": "A column of the first table under the heading `section`.",
+			"required": ["section", "column"],
+			"additionalProperties": false,
+			"properties": {
+				"section": {
+					"type": "string"
+				},
+				"column": {
+					"type": "string"
+				}
 			}
 		}
 	}

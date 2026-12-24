@@ -303,6 +303,7 @@ rust-clippy: rust-toolchain-check
 .PHONY: rust-test
 rust-test: rust-toolchain-check
 	cargo test --offline --workspace --locked
+	cargo test --offline --locked -j 4 --manifest-path crates/module-manifest-reader/Cargo.toml -- --test-threads=4
 	node scripts/run-kernel-rust-consumer.mjs
 
 .PHONY: rust-conformance
