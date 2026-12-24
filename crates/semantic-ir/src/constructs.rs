@@ -561,7 +561,11 @@ fn state_field(
         || bound("upper") != Some(1)
         || field.get("defaultKind").and_then(Json::as_str) == Some("semantic")
     {
-        sink.emit(at, INVALID_STATE_FIELD, "a state field is required, non-null and 1..1, has no semantic default and contributes no identity");
+        sink.emit(
+            at,
+            INVALID_STATE_FIELD,
+            format!("state field `{name}` must be required, non-null, 1..1, without a semantic default and outside the identity fields"),
+        );
         return;
     }
     let enumeration = field
@@ -579,7 +583,10 @@ fn state_field(
         sink.emit(
             at,
             INVALID_STATE_FIELD,
-            "a state field's type is a local closed enumeration",
+            format!(
+                "state field `{name}` has type `{}`; a state field's type must be a local closed enumeration (an `enum` or an enumeration construct with unknownPolicy reject), not a scalar such as String",
+                field.get("typeRef").and_then(Json::as_str).unwrap_or("unknown")
+            ),
         );
         return;
     };
@@ -602,7 +609,7 @@ fn state_field(
         sink.emit(
             at,
             INVALID_STATE_FIELD,
-            "the closed enum's nullary cases match the machine's effective states one-to-one",
+            format!("the nullary cases of state field `{name}`'s enumeration must match the machine's effective states one-to-one"),
         );
     }
 }
