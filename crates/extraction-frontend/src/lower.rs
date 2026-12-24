@@ -643,7 +643,8 @@ pub fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
         (Keyword::Pattern | Keyword::Format, IrKind::Scalar) => scalar == "string",
         (Keyword::EnumValues, IrKind::Scalar) => scalar != "any",
         (Keyword::NonEmpty, IrKind::Scalar) => sized,
-        (Keyword::NonEmpty, IrKind::Sequence | IrKind::Map) | (Keyword::Unique, IrKind::Sequence) => true,
+        (Keyword::NonEmpty, IrKind::Sequence | IrKind::Map)
+        | (Keyword::Unique, IrKind::Sequence) => true,
         (
             Keyword::Min
             | Keyword::Max
