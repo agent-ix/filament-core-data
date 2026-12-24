@@ -28,6 +28,7 @@ pub(super) fn envelope(package: &mut Package<'_>, ir: &Json) -> Option<Decision>
         return None;
     }
     let name = package.claim(&format!("{}_Extension", package.prefix));
+    package.claim_functions(&name);
     let part = |package: &mut Package<'_>, member: &str, scalar: &str| -> Use {
         let own = package.claim(&format!("{name}_{member}"));
         package.scalar(&own, IDENTITY, scalar, &[], None)

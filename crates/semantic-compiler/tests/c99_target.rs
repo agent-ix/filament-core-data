@@ -673,6 +673,102 @@ fn integers_are_decided_exactly_at_their_bounds() {
     }
 }
 
+/// Decides each row with both targets, which have to agree with `wanted`.
+fn assert_decided(ir: &Value, rows: &[(String, String)], wanted: &[&str]) {
+    let rust = assert_no_differences(ir, &bounds(), rows);
+    assert_eq!(rows.len(), wanted.len());
+    for ((row, answer), wanted) in rows.iter().zip(rust).zip(wanted) {
+        assert_eq!(answer["verdict"], *wanted, "{row:?}");
+    }
+}
+
+#[trace("TC-2684", "FR-198-AC-4")]
+#[test]
+fn instants_are_decided_exactly_at_fraction_bounds() {
+    let bound = "2024-01-01T00:00:00.1Z";
+    let mut types = Vec::new();
+    let mut rows = Vec::new();
+    let mut wanted = Vec::new();
+    for (name, keyword, at_bound) in [
+        ("Least", "min", "accept"),
+        ("Above", "exclusiveMin", "reject"),
+    ] {
+        let of = format!("{name}Time");
+        types.push(scalar(&of, "datetime", &[(keyword, json!(bound))]));
+        types.push(record(name, vec![field(name, "v", &of, Some(1), false)]));
+        for (fraction, verdict) in [
+            (".09", "reject"),
+            (".1", at_bound),
+            (".2", "accept"),
+            (".9", "accept"),
+        ] {
+            rows.push(row(
+                name,
+                &format!(r#"{{"v":"2024-01-01T00:00:00{fraction}Z"}}"#),
+            ));
+            wanted.push(verdict);
+        }
+    }
+    assert_decided(&document(types), &rows, &wanted);
+}
+
+/// A member of `record` with bounds of its own.
+fn bounded_field(record: &str, name: &str, of: &str, limits: &[(&str, Value)]) -> Value {
+    let mut member = field(record, name, of, None, false);
+    let owner = member["identity"].clone();
+    member["constraints"] =
+        scalar(&format!("{record}-{name}"), "integer", limits)["constraints"].clone();
+    for constraint in member["constraints"].as_array_mut().unwrap() {
+        constraint["appliesTo"] = owner.clone();
+    }
+    member
+}
+
+/// The members of a subsets pair store their integers each by its own bounds.
+#[trace("TC-2684", "FR-198-AC-4")]
+#[test]
+fn subsets_compare_integers_across_their_storage() {
+    let narrow = [("min", json!("0")), ("max", json!("10"))];
+    let wide = [("min", json!("0")), ("max", json!("100000000000000000000"))];
+    let pair = |name: &str, part: Value, whole: Value| {
+        let mut part = part;
+        part["subsets"] = json!([identity(&format!("{name}/w"))]);
+        record(name, vec![part, whole])
+    };
+    let ir = document(vec![
+        scalar("Whole", "integer", &[]),
+        pair(
+            "Narrow",
+            bounded_field("Narrow", "p", "Whole", &narrow),
+            bounded_field("Narrow", "w", "Whole", &wide),
+        ),
+        pair(
+            "Wider",
+            bounded_field("Wider", "p", "Whole", &wide),
+            bounded_field("Wider", "w", "Whole", &narrow),
+        ),
+        // The member without bounds keeps the integer type of its declaration.
+        pair(
+            "Plain",
+            bounded_field("Plain", "p", "Whole", &wide),
+            field("Plain", "w", "Whole", None, false),
+        ),
+    ]);
+    let rows = [
+        row("Narrow", r#"{"p":[1],"w":["1","2"]}"#),
+        row("Narrow", r#"{"p":[3],"w":["1","2"]}"#),
+        row("Wider", r#"{"p":["2"],"w":[1,2]}"#),
+        row("Wider", r#"{"p":["3"],"w":[1,2]}"#),
+        row("Plain", r#"{"p":["2"],"w":[1,2]}"#),
+        row("Plain", r#"{"p":["3"],"w":[1,2]}"#),
+    ];
+    assert_decided(
+        &ir,
+        &rows,
+        &["accept", "reject", "accept", "reject", "accept", "reject"],
+    );
+}
+
 /// Every string over `alphabet` of up to `length` letters.
 fn words(alphabet: &[String], length: usize) -> Vec<String> {
     let mut words = vec![String::new()];
@@ -1271,4 +1367,28 @@ fn hostile_names_stay_inside_comments_and_literals() {
         parse(&answer[1][1]).unwrap(),
         parse(&json!({ "v": HOSTILE }).to_string()).unwrap()
     );
+
+    // Member types named as the functions and the node table of their record.
+    let bounded = scalar("Short", "string", &[("maxLength", json!(3))]);
+    let own = |name: &str, upper: Option<u64>| {
+        let mut member = field("Tree", name, "Text", upper, true);
+        member["constraints"] = bounded["constraints"].clone();
+        member["constraints"][0]["identity"] = json!(identity(&format!("constraint/{name}")));
+        member["constraints"][0]["appliesTo"] = member["identity"].clone();
+        member
+    };
+    let tree = record(
+        "Tree",
+        vec![
+            own("decode", Some(1)),
+            own("validate", Some(1)),
+            own("encode", None),
+            own("node", None),
+            field("Tree", "kids", "Tree", None, true),
+        ],
+    );
+    compiles(&generated(
+        &document(vec![scalar("Text", "string", &[]), tree]),
+        &bounds(),
+    ));
 }

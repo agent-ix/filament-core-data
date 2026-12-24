@@ -413,7 +413,7 @@ static int instant_cmp(const instant *left, const instant *right) {
   int order;
   if (left->second != right->second) return left->second < right->second ? -1 : 1;
   order = memcmp(left->fraction, right->fraction, shorter);
-  if (order != 0) return order;
+  if (order != 0) return order < 0 ? -1 : 1;
   return left->fraction_length < right->fraction_length
              ? -1
              : left->fraction_length > right->fraction_length;
@@ -455,7 +455,8 @@ static int form_cmp(agx_text_form form, const char *left, size_t left_length, co
       return instant_cmp(&a, &b);
     default:
       order = memcmp(left, right, shorter);
-      return order != 0 ? order : left_length < right_length ? -1 : left_length > right_length;
+      if (order != 0) return order < 0 ? -1 : 1;
+      return left_length < right_length ? -1 : left_length > right_length;
   }
 }
 
@@ -1132,6 +1133,19 @@ static bool member_present(const agx_field *field, const void *record) {
          *(const agx_presence *)AGX_AT(record, field->presence) == AGX_PRESENT;
 }
 
+/* An element of a member and one of the member it is a subset of. Their type is
+   one, and each member's bounds say whether an integer of it is an int64_t or
+   decimal text. */
+static bool same_element(const agx_type *left, const void *a, const agx_type *right, const void *b,
+                         const char *pools) {
+  char digits[24];
+  int size;
+  if (left->kind == right->kind) return equal(left, a, b, pools);
+  if (right->kind == AGX_KIND_INT64) return same_element(right, b, left, a, pools);
+  size = snprintf(digits, sizeof digits, "%lld", (long long)*(const int64_t *)a);
+  return agx_int_cmp(digits, (size_t)size, text_of(b), count_of(b)) == 0;
+}
+
 /* Every element of the part is an element of the whole; an absent whole has none. */
 static bool subset_holds(const agx_type *type, const void *record, const agx_subset *subset,
                          const char *pools) {
@@ -1139,6 +1153,7 @@ static bool subset_holds(const agx_type *type, const void *record, const agx_sub
   const char *left = AGX_AT(record, part->offset), *right = AGX_AT(record, whole->offset);
   bool many = part->type->kind == AGX_KIND_SEQUENCE, wide = whole->type->kind == AGX_KIND_SEQUENCE;
   const agx_type *item = many ? part->type->item : part->type;
+  const agx_type *other = wide ? whole->type->item : whole->type;
   uint32_t i, j, count, candidates;
   if (!member_present(part, record)) return true;
   count = many ? count_of(left) : 1;
@@ -1146,8 +1161,9 @@ static bool subset_holds(const agx_type *type, const void *record, const agx_sub
   for (i = 0; i < count; i++) {
     bool found = false;
     for (j = 0; j < candidates && !found; j++)
-      found = equal(item, many ? left + part->type->items + i * part->type->stride : left,
-                    wide ? right + whole->type->items + j * whole->type->stride : right, pools);
+      found = same_element(item, many ? left + part->type->items + i * part->type->stride : left,
+                           other,
+                           wide ? right + whole->type->items + j * whole->type->stride : right, pools);
     if (!found) return false;
   }
   return true;

@@ -147,6 +147,14 @@ impl<'a> Package<'a> {
         free
     }
 
+    /// Takes the names of the functions and the node table of a type, which are
+    /// written after its member types are named.
+    pub(super) fn claim_functions(&mut self, name: &str) {
+        for suffix in ["decode", "validate", "encode", "decide", "node"] {
+            self.claimed.insert(format!("{name}_{suffix}"));
+        }
+    }
+
     pub(super) fn type_name(&mut self, identity: &str) -> String {
         if let Some(name) = self.names.get(identity) {
             return name.clone();
@@ -159,6 +167,7 @@ impl<'a> Package<'a> {
             .to_owned();
         let pascal = identifier(&display, identity, NameCase::Pascal);
         let name = self.claim(&format!("{}_{pascal}", self.prefix));
+        self.claim_functions(&name);
         self.names.insert(identity.to_owned(), name.clone());
         name
     }

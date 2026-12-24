@@ -206,19 +206,33 @@ fn declared_dependencies(manifest: &str) -> BTreeSet<String> {
     names
 }
 
-/// `current_lock` without the dependency lines a member gained because the change
-/// declares them in its manifest, on packages the base lock already holds.
+/// `current_lock` without the entry of a workspace member the change adds, and
+/// without the dependency lines a member gained because the change declares them
+/// in its manifest, on an added member or a package the base lock already holds.
 fn without_declared_additions(
     base_manifests: &BTreeMap<String, String>,
     current_manifests: &BTreeMap<String, String>,
     base_lock: &str,
     current_lock: &str,
 ) -> String {
+    let added: BTreeSet<String> = current_manifests
+        .iter()
+        .filter(|(path, _)| !base_manifests.contains_key(*path))
+        .filter_map(|(_, manifest)| key(&section(manifest, "[package]"), "name"))
+        .map(|name| name.trim_matches('"').to_string())
+        .collect();
     let locked: BTreeSet<String> = lock_entries(base_lock)
         .into_keys()
         .map(|(name, _, _)| name)
+        .chain(added.iter().cloned())
         .collect();
     let mut result = current_lock.to_string();
+    // A member has no source.
+    for ((name, _, source), entry) in lock_entries(current_lock) {
+        if source.is_empty() && added.contains(&name) {
+            result = result.replace(&entry, "");
+        }
+    }
     for (path, manifest) in current_manifests {
         let Some(before) = base_manifests.get(path) else {
             continue;
@@ -244,6 +258,43 @@ fn without_declared_additions(
         result = result.replace(&entry, &kept);
     }
     result
+}
+
+#[trace("TC-1320", "NFR-033-AC-1")]
+#[test]
+fn tc_1320_an_added_member_brings_its_entry_and_declared_edges() {
+    let manifest = |name: &str, dependencies: String| {
+        (
+            format!("{name}/Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\n\n[dependencies]\n{dependencies}"),
+        )
+    };
+    let pin = |revision: &str| {
+        format!("pin = {{ git = \"https://example.invalid/pin\", rev = \"{revision}\" }}\n")
+    };
+    let base = BTreeMap::from([manifest("member", pin("old"))]);
+    let added = manifest("added", "shared = \"=1.0.0\"\n".to_string());
+    let declaring = format!("{}added = {{ path = \"../added\" }}\n", pin("new"));
+    let current = BTreeMap::from([manifest("member", declaring), added.clone()]);
+    let undeclaring = BTreeMap::from([manifest("member", pin("new")), added]);
+    let edges = "dependencies = [\n \"pin\",";
+    let lock = format!(
+        "{}\n[[package]]\nname = \"added\"\nversion = \"0.1.0\"\ndependencies = [\n \"shared\",\n]\n",
+        MOVED_LOCK.replacen(edges, "dependencies = [\n \"added\",\n \"pin\",", 1)
+    );
+    let check = |current: &BTreeMap<String, String>, lock: &str| {
+        check_pin_move(&base, current, BASE_LOCK, lock, "pin")
+    };
+    check(&current, &lock).expect("the added member and the edge to it");
+
+    let unrelated = format!("{lock}\n[[package]]\nname = \"unreached\"\nversion = \"1.0.0\"\n");
+    for (current, lock, reason) in [
+        (&current, &unrelated, "unreached"),
+        (&undeclaring, &lock, "member"),
+    ] {
+        let error = check(current, lock).expect_err(reason);
+        assert_eq!(error, format!("unrelated Cargo.lock entry moved: {reason}"));
+    }
 }
 
 #[trace("TC-1320", "NFR-033-AC-1")]
