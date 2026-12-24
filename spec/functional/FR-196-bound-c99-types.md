@@ -28,7 +28,9 @@ or from the request, and refuses a member that neither bounds.
 
 - `c99Bounds` SHALL take the defaults `stringBytes`, `bytes`, `items`,
   `mapEntries`, `depth`, `nodes` and `rawJsonBytes`, the limit `maxStructBytes`,
-  and `overrides` keyed by semantic identity. Another key SHALL be an error.
+  and `overrides`, which gives the same capacities, without `depth`, to one
+  semantic identity. Another key, or an identity the document does not have,
+  SHALL be an error.
 - The capacity of a member SHALL be its override, else the bound the model
   states, else the default of the request. An override above the model's bound
   SHALL be refused.
@@ -38,7 +40,8 @@ or from the request, and refuses a member that neither bounds.
 - A member with no capacity SHALL be refused with
   `agent-ix.c99.UNBOUNDED_MEMBER`. One request SHALL name every such member.
 - `nodes` SHALL be the pool size of a recursive type and `depth` the nesting the
-  reader admits.
+  reader admits. A model with no recursion and no unrestricted value states its
+  own depth.
 - A type larger than `maxStructBytes` SHALL be refused, naming the members that
   lead to its size.
 - `generate --target c99 --c99-bounds <file>` SHALL set `c99Bounds`. The flag

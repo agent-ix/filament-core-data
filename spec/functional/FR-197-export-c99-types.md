@@ -37,8 +37,10 @@ only and never the heap.
   its decimal digits. The JSON form of an integer SHALL be that of FR-144.
 - A member that closes a recursion SHALL be an index into a pool the caller owns.
 - An unrestricted value and the unknown members of an open record SHALL be JSON text.
-- The package SHALL have a type of the extension envelope, and a function that
-  decides one over the declared identities and admitted capabilities.
+- A package whose document declares extensions, or whose request sets
+  `stringBytes`, `rawJsonBytes` and `depth`, SHALL have a type of the extension
+  envelope, and a function that decides one over the declared identities and
+  admitted capabilities.
 
 ## Acceptance Criteria
 
