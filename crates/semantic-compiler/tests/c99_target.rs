@@ -170,7 +170,11 @@ fn decide(fixture: &str) {
         .collect();
     let mut problems = Vec::new();
     for (case, answer) in cases.iter().zip(answers(&binary, &rows)) {
-        let wanted = case["verdicts"]["rust"].as_str().unwrap();
+        // The rows Rust and TypeScript decide alone have no column of their own.
+        let column = case["verdicts"]
+            .get("c99")
+            .unwrap_or(&case["verdicts"]["rust"]);
+        let wanted = column.as_str().unwrap();
         let code = case.get("diagnosticCode").and_then(Value::as_str);
         if answer[0] != wanted || (wanted == "reject" && code.is_some_and(|code| code != answer[1]))
         {
