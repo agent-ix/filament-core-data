@@ -80,9 +80,7 @@
 			"value": "ix://agent-ix/conformance/X"
 		}
 	],
-	"covers": [
-		"CR-alias"
-	],
+	"covers": ["CR-alias"],
 	"decidedBy": "cross-field",
 	"derivedFrom": [
 		{

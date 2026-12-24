@@ -90,16 +90,16 @@ describe("FR-050-AC-14 integer bounds as canonical decimal strings", () => {
 	});
 
 	/** Trace: FR-144-AC-14, FR-144-AC-15. */
-	it.each([
-		"typescript",
-		"json-schema",
-	])("the %s target preserves safe and wide bounds through the public CLI", (target) => {
-		for (const value of ["9007199254740991", "9007199254740993"]) {
-			expect(
-				[...generateFiles(target, withBound(value)).values()].join("\n"),
-			).toContain(value);
-		}
-	});
+	it.each(["typescript", "json-schema"])(
+		"the %s target preserves safe and wide bounds through the public CLI",
+		(target) => {
+			for (const value of ["9007199254740991", "9007199254740993"]) {
+				expect(
+					[...generateFiles(target, withBound(value)).values()].join("\n"),
+				).toContain(value);
+			}
+		},
+	);
 
 	it("the Rust target keeps i64::MAX exact through the public CLI (TC-1825)", () => {
 		const value = "9223372036854775807";

@@ -145,18 +145,21 @@ describe("TC-1046..1060 the generated language trees (FR-085, FR-086)", () => {
 			"MINLENGTH",
 		],
 		["SourceLocusPath", validateSourceLocusPath, "file.md", "", "MINLENGTH"],
-	] as const)("enforces lowered string facets through the public %s validator", (_name, validate, good, bad, code) => {
-		expect(validate(good)).toEqual({ ok: true, value: good, surfaced: [] });
-		const result = validate(bad);
-		expect(result.ok).toBe(false);
-		if (result.ok) throw new Error("a violating string was admitted");
-		expect(result.errors).toEqual([
-			expect.objectContaining({
-				pointer: "",
-				code: `agent-ix.semantic-core.${code}`,
-			}),
-		]);
-	});
+	] as const)(
+		"enforces lowered string facets through the public %s validator",
+		(_name, validate, good, bad, code) => {
+			expect(validate(good)).toEqual({ ok: true, value: good, surfaced: [] });
+			const result = validate(bad);
+			expect(result.ok).toBe(false);
+			if (result.ok) throw new Error("a violating string was admitted");
+			expect(result.errors).toEqual([
+				expect.objectContaining({
+					pointer: "",
+					code: `agent-ix.semantic-core.${code}`,
+				}),
+			]);
+		},
+	);
 
 	/** Trace: FR-028-AC-6, FR-066-AC-5 */
 	it("enforces the checked clause-language pattern through the public TypeScript kernel validator", () => {

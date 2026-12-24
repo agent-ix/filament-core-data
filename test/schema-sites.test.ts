@@ -104,7 +104,7 @@ describe("the oracle's schema-violation sites", () => {
 	it("TC-2111 every negative schema-decided corpus case states the sites of the rule", () => {
 		let decided = 0;
 		for (const entry of corpus.listCases() as Json[]) {
-			const rows = pointers(corpus.buildInput(entry));
+			const rows = pointers(corpus.buildInput(entry) as Json);
 			const expected = (
 				(entry.expected as Json).diagnostics as {
 					pointer: string;
