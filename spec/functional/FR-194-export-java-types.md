@@ -66,3 +66,8 @@ package whose types read and write the JSON the model states, through Jackson.
 | FR-194-AC-6 | Hostile names and descriptions stay inside comments and string literals, and a name no class can take refuses the request with no file written. | Test |
 | FR-194-AC-7 | The `java`, `javac` and jsonschema2pojo that run report the versions the lock pins. | Test |
 | FR-194-AC-8 | A document with a constraint the JSON Schema target refuses still exports, with a non-blocking report of the constraint. | Test |
+
+## Dependencies
+
+- [FR-193](FR-193-pin-the-typed-export-toolchain.md): the pinned JDK, generator and runtime jars.
+- The JSON Schema projection of the document.

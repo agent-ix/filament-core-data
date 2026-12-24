@@ -72,3 +72,8 @@ and check it against the model's JSON Schema.
 | FR-195-AC-6 | The output manifest lists each file with the identity it declares. | Test |
 | FR-195-AC-7 | The `dotnet`, generator and runtime packages that are used have the versions the lock pins. | Test |
 | FR-195-AC-8 | `EvaluateSchema()` equals the `json-schema` verdict on every decided row of the target verdicts. | Test |
+
+## Dependencies
+
+- [FR-193](FR-193-pin-the-typed-export-toolchain.md): the pinned SDK, generator and runtime packages.
+- The JSON Schema projection of the document.

@@ -41,3 +41,7 @@ sha256 in one committed lock.
 |---|---|---|
 | FR-193-AC-1 | The lock pins one file of each tool version, by `https` URL and sha256, for both platforms. | Test |
 | FR-193-AC-2 | A missing artifact, an altered file and a download with another sha256 are each refused, and no partial cache entry remains. | Test |
+
+## Dependencies
+
+- `curl`, `tar` and `unzip` on the path of the host that fetches.

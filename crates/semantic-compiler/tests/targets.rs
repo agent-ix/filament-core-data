@@ -1018,16 +1018,14 @@ fn implemented() -> impl Iterator<Item = Target> {
 #[test]
 fn a_declared_target_with_no_backend_writes_no_file() {
     let request = request();
-    for target in [Target::C99] {
-        let result = generate_target(target, &parse_request(&request), |_, _| {
-            panic!("unexpected output")
-        })
-        .unwrap();
-        assert_eq!(result.state, State::Unavailable, "{target:?}");
-        assert!(result.files.is_empty());
-        assert_eq!(
-            result.diagnostics[0].code,
-            "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED"
-        );
-    }
+    let result = generate_target(Target::C99, &parse_request(&request), |_, _| {
+        panic!("unexpected output")
+    })
+    .unwrap();
+    assert_eq!(result.state, State::Unavailable);
+    assert!(result.files.is_empty());
+    assert_eq!(
+        result.diagnostics[0].code,
+        "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED"
+    );
 }
