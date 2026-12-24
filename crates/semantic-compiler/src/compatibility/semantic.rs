@@ -287,14 +287,6 @@ fn changed_type(
         record_members(identity, "type", "type", previous, next, &TYPE, recorder);
     }
 
-    if !same_array(&previous["roles"], &next["roles"]) {
-        recorder.record(
-            identity,
-            "type",
-            Disposition::Conditional,
-            "the declared roles changed",
-        );
-    }
     if !same(previous, next) && same(&without_doc(previous), &without_doc(next)) {
         recorder.record(
             identity,
@@ -472,23 +464,19 @@ fn fields(
     Ok(())
 }
 
+#[implements("FR-051-AC-45")]
 fn field_presence(identity: &str, original: &Value, field: &Value, recorder: &mut Recorder) {
     if (original["nullable"] == true) != (field["nullable"] == true) {
-        if field["nullable"] == true {
-            recorder.record(
-                identity,
-                "field",
-                Disposition::Conditional,
-                "the field became nullable",
-            );
-        } else {
-            recorder.record(
-                identity,
-                "field",
-                Disposition::Breaking,
-                "the field became non-nullable",
-            );
-        }
+        recorder.record(
+            identity,
+            "field",
+            Disposition::Breaking,
+            if field["nullable"] == true {
+                "the field became nullable"
+            } else {
+                "the field became non-nullable"
+            },
+        );
     }
     if original.get("defaultKind") != field.get("defaultKind")
         || !same(&original["defaultValue"], &field["defaultValue"])
@@ -687,7 +675,13 @@ fn variants(
     }
 }
 
-#[implements("FR-051-AC-30", "FR-051-AC-31", "FR-051-AC-32", "FR-051-AC-44")]
+#[implements(
+    "FR-051-AC-30",
+    "FR-051-AC-31",
+    "FR-051-AC-32",
+    "FR-051-AC-44",
+    "FR-051-AC-47"
+)]
 fn constraints(
     previous: &Value,
     next: &Value,
@@ -718,8 +712,8 @@ fn constraints(
     };
     let disposition_for_bound = |keyword: &Value, default: Disposition| match scope(keyword) {
         Some(Disposition::Additive) if numeric => Disposition::Conditional,
+        Some(Disposition::Additive) | None => default,
         Some(disposition) => disposition,
-        None => default,
     };
     for (identity, constraint) in &before {
         if !after.contains_key(identity) {
@@ -869,6 +863,7 @@ fn construct_identity(definition: &Value) -> String {
     )
 }
 
+#[implements("FR-051-AC-17", "FR-051-AC-24")]
 fn constructs(previous: &Value, next: &Value, recorder: &mut Recorder) {
     let before = construct_index(previous);
     let after = construct_index(next);
@@ -893,18 +888,28 @@ fn constructs(previous: &Value, next: &Value, recorder: &mut Recorder) {
             );
             continue;
         };
+        record_members(
+            identity.as_str(),
+            "construct",
+            "construct table entry",
+            original,
+            entry,
+            &CONSTRUCT_ENTRY,
+            recorder,
+        );
+        record_members(
+            identity.as_str(),
+            "construct",
+            "construct declaration",
+            &original["construct"],
+            &entry["construct"],
+            &CONSTRUCT,
+            recorder,
+        );
         let changed = changed_members(
             &original["construct"],
             &entry["construct"],
-            &[
-                "identity",
-                "shape",
-                "members",
-                "rules",
-                "references",
-                "immutable",
-                "meaning",
-            ],
+            CONSTRUCT.handled,
             |member| match member {
                 "members" | "references" => Value::Object(Default::default()),
                 "rules" => Value::Array(Vec::new()),
@@ -935,6 +940,24 @@ struct Rule {
     non_semantic: &'static [&'static str],
 }
 
+const CONSTRUCT_ENTRY: Rule = Rule {
+    breaking: &[],
+    handled: &["kind", "construct"],
+    non_semantic: &[],
+};
+const CONSTRUCT: Rule = Rule {
+    breaking: &[],
+    handled: &[
+        "identity",
+        "shape",
+        "members",
+        "rules",
+        "references",
+        "immutable",
+        "meaning",
+    ],
+    non_semantic: &[],
+};
 const RELATIONSHIP: Rule = Rule {
     breaking: &[
         "category",
@@ -1016,7 +1039,6 @@ const TYPE: Rule = Rule {
         "relationships",
         "operations",
         "clauses",
-        "roles",
     ],
     non_semantic: &["origin", "displayName"],
 };
@@ -1310,7 +1332,11 @@ fn alias_chain(types: &Types<'_>, start: &str) -> AliasChain {
 /// type under equal accumulated constraints, decimal policy and unit denote the
 /// same type. Otherwise a supported domain change is classified before using the
 /// fallback for a different type or an unresolved move.
-#[implements("FR-051-AC-27", "FR-051-AC-28", "FR-051-AC-40")]
+///
+/// An unchanged reference moves only when an alias on its way was retargeted to
+/// a different terminal type. Any other change on the way belongs to the entry
+/// of the type that declares it.
+#[implements("FR-051-AC-27", "FR-051-AC-28", "FR-051-AC-40", "FR-051-AC-46")]
 fn type_move(
     old_types: &Types<'_>,
     old: Option<&str>,
@@ -1319,14 +1345,18 @@ fn type_move(
     (old_local, new_local): (&Value, &Value),
     fallback: Disposition,
 ) -> Disposition {
-    if old == new {
-        return Disposition::Patch;
-    }
     let (Some(old), Some(new)) = (old, new) else {
-        return fallback;
+        return if old == new {
+            Disposition::Patch
+        } else {
+            fallback
+        };
     };
     let before = alias_chain(old_types, old);
     let after = alias_chain(new_types, new);
+    if old == new && before.terminal == after.terminal {
+        return Disposition::Patch;
+    }
     if [
         old_types.get(before.terminal.as_str()),
         new_types.get(after.terminal.as_str()),

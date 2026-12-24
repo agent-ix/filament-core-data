@@ -2361,3 +2361,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2654 | `key_product` and both forms of an artifact type's `allowed_links` are accepted, and malformed ones are refused. | Unit | P0 | FR-149-AC-16 |
 | TC-2655 | The schema package version equals the first change-record version and follows from the previous version and the highest change class. | Unit | P0 | FR-192-AC-1 |
 | TC-2656 | Every published schema document keeps the `v1` address and its file name as its `$id`. | Unit | P0 | FR-192-AC-2 |
+| TC-2630 | Change a field's `nullable`, `presence` and default in each direction and require the row's disposition | Unit | P0 | FR-051-AC-45 |
+| TC-2631 | Retarget the alias an unchanged tuple position names, to a different type and to an alias of the same type | Unit | P0 | FR-051-AC-46 |
+| TC-2632 | Add, remove and change every member the schema declares on a construct table entry and its declaration, including `moduleVersion` | Unit | P0 | FR-051-AC-17, FR-051-AC-24 |
+| TC-2633 | Add, tighten, widen and remove every constraint keyword the schema declares, with string length on a string subject and the Rational bounds on a rational subject | Unit | P0 | FR-051-AC-30, FR-051-AC-31, FR-051-AC-32, FR-051-AC-44, FR-051-AC-47 |
