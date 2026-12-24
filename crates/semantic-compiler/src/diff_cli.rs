@@ -172,7 +172,7 @@ fn read_admitted_ir(path: &Path, label: &str) -> Result<Value, (u8, String)> {
     if !diagnostics.is_empty() {
         return Err((1, diagnostics.join("\n")));
     }
-    serde_json::from_str(&to_document_string(document.document()))
+    agent_ix_extraction_frontend::json_input::from_str(&to_document_string(document.document()))
         .map_err(|error| (2, format!("{path_label}: {error}")))
 }
 

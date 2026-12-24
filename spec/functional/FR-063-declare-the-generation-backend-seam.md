@@ -162,6 +162,7 @@ a guess in either direction.
 | FR-063-AC-22 | The `json-schema` registry entry is implemented, owned by `agent-ix/filament-core-data#85`, and a CLI request for it carries the registered backend declaration rather than the TypeScript declaration. | Test (TC-1360) |
 | FR-063-AC-23 | The native generation API validates its published request before rendering. It returns the FR-138 domain fixture's manifest and file bytes, feeds successful output through the injected formatter, and returns no files for invalid input, an unsupported projection or an unavailable target. | Test |
 | FR-063-AC-23 | A request naming a registered, implemented backend whose declared `supportedIrVersions` excludes the request's `ir.contractVersion` returns `state: "unsupported"` with a blocking `agent-ix.compiler.UNSUPPORTED_IR_VERSION` diagnostic naming the version seen and the versions the backend declares, and emits no file, exercised over a synthetic registration since no committed backend declares support narrower than `2.0.0`. | Unit (TC-1797) |
+| FR-063-AC-24 | A JSON input document, a checked-host input and the YAML frontmatter of a bundle document that carry a member named `$serde_json::private::Number` or `$serde_json::private::RawValue` are refused, naming the member's JSON pointer, and are never read as a number or as other JSON. | Test (TC-2657) |
 
 ## Dependencies
 

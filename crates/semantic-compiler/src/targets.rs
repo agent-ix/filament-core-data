@@ -569,7 +569,8 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
         .as_ref()
         .map_err(Clone::clone)?;
     let to_value = |value: &Json| {
-        serde_json::from_str(&to_document_string(value)).map_err(|error| error.to_string())
+        agent_ix_extraction_frontend::json_input::from_str(&to_document_string(value))
+            .map_err(|error| error.to_string())
     };
     let instance = if let Some(members) = request.as_object() {
         Value::Object(

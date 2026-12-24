@@ -333,7 +333,7 @@ pub fn read_json(path: &Path, max_bytes: usize) -> Result<serde_json::Value, Str
     }
     let bytes =
         fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
-    serde_json::from_slice(&bytes)
+    crate::json_input::from_slice(&bytes)
         .map_err(|error| format!("{} is not a JSON document: {error}", path.display()))
 }
 

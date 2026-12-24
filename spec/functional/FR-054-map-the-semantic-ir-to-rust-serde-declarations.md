@@ -321,37 +321,33 @@ construct's disposition is written down rather than decided at the keyboard.
   `number out of range`. A build without the feature, where `serde_json` hands
   over the `i64`, `u64` or `f64` itself, gives the same result, except for the
   differences the next rule lists.
-- Three differences between the two builds arise in `serde_json` and serde,
-  outside the generated crate:
+- `SemanticValue` SHALL read an object as a number only where the deserializer
+  lends the name `$serde_json::private::Number`, hands over its string value as
+  an owned `String` that is one number of the JSON grammar, and gives no other
+  member. A document read from text or from a `Value` lends or hands over both
+  alike, so an object that a document spells out SHALL stay an object with its
+  members unchanged, in every build. This rests on how `serde_json` 1.0.157
+  produces the form (it lends the name and hands over the text), which is not
+  part of its published interface; a release that changes it is found by
+  TC-2397.
+- Two differences between the builds arise in `serde_json`, outside the
+  generated crate:
   - Without `arbitrary_precision` and without its `float_roundtrip` feature,
     `serde_json` can parse a number to a neighbour of the nearest `f64`, and can
-    refuse a number close to the largest `f64` as out of range. It parses to the
-    nearest `f64` where the digits of the number, read as one integer without
-    the decimal point, are at most 2^53, and the exponent less the number of
-    fraction digits lies between -22 and 22. `1.4e-22` lies outside that range,
-    because it is 14 scaled by ten to the power -23.
-  - With `arbitrary_precision`, a `serde_json::Value` read into a type with an
-    `UnknownMembers` member is refused where an unknown member holds an integer
-    outside the range of `i64` and `u64` that fits 128 bits, because the buffer
-    serde fills for a flattened member holds no such integer.
-  - With `arbitrary_precision`, `serde_json` refuses to parse a text to a
-    `serde_json::Value` where the first member of an object is named
-    `$serde_json::private::Number` and its value is no string, its text is no
-    number, or another member follows it. Without the feature the `Value` holds
-    the object.
-- A document can spell that object out itself. Its name, its member count and
-  its text are then the ones `serde_json` uses, so the two cannot be told
-  apart. `SemanticValue` SHALL therefore read an object as a number exactly
-  when it has one member, the member's name is `$serde_json::private::Number`,
-  and its value is a string that is one number of the JSON grammar; it does so
-  in every build, whether or not `arbitrary_precision` is on. Every other
-  object that has the name, because its value is no string, its text is no JSON
-  number, or it has another member or the name twice, SHALL stay an object with
-  its members unchanged.
-- A union payload of a declared map or record type that is written exactly as
-  that object is refused where `value` precedes `kind`, because the payload is
-  then buffered as a `SemanticValue` and is a number; where `kind` comes first
-  the declared type reads the object itself.
+    refuse a number close to the largest `f64` as out of range. The generated
+    README SHALL tell consumers to turn `float_roundtrip` on, with which both
+    builds hold the nearest `f64`.
+  - With `arbitrary_precision`, `serde_json` itself reads a text that it parses
+    to a `serde_json::Value` in which the first member of an object is named
+    `$serde_json::private::Number`: a number string makes the object a number,
+    and any other value, or a following member, is refused. Without the feature
+    the `Value` holds the object. A caller that needs the object reads the text
+    into the generated type.
+- A record that keeps unknown members SHALL read each of them as a
+  `SemanticValue` directly from the deserializer, and a union whose `value`
+  precedes its `kind` SHALL hold the payload with the type each number arrived
+  in, so both hold 128-bit integers and both refuse for a declared payload type
+  what they would refuse with `kind` first.
 - A round-trip obligation over a `SemanticValue` SHALL be stated as equality
   under the declared canonical form of
   [FR-059](./FR-059-answer-the-conformance-corpus-from-rust.md), and
@@ -435,8 +431,8 @@ construct's disposition is written down rather than decided at the keyboard.
 | FR-054-AC-30 | The generated Rust support orders two date-times that differ only after the eighteenth fraction digit by their fractions (FR-100-AC-39). | Test (TC-2202) |
 | FR-054-AC-31 | The generated Rust crate for an alias over an alias whose chain ends at a native type compiles, and the alias enforces the constraint of each alias along the chain on the value it holds. | Test (TC-2200) |
 | FR-054-AC-32 | The generated Rust crate for a record whose member is typed by an alias chain of one, two or three aliases over an integer, or over a `float32`, that states a `min`, `max` or `enumValues` compiles, and the member refuses a value that breaks it. | Test (TC-2240) |
-| FR-054-AC-33 | A generated crate built against `serde_json` with and without `arbitrary_precision` reads `1.5`, `-0`, `1.0`, a number with an exponent, the limits of `i64` and `u64`, and integers beyond them into an `any` member, from text and from a `serde_json::Value`, and both builds hold the same number and write the same bytes wherever `serde_json` without the feature parses the text to the nearest `f64`; so do a number nested in an array or an object, kept as an unknown member, and held by a union payload whose `value` precedes its `kind`. `1e400` is refused as `number out of range` in both. | Test (TC-2397) |
-| FR-054-AC-34 | Read from text, in both builds `{"$serde_json::private::Number":"1.5"}` in an `any` member reads as the number `1.5`, and the same object with `"1e400"` is refused as `number out of range`; the object stays an object with its members unchanged where the member's value is no string, its text is no JSON number, a second member is present, or the name is repeated. A union payload of a declared map type written as the first object is refused where `value` precedes `kind` and read where `kind` comes first. Read through a `serde_json::Value`, an object whose first member has the name, and whose value is no string, whose text is no number or which has a second member, stays an object without `arbitrary_precision` and is refused by `serde_json` with it. | Test (TC-2398) |
+| FR-054-AC-33 | A generated crate built against `serde_json` with and without `arbitrary_precision` reads `1.5`, `-0`, `1.0`, a number with an exponent, the limits of `i64` and `u64`, and integers beyond them into an `any` member, from text and from a `serde_json::Value`, and both builds, each with `float_roundtrip` on, hold the same number and write the same bytes; so do a number nested in an array or an object, a number or 128-bit integer kept as an unknown member, and one held by a union payload whose `value` precedes its `kind`. `1e400` is refused as `number out of range` in both. | Test (TC-2397) |
+| FR-054-AC-34 | Read from text, in both builds `{"$serde_json::private::Number":"1.5"}` and every variation of it (another string, a value that is no string, a second member, a repeated name) stays an object in an `any` member with its members unchanged, and a union payload of a declared map type written as that object reads the same whether `kind` or `value` comes first. Parsed to a `serde_json::Value` first, an object headed by the name stays an object without `arbitrary_precision`; with it, `serde_json` makes a number string a number and refuses the other cases. | Test (TC-2398) |
 
 ## Dependencies
 

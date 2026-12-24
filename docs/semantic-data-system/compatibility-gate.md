@@ -102,9 +102,11 @@ gate refuses the predecessor before classification.
 The diff report records unresolved gates for profiles and authority, mappings
 and loss, constraint vocabulary and kernel scalars, generated APIs, and Protobuf
 reservations. The kernel comparison supplies no observed downstream consumer
-policies or per-target release-diff dispositions. Corpus 6.0.0 settles
-GAP-014's optional-payload rule. Corpus 7.0.0 records the demonstrated
-constraint and alias narrowings in the [gap register](../../conformance/contract-gaps.json).
+policies or per-target release-diff dispositions. Corpus 6.0.0 settles the
+optional-payload rule. A widened integer, decimal or string length bound is
+`conditional`, except that a string length bound which was only removed is
+`additive`. Open contract gaps are in the
+[gap register](../../conformance/contract-gaps.json).
 An admitted patch or additive pair would pass the bounded structural check.
 Promotion also requires disposition of the remaining consumer and
 representation gates.

@@ -1,5 +1,6 @@
 //! Reads numbers into `any` members of a generated crate, built against real
-//! `serde_json` without and with its `arbitrary_precision` feature.
+//! `serde_json` without and with its `arbitrary_precision` feature, with
+//! `float_roundtrip` on in both builds.
 
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
@@ -10,9 +11,8 @@ use std::{
 };
 
 const CORE: &str = include_str!("../../../conformance/bases/core-2-0.json");
-const PLAIN: &str = r#"serde_json = "=1.0.157""#;
-const ARBITRARY_PRECISION: &str =
-    r#"serde_json = { version = "=1.0.157", features = ["arbitrary_precision"] }"#;
+const PLAIN: &str = r#"serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }"#;
+const ARBITRARY_PRECISION: &str = r#"serde_json = { version = "=1.0.157", features = ["arbitrary_precision", "float_roundtrip"] }"#;
 
 /// The program that reads each case with the generated types and reports the
 /// value it holds and the bytes it writes.
@@ -253,6 +253,13 @@ fn an_any_member_reads_the_same_numbers_with_and_without_arbitrary_precision() {
             ("1e-7", "1e-7", "1e-7"),
             ("2.5e+30", "2.5e+30", "2.5e+30"),
             ("1e-400", "0", "0"),
+            ("1.4e-22", "1.4e-22", "1.4e-22"),
+            ("2.634813613e-15", "2.634813613e-15", "2.634813613e-15"),
+            (
+                "1.7976931348623158e308",
+                "1.7976931348623157e+308",
+                "1.7976931348623157e+308",
+            ),
             ("9007199254740993", "9007199254740993", "9007199254740993"),
             (
                 "9223372036854775807",
@@ -346,24 +353,30 @@ fn an_any_member_reads_the_same_numbers_with_and_without_arbitrary_precision() {
 
 #[trace("TC-2398", "FR-054-AC-34")]
 #[test]
-fn an_object_spelling_the_number_form_reads_as_a_number_and_any_other_stays_an_object() {
+fn an_object_spelling_the_number_form_read_from_text_stays_an_object() {
     let key = "$serde_json::private::Number";
     let mut rows = Vec::new();
-    for route in ["text", "value"] {
-        for (text, lexeme) in [("1.5", "1.5"), ("-0", "0"), ("1E3", "1000"), ("7", "7")] {
-            let object = format!(r#"{{"{key}":"{text}"}}"#);
-            rows.push(member(route, &object, &number(lexeme), lexeme));
-        }
-        rows.push(out_of_range(route, &format!(r#"{{"{key}":"1e400"}}"#)));
-    }
     for text in [
-        "", "-", "+1", "01", "1.", ".5", "1e", "1e+", " 1", "1 ", "0x1", "1_0", "NaN", "inf", "one",
+        "1.5", "-0", "1E3", "7", "1e400", "", "-", "+1", "01", "1.", ".5", "1e", "1e+", " 1", "1 ",
+        "0x1", "1_0", "NaN", "inf", "one",
     ] {
         rows.push(member(
             "text",
             &format!(r#"{{"{key}":"{text}"}}"#),
             &format!(r#"Object([("{key}", String("{text}"))])"#),
             &format!(r#"{{"{key}":"{text}"}}"#),
+        ));
+    }
+    // An escape in the name or the text changes how `serde_json` hands it over.
+    for object in [
+        r#"{"\u0024serde_json::private::Number":"1.5"}"#,
+        r#"{"$serde_json::private::Number":"1\u002e5"}"#,
+    ] {
+        rows.push(member(
+            "text",
+            object,
+            &format!(r#"Object([("{key}", String("1.5"))])"#),
+            &format!(r#"{{"{key}":"1.5"}}"#),
         ));
     }
     let entry = |held: &str| format!(r#"("{key}", {held})"#);
@@ -403,37 +416,45 @@ fn an_object_spelling_the_number_form_reads_as_a_number_and_any_other_stays_an_o
         &format!(r#"Object([{text}, ("other", Bool(true))])"#),
         &format!(r#"{{"{key}":"1.5","other":true}}"#),
     ));
+    // A map payload reads the same whichever of `kind` and `value` comes first.
     let payload = format!(r#"{{"{key}":"1.5"}}"#);
     let kind_first = format!(r#"{{"kind":"mapped","value":{payload}}}"#);
-    rows.push(Row {
-        ty: "Reading",
-        route: "text",
-        text: kind_first.clone(),
-        expect: Expect::Held {
-            value: format!(r#"Mapped(TextMap({{"{key}": Text("1.5")}}))"#),
-            written: kind_first,
-        },
-    });
-    rows.push(Row {
-        ty: "Reading",
-        route: "text",
-        text: format!(r#"{{"value":{payload},"kind":"mapped"}}"#),
-        expect: Expect::Refused("invalid type: floating point `1.5`, expected a map"),
-    });
+    for text in [
+        kind_first.clone(),
+        format!(r#"{{"value":{payload},"kind":"mapped"}}"#),
+    ] {
+        rows.push(Row {
+            ty: "Reading",
+            route: "text",
+            text,
+            expect: Expect::Held {
+                value: format!(r#"Mapped(TextMap({{"{key}": Text("1.5")}}))"#),
+                written: kind_first.clone(),
+            },
+        });
+    }
     Generated::new().check(&rows);
 }
 
 /// With `arbitrary_precision`, `serde_json` takes the private name at the head
-/// of an object for a number when it parses a `Value`, and refuses an object
-/// that begins with it and is none.
+/// of an object for a number while it parses a `Value`, before the generated
+/// crate is called.
 #[trace("TC-2398", "FR-054-AC-34")]
 #[test]
-fn a_value_refuses_an_object_headed_by_the_private_name_only_with_arbitrary_precision() {
+fn a_value_parsed_from_the_number_form_differs_only_with_arbitrary_precision() {
     let key = "$serde_json::private::Number";
-    let documents: Vec<_> = [r#""one""#, "1.5", "null", r#""1.5","other":true"#]
-        .iter()
-        .map(|rest| format!(r#"{{"value":{{"{key}":{rest}}}}}"#))
-        .collect();
+    let document = |rest: &str| format!(r#"{{"value":{{"{key}":{rest}}}}}"#);
+    let documents: Vec<_> = [
+        r#""1.5""#,
+        r#""1e400""#,
+        r#""one""#,
+        "1.5",
+        "null",
+        r#""1.5","other":true"#,
+    ]
+    .iter()
+    .map(|rest| document(rest))
+    .collect();
     let cases: Vec<_> = documents
         .iter()
         .map(|text| ("Carrier", "value", text.clone()))
@@ -443,33 +464,38 @@ fn a_value_refuses_an_object_headed_by_the_private_name_only_with_arbitrary_prec
         assert_eq!(answer["written"], *text, "{answer}");
     }
     let precise = generated.read(ARBITRARY_PRECISION, &cases);
-    for (text, answer) in documents.iter().zip(precise) {
+    assert_eq!(precise[0]["written"], r#"{"value":1.5}"#, "{precise:?}");
+    for (text, answer) in documents.iter().zip(&precise).skip(1) {
         assert!(answer["refused"].is_string(), "{text}: {answer}");
     }
 }
 
-/// `serde` buffers the members a flattened map keeps and holds no 128-bit
-/// integer, which `serde_json::Value` hands over only with
-/// `arbitrary_precision`.
 #[trace("TC-2397", "FR-054-AC-33")]
 #[test]
-fn a_kept_member_refuses_a_128_bit_integer_serde_cannot_buffer() {
-    let text = r#"{"value":null,"extra":18446744073709551616}"#;
-    let generated = Generated::new();
-    let cases = [
-        ("Carrier", "text", text.to_owned()),
-        ("Carrier", "value", text.to_owned()),
-    ];
-    let written = json!(r#"{"value":null,"extra":1.8446744073709552e+19}"#);
-    let plain = generated.read(PLAIN, &cases);
-    assert_eq!(plain[0]["written"], written, "{plain:?}");
-    assert_eq!(plain[1]["written"], written, "{plain:?}");
-    let precise = generated.read(ARBITRARY_PRECISION, &cases);
-    assert_eq!(precise[0]["written"], written, "{precise:?}");
-    assert!(
-        precise[1]["refused"]
-            .as_str()
-            .is_some_and(|message| message.contains("18446744073709551616")),
-        "{precise:?}"
-    );
+fn a_kept_member_and_an_early_payload_hold_128_bit_integers_in_both_builds() {
+    let mut rows = Vec::new();
+    for route in ["text", "value"] {
+        rows.push(Row {
+            ty: "Carrier",
+            route,
+            text: r#"{"value":null,"extra":18446744073709551616}"#.to_owned(),
+            expect: Expect::Held {
+                value: format!(
+                    "Carrier {{ value: Anything(Null), unknown_members: UnknownMembers({{\"extra\": {}}}) }}",
+                    number("18446744073709552000")
+                ),
+                written: r#"{"value":null,"extra":1.8446744073709552e+19}"#.to_owned(),
+            },
+        });
+        rows.push(Row {
+            ty: "Reading",
+            route,
+            text: r#"{"value":18446744073709551616,"kind":"free"}"#.to_owned(),
+            expect: Expect::Held {
+                value: format!("Free(Anything({}))", number("18446744073709552000")),
+                written: r#"{"kind":"free","value":1.8446744073709552e+19}"#.to_owned(),
+            },
+        });
+    }
+    Generated::new().check(&rows);
 }

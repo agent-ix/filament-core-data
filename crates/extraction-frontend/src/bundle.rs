@@ -296,6 +296,15 @@ impl Bundle {
         mut documents: Vec<Document>,
         module_roots: &[&Path],
     ) -> Result<Self, Refusal> {
+        for document in &documents {
+            if let Some(message) = crate::json_input::reserved_frontmatter_member(document.raw()) {
+                return Err(Refusal::new(Diagnostic::frontend(
+                    Code::ArtifactNotLowered,
+                    format!("{}: {message}", document.path),
+                    Some(Locus::head("ix://local/bundle/spec", &document.path)),
+                )));
+            }
+        }
         let package = identify(&documents)?;
         let source_identity = package.source_identity();
 

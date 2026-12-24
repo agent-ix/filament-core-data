@@ -9,14 +9,15 @@ type: FR
 ## Description
 
 When native model qualification runs, the qualification SHALL read the selected
-Quoin and ISO inputs and semantic-core provider schemas from the exact declared
-Git revisions and resolve the ISO declaration against an offline provider registry.
+Quoin and ISO inputs from the fetched `origin/main` commit of each repository and
+the semantic-core provider schemas from the commit of the checkout under test,
+record the three commits, and resolve the ISO declaration against an offline provider registry.
 
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-180-AC-1 | Quoin Markdown, the ISO mapping and schema bundle and the semantic-core provider resolve from the named commits. A missing or incompatible input refuses qualification. The binding identifies the generated declaration and expected provider. | Test (TC-2510) |
+| FR-180-AC-1 | Quoin Markdown, the ISO mapping and schema bundle and the semantic-core provider resolve from the commits the run records. A missing or incompatible input refuses qualification. The binding identifies the generated declaration and expected provider. | Test (TC-2510) |
 
 ## Dependencies
 

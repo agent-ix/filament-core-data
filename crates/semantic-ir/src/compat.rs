@@ -19,8 +19,7 @@ use crate::rules::Document;
 
 mod domain;
 pub use domain::{
-    alias_domain_change, bounded_domain_change, constraint_keyword_changed,
-    referenced_bounds_change,
+    alias_domain_change, bounded_domain_change, constraint_keyword_changed, edited_bounds_change,
 };
 
 /// One of the six dispositions.
@@ -284,13 +283,14 @@ fn compare_constraints(
         return;
     }
     if before != after {
-        if let Some(disposition) = referenced_bounds_change(
+        if let Some(disposition) = edited_bounds_change(
             identity_of(earlier),
             identity_of(later),
             |id| before_doc.type_of(id),
             |id| after_doc.type_of(id),
             &[],
             &[],
+            (before, after),
         ) {
             report.note(disposition);
             return;
@@ -299,13 +299,19 @@ fn compare_constraints(
     for constraint in before {
         let identity = identity_of(constraint);
         match after.iter().find(|other| identity_of(other) == identity) {
-            // "a constraint relaxation as additive"
+            // A removed constraint is additive; a changed operand, in either
+            // direction, is conditional.
             None => report.note(Classification::Additive),
             Some(other) => {
                 if to_canonical_string(constraint) == to_canonical_string(other) {
                     continue;
                 }
-                report.note(operand_move(constraint, other));
+                let operands = |node: &Json| node.get("operands").map(to_canonical_string);
+                report.note(if operands(constraint) == operands(other) {
+                    Classification::Patch
+                } else {
+                    Classification::Conditional
+                });
             }
         }
     }
@@ -315,79 +321,6 @@ fn compare_constraints(
             // "a constraint tightening ... as conditional"
             report.note(Classification::Conditional);
         }
-    }
-}
-
-/// A constraint operand read as a number: a JSON number, or a canonical
-/// decimal string on an integer bound, exact past 2^53.
-#[derive(Clone, Copy)]
-enum Bound {
-    Integer(i128),
-    Float(f64),
-}
-
-impl Bound {
-    fn of(value: &Json) -> Option<Self> {
-        if let Some(text) = value.as_str() {
-            let digits = text.strip_prefix('-').unwrap_or(text);
-            let canonical = match digits.as_bytes() {
-                [b'0'] => !text.starts_with('-'),
-                [first, rest @ ..] => {
-                    (b'1'..=b'9').contains(first) && rest.iter().all(u8::is_ascii_digit)
-                }
-                [] => false,
-            };
-            return canonical
-                .then(|| text.parse().ok())
-                .flatten()
-                .map(Self::Integer);
-        }
-        value
-            .as_i64()
-            .map(|number| Self::Integer(i128::from(number)))
-            .or_else(|| value.as_f64().map(Self::Float))
-    }
-
-    fn float(self) -> f64 {
-        match self {
-            Self::Integer(number) => number as f64,
-            Self::Float(number) => number,
-        }
-    }
-
-    /// Whether `self` is greater than `other`.
-    fn exceeds(self, other: Self) -> bool {
-        match (self, other) {
-            (Self::Integer(left), Self::Integer(right)) => left > right,
-            _ => self.float() > other.float(),
-        }
-    }
-}
-
-fn operand_move(earlier: &Json, later: &Json) -> Classification {
-    let keyword = earlier.get("keyword").and_then(Json::as_str).unwrap_or("");
-    if later.get("keyword").and_then(Json::as_str) != Some(keyword) {
-        return Classification::Conditional;
-    }
-    let operand = |constraint: &Json| {
-        constraint
-            .get("operands")
-            .and_then(|operands| operands.get("value"))
-            .and_then(Bound::of)
-    };
-    let (before, after) = match (operand(earlier), operand(later)) {
-        (Some(before), Some(after)) => (before, after),
-        _ => return Classification::Conditional,
-    };
-    let tightening = match keyword {
-        "min" | "minLength" | "exclusiveMin" => after.exceeds(before),
-        "max" | "maxLength" | "exclusiveMax" => before.exceeds(after),
-        _ => return Classification::Conditional,
-    };
-    if tightening {
-        Classification::Conditional
-    } else {
-        Classification::Additive
     }
 }
 
@@ -474,13 +407,14 @@ fn compare_field(
         report.note(Classification::Breaking);
     } else if old_local != new_local {
         let bounds = old_ref.zip(new_ref).and_then(|(old, new)| {
-            referenced_bounds_change(
+            edited_bounds_change(
                 old,
                 new,
                 |id| before_doc.type_of(id),
                 |id| after_doc.type_of(id),
                 &old_bounds,
                 &new_bounds,
+                (old_local, new_local),
             )
         });
         report.note(bounds.unwrap_or(Classification::Conditional));
@@ -734,7 +668,7 @@ fn strip_origin(node: &Json) -> Json {
 
 #[cfg(test)]
 mod tests {
-    use super::{classify, operand_move, Classification};
+    use super::{classify, Classification};
     use crate::json::parse;
 
     /// fcd#179 deleted contract 1.1.0 (and 1.0.0); the special-cased "the
@@ -782,41 +716,53 @@ mod tests {
         );
     }
 
-    /// A bound given as a canonical decimal string compares as the integer it
-    /// is, exactly past 2^53 where two doubles would be equal.
-    ///
-    /// Tracing: TC-1825
-    /// ACs: FR-050-AC-14
+    /// Tracing: TC-1825, TC-2658
+    /// ACs: FR-050-AC-14, FR-051-AC-44, FR-051-AC-47
     #[test]
-    fn tc_1825_a_decimal_string_bound_classifies_as_an_integer() {
-        let bound = |keyword: &str, value: &str| {
+    fn tc_1825_a_widened_bound_is_conditional_unless_a_string_bound_was_only_removed() {
+        let document = |scalar: &str, bounds: &[(&str, &str)]| {
+            let constraints: Vec<String> = bounds
+                .iter()
+                .map(|(keyword, value)| {
+                    format!(
+                        r#"{{"identity":"ix://a/b/c/{keyword}","keyword":"{keyword}","operands":{{"value":{value}}}}}"#
+                    )
+                })
+                .collect();
             parse(&format!(
-                r#"{{"keyword":"{keyword}","operands":{{"value":{value}}}}}"#
+                r#"{{"ir":{{"types":[{{"identity":"ix://a/b/type/T","kind":"scalar","scalar":"{scalar}","constraints":[{}]}}]}}}}"#,
+                constraints.join(",")
             ))
-            .expect("a constraint")
+            .expect("a document")
         };
-        let max = |value: &str| bound("max", value);
+        let moved = |scalar: &str, before: &[(&str, &str)], after: &[(&str, &str)]| {
+            classify(
+                &document(scalar, before),
+                &document(scalar, after),
+                true,
+                true,
+            )
+        };
         // 2^53 + 1 and 2^53 are one double and two integers.
+        let low: &[(&str, &str)] = &[("max", r#""9007199254740992""#)];
+        let high: &[(&str, &str)] = &[("max", r#""9007199254740993""#)];
+        assert_eq!(moved("integer", high, low), Classification::Breaking);
+        assert_eq!(moved("integer", low, high), Classification::Conditional);
         assert_eq!(
-            operand_move(&max(r#""9007199254740993""#), &max(r#""9007199254740992""#)),
+            moved("integer", &[("max", r#""5""#)], &[("max", r#""9""#)]),
             Classification::Conditional
         );
         assert_eq!(
-            operand_move(&max(r#""9007199254740992""#), &max(r#""9007199254740993""#)),
-            Classification::Additive
+            moved("integer", &[("max", r#""9""#)], &[("max", r#""5""#)]),
+            Classification::Breaking
         );
         assert_eq!(
-            operand_move(&max(r#""18446744073709551615""#), &max("7")),
+            moved("integer", &[("max", r#""9""#)], &[]),
             Classification::Conditional
         );
-        assert_eq!(
-            operand_move(&max("7"), &max(r#""18446744073709551615""#)),
-            Classification::Additive
-        );
-        // Not a canonical integer: no number to compare.
-        assert_eq!(
-            operand_move(&max(r#""01""#), &max("7")),
-            Classification::Conditional
-        );
+        let short: &[(&str, &str)] = &[("maxLength", "5")];
+        let long: &[(&str, &str)] = &[("maxLength", "9")];
+        assert_eq!(moved("string", short, long), Classification::Conditional);
+        assert_eq!(moved("string", short, &[]), Classification::Additive);
     }
 }

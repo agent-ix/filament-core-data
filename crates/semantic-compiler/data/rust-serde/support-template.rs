@@ -1808,19 +1808,6 @@ impl<'de> Deserialize<'de> for Bytes {
     }
 }
 
-/// Refuses a `value` member on a payload-free adjacent union variant.
-///
-/// Serde otherwise accepts `{"kind":"b","value":null}` for a unit variant.
-/// The variant attribute calls this helper only when the member is present;
-/// omitting `value` still deserializes to the unit variant.
-pub fn reject_unit_variant_value<'de, D: Deserializer<'de>>(
-    _deserializer: D,
-) -> Result<(), D::Error> {
-    Err(de::Error::custom(
-        "a payload-free variant must omit its value member",
-    ))
-}
-
 /// True where the civil date exists in the proleptic Gregorian calendar.
 fn is_valid_civil(year: i64, month: i64, day: i64) -> bool {
     if !(1..=12).contains(&month) || day < 1 {

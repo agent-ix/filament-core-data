@@ -149,7 +149,7 @@ fn read_file(path: &Path) -> io::Result<Vec<u8>> {
 
 fn read_json_flag(path: &Path, label: &str) -> Result<serde_json::Value, (u8, String)> {
     let document = read_wire_flag(path, label)?;
-    serde_json::from_str(&to_document_string(&document))
+    agent_ix_extraction_frontend::json_input::from_str(&to_document_string(&document))
         .map_err(|error| (2, format!("{label} {}: {error}", path.display())))
 }
 

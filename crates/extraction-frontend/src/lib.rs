@@ -39,6 +39,7 @@ pub mod enumeration;
 pub mod envelope;
 pub mod extract;
 pub mod identity;
+pub mod json_input;
 pub mod lift;
 pub mod limits;
 pub mod lower;

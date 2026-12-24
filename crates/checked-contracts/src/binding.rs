@@ -234,7 +234,18 @@ fn safe_relative(path: &Path) -> bool {
 
 fn read_document(path: &Path) -> Result<Value, Failure> {
     let data = fs::read(path).map_err(|_| FailureCode::Binding)?;
-    serde_json::from_slice(&data).map_err(|_| FailureCode::Binding.into())
+    from_input(&data).ok_or_else(|| FailureCode::Binding.into())
+}
+
+/// Reads JSON input, refusing a member named as `serde_json` names its own
+/// number and raw forms, which it would otherwise read as something else.
+#[implements("FR-063-AC-24")]
+pub(crate) fn from_input<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Option<T> {
+    let text = std::str::from_utf8(bytes).ok()?;
+    if agent_ix_semantic_ir::json::reserved_member(text).is_some() {
+        return None;
+    }
+    serde_json::from_str(text).ok()
 }
 
 #[implements("FR-161-AC-1")]

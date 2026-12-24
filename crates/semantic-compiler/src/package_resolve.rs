@@ -265,7 +265,7 @@ pub fn resolve_packages(
         .map_err(ResolveError::File)?;
     let root_manifest =
         admit_document(DocumentKind::Manifest, &root_text, limits).map_err(|error| {
-            let raw = serde_json::from_str::<Value>(&root_text).ok();
+            let raw = agent_ix_extraction_frontend::json_input::from_str::<Value>(&root_text).ok();
             let package = raw
                 .as_ref()
                 .and_then(|value| value["package"]["identity"].as_str())
