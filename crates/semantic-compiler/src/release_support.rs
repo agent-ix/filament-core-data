@@ -24,6 +24,7 @@ pub mod declaration_profile;
 #[path = "../tests/release_routes/fixtures.rs"]
 mod qualification_fixtures;
 mod technical;
+pub use technical::{check_python_route, PYTHON_TARGETS};
 
 const REPOSITORY: &str = "https://github.com/agent-ix/filament-core-data.git";
 const CATALOG: &str = "docs/semantic-data-system/support-catalog.json";
@@ -32,6 +33,15 @@ const HISTORY: &str =
     include_str!("../../../docs/semantic-data-system/evidence/plat-293-baseline-admission.json");
 const EXCLUDED_IR: &str = "84796a9081440b74226c2282c609719bd27cde2afccbfacffb8e9dacbd24cd0e";
 const RECEIPT: &str = "qualification-inputs.json";
+
+/// The hosts for which a release carries a command line bundle.
+pub const HOSTS: [&str; 1] = ["x86_64-linux"];
+
+/// The receipt's subject name for the bundle archive of one host.
+#[must_use]
+pub fn bundle_subject(host: &str) -> String {
+    format!("bundle-{host}")
+}
 
 fn invalid(message: impl Into<String>) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.into())
@@ -71,7 +81,14 @@ impl Artifact {
         Ok(artifact)
     }
 
-    fn verify(&self, root: &Path) -> io::Result<PathBuf> {
+    /// The recorded path, relative to the run directory.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Locate the subject inside a run and compare its bytes. An absent file
+    /// is reported as `NotFound`.
+    pub fn verify(&self, root: &Path) -> io::Result<PathBuf> {
         if self.path.as_os_str().is_empty()
             || self
                 .path
@@ -94,6 +111,16 @@ impl Artifact {
     }
 }
 
+/// The outcome of the author workflow on the staged bundle of one host.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthorWorkflow {
+    /// SHA-256 of the bundle archive that the workflow ran on.
+    pub bundle_sha256: String,
+    /// The first step that failed. Absent when every step passed.
+    pub failure: Option<String>,
+}
+
 /// The named subjects of a completed archive rehearsal, independent of approval.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -106,6 +133,10 @@ pub struct Receipt {
     pub tracked_inputs: Vec<PathBuf>,
     /// External produced artifact and observation subjects.
     pub subjects: BTreeMap<String, Artifact>,
+    /// The author workflow outcome for each host that has a staged bundle.
+    /// A host without an entry holds the technical result.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub author_workflows: BTreeMap<String, AuthorWorkflow>,
     /// Failed local checks, independent of authority and program qualification.
     pub technical_holds: Vec<String>,
 }
@@ -175,6 +206,7 @@ impl Run {
         if let Err(error) = self.verify_declaration_profile() {
             holds.push(error.to_string());
         }
+        holds.extend(self.author_workflow_holds());
         holds
     }
 

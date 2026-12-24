@@ -262,7 +262,7 @@ const document = {
 /** Trace: TC-646, TC-648, TC-649, TC-653, TC-1863, TC-1864, FR-032-AC-9, FR-054-AC-4, FR-054-AC-5, FR-054-AC-9, FR-054-AC-22, FR-106-AC-1, FR-106-AC-2. */
 it("TC-648 / TC-653 generated Rust preserves presence and unconstrained defaults alongside Bytes and unions", () => {
 	const files = generateFiles("rust", document);
-	expect(files.get("Cargo.toml")).toContain('serde = { version = "=1.0.230"');
+	expect(files.get("Cargo.toml")).toContain('serde = { version = "1.0.230"');
 	expect(files.get("Cargo.toml")).not.toContain("serde_json");
 
 	const directory = mkdtempSync(join(tmpdir(), "fcd-rust-bytes-union-"));

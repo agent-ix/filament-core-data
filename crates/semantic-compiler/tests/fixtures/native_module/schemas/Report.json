@@ -1,0 +1,29 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://example.invalid/widget-module/Report.json",
+	"type": "object",
+	"properties": {
+		"id": { "$ref": "https://example.invalid/provider/Label.json" },
+		"type": { "type": "string", "const": "Report" },
+		"schema": { "type": "string" },
+		"state": {
+			"anyOf": [
+				{ "type": "string", "const": "open" },
+				{ "type": "string", "const": "closed" }
+			]
+		},
+		"count": { "type": "integer", "minimum": 0 },
+		"owner": {
+			"anyOf": [
+				{ "$ref": "https://example.invalid/widget-module/Detail.json" },
+				{ "type": "null" }
+			]
+		},
+		"details": {
+			"type": "array",
+			"items": { "$ref": "https://example.invalid/widget-module/Detail.json" }
+		}
+	},
+	"required": ["id", "type", "details"],
+	"unevaluatedProperties": { "not": {} }
+}

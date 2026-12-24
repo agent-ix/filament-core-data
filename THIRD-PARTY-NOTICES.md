@@ -19,8 +19,9 @@ a silent one. Versions are the lock's business and are not repeated here.
 `serde` is the only entry of the generated crate's `[dependencies]` table, which
 is what the published `rust` row of
 `fixtures/semantic/v1/positive/target-contracts.json` declares
-(`"runtimeDependencies": ["serde"]`). It is pinned with `=` so a resolve cannot
-move it, and it is compatible with AGPL-3.0-or-later: a permissive licence may be
+(`"runtimeDependencies": ["serde"]`). The table accepts compatible releases from
+the locked one, so a consumer resolves one `serde` for several generated crates.
+It is compatible with AGPL-3.0-or-later: a permissive licence may be
 combined into a copyleft distribution, and the reverse is what is forbidden.
 
 `serde` with `features = ["derive"]` pulls `serde_derive` and its proc-macro
@@ -273,6 +274,7 @@ npm archives.
 | Component | Licence | Role |
 |---|---|---|
 | [Apache Avro for Rust](https://github.com/apache/avro-rs) 0.20.0 | Apache-2.0 | Supplied-schema datum bridge |
+| [base64](https://github.com/marshallpierce/rust-base64) 0.22.1 | MIT OR Apache-2.0 | npm integrity values and wheel records |
 | bigdecimal, bon, bon-macros, ident_case, prettyplease, regex-lite, serde_bytes | MIT OR Apache-2.0 | Avro transitive dependencies |
 | darling, darling_core, darling_macro, libm, quad-rand (Wasm only), strum, strum_macros | MIT | Avro transitive dependencies |
 | adler2 | 0BSD OR MIT OR Apache-2.0 | Avro compression dependency |

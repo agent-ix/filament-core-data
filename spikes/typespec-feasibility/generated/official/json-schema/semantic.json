@@ -204,13 +204,9 @@
                     "type": "string"
                 },
                 "explicitNullNote": {
-                    "anyOf": [
-                        {
-                            "type": "string"
-                        },
-                        {
-                            "type": "null"
-                        }
+                    "type": [
+                        "string",
+                        "null"
                     ]
                 },
                 "objects": {
@@ -540,13 +536,9 @@
                     "type": "string"
                 },
                 "missingInput": {
-                    "anyOf": [
-                        {
-                            "type": "string"
-                        },
-                        {
-                            "type": "null"
-                        }
+                    "type": [
+                        "string",
+                        "null"
                     ]
                 }
             },

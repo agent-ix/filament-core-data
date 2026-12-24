@@ -311,15 +311,10 @@
 	],
 	"unmetAreas": [
 		{
-			"id": "UA-live-adapters",
-			"title": "A running implementation on any adapter slot",
-			"owningIssues": [
-				"agent-ix/filament-core-data#19",
-				"agent-ix/filament-core-data#21",
-				"agent-ix/filament-core-data#22",
-				"agent-ix/filament-core-data#23"
-			],
-			"rationale": "Every declared adapter is unavailable until its owning issue ships a command that emits an adapter result; the harness records the unmet rows and counts none of them as a pass."
+			"id": "UA-state-machines-and-subsets",
+			"title": "Conformance cases over state machines and subsets",
+			"owningIssues": ["agent-ix/filament-core-data#20"],
+			"rationale": "No case or base carries the state field, states, transitions, guards or subset members, so no second reader judges their cross-field rules. The schema sweep covers their shapes and the compiler tests cover their lowering and enforcement."
 		},
 		{
 			"id": "UA-semantic-core-grammar",

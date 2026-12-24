@@ -196,7 +196,12 @@ fn rust_mapping_rows_cover_the_published_axes_and_reach_the_rendered_page() {
         .filter(|line| !line.trim().is_empty())
         .collect();
     assert_eq!(direct.len(), 1);
-    assert!(direct[0].starts_with("serde = { version = \"="));
+    // A caret requirement of a full version, so one consumer can resolve the
+    // crates of several generator releases together with its own serde.
+    assert_eq!(
+        direct[0],
+        "serde = { version = \"1.0.230\", features = [\"derive\"] }"
+    );
 }
 
 #[trace("TC-697", "FR-058-AC-10", "FR-058-CON-5")]

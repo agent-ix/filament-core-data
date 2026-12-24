@@ -63,7 +63,7 @@ const host = {
 			: NodeHost.stat(path);
 	},
 };
-if (MANIFEST.version !== "1.15.0") throw Error("wrong compiler version");
+if (MANIFEST.version !== "1.19.0") throw Error("wrong compiler version");
 // Resolve package imports by their parsed syntax instead of matching comments
 // or rewriting occurrences in literals and descriptions.
 const { parse, SyntaxKind } = await import("@typespec/compiler/ast");

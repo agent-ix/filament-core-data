@@ -97,15 +97,14 @@ describe("PLAT-899 module manifest semantic block", () => {
 		expect(validate({ ...knownGoodBlock, import_types: value })).toBe(false);
 	});
 
-	it.each([
-		"compatibility_posture",
-		"legacy_forms",
-		"sweep_report",
-	] as const)("rejects a block carrying quoin's install-policy key %s", (key) => {
-		const validate = validator(buildAjv());
-		const bad = { ...knownGoodBlock, [key]: "strict" };
-		expect(validate(bad)).toBe(false);
-	});
+	it.each(["compatibility_posture", "legacy_forms", "sweep_report"] as const)(
+		"rejects a block carrying quoin's install-policy key %s",
+		(key) => {
+			const validate = validator(buildAjv());
+			const bad = { ...knownGoodBlock, [key]: "strict" };
+			expect(validate(bad)).toBe(false);
+		},
+	);
 
 	it("resolves targets by $ref to fcd's own target/representationFormat $defs, never an inlined enum", () => {
 		const schema = JSON.parse(

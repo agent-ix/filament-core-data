@@ -1,0 +1,22 @@
+import * as native from NPM_PACKAGE;
+
+function check<T>(
+	validate: (
+		record: unknown,
+	) => { ok: true; value: T } | { ok: false; errors: unknown },
+	fixture: { name: string; accepted: unknown[]; refused: unknown[] },
+) {
+	for (const record of fixture.accepted) {
+		const result = validate(record);
+		if (!result.ok)
+			throw Error(
+				`${fixture.name} refused ${JSON.stringify(record)}: ${JSON.stringify(result.errors)}`,
+			);
+		console.log(JSON.stringify(result.value));
+	}
+	for (const record of fixture.refused) {
+		if (validate(record).ok)
+			throw Error(`${fixture.name} accepted ${JSON.stringify(record)}`);
+	}
+}
+

@@ -25,12 +25,15 @@ instance of the entity carries values for those fields.
 
 - A versioned module manifest with its artifact and object registries, record
   schemas, pinned imports and optional TypeSpec entry point and namespace.
+- The module's release version, which is the version its consumers install. It is
+  separate from the manifest version, the contract version that other modules
+  import by exact match.
 - A generation request selecting a registered native target and a local set of
   schema documents identified by their exact published identifiers.
 
 ## Outputs
 
-- One package per module version and selected target, with a mapping from
+- One package per module release and selected target, with a mapping from
   module, registry and declaration name to its public native type.
 - Source-located diagnostics for a rejected request.
 
@@ -40,7 +43,9 @@ instance of the entity carries values for those fields.
 - Where a declaration supplies a data schema, the compiler SHALL bind it to that inline or module-relative schema.
 - Where a declaration omits its data schema, the compiler SHALL use its declared extraction contract and the shared Quire record shape.
 - When a TypeSpec source is selected, the frontend SHALL lower declarations owned by the selected module namespace into semantic IR.
-- When a schema bundle is selected, the frontend SHALL lower the module's declaration schemas into semantic IR under the module's package identity and version.
+- When a schema bundle is selected, the frontend SHALL lower the module's declaration schemas into semantic IR under the module's package identity.
+- The frontend SHALL write the release version as the package version and the manifest version as the source version.
+- If the release version is not three dot-separated numbers without leading zeros, then the frontend SHALL refuse the request.
 - The frontend SHALL resolve references exclusively from the supplied module and pinned dependencies.
 - If a declaration has no unambiguous representable binding, then the compiler SHALL refuse the package and identify the declaration.
 - The compiler SHALL pass the admitted IR through the existing target generation entry point.
@@ -48,20 +53,22 @@ instance of the entity carries values for those fields.
 - When a record property uses `anyOf` with one or more distinct branches of exactly `{"type":"string","const":<string>}`, the frontend SHALL lower the values in source order as a string choice.
 - When a record property uses `anyOf` with exactly one bare schema reference and one `{"type":"null"}` branch in either order, the frontend SHALL mark the referenced field nullable while preserving its required or optional presence.
 - If a property uses another `anyOf` form or combines it with a competing constraint, then the frontend SHALL refuse the declaration at the property path. The outer `anyOf` accepts the same annotations as a reference.
+- If a property or its array items state a list of types, such as `{"type":["string","null"]}`, then the frontend SHALL refuse the declaration at the property path.
 
 ## Acceptance Criteria
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-155-AC-1 | Business 0.12.0 yields exactly 13 object mappings and no artifact mappings. Process 0.41.0 yields 18 artifact mappings and one object mapping. The artifact `Standard` and the object `standard` remain distinct. A helper schema adds no registration. | Test |
-| FR-155-AC-2 | Lowering Business from `AgentIx.SpecObjects.Business` and from its JSON Schemas yields the same declaration identities, field types, presence and reference targets. Imported kernel declarations retain their exact external schema identifiers in the provider map. Their local helper types receive no module registry bindings. An unrelated namespace contributes no declarations. | Test |
+| FR-155-AC-1 | Lowering maps each entry of both manifest registries exactly once and adds no other registration. Business 0.15.0 and Business at commit `962fadae` each yield 14 object mappings and no artifact mapping. Process at commit `311ee822` yields 19 artifact mappings and one object mapping. The artifact `Standard` and the object `standard` remain distinct. | Test |
+| FR-155-AC-2 | Lowering Business at commit `962fadae` from `AgentIx.SpecObjects.Business` and from its JSON Schemas yields the same declaration identities, field types, presence and reference targets. Imported kernel declarations retain their exact external schema identifiers in the provider map. Their local helper types receive no module registry bindings. An unrelated namespace contributes no declarations. | Test |
 | FR-155-AC-3 | Equivalent inline and file-backed data schemas produce the same record shape. A missing dependency, duplicate schema identifier, escaping path or ambiguous binding produces a located refusal without fetching a document or replacing existing output. | Test |
 | FR-155-AC-4 | The generated Rust crate compiles. A consumer uses each mapped public type to deserialize and serialize its fixtures through Serde and passes the record comparisons below. | Test |
 | FR-155-AC-5 | The generated TypeScript package and consumer compile under strict checking. Each mapped type passes runtime validation and the record comparisons below after JSON decoding and encoding. | Test |
 | FR-155-AC-6 | Each generated Python profile imports and compiles. Its public models decode and encode every mapped type's fixtures and pass the record comparisons below. | Test |
 | FR-155-AC-7 | Removing a type, omitting its only fixture, duplicating a mapping or substituting an untyped JSON value for a declaration causes the coverage check to fail with the affected module, registry, type and target. | Test |
 | FR-155-AC-8 | A data schema property of type `array` whose `items` is the untyped schema `{}` lowers to a collection field that is not nullable. | Test (TC-2052) |
-| FR-155-AC-9 | The ISO criticality choices lower to exactly low, medium and high. A nullable reference keeps its provider and presence in either order. Empty, repeated, mixed, constrained or malformed alternatives and competing siblings fail at the property. | Test (TC-2443) |
+| FR-155-AC-9 | The ISO criticality choices lower to exactly low, medium and high. A nullable reference keeps its provider and presence in either order. Empty, repeated, mixed, constrained or malformed alternatives, competing siblings and a list of types fail at the property. | Test (TC-2443) |
+| FR-155-AC-10 | A module with manifest version 0.12.0 lowered for release 0.15.0 yields package version 0.15.0 and source version 0.12.0. An absent release version and the values `0.15`, `v0.15.0`, `0.15.0-rc.1`, `0.15.0+1` and `0.015.0` are refused. | Test (TC-2610) |
 
 ### FR-155-AC-4
 
@@ -83,5 +90,6 @@ that dropping a required field fails validation.
 the inputs. The fixtures use Business's semantic-core 0.4.5 references,
 Quire's located 0.5.0 `RelationDecl` and Process's 0.4.4 references.
 The Process `RoleSpec.record.json` example exercises an artifact declaration.
-Module owners declare native targets and publish qualified packages alongside
-their module releases. Compiler qualification uses local outputs only.
+[Packing and verification](./FR-191-package-and-verify-native-module-declarations.md)
+turns the generated packages into release archives. Module owners declare native
+targets and publish those archives. Compiler qualification publishes nothing.

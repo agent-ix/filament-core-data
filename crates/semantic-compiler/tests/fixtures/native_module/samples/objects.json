@@ -1,0 +1,6 @@
+{
+	"records": {
+		"part": { "name": "wheel", "detail": { "label": "rim", "note": "round" } },
+		"report": { "code": "R", "note": "extracted" }
+	}
+}

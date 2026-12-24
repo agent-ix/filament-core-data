@@ -37,6 +37,7 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
     let compiler = write("compiler", &archive.stdout)?;
     let binary = write("executable", b"compiler executable fixture")?;
     write("ir", ir)?;
+    let bundle = write("bundle-x86_64-linux", b"bundle fixture")?;
     fs::write(root.join("baseline"), b"retained baseline")?;
     let baseline = json!({"path":root.join("baseline"),"sha256":digest(b"retained baseline")});
     let mut canaries = Vec::new();
@@ -64,6 +65,7 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
         ("rust", b"rust".to_vec()),
         ("typescript", b"typescript".to_vec()),
         ("python-pydantic-v2", b"python-pydantic-v2".to_vec()),
+        ("bundle-x86_64-linux", b"bundle fixture".to_vec()),
     ] {
         let repeat = root.join(format!("repeat-{name}"));
         fs::write(&repeat, &bytes)?;
@@ -84,16 +86,19 @@ pub(super) fn fixture(root: &Path, id: u8, ir: &[u8]) -> io::Result<()> {
     };
     for (name, value) in [
         ("provenance", json!({"candidate":{"revision":revision,"compilerVersion":version,
-            "archive":compiler,"binary":binary},"baseline":{"archive":baseline,"binary":binary},
+            "archive":compiler,"binary":binary,"bundle":{"archive":bundle}},"baseline":{"archive":baseline,"binary":binary},
             "canaries":canaries,"irContract":"2.0.0"})),
         ("dependencies", json!({"candidateCompilerBuild":dependencies,"baselineCompilerBuild":dependencies,
-            "installedCanaryDependencies":inventories})),
+            "installedCanaryDependencies":inventories,
+            "bundleComponents":[{"name":"serde","version":"1.0.230"}]})),
         ("corpus", json!({"exitCode":0,"cases":1,"adapters":adapters.map(|name|
             json!({"adapter":name,"matched":1,"failed":0,"unmet":0}))})),
         ("corpus-bindings", json!(adapters.map(|name|
             json!({"adapter":name,"compilerArchiveSha256":compiler["sha256"],"executableSha256":binary["sha256"]})))),
         ("schema-sites", json!({"bundles":1,"adapters":{"compiler-frontend":{"agree":1,"differ":0},
             "typescript-backend":{"agree":1,"differ":0}}})),
+        ("python-route", json!(["python-pydantic-v2", "python-dataclass"].map(|target|
+            json!({"document":"model.json","target":target,"status":0,"equal":true,"message":""})))),
         ("rollback",json!({"qualification":recovery(true,true),"failedCandidateControl":recovery(false,true),
             "substitutedBaselineControl":recovery(true,false)})),
         ("reproducibility",json!(pairs)),
@@ -116,7 +121,8 @@ Archived compatibility checks completed\n",
         &root.join("qualification-inputs.json"),
         &json!({
             "sourceRevision":revision,"compilerVersion":version,"trackedInputs":["Cargo.lock"],
-            "subjects":subjects,"technicalHolds":[]
+            "subjects":subjects,"technicalHolds":[],
+            "authorWorkflows":{"x86_64-linux":{"bundleSha256":bundle["sha256"],"failure":null}}
         }),
     )
 }

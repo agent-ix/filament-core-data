@@ -7,13 +7,55 @@ use std::path::Path;
 use ix_trace_rs::implements;
 use serde_json::Value;
 
-use super::{invalid, Artifact, Run};
+use super::{bundle_subject, invalid, Artifact, Run, HOSTS};
 
 const TARGETS: [(&str, &str); 3] = [
     ("rust", "Rust"),
     ("typescript", "TypeScript"),
     ("python-pydantic-v2", "Python"),
 ];
+
+/// The targets that the bundled Python packages generate.
+pub const PYTHON_TARGETS: [&str; 2] = ["python-pydantic-v2", "python-dataclass"];
+
+/// Require the bundled Python packages to give the result of the complete locked
+/// environment for every document, and each target to generate from one.
+///
+/// # Errors
+///
+/// Names each document and target with another result and the message of its
+/// bundled run, or the target without a generated document.
+#[implements("FR-190-AC-16")]
+pub fn check_python_route(record: &Value) -> io::Result<()> {
+    let rows: &[Value] = record.as_array().map_or(&[], Vec::as_slice);
+    let different = rows
+        .iter()
+        .filter(|row| row["equal"] != true)
+        .map(|row| {
+            let field = |name: &str| row[name].as_str().unwrap_or_default();
+            format!(
+                "{} from {}: {}",
+                field("target"),
+                field("document"),
+                field("message")
+            )
+        })
+        .collect::<Vec<_>>();
+    if !different.is_empty() {
+        return Err(invalid(format!(
+            "the bundled Python packages gave another result for {}",
+            different.join("; ")
+        )));
+    }
+    for target in PYTHON_TARGETS {
+        require(
+            rows.iter()
+                .any(|row| row["target"] == target && row["status"] == 0),
+            &format!("bundled Python generation of {target}"),
+        )?;
+    }
+    Ok(())
+}
 
 fn require(predicate: bool, subject: &str) -> io::Result<()> {
     if predicate {
@@ -26,6 +68,25 @@ fn require(predicate: bool, subject: &str) -> io::Result<()> {
 }
 
 impl Run {
+    #[implements("FR-158-AC-7", "FR-190-AC-11")]
+    pub(super) fn author_workflow_holds(&self) -> Vec<String> {
+        HOSTS
+            .into_iter()
+            .filter_map(|host| {
+                let bundle = self.receipt.subjects.get(&bundle_subject(host));
+                let reason = match (bundle, self.receipt.author_workflows.get(host)) {
+                    (None, _) => "no bundle was staged",
+                    (_, None) => "no outcome was recorded",
+                    (Some(bundle), Some(run)) if run.bundle_sha256 != bundle.sha256 => {
+                        "the recorded outcome is for a different bundle"
+                    }
+                    (_, Some(run)) => run.failure.as_deref()?,
+                };
+                Some(format!("author workflow on {host}: {reason}"))
+            })
+            .collect()
+    }
+
     pub(super) fn observation(&self, name: &str) -> io::Result<Value> {
         let path = self.receipt.subject(name)?.verify(&self.root)?;
         serde_json::from_slice(&fs::read(path)?)
@@ -71,7 +132,26 @@ impl Run {
                 && provenance["irContract"] == "2.0.0",
             "candidate provenance",
         )?;
+        for host in HOSTS {
+            let name = bundle_subject(host);
+            require(
+                provenance["candidate"]["bundle"]["archive"]["sha256"]
+                    == self.receipt.subject(&name)?.sha256,
+                &format!("{name} provenance"),
+            )?;
+        }
         let inventory = self.observation("dependencies")?;
+        require(
+            inventory["bundleComponents"]
+                .as_array()
+                .is_some_and(|rows| {
+                    !rows.is_empty()
+                        && rows
+                            .iter()
+                            .all(|row| row["name"].is_string() && row["version"].is_string())
+                }),
+            "bundle component inventory",
+        )?;
         let installs = inventory["installedCanaryDependencies"]
             .as_array()
             .filter(|rows| rows.len() == TARGETS.len())
@@ -163,6 +243,7 @@ impl Run {
                 "schema-site agreement",
             )?;
         }
+        check_python_route(&self.observation("python-route")?)?;
         self.verify_recovery(&provenance)?;
         verify_compatibility_log(&fs::read_to_string(
             self.receipt.subject("parity")?.verify(&self.root)?,
@@ -189,11 +270,16 @@ impl Run {
             )?;
         }
         let repeatability = self.observation("reproducibility")?;
+        let names = ["compiler", "rust", "typescript", "python-pydantic-v2"]
+            .map(str::to_owned)
+            .into_iter()
+            .chain(HOSTS.map(bundle_subject))
+            .collect::<Vec<_>>();
         let pairs = repeatability
             .as_array()
-            .filter(|rows| rows.len() == 4)
+            .filter(|rows| rows.len() == names.len())
             .ok_or_else(|| invalid("missing archive reproducibility observations"))?;
-        for name in ["compiler", "rust", "typescript", "python-pydantic-v2"] {
+        for name in &names {
             let subject = self.receipt.subject(name)?;
             let original = self.root.join(&subject.path);
             let row = pairs
@@ -258,6 +344,22 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
 mod tests {
     use super::*;
     use ix_trace_rs::trace;
+    use serde_json::json;
+
+    #[test]
+    #[trace("FR-190-AC-16", "TC-2605")]
+    fn a_python_target_without_a_generated_document_is_named() {
+        let [first, second] = PYTHON_TARGETS;
+        let row = |target: &str, status: i32| json!({"document": "model.json", "target": target, "status": status, "equal": true, "message": ""});
+        check_python_route(&json!([row(first, 0), row(second, 0), row(second, 1)])).unwrap();
+        for record in [
+            json!([]),
+            json!([row(first, 0)]),
+            json!([row(first, 0), row(second, 1)]),
+        ] {
+            assert!(check_python_route(&record).is_err(), "{record}");
+        }
+    }
 
     #[test]
     #[trace("FR-007-AC-4", "FR-158-AC-7", "FR-171-CON-2")]

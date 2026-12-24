@@ -1,0 +1,172 @@
+{
+	"aggregate_root": {
+		"fields": [
+			{
+				"name": "order_id",
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "UUID"
+					}
+				},
+				"identity": true
+			}
+		],
+		"clauses": [
+			{
+				"language": "filament",
+				"clauseId": "invariant"
+			}
+		]
+	},
+	"domain": {
+		"vocabulary": [
+			{
+				"term": "Order",
+				"doc": "A purchase."
+			},
+			{
+				"term": "Invoice",
+				"doc": "A bill."
+			}
+		]
+	},
+	"entity": {
+		"fields": [
+			{
+				"name": "customer_id",
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "UUID"
+					},
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					}
+				},
+				"identity": true
+			}
+		]
+	},
+	"enumeration": {
+		"values": [
+			{
+				"value": "Draft"
+			},
+			{
+				"value": "Placed"
+			}
+		]
+	},
+	"event": {
+		"fields": [
+			{
+				"name": "occurred",
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "Timestamp"
+					}
+				}
+			}
+		]
+	},
+	"graph": {
+		"clauses": [
+			{
+				"language": "ocl",
+				"clauseId": "reachable"
+			}
+		]
+	},
+	"nested_entity": {
+		"fields": [
+			{
+				"name": "line_id",
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "Integer"
+					}
+				},
+				"identity": true
+			}
+		]
+	},
+	"population": {
+		"extent": "open",
+		"members": [
+			{
+				"type": {
+					"target": {
+						"kind": "SemanticId",
+						"value": "ix://acme/shop/Order"
+					}
+				}
+			}
+		]
+	},
+	"process": {
+		"fields": [
+			{
+				"name": "process_id",
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "UUID"
+					}
+				},
+				"identity": true
+			}
+		]
+	},
+	"repository": {
+		"operations": [
+			{
+				"name": "find",
+				"params": []
+			}
+		]
+	},
+	"state_machine": {
+		"operations": [
+			{
+				"name": "submit",
+				"params": []
+			}
+		]
+	},
+	"value_object": {
+		"fields": [
+			{
+				"name": "name",
+				"type": {
+					"target": {
+						"kind": "KernelScalar",
+						"value": "String"
+					}
+				},
+				"nullable": true,
+				"default": {
+					"kind": "semantic",
+					"value": "unnamed"
+				},
+				"doc": "The display name."
+			}
+		]
+	},
+	"variant_set": {
+		"variants": [
+			{
+				"name": "Created"
+			},
+			{
+				"name": "Paid",
+				"description": "Settled"
+			}
+		]
+	}
+}

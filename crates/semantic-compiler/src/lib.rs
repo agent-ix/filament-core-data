@@ -10,6 +10,7 @@ mod enforcement;
 pub mod frontend;
 pub mod inspect;
 pub mod json_schema;
+pub mod module_package;
 pub mod package_document;
 pub mod package_files;
 pub mod package_graph;
@@ -20,6 +21,7 @@ pub mod projection;
 pub mod qa;
 pub mod release_support;
 pub mod rust_serde;
+pub mod support;
 pub mod sysml;
 pub mod targets;
 

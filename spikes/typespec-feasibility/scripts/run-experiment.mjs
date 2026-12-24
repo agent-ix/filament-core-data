@@ -473,6 +473,7 @@ function validate(output, python) {
 	const nativeTemporary = resolve(experimentRoot, "native");
 	const typescriptOutput = resolve(nativeTemporary, "typescript");
 	run(tsc, [
+		"--ignoreConfig",
 		"--strict",
 		"--target",
 		"ES2022",

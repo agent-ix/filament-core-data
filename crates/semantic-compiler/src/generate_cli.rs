@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::PathBuf;
+use std::process::Stdio;
 use std::thread;
 
 use agent_ix_semantic_compiler::{
-    sysml,
+    support, sysml,
     targets::{generate_with_producer, Producer, Target},
     IrLimits, DEFAULT_MAX_DIAGNOSTICS,
 };
@@ -212,15 +212,13 @@ fn qualified_python(request: &Json) -> Result<BTreeMap<String, String>, String> 
     }
 
     let input = python::protocol_input(request)?;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut child = Command::new("poetry")
-        .args(["run", "python", "-m", "python_backend.runner.seam"])
-        .current_dir(root)
+    let mut command = support::python_producer().map_err(|error| error.to_string())?;
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| format!("cannot start {:?}: {error}", command.get_program()))?;
     let (Some(mut stdin), Some(stdout), Some(stderr)) =
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {

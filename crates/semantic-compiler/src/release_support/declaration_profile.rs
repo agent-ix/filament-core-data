@@ -543,6 +543,21 @@ fn witness(
     Ok(())
 }
 
+/// The `ajv` version locked for the root project. pnpm writes a lockfile
+/// document for its own version before the document of the project.
+fn locked_ajv(lock: &[u8]) -> io::Result<Option<String>> {
+    let mut version = None;
+    for document in yaml_serde::Deserializer::from_slice(lock) {
+        let document =
+            Value::deserialize(document).map_err(|error| invalid(format!("{LOCK}: {error}")))?;
+        let ajv = &document["importers"]["."]["devDependencies"]["ajv"]["version"];
+        if let Some(ajv) = ajv.as_str() {
+            version = Some(ajv.to_owned());
+        }
+    }
+    Ok(version)
+}
+
 impl ValidatorObservation {
     #[implements("FR-088-AC-20")]
     fn verify(
@@ -553,15 +568,13 @@ impl ValidatorObservation {
         node: &str,
         declarations: &Declarations,
     ) -> io::Result<()> {
-        let lock: Value = yaml_serde::from_slice(&bytes(root, LOCK)?)
-            .map_err(|error| invalid(format!("{LOCK}: {error}")))?;
-        let pinned_ajv = lock["importers"]["."]["devDependencies"]["ajv"]["version"].as_str();
+        let pinned_ajv = locked_ajv(&bytes(root, LOCK)?)?;
         require(
             self.source_revision == revision && self.archive_sha256 == digest,
             "validator observation names a different candidate archive",
         )?;
         require(
-            pinned_ajv == Some(&self.ajv_version) && node == self.node_version,
+            pinned_ajv.as_ref() == Some(&self.ajv_version) && node == self.node_version,
             format_args!(
                 "validator observation does not name the archived Node/Ajv version in {LOCK}"
             ),

@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.5.1/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 	"vcs": {
 		"enabled": true,
 		"clientKind": "git",
@@ -20,11 +20,23 @@
 			"!schema/docs/images/figures.manifest.json",
 			"!test/fixtures/compiler/compatibility/cases/**",
 			"!test/fixtures/compiler/evolution/**",
+			"!crates/semantic-compiler/tests/checked_contracts/**",
+			"!crates/semantic-compiler/tests/checked_hosts/**",
 			"!crates/semantic-compiler/tests/typed_export/presence-manifest.json"
 		]
 	},
 	"formatter": {
 		"enabled": true,
 		"indentStyle": "tab"
+	},
+	"markdown": {
+		"formatter": {
+			"enabled": false
+		}
+	},
+	"yaml": {
+		"formatter": {
+			"enabled": false
+		}
 	}
 }

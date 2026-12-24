@@ -733,7 +733,7 @@ active test cases for those criteria.
 | TC-664 | Derivation is position-independent, order-independent, ambient-free and injective-or-refusing | Property | P0 | FR-055-AC-7..FR-055-AC-9, FR-055-CON-3 |
 | TC-665 | The pinned reserved-word list matches the language reference for the declared edition | Analysis | P1 | FR-055-AC-10, FR-055-CON-2 |
 | TC-666 | Each corpus base generates a crate that builds offline with warnings denied | Integration | P0 | FR-056-AC-1 |
-| TC-667 | The emitted manifest declares the licence, publish false, one pinned dependency and the MSRV | Analysis | P0 | FR-056-AC-2, FR-056-CON-3 |
+| TC-667 | The emitted manifest declares the licence, publish false, one dependency with a caret requirement and the MSRV | Analysis | P0 | FR-056-AC-2, FR-056-CON-3 |
 | TC-669 | The SemanticType export is exhaustive and an added type breaks a consumer match | Compile | P0 | FR-056-AC-4 |
 | TC-670 | The output manifest names exactly the files written | Unit | P0 | FR-056-AC-5 |
 | TC-671 | A blocking diagnostic writes zero files and leaves the output root empty | Unit | P0 | FR-056-AC-6 |
@@ -1176,8 +1176,8 @@ active test cases for those criteria.
 | TC-1419 | Every typeRef to the minted construct renders the resolved identifier and none renders the reserved one; every affected semantic identity is byte-unchanged | Unit | P0 | FR-133-AC-3, FR-133-AC-7, FR-133-CON-1 |
 | TC-1420 | A pair the rule does not cover still raises NAME_COLLISION naming both identities and writes no file | Unit | P1 | FR-133-AC-4 |
 | TC-1421 | Over arbitrary minted and reserved names, no two distinct constructs share one generated identifier, and the register carries the resolution bound to a case | Property | P1 | FR-133-AC-5, FR-133-AC-6, FR-133-CON-2 |
-| TC-1422 | Every compiler and canary archive carries verifiable provenance. Independent stages with equal recorded inputs yield byte-identical final archives. Each swapped archive refuses use | Integration | P0 | NFR-040-AC-1, NFR-040-AC-3, NFR-040-M-1, NFR-040-M-3, FR-158-AC-5 |
-| TC-1423 | The IR 2.0.0 corpus accounts for every registered comparison and identifies the extracted candidate executable for each compiler adapter. A checkout executable or an unavailable required adapter fails qualification | Integration | P0 | NFR-040-AC-2, NFR-040-M-2, FR-158-AC-4, FR-158-CON-3 |
+| TC-1422 | Every compiler, bundle and canary archive carries verifiable provenance. Independent stages with equal recorded inputs yield byte-identical final archives. Each swapped archive refuses use | Integration | P0 | NFR-040-AC-1, NFR-040-AC-3, NFR-040-M-1, NFR-040-M-3, FR-158-AC-5 |
+| TC-1423 | The IR 2.0.0 corpus accounts for every registered comparison and identifies the extracted candidate executable, which is the one in the candidate bundle, for each compiler adapter. A checkout executable or an unavailable required adapter fails qualification | Integration | P0 | NFR-040-AC-2, NFR-040-M-2, FR-158-AC-4, FR-158-CON-3 |
 | TC-1424 | Successful and failed candidate checks both restore the original retained baseline, and a failed restore is recorded separately. Both archives remain retrievable after withdrawal. The rehearsal performs only local operations | Integration | P0 | NFR-040-AC-4, NFR-040-AC-5, NFR-040-M-4, NFR-040-M-5, FR-158-AC-6, FR-158-CON-1, FR-158-CON-2 |
 | TC-1425 | Each independent consumer installs its native archive and exercises one admission and one refusal through the installed API | Integration | P0 | NFR-040-AC-6, FR-158-AC-3 |
 | TC-1426 | Every known producer and consumer carries a disposition and an owner; every P0 compatibility finding is resolved and each accepted lower finding names an owner and an expiry condition | Manual | P0 | FR-135-AC-1, FR-135-AC-2 |
@@ -2113,7 +2113,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-1961 | Refuse a duplicate or missing provider, escaping path, absent record shape or colliding export with a source location. | Unit | P0 | FR-155-AC-3 |
 | TC-1962 | Compare the Business and Process registries to their declaration maps and compare both Business frontends. | Integration | P0 | FR-155-AC-1, FR-155-AC-2 |
 | TC-1963 | Decode and encode every declaration with Serde, strict TypeScript, BaseModel and Pydantic dataclass consumers. Reject missing required members and unknown comparators and preserve edited values and nested member presence. | Integration | P0 | FR-155-AC-4, FR-155-AC-5, FR-155-AC-6 |
-| TC-1964 | Fail qualification on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
+| TC-1964 | Fail the inventory check on an absent, repeated, untyped or unexercised declaration. | Unit | P0 | FR-155-AC-7 |
 | TC-1970 | Check effective interface fields and structural declarations across the architecture targets and compile both authored bundles. | Integration | P0 | FR-142-AC-20 |
 | TC-1971 | A reference target provided only by a graph export is accepted, an alias target provided only by a graph export is refused, and a reference or relationship target no source provides is refused at its target pointer | Unit | P0 | FR-036-AC-12, FR-036-AC-13, FR-036-AC-14, FR-036-AC-15, FR-036-AC-16 |
 | TC-1988 | Answer every corpus case through the compiler-frontend adapter with the corpus alias-depth bound and compare result state, ordered diagnostics and classification with the authored expectation | Integration | P0 | FR-140-AC-8, FR-140-AC-9 |
@@ -2164,7 +2164,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2050 | A generated Rust record with a nullable collection field, required and optional, deserializes `null` as a null collection, a list as a value and `["a", null]` as a refusal, and for the optional field an absent member, a written `null` and a value are three distinct states that serialize back as written | Integration | P0 | FR-054-AC-24, FR-054-AC-3 |
 | TC-2051 | The cross-target verdict fixture accepts a nullable collection written `null` in every target, also where its lower bound is above zero, and refuses `["a", null]` in a nullable collection in every target; it accepts a subsetting collection written `null` and refuses a subsetting element against a subsetted collection written `null` in the Rust, TypeScript and both Python targets, JSON Schema deciding neither | Integration | P0 | FR-054-AC-24, FR-066-AC-37, FR-156-AC-5, FR-156-AC-31 |
 | TC-2052 | A module property `{"type":"array","items":{}}` lowers to a collection field that is not nullable | Unit | P0 | FR-155-AC-8 |
-| TC-2443 | Compare ISO string choices, nullable reference identity and presence in both orders, and located refusals of unsupported anyOf forms | Unit | P0 | FR-155-AC-9 |
+| TC-2443 | Compare ISO string choices, nullable reference identity and presence in both orders, and located refusals of unsupported anyOf forms and lists of types | Unit | P0 | FR-155-AC-9 |
 | TC-2444 | Generate the Rust Requirement and compare the real FSL source and package routes, including binding and evidence refusals | Integration | P0 | FR-159-AC-1, FR-159-AC-2, FR-159-AC-3 |
 | TC-2445 | Refuse missing, skipped, non-decisive and contradictory FSL outcomes | Unit | P0 | FR-159-AC-4 |
 | TC-2053 | The generated frame check of a machine with collections of decimals and strings refuses a change in a field the frame does not grant between a written `null` and an empty collection in the Rust, TypeScript and both Python targets, and between an absent member and a written `null` or an empty collection in Rust, and accepts an unchanged value | Integration | P0 | FR-156-AC-18 |
@@ -2320,9 +2320,9 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2396 | Rust omits the transitions advisory on the fully covered fixture while retaining its guard advisory. Adding one unbound inheritor restores the advisory for the shared transition. When a later abstract transition has no concrete receiver, the advisory points there ahead of an earlier uncovered callable-only transition. With only callable-only gaps the advisory names the first helper. Other targets retain their transitions advisory, and the unbound golden retains package bytes and advisories. | Integration | P0 | FR-142-AC-8, FR-156-AC-49, FR-156-AC-50 |
 | TC-2397 | A generated crate built against real `serde_json` with and without `arbitrary_precision` reads the same numbers into an `any` member, a nested value, an unknown member and a buffered union payload, including 128-bit integers, and refuses a number beyond the `f64` range | Integration | P0 | FR-054-AC-33, FR-054-AC-15 |
 | TC-2398 | An object read from text that spells out the number form of `serde_json` stays an object in both builds, whichever order a union payload has; parsed to a `Value` first, it differs only with `arbitrary_precision` | Integration | P0 | FR-054-AC-34 |
-| TC-2440 | With the original checkout unavailable, an archived compiler builds and compiles a package to IR 2.0.0. The installed reader refuses each retired contract version at contractVersion | Integration | P0 | FR-158-AC-1, FR-158-AC-2 |
-| TC-2441 | The release assessment requires a passing candidate-specific program disposition, technical checks and publication review to recommend go. Mismatched or unresolved evidence and failed checks each hold. The assessment records the publication review and pending human decisions | Inspection | P0 | FR-158-AC-7, FR-158-AC-8, NFR-040-AC-7 |
-| TC-2442 | The bill of materials names the compiler build dependencies and each canary package's dependencies with the resolved versions exercised | Integration | P0 | FR-158-AC-9 |
+| TC-2440 | With the original checkout unavailable, a compiler and bundle built from the archive compile a package to IR 2.0.0 and generate with the bundle's own support files. The installed reader refuses each retired contract version at contractVersion | Integration | P0 | FR-158-AC-1, FR-158-AC-2 |
+| TC-2441 | The release assessment requires a passing candidate-specific program disposition, technical checks, including the author workflow, and publication review to recommend go. Mismatched or unresolved evidence, failed checks and a missing author workflow each hold. The assessment records the publication review and pending human decisions | Inspection | P0 | FR-158-AC-7, FR-158-AC-8, NFR-040-AC-7 |
+| TC-2442 | The bill of materials names the compiler build dependencies, each canary package's dependencies and every component the bundle redistributes, including the Rust standard library, with the resolved versions exercised | Integration | P0 | FR-158-AC-9 |
 | TC-2446 | Generate and inspect the manifested contract companion | Integration | P0 | FR-160-AC-1 |
 | TC-2447 | Resolve operation clauses within the owner | Integration | P0 | FR-160-AC-2 |
 | TC-2448 | Compile generated model and companion independently | Integration | P0 | FR-160-AC-3 |
@@ -2354,6 +2354,31 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2560 | Compare all generated host verdicts and clause diagnostics against FSL | Integration | P0 | FR-188-AC-1 |
 | TC-2561 | Require explicit non-verdicts for skipped, unbound, unsupported and failed checks | Integration | P0 | FR-188-AC-2 |
 | TC-2570 | Measure the real checked driver and generated native companion routes | Integration | P1 | FR-189-AC-1 |
+| TC-2590 | Stage the bundle, source archive and checksums, and refuse a guide that advertises a host without a bundle | Integration | P0 | FR-190-AC-1 |
+| TC-2591 | Run the guide's download and verification from a local server, and stop on a missing or altered bundle | Integration | P0 | FR-190-AC-2 |
+| TC-2592 | Set up offline with only the stated prerequisites, move the bundle, and repeat every command | Integration | P0 | FR-190-AC-3 |
+| TC-2593 | Give the same outputs with an unrelated Python environment and hostile variables set | Integration | P0 | FR-190-AC-4 |
+| TC-2594 | Compile and inspect both dialects from the author workspace | Integration | P0 | FR-190-AC-5 |
+| TC-2595 | Prepare the author's module declarations from schemas and from TypeSpec | Integration | P0 | FR-190-AC-6 |
+| TC-2596 | Generate four outputs from each dialect's IR and exercise eight separate consumers | Integration | P0 | FR-190-AC-7 |
+| TC-2597 | Refuse each invalid input with its exit status and diagnostic and keep the existing output | Integration | P0 | FR-190-AC-8 |
+| TC-2598 | Name each missing or wrong-version prerequisite and missing support package, and run the commands that need none | Integration | P0 | FR-190-AC-9 |
+| TC-2599 | Refuse a bundle with a missing notice or a licence that is not accepted for the component | Unit | P0 | FR-190-AC-10 |
+| TC-2600 | Hold the release for a failed, absent or mismatched author workflow, and keep the program and publication holds when it passes | Integration | P0 | FR-190-AC-11 |
+| TC-2601 | Refuse a bundle whose native files have a strong glibc reference above 2.35 | Integration | P0 | FR-190-AC-12 |
+| TC-2602 | Run the guide against the public location before the release is announced | Manual | P0 | FR-190-AC-13 |
+| TC-2603 | Refuse a command executable that contains a build path, the Cargo home or the building user's name | Integration | P0 | FR-190-AC-14 |
+| TC-2604 | Refuse a bundle with a Python package that is not listed, or without a listed one | Unit | P0 | FR-190-AC-15 |
+| TC-2605 | Compare the bundled Python generation with the complete locked environment, and hold a difference, an empty target or an absent record | Integration | P0 | FR-190-AC-16 |
+| TC-2610 | Lower one module for a release version that differs from its manifest version and refuse absent and malformed release versions | Unit | P0 | FR-155-AC-10 |
+| TC-2611 | Check a module's sample inventory and Rust target without Node or Python and refuse each incomplete or contradictory sample | Integration | P0 | FR-191-AC-1, FR-191-CON-1 |
+| TC-2612 | Accept a published archive that matches its registry record and refuse changed bytes, names, versions, commits and checkouts | Integration | P0 | FR-191-AC-2 |
+| TC-2613 | Inspect the names, versions, licenses, exports, dependencies and provenance of the packed archives | Integration | P0 | FR-191-AC-3, FR-191-AC-7 |
+| TC-2614 | Install the packed archives in a new consumer and round-trip samples with absent, null and reassigned members in four profiles | Integration | P0 | FR-191-AC-4, FR-191-AC-5 |
+| TC-2615 | Refuse tampered, missing, swapped, incomplete and misattributed archives with the name of the failed check | Integration | P0 | FR-191-AC-6, FR-191-CON-2 |
+| TC-2616 | Compare two bundles built from the same input in different directories | Integration | P0 | FR-191-AC-8 |
+| TC-2617 | Build the presence codec wheel and refuse a wheel that differs from the module's pin and a published build without a pin | Integration | P0 | FR-191-AC-9 |
+| TC-2618 | Refuse unknown members in the declaration input and the release record | Unit | P0 | FR-191-AC-10 |
 | TC-2650 | A manifest with every `traceability` key and member is accepted by the schema and loads in the pinned quire-rs reader with no dropped declaration. | Integration | P0 | FR-149-AC-12 |
 | TC-2651 | Each single rule-breaking change to that manifest is refused by the schema at the changed entry and refused or dropped by the pinned quire-rs reader. | Integration | P0 | FR-149-AC-13 |
 | TC-2652 | The schema's manifest, traceability and locator `assert` keys equal the keys that the pinned quire-rs reader declares, read from its deserializers. | Integration | P0 | FR-149-AC-14 |

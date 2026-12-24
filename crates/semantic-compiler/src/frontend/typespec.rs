@@ -9,9 +9,11 @@ use std::{
     fmt,
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     thread,
 };
+
+use crate::support::{self, SupportError};
 
 pub mod identity;
 pub mod lower;
@@ -354,6 +356,8 @@ struct WireRequest<'a> {
 pub enum CheckerError {
     /// A request names invalid roots, paths or limits.
     Request(&'static str),
+    /// Node.js or the TypeSpec packages are absent or have the wrong version.
+    Support(SupportError),
     /// The operating system could not start or communicate with the checker.
     Process(io::Error),
     /// The checker process refused before returning a packet.
@@ -368,6 +372,7 @@ impl fmt::Display for CheckerError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Request(message) => write!(out, "invalid TypeSpec checker request: {message}"),
+            Self::Support(error) => write!(out, "cannot run the TypeSpec checker: {error}"),
             Self::Process(error) => write!(out, "cannot run the TypeSpec checker: {error}"),
             Self::Refused(message) => write!(out, "the TypeSpec checker refused: {message}"),
             Self::OutputLimit => write!(out, "the TypeSpec checker exceeded its output limit"),
@@ -428,11 +433,8 @@ pub fn check(request: &CheckerRequest) -> Result<Packet, CheckerError> {
 }
 
 fn invoke(request: &[u8], output_limit: usize) -> Result<Vec<u8>, CheckerError> {
-    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("typespec/checker.mjs");
-    let mut child = Command::new("node")
-        .arg(script)
-        .env_clear()
-        .envs(std::env::var_os("PATH").map(|path| ("PATH", path)))
+    let mut child = support::typespec("checker.mjs")
+        .map_err(CheckerError::Support)?
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

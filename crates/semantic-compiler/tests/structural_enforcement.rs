@@ -557,6 +557,7 @@ fn run_typescript(ir: &Value, scenario: &str, scratch: &Path) -> Vec<String> {
     let compiled = scratch.join("compiled");
     let tsc = Command::new(root.join("node_modules/.bin/tsc"))
         .args([
+            "--ignoreConfig",
             "--strict",
             "--module",
             "NodeNext",
@@ -5113,7 +5114,7 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
             "rust",
             "Rust",
             Some("OrderLifecycle::check_transition"),
-            "35f376d601e257c2661ad55d035b0f0e11fb1b522c8f0ce5cd3d4b1025ae2f5b",
+            "59170fc60a7867d4508c58eaa70eabce96bca067d6b72fcb91878664d037fbc8",
         ),
         (
             "typescript",

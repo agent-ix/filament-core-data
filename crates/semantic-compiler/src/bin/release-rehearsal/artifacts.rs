@@ -1,5 +1,6 @@
 //! Staged archive subjects and commands restricted to the release workspace.
 
+use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
 use std::io::{self, Read};
@@ -9,6 +10,10 @@ use std::process::{Command, Output, Stdio};
 use ix_trace_rs::implements;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+
+/// Where every bundle build sees its source and target directories, so that no
+/// stage's own directory changes the executables.
+pub(super) const BUILD_ROOT: &str = "/srv";
 
 pub(super) type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -32,6 +37,23 @@ pub(super) fn json_file(path: &Path, value: &impl Serialize) -> Result<()> {
     let mut bytes = serde_json::to_vec_pretty(value)?;
     bytes.push(b'\n');
     fs::write(path, bytes)?;
+    Ok(())
+}
+
+/// Read a file, or every file below a directory, by its path from `root`.
+pub(super) fn read_files(
+    root: &Path,
+    path: &Path,
+    files: &mut BTreeMap<PathBuf, Vec<u8>>,
+) -> Result<()> {
+    let full = root.join(path);
+    if full.is_dir() {
+        for entry in fs::read_dir(full)? {
+            read_files(root, &path.join(entry?.file_name()), files)?;
+        }
+    } else {
+        files.insert(path.to_owned(), fs::read(full)?);
+    }
     Ok(())
 }
 
@@ -141,9 +163,14 @@ impl Runner {
     ) -> Result<Command> {
         let mut hidden = hidden.to_vec();
         hidden.push(&self.source_checkout);
-        let mut command = isolation_command(program, &hidden, offline)?;
+        let mut command = isolation_command(program, &hidden, offline, &[])?;
+        command.current_dir(directory);
+        self.set_environment(&mut command);
+        Ok(command)
+    }
+
+    fn set_environment(&self, command: &mut Command) {
         command
-            .current_dir(directory)
             .env("CARGO_TARGET_DIR", &self.target)
             .env("CARGO_BUILD_JOBS", "4")
             .env("CARGO_PROFILE_DEV_DEBUG", "0")
@@ -162,6 +189,26 @@ impl Runner {
             .env_remove("RUSTC_WORKSPACE_WRAPPER")
             .env_remove("RUSTFLAGS")
             .env_remove("CARGO_ENCODED_RUSTFLAGS");
+    }
+
+    /// Cargo in a source and target directory mounted under [`BUILD_ROOT`].
+    #[implements("FR-190-AC-14", "NFR-040-AC-3")]
+    pub(super) fn bundle_cargo(
+        &self,
+        source: &Path,
+        target: &Path,
+        channel: &str,
+    ) -> Result<Command> {
+        let mut command = isolation_command(
+            OsStr::new("rustup"),
+            &[&self.source_checkout],
+            true,
+            &[(source, "source"), (target, "target")],
+        )?;
+        self.set_environment(&mut command);
+        command
+            .env("CARGO_TARGET_DIR", format!("{BUILD_ROOT}/target"))
+            .args(["run", channel, "cargo"]);
         Ok(command)
     }
 
@@ -228,8 +275,15 @@ pub(super) fn channel(config: &str) -> Option<&str> {
     })
 }
 
-fn isolation_command(program: &OsStr, hidden: &[&Path], offline: bool) -> Result<Command> {
-    if cfg!(target_os = "macos") {
+/// Start a program with some paths hidden. Each mount shows a directory under
+/// [`BUILD_ROOT`] by the given name, and the first one is the working directory.
+fn isolation_command(
+    program: &OsStr,
+    hidden: &[&Path],
+    offline: bool,
+    mounts: &[(&Path, &str)],
+) -> Result<Command> {
+    if cfg!(target_os = "macos") && mounts.is_empty() {
         let mut profile = String::from("(version 1)(allow default)");
         if offline {
             profile.push_str("(deny network*)");
@@ -265,6 +319,16 @@ fn isolation_command(program: &OsStr, hidden: &[&Path], offline: bool) -> Result
         ]);
         for path in hidden {
             command.arg("--tmpfs").arg(path);
+        }
+        if let Some((_, first)) = mounts.first() {
+            command.args(["--tmpfs", BUILD_ROOT]);
+            for (directory, name) in mounts {
+                command
+                    .arg("--bind")
+                    .arg(directory)
+                    .arg(format!("{BUILD_ROOT}/{name}"));
+            }
+            command.arg("--chdir").arg(format!("{BUILD_ROOT}/{first}"));
         }
         command.arg("--").arg(program);
         return Ok(command);

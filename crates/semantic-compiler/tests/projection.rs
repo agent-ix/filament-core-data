@@ -589,7 +589,7 @@ fn official(format: &str) -> Value {
  "valid":load("representative.json"),"invalid":load("invalid.json"),
  "workaround":{"owner":"agent-ix/filament-core-data","upstream":"https://github.com/agent-ix/filament-core-data/issues/31",
  "regression":"projection_schema_aliases","removal":"Unaliased helper resolves both pinned namespaces",
- "pins":{"@typespec/compiler":"1.15.0","@typespec/json-schema":"1.15.0","@typespec/protobuf":"0.85.0","@typespec/versioning":"0.85.0","ajv":"8.20.0","ajv-formats":"3.0.1"}}});
+ "pins":{"@typespec/compiler":"1.19.0","@typespec/json-schema":"1.19.0","@typespec/protobuf":"0.89.0","@typespec/versioning":"0.89.0","ajv":"8.20.0","ajv-formats":"3.0.1"}}});
     } else {
         let expected = json!({"package":"agentix.semantic.v1","definitions":{"ArtifactMessage":{"oneofs":{"_summary":{"oneof":["summary"]}},"fields":{"id":{"type":"string","id":1},"artifact_type":{"type":"string","id":2},"title":{"type":"string","id":3},"summary":{"type":"string","id":4,"options":{"proto3_optional":true}},"provenance_json":{"type":"string","id":5}},"reserved":[[6,6],[7,7],"legacy_path"]},"EventMessage":{"oneofs":{"_correlation_id":{"oneof":["correlation_id"]}},"fields":{"id":{"type":"string","id":1},"event_type":{"type":"string","id":2},"subject_id":{"type":"string","id":3},"occurred_at":{"type":"string","id":4},"payload_json":{"type":"string","id":5},"correlation_id":{"type":"string","id":6,"options":{"proto3_optional":true}}}}}});
         let mut previous = expected.clone();

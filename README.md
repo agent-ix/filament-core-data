@@ -35,8 +35,8 @@ authored rows in `spec/tests.md` and leave those three outputs untracked.
 
 ## Running tests locally
 
-Install Poetry and pnpm, then run `make install` from the repository root. This
-creates the repository's `.venv` and installs the Node dependencies. Run
+Install Node 26, Poetry and pnpm, then run `make install` from the repository
+root. This creates the repository's `.venv` and installs the Node dependencies. Run
 `make test` for the default test gate or `make test-all` when the Rust toolchain
 is also available. Both commands check for Poetry and an executable
 `.venv/bin/python` before running tests; the Node tests use that interpreter
@@ -58,9 +58,10 @@ after `make install`.
 
 The Rust workflow runs `make state-field-authoring` on both platforms. To
 run it locally, set `FCD_STATE_FIELD_BUSINESS_MODULE` to the
-`spec_objects_business/` directory from business release `v0.13.0` and
-`FCD_STATE_FIELD_PROCESS_MODULE` to `spec_artifacts_process/` from process
-release `v0.41.0`. The Rust workflow pins both release commits.
+`spec_objects_business/` directory of a business checkout at its current `main`
+and `FCD_STATE_FIELD_PROCESS_MODULE` to `spec_artifacts_process/` of a process
+checkout at its current `main`. The Rust workflow checks out both and prints
+their commits.
 
 ## Quire record
 

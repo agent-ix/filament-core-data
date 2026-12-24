@@ -1,0 +1,12 @@
+{
+	"id": "R-1",
+	"type": "Report",
+	"schema": "report/v1",
+	"state": "open",
+	"count": 2,
+	"owner": { "label": "first", "note": "owns the report" },
+	"details": [
+		{ "label": "second", "note": "kept in order" },
+		{ "label": "third" }
+	]
+}

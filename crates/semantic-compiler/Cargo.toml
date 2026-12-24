@@ -13,6 +13,10 @@ name = "semantic-compiler"
 path = "src/main.rs"
 
 [features]
+default = ["source-tree"]
+# Find the support files in the source tree the build was compiled from. A
+# bundle build turns this off and finds them beside its own executable.
+source-tree = []
 module-qualification = []
 qa-projection = ["dep:arrow-array", "dep:arrow-buffer", "dep:arrow-schema", "dep:arrow-ipc", "dep:parquet", "dep:chrono", "dep:thiserror"]
 
@@ -28,6 +32,7 @@ agent-ix-semantic-ir = { path = "../semantic-ir" }
 agent-ix-semantic-schema = { path = "../semantic-schema" }
 ix-trace-rs = { git = "https://github.com/agent-ix/ix-trace-rs", tag = "v0.1.3" }
 jsonschema = { version = "=0.56.0", default-features = false }
+base64 = "=0.22.1"
 serde = { workspace = true }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
 unicode-ident = "=1.0.24"

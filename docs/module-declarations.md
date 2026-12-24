@@ -1,36 +1,48 @@
 # Native module declarations
 
 Use the compiler's `module-declarations` binary on an installed module. It reads
-`manifest.yaml` and `schemas/*.json` under the first argument. Subsequent
-directories supply offline schema providers. Each provider must have a unique
+`manifest.yaml` and `schemas/*.json` under the first argument. `--release-version`
+gives the version that consumers of the module release install, for example
+`0.15.0`. It becomes the version of the generated packages. The manifest version
+is the contract version that other modules import, and it stays in the source
+record. Subsequent directories supply offline schema providers. Each provider must have a unique
 published identifier. The optional TypeSpec arguments select a single source,
 its pinned semantic-core source and the namespace to emit instead of reading
 the installed schemas. The bridge accepts only semantic-core and the official
-JSON Schema emitter as imports. The CLI looks for the bridge under
-`crates/semantic-compiler/typespec/module.mjs` in the current directory.
-When running elsewhere, set `FCD_MODULE_RUNTIME` to the trusted repository
-root containing that bridge and its locked pnpm installation.
+JSON Schema emitter as imports.
+The CLI finds the bridge and its locked pnpm packages beside its own
+executable in a compiler bundle, and in its own source tree otherwise. It
+refuses a semantic-core package whose TypeSpec peer differs from the compiler's.
 
 From the repository root with both compiler binaries on PATH, generate one
-Business package with these commands. Write the intermediate file in a fresh
-directory so a shell redirect cannot truncate an earlier result.
+Business package with these commands. `BUSINESS` is the module repository and
+`CORE` the `@agent-ix/semantic-core` 0.4.6 package built from this repository.
+npm does not have this version yet, and the published 0.4.5 requires TypeSpec
+1.15.0, so the TypeSpec frontend cannot use it. Write the intermediate file in a
+fresh directory so a shell redirect cannot truncate an earlier result.
 
 ```sh
-module-declarations "$PLAT62_BUSINESS" \
-  --typespec "$PLAT62_BUSINESS/../typespec/main.tsp" "$PLAT62_CORE/main.tsp" AgentIx.SpecObjects.Business \
+cargo run --offline --locked -j 4 -p agent-ix-semantic-schema \
+  --features release-tools --bin semantic-core-release -- 0.4.6 core
+tar -xzf core/agent-ix-semantic-core-0.4.6.tgz -C core
+CORE="$PWD/core/package"
+module-declarations "$BUSINESS/spec_objects_business" --release-version 0.15.0 \
+  --typespec "$BUSINESS/typespec/main.tsp" "$CORE/main.tsp" AgentIx.SpecObjects.Business \
   packages/semantic-core/generated/json-schema \
   packages/semantic-core/relation-carrier/generated/json-schema \
-  "$PLAT62_CORE/generated/json-schema" > business.json
+  "$CORE/generated/json-schema" > business.json
 jq '.ir' business.json > business-ir.json
 semantic-compiler generate --ir business-ir.json --out-root business-rust --target rust
 ```
 
-Omit the `--typespec` line to use the installed Business schemas. For Process
-use `module-declarations "$PLAT62_PROCESS" packages/semantic-core/generated/json-schema`.
+Omit the `--typespec` line to use the installed Business schemas. They refer to
+semantic-core 0.4.5, so set `CORE` to that published package and leave out
+`packages/semantic-core/generated/json-schema`. The published package then only
+supplies schemas. For Process use its own release version and a provider of
+semantic-core 0.4.4, which `git archive 0c557b802b2eac3448c275d1c6f6fd903f6da75f
+packages/semantic-core/generated/json-schema` reads from this repository.
 For other consumers choose `typescript`, `python-pydantic-v2` or
-`python-dataclass` and a fresh output directory. The generated package version
-comes from the module manifest. The release archive versions differ from
-the manifest versions (Business 0.10.0 and Process 0.3.0).
+`python-dataclass` and a fresh output directory.
 
 Look up an entry in `bindings` under its registry, then use that display name
 directly in TypeScript and Python, or consult `rust_names` for Rust. For
@@ -54,105 +66,117 @@ returns JSON bytes for current values including newly assigned fields. No
 original document is retained. This adapter targets the generated module
 dataclasses without authored defaults.
 
-Build `crates/module-dataclass/Cargo.toml` using Cargo with `--locked` and
-`PYO3_PYTHON` pointing to the same CPython 3.13 interpreter as the consumer.
-Place the resulting `libmodule_dataclass.dylib` (macOS) or
-`libmodule_dataclass.so` (Linux) on the import path as `module_dataclass.so`.
-The extension uses the interpreter's native ABI and the Pydantic 2.12.5
-runtime from the project lock. Rebuild for each interpreter and platform.
-No binary, wheel or generated module package is published here.
+`module-package codec` builds this extension as the wheel
+`agent-ix-module-dataclass` for CPython 3.13 and the current platform. It needs
+the locked Poetry environment. Build it again for each platform. The wheel
+accepts Pydantic releases from 2.12.5 up to 3.
 
-## Offline qualification for the PLAT-62 input set
+## Package a module release
 
-Stage the following inputs from immutable releases. No online resolution
-takes place during the test.
+`module-package` packs and checks the native packages of every module. A module
+adds `native/declarations.json` to its repository and no script of its own:
 
-| Environment | Directory |
-|---|---|
-| PLAT62_BUSINESS | `spec_objects_business` from `spec-objects-business` v0.12.0 (`b6881865bd1b430ea7a9526605a8f62cf0c2d0f8`), with its sibling `typespec` directory |
-| PLAT62_PROCESS | `spec_artifacts_process` from `spec-artifacts-process` v0.41.0 (`56578e38dd867e96aee0a04f9295a84d2b6fb6b0`), including examples |
-| PLAT62_CORE | Unpacked `@agent-ix/semantic-core` 0.4.5 package including `main.tsp` and `generated/json-schema` |
-
-Install the locked pnpm dependencies and activate the Poetry environment
-(CPython 3.13, `VIRTUAL_ENV` set). Set `PYO3_PYTHON` to its interpreter.
-Pre-cache the root and dataclass crate locks and the consumer dependencies
-listed in `crates/semantic-compiler/tests/module_records/Cargo.lock.in`.
-The 0.5.0 relation carrier ships in this repository. The test reads the 0.4.4
-provider set from commit `0c557b802b2eac3448c275d1c6f6fd903f6da75f`, so run it
-in a clone that holds that commit.
-
-```sh
-ix-build run --owner peter@draco:FCD-layer3 --ticket PLAT-62 --class block -- \
-  cargo test -j4 --offline --locked -p agent-ix-semantic-compiler \
-  --features module-qualification --test module_declarations \
-  -- --skip qualification::published_native_module_qualification --test-threads=4
+```json
+{
+  "providers": {
+    "module": ["node_modules/@agent-ix/semantic-core/generated/json-schema"],
+    "compiler": ["packages/semantic-core/relation-carrier/generated/json-schema"]
+  },
+  "samples": {
+    "object_types": {
+      "entity": {
+        "record": "native/samples.json#/entity",
+        "refused": ["native/samples.json#/entityWithoutFields"]
+      }
+    }
+  },
+  "codec": {
+    "path": "agent_ix_module_dataclass-0.1.0-cp313-cp313-linux_x86_64.whl",
+    "sha256": "<64 hexadecimal digits>"
+  }
+}
 ```
 
-The test validates Business samples and all 18 Process artifact examples
-against the original schemas and uses the declared locator for Process
-`standard`. It checks all 32 records with every target. An absent release,
-compiler, interpreter or dependency fails the selected test.
+| Member | Meaning |
+| --- | --- |
+| `providers` | Schema directories the declarations import, relative to the module repository or to the compiler checkout |
+| `samples` | One record for each entry of both manifest registries, as a JSON file with an optional JSON pointer. `refused` lists records that the schema and every type must refuse |
+| `codec` | File name and digest of the codec wheel. A published build requires it |
 
-## Offline qualification for Business 0.15.0 and Process 0.42.0
+Run the tool from a compiler checkout, so that it finds the generator beside it
+and the locked formatter, `tsc` and Python environment. `check` needs neither
+Node nor Python and suits every change of a module:
 
-Use the same locked toolchain and provider sets. Stage the published npm
-archives and the separate authored inputs from their corresponding Git tags.
+```sh
+module-package check --repository . --module spec_objects_business
+```
+
+Build and verify a release from its npm archive. The registry record is the
+output of `npm view <package>@<version> --json`. The module checkout must be
+at the commit in that record. Both checkouts must have no changes.
+
+```sh
+module-package codec --out codec
+module-package build --repository . --archive module.tgz --registry module.json \
+  --codec codec/<wheel> --out bundle
+module-package verify --repository . --archive module.tgz --registry module.json \
+  --codec codec/<wheel> --bundle bundle
+```
+
+Without `--registry` the bundle is marked `local`. Use this form for a pack of
+the working tree. Its version is the release part of the archive's version, so
+`0.0.0-managed` gives `0.0.0`.
+
+The bundle holds four files.
+
+| File | Installed as |
+| --- | --- |
+| `<owner>-<module>-<version>.crate` | The crate `<owner>-<module>` |
+| `agent-ix-semantic-<owner>__<module>-<version>.tgz` | The npm package `@agent-ix/semantic-<owner>__<module>` |
+| `<owner>_<module>-<version>-py3-none-any.whl` | The distribution `<owner>-<module>` with the packages `pydantic` and `dataclass`. The extra `dataclass` adds the codec |
+| `native-release.json` | The provenance, tool versions, checksums and archive members |
+
+Each package also carries its provenance in `native-provenance.json`. A refusal
+prints the name of the failed check and exits with status 1. The tool contacts
+no registry and publishes nothing.
+
+## Qualify the Business and Process modules
+
+The `module_package` test packs a small fixture module, the published Business
+release and fixed commits of Business and Process main. It checks the bundles in
+new consumers and tampers with them. It reads the module sources from local Git
+repositories.
 
 | Environment | Input |
 | --- | --- |
-| `PLAT2235_BUSINESS` | Root of unpacked `@agent-ix/spec-objects-business` 0.15.0 |
-| `PLAT2235_BUSINESS_TYPESPEC` | `typespec/main.tsp` from Business v0.15.0 (`ecfd4b5d19a1cd770af9c54de0d0208452fed60d`) |
-| `PLAT2235_BUSINESS_SCHEDULE` | Full Quire semantic extraction JSON for the tagged Business `schedule.md` |
-| `PLAT2235_PROCESS` | Root of unpacked `@agent-ix/spec-artifacts-process` 0.42.0 |
-| `PLAT2235_PROCESS_EXAMPLES` | `spec_artifacts_process/examples` from Process v0.42.0 (`a5256232c5d27dcd88722c244404de6673ba117d`) |
-| `PLAT62_CORE` | Root of unpacked `@agent-ix/semantic-core` 0.4.5 |
+| `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `962fadae694c96f86cae8cfeb65415f544772a86` (main) |
+| `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
+| `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `311ee822e5d871f0fd2d1fd089d884c4b67406cf` (main) |
+| `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5, the schema provider that the installed Business schemas name |
+| `PLAT2235_CORE_SOURCE` | Root of the unpacked `@agent-ix/semantic-core` 0.4.6 package built as above, for the TypeSpec frontend |
+| `PLAT2235_ISO` | A `spec-artifacts-iso` repository with commit `0542b718e8cd0ac3de40c31ed56c7bfc06547f82` |
+| `PLAT2235_ENTERPRISE` | A `spec-objects-enterprise` repository with commit `3764dec914bad8815ac8d5ad367b14be53362126` |
+| `PLAT2235_QUIRE` | The `quire` program of Quire CLI 0.58.0 (engine 0.72.0) |
 
-The Business archive omits the authored TypeSpec entrypoint. The Process
-archive omits the typed record examples. Keep the separately staged authored
-inputs at their own paths. The test reads the manifests and schemas from the
-published archives.
-
-Use Quire CLI 0.57.0 (engine 0.69.0) to stage the Schedule extraction. Set
-`BUSINESS_REPO` to a local repository containing the pinned Business commit and
-`STAGE` to an existing absolute scratch directory. Set `ISO_MODULE` and
-`ENTERPRISE_MODULE` to the roots of the unpacked `@agent-ix/spec-artifacts-iso`
-0.30.0 and `@agent-ix/spec-objects-enterprise` 0.9.3 packages. Use absolute paths
-for the qualification inputs and set `PLAT2235_BUSINESS_SCHEDULE` to a fresh JSON
-file path in `STAGE`.
+Install the locked pnpm and Poetry dependencies. Cache the crates of the root,
+codec and `src/module_package/consumer/Cargo.lock.in` locks.
 
 ```sh
-git -C "$BUSINESS_REPO" archive ecfd4b5d19a1cd770af9c54de0d0208452fed60d \
-  tests/fixtures/valid | tar -x -C "$STAGE"
-
-quire --diagnostics-format json extract \
-  "$STAGE/tests/fixtures/valid/business/spec/schedule.md" --semantic \
-  --module "$ISO_MODULE" --module "$PLAT2235_PROCESS" \
-  --module "$ENTERPRISE_MODULE" --module "$PLAT2235_BUSINESS" \
-  --repo "agent-ix/spec-objects-business=$STAGE/tests/fixtures/valid/business" \
-  --repo "agent-ix/spec-artifacts-process=$STAGE/tests/fixtures/valid/process" \
-  > "$PLAT2235_BUSINESS_SCHEDULE"
+ix-build run --ticket PLAT-2235 --class block -- \
+  cargo test --locked --offline -j 4 -p agent-ix-semantic-compiler \
+  --features module-qualification --test module_package -- --test-threads=4
 ```
 
-The test checks the extraction's tool versions, Business package identity,
-diagnostics and the `schedule_001` source record. It reads the local-recurrence
-record from the semantic output and validates it against the shipped schema.
+Each Business test extracts its Schedule record with `PLAT2235_QUIRE` while it
+runs. The document is `tests/fixtures/valid/business/spec/schedule.md` of the
+Business commit under test. The other modules come from the Process commit above
+and from the ISO and Enterprise commits in the table. The test writes them to a
+temporary directory.
 
-```sh
-ix-build run --ticket PLAT-2235 --class point -- \
-  cargo test -j 4 --offline --locked -p agent-ix-semantic-compiler \
-  --features module-qualification --test module_declarations \
-  qualification::published_native_module_qualification -- --exact --test-threads=4
-```
-
-This test exercises 33 mapped declarations across Rust, TypeScript, Pydantic
-v2 and Python dataclasses. It compares the two Business frontends, validates
-all records with the shipped schemas, and exercises required-field and comparator
-refusals and the dataclass presence codec. Release archive qualification and
-publication remain with the module owners.
-
-The generated consumer resolves the Business crate at its module manifest
-version `0.12.0`. The historical fixture uses `0.10.0` in the same locked
-consumer. The Process crate remains at manifest version `0.3.0`.
+Without the feature, the test covers only `module-package check`. The test of
+Business main also compares the TypeSpec and JSON Schema frontends. The TypeSpec
+source of Business 0.15.0 does not compile with TypeSpec 1.19.0. Business has 14
+declarations and Process has 20.
 
 ## Qualify Quoin Markdown across native profiles
 
@@ -178,7 +202,7 @@ differ, and it prints the commits it used.
 Install the repository's locked Node dependencies and activate the Poetry
 CPython 3.13 environment. Set `PYO3_PYTHON` to that interpreter. The compiler
 and qualification use the worktree's `node_modules`. Pre-cache the Cargo
-locks for the compiler, dataclass adapter and `tests/module_records` consumer.
+locks for the compiler, dataclass adapter and `tests/quoin_native` consumer.
 The test stages its inputs and builds a scratch consumer without contacting a
 schema registry or resolving Git references over the network.
 

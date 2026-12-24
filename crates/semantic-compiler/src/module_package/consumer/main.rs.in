@@ -1,0 +1,195 @@
+//! Use every generated type of one installed module through the crate and
+//! through both Python profiles.
+mod case;
+
+use case::{Case, Restored};
+use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList};
+use serde_json::Value;
+
+const PACKAGE: &str = "PYTHON_PACKAGE";
+
+fn check<T: serde::de::DeserializeOwned + serde::Serialize>(case: &Case) {
+    for record in &case.accepted {
+        let decoded: T = serde_json::from_value(record.clone())
+            .unwrap_or_else(|error| panic!("rust {} refused {record}: {error}", case.rust));
+        assert_eq!(
+            serde_json::to_value(decoded).unwrap(),
+            *record,
+            "rust {}",
+            case.rust
+        );
+    }
+    for record in &case.refused {
+        assert!(
+            serde_json::from_value::<T>(record.clone()).is_err(),
+            "rust {} accepted {record}",
+            case.rust
+        );
+    }
+}
+
+/// One generated model and the way its profile reads and writes JSON.
+struct Model<'py> {
+    class: Bound<'py, PyAny>,
+    /// The presence codec. Only the dataclass profile uses it.
+    codec: Option<Bound<'py, PyModule>>,
+}
+
+impl<'py> Model<'py> {
+    fn decode(&self, record: &Value) -> PyResult<Bound<'py, PyAny>> {
+        match &self.codec {
+            Some(codec) => codec.call_method1("decode", (&self.class, record.to_string())),
+            None => self
+                .class
+                .call_method1("model_validate_json", (record.to_string(),)),
+        }
+    }
+
+    fn encode(&self, decoded: &Bound<'py, PyAny>) -> PyResult<Value> {
+        let text = match &self.codec {
+            Some(codec) => codec
+                .call_method1("encode", (decoded,))?
+                .extract::<Vec<u8>>()?,
+            None => {
+                let options = PyDict::new(decoded.py());
+                options.set_item("by_alias", true)?;
+                options.set_item("exclude_unset", true)?;
+                decoded
+                    .call_method("model_dump_json", (), Some(&options))?
+                    .extract::<String>()?
+                    .into_bytes()
+            }
+        };
+        Ok(serde_json::from_slice(&text).unwrap())
+    }
+}
+
+/// The attribute that holds a JSON member of a generated dataclass.
+fn attribute(object: &Bound<'_, PyAny>, member: &str) -> PyResult<String> {
+    let fields = object.getattr("__pydantic_fields__")?;
+    for (name, field) in fields.cast::<PyDict>()?.iter() {
+        let name: String = name.extract()?;
+        let alias: Option<String> = field.getattr("alias")?.extract()?;
+        if alias.as_deref().unwrap_or(&name) == member {
+            return Ok(name);
+        }
+    }
+    panic!("{object} has no member {member}");
+}
+
+/// Follow a JSON pointer through lists, dictionaries and dataclasses.
+fn select<'py>(record: &Bound<'py, PyAny>, pointer: &str) -> PyResult<Bound<'py, PyAny>> {
+    let mut object = record.clone();
+    for step in pointer.split('/').skip(1) {
+        let step = step.replace("~1", "/").replace("~0", "~");
+        object = if object.is_instance_of::<PyList>() {
+            object.get_item(step.parse::<usize>().unwrap())?
+        } else if object.is_instance_of::<PyDict>() {
+            object.get_item(step)?
+        } else {
+            let name = attribute(&object, &step)?;
+            object.getattr(name)?
+        };
+    }
+    Ok(object)
+}
+
+/// Assign a member of the complete record to the record that lacks it.
+fn restore<'py>(
+    changed: &Bound<'py, PyAny>,
+    complete: &Bound<'py, PyAny>,
+    restored: &Restored,
+) -> PyResult<()> {
+    let target = select(changed, &restored.object)?;
+    let source = select(complete, &restored.object)?;
+    if target.is_instance_of::<PyDict>() {
+        target.set_item(&restored.member, source.get_item(&restored.member)?)
+    } else {
+        let name = attribute(&target, &restored.member)?;
+        let value = source.getattr(name.as_str())?;
+        target.setattr(name.as_str(), value)
+    }
+}
+
+/// Require the presence state that a record without the member decodes to.
+fn check_presence(changed: &Bound<'_, PyAny>, record: &Value, restored: &Restored) -> PyResult<()> {
+    let target = select(changed, &restored.object)?;
+    let null = record
+        .pointer(&restored.object)
+        .and_then(|object| object.get(&restored.member))
+        .is_some();
+    if target.is_instance_of::<PyDict>() {
+        assert_eq!(target.contains(&restored.member)?, null, "{restored:?}");
+        return Ok(());
+    }
+    let name = attribute(&target, &restored.member)?;
+    let value = target.getattr(name.as_str())?;
+    if null {
+        assert!(value.is_none(), "{restored:?} is not None");
+    } else {
+        let missing = changed.py().import("pydantic_core")?.getattr("MISSING")?;
+        assert!(value.is(&missing), "{restored:?} is not MISSING");
+    }
+    Ok(())
+}
+
+fn check_python(py: Python<'_>, profile: &str, case: &Case) -> PyResult<()> {
+    let name = case.name.as_str();
+    let model = Model {
+        class: py
+            .import(format!("{PACKAGE}.{profile}.{name}"))?
+            .getattr(name)?,
+        codec: match profile {
+            "dataclass" => Some(py.import("module_dataclass")?),
+            _ => None,
+        },
+    };
+    for record in &case.accepted {
+        let decoded = model.decode(record)?;
+        assert_eq!(model.encode(&decoded)?, *record, "{profile} {name}");
+    }
+    let refusal = py.import("pydantic")?.getattr("ValidationError")?;
+    for record in &case.refused {
+        let error = match model.decode(record) {
+            Ok(_) => panic!("{profile} {name} accepted {record}"),
+            Err(error) => error,
+        };
+        assert!(
+            error.matches(py, &refusal).unwrap(),
+            "{profile} {name}: {error}"
+        );
+    }
+    if model.codec.is_some() {
+        for restored in &case.restored {
+            let complete = model.decode(&case.accepted[0])?;
+            let changed = model.decode(&case.accepted[restored.record])?;
+            check_presence(&changed, &case.accepted[restored.record], restored)?;
+            restore(&changed, &complete, restored)?;
+            assert_eq!(
+                model.encode(&changed)?,
+                case.accepted[0],
+                "{profile} {name}: assigned {restored:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+fn main() {
+    let cases: Vec<Case> = serde_json::from_str(include_str!("../cases.json")).unwrap();
+    for case in &cases {
+        match case.name.as_str() {
+            // GENERATED_DISPATCH
+            name => panic!("no Rust type for {name}"),
+        }
+    }
+    Python::attach(|py| {
+        for profile in ["pydantic", "dataclass"] {
+            for case in &cases {
+                check_python(py, profile, case)
+                    .unwrap_or_else(|error| panic!("{profile} {}: {error}", case.name));
+            }
+        }
+    });
+}

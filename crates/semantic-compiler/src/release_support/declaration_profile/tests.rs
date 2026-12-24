@@ -48,6 +48,7 @@ fn fixture_receipt(root: &Path, compiler: Artifact) -> io::Result<Run> {
         compiler_version: "0.1.0".into(),
         tracked_inputs: vec![],
         subjects: BTreeMap::from([("compiler".into(), compiler)]),
+        author_workflows: BTreeMap::new(),
         technical_holds: vec![],
     }
     .write(root)?;
@@ -280,5 +281,21 @@ fn the_archived_index_selects_the_profile_at_staging_and_reassessment() -> io::R
     fs::remove_file(source.join(PROFILE))?;
     let error = selected_for_staging(&root, &source, &revision, &selected).unwrap_err();
     assert!(error.to_string().contains(PROFILE));
+    Ok(())
+}
+
+#[test]
+#[trace("TC-2501", "FR-088-AC-20")]
+fn the_locked_ajv_version_comes_from_the_document_of_the_project() -> io::Result<()> {
+    const PNPM: &str = "importers:\n  .:\n    packageManagerDependencies:\n      pnpm:\n        version: 12.30.1\n";
+    const PROJECT: &str =
+        "importers:\n  .:\n    devDependencies:\n      ajv:\n        version: 8.20.0\n";
+    for lock in [PROJECT.to_owned(), format!("---\n{PNPM}\n---\n{PROJECT}")] {
+        assert_eq!(locked_ajv(lock.as_bytes())?.as_deref(), Some("8.20.0"));
+    }
+    assert_eq!(locked_ajv(PNPM.as_bytes())?, None);
+    assert!(locked_ajv(b"importers: [").is_err());
+    let repository = locked_ajv(&bytes(&repository()?, LOCK)?)?;
+    assert!(repository.is_some());
     Ok(())
 }

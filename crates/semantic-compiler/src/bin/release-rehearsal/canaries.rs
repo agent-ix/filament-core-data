@@ -15,6 +15,15 @@ const RUST_PACKAGE: &str = "agent-ix-shared-scalars-1.0.0.crate";
 const NPM_NAME: &str = "@agent-ix/semantic-agent-ix__shared-scalars";
 const WHEEL: &str = "semantic_release_canary-1.0.0-py3-none-any.whl";
 
+/// Pydantic and its dependencies. `pip` refuses a consumer that needs another.
+const PYDANTIC_PACKAGES: [&str; 5] = [
+    "annotated-types",
+    "pydantic",
+    "pydantic-core",
+    "typing-extensions",
+    "typing-inspection",
+];
+
 const RUST_PROBE: &str = r##"
 fn main() {
     use agent_ix_shared_scalars::Note;
@@ -457,19 +466,25 @@ impl Canaries<'_> {
             &consumer.join("environment.log"),
         )?;
         let python = consumer.join("environment/bin/python");
-        let producer = self.python_dependencies()?;
-        let mut constraints = String::new();
-        for package in producer
-            .as_array()
-            .ok_or_else(|| invalid("invalid Python dependency listing"))?
-        {
-            if let (Some(name), Some(version)) =
-                (package["name"].as_str(), package["version"].as_str())
-            {
-                constraints.push_str(&format!("{name}=={version}\n"));
-            }
-        }
-        fs::write(consumer.join("constraints.txt"), constraints)?;
+        let lock = fs::read_to_string(self.compiler.source.join("poetry.lock"))?;
+        fs::write(
+            consumer.join("requirements.txt"),
+            hashed_requirements(&lock, &PYDANTIC_PACKAGES)?,
+        )?;
+        logged(
+            self.runner.command(consumer, &python, hidden)?.args([
+                "-m",
+                "pip",
+                "install",
+                "--disable-pip-version-check",
+                "--no-input",
+                "--only-binary=:all:",
+                "--require-hashes",
+                "--requirement",
+                "requirements.txt",
+            ]),
+            &consumer.join("dependencies.log"),
+        )?;
         logged(
             self.runner
                 .command(consumer, &python, hidden)?
@@ -479,11 +494,17 @@ impl Canaries<'_> {
                     "install",
                     "--disable-pip-version-check",
                     "--no-input",
-                    "--constraint",
-                    "constraints.txt",
+                    "--no-index",
+                    "--no-deps",
                 ])
                 .arg(input),
             &consumer.join("install.log"),
+        )?;
+        logged(
+            self.runner
+                .command(consumer, &python, hidden)?
+                .args(["-m", "pip", "check"]),
+            &consumer.join("check.log"),
         )?;
         let metadata = fs::read_to_string(consumer.join(
             "environment/lib/python3.13/site-packages/semantic_release_canary-1.0.0.dist-info/METADATA",
@@ -511,6 +532,35 @@ impl Canaries<'_> {
         json_file(&dependencies, &json!(list))?;
         Ok(dependencies)
     }
+}
+
+/// The locked version and hashes of each package, as `pip` requirements.
+#[implements("FR-158-AC-3")]
+fn hashed_requirements(lock: &str, names: &[&str]) -> Result<String> {
+    let mut requirements = String::new();
+    for name in names {
+        let heading = format!("name = \"{name}\"");
+        let entry = lock
+            .split("\n[[package]]\n")
+            .skip(1)
+            .find(|entry| entry.lines().next() == Some(heading.as_str()))
+            .ok_or_else(|| invalid(format!("poetry.lock has no {name}")))?;
+        let version = entry
+            .lines()
+            .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
+            .ok_or_else(|| invalid(format!("poetry.lock has no version of {name}")))?;
+        let hashes = entry
+            .split("hash = \"")
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next())
+            .map(|hash| format!(" --hash={hash}"))
+            .collect::<String>();
+        if hashes.is_empty() {
+            return Err(invalid(format!("poetry.lock has no hash of {name}")).into());
+        }
+        requirements.push_str(&format!("{name}=={version}{hashes}\n"));
+    }
+    Ok(requirements)
 }
 
 #[implements("FR-024-AC-9")]
@@ -557,9 +607,30 @@ fn package_version<'a>(packages: &'a Value, name: &str) -> Option<&'a str> {
 }
 
 #[cfg(test)]
-mod license_tests {
+mod python_tests {
     use super::*;
     use ix_trace_rs::trace;
+
+    #[test]
+    #[trace("FR-158-AC-3", "TC-1425")]
+    fn consumer_requirements_carry_the_locked_hashes() -> Result<()> {
+        let lock =
+            fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../poetry.lock"))?;
+        let tracked = hashed_requirements(&lock, &PYDANTIC_PACKAGES)?;
+        assert_eq!(tracked.lines().count(), PYDANTIC_PACKAGES.len());
+        assert!(tracked
+            .lines()
+            .all(|line| line.contains("==") && line.contains(" --hash=sha256:")));
+
+        let lock = "# lock\n\n[[package]]\nname = \"a\"\nversion = \"1.0\"\nfiles = [\n    {file = \"a.whl\", hash = \"sha256:01\"},\n    {file = \"a.tar.gz\", hash = \"sha256:02\"},\n]\n\n[[package]]\nname = \"b\"\nversion = \"2.0\"\nfiles = []\n";
+        assert_eq!(
+            hashed_requirements(lock, &["a"])?,
+            "a==1.0 --hash=sha256:01 --hash=sha256:02\n"
+        );
+        assert!(hashed_requirements(lock, &["b"]).is_err());
+        assert!(hashed_requirements(lock, &["c"]).is_err());
+        Ok(())
+    }
 
     #[test]
     #[trace("FR-024-AC-9", "TC-2493")]

@@ -117,6 +117,7 @@ impl Consumers {
         successful(
             Command::new(modules.join(".bin/tsc"))
                 .args([
+                    "--ignoreConfig",
                     "--strict",
                     "--target",
                     "es2022",
@@ -139,15 +140,7 @@ impl Consumers {
             .replace("PYTHON_MASTER_TYPE", &master.display);
         write(&root.join("src/main.rs"), rust);
         write(&root.join("Cargo.toml"), include_str!("Cargo.toml.in"));
-        let lock = include_str!("../module_records/Cargo.lock.in")
-            .replace(
-                "agent-ix-spec-artifacts-process",
-                "agent-ix-spec-artifacts-iso",
-            )
-            .replace("agent-ix-spec-objects-business", "agent-ix-verdicts")
-            .replace("version = \"0.10.0\"", "version = \"1.0.0\"")
-            .replace("module-consumer", "quoin-native-consumer");
-        write(&root.join("Cargo.lock"), lock);
+        write(&root.join("Cargo.lock"), include_str!("Cargo.lock.in"));
 
         let extension = cargo_artifact(
             &workspace.join("crates/module-dataclass"),

@@ -20,6 +20,7 @@ use std::{
 
 const INCOMPATIBLE_CORE: &str = "0ad0da1c3cf7cb09b5bffc59a2a51e10ec038c82";
 const ISO_PACKAGE: &str = "agent-ix/spec-artifacts-iso";
+const ISO_RELEASE: &str = "0.30.0";
 const PROVIDER: &str = "https://schemas.agent-ix.org/semantic-core/0.4.5/ClauseRef.json";
 const QUOIN_SCOPE: &str = "agent-ix/quoin";
 const LEAN_SCOPE: &str = "agent-ix/quoin#docs/examples/lean-proofs";
@@ -211,7 +212,7 @@ impl InstalledModule {
         let mapping =
             yaml_serde::from_slice(&iso.blob(&format!("{ISO_ROOT}/mappings.yaml"))).unwrap();
         let mut command = Command::new(env!("CARGO_BIN_EXE_module-declarations"));
-        command.arg(&root);
+        command.arg(&root).args(["--release-version", ISO_RELEASE]);
         let missing = invoke(&mut command);
         assert!(!missing.status.success() && missing.stdout.is_empty());
         assert!(String::from_utf8_lossy(&missing.stderr).contains("/semantic-core/0.4.5/"));
@@ -227,6 +228,7 @@ impl InstalledModule {
         let wrong_provider = invoke(
             Command::new(env!("CARGO_BIN_EXE_module-declarations"))
                 .arg(&root)
+                .args(["--release-version", ISO_RELEASE])
                 .arg(&incompatible),
         );
         let diagnostic = String::from_utf8_lossy(&wrong_provider.stderr);
@@ -240,13 +242,12 @@ impl InstalledModule {
         let declarations = read_json(&successful(
             Command::new(env!("CARGO_BIN_EXE_module-declarations"))
                 .arg(&root)
+                .args(["--release-version", ISO_RELEASE])
                 .arg(&providers),
         ));
         assert_eq!(declarations["ir"]["package"]["identity"], ISO_PACKAGE);
-        assert_eq!(
-            declarations["ir"]["package"]["version"],
-            manifest["version"]
-        );
+        assert_eq!(declarations["ir"]["package"]["version"], ISO_RELEASE);
+        assert_eq!(declarations["ir"]["source"]["version"], manifest["version"]);
         assert!(declarations["providers"]
             .as_object()
             .unwrap()

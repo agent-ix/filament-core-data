@@ -1,12 +1,13 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { expect, it } from "vitest";
 import { admitInstance } from "../conformance/oracle/oracle.mjs";
 import { generateFiles } from "./native-compiler-cli";
 
+const tsc = resolve(import.meta.dirname, "../node_modules/.bin/tsc");
 const base = "ix://agent-ix/age-2229-regressions";
 const typeIdentity = base + "/BoundDecimal";
 const fieldIdentity = typeIdentity + "/value";
@@ -74,17 +75,22 @@ it("agrees with the exact instance oracle when the native compiler emits Decimal
 	const directory = mkdtempSync(join(tmpdir(), "fcd-268-decimal-bound-"));
 	try {
 		writeFileSync(join(directory, "package.json"), '{"type":"module"}\n');
-		for (const name of ["errors", "validators"]) {
-			const source = generated.get(name + ".ts");
-			if (!source) throw new Error("missing generated " + name);
-			const emitted = ts.transpileModule(source, {
-				compilerOptions: {
-					target: ts.ScriptTarget.ES2022,
-					module: ts.ModuleKind.ES2022,
-				},
-			});
-			writeFileSync(join(directory, name + ".js"), emitted.outputText);
-		}
+		for (const [name, source] of generated)
+			if (name.endsWith(".ts")) writeFileSync(join(directory, name), source);
+		const compiled = spawnSync(
+			tsc,
+			[
+				"--ignoreConfig",
+				"--strict",
+				"--target",
+				"ES2022",
+				"--module",
+				"NodeNext",
+				"index.ts",
+			],
+			{ cwd: directory, encoding: "utf8" },
+		);
+		expect(compiled.status, compiled.stdout + compiled.stderr).toBe(0);
 		const validators = await import(
 			/* @vite-ignore */ pathToFileURL(join(directory, "validators.js")).href
 		);

@@ -16,8 +16,10 @@ The compiler release process SHALL qualify Semantic IR 2.0.0 using the registere
 
 ## Scope
 
-- Applies to the semantic compiler source release and its generated target
-  packages used as install canaries.
+- Applies to the semantic compiler source release, the command line bundle
+  built from it under
+  [FR-190](../functional/FR-190-distribute-the-semantic-compiler-to-module-authors.md),
+  and the generated target packages used as install canaries.
 - Semantic IR 2.0.0 is the only supported contract in this rehearsal.
 - Production publication, registry configuration and consumer migration are
   outside the rehearsal. The owner decides release readiness.
@@ -53,7 +55,7 @@ Run [FR-158](../functional/FR-158-rehearse-the-semantic-compiler-release.md)
 in two different staging directories. Hold the source revision, canary input
 bytes, backend and profile settings, target platform, toolchains, packagers,
 and resolved generation and packaging dependencies constant. Record these
-inputs. Compare the final compiler and canary package archives byte for byte,
+inputs. Compare the final compiler, bundle and canary package archives byte for byte,
 including archive metadata. Verify the provenance against each used artifact.
 Inspect the local rollback and release assessment. Keep the artifact results
 together with the candidate's compatibility evidence.
@@ -62,9 +64,9 @@ together with the candidate's compatibility evidence.
 
 | ID | Criteria | Verification |
 |----|----------|--------------|
-| NFR-040-AC-1 | Each staged compiler or canary archive has a separately verified provenance subject and names its source revision, compiler version, IR contract, relevant backend and schema material. | Test |
+| NFR-040-AC-1 | Each staged compiler, bundle or canary archive has a separately verified provenance subject and names its source revision, compiler version, IR contract, relevant backend and schema material. | Test |
 | NFR-040-AC-2 | The support evidence names Semantic IR 2.0.0 and ties the complete corpus result to the executable built from the extracted compiler artifact under evaluation. Reported matrix rows carry the producer, backend, runtime and package identities specified by FR-171. | Test |
-| NFR-040-AC-3 | Two staging runs with the same recorded inputs in different directories produce identical final compiler source archives and generated canary package archives, including metadata. | Test |
+| NFR-040-AC-3 | Two staging runs with the same recorded inputs in different directories produce identical final compiler source archives, command line bundles and generated canary package archives, including metadata. | Test |
 | NFR-040-AC-4 | After rehearsed local rollback, the earlier compatible compiler artifact can still be retrieved and run without rebuilding. | Demonstration |
 | NFR-040-AC-5 | The rehearsal performs no registry publish or yank and requests no publication permissions. | Inspection |
 | NFR-040-AC-6 | Each generated language's canary runs from its installed package artifact in an independent consumer environment. | Test |

@@ -38,7 +38,7 @@ pub(super) fn emit(req: &Request<'_>) -> Result<Output> {
             "expected a closed set of relative TypeSpec files including main.tsp",
         ));
     }
-    let mut pins = json!({"@typespec/compiler":"1.15.0","@typespec/json-schema":"1.15.0","@typespec/protobuf":"0.85.0","@typespec/versioning":"0.85.0"});
+    let mut pins = json!({"@typespec/compiler":"1.19.0","@typespec/json-schema":"1.19.0","@typespec/protobuf":"0.89.0","@typespec/versioning":"0.89.0"});
     let temp = tempfile::tempdir()?;
     let root = temp.path();
     let declaration = sdk::invoke(
@@ -65,7 +65,7 @@ pub(super) fn emit(req: &Request<'_>) -> Result<Output> {
         pins["ajv-formats"] = json!("3.0.1");
         schema(req, root, pins)
     } else {
-        pins["protobufjs"] = json!("8.8.0");
+        pins["protobufjs"] = json!("8.8.1");
         wire(req, root, pins, &declaration)
     }
 }
