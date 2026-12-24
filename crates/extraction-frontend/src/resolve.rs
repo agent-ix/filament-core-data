@@ -60,7 +60,8 @@ pub struct ArtifactRef {
     /// Bundle-root-relative document path.
     pub path: String,
     /// The FR-093 `displayName`: frontmatter `name` when it is an
-    /// `Identifier`, else the `title` verbatim. The `type/` segment.
+    /// `Identifier`, else the `title` when it is one, else the title's words
+    /// in `UpperCamelCase`. The `type/` segment.
     pub display_name: String,
 }
 
@@ -82,9 +83,29 @@ impl ArtifactRef {
         Self {
             id: document.id().to_string(),
             path: document.path().to_string(),
-            display_name: name.unwrap_or(title).to_string(),
+            display_name: match name {
+                Some(name) => name.to_string(),
+                None if is_identifier(title) => title.to_string(),
+                None => camel_case_words(title)
+                    .filter(|joined| is_identifier(joined))
+                    .unwrap_or_else(|| title.to_string()),
+            },
         }
     }
+}
+
+/// The words of `title` joined in `UpperCamelCase`, or `None` when it has no word.
+fn camel_case_words(title: &str) -> Option<String> {
+    let joined: String = title
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            let mut chars = word.chars();
+            let first = chars.next().map(|c| c.to_ascii_uppercase());
+            first.into_iter().chain(chars).collect::<String>()
+        })
+        .collect();
+    (!joined.is_empty()).then_some(joined)
 }
 
 /// Why a token has no definition behind it (FR-092 "Outputs"). The only
