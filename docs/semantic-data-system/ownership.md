@@ -10,7 +10,7 @@ status: normative
 | `filament-core-data` | Semantic IR, shared kernel, package/profile/mapping contracts, compatibility comparison, compiler and emitters in later tickets | Domain vocabulary content, application persistence policy, UI, ORM, or migration behavior |
 | Quire | Parse, validate, extract, address, and byte-splice typed Markdown using module-provided contracts | Template rendering, schema-package publication, cross-language generation, application policy, registry sourcing |
 | Quoin | Module catalog, locks, installation, update, skills, workflows, and authoring-contract discovery | Parser semantics, runtime domain persistence, compiler implementation, or application adapters |
-| Module repositories | Domain vocabulary, constraints, archetypes, skeletons, mappings, examples, and module versions | Shared compiler implementation or consumer persistence policy |
+| Module repositories | Domain vocabulary, constraints, archetypes, authoring templates, mappings, examples, and module versions | Shared compiler implementation or consumer persistence policy |
 | Filament consumers | Application adapters, API/IPC projections, ORM and PostgreSQL mappings, UI presentation, runtime state, and migrations | Independent competing definitions of shared semantic contracts |
 
 ## Dependency direction
