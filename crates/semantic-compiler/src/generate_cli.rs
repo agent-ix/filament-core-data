@@ -64,7 +64,12 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
     if rust_contracts && target != Target::Rust {
         return Err("--rust-contracts requires --target rust".to_owned());
     }
-    if checked_contracts && matches!(target, Target::JsonSchema | Target::SysmlTextual) {
+    if checked_contracts
+        && matches!(
+            target,
+            Target::JsonSchema | Target::SysmlTextual | Target::Java | Target::CSharp | Target::C99
+        )
+    {
         return Err("--checked-contracts requires a native model target".to_owned());
     }
     Ok(GenerateArgs {
@@ -139,12 +144,17 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
                 "populations", "recursion", "multiplicity", "nullability", "unknown-policy",
                 "constraint", "relationship", "extension", "occurrence", "runtime-validation",
                 "identity-metadata"], "options":{}})
-    } else if arguments.target == Target::JsonSchema || arguments.target.python_profile().is_some()
+    } else if matches!(
+        arguments.target,
+        Target::JsonSchema | Target::Java | Target::CSharp
+    ) || arguments.target.python_profile().is_some()
     {
-        let identity = if arguments.target == Target::JsonSchema {
-            agent_ix_semantic_compiler::json_schema::IDENTITY
-        } else {
-            "ix://agent-ix/filament-core-data/backend/python"
+        let identity = match arguments.target {
+            Target::JsonSchema => agent_ix_semantic_compiler::json_schema::IDENTITY.to_owned(),
+            Target::Java | Target::CSharp => {
+                format!("ix://agent-ix/filament-core-data/backend/{target}")
+            }
+            _ => "ix://agent-ix/filament-core-data/backend/python".to_owned(),
         };
         json!({"identity":identity, "version":"0.1.0",
             "supportedIrVersions":["2.0.0"], "supportedFeatures":["scalar", "record", "enum", "union", "alias", "sequence", "map", "reference", "multiplicity", "nullability", "constraint", "unknown-policy", "extension", "identity-metadata"], "options":{}})

@@ -102,7 +102,7 @@ fn bounded_rational_preserves_reader_parity_before_target_refusal() {
             None => bounds.clone(),
         };
         let parsed = parse_request(&request);
-        for target in Target::ALL {
+        for target in implemented() {
             let result =
                 generate_target(target, &parsed, |_, _| panic!("unexpected output")).unwrap();
             assert_eq!(
@@ -163,7 +163,7 @@ fn bounded_rational_keeps_unrelated_types_invalid() {
     let answer = admission(&unrelated["ir"]);
     assert_eq!(answer["resultState"], "invalid", "{answer}");
     let parsed = parse_request(&unrelated);
-    for target in Target::ALL {
+    for target in implemented() {
         let result = generate_target(target, &parsed, |_, _| panic!("unexpected output")).unwrap();
         assert_eq!(
             result.state,
@@ -203,7 +203,7 @@ fn native_targets_refuse_admitted_option_shapes_before_projection() {
     types.extend([option, clock_alias]);
     fs::write(&input, serde_json::to_vec(&document).unwrap()).unwrap();
 
-    for target in Target::ALL {
+    for target in implemented() {
         let generated = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
             .args(["generate", "--target", target.registration().0, "--ir"])
             .arg(&input)
@@ -525,6 +525,7 @@ fn native_registry_matches_published_target_vocabulary() {
                     | Target::TypeScript
                     | Target::PythonPydantic
                     | Target::PythonDataclass
+                    | Target::Java
             )
         );
     }
@@ -1002,5 +1003,30 @@ fn python_benchmarks_preserve_single_line_path_patterns() {
                 "{module}: {path:?}"
             );
         }
+    }
+}
+
+/// The targets this compiler renders.
+fn implemented() -> impl Iterator<Item = Target> {
+    Target::ALL
+        .into_iter()
+        .filter(|target| target.is_implemented())
+}
+
+#[trace("FR-063-AC-1")]
+#[test]
+fn a_declared_target_with_no_backend_writes_no_file() {
+    let request = request();
+    for target in [Target::CSharp, Target::C99] {
+        let result = generate_target(target, &parse_request(&request), |_, _| {
+            panic!("unexpected output")
+        })
+        .unwrap();
+        assert_eq!(result.state, State::Unavailable, "{target:?}");
+        assert!(result.files.is_empty());
+        assert_eq!(
+            result.diagnostics[0].code,
+            "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED"
+        );
     }
 }

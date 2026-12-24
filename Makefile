@@ -307,7 +307,7 @@ export-toolchain: rust-toolchain-check
 	cargo run --locked -j 4 -p agent-ix-export-toolchain -- fetch
 
 .PHONY: rust-test
-rust-test: rust-toolchain-check
+rust-test: rust-toolchain-check export-toolchain
 	cargo test --offline --workspace --locked
 	cargo test --offline --locked -j 4 --manifest-path crates/module-manifest-reader/Cargo.toml -- --test-threads=4
 	node scripts/run-kernel-rust-consumer.mjs
@@ -550,7 +550,7 @@ $(error ARCHITECTURE_MODULES is empty; $(EXTRACTION_FIXTURES)/architecture/modul
 endif
 
 .PHONY: spec-to-targets
-spec-to-targets: rust-toolchain-check
+spec-to-targets: rust-toolchain-check export-toolchain
 	rm -rf $(SPEC_PIPELINE_STAGING)
 	mkdir -p $(SPEC_PIPELINE_STAGING)/business $(SPEC_PIPELINE_STAGING)/architecture
 	$(SEMANTIC_COMPILER) compile --dialect spec-bundle --package "$(SPEC_PIPELINE_BUNDLE)" $(foreach module,$(MODULES),--module "$(module)") --out "$(SPEC_PIPELINE_STAGING)/business/semantic-ir.json"

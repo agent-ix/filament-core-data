@@ -44,6 +44,21 @@ pub struct Artifact {
     pub url: String,
     /// The lower-case hex sha256 of the file.
     pub sha256: String,
+    /// What a typed export uses the file for.
+    #[serde(default)]
+    pub role: Option<Role>,
+}
+
+/// The use a typed export makes of an artifact.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Role {
+    /// The Java development kit.
+    Jdk,
+    /// A jar of the Java generator's class path.
+    JavaGenerator,
+    /// A jar the generated Java types run with.
+    JavaRuntime,
 }
 
 /// How an artifact is held in the cache.

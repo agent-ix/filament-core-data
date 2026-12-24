@@ -62,6 +62,7 @@ name = "agent-ix-semantic-compiler"
 version = "0.1.0"
 dependencies = [
  "agent-ix-checked-contracts",
+ "agent-ix-export-toolchain",
  "agent-ix-extraction-frontend",
  "agent-ix-semantic-ir",
  "agent-ix-semantic-schema",

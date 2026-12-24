@@ -2369,3 +2369,11 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2633 | Add, tighten, widen and remove every constraint keyword the schema declares, with string length on a string subject and the Rational bounds on a rational subject | Unit | P0 | FR-051-AC-30, FR-051-AC-31, FR-051-AC-32, FR-051-AC-44, FR-051-AC-47 |
 | TC-2660 | A missing artifact, an altered cache file and a download with another sha256 are refused, and no partial cache entry remains. | Unit | P0 | FR-193-AC-2 |
 | TC-2674 | The committed lock pins one file of each tool version by `https` URL and sha256 for darwin-arm64 and linux-x64. | Unit | P0 | FR-193-AC-1 |
+| TC-2661 | Two Java generations of one document are byte-identical and the manifest equals the committed one. | Integration | P0 | NFR-045-AC-2, FR-194-AC-5 |
+| TC-2662 | Hostile names and descriptions compile as data, and a name no Java class can take refuses the request with no file. | Integration | P0 | FR-194-AC-6, NFR-045-AC-5 |
+| TC-2664 | One schema per construct compiles as Java and round-trips; lenient readings are refused. | Integration | P0 | FR-194-AC-1, FR-194-AC-2, FR-194-AC-3 |
+| TC-2666 | Every accepted instance round-trips through the generated Java, and no member is typed `Object` but an open record's extra members. | Integration | P0 | FR-194-AC-1, FR-194-AC-2, FR-194-AC-3 |
+| TC-2678 | A document the JSON Schema target refuses for an unstated bound exports to Java, and its accepted rows round-trip. | Integration | P0 | FR-194-AC-8, FR-194-AC-3 |
+| TC-2675 | An outside reference is refused before generation and, handed to the generator, reaches only a trap proxy; a whole bundle makes no connection. | Integration | P0 | NFR-045-AC-1 |
+| TC-2676 | The Java tools report the locked versions. | Integration | P0 | FR-194-AC-7 |
+| TC-2677 | A generator run past its time or size limit is refused. | Integration | P0 | NFR-045-AC-4 |

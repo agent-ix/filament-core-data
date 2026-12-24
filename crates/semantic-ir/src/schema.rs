@@ -372,6 +372,9 @@ const TARGETS: &[&str] = &[
     "typescript",
     "python-pydantic-v2",
     "python-dataclass",
+    "java",
+    "csharp",
+    "c99",
 ];
 const REPRESENTATION_FORMATS: &[&str] = &[
     "markdown",

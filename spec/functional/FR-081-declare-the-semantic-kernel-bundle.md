@@ -40,7 +40,7 @@ same rule, because multiple independent generators consume the declared set.
 - `packages/semantic-core/generated/json-schema/`: the JSON Schema 2020-12 documents the pinned official `@typespec/json-schema` emitter projects from `packages/semantic-core/main.tsp`, one per inventory declaration
 - `packages/semantic-core/kernel-scalars.json` and `packages/semantic-core/lowering.json`
 - `packages/semantic-core/package.json`, whose `name` is `@agent-ix/semantic-core`
-- The closed `target` vocabulary of `schema/semantic/v1/common.schema.json#/$defs/target`: `json-schema`, `rust`, `typescript`, `python-pydantic-v2`, `python-dataclass`
+- The closed `target` vocabulary of `schema/semantic/v1/common.schema.json#/$defs/target`: `json-schema`, `rust`, `typescript`, `python-pydantic-v2`, `python-dataclass`, `sysml-v2-textual`, `java`, `csharp`, `c99`
 - The injected host of NFR-019 and NFR-020, through which every read a compiler module makes is performed
 
 ## Outputs
@@ -74,6 +74,7 @@ same rule, because multiple independent generators consume the declared set.
 
 - The bundle SHALL declare exactly four targets, each named by a token of the published `target` vocabulary: `json-schema`, `rust`, `typescript`, and `python-pydantic-v2`.
 - The bundle SHALL record `python-dataclass` — the fifth published target — as declared out of scope for the kernel, with the reason, so that a reader comparing the bundle with `BACKEND_TARGETS` finds the difference explained rather than apparently accidental.
+- The kernel is published for neither `sysml-v2-textual`, `java`, `csharp` nor `c99`: those targets are generated from a module's document, not as kernel packages.
 - `checkKernelBundle` SHALL reject a declared target outside the enum read by `src/compiler/backends/targets.mjs`, taking the vocabulary from the published schema rather than from a list restated here.
 - Each declared target SHALL name its artifact path in the declaration: `packages/semantic-kernel/typescript/` for `typescript`, `packages/semantic-kernel/rust/` for `rust`, `packages/semantic-kernel/python/` for `python-pydantic-v2`, and the single document `packages/semantic-kernel/json-schema/index.json` for `json-schema`. The mapping is declared rather than computed from the token, because `python-pydantic-v2` names a target contract while `python/` names a directory, and a computed name would tie a directory rename to a contract change.
 - Each declared target SHALL name the issue that owns its generator, following the registry rule of [FR-063](./FR-063-declare-the-generation-backend-seam.md) that every entry names an owner whether or not it has an implementation today: `agent-ix/filament-core-data#22` for `typescript`, `#21` for `rust`, `#23` for `python-pydantic-v2`, and the upstream `@typespec/json-schema` emitter for `json-schema`, which ADR-0005 makes the official emitter's projection and not this repository's.

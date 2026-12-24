@@ -22,6 +22,7 @@ required-features = ["module-qualification"]
 
 [dependencies]
 checked_contracts = { package = "agent-ix-checked-contracts", path = "../checked-contracts" }
+agent-ix-export-toolchain = { path = "../export-toolchain" }
 agent-ix-extraction-frontend = { path = "../extraction-frontend" }
 agent-ix-semantic-ir = { path = "../semantic-ir" }
 agent-ix-semantic-schema = { path = "../semantic-schema" }

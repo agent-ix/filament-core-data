@@ -275,6 +275,9 @@ describe("FR-030 version discriminator, source dialect, and manifest targets", (
 			"python-pydantic-v2",
 			"python-dataclass",
 			"sysml-v2-textual",
+			"java",
+			"csharp",
+			"c99",
 		]);
 		expect(
 			object(common.representationFormat, "representationFormat").enum,

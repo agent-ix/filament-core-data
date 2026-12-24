@@ -17,6 +17,7 @@ use std::{collections::HashSet, fmt, str::FromStr, sync::OnceLock};
 #[doc(hidden)]
 pub mod contracts;
 mod python;
+pub mod typed_export;
 pub use python::{bind_kernel_nullability, bind_structure, Producer};
 
 /// Structural values describe a declaration. They never become instance fields.
@@ -63,6 +64,12 @@ pub enum Target {
     PythonDataclass,
     /// The one-way SysML v2 text projection.
     SysmlTextual,
+    /// Java classes read and written by Jackson.
+    Java,
+    /// C# types.
+    CSharp,
+    /// Bounded C99 types.
+    C99,
 }
 
 impl Target {
@@ -75,17 +82,23 @@ impl Target {
             Self::PythonPydantic => ("python-pydantic-v2", "agent-ix/filament-core-data#23"),
             Self::PythonDataclass => ("python-dataclass", "agent-ix/filament-core-data#23"),
             Self::SysmlTextual => ("sysml-v2-textual", "agent-ix/filament-core-data#37"),
+            Self::Java => ("java", "agent-ix/filament-core-data#PLAT-3027"),
+            Self::CSharp => ("csharp", "agent-ix/filament-core-data#PLAT-3027"),
+            Self::C99 => ("c99", "agent-ix/filament-core-data#PLAT-3028"),
         }
     }
 
     /// All recognized target names in published order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 9] = [
         Self::JsonSchema,
         Self::Rust,
         Self::TypeScript,
         Self::PythonPydantic,
         Self::PythonDataclass,
         Self::SysmlTextual,
+        Self::Java,
+        Self::CSharp,
+        Self::C99,
     ];
 
     /// Whether this native compiler has a renderer for the selected target.
@@ -98,6 +111,7 @@ impl Target {
                 | Self::TypeScript
                 | Self::PythonPydantic
                 | Self::PythonDataclass
+                | Self::Java
         )
     }
 
@@ -408,6 +422,9 @@ pub fn generate_with_producer(
             include_contracts,
         );
     }
+    if target == Target::Java {
+        return Ok(generate_java(ir, admitted.document(), findings, format));
+    }
     if target == Target::Rust {
         return Ok(generate_rust(
             request,
@@ -477,6 +494,85 @@ fn read_refusal(target: Target, error: JsonError) -> Generation {
         Vec::new(),
         vec![diagnostic("/ir".to_owned(), code, error.to_string())],
     )
+}
+
+#[implements("FR-194-AC-5", "FR-194-AC-6")]
+fn generate_java(
+    ir: &Json,
+    document: &Json,
+    mut findings: Vec<Located>,
+    mut format: impl FnMut(&str, &str) -> String,
+) -> Generation {
+    let target = Target::Java;
+    let mut projected = json_schema::project_shapes(document);
+    if projected.diagnostics.iter().any(|finding| finding.blocking) {
+        findings.extend(projected.diagnostics);
+        return result(target, State::Unsupported, Vec::new(), findings);
+    }
+    let package = ir.get("package");
+    let identity = package
+        .and_then(|package| package.get("identity"))
+        .and_then(Json::as_str)
+        .unwrap_or_default();
+    let version = package
+        .and_then(|package| package.get("version"))
+        .and_then(Json::as_str)
+        .filter(|version| {
+            version
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "._+-".contains(c))
+        })
+        .unwrap_or("0.0.0");
+    let refuse = |state, message: String, mut findings: Vec<Located>| {
+        findings.push(diagnostic(
+            String::new(),
+            "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
+            format!("the Java export: {message}"),
+        ));
+        result(target, state, Vec::new(), findings)
+    };
+    let plan = typed_export::java::documents(&projected.files)
+        .and_then(|documents| typed_export::java::plan(identity, &documents));
+    let plan = match plan {
+        Ok(plan) => plan,
+        Err(message) => return refuse(State::Unsupported, message, findings),
+    };
+    let toolchain = match typed_export::runner::java_toolchain() {
+        Ok(toolchain) => toolchain,
+        Err(message) => return refuse(State::Unavailable, message, findings),
+    };
+    let limits = typed_export::runner::Limits::default();
+    let sources = match typed_export::java::write(&plan, version, &toolchain, limits) {
+        Ok(sources) => sources,
+        Err(message) => return refuse(State::Invalid, message, findings),
+    };
+    findings.append(&mut projected.diagnostics);
+    let package_identity = format!("ix://{identity}");
+    let files = sources
+        .into_iter()
+        .map(|source| {
+            let media_type = if source.path.ends_with(".java") {
+                "text/x-java-source"
+            } else {
+                "application/xml"
+            };
+            let text = format(&source.text, &source.path);
+            File {
+                path: source.path,
+                media_type,
+                semantic_identities: vec![source
+                    .identity
+                    .unwrap_or_else(|| package_identity.clone())],
+                text,
+            }
+        })
+        .collect();
+    findings.extend(json_schema::advisories(
+        document,
+        target.registration().0,
+        &crate::enforcement::Generated::default(),
+    ));
+    result(target, State::Success, files, findings)
 }
 
 #[implements("FR-056-AC-5", "FR-056-AC-14", "FR-160-AC-1")]

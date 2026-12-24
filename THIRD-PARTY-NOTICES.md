@@ -281,3 +281,16 @@ npm archives.
 | [protobufjs](https://github.com/protobufjs/protobuf.js) | BSD-3-Clause | Wire descriptor validation |
 | [Apache Arrow JS](https://github.com/apache/arrow-js) | Apache-2.0 | IPC schema writing and read-back |
 | [Sysand](https://github.com/sensmetry/sysand/tree/v0.2.1) | MIT OR Apache-2.0 | Separately installed local archive tool |
+
+## Tools and runtime of the Java export
+
+None of these is redistributed: `make export-toolchain` downloads each from its
+publisher, and the generated source is licensed as the generated package
+contract states.
+
+| Component | SPDX | Upstream | Use |
+|---|---|---|---|
+| Eclipse Temurin JDK | `GPL-2.0-only WITH Classpath-exception-2.0` | https://adoptium.net | runs the generator |
+| jsonschema2pojo and the jars of its release | `Apache-2.0`, with `MIT`, `BSD`, `EPL-2.0` and `GPL-2.0-only WITH Classpath-exception-2.0` parts | https://github.com/joelittlejohn/jsonschema2pojo | writes record classes |
+| Jackson (`jackson-databind`, `jackson-core`, `jackson-annotations`) | `Apache-2.0` | https://github.com/FasterXML/jackson | runtime of the generated types |
+

@@ -44,6 +44,7 @@ const TARGETS = [
 	"json-schema",
 	"python-pydantic-v2",
 	"python-dataclass",
+	"java",
 ];
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
@@ -238,6 +239,79 @@ function compileJsonSchema(outRoot) {
 	return problems;
 }
 
+/** Compiles the Java package against the pinned JDK and Jackson jars. */
+function compileJava(outRoot) {
+	const lock = JSON.parse(
+		readFileSync(
+			join(REPO_ROOT, "crates/export-toolchain/export-toolchain.lock"),
+			"utf8",
+		),
+	).artifacts;
+	const listed = execFileSync(
+		"cargo",
+		[
+			"run",
+			"--quiet",
+			"--offline",
+			"--locked",
+			"-p",
+			"agent-ix-export-toolchain",
+			"--",
+			"verify",
+		],
+		{ cwd: REPO_ROOT, encoding: "utf8" },
+	)
+		.trim()
+		.split("\n")
+		.map((line) => line.split(" "));
+	const found = (role) =>
+		listed
+			.filter(([name, version]) =>
+				lock.some(
+					(entry) =>
+						entry.role === role &&
+						entry.name === name &&
+						entry.version === version,
+				),
+			)
+			.map(([, version, ...path]) => ({ version, path: path.join(" ") }));
+	const [jdk] = found("jdk");
+	const home = join(jdk.path, "..", "unpacked", `jdk-${jdk.version}`);
+	const javac = join(
+		home,
+		process.platform === "darwin" ? "Contents/Home/bin/javac" : "bin/javac",
+	);
+	const sources = readdirSync(outRoot, { recursive: true })
+		.filter((name) => String(name).endsWith(".java"))
+		.map((name) => join(outRoot, String(name)));
+	const classes = mkdtempSync(join(tmpdir(), "spec-to-targets-java-"));
+	try {
+		execFileSync(
+			javac,
+			[
+				"-encoding",
+				"utf8",
+				"--release",
+				"17",
+				"-nowarn",
+				"-d",
+				classes,
+				"-cp",
+				found("java-runtime")
+					.map((entry) => entry.path)
+					.join(":"),
+				...sources,
+			],
+			{ stdio: "pipe" },
+		);
+		return [];
+	} catch (error) {
+		return [`java: ${error.stderr ?? error.message}`];
+	} finally {
+		rmSync(classes, { recursive: true, force: true });
+	}
+}
+
 const COMPILERS = {
 	rust: compileRust,
 	typescript: compileTypescript,
@@ -245,6 +319,7 @@ const COMPILERS = {
 	"python-pydantic-v2": (outRoot) =>
 		compilePython("python-pydantic-v2", outRoot),
 	"python-dataclass": (outRoot) => compilePython("python-dataclass", outRoot),
+	java: compileJava,
 };
 
 const countFiles = (dir) => {
