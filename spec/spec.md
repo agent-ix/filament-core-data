@@ -422,6 +422,7 @@ Authority is assigned by concern:
 | Functional | [FR-192](./functional/FR-192-version-the-published-schema-package.md) | Version and `$id` of the published schema package |
 | Functional | [FR-193](./functional/FR-193-pin-the-typed-export-toolchain.md) | Pinned toolchain of the Java and C# exports |
 | Functional | [FR-194](./functional/FR-194-export-java-types.md) | Java export |
+| Functional | [FR-195](./functional/FR-195-export-csharp-types.md) | C# export |
 
 ## 6. Decision Status Model
 
