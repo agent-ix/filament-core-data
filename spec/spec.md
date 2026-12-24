@@ -423,6 +423,9 @@ Authority is assigned by concern:
 | Functional | [FR-193](./functional/FR-193-pin-the-typed-export-toolchain.md) | Pinned toolchain of the Java and C# exports |
 | Functional | [FR-194](./functional/FR-194-export-java-types.md) | Java export |
 | Functional | [FR-195](./functional/FR-195-export-csharp-types.md) | C# export |
+| Functional | [FR-196](./functional/FR-196-bound-c99-types.md) | Capacities of the C99 types |
+| Functional | [FR-197](./functional/FR-197-export-c99-types.md) | C99 export |
+| Functional | [FR-198](./functional/FR-198-validate-c99-values.md) | Validation of C99 values |
 
 ## 6. Decision Status Model
 

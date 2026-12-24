@@ -183,13 +183,13 @@ fn decide(fixture: &str) {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-#[trace("FR-198-AC-1")]
+#[trace("TC-2680", "FR-198-AC-1")]
 #[test]
 fn the_generated_c_decides_every_row_of_the_target_verdicts() {
     decide(VERDICTS);
 }
 
-#[trace("FR-198-AC-1")]
+#[trace("TC-2680", "FR-198-AC-1")]
 #[test]
 fn the_generated_c_decides_the_rows_of_rust_and_typescript() {
     decide(SHARED);
@@ -511,7 +511,7 @@ fn fixture_rows(fixture: &Value) -> Vec<(String, String)> {
 
 // ---- agreement with generated Rust ----
 
-#[trace("FR-197-AC-2", "FR-198-AC-1")]
+#[trace("TC-2680", "FR-197-AC-2", "FR-198-AC-1")]
 #[test]
 fn the_generated_c_reads_and_writes_the_verdict_rows_as_generated_rust_does() {
     for fixture in [VERDICTS, SHARED] {
@@ -521,7 +521,7 @@ fn the_generated_c_reads_and_writes_the_verdict_rows_as_generated_rust_does() {
     }
 }
 
-#[trace("FR-197-AC-2", "FR-198-AC-1")]
+#[trace("TC-2680", "FR-197-AC-2", "FR-198-AC-1")]
 #[test]
 fn the_generated_c_decides_the_json_instance_cases_as_generated_rust_does() {
     for (ir, cases) in INSTANCES {
@@ -550,7 +550,7 @@ fn the_generated_c_decides_the_json_instance_cases_as_generated_rust_does() {
 
 /// A repeated member inside unrestricted JSON, a number past `float`, and an
 /// integer no double holds, in a member the model leaves unbounded.
-#[trace("FR-198-AC-1", "FR-198-AC-4")]
+#[trace("TC-2680", "FR-198-AC-1", "FR-198-AC-4")]
 #[test]
 fn the_generated_c_and_rust_agree_on_repeated_members_wide_floats_and_wide_integers() {
     let mut open = record("Open", vec![field("Open", "v", "Text", Some(1), false)]);
@@ -622,7 +622,7 @@ fn the_generated_c_and_rust_agree_on_repeated_members_wide_floats_and_wide_integ
     assert_no_differences(&ir, &bounds(), &rows);
 }
 
-#[trace("FR-198-AC-4")]
+#[trace("TC-2684", "FR-198-AC-4")]
 #[test]
 fn integers_are_decided_exactly_at_their_bounds() {
     let ranges: [(&str, &str, &str); 4] = [
@@ -708,7 +708,7 @@ fn pattern_document(patterns: &[String]) -> Value {
     document(types)
 }
 
-#[trace("FR-198-AC-3")]
+#[trace("TC-2683", "FR-198-AC-3")]
 #[test]
 fn the_c_matcher_agrees_with_the_rust_matcher_on_each_pattern() {
     let mut patterns: Vec<String> = [
@@ -785,7 +785,7 @@ fn the_c_matcher_agrees_with_the_rust_matcher_on_each_pattern() {
     assert_no_differences(&pattern_document(&patterns), &bounds(), &rows);
 }
 
-#[trace("FR-198-AC-3")]
+#[trace("TC-2683", "FR-198-AC-3")]
 #[test]
 fn the_port_of_the_locus_path_validator_agrees_with_its_constructor() {
     let registry: Value = serde_json::from_str(PROVED).unwrap();
@@ -830,7 +830,7 @@ fn verdicts(ir: &Value, bounds: &Value, rows: &[(&str, &str, Option<&str>)]) {
     }
 }
 
-#[trace("FR-198-AC-2")]
+#[trace("TC-2673", "FR-198-AC-2")]
 #[test]
 fn a_value_at_each_capacity_is_accepted_and_one_past_it_is_refused() {
     let ir = document(vec![
@@ -922,7 +922,7 @@ fn bounded_document() -> Value {
     ])
 }
 
-#[trace("FR-196-AC-1")]
+#[trace("TC-2668", "FR-196-AC-1")]
 #[test]
 fn each_source_of_a_capacity_gives_the_capacity_it_states() {
     let ir = bounded_document();
@@ -967,7 +967,7 @@ fn each_source_of_a_capacity_gives_the_capacity_it_states() {
     );
 }
 
-#[trace("FR-196-AC-2")]
+#[trace("TC-2669", "FR-196-AC-2")]
 #[test]
 fn a_document_with_unbounded_members_is_refused_and_each_is_named() {
     let ir = document(vec![
@@ -1012,7 +1012,7 @@ fn a_document_with_unbounded_members_is_refused_and_each_is_named() {
     }
 }
 
-#[trace("FR-196-AC-3")]
+#[trace("TC-2670", "FR-196-AC-3")]
 #[test]
 fn an_override_above_the_model_an_unknown_key_and_a_large_type_are_refused() {
     let ir = bounded_document();
@@ -1078,7 +1078,7 @@ fn an_override_above_the_model_an_unknown_key_and_a_large_type_are_refused() {
     );
 }
 
-#[trace("FR-196-AC-4")]
+#[trace("TC-2671", "FR-196-AC-4")]
 #[test]
 fn a_model_with_a_plain_string_needs_the_bounds_from_the_command_line() {
     let ir = document(vec![
@@ -1164,7 +1164,7 @@ fn compiles(scratch: &TempDir) {
     succeeded(&output);
 }
 
-#[trace("FR-197-AC-1")]
+#[trace("TC-2672", "FR-197-AC-1")]
 #[test]
 fn the_package_compiles_as_c99_and_cpp_and_takes_no_allocator() {
     let fixture: Value = serde_json::from_str(VERDICTS).unwrap();
@@ -1195,7 +1195,7 @@ fn the_package_compiles_as_c99_and_cpp_and_takes_no_allocator() {
     compiles(&generated(&recursive, &bounds()));
 }
 
-#[trace("FR-197-AC-3")]
+#[trace("TC-2681", "FR-197-AC-3")]
 #[test]
 fn two_generations_are_identical_and_the_manifest_lists_each_file() {
     let ir = bounded_document();
@@ -1237,7 +1237,7 @@ fn two_generations_are_identical_and_the_manifest_lists_each_file() {
     }
 }
 
-#[trace("FR-197-AC-4")]
+#[trace("TC-2682", "FR-197-AC-4")]
 #[test]
 fn hostile_names_stay_inside_comments_and_literals() {
     // Text the model carries freely: it reaches comments and string literals.

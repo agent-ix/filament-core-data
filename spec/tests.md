@@ -2381,3 +2381,14 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2675 | An outside reference is refused before generation and, handed to each generator, reaches only a trap proxy; a whole bundle makes no connection. | Integration | P0 | NFR-045-AC-1 |
 | TC-2676 | The Java and C# tools report the locked versions. | Integration | P0 | FR-194-AC-7, FR-195-AC-7 |
 | TC-2677 | A generator run past its time or size limit is refused. | Integration | P0 | NFR-045-AC-4 |
+| TC-2668 | Each source of a C99 capacity (override, model bound, request default) gives the capacity the header states. | Integration | P0 | FR-196-AC-1 |
+| TC-2669 | A document with unbounded members is refused with no file and one report naming each. | Integration | P0 | FR-196-AC-2 |
+| TC-2670 | An override above the model, an unknown key or identity and a type above `maxStructBytes` are refused. | Integration | P0 | FR-196-AC-3 |
+| TC-2671 | A plain string is refused without `--c99-bounds`, generates with it, and another target refuses the flag. | Integration | P0 | FR-196-AC-4 |
+| TC-2672 | The C99 package compiles under the strict flags, its header as C++, and takes no allocator. | Integration | P0 | FR-197-AC-1 |
+| TC-2673 | A value at each C99 capacity is accepted and one past it is refused with its code. | Integration | P0 | FR-198-AC-2 |
+| TC-2680 | Generated C99 and generated Rust agree in verdict, code and written JSON over the target verdicts, the shared rows, the instance cases and unrestricted, unknown-member, float and wide-integer values, under the sanitizers. | Integration | P0 | FR-197-AC-2, FR-198-AC-1 |
+| TC-2681 | Two C99 generations are byte-identical and the manifest lists each file with its identities. | Integration | P0 | FR-197-AC-3 |
+| TC-2682 | Hostile text and member names that are C or C++ keywords compile and stay inside comments and literals. | Integration | P0 | FR-197-AC-4 |
+| TC-2683 | The C matcher agrees with the Rust matcher on each pattern, and the `SourceLocusPath` port with its constructor over every probe string up to length 5. | Integration | P0 | FR-198-AC-3 |
+| TC-2684 | Integers at and one past their bounds are decided exactly, within and beyond `int64_t`. | Integration | P0 | FR-198-AC-4 |
