@@ -4707,7 +4707,7 @@ fn state_field_snapshot_admission_in_every_target() {
         if let Some(identity) = schema["$id"].as_str() {
             registry = registry
                 .add(
-                    identity.to_owned(),
+                    identity,
                     jsonschema::Draft::Draft202012.create_resource(schema),
                 )
                 .unwrap();
@@ -4966,7 +4966,7 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
     .unwrap();
     let registry = jsonschema::Registry::new()
         .add(
-            common["$id"].as_str().unwrap().to_owned(),
+            common["$id"].as_str().unwrap(),
             jsonschema::Draft::Draft202012.create_resource(common),
         )
         .unwrap()
@@ -5094,7 +5094,7 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
             "rust",
             "Rust",
             Some("OrderLifecycle::check_transition"),
-            "35f376d601e257c2661ad55d035b0f0e11fb1b522c8f0ce5cd3d4b1025ae2f5b",
+            "bf3c813463079708c719e36db2684959da9a16043bc9013763eb2332b8ae6894",
         ),
         (
             "typescript",

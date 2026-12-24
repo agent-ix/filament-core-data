@@ -22,6 +22,7 @@ fn native_fr(text: &str) -> Result<Vec<u8>, String> {
         value.criticality,
         value.dependencies,
         value.description,
+        value.external_source,
         value.id,
         value.inputs,
         value.invariants,
