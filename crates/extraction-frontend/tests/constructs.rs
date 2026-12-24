@@ -3740,6 +3740,10 @@ fn a_hyphenated_state_machine_id_lowers_to_a_type_named_by_that_id() {
             .iter()
             .any(|t| t.identity.ends_with("/type/SM-ORDER-LIFECYCLE")),
         "{:?}",
-        lowered.types.iter().map(|t| &t.identity).collect::<Vec<_>>()
+        lowered
+            .types
+            .iter()
+            .map(|t| &t.identity)
+            .collect::<Vec<_>>()
     );
 }
