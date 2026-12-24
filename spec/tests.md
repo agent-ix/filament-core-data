@@ -2367,3 +2367,5 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2631 | Retarget the alias an unchanged tuple position names, to a different type and to an alias of the same type | Unit | P0 | FR-051-AC-46 |
 | TC-2632 | Add, remove and change every member the schema declares on a construct table entry and its declaration, including `moduleVersion` | Unit | P0 | FR-051-AC-17, FR-051-AC-24 |
 | TC-2633 | Add, tighten, widen and remove every constraint keyword the schema declares, with string length on a string subject and the Rational bounds on a rational subject | Unit | P0 | FR-051-AC-30, FR-051-AC-31, FR-051-AC-32, FR-051-AC-44, FR-051-AC-47 |
+| TC-2660 | A missing artifact, an altered cache file and a download with another sha256 are refused, and no partial cache entry remains. | Unit | P0 | FR-193-AC-2 |
+| TC-2674 | The committed lock pins one file of each tool version by `https` URL and sha256 for darwin-arm64 and linux-x64. | Unit | P0 | FR-193-AC-1 |
