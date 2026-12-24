@@ -12,13 +12,11 @@ typedef struct {
   uint32_t depth;
   char *pools;
   agx_error *error;
-  size_t path;
 } reader;
 
 typedef struct {
   char *buffer;
   size_t capacity, length;
-  uint32_t depth;
   const char *pools;
   agx_error *error;
 } writer;
@@ -732,4 +730,1026 @@ static bool skip(reader *in) {
   if (first == '-' || digit(first)) return number(in, &text, &length, &integer);
   return word(in, "null") || word(in, "true") || word(in, "false") ||
          refuse(in, AGX_SYNTAX, "a JSON value is expected");
+}
+
+/* ---- equality ---- */
+
+#define AGX_AT(base, offset) ((const char *)(base) + (offset))
+#define AGX_IN(base, offset) ((char *)(base) + (offset))
+
+static uint32_t count_of(const void *value) { return *(const uint32_t *)value; }
+static const char *text_of(const void *value) { return AGX_AT(value, sizeof(uint32_t)); }
+
+static bool same_string(reader left, reader right) {
+  char a[4], b[4];
+  size_t m = 1, n = 1;
+  if (!open_string(&left) || !open_string(&right)) return false;
+  while (m != 0) {
+    if (!character(&left, a, &m) || !character(&right, b, &n)) return false;
+    if (m != n || memcmp(a, b, m) != 0) return false;
+  }
+  return true;
+}
+
+/* Moves `in`, inside an object at its first name or later, to the value of the
+   member `name` names. */
+static bool seek(reader *in, const reader *name) {
+  while (peek(in) == '"') {
+    bool found = same_string(*in, *name);
+    if (!skip(in) || !eat(in, ':')) return false;
+    if (found) return true;
+    if (!skip(in) || !eat(in, ',')) return false;
+  }
+  return false;
+}
+
+/* Compares two well-formed JSON values; the order of members does not count. */
+static bool json_equal(reader *left, reader *right) {
+  char first = peek(left);
+  if (first == '"') return same_string(*left, *right) && skip(left) && skip(right);
+  if (first == '[') {
+    if (!eat(left, '[') || !eat(right, '[')) return false;
+    if (eat(left, ']')) return eat(right, ']');
+    do {
+      if (peek(right) == ']' || !json_equal(left, right)) return false;
+    } while (eat(left, ',') && eat(right, ','));
+    return eat(left, ']') && eat(right, ']');
+  }
+  if (first == '{') {
+    size_t mine = 0, theirs = 0;
+    reader members, other;
+    if (!eat(left, '{') || !eat(right, '{')) return false;
+    members = *right;
+    while (peek(right) == '"') {
+      if (!skip(right) || !eat(right, ':') || !skip(right)) return false;
+      theirs++;
+      (void)eat(right, ',');
+    }
+    while (peek(left) == '"') {
+      other = members;
+      if (!seek(&other, left) || !skip(left) || !eat(left, ':') || !json_equal(left, &other))
+        return false;
+      mine++;
+      (void)eat(left, ',');
+    }
+    return mine == theirs && eat(left, '}') && eat(right, '}');
+  }
+  if (first == '-' || digit(first)) {
+    const char *a, *b;
+    size_t m, n;
+    bool whole_a, whole_b;
+    double x, y;
+    if (!number(left, &a, &m, &whole_a) || !number(right, &b, &n, &whole_b)) return false;
+    if (whole_a && whole_b && canonical_integer(a, m) && canonical_integer(b, n))
+      return agx_int_cmp(a, m, b, n) == 0;
+    return to_double(a, m, &x) && to_double(b, n, &y) && x == y;
+  }
+  return first == peek(right) && skip(left) && skip(right);
+}
+
+static reader reader_of(const char *json, size_t length, agx_error *error) {
+  reader in;
+  in.json = json;
+  in.length = length;
+  in.at = 0;
+  in.depth = UINT32_MAX;
+  in.pools = NULL;
+  in.error = error;
+  return in;
+}
+
+static bool equal(const agx_type *type, const void *a, const void *b, const char *pools) {
+  uint32_t i, j;
+  size_t f;
+  switch (type->kind) {
+    case AGX_KIND_BOOL: return *(const bool *)a == *(const bool *)b;
+    case AGX_KIND_INT64: return *(const int64_t *)a == *(const int64_t *)b;
+    case AGX_KIND_FLOAT32: return *(const float *)a == *(const float *)b;
+    case AGX_KIND_FLOAT64: return *(const double *)a == *(const double *)b;
+    case AGX_KIND_ENUM: return *(const int32_t *)a == *(const int32_t *)b;
+    case AGX_KIND_TEXT:
+      if (type->form == AGX_TEXT_DECIMAL)
+        return agx_decimal_cmp(text_of(a), count_of(a), text_of(b), count_of(b)) == 0;
+      return count_of(a) == count_of(b) && memcmp(text_of(a), text_of(b), count_of(a)) == 0;
+    case AGX_KIND_BYTES:
+      return count_of(a) == count_of(b) && memcmp(text_of(a), text_of(b), count_of(a)) == 0;
+    case AGX_KIND_RAW: {
+      agx_error ignored;
+      reader left, right;
+      begin(&ignored);
+      if (count_of(a) == 0 || count_of(b) == 0) return count_of(a) == count_of(b);
+      left = reader_of(text_of(a), count_of(a), &ignored);
+      right = reader_of(text_of(b), count_of(b), &ignored);
+      return json_equal(&left, &right);
+    }
+    case AGX_KIND_RECORD:
+      for (f = 0; f < type->field_count; f++) {
+        const agx_field *field = &type->fields[f];
+        if (type->by_identity && !field->identity) continue;
+        if (field->has_presence) {
+          agx_presence left = *(const agx_presence *)AGX_AT(a, field->presence);
+          if (left != *(const agx_presence *)AGX_AT(b, field->presence)) return false;
+          if (left != AGX_PRESENT) continue;
+        }
+        if (!equal(field->type, AGX_AT(a, field->offset), AGX_AT(b, field->offset), pools))
+          return false;
+      }
+      return type->by_identity || type->extra == NULL ||
+             equal(type->extra, AGX_AT(a, type->extra_offset), AGX_AT(b, type->extra_offset), pools);
+    case AGX_KIND_UNION: {
+      int32_t kind = *(const int32_t *)a;
+      const agx_type *payload = type->variants[kind].payload;
+      return kind == *(const int32_t *)b &&
+             (payload == NULL || equal(payload, AGX_AT(a, type->items), AGX_AT(b, type->items), pools));
+    }
+    case AGX_KIND_SEQUENCE:
+      if (count_of(a) != count_of(b)) return false;
+      for (i = 0; i < count_of(a); i++)
+        if (!equal(type->item, AGX_AT(a, type->items + i * type->stride),
+                   AGX_AT(b, type->items + i * type->stride), pools))
+          return false;
+      return true;
+    case AGX_KIND_MAP:
+      if (count_of(a) != count_of(b)) return false;
+      for (i = 0; i < count_of(a); i++) {
+        const char *left = AGX_AT(a, type->items + i * type->stride);
+        bool found = false;
+        for (j = 0; j < count_of(b) && !found; j++) {
+          const char *right = AGX_AT(b, type->items + j * type->stride);
+          found = equal(type->key, left, right, pools) &&
+                  equal(type->item, left + type->value, right + type->value, pools);
+        }
+        if (!found) return false;
+      }
+      return true;
+    case AGX_KIND_NODE: {
+      const char *nodes = pools + type->pool_nodes;
+      return equal(type->item, nodes + *(const uint32_t *)a * type->item->size,
+                   nodes + *(const uint32_t *)b * type->item->size, pools);
+    }
+  }
+  return false;
+}
+
+/* ---- checking a value ---- */
+
+typedef struct {
+  const char *pools;
+  agx_error *error;
+  uint32_t depth;
+} walker;
+
+static bool refused(walker *walk, agx_status status, const char *reason) {
+  return fail(walk->error, status, status == AGX_CAPACITY ? AGX_CAPACITY_EXCEEDED : NULL, reason, 0);
+}
+
+static bool over(walker *walk, const agx_type *type, const char *reason) {
+  return refused(walk, type->exact ? AGX_VALUE : AGX_CAPACITY, reason);
+}
+
+static bool descend(walker *walk) {
+  if (walk->depth == 0)
+    return refused(walk, AGX_CAPACITY, "the value nests deeper than the depth bound");
+  walk->depth--;
+  return true;
+}
+
+/* Refuses a repeated member in any object of a well-formed value. */
+static bool distinct(reader *in) {
+  char first = peek(in);
+  char close = first == '{' ? '}' : ']';
+  reader names;
+  if (first != '{' && first != '[') return skip(in);
+  in->at++;
+  if (eat(in, close)) return true;
+  names = *in;
+  do {
+    if (first == '{') {
+      reader before = names, name = *in;
+      before.length = in->at;
+      if (seek(&before, &name)) return false;
+      if (!skip(in) || !eat(in, ':')) return false;
+    }
+    if (!distinct(in)) return false;
+  } while (eat(in, ','));
+  return eat(in, close);
+}
+
+static bool raw_holds(walker *walk, const void *value) {
+  agx_error inner;
+  reader in;
+  begin(&inner);
+  in = reader_of(text_of(value), count_of(value), &inner);
+  in.depth = walk->depth;
+  if (!skip(&in))
+    return refused(walk, inner.status == AGX_CAPACITY ? AGX_CAPACITY : AGX_TYPE, inner.reason);
+  if (peek(&in) != '\0' || in.at != in.length)
+    return refused(walk, AGX_TYPE, "text follows the JSON value");
+  in.at = 0;
+  return distinct(&in) || refused(walk, AGX_TYPE, "a member is repeated");
+}
+
+static const void *field_names(const agx_type *type) {
+  return type->field_count == 0 ? NULL : &type->fields[0].name;
+}
+
+static bool named(const char *name, const char *text, size_t length) {
+  return strlen(name) == length && memcmp(name, text, length) == 0;
+}
+
+/* The unknown members of an open record: an object that names no known member. */
+static bool extra_holds(walker *walk, const agx_type *type, const void *value) {
+  agx_error inner;
+  reader in;
+  size_t found;
+  if (count_of(value) > type->extra->capacity)
+    return over(walk, type->extra, "the unknown members are longer than the raw JSON bound");
+  if (count_of(value) == 0) return true;
+  if (!raw_holds(walk, value)) return false;
+  begin(&inner);
+  in = reader_of(text_of(value), count_of(value), &inner);
+  if (!eat(&in, '{')) return refused(walk, AGX_TYPE, "the unknown members are no object");
+  while (peek(&in) == '"') {
+    if (!name_among(&in, field_names(type), sizeof *type->fields, type->field_count, &found))
+      return refused(walk, AGX_TYPE, "the unknown members are not JSON");
+    if (found < type->field_count) return refused(walk, AGX_TYPE, "a member is repeated");
+    (void)eat(&in, ':');
+    (void)skip(&in);
+    (void)eat(&in, ',');
+  }
+  return true;
+}
+
+static const char base64_digits[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/* The four digits of the `count` octets at `octets`, count from 1 to 3. */
+static void base64_group(const uint8_t *octets, uint32_t count, char out[4]) {
+  uint32_t bits = (uint32_t)octets[0] << 16;
+  if (count > 1) bits |= (uint32_t)octets[1] << 8;
+  if (count > 2) bits |= octets[2];
+  out[0] = base64_digits[bits >> 18];
+  out[1] = base64_digits[(bits >> 12) & 63u];
+  out[2] = count > 1 ? base64_digits[(bits >> 6) & 63u] : '=';
+  out[3] = count > 2 ? base64_digits[bits & 63u] : '=';
+}
+
+static bool base64_is(const uint8_t *octets, uint32_t count, const char *text) {
+  uint32_t at;
+  char group[4];
+  if (strlen(text) != ((size_t)count + 2) / 3 * 4) return false;
+  for (at = 0; at < count; at += 3, text += 4) {
+    base64_group(octets + at, count - at < 3 ? count - at : 3, group);
+    if (memcmp(group, text, 4) != 0) return false;
+  }
+  return true;
+}
+
+/* The order of the value and a bound: -1, 0, 1, or 2 where there is none. */
+static int against(const agx_type *type, const void *value, const char *bound) {
+  size_t length = strlen(bound);
+  char digits[24];
+  double left, right;
+  switch (type->kind) {
+    case AGX_KIND_BOOL: return *(const bool *)value == (bound[0] == 't') ? 0 : 1;
+    case AGX_KIND_INT64: {
+      int size = snprintf(digits, sizeof digits, "%lld", (long long)*(const int64_t *)value);
+      return agx_int_cmp(digits, (size_t)size, bound, length);
+    }
+    case AGX_KIND_FLOAT32:
+    case AGX_KIND_FLOAT64:
+      left = type->kind == AGX_KIND_FLOAT32 ? (double)*(const float *)value : *(const double *)value;
+      if (!to_double(bound, length, &right)) return 2;
+      return left < right ? -1 : left > right;
+    case AGX_KIND_BYTES:
+      return base64_is((const uint8_t *)text_of(value), count_of(value), bound) ? 0 : 1;
+    default: return form_cmp(type->form, text_of(value), count_of(value), bound, length);
+  }
+}
+
+static bool among(const agx_type *type, const void *value, const agx_check *check) {
+  uint64_t i;
+  for (i = 0; i < check->length; i++) {
+    if (type->kind == AGX_KIND_TEXT && type->form != AGX_TEXT_DECIMAL
+            ? named(check->values[i], text_of(value), count_of(value))
+            : against(type, value, check->values[i]) == 0)
+      return true;
+  }
+  return false;
+}
+
+static bool check_holds(walker *walk, const agx_type *type, const void *value,
+                        const agx_check *check) {
+  uint32_t i, j;
+  int order;
+  uint64_t length;
+  switch (check->kind) {
+    case AGX_CHECK_MIN:
+      order = against(type, value, check->text);
+      return order == 0 || order == 1 || refused(walk, AGX_VALUE, "the value is below its bound");
+    case AGX_CHECK_MAX:
+      return against(type, value, check->text) <= 0 ||
+             refused(walk, AGX_VALUE, "the value is above its bound");
+    case AGX_CHECK_EXCLUSIVE_MIN:
+      return against(type, value, check->text) == 1 ||
+             refused(walk, AGX_VALUE, "the value is not above its bound");
+    case AGX_CHECK_EXCLUSIVE_MAX:
+      return against(type, value, check->text) < 0 ||
+             refused(walk, AGX_VALUE, "the value is not below its bound");
+    case AGX_CHECK_MIN_LENGTH:
+    case AGX_CHECK_MAX_LENGTH:
+      length = type->kind == AGX_KIND_BYTES ? count_of(value)
+                                            : code_points(text_of(value), count_of(value));
+      if (check->kind == AGX_CHECK_MIN_LENGTH)
+        return length >= check->length || refused(walk, AGX_VALUE, "the value is too short");
+      return length <= check->length || refused(walk, AGX_VALUE, "the value is too long");
+    case AGX_CHECK_PATTERN:
+      return agx_match(check->program, (size_t)check->length, text_of(value), count_of(value)) ||
+             refused(walk, AGX_VALUE, "the value does not match its pattern");
+    case AGX_CHECK_PROVED:
+      return check->proved(text_of(value), count_of(value)) ||
+             refused(walk, AGX_VALUE, "the value does not match its pattern");
+    case AGX_CHECK_ENUM:
+      return among(type, value, check) || refused(walk, AGX_VALUE, "the value is not enumerated");
+    case AGX_CHECK_NONEMPTY:
+      return count_of(value) > 0 || refused(walk, AGX_VALUE, "the value is empty");
+    case AGX_CHECK_UNIQUE:
+      for (i = 0; i < count_of(value); i++)
+        for (j = i + 1; j < count_of(value); j++)
+          if (equal(type->item, AGX_AT(value, type->items + i * type->stride),
+                    AGX_AT(value, type->items + j * type->stride), walk->pools))
+            return refused(walk, AGX_VALUE, "two items are equal");
+      return true;
+  }
+  return false;
+}
+
+static bool member_present(const agx_field *field, const void *record) {
+  return !field->has_presence ||
+         *(const agx_presence *)AGX_AT(record, field->presence) == AGX_PRESENT;
+}
+
+/* Every element of the part is an element of the whole; an absent whole has none. */
+static bool subset_holds(const agx_type *type, const void *record, const agx_subset *subset,
+                         const char *pools) {
+  const agx_field *part = &type->fields[subset->part], *whole = &type->fields[subset->whole];
+  const char *left = AGX_AT(record, part->offset), *right = AGX_AT(record, whole->offset);
+  bool many = part->type->kind == AGX_KIND_SEQUENCE, wide = whole->type->kind == AGX_KIND_SEQUENCE;
+  const agx_type *item = many ? part->type->item : part->type;
+  uint32_t i, j, count, candidates;
+  if (!member_present(part, record)) return true;
+  count = many ? count_of(left) : 1;
+  candidates = !member_present(whole, record) ? 0 : wide ? count_of(right) : 1;
+  for (i = 0; i < count; i++) {
+    bool found = false;
+    for (j = 0; j < candidates && !found; j++)
+      found = equal(item, many ? left + part->type->items + i * part->type->stride : left,
+                    wide ? right + whole->type->items + j * whole->type->stride : right, pools);
+    if (!found) return false;
+  }
+  return true;
+}
+
+static bool valid(walker *walk, const agx_type *type, const void *value) {
+  size_t f, mark;
+  uint32_t i, j;
+  switch (type->kind) {
+    case AGX_KIND_BOOL:
+    case AGX_KIND_INT64: break;
+    case AGX_KIND_FLOAT32:
+      if (!(*(const float *)value >= -FLT_MAX && *(const float *)value <= FLT_MAX))
+        return refused(walk, AGX_VALUE, "the number is not finite");
+      break;
+    case AGX_KIND_FLOAT64:
+      if (!(*(const double *)value >= -DBL_MAX && *(const double *)value <= DBL_MAX))
+        return refused(walk, AGX_VALUE, "the number is not finite");
+      break;
+    case AGX_KIND_ENUM:
+      if (*(const int32_t *)value < 0 || (size_t)*(const int32_t *)value >= type->name_count)
+        return refused(walk, AGX_TYPE, "the value is no variant");
+      break;
+    case AGX_KIND_TEXT:
+      if (count_of(value) > type->capacity) return over(walk, type, "the text is longer than its bound");
+      if (code_points(text_of(value), count_of(value)) == SIZE_MAX)
+        return refused(walk, AGX_TYPE, "the text is not UTF-8");
+      if (!form_holds(type, text_of(value), count_of(value)))
+        return refused(walk, AGX_VALUE, "the text has another form than its type");
+      break;
+    case AGX_KIND_BYTES:
+      if (count_of(value) > type->capacity) return over(walk, type, "the bytes are more than their bound");
+      break;
+    case AGX_KIND_RAW:
+      if (count_of(value) > type->capacity) return over(walk, type, "the JSON is longer than its bound");
+      if (!raw_holds(walk, value)) return false;
+      break;
+    case AGX_KIND_RECORD:
+      if (!descend(walk)) return false;
+      for (f = 0; f < type->field_count; f++) {
+        const agx_field *field = &type->fields[f];
+        mark = path_name(walk->error, field->name, strlen(field->name));
+        if (field->has_presence) {
+          agx_presence presence = *(const agx_presence *)AGX_AT(value, field->presence);
+          if (presence != AGX_PRESENT && !(presence == AGX_NULL && field->nullable) &&
+              !(presence == AGX_ABSENT && field->optional))
+            return refused(walk, AGX_TYPE, "the member may not have this presence");
+        }
+        if (member_present(field, value) && !valid(walk, field->type, AGX_AT(value, field->offset)))
+          return false;
+        walk->error->path[mark] = '\0';
+      }
+      if (type->extra != NULL && !extra_holds(walk, type, AGX_AT(value, type->extra_offset)))
+        return false;
+      for (f = 0; f < type->subset_count; f++)
+        if (!subset_holds(type, value, &type->subsets[f], walk->pools))
+          return fail(walk->error, AGX_VALUE, AGX_SUBSET_VIOLATION,
+                      "an element is not one of the member it is a subset of", 0);
+      walk->depth++;
+      break;
+    case AGX_KIND_UNION: {
+      int32_t kind = *(const int32_t *)value;
+      const agx_variant *variant;
+      const char *payload = AGX_AT(value, type->items);
+      if (kind < 0 || (size_t)kind >= type->variant_count)
+        return refused(walk, AGX_TYPE, "the value is no variant");
+      variant = &type->variants[kind];
+      if (variant->name == NULL) {
+        agx_error inner;
+        reader in;
+        size_t found = 0;
+        if (!valid(walk, variant->payload, payload)) return false;
+        if (type->bare) {
+          for (f = 0; f + 1 < type->variant_count; f++)
+            if (named(type->variants[f].name, text_of(payload), count_of(payload)))
+              return refused(walk, AGX_TYPE, "an unknown variant has the name of a known one");
+          break;
+        }
+        begin(&inner);
+        in = reader_of(text_of(payload), count_of(payload), &inner);
+        if (!eat(&in, '{')) return refused(walk, AGX_TYPE, "an unknown variant is an object");
+        while (peek(&in) == '"') {
+          static const char *const parts[] = {"kind", "value"};
+          size_t part;
+          if (!name_among(&in, parts, sizeof parts[0], 2, &part) || part == 2 || !eat(&in, ':'))
+            return refused(walk, AGX_TYPE, "an unknown variant has the members kind and value");
+          if (part == 0) {
+            if (!name_among(&in, &type->variants[0].name, sizeof *type->variants,
+                            type->variant_count - 1, &f) || f + 1 != type->variant_count)
+              return refused(walk, AGX_TYPE, "an unknown variant has the name of a known one");
+            found = 1;
+          } else {
+            (void)skip(&in);
+          }
+          (void)eat(&in, ',');
+        }
+        if (found == 0) return refused(walk, AGX_TYPE, "a variant has no kind");
+      } else if (variant->payload != NULL) {
+        if (!descend(walk)) return false;
+        mark = path_name(walk->error, "value", 5);
+        if (!valid(walk, variant->payload, payload)) return false;
+        walk->error->path[mark] = '\0';
+        walk->depth++;
+      }
+      break;
+    }
+    case AGX_KIND_SEQUENCE:
+    case AGX_KIND_MAP:
+      if (count_of(value) > type->capacity) return over(walk, type, "the items are more than their bound");
+      if (count_of(value) < type->lower) return refused(walk, AGX_VALUE, "the items are too few");
+      if (!descend(walk)) return false;
+      for (i = 0; i < count_of(value); i++) {
+        const char *item = AGX_AT(value, type->items + i * type->stride);
+        if (type->kind == AGX_KIND_MAP) {
+          mark = strlen(walk->error->path);
+          if (!valid(walk, type->key, item)) return false;
+          for (j = 0; j < i; j++)
+            if (equal(type->key, AGX_AT(value, type->items + j * type->stride), item, walk->pools))
+              return refused(walk, AGX_TYPE, "a member is repeated");
+          (void)path_name(walk->error, text_of(item), count_of(item));
+          item += type->value;
+        } else {
+          mark = path_index(walk->error, i);
+        }
+        if (!valid(walk, type->item, item)) return false;
+        walk->error->path[mark] = '\0';
+      }
+      walk->depth++;
+      break;
+    case AGX_KIND_NODE: {
+      uint32_t index = *(const uint32_t *)value;
+      if (walk->pools == NULL || index >= type->capacity ||
+          index >= *(const uint32_t *)AGX_AT(walk->pools, type->pool_used))
+        return refused(walk, AGX_TYPE, "the index names no node of its pool");
+      if (!valid(walk, type->item, walk->pools + type->pool_nodes + index * type->item->size))
+        return false;
+      break;
+    }
+  }
+  for (f = 0; f < type->check_count; f++)
+    if (!check_holds(walk, type, value, &type->checks[f])) return false;
+  return true;
+}
+
+bool agx_validate(const agx_type *type, const void *value, const void *pools, uint32_t depth,
+                  agx_error *error) {
+  walker walk;
+  walk.pools = (const char *)pools;
+  walk.error = error;
+  walk.depth = depth;
+  begin(error);
+  return valid(&walk, type, value);
+}
+
+/* ---- reading a value ---- */
+
+static bool full(reader *in, const agx_type *type, const char *reason) {
+  return refuse(in, type->exact ? AGX_VALUE : AGX_CAPACITY, reason);
+}
+
+static void close_text(void *value, uint32_t length) {
+  *(uint32_t *)value = length;
+  AGX_IN(value, sizeof(uint32_t))[length] = '\0';
+}
+
+static int base64_value(char byte) {
+  const char *found = byte == '\0' ? NULL : strchr(base64_digits, byte);
+  return found == NULL ? -1 : (int)(found - base64_digits);
+}
+
+static bool read_bytes(reader *in, const agx_type *type, void *value) {
+  uint8_t *out = (uint8_t *)AGX_IN(value, sizeof(uint32_t));
+  char byte[4];
+  size_t size, digits = 0, pads = 0;
+  uint32_t bits = 0, length = 0;
+  bool beyond = false;
+  if (!open_string(in)) return false;
+  for (;;) {
+    int digit_value;
+    if (!character(in, byte, &size)) return false;
+    if (size == 0) break;
+    digit_value = size == 1 ? base64_value(byte[0]) : -1;
+    if (size == 1 && byte[0] == '=' && digits % 4 >= 2) {
+      pads++;
+    } else if (digit_value < 0 || pads > 0) {
+      return refuse(in, AGX_TYPE, "the string is not base64");
+    } else {
+      bits = (bits << 6) | (uint32_t)digit_value;
+      if (digits++ % 4 != 0) {
+        uint32_t left = (uint32_t)(6 - 2 * ((digits - 1) % 4));
+        if (length < type->capacity) out[length++] = (uint8_t)(bits >> left);
+        else beyond = true;
+        bits &= (1u << left) - 1u;
+      }
+    }
+  }
+  if ((digits + pads) % 4 != 0 || pads > 2 || bits != 0)
+    return refuse(in, AGX_TYPE, "the string is not base64");
+  if (beyond) return full(in, type, "the bytes are more than their bound");
+  *(uint32_t *)value = length;
+  return true;
+}
+
+static bool copy_raw(reader *in, const agx_type *type, void *value) {
+  size_t start;
+  (void)peek(in);
+  start = in->at;
+  if (!skip(in)) return false;
+  if (in->at - start > type->capacity) return full(in, type, "the JSON is longer than its bound");
+  memcpy(AGX_IN(value, sizeof(uint32_t)), in->json + start, in->at - start);
+  close_text(value, (uint32_t)(in->at - start));
+  return true;
+}
+
+/* Adds the member whose name starts at `start` to the unknown members. */
+static bool add_unknown(reader *in, const agx_type *type, void *value, size_t start) {
+  uint32_t used = count_of(value);
+  size_t size = in->at - start;
+  char *data = AGX_IN(value, sizeof(uint32_t));
+  if (size + 2 > type->capacity || used > type->capacity - (used == 0 ? size + 2 : size + 1))
+    return full(in, type, "the unknown members are longer than the raw JSON bound");
+  data[used == 0 ? 0 : used - 1] = used == 0 ? '{' : ',';
+  if (used == 0) used = 1;
+  memcpy(data + used, in->json + start, size);
+  used += (uint32_t)size;
+  data[used++] = '}';
+  close_text(value, used);
+  return true;
+}
+
+static bool read_value(reader *in, const agx_type *type, void *value);
+
+static bool read_text(reader *in, const agx_type *type, void *value) {
+  char *data = AGX_IN(value, sizeof(uint32_t));
+  size_t length, i;
+  bool beyond;
+  decimal parts;
+  if (!string(in, data, type->capacity, &length, &beyond)) return false;
+  if (beyond) return full(in, type, "the text is longer than its bound");
+  if (type->form == AGX_TEXT_DECIMAL && type->scale > 0 && decimal_parts(data, length, &parts) &&
+      parts.fraction_length < type->scale) {
+    size_t zeros = type->scale - parts.fraction_length, point = parts.fraction_length == 0;
+    if (type->capacity - length < zeros + point)
+      return full(in, type, "the text is longer than its bound");
+    if (point) data[length++] = '.';
+    for (i = 0; i < zeros; i++) data[length++] = '0';
+  }
+  close_text(value, (uint32_t)length);
+  return true;
+}
+
+static bool read_member(reader *in, const agx_field *field, void *record) {
+  if (field->nullable && word(in, "null")) {
+    *(agx_presence *)AGX_IN(record, field->presence) = AGX_NULL;
+    return true;
+  }
+  if (field->has_presence) *(agx_presence *)AGX_IN(record, field->presence) = AGX_PRESENT;
+  return read_value(in, field->type, AGX_IN(record, field->offset));
+}
+
+static bool read_record(reader *in, const agx_type *type, void *value) {
+  uint32_t seen[(AGX_FIELDS_MAX + 31) / 32];
+  size_t i;
+  memset(seen, 0, sizeof seen);
+  if (type->extra != NULL) close_text(AGX_IN(value, type->extra_offset), 0);
+  if (!eat(in, '{')) return refuse(in, AGX_TYPE, "an object is expected");
+  if (!deeper(in)) return false;
+  if (!eat(in, '}')) {
+    do {
+      size_t start, mark;
+      if (peek(in) != '"') return refuse(in, AGX_SYNTAX, "a member name is expected");
+      start = in->at;
+      if (!name_among(in, field_names(type), sizeof *type->fields, type->field_count, &i))
+        return false;
+      if (!eat(in, ':')) return refuse(in, AGX_SYNTAX, "a colon is expected");
+      if (i == type->field_count) {
+        if (type->extra == NULL) return refuse(in, AGX_TYPE, "a member is unknown");
+        if (!skip(in) || !add_unknown(in, type->extra, AGX_IN(value, type->extra_offset), start))
+          return false;
+        continue;
+      }
+      if ((seen[i / 32] >> (i % 32)) & 1u) return refuse(in, AGX_TYPE, "a member is repeated");
+      seen[i / 32] |= (uint32_t)1 << (i % 32);
+      mark = path_name(in->error, type->fields[i].name, strlen(type->fields[i].name));
+      if (!read_member(in, &type->fields[i], value)) return false;
+      in->error->path[mark] = '\0';
+    } while (eat(in, ','));
+    if (!eat(in, '}')) return refuse(in, AGX_SYNTAX, "a comma or the end is expected");
+  }
+  for (i = 0; i < type->field_count; i++) {
+    const agx_field *field = &type->fields[i];
+    size_t mark;
+    if ((seen[i / 32] >> (i % 32)) & 1u) continue;
+    mark = path_name(in->error, field->name, strlen(field->name));
+    if (field->default_json != NULL) {
+      reader inner = reader_of(field->default_json, strlen(field->default_json), in->error);
+      inner.depth = in->depth;
+      inner.pools = in->pools;
+      if (!read_member(&inner, field, value)) return false;
+    } else if (field->optional) {
+      *(agx_presence *)AGX_IN(value, field->presence) = AGX_ABSENT;
+    } else {
+      return refuse(in, AGX_TYPE, "a member is missing");
+    }
+    in->error->path[mark] = '\0';
+  }
+  in->depth++;
+  return true;
+}
+
+static bool read_union(reader *in, const agx_type *type, void *value) {
+  static const char *const parts[] = {"kind", "value"};
+  bool open = type->variants[type->variant_count - 1].name == NULL;
+  size_t known = type->variant_count - open, start, end, kind_at = 0, value_at = 0, part, found, mark;
+  void *payload = AGX_IN(value, type->items);
+  (void)peek(in);
+  start = in->at;
+  if (type->bare) {
+    if (!name_among(in, &type->variants[0].name, sizeof *type->variants, known, &found)) return false;
+    *(int32_t *)value = (int32_t)found;
+    if (found < known) return true;
+    in->at = start;
+    return read_value(in, type->variants[found].payload, payload);
+  }
+  if (!eat(in, '{')) return refuse(in, AGX_TYPE, "an object is expected");
+  if (!deeper(in)) return false;
+  if (!eat(in, '}')) {
+    do {
+      if (peek(in) != '"') return refuse(in, AGX_SYNTAX, "a member name is expected");
+      if (!name_among(in, parts, sizeof parts[0], 2, &part)) return false;
+      if (part == 2) return refuse(in, AGX_TYPE, "a member is unknown");
+      if (!eat(in, ':')) return refuse(in, AGX_SYNTAX, "a colon is expected");
+      if ((part == 0 ? kind_at : value_at) != 0) return refuse(in, AGX_TYPE, "a member is repeated");
+      *(part == 0 ? &kind_at : &value_at) = in->at;
+      if (!skip(in)) return false;
+    } while (eat(in, ','));
+    if (!eat(in, '}')) return refuse(in, AGX_SYNTAX, "a comma or the end is expected");
+  }
+  end = in->at;
+  if (kind_at == 0) return refuse(in, AGX_TYPE, "a variant has no kind");
+  in->at = kind_at;
+  if (!name_among(in, &type->variants[0].name, sizeof *type->variants, known, &found)) return false;
+  if (found == known && !open) return refuse(in, AGX_TYPE, "the value is no variant");
+  *(int32_t *)value = (int32_t)found;
+  if (found == known) {
+    in->depth++;
+    in->at = start;
+    return copy_raw(in, type->variants[found].payload, payload);
+  }
+  if ((type->variants[found].payload != NULL) != (value_at != 0))
+    return refuse(in, AGX_TYPE, "a variant has a value exactly where it declares one");
+  if (value_at != 0) {
+    in->at = value_at;
+    mark = path_name(in->error, "value", 5);
+    if (!read_value(in, type->variants[found].payload, payload)) return false;
+    in->error->path[mark] = '\0';
+  }
+  in->at = end;
+  in->depth++;
+  return true;
+}
+
+static bool read_items(reader *in, const agx_type *type, void *value) {
+  bool map = type->kind == AGX_KIND_MAP;
+  char close = map ? '}' : ']';
+  uint32_t count = 0;
+  if (!eat(in, map ? '{' : '['))
+    return refuse(in, AGX_TYPE, map ? "an object is expected" : "an array is expected");
+  if (!deeper(in)) return false;
+  if (!eat(in, close)) {
+    do {
+      char *item = AGX_IN(value, type->items + count * type->stride);
+      size_t mark;
+      if (count == type->capacity) return full(in, type, "the items are more than their bound");
+      if (map) {
+        if (peek(in) != '"') return refuse(in, AGX_SYNTAX, "a member name is expected");
+        if (!read_value(in, type->key, item)) return false;
+        if (!eat(in, ':')) return refuse(in, AGX_SYNTAX, "a colon is expected");
+        mark = path_name(in->error, text_of(item), count_of(item));
+        item += type->value;
+      } else {
+        mark = path_index(in->error, count);
+      }
+      if (!read_value(in, type->item, item)) return false;
+      in->error->path[mark] = '\0';
+      count++;
+    } while (eat(in, ','));
+    if (!eat(in, close)) return refuse(in, AGX_SYNTAX, "a comma or the end is expected");
+  }
+  *(uint32_t *)value = count;
+  in->depth++;
+  return true;
+}
+
+static bool read_value(reader *in, const agx_type *type, void *value) {
+  const char *text;
+  size_t length, start;
+  bool integer, beyond;
+  double wide;
+  switch (type->kind) {
+    case AGX_KIND_BOOL:
+      if (word(in, "true")) *(bool *)value = true;
+      else if (word(in, "false")) *(bool *)value = false;
+      else return refuse(in, AGX_TYPE, "a boolean is expected");
+      return true;
+    case AGX_KIND_INT64:
+      if (type->wire_text) {
+        char digits[24];
+        if (!string(in, digits, sizeof digits, &length, &beyond)) return false;
+        if (beyond || !to_int64(digits, length, (int64_t *)value))
+          return refuse(in, AGX_TYPE, "an integer of 64 bits in decimal digits is expected");
+        return true;
+      }
+      if (!number(in, &text, &length, &integer)) return false;
+      return (integer && to_int64(text, length, (int64_t *)value)) ||
+             refuse(in, AGX_TYPE, "an integer of 64 bits is expected");
+    case AGX_KIND_FLOAT32:
+    case AGX_KIND_FLOAT64:
+      if (!number(in, &text, &length, &integer)) return false;
+      if (length > AGX_NUMBER_MAX)
+        return refuse(in, AGX_CAPACITY, "the number is longer than the reader takes");
+      if (!to_double(text, length, &wide) || wide > DBL_MAX || wide < -DBL_MAX ||
+          (type->kind == AGX_KIND_FLOAT32 && (wide > FLT_MAX || wide < -FLT_MAX)))
+        return refuse(in, AGX_VALUE, "the number is not finite");
+      if (type->kind == AGX_KIND_FLOAT32) *(float *)value = (float)wide;
+      else *(double *)value = wide;
+      return true;
+    case AGX_KIND_ENUM:
+      if (!name_among(in, type->names, sizeof type->names[0], type->name_count, &length)) return false;
+      if (length == type->name_count) return refuse(in, AGX_TYPE, "the value is no variant");
+      *(int32_t *)value = (int32_t)length;
+      return true;
+    case AGX_KIND_TEXT: return read_text(in, type, value);
+    case AGX_KIND_BYTES: return read_bytes(in, type, value);
+    case AGX_KIND_RAW: return copy_raw(in, type, value);
+    case AGX_KIND_RECORD: return read_record(in, type, value);
+    case AGX_KIND_UNION: return read_union(in, type, value);
+    case AGX_KIND_SEQUENCE:
+    case AGX_KIND_MAP: return read_items(in, type, value);
+    case AGX_KIND_NODE: {
+      uint32_t *used, index;
+      if (in->pools == NULL) return refuse(in, AGX_CAPACITY, "there is no pool for the node");
+      used = (uint32_t *)AGX_IN(in->pools, type->pool_used);
+      start = in->at;
+      if (*used >= type->capacity) {
+        in->at = start;
+        return refuse(in, AGX_CAPACITY, "the nodes are more than their pool holds");
+      }
+      index = (*used)++;
+      *(uint32_t *)value = index;
+      return read_value(in, type->item, in->pools + type->pool_nodes + index * type->item->size);
+    }
+  }
+  return false;
+}
+
+bool agx_decode(const agx_type *type, const char *json, size_t length, uint32_t depth,
+                void *value, void *pools, agx_error *error) {
+  reader in;
+  begin(error);
+  in = reader_of(json, length, error);
+  in.depth = depth;
+  in.pools = (char *)pools;
+  if (!read_value(&in, type, value)) return false;
+  space(&in);
+  if (in.at != in.length) return refuse(&in, AGX_SYNTAX, "text follows the JSON value");
+  return agx_validate(type, value, pools, depth, error);
+}
+
+/* ---- writing a value ---- */
+
+static bool put(writer *out, const char *text, size_t length) {
+  if (out->capacity - out->length <= length) /* keeps a byte for the NUL */
+    return fail(out->error, AGX_CAPACITY, NULL, "the buffer is too small", 0);
+  memcpy(out->buffer + out->length, text, length);
+  out->length += length;
+  return true;
+}
+
+static bool put_string(writer *out, const char *text, size_t length) {
+  size_t i, from = 0;
+  if (!put(out, "\"", 1)) return false;
+  for (i = 0; i < length; i++) {
+    unsigned char byte = (unsigned char)text[i];
+    char escape[8];
+    int size;
+    if (byte >= 0x20 && byte != '"' && byte != '\\') continue;
+    size = byte < 0x20 ? snprintf(escape, sizeof escape, "\\u%04x", (unsigned)byte)
+                       : snprintf(escape, sizeof escape, "\\%c", byte);
+    if (!put(out, text + from, i - from) || !put(out, escape, (size_t)size)) return false;
+    from = i + 1;
+  }
+  return put(out, text + from, length - from) && put(out, "\"", 1);
+}
+
+static bool put_name(writer *out, const char *text, size_t length, bool *first) {
+  bool comma = !*first;
+  *first = false;
+  return (!comma || put(out, ",", 1)) && put_string(out, text, length) && put(out, ":", 1);
+}
+
+/* The shortest digits that read back as the same number. */
+static bool put_float(writer *out, double value, bool narrow) {
+  char text[48];
+  const char *point = localeconv()->decimal_point;
+  size_t width = strlen(point);
+  int digits;
+  char *found;
+  if (value == 0) return put(out, "0", 1);
+  for (digits = 1; digits < 17; digits++) {
+    double back;
+    (void)snprintf(text, sizeof text, "%.*g", digits, value);
+    back = strtod(text, NULL);
+    if (narrow ? (float)back == (float)value : back == value) break;
+  }
+  (void)snprintf(text, sizeof text, "%.*g", digits, value);
+  found = strstr(text, point);
+  if (found != NULL && width > 0) {
+    *found = '.';
+    memmove(found + 1, found + width, strlen(found + width) + 1);
+  }
+  return put(out, text, strlen(text));
+}
+
+static bool write_value(writer *out, const agx_type *type, const void *value) {
+  uint32_t i;
+  size_t f;
+  bool first = true;
+  switch (type->kind) {
+    case AGX_KIND_BOOL:
+      return *(const bool *)value ? put(out, "true", 4) : put(out, "false", 5);
+    case AGX_KIND_INT64: {
+      char digits[24];
+      int size = snprintf(digits, sizeof digits, "%lld", (long long)*(const int64_t *)value);
+      return type->wire_text ? put_string(out, digits, (size_t)size) : put(out, digits, (size_t)size);
+    }
+    case AGX_KIND_FLOAT32: return put_float(out, (double)*(const float *)value, true);
+    case AGX_KIND_FLOAT64: return put_float(out, *(const double *)value, false);
+    case AGX_KIND_ENUM: {
+      const char *name = type->names[*(const int32_t *)value];
+      return put_string(out, name, strlen(name));
+    }
+    case AGX_KIND_TEXT: return put_string(out, text_of(value), count_of(value));
+    case AGX_KIND_RAW: return put(out, text_of(value), count_of(value));
+    case AGX_KIND_BYTES: {
+      const uint8_t *octets = (const uint8_t *)text_of(value);
+      uint32_t count = count_of(value);
+      char group[4];
+      if (!put(out, "\"", 1)) return false;
+      for (i = 0; i < count; i += 3) {
+        base64_group(octets + i, count - i < 3 ? count - i : 3, group);
+        if (!put(out, group, 4)) return false;
+      }
+      return put(out, "\"", 1);
+    }
+    case AGX_KIND_RECORD:
+      if (!put(out, "{", 1)) return false;
+      for (f = 0; f < type->field_count; f++) {
+        const agx_field *field = &type->fields[f];
+        bool present = member_present(field, value);
+        if (!present && *(const agx_presence *)AGX_AT(value, field->presence) == AGX_ABSENT) continue;
+        if (!put_name(out, field->name, strlen(field->name), &first)) return false;
+        if (!(present ? write_value(out, field->type, AGX_AT(value, field->offset))
+                      : put(out, "null", 4)))
+          return false;
+      }
+      if (type->extra != NULL) {
+        /* An object: its members follow, without its braces. */
+        const char *extra = AGX_AT(value, type->extra_offset);
+        const char *open = memchr(text_of(extra), '{', count_of(extra));
+        size_t length = open == NULL ? 0 : count_of(extra) - (size_t)(open - text_of(extra));
+        while (length > 0 && open[length - 1] != '}') length--;
+        if (length > 2 && strcspn(open, "\"") < length &&
+            !((first || put(out, ",", 1)) && put(out, open + 1, length - 2)))
+          return false;
+      }
+      return put(out, "}", 1);
+    case AGX_KIND_UNION: {
+      const agx_variant *variant = &type->variants[*(const int32_t *)value];
+      const char *payload = AGX_AT(value, type->items);
+      if (variant->name == NULL) return write_value(out, variant->payload, payload);
+      if (type->bare) return put_string(out, variant->name, strlen(variant->name));
+      if (!put(out, "{", 1) || !put_name(out, "kind", 4, &first) ||
+          !put_string(out, variant->name, strlen(variant->name)))
+        return false;
+      if (variant->payload != NULL && !(put_name(out, "value", 5, &first) &&
+                                        write_value(out, variant->payload, payload)))
+        return false;
+      return put(out, "}", 1);
+    }
+    case AGX_KIND_SEQUENCE:
+    case AGX_KIND_MAP:
+      if (!put(out, type->kind == AGX_KIND_MAP ? "{" : "[", 1)) return false;
+      for (i = 0; i < count_of(value); i++) {
+        const char *item = AGX_AT(value, type->items + i * type->stride);
+        if (type->kind == AGX_KIND_MAP) {
+          if (!put_name(out, text_of(item), count_of(item), &first)) return false;
+          item += type->value;
+        } else if (i > 0 && !put(out, ",", 1)) {
+          return false;
+        }
+        if (!write_value(out, type->item, item)) return false;
+      }
+      return put(out, type->kind == AGX_KIND_MAP ? "}" : "]", 1);
+    case AGX_KIND_NODE:
+      return write_value(out, type->item,
+                         out->pools + type->pool_nodes + *(const uint32_t *)value * type->item->size);
+  }
+  return false;
+}
+
+bool agx_encode(const agx_type *type, const void *value, const void *pools, uint32_t depth,
+                char *buffer, size_t capacity, size_t *written, agx_error *error) {
+  writer out;
+  *written = 0;
+  if (!agx_validate(type, value, pools, depth, error)) return false;
+  out.buffer = buffer;
+  out.capacity = capacity;
+  out.length = 0;
+  out.pools = (const char *)pools;
+  out.error = error;
+  if (!write_value(&out, type, value)) return false;
+  buffer[out.length] = '\0';
+  *written = out.length;
+  return true;
+}
+
+/* ---- extensions ---- */
+
+static bool listed(const char *name, const char *const *names, size_t count) {
+  size_t i;
+  for (i = 0; i < count; i++)
+    if (strcmp(names[i], name) == 0) return true;
+  return false;
+}
+
+bool agx_extension_decide(const char *identity, bool required, const char *capability,
+                          const char *const *declared, size_t declared_count,
+                          const char *const *admitted, size_t admitted_count, agx_error *error) {
+  begin(error);
+  if (!required) return true;
+  if (capability != NULL && !listed(capability, admitted, admitted_count))
+    return fail(error, AGX_VALUE, AGX_UNKNOWN_REQUIRED_EXTENSION,
+                "the extension requires a capability that is not admitted", 0);
+  return listed(identity, declared, declared_count) ||
+         fail(error, AGX_VALUE, AGX_UNKNOWN_REQUIRED_EXTENSION,
+              "the required extension is not declared", 0);
 }

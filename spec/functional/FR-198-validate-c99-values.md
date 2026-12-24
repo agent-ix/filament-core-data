@@ -29,7 +29,8 @@ registered code.
 - Decode SHALL refuse what validate refuses. Validate SHALL also refuse a C value
   whose length, kind, presence or pool index is out of range.
 - A pattern SHALL be the program FR-057 lowers, run over UTF-16 units in memory
-  bounded by the program. Each proved validator SHALL have a C port, and a name
+  bounded by the program. It SHALL have no step limit: its time is bounded
+  by the program size times the length of the text. Each proved validator SHALL have a C port, and a name
   without one SHALL refuse the request.
 - A value the model may admit and the capacity does not hold SHALL be refused
   with `agent-ix.instance.CAPACITY_EXCEEDED`. A value beyond a bound of the model
