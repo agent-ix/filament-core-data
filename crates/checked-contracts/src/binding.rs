@@ -347,3 +347,17 @@ fn verify_claim<'a>(
 fn index(element: &Value, key: &str) -> Option<usize> {
     usize::try_from(element.get(key)?.as_u64()?).ok()
 }
+
+#[cfg(test)]
+mod input_tests {
+    use super::from_input;
+    use ix_trace_rs::trace;
+    use serde_json::Value;
+
+    #[trace("TC-2657", "FR-063-AC-24")]
+    #[test]
+    fn a_reserved_member_name_is_no_input() {
+        assert!(from_input::<Value>(br#"{"a":{"$serde_json::private::Number":"1"}}"#).is_none());
+        assert!(from_input::<Value>(br#"{"a":"$serde_json::private::Number"}"#).is_some());
+    }
+}
