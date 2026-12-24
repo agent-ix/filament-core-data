@@ -422,8 +422,6 @@ Authority is assigned by concern:
 | Functional | [FR-170](./functional/FR-170-resolve-the-supported-compiler-generation.md), [FR-171](./functional/FR-171-qualify-the-supported-compiler-generation.md) | Supported compiler generation authority, release-pair selection and exact compatibility evidence |
 | Functional | [FR-190](./functional/FR-190-distribute-the-semantic-compiler-to-module-authors.md) | Command line bundle per host for module authors outside the project |
 | Integration | [IT-001](./integration/IT-001-author-a-module-using-a-compiler-release.md) | Download, setup, author workspace, generated consumers and refusals |
-| Functional | [FR-190](./functional/FR-190-distribute-the-semantic-compiler-to-module-authors.md) | Versioned compiler installation and external module authoring |
-| Integration | [IT-001](./integration/IT-001-author-a-module-using-a-compiler-release.md) | Clean installation, author workspace and generated consumers |
 | Functional | [FR-192](./functional/FR-192-version-the-published-schema-package.md) | Version and `$id` of the published schema package |
 
 ## 6. Decision Status Model
