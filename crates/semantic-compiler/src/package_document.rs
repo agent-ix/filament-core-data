@@ -106,7 +106,7 @@ pub fn admit_document(
     limits: ReadLimits,
 ) -> Result<PackageDocument<'_>, PackageDocumentError> {
     let (_, positions) = parse_with_positions(text, limits).map_err(PackageDocumentError::Parse)?;
-    let value = serde_json::from_str(text)
+    let value = agent_ix_extraction_frontend::json_input::from_str(text)
         .map_err(|error| PackageDocumentError::Instance(error.to_string()))?;
     let validator = kind.validator()?;
     let mut findings = Vec::new();

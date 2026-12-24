@@ -16,6 +16,7 @@ mod structure;
 
 pub use structure::bind_structure;
 
+use super::typed_export::prepare::without_member_unions;
 use super::{diagnostic, json_schema, result, File, Generation, State, Target};
 use ix_trace_rs::implements;
 
@@ -172,57 +173,4 @@ fn producer_input(files: Vec<json_schema::JsonSchemaFile>, profile: &str) -> Res
     }
     members.push(("documents".to_owned(), Json::Object(documents)));
     Ok(Json::Object(members))
-}
-
-/// The bundle as the producer reads it. A member written as an `allOf` of its
-/// type's `$ref` and a branch of its own restrictions is read as its type
-/// alone, except that the producer builds an empty model of its own when the
-/// type is a union (a `float32` enumeration), so the member is given the
-/// `$ref` alone; the checks of this module read the whole bundle.
-fn without_member_unions(mut bundle: Json) -> Json {
-    fn member(property: &mut Json) {
-        let Json::Object(entries) = property else {
-            return;
-        };
-        let reference = entries
-            .iter()
-            .find(|(key, _)| key == "allOf")
-            .and_then(|(_, value)| match value.as_array()? {
-                [reference, _] => reference.get("$ref").cloned(),
-                _ => None,
-            });
-        if let Some(reference) = reference {
-            entries.retain(|(key, _)| key != "allOf");
-            entries.push(("$ref".to_owned(), reference));
-        }
-        for (key, value) in entries.iter_mut() {
-            match (key.as_str(), value) {
-                ("items", value) => member(value),
-                ("anyOf", Json::Array(branches)) => branches.iter_mut().for_each(member),
-                _ => {}
-            }
-        }
-    }
-    let Json::Object(members) = &mut bundle else {
-        return bundle;
-    };
-    for (key, documents) in members.iter_mut() {
-        let (true, Json::Object(documents)) = (key == "documents", documents) else {
-            continue;
-        };
-        for (_, document) in documents.iter_mut() {
-            let Json::Object(entries) = document else {
-                continue;
-            };
-            for (key, properties) in entries.iter_mut() {
-                let (true, Json::Object(properties)) = (key == "properties", properties) else {
-                    continue;
-                };
-                properties
-                    .iter_mut()
-                    .for_each(|(_, property)| member(property));
-            }
-        }
-    }
-    bundle
 }

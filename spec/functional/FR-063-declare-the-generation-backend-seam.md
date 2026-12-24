@@ -37,7 +37,7 @@ a guess in either direction.
 ## Inputs
 
 - A `compiler-request.schema.json` document: `{ contractVersion, ir, profile, mappings, backend, outputRoot, limits }`
-- The closed `target` vocabulary of `schema/semantic/v1/common.schema.json`: `json-schema`, `rust`, `typescript`, `python-pydantic-v2`, `python-dataclass`, `sysml-v2-textual`
+- The closed `target` vocabulary of `schema/semantic/v1/common.schema.json`: `json-schema`, `rust`, `typescript`, `python-pydantic-v2`, `python-dataclass`, `sysml-v2-textual`, `java`, `csharp`, `c99`
 - `schema/semantic/v1/output-manifest.schema.json` and `schema/semantic/v1/target-contract.schema.json`
 - The committed `typescript` and `json-schema` rows of `fixtures/semantic/v1/positive/target-contracts.json`, read as the qualification each implemented backend must satisfy
 - The injected host of NFR-019 and NFR-020, through which every read is made
@@ -62,6 +62,7 @@ a guess in either direction.
 - The registry SHALL record `agent-ix/filament-core-data#22` as the owner of `typescript`.
 - The registry SHALL record `agent-ix/filament-core-data#21` as the owner of `rust`.
 - The registry SHALL record `agent-ix/filament-core-data#23` as the owner of `python-pydantic-v2` and of `python-dataclass`.
+- The registry SHALL record `agent-ix/filament-core-data#PLAT-3027` as the owner of `java` and `csharp`, and `#PLAT-3028` as the owner of `c99`.
 - The registry SHALL record `agent-ix/filament-core-data#85` as the owner of `json-schema`.
 - The registry SHALL mark an entry carrying no implementation as declared-unimplemented, following the `frontend/spec-bundle` precedent on the input side.
 - `isBackendImplemented` SHALL return `true` for a target whose entry carries an implementation and `false` for a target whose entry is declared-unimplemented, deciding from the registry rather than from a restated list, so that a later ticket registering its own backend needs no edit here.
@@ -162,6 +163,7 @@ a guess in either direction.
 | FR-063-AC-22 | The `json-schema` registry entry is implemented, owned by `agent-ix/filament-core-data#85`, and a CLI request for it carries the registered backend declaration rather than the TypeScript declaration. | Test (TC-1360) |
 | FR-063-AC-23 | The native generation API validates its published request before rendering. It returns the FR-138 domain fixture's manifest and file bytes, feeds successful output through the injected formatter, and returns no files for invalid input, an unsupported projection or an unavailable target. | Test |
 | FR-063-AC-23 | A request naming a registered, implemented backend whose declared `supportedIrVersions` excludes the request's `ir.contractVersion` returns `state: "unsupported"` with a blocking `agent-ix.compiler.UNSUPPORTED_IR_VERSION` diagnostic naming the version seen and the versions the backend declares, and emits no file, exercised over a synthetic registration since no committed backend declares support narrower than `2.0.0`. | Unit (TC-1797) |
+| FR-063-AC-24 | A JSON input document, a checked-host input and the YAML frontmatter of a bundle document that carry a member named `$serde_json::private::Number` or `$serde_json::private::RawValue` are refused, naming the member's JSON pointer, and are never read as a number or as other JSON. | Test (TC-2657) |
 
 ## Dependencies
 

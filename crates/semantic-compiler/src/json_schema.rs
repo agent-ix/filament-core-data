@@ -59,10 +59,22 @@ pub struct JsonSchemaProjection {
     "FR-100-AC-10"
 )]
 pub fn project(ir: &Json) -> JsonSchemaProjection {
+    projection(ir, false)
+}
+
+/// The same bundle for a target whose types enforce no constraint: a bound the
+/// schema cannot state is reported without blocking, as it changes no type.
+#[implements("FR-194-AC-8")]
+pub fn project_shapes(ir: &Json) -> JsonSchemaProjection {
+    projection(ir, true)
+}
+
+fn projection(ir: &Json, shapes_only: bool) -> JsonSchemaProjection {
     let view = View::new(ir);
     let mut diagnostics = view.inherited_collisions();
     diagnostics.extend(view.refused().iter().cloned());
     diagnostics.extend(view.default_refusals(ir));
+    let mut unstated = Vec::new();
     if diagnostics.is_empty() {
         if let Some(extension) = required_extension(ir) {
             diagnostics.push(loss(
@@ -76,6 +88,13 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
             diagnostics = decimal_losses(&view, ir);
             diagnostics.extend(repeated_losses(&view, ir));
             diagnostics.extend(restated_losses(&view, ir));
+            if shapes_only {
+                unstated = std::mem::take(&mut diagnostics);
+                for finding in &mut unstated {
+                    finding.blocking = false;
+                    finding.severity = Severity::Warning;
+                }
+            }
             if diagnostics.is_empty() {
                 diagnostics = file_collisions(ir);
             }
@@ -141,6 +160,10 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
         text: pretty(&manifest.into_json()),
     });
     diagnostics = advisories(ir, "JSON Schema", &Generated::default());
+    if shapes_only {
+        // The caller names itself in its own advisories.
+        diagnostics = unstated;
+    }
     JsonSchemaProjection { files, diagnostics }
 }
 

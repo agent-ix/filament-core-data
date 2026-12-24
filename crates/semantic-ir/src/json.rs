@@ -106,6 +106,55 @@ impl core::fmt::Display for JsonError {
     }
 }
 
+/// The member names that `serde_json`, built with `arbitrary_precision` or
+/// `raw_value`, reads as something other than a member.
+const RESERVED_MEMBERS: [&str; 2] = [
+    "$serde_json::private::Number",
+    "$serde_json::private::RawValue",
+];
+
+/// The JSON pointer and name of a member whose name `serde_json` reserves, the
+/// first in document order within the outermost object that has one.
+///
+/// Returns `None` where the text is not JSON within 256 levels of nesting,
+/// which `serde_json` refuses as well, so the caller's own read reports it.
+/// Implements: FR-063-AC-24.
+pub fn reserved_member(text: &str) -> Option<(String, &'static str)> {
+    let limits = ReadLimits {
+        max_bytes: usize::MAX,
+        max_depth: Some(256),
+    };
+    let document = parse_with(text, limits).ok()?;
+    let child = |pointer: &str, segment: &str| {
+        format!(
+            "{pointer}/{}",
+            segment.replace('~', "~0").replace('/', "~1")
+        )
+    };
+    let mut stack = vec![(String::new(), &document)];
+    while let Some((pointer, node)) = stack.pop() {
+        match node {
+            Json::Array(items) => {
+                for (index, item) in items.iter().enumerate().rev() {
+                    stack.push((child(&pointer, &index.to_string()), item));
+                }
+            }
+            Json::Object(members) => {
+                for (name, _) in members {
+                    if let Some(reserved) = RESERVED_MEMBERS.iter().find(|entry| *entry == name) {
+                        return Some((child(&pointer, name), reserved));
+                    }
+                }
+                for (name, value) in members.iter().rev() {
+                    stack.push((child(&pointer, name), value));
+                }
+            }
+            Json::Null | Json::Bool(_) | Json::Number(_) | Json::Str(_) => {}
+        }
+    }
+    None
+}
+
 /// Moves the children of `node` onto `stack`, leaving it a childless node.
 fn take_children(node: &mut Json, stack: &mut Vec<Json>) {
     match node {

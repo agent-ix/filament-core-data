@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod c99;
 pub mod compatibility;
 mod default_check;
 mod embedded_schema;

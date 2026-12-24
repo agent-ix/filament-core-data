@@ -102,7 +102,7 @@ fn bounded_rational_preserves_reader_parity_before_target_refusal() {
             None => bounds.clone(),
         };
         let parsed = parse_request(&request);
-        for target in Target::ALL {
+        for target in implemented() {
             let result =
                 generate_target(target, &parsed, |_, _| panic!("unexpected output")).unwrap();
             assert_eq!(
@@ -163,7 +163,7 @@ fn bounded_rational_keeps_unrelated_types_invalid() {
     let answer = admission(&unrelated["ir"]);
     assert_eq!(answer["resultState"], "invalid", "{answer}");
     let parsed = parse_request(&unrelated);
-    for target in Target::ALL {
+    for target in implemented() {
         let result = generate_target(target, &parsed, |_, _| panic!("unexpected output")).unwrap();
         assert_eq!(
             result.state,
@@ -203,7 +203,7 @@ fn native_targets_refuse_admitted_option_shapes_before_projection() {
     types.extend([option, clock_alias]);
     fs::write(&input, serde_json::to_vec(&document).unwrap()).unwrap();
 
-    for target in Target::ALL {
+    for target in implemented() {
         let generated = Command::new(env!("CARGO_BIN_EXE_semantic-compiler"))
             .args(["generate", "--target", target.registration().0, "--ir"])
             .arg(&input)
@@ -515,18 +515,7 @@ fn native_registry_matches_published_target_vocabulary() {
         let (name, owner) = target.registration();
         assert_eq!(name.parse(), Ok(target));
         assert!(owner.starts_with("agent-ix/filament-core-data#"));
-        assert_eq!(
-            target.is_implemented(),
-            matches!(
-                target,
-                Target::JsonSchema
-                    | Target::Rust
-                    | Target::SysmlTextual
-                    | Target::TypeScript
-                    | Target::PythonPydantic
-                    | Target::PythonDataclass
-            )
-        );
+        assert!(target.is_implemented());
     }
     assert!("spec-bundle".parse::<Target>().is_err());
 }
@@ -1003,4 +992,25 @@ fn python_benchmarks_preserve_single_line_path_patterns() {
             );
         }
     }
+}
+
+/// The targets this compiler renders.
+fn implemented() -> impl Iterator<Item = Target> {
+    Target::ALL
+        .into_iter()
+        .filter(|target| target.is_implemented())
+}
+
+#[trace("FR-196-AC-3")]
+#[test]
+fn an_unknown_key_of_the_c99_bounds_writes_no_file() {
+    let mut request = request();
+    request["backend"]["options"]["c99Bounds"] = serde_json::json!({ "characters": 8 });
+    let result = generate_target(Target::C99, &parse_request(&request), |_, _| {
+        panic!("unexpected output")
+    })
+    .unwrap();
+    assert_eq!(result.state, State::Invalid);
+    assert!(result.files.is_empty());
+    assert_eq!(result.diagnostics[0].code, "agent-ix.c99.INVALID_BOUNDS");
 }

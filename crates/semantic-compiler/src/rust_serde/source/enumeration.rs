@@ -2,7 +2,8 @@
 
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
 use crate::rust_serde::literals::{
-    call, deserialize_header, inherent_header, rust_string, struct_header, width,
+    call, const_item, deserialize_header, inherent_header, rust_string, struct_header, width,
+    Literal,
 };
 use crate::rust_serde::names::serde_rename;
 use ix_trace_rs::implements;
@@ -161,8 +162,27 @@ fn union_serializer(model: &Enumeration<'_>, output: &mut Vec<String>) {
     lines(output, &["        }", "    }", "}", ""]);
 }
 
-fn union_visitor(model: &Enumeration<'_>, output: &mut Vec<String>) {
+/// Emits the reader of a union, which takes `kind` and `value` in either order.
+///
+/// serde's own adjacent reader holds an early `value` in a buffer that keeps
+/// neither 128-bit integers nor the number form of `serde_json`, so a closed
+/// union uses this reader too.
+fn union_visitor(model: &Enumeration<'_>, output: &mut Vec<String>, catch_all: bool) {
     let name = model.name;
+    if !catch_all {
+        let tags = model
+            .variants
+            .iter()
+            .map(|variant| Literal::atom(rust_string(variant.wire)))
+            .collect();
+        output.extend(const_item("", "VARIANTS", "&[&str]", &Literal::Slice(tags)));
+        output.push(String::new());
+    }
+    let taken = catch_all
+        || model
+            .variants
+            .iter()
+            .any(|variant| variant.payload.is_some());
     deserialization(output, name);
     output.push(format!(
         "        deserializer.deserialize_map({name}Visitor)"
@@ -201,10 +221,14 @@ fn union_visitor(model: &Enumeration<'_>, output: &mut Vec<String>) {
     ));
     lines(output, &[
         "        };",
-        "        let (tag, mut buffered) = match member.as_str() {",
+        if taken {
+            "        let (tag, mut buffered) = match member.as_str() {"
+        } else {
+            "        let (tag, buffered) = match member.as_str() {"
+        },
         "            \"kind\" => (access.next_value::<String>()?, None),",
         "            \"value\" => {",
-        "                let value = access.next_value::<crate::support::SemanticValue>()?;",
+        "                let value = access.next_value::<crate::support::BufferedPayload>()?;",
         "                let Some(member) = access.next_key::<String>()? else {",
         "                    return Err(serde::de::Error::missing_field(\"kind\"));",
         "                };",
@@ -222,8 +246,7 @@ fn union_visitor(model: &Enumeration<'_>, output: &mut Vec<String>) {
         if variant.payload.is_some() {
             lines(output, &[
                 "                let payload = match buffered.take() {",
-                "                    Some(value) => crate::support::deserialize_semantic(value)",
-                "                        .map_err(serde::de::Error::custom)?,",
+                "                    Some(value) => value.read().map_err(serde::de::Error::custom)?,",
                 "                    None => crate::support::read_adjacent_payload(&mut access)?,",
                 "                };",
             ]);
@@ -246,10 +269,11 @@ fn union_visitor(model: &Enumeration<'_>, output: &mut Vec<String>) {
         }
         output.push("            }".to_owned());
     }
-    lines(output, &[
+    if catch_all {
+        lines(output, &[
         "            _ => {",
         "                let unknown = match buffered.take() {",
-        "                    Some(value) => crate::support::UnknownVariant::Tagged(tag, value),",
+        "                    Some(value) => crate::support::UnknownVariant::Tagged(tag, value.into()),",
         "                    None => match access.next_key::<String>()? {",
         "                        None => crate::support::UnknownVariant::Tag(tag),",
         "                        Some(member) if member == \"value\" => {",
@@ -261,11 +285,17 @@ fn union_visitor(model: &Enumeration<'_>, output: &mut Vec<String>) {
         "                    },",
         "                };",
     ]);
-    output.push(format!("                {name}::Unknown(unknown)"));
+        output.push(format!("                {name}::Unknown(unknown)"));
+        output.push("            }".to_owned());
+    } else {
+        output.push(
+            "            _ => return Err(serde::de::Error::unknown_variant(&tag, VARIANTS)),"
+                .to_owned(),
+        );
+    }
     lines(
         output,
         &[
-            "            }",
             "        };",
             "        if let Some(member) = access.next_key::<String>()? {",
             "            return Err(serde::de::Error::unknown_field(&member, &[]));",
@@ -335,26 +365,21 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
     output.push(
         if catch_all {
             "#[derive(Clone, Debug, PartialEq)]"
+        } else if model.union {
+            "#[derive(Clone, Debug, PartialEq, Serialize)]"
         } else {
             "#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]"
         }
         .to_owned(),
     );
     if model.union && !catch_all {
-        output
-            .push("#[serde(tag = \"kind\", content = \"value\", deny_unknown_fields)]".to_owned());
+        output.push("#[serde(tag = \"kind\", content = \"value\")]".to_owned());
     }
     output.extend(struct_header("pub enum", model.name, "{"));
     for variant in model.variants {
         docs(&mut output, variant.docs, "    ");
         if let Some(wire) = serde_rename(variant.identifier, variant.wire).filter(|_| !catch_all) {
             output.push(format!("    #[serde(rename = {})]", rust_string(wire)));
-        }
-        if model.union && !catch_all && variant.payload.is_none() {
-            output.push(
-                "    #[serde(deserialize_with = \"crate::support::reject_unit_variant_value\")]"
-                    .to_owned(),
-            );
         }
         output.push(match variant.payload {
             Some(payload) => format!("    {}({payload}),", variant.identifier),
@@ -380,10 +405,13 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
     if catch_all {
         if model.union {
             union_serializer(model, &mut output);
-            union_visitor(model, &mut output);
+            union_visitor(model, &mut output, true);
         } else {
             string_serde(model, &mut output);
         }
+        output.push(String::new());
+    } else if model.union {
+        union_visitor(model, &mut output, false);
         output.push(String::new());
     }
     validate(model, &mut output);
@@ -500,17 +528,8 @@ mod tests {
     #[trace("FR-054-AC-5")]
     #[test]
     fn adjacent_unit_variants_keep_the_omission_guard_in_both_wire_modes() {
-        let cases = [
-            (
-                "reject",
-                "deserialize_with = \"crate::support::reject_unit_variant_value\"",
-            ),
-            (
-                "preserve",
-                "a payload-free variant must omit its value member",
-            ),
-        ];
-        for (unknown_policy, guard) in cases {
+        let guard = "a payload-free variant must omit its value member";
+        for unknown_policy in ["reject", "preserve"] {
             let actual = render_enum(&Enumeration {
                 identity: "ix://example/UnitUnion",
                 display_name: "UnitUnion",

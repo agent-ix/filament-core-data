@@ -4704,10 +4704,10 @@ fn state_field_snapshot_admission_in_every_target() {
         .filter(|file| file.extension().is_some_and(|ext| ext == "json"))
     {
         let schema = read(file);
-        if let Some(identity) = schema["$id"].as_str() {
+        if let Some(identity) = schema["$id"].as_str().map(str::to_owned) {
             registry = registry
                 .add(
-                    identity.to_owned(),
+                    identity,
                     jsonschema::Draft::Draft202012.create_resource(schema),
                 )
                 .unwrap();
@@ -4981,9 +4981,10 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
         "../../../schema/semantic/v1/semantic-ir.schema.json"
     ))
     .unwrap();
+    let identity = common["$id"].as_str().unwrap().to_owned();
     let registry = jsonschema::Registry::new()
         .add(
-            common["$id"].as_str().unwrap().to_owned(),
+            identity,
             jsonschema::Draft::Draft202012.create_resource(common),
         )
         .unwrap()

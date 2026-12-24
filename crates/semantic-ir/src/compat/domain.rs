@@ -208,6 +208,46 @@ fn alias<'a>(start: &'a str, lookup: impl Fn(&str) -> Option<&'a Json>) -> Optio
     None
 }
 
+/// The disposition of an edited constraint list, from the change of its domain.
+///
+/// `prior` and `next` are the lists the edited node declares. A widened domain
+/// is `conditional`, except that a string length bound which was only removed
+/// is `additive`.
+#[implements("FR-051-AC-44", "FR-051-AC-47")]
+pub fn edited_bounds_change<'a>(
+    before: &'a str,
+    after: &'a str,
+    old_lookup: impl Fn(&str) -> Option<&'a Json>,
+    new_lookup: impl Fn(&str) -> Option<&'a Json> + Copy,
+    before_local: &[&'a Json],
+    after_local: &[&'a Json],
+    (prior, next): (&[Json], &[Json]),
+) -> Option<Classification> {
+    let change = referenced_bounds_change(
+        before,
+        after,
+        old_lookup,
+        new_lookup,
+        before_local,
+        after_local,
+    )?;
+    if change != Classification::Additive {
+        return Some(change);
+    }
+    let content = |constraint: &Json| {
+        ["identity", "keyword", "operands"]
+            .map(|member| constraint.get(member).map(to_canonical_string))
+    };
+    let kept: BTreeSet<_> = prior.iter().map(content).collect();
+    let only_removed = next.iter().all(|entry| kept.contains(&content(entry)));
+    let string = alias(after, new_lookup)?.scalar == Some("string");
+    Some(if string && only_removed {
+        Classification::Additive
+    } else {
+        Classification::Conditional
+    })
+}
+
 /// Compares supported bounds including constraints inherited through aliases.
 pub fn referenced_bounds_change<'a>(
     before: &'a str,

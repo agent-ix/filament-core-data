@@ -77,7 +77,7 @@ pub(super) fn markdown(req: &Request<'_>) -> Result<Output> {
     Ok(Output::new(
         "loci.json",
         serde_json::to_vec_pretty(&rows)?,
-        json!({"quire-rs":"0.69.0"}),
+        json!({"quire-rs":"0.73.1"}),
     ))
 }
 

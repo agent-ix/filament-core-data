@@ -1,0 +1,57 @@
+{
+	"contractVersion": "1.0.0",
+	"backend": "ix://agent-ix/filament-core-data/backend/java",
+	"state": "success",
+	"files": [
+		{
+			"path": "pom.xml",
+			"mediaType": "application/xml",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "src/main/java/ix/agent_ix/instances/Combo.java",
+			"mediaType": "text/x-java-source",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Combo"
+			]
+		},
+		{
+			"path": "src/main/java/ix/agent_ix/instances/ComboCollection.java",
+			"mediaType": "text/x-java-source",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/ComboCollection"
+			]
+		},
+		{
+			"path": "src/main/java/ix/agent_ix/instances/Extension.java",
+			"mediaType": "text/x-java-source",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "src/main/java/ix/agent_ix/instances/InstancesJson.java",
+			"mediaType": "text/x-java-source",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "src/main/java/ix/agent_ix/instances/Nullable.java",
+			"mediaType": "text/x-java-source",
+			"semanticIdentities": [
+				"ix://agent-ix/instances"
+			]
+		},
+		{
+			"path": "src/main/java/ix/agent_ix/instances/Word.java",
+			"mediaType": "text/x-java-source",
+			"semanticIdentities": [
+				"ix://agent-ix/instances/Word"
+			]
+		}
+	],
+	"diagnostics": []
+}

@@ -108,7 +108,7 @@ is the first member to adopt it.
 | `rust-version` declared by the crate manifest | `rust-version.workspace = true` | exact | Manifest inspection |
 | `cargo check -p agent-ix-extraction-frontend --locked --offline` failures on the `rust-toolchain.toml` channel | 0 | 0 | Check on the workspace channel |
 | Changes to the workspace `rust-version` and `rust-toolchain.toml` | 0 | 0 | Change-set diff |
-| `Cargo.lock` entries of other workspace members moved by `cargo --locked` | 0 | 0 | Lock diff against the range's base |
+| `Cargo.lock` entries of other workspace members moved by a `quire-rs` revision move beyond what NFR-033-AC-1 admits | 0 | 0 | Lock diff against the range's base |
 | `path` dependencies on crates outside this workspace; `file:` or `link:` dependencies anywhere | 0 | 0 | Manifest inspection against the workspace `members` |
 | `jsonschema` crates declared as a direct dependency of this crate | 0 | 0 | Manifest inspection |
 | Crates in `Cargo.lock` reachable from this crate whose licence is outside the `deny.toml` allowlist | 0 | 0 | `make extraction-frontend-deny` |
@@ -125,8 +125,8 @@ is the first member to adopt it.
 Read `rust-version` from the crate manifest and confirm it is
 `rust-version.workspace = true`; run `cargo check -p agent-ix-extraction-frontend --locked --offline` on the
 `rust-toolchain.toml` channel and confirm it exits zero; diff the workspace `Cargo.toml` `rust-version` key,
-`rust-toolchain.toml`, and every `Cargo.lock` entry not reachable only from
-this crate against the range's base; inspect every `[dependencies]` and `[dev-dependencies]`
+`rust-toolchain.toml` and, when the `quire-rs` revision moves, every `Cargo.lock`
+entry not reachable only from this crate against the range's base; inspect every `[dependencies]` and `[dev-dependencies]`
 specifier against the workspace `members` list; run `make extraction-frontend-deny`
 and `make extraction-frontend-audit`; confirm the crate's
 `THIRD-PARTY-NOTICES.md` attributes the licence of each crate
@@ -142,7 +142,7 @@ reports the metric it could not measure.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| NFR-033-AC-1 | `crates/extraction-frontend/Cargo.toml` declares `rust-version.workspace = true`, `license = "AGPL-3.0-or-later"`, `publish = false`, and `edition = "2021"`; the workspace `rust-version` is byte-unchanged, and every `Cargo.lock` entry of the range's base is byte-unchanged after `cargo build --locked` except the entries of crates reachable only from this crate: computed from the base lock, those this crate reaches and no other workspace member reaches. An entry another member also reaches moves only when the same change moves its declared pin in every member manifest that names it, to one revision. A lock entry the resolver must rewrite or remove as a direct result (including a duplicate source disappearing or a dependency name no longer needing its version) belongs to that move. Every other entry stays byte-unchanged. | Analysis (TC-1320) |
+| NFR-033-AC-1 | `crates/extraction-frontend/Cargo.toml` declares `rust-version.workspace = true`, `license = "AGPL-3.0-or-later"`, `publish = false`, and `edition = "2021"`; the workspace `rust-version` is byte-unchanged. A change that does not move the declared `quire-rs` revision has no `Cargo.lock` entries to compare. In a change that moves it, every `Cargo.lock` entry of the range's base is byte-unchanged after `cargo build --locked` except the entries of crates reachable only from this crate: computed from the base lock, those this crate reaches and no other workspace member reaches. An entry another member also reaches moves only when the same change moves its declared pin in every member manifest that names it, to one revision, which `Cargo.lock` resolves. A lock entry the resolver must rewrite or remove as a direct result (including a duplicate source disappearing or a dependency name no longer needing its version) belongs to that move. So does a new lock entry that the moved pin reaches through its new dependencies. A workspace member's entry also changes where the same change declares in that member's manifest a dependency on a package the base lock already holds: the entry gains that dependency. A workspace member the same change adds brings its own lock entry and the edges to it that member manifests declare. Every other entry stays byte-unchanged. | Analysis (TC-1320) |
 | NFR-033-AC-3 | `quire-rs` is declared as a git dependency; `ix-trace-rs` is a pinned compile-time annotation macro; `agent-ix-semantic-ir` is a `path` dependency on `../semantic-ir`; no `jsonschema` crate is declared; no `path` dependency names a crate outside the workspace `members`, and no `file:` or `link:` dependency exists | Analysis (TC-1322) |
 | NFR-033-AC-4 | `make extraction-frontend-deny` passes with zero errors against a `deny.toml` whose licence allowlist is exactly the set the program permits, and `quire-rs`'s `AGPL-3.0-or-later` is admitted by an explicit entry. | Static (TC-1323) |
 | NFR-033-AC-5 | `make extraction-frontend-audit` reports zero advisories against the locked graph. | Static (TC-1324) |

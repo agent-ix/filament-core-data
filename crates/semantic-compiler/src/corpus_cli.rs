@@ -150,7 +150,8 @@ fn answer(id: &str, case: &Json, limits: RuleLimits, out: &mut String) -> Result
 }
 
 fn serde_value(value: &Json) -> Result<Value, String> {
-    serde_json::from_str(&to_document_string(value)).map_err(|error| error.to_string())
+    agent_ix_extraction_frontend::json_input::from_str(&to_document_string(value))
+        .map_err(|error| error.to_string())
 }
 
 #[cfg(test)]

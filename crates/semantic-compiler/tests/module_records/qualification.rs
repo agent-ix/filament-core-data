@@ -80,9 +80,9 @@ fn expected(
             let path = entry.unwrap().path();
             if path.extension().is_some_and(|x| x == "json") {
                 let data = read(&path);
-                if let Some(id) = data["$id"].as_str() {
+                if let Some(id) = data["$id"].as_str().map(str::to_owned) {
                     registry = registry
-                        .add(id.to_owned(), Draft::Draft202012.create_resource(data))
+                        .add(id, Draft::Draft202012.create_resource(data))
                         .unwrap();
                 }
             }

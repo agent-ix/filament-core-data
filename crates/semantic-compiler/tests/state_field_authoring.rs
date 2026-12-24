@@ -179,6 +179,11 @@ fn state_field_round_trips_through_the_released_module() {
     let business = root("FCD_STATE_FIELD_BUSINESS_MODULE");
     let process = root("FCD_STATE_FIELD_PROCESS_MODULE");
     let roots = [business.as_path(), process.as_path()];
+    let manifest_text = fs::read_to_string(business.join("manifest.yaml")).unwrap();
+    let version = manifest_text
+        .lines()
+        .find_map(|line| line.strip_prefix("version: "))
+        .expect("the module manifest has a version");
     let scratch = tempfile::tempdir().unwrap();
     let bundle = scratch.path().join("bundle");
     fs::create_dir_all(bundle.join("spec/functional")).unwrap();
@@ -202,24 +207,23 @@ fn state_field_round_trips_through_the_released_module() {
     .unwrap();
     let bundle_ir = compile("spec-bundle", &bundle, &roots, &out("bundle.json"));
     let tsp_ir = compile("typespec", &tsp, &roots, &out("tsp.json"));
-    compare(&bundle_ir, &tsp_ir, "0.11.0");
+    compare(&bundle_ir, &tsp_ir, version);
 
     let variation = scratch.path().join("varied-business");
     copy_module(&business, &variation);
     let manifest = variation.join("manifest.yaml");
-    let original = fs::read_to_string(&manifest).unwrap();
-    let altered = original
-        .replacen("version: 0.11.0", "version: 0.11.1", 1)
+    let altered = manifest_text
+        .replacen(&format!("\nversion: {version}\n"), "\nversion: 99.0.0\n", 1)
         .replace(
             "    rules: [min_operations]\n    meaning: filament.meaning.model.state-machine/v1",
             "    rules: []\n    meaning: filament.meaning.model.state-machine/v1",
         );
-    assert_ne!(original, altered);
+    assert_ne!(manifest_text, altered);
     fs::write(manifest, altered).unwrap();
     let varied = [variation.as_path(), process.as_path()];
     let new_bundle = compile("spec-bundle", &bundle, &varied, &out("varied-bundle.json"));
     let new_tsp = compile("typespec", &tsp, &varied, &out("varied-tsp.json"));
-    compare(&new_bundle, &new_tsp, "0.11.1");
+    compare(&new_bundle, &new_tsp, "99.0.0");
     assert!(!new_bundle["constructs"]
         .as_array()
         .unwrap()

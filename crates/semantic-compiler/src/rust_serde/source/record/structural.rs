@@ -73,6 +73,16 @@ fn is_decimal(field: &RecordField<'_>) -> bool {
     field.scalar == Some("decimal")
 }
 
+/// The integer a reference to an element holds, widened to `i128`.
+fn widened(field: &RecordField<'_>, element: &str) -> String {
+    let value = format!("*{element}{}", ".get()".repeat(field.wrapper_depth));
+    if field.primitive == Some("i128") {
+        value
+    } else {
+        format!("i128::from({value})")
+    }
+}
+
 /// Renders the refusal of a subsets violation inside a `try_new` loop body.
 fn violation(
     subsetting: &RecordField<'_>,
@@ -156,6 +166,13 @@ pub(super) fn subset(
             "                )".to_owned(),
             "            }) {".to_owned(),
         ]);
+    } else if subsetting.scalar == Some("integer") && subsetting.element != subsetted.element {
+        // Each member's bounds choose its integer type.
+        output.push(format!(
+            "            if !held.any(|other| {} == {}) {{",
+            widened(subsetted, "other"),
+            widened(subsetting, "item")
+        ));
     } else {
         output.push("            if !held.any(|other| other == item) {".to_owned());
     }

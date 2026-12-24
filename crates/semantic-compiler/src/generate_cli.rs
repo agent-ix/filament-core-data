@@ -31,6 +31,7 @@ pub(crate) struct GenerateArgs {
     manifest: Option<PathBuf>,
     rust_contracts: bool,
     checked_contracts: bool,
+    c99_bounds: Option<PathBuf>,
 }
 
 #[implements("FR-071-AC-6", "FR-071-AC-7", "FR-160-AC-1")]
@@ -43,6 +44,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
     let mut manifest = None;
     let mut rust_contracts = false;
     let mut checked_contracts = false;
+    let mut c99_bounds = None;
     while let Some(flag) = args.next() {
         match flag.to_str() {
             Some("--ir") => ir = Some(value(&mut args, "--ir")?.into()),
@@ -51,6 +53,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
             Some("--limits") => limits = Some(value(&mut args, "--limits")?.into()),
             Some("--manifest") => manifest = Some(value(&mut args, "--manifest")?.into()),
             Some("--rust-contracts") => rust_contracts = true,
+            Some("--c99-bounds") => c99_bounds = Some(value(&mut args, "--c99-bounds")?.into()),
             Some("--checked-contracts") => checked_contracts = true,
             Some("--target") => {
                 target = value(&mut args, "--target")?
@@ -64,7 +67,15 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
     if rust_contracts && target != Target::Rust {
         return Err("--rust-contracts requires --target rust".to_owned());
     }
-    if checked_contracts && matches!(target, Target::JsonSchema | Target::SysmlTextual) {
+    if c99_bounds.is_some() && target != Target::C99 {
+        return Err("--c99-bounds requires --target c99".to_owned());
+    }
+    if checked_contracts
+        && matches!(
+            target,
+            Target::JsonSchema | Target::SysmlTextual | Target::Java | Target::CSharp | Target::C99
+        )
+    {
         return Err("--checked-contracts requires a native model target".to_owned());
     }
     Ok(GenerateArgs {
@@ -76,6 +87,7 @@ pub(crate) fn parse_args(mut args: impl Iterator<Item = OsString>) -> Result<Gen
         manifest,
         rust_contracts,
         checked_contracts,
+        c99_bounds,
     })
 }
 
@@ -139,12 +151,17 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
                 "populations", "recursion", "multiplicity", "nullability", "unknown-policy",
                 "constraint", "relationship", "extension", "occurrence", "runtime-validation",
                 "identity-metadata"], "options":{}})
-    } else if arguments.target == Target::JsonSchema || arguments.target.python_profile().is_some()
+    } else if matches!(
+        arguments.target,
+        Target::JsonSchema | Target::Java | Target::CSharp | Target::C99
+    ) || arguments.target.python_profile().is_some()
     {
-        let identity = if arguments.target == Target::JsonSchema {
-            agent_ix_semantic_compiler::json_schema::IDENTITY
-        } else {
-            "ix://agent-ix/filament-core-data/backend/python"
+        let identity = match arguments.target {
+            Target::JsonSchema => agent_ix_semantic_compiler::json_schema::IDENTITY.to_owned(),
+            Target::Java | Target::CSharp | Target::C99 => {
+                format!("ix://agent-ix/filament-core-data/backend/{target}")
+            }
+            _ => "ix://agent-ix/filament-core-data/backend/python".to_owned(),
         };
         json!({"identity":identity, "version":"0.1.0",
             "supportedIrVersions":["2.0.0"], "supportedFeatures":["scalar", "record", "enum", "union", "alias", "sequence", "map", "reference", "multiplicity", "nullability", "constraint", "unknown-policy", "extension", "identity-metadata"], "options":{}})
@@ -152,6 +169,10 @@ fn generation_request(arguments: &GenerateArgs) -> Result<Json, (u8, String)> {
         json!({"identity":format!("ix://agent-ix/filament-core-data/backend/{target}"), "version":"0.0.0",
             "supportedIrVersions":[], "supportedFeatures":[], "options":{}})
     };
+    if let Some(path) = arguments.c99_bounds.as_deref() {
+        backend["options"][agent_ix_semantic_compiler::c99::BOUNDS_OPTION] =
+            flag_document(path, "--c99-bounds")?;
+    }
     if arguments.checked_contracts {
         backend["options"][agent_ix_semantic_compiler::rust_serde::CONTRACTS_OPTION] = true.into();
     }

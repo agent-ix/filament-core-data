@@ -193,7 +193,10 @@
 				"typescript",
 				"python-pydantic-v2",
 				"python-dataclass",
-				"sysml-v2-textual"
+				"sysml-v2-textual",
+				"java",
+				"csharp",
+				"c99"
 			]
 		},
 		"frontendDialect": {
