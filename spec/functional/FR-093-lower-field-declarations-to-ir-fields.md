@@ -49,9 +49,8 @@ form and the fence form of one declaration produce identical `types[]`.
 ## Behavior
 
 ### The record
-
-- The frontend SHALL set `displayName` to the artifact's frontmatter `name` when that value is a semantic-core `Identifier`, and otherwise to the artifact's `title` verbatim.
-- If neither the frontmatter `name` nor the `title` is a semantic-core `Identifier`, then the frontend SHALL raise `agent-ix.extraction-frontend.UNNAMEABLE_ARTIFACT` at the frontmatter.
+- The frontend SHALL set `displayName` to the artifact's frontmatter `name` when that value is a semantic-core `Identifier`, otherwise to the artifact's `title` verbatim when that is an `Identifier`, and otherwise to the title's words joined in `UpperCamelCase`: the title is split at every character that is not an ASCII letter, digit or underscore, each word has its first character upper-cased, and the words are concatenated (`Change lifecycle` → `ChangeLifecycle`). A record with no frontmatter `name` therefore lowers from a title of several words.
+- If neither the frontmatter `name`, the `title` nor the title's `UpperCamelCase` join is a semantic-core `Identifier` (a title with no word, or one whose join starts with a digit), then the frontend SHALL raise `agent-ix.extraction-frontend.UNNAMEABLE_ARTIFACT` at the frontmatter.
 - The frontend SHALL set `roles` to `<module short name>:<object type>` (for example `domain:entity`) followed by each manifest role as `<module short name>:<role>`, sorted and de-duplicated, where the module short name is the manifest `name` with its `spec-objects-` prefix removed (`spec-objects-domain` → `domain`).
 - The frontend SHALL set `unknownPolicy` to `reject`.
 - The frontend SHALL lower a `## Payloads` table row's `Payload` cell (a table beside `## Values`, not a `Values` column) to `Variant.payloadType`, and an artifact whose construct declaration has the shape `tuple` to a type with `positions`, under [FR-147](./FR-147-carry-tuple-value-types-and-union-variant-payloads.md) "Spec-bundle extraction".
