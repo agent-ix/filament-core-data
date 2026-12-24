@@ -84,7 +84,7 @@ impl Guide {
             .skip(2)
             .filter_map(|row| {
                 let mut cells = row.trim_matches('|').split('|').map(str::trim);
-                Some((cells.next()?.trim_matches('`'), cells.last()?))
+                Some((cells.next()?.trim_matches('`'), cells.next_back()?))
             })
             .collect()
     }

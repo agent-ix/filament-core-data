@@ -256,8 +256,8 @@ semantic-core and the namespace to read. It refuses a semantic-core package for
 another TypeSpec version and names both versions.
 
 ```sh declarations
-module-declarations sensors semantic-core/generated/json-schema > sensors-schemas.json
-module-declarations sensors --typespec sensors/typespec/main.tsp semantic-core/main.tsp Example.Sensors \
+module-declarations sensors --release-version 0.1.0 semantic-core/generated/json-schema > sensors-schemas.json
+module-declarations sensors --release-version 0.1.0 --typespec sensors/typespec/main.tsp semantic-core/main.tsp Example.Sensors \
   semantic-core/generated/json-schema > sensors-typespec.json
 ```
 
@@ -333,7 +333,7 @@ cargo run --quiet --manifest-path "use/$model/rust/Cargo.toml" -- "$value"
 
 ### TypeScript
 
-You need Node.js and the npm packages `typescript` 5.9.3 and, for the JSON
+You need Node.js and the npm packages `typescript` 7.1.2 and, for the JSON
 Schema example, `ajv` 8.20.0.
 
 ```sh typescript-consumer
