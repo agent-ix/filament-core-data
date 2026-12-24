@@ -2113,6 +2113,24 @@ function boundedChange(before, after) {
 		: "patch";
 }
 
+/**
+ * The disposition of an edited constraint list, from the change of its domain.
+ *
+ * Widening is `conditional`, except that a string length bound which was only
+ * removed is `additive` (FR-051-AC-47).
+ */
+function editedBounds(before, after, prior, next) {
+	const bounds = boundedChange(before, after);
+	if (bounds !== "additive") return bounds;
+	const content = (constraint) =>
+		canonical([constraint.identity, constraint.keyword, constraint.operands]);
+	const kept = new Set((prior ?? []).filter(isObject).map(content));
+	return after.scalar === "string" &&
+		(next ?? []).filter(isObject).every((entry) => kept.has(content(entry)))
+		? "additive"
+		: "conditional";
+}
+
 function aliasChange(before, after) {
 	if (
 		!before ||
@@ -2380,9 +2398,11 @@ export function classify(beforeBundle, afterBundle) {
 				.filter(isObject)
 				.map((entry) => [entry.identity, entry]),
 		);
-		const bounds = boundedChange(
+		const bounds = editedBounds(
 			constraintSubject(beforeTypes, identity),
 			constraintSubject(afterTypes, identity),
+			prior.constraints,
+			definition.constraints,
 		);
 		for (const [c, constraint] of (Array.isArray(definition.constraints)
 			? definition.constraints
@@ -2491,9 +2511,11 @@ export function classify(beforeBundle, afterBundle) {
 			record(
 				keywordChanged(prior.field.constraints, field.constraints)
 					? "breaking"
-					: (boundedChange(
+					: (editedBounds(
 							constraintSubject(beforeTypes, prior.field.typeRef, prior.field),
 							constraintSubject(afterTypes, field.typeRef, field),
+							prior.field.constraints,
+							field.constraints,
 						) ?? "conditional"),
 				at,
 				`field ${identity} changed its constraints`,

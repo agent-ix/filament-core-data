@@ -93,22 +93,6 @@
 			"owningIssue": "PLAT-293",
 			"discoveredBy": "agent-ix/filament-core-data#20",
 			"status": "open"
-		},
-		{
-			"id": "GAP-014",
-			"title": "Compatibility classifiers differ for constraint tightening and alias-equivalent type changes",
-			"artifacts": [
-				"docs/semantic-data-system/contracts-v1.md",
-				"spec/functional/FR-051-diff-and-evolve-the-semantic-ir.md",
-				"spec/functional/FR-036-implement-the-independent-semantic-oracle.md",
-				"spec/functional/FR-069-canonicalize-and-classify-the-ir-surface.md"
-			],
-			"finding": "In core-2-0, changing Count.min from the wire string 0 to 1 is breaking in native diff and conditional in the oracle. A record value of 0 typed as Count goes from admitted to agent-ix.conformance.COUNT_MIN refusal. For CONS-004, Text.minLength 1 to 5 is conditional in both classifiers. Generated JSON Schema accepts x before the change and rejects it after, while independent instance admission accepts it on both sides. With both Text aliases already declared in core-2-0, moving Node.label from Text to PlainText is patch in both classifiers. Moving it to StrictText, which adds minLength 5, is conditional in native diff and patch in the oracle.",
-			"consequence": "The classifiers can disagree on the same accepted IR pair. Agreement on a string constraint disposition also leaves a generated-reader versus instance-oracle acceptance gap.",
-			"corpusDisposition": "PLAT-293 settles the measured disagreements. Corpus 7.0.0 corrects CONS-004 under the corpus-defect procedure and pins the Count, redundant and field-local bounds in CONS-067 through CONS-069. COMP-009 and COMP-010 distinguish the equal and constrained aliases. Generated JSON Schema and the independent instance oracle agree on the lost payloads. Unproven effects of opaque predicates are conditional. Corpus 6.0.0 settled optional fields under extension-only evidence, and PLAT-200 settled variant additions in 5.0.0. Promotion still holds at published-predecessor admission.",
-			"owningIssue": "PLAT-293",
-			"discoveredBy": "PLAT-2248",
-			"status": "open"
 		}
 	]
 }
