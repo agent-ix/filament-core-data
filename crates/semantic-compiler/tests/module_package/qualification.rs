@@ -307,7 +307,7 @@ fn compare_frontends(module: &Module, release: &str, package: &[u8]) {
         .replace("semantic-core/0.4.6/", "semantic-core/0.4.5/")
         .replace("Core0V4V6", "Core0V4V5");
     assert!(
-        source.as_bytes() == package,
+        merged_types(source.as_bytes()) == merged_types(package),
         "Business frontends differ in more than the semantic-core version"
     );
     // The published package names an older TypeSpec, and the frontend says so.
@@ -326,6 +326,19 @@ fn compare_frontends(module: &Module, release: &str, package: &[u8]) {
         assert!(!output.status.success() && output.stdout.is_empty());
         assert!(report.contains(reason), "{report}");
     }
+}
+
+/// Declarations with identical types merged and the types in identity order.
+///
+/// The TypeSpec frontend reads TypeSpec declarations at semantic-core 0.4.6 and
+/// the other module schemas at 0.4.5, so a type both name is declared once per
+/// version until the version is rewritten.
+fn merged_types(declarations: &[u8]) -> Value {
+    let mut declarations: Value = serde_json::from_slice(declarations).unwrap();
+    let types = declarations["ir"]["types"].as_array_mut().unwrap();
+    types.sort_by(|left, right| left["identity"].as_str().cmp(&right["identity"].as_str()));
+    types.dedup();
+    declarations
 }
 
 /// The record that Quire extracts from the `schedule.md` fixture of the staged
