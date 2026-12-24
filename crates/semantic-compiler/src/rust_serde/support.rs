@@ -26,6 +26,13 @@ struct IdentityPattern {
     constraint: String,
 }
 
+/// The published pattern of a semantic identity.
+pub(crate) fn semantic_identity() -> String {
+    let published: PublishedPatterns =
+        serde_json::from_str(PATTERNS).expect("valid published patterns");
+    published.patterns.semantic_identity.regex
+}
+
 /// Renders one complete generated support.rs file from its native template.
 ///
 /// The public wire pattern is taken from the pinned table and lowered to the

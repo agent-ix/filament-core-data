@@ -1,7 +1,7 @@
 //! Schema-checked native generation. The seam returns text and a manifest.
 
 use crate::{
-    array, embedded_schema, json_schema, read_ir_with_limits, rust_serde, sysml, typescript,
+    array, c99, embedded_schema, json_schema, read_ir_with_limits, rust_serde, sysml, typescript,
     ImportedExports, IrLimits,
 };
 use agent_ix_semantic_ir::{
@@ -113,6 +113,7 @@ impl Target {
                 | Self::PythonDataclass
                 | Self::Java
                 | Self::CSharp
+                | Self::C99
         )
     }
 
@@ -431,6 +432,11 @@ pub fn generate_with_producer(
             findings,
             format,
         ));
+    }
+    if target == Target::C99 {
+        let projected = c99::generate(request, admitted.document());
+        findings.extend(projected.diagnostics);
+        return Ok(result(target, projected.state, projected.files, findings));
     }
     if target == Target::Rust {
         return Ok(generate_rust(
