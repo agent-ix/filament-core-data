@@ -16,6 +16,8 @@ export const KERNEL_SCALARS = [
 	"Boolean",
 	"Integer",
 	"Decimal",
+	"Float32",
+	"Float64",
 	"String",
 	"Timestamp",
 	"Duration",
@@ -27,6 +29,8 @@ export const KERNEL_SCALARS = [
 export const UNIT_ALLOWED = new Set([
 	"Integer",
 	"Decimal",
+	"Float32",
+	"Float64",
 	"Timestamp",
 	"Duration",
 ]);

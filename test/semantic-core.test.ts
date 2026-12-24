@@ -710,7 +710,7 @@ describe("FR-032 kernel scalar table and FR-031 grammar reader (Task-044)", () =
 		);
 	}
 
-	/** Traces: TC-255, TC-257; FR-032-AC-1, FR-032-AC-3. */
+	/** Traces: TC-255, TC-257; FR-032-AC-1, FR-032-AC-3, FR-032-AC-10. */
 	it("records one representation per KernelScalar member mapped into the IR scalar set, with JsonObject as any", () => {
 		const table = scalarTable();
 		expect(Object.keys(table).sort()).toEqual([
@@ -751,7 +751,14 @@ describe("FR-032 kernel scalar table and FR-031 grammar reader (Task-044)", () =
 				.filter(([, e]) => object(e, "e").unitAllowed === true)
 				.map(([n]) => n)
 				.sort(),
-		).toEqual(["Decimal", "Duration", "Integer", "Timestamp"]);
+		).toEqual([
+			"Decimal",
+			"Duration",
+			"Float32",
+			"Float64",
+			"Integer",
+			"Timestamp",
+		]);
 	});
 
 	/** Traces: TC-256; FR-032-AC-2. */
@@ -803,6 +810,26 @@ describe("FR-032 kernel scalar table and FR-031 grammar reader (Task-044)", () =
 		// FCD #199, superseding R2 of the #199/#200 review round).
 		expect(cases.length).toBeGreaterThanOrEqual(13);
 		for (const entry of cases) expectRuleFailure(String(entry.id));
+	});
+
+	/** Traces: TC-277; FR-032-AC-10. */
+	it("accepts a unit on exactly the scalars the table marks unitAllowed", () => {
+		for (const [name, raw] of Object.entries(scalarTable())) {
+			const decimal =
+				name === "Decimal" ? { decimal: { precision: 10, scale: 2 } } : {};
+			const type = { target: { value: name }, unit: "ms", ...decimal };
+			const diagnostics = readDeclarations({
+				fields: [{ name: "measure", type }],
+			});
+			expect(
+				diagnostics.map((d) => d.code),
+				name,
+			).toEqual(
+				object(raw, name).unitAllowed === true
+					? []
+					: ["agent-ix.semantic-core.UNIT_NOT_ALLOWED"],
+			);
+		}
 	});
 });
 

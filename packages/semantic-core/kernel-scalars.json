@@ -29,13 +29,13 @@
 			"irScalar": "float32",
 			"bounds": "IEEE 754 binary32 finite values",
 			"serialization": "JSON number",
-			"unitAllowed": false
+			"unitAllowed": true
 		},
 		"Float64": {
 			"irScalar": "float64",
 			"bounds": "IEEE 754 binary64 finite values",
 			"serialization": "JSON number",
-			"unitAllowed": false
+			"unitAllowed": true
 		},
 		"String": {
 			"irScalar": "string",
