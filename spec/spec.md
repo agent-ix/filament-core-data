@@ -394,7 +394,7 @@ Authority is assigned by concern:
 | `filament-core-data` | Semantic IR, shared kernel, package/projection contracts, the promoted prototype compiler under `src/compiler/` (issue #27), the production compiler in issue #19 | Domain vocabulary ownership and application persistence policy |
 | Quire | Parse, validate, extract, and byte-splice typed Markdown | Cross-language generation, template rendering, application policy, registry sourcing |
 | Quoin | Module catalog, locks, installation, skills, and workflows | Runtime domain persistence and compiler ownership |
-| Module repositories | Domain vocabulary, constraints, skeletons, mappings, examples, and module versions | Shared compiler implementation |
+| Module repositories | Domain vocabulary, constraints, authoring templates, mappings, examples, and module versions | Shared compiler implementation |
 | Filament consumers | Application adapters, persistence mappings, API/IPC projections, and migrations | Independent competing definitions of shared contracts |
 
 ## 5. Requirements Architecture
