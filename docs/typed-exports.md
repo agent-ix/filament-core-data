@@ -3,6 +3,8 @@
 `generate --target java` writes Java types for a data model. They read and write
 the model's JSON with Jackson. `generate --target csharp` writes C# types that
 read it with Corvus.JsonSchema and check it against the model's JSON Schema.
+`generate --target c99` writes C99 types of a fixed size that read, check and
+write it with no heap.
 
 ## Install the pinned tools
 
@@ -93,3 +95,78 @@ The package also has an `Extension` type for the IR extension envelope.
 
 The values are views of the parsed document. Writing a value back writes the
 JSON that was read.
+
+## Generate C99
+
+```sh
+cargo run -p agent-ix-semantic-compiler -- generate \
+  --target c99 --ir model.ir.json --out-root generated/c99 \
+  --c99-bounds bounds.json
+```
+
+The output is `<package>.h`, `<package>.c`, `agx_runtime.h` and `agx_runtime.c`.
+They use the C library only, never the heap, and need no installed tools.
+
+## Bound the C99 types
+
+Every type has a fixed size. A capacity comes from the model where the model
+bounds the member (`maxLength`, the upper multiplicity, `enumValues`, a fixed
+format, a pattern without a loop, integer bounds, decimal precision), and from
+the bounds file otherwise. A member with neither is refused by name.
+
+```json
+{
+  "stringBytes": 256, "bytes": 256, "items": 16, "mapEntries": 16,
+  "depth": 32, "nodes": 64, "rawJsonBytes": 1024, "maxStructBytes": 1048576,
+  "overrides": {
+    "ix://agent-ix/config-service/Settings/<field>": { "items": 128 }
+  }
+}
+```
+
+| Key | Bounds |
+|---|---|
+| `stringBytes`, `bytes` | UTF-8 bytes of a text, bytes of a binary value |
+| `items`, `mapEntries` | elements of a sequence, entries of a map |
+| `nodes` | the pool of a recursive type |
+| `depth` | the nesting the reader admits; needed only for recursion or an any value |
+| `rawJsonBytes` | an any value, or the unknown members of an open record |
+| `maxStructBytes` | the largest type the request accepts |
+| `overrides` | the capacities of one type, field or variant, without `depth` |
+
+An override above the bound of the model is refused. The header states each
+capacity of a text, byte, sequence or map type, and where it comes from.
+
+## Read, check and write C99 values
+
+```c
+static agent_ix_config_service_Settings settings;
+agx_error error;
+char out[4096];
+size_t written;
+
+if (!agent_ix_config_service_Settings_decode(json, strlen(json), &settings, &error) ||
+    !agent_ix_config_service_Settings_encode(&settings, out, sizeof out, &written, &error)) {
+  fprintf(stderr, "%s: %s\n", error.path, error.reason);
+}
+```
+
+`decode` refuses what `validate` refuses. A value the model may admit and the
+type cannot hold has the code `agent-ix.instance.CAPACITY_EXCEEDED`. A package
+with a recursive type also takes a `<package>_pools` argument: zero it before
+its first use.
+
+| Model | C99 |
+|---|---|
+| record | struct |
+| union | `kind` and a C union `as` |
+| enumeration | `int32_t` with named constants |
+| optional or nullable member | the value and an `agx_presence`: absent, null or present |
+| integer | `int64_t`, or its decimal digits where the range does not fit |
+| number, float32 | `double`, `float` |
+| decimal, date, date-time, uuid, string | a length and UTF-8 bytes |
+| sequence, map | a length and an array |
+| recursive member | `uint32_t` index into a pool |
+| any value, unknown members | JSON text |
+
+`maxStructBytes` is worth setting: capacities multiply through nested sequences.

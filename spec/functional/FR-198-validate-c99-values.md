@@ -36,7 +36,12 @@ registered code.
   with `agent-ix.instance.CAPACITY_EXCEEDED`. A value beyond a bound of the model
   SHALL be refused as a constraint of the model.
 - Integers, decimals and instants SHALL be compared exactly.
-- A repeated member, malformed UTF-8 and trailing text SHALL be refused.
+- A repeated declared member or map key, malformed UTF-8 and trailing text SHALL
+  be refused.
+- As in generated Rust, an unrestricted value SHALL keep the repeated names of its
+  objects, and of the unknown members of a record that share a name the last
+  SHALL be kept. A number no double holds SHALL be refused in either.
+- Equality of unrestricted values SHALL count the order of object members.
 
 ## Acceptance Criteria
 

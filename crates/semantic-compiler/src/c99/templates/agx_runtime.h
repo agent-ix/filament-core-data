@@ -19,7 +19,7 @@ extern "C" {
 /* The members of the largest record of this package, at least 1. */
 #define AGX_FIELDS_MAX @FIELDS_MAX@
 
-#define AGX_CAPACITY_EXCEEDED "agent-ix.instance.CAPACITY_EXCEEDED"
+#define AGX_CAPACITY_EXCEEDED "@CAPACITY_EXCEEDED@"
 #define AGX_SUBSET_VIOLATION "agent-ix.instance.SUBSET_VIOLATION"
 #define AGX_UNKNOWN_REQUIRED_EXTENSION "agent-ix.semantic-ir.UNKNOWN_REQUIRED_EXTENSION"
 

@@ -10,6 +10,8 @@ use std::fmt::Write as _;
 
 const HEADER: &str = include_str!("templates/agx_runtime.h");
 const RUNTIME: &str = include_str!("templates/agx_runtime.c");
+/// The instance code of a value the capacities of a type do not hold.
+const CAPACITY_EXCEEDED: &str = "agent-ix.instance.CAPACITY_EXCEEDED";
 
 /// The nesting the reader admits, with its source.
 pub(super) fn depth(package: &mut Package<'_>) -> (u64, &'static str) {
@@ -174,7 +176,8 @@ pub(super) fn files(
         comment(identity)
     );
     let runtime = |text: &str| {
-        text.replace("@PROGRAM_MAX@", &package.program_max.to_string())
+        text.replace("@CAPACITY_EXCEEDED@", CAPACITY_EXCEEDED)
+            .replace("@PROGRAM_MAX@", &package.program_max.to_string())
             .replace("@FIELDS_MAX@", &package.fields_max.to_string())
     };
     let own = vec![format!("ix://{identity}")];

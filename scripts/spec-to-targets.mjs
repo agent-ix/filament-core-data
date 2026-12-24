@@ -48,7 +48,19 @@ const TARGETS = [
 	"python-dataclass",
 	"java",
 	"csharp",
+	"c99",
 ];
+
+/** The capacities the C99 package takes where the bundle's model states none. */
+const C99_BOUNDS = {
+	stringBytes: 256,
+	bytes: 256,
+	items: 16,
+	mapEntries: 16,
+	depth: 32,
+	nodes: 16,
+	rawJsonBytes: 1024,
+};
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const compiler = process.env.SEMANTIC_COMPILER_BIN;
@@ -369,6 +381,45 @@ function compileCsharp(outRoot) {
 	}
 }
 
+/** Compiles the C99 package with the strict flags of its contract. */
+function compileC99(outRoot) {
+	const scratch = scratchDir("c99");
+	try {
+		for (const name of readdirSync(outRoot)) {
+			if (name.endsWith(".c")) {
+				execFileSync(
+					"cc",
+					[
+						"-std=c99",
+						"-pedantic",
+						"-Wall",
+						"-Wextra",
+						"-Werror",
+						"-c",
+						join(outRoot, name),
+						"-o",
+						join(scratch, `${name}.o`),
+					],
+					{ stdio: "pipe" },
+				);
+			}
+		}
+		return [];
+	} catch (error) {
+		return [`c99: ${error.stderr ?? error.message}`];
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
+/** The arguments a target needs beyond the document and the output. */
+function targetArgs(target) {
+	if (target !== "c99") return [];
+	const path = join(scratchDir("c99-bounds"), "bounds.json");
+	writeFileSync(path, JSON.stringify(C99_BOUNDS));
+	return ["--c99-bounds", path];
+}
+
 const COMPILERS = {
 	rust: compileRust,
 	typescript: compileTypescript,
@@ -378,6 +429,7 @@ const COMPILERS = {
 	"python-dataclass": (outRoot) => compilePython("python-dataclass", outRoot),
 	java: compileJava,
 	csharp: compileCsharp,
+	c99: compileC99,
 };
 
 const countFiles = (dir) => {
@@ -421,6 +473,7 @@ for (const target of TARGETS) {
 					target,
 					"--out-root",
 					outRoot,
+					...targetArgs(target),
 				],
 				{ cwd: REPO_ROOT, encoding: "utf8" },
 			),

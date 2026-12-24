@@ -763,15 +763,53 @@ static bool seek(reader *in, const reader *name) {
   return false;
 }
 
-/* Compares two well-formed JSON values; the order of members does not count. */
-static bool json_equal(reader *left, reader *right) {
+static reader reader_of(const char *json, size_t length, agx_error *error) {
+  reader in;
+  in.json = json;
+  in.length = length;
+  in.at = 0;
+  in.depth = UINT32_MAX;
+  in.pools = NULL;
+  in.error = error;
+  return in;
+}
+
+/* The digits of an integer that 64 bits hold, signed or not. */
+static bool fits_integer(const char *text, size_t length) {
+  if (!canonical_integer(text, length)) return false;
+  if (text[0] == '-') return agx_int_cmp(text, length, "-9223372036854775808", 20) >= 0;
+  return agx_int_cmp(text, length, "18446744073709551615", 20) <= 0;
+}
+
+/* Two numbers as generated Rust holds them: an integer of 64 bits exactly, any
+   other as its double. */
+static bool number_equal(const char *a, size_t m, const char *b, size_t n) {
+  bool whole_a = fits_integer(a, m), whole_b = fits_integer(b, n);
+  char digits[400];
+  double x, y;
+  if (whole_a && whole_b) return agx_int_cmp(a, m, b, n) == 0;
+  if (!to_double(a, m, &x) || !to_double(b, n, &y) || x != y) return false;
+  if (!whole_a && !whole_b) return true;
+  /* A double equals an integer only where it prints as that integer. */
+  if (x > 1e20 || x < -1e20) return false;
+  if (x == 0) return (whole_a ? a : b)[0] == '0';
+  {
+    int size = snprintf(digits, sizeof digits, "%.0f", x);
+    return size > 0 && agx_int_cmp(digits, (size_t)size, whole_a ? a : b, whole_a ? m : n) == 0;
+  }
+}
+
+/* Compares two well-formed JSON values as generated Rust does: the order of the
+   members and every repeat of a name count, unless `unordered` says the object
+   at hand holds each name once and in any order. */
+static bool json_equal(reader *left, reader *right, bool unordered) {
   char first = peek(left);
   if (first == '"') return same_string(*left, *right) && skip(left) && skip(right);
   if (first == '[') {
     if (!eat(left, '[') || !eat(right, '[')) return false;
     if (eat(left, ']')) return eat(right, ']');
     do {
-      if (peek(right) == ']' || !json_equal(left, right)) return false;
+      if (peek(right) == ']' || !json_equal(left, right, false)) return false;
     } while (eat(left, ',') && eat(right, ','));
     return eat(left, ']') && eat(right, ']');
   }
@@ -779,6 +817,16 @@ static bool json_equal(reader *left, reader *right) {
     size_t mine = 0, theirs = 0;
     reader members, other;
     if (!eat(left, '{') || !eat(right, '{')) return false;
+    if (!unordered) {
+      if (eat(left, '}')) return eat(right, '}');
+      do {
+        if (peek(right) != '"' || !same_string(*left, *right)) return false;
+        if (!skip(left) || !skip(right) || !eat(left, ':') || !eat(right, ':') ||
+            !json_equal(left, right, false))
+          return false;
+      } while (eat(left, ',') && eat(right, ','));
+      return eat(left, '}') && eat(right, '}');
+    }
     members = *right;
     while (peek(right) == '"') {
       if (!skip(right) || !eat(right, ':') || !skip(right)) return false;
@@ -787,7 +835,7 @@ static bool json_equal(reader *left, reader *right) {
     }
     while (peek(left) == '"') {
       other = members;
-      if (!seek(&other, left) || !skip(left) || !eat(left, ':') || !json_equal(left, &other))
+      if (!seek(&other, left) || !skip(left) || !eat(left, ':') || !json_equal(left, &other, false))
         return false;
       mine++;
       (void)eat(left, ',');
@@ -798,24 +846,21 @@ static bool json_equal(reader *left, reader *right) {
     const char *a, *b;
     size_t m, n;
     bool whole_a, whole_b;
-    double x, y;
-    if (!number(left, &a, &m, &whole_a) || !number(right, &b, &n, &whole_b)) return false;
-    if (whole_a && whole_b && canonical_integer(a, m) && canonical_integer(b, n))
-      return agx_int_cmp(a, m, b, n) == 0;
-    return to_double(a, m, &x) && to_double(b, n, &y) && x == y;
+    return number(left, &a, &m, &whole_a) && number(right, &b, &n, &whole_b) &&
+           number_equal(a, m, b, n);
   }
   return first == peek(right) && skip(left) && skip(right);
 }
 
-static reader reader_of(const char *json, size_t length, agx_error *error) {
-  reader in;
-  in.json = json;
-  in.length = length;
-  in.at = 0;
-  in.depth = UINT32_MAX;
-  in.pools = NULL;
-  in.error = error;
-  return in;
+/* Two texts of RAW members. */
+static bool raw_equal(const void *a, const void *b, bool unordered) {
+  agx_error ignored;
+  reader left, right;
+  begin(&ignored);
+  if (count_of(a) == 0 || count_of(b) == 0) return count_of(a) == count_of(b);
+  left = reader_of(text_of(a), count_of(a), &ignored);
+  right = reader_of(text_of(b), count_of(b), &ignored);
+  return json_equal(&left, &right, unordered);
 }
 
 static bool equal(const agx_type *type, const void *a, const void *b, const char *pools) {
@@ -833,15 +878,7 @@ static bool equal(const agx_type *type, const void *a, const void *b, const char
       return count_of(a) == count_of(b) && memcmp(text_of(a), text_of(b), count_of(a)) == 0;
     case AGX_KIND_BYTES:
       return count_of(a) == count_of(b) && memcmp(text_of(a), text_of(b), count_of(a)) == 0;
-    case AGX_KIND_RAW: {
-      agx_error ignored;
-      reader left, right;
-      begin(&ignored);
-      if (count_of(a) == 0 || count_of(b) == 0) return count_of(a) == count_of(b);
-      left = reader_of(text_of(a), count_of(a), &ignored);
-      right = reader_of(text_of(b), count_of(b), &ignored);
-      return json_equal(&left, &right);
-    }
+    case AGX_KIND_RAW: return raw_equal(a, b, false);
     case AGX_KIND_RECORD:
       for (f = 0; f < type->field_count; f++) {
         const agx_field *field = &type->fields[f];
@@ -855,12 +892,15 @@ static bool equal(const agx_type *type, const void *a, const void *b, const char
           return false;
       }
       return type->by_identity || type->extra == NULL ||
-             equal(type->extra, AGX_AT(a, type->extra_offset), AGX_AT(b, type->extra_offset), pools);
+             raw_equal(AGX_AT(a, type->extra_offset), AGX_AT(b, type->extra_offset), true);
     case AGX_KIND_UNION: {
       int32_t kind = *(const int32_t *)a;
       const agx_type *payload = type->variants[kind].payload;
-      return kind == *(const int32_t *)b &&
-             (payload == NULL || equal(payload, AGX_AT(a, type->items), AGX_AT(b, type->items), pools));
+      if (kind != *(const int32_t *)b) return false;
+      /* An unknown variant is its tag and its value, in either order. */
+      if (type->variants[kind].name == NULL && !type->bare)
+        return raw_equal(AGX_AT(a, type->items), AGX_AT(b, type->items), true);
+      return payload == NULL || equal(payload, AGX_AT(a, type->items), AGX_AT(b, type->items), pools);
     }
     case AGX_KIND_SEQUENCE:
       if (count_of(a) != count_of(b)) return false;
@@ -914,23 +954,26 @@ static bool descend(walker *walk) {
   return true;
 }
 
-/* Refuses a repeated member in any object of a well-formed value. */
-static bool distinct(reader *in) {
+/* Refuses a number no double holds anywhere in a well-formed value. */
+static bool finite(reader *in) {
   char first = peek(in);
   char close = first == '{' ? '}' : ']';
-  reader names;
+  if (first == '-' || digit(first)) {
+    const char *text;
+    size_t length;
+    bool integer;
+    double value;
+    if (!number(in, &text, &length, &integer)) return false;
+    if (length > AGX_NUMBER_MAX) return refuse(in, AGX_CAPACITY, "the number is longer than the reader takes");
+    return (to_double(text, length, &value) && value <= DBL_MAX && value >= -DBL_MAX) ||
+           refuse(in, AGX_VALUE, "the number is not finite");
+  }
   if (first != '{' && first != '[') return skip(in);
   in->at++;
   if (eat(in, close)) return true;
-  names = *in;
   do {
-    if (first == '{') {
-      reader before = names, name = *in;
-      before.length = in->at;
-      if (seek(&before, &name)) return false;
-      if (!skip(in) || !eat(in, ':')) return false;
-    }
-    if (!distinct(in)) return false;
+    if (first == '{' && (!skip(in) || !eat(in, ':'))) return false;
+    if (!finite(in)) return false;
   } while (eat(in, ','));
   return eat(in, close);
 }
@@ -946,7 +989,7 @@ static bool raw_holds(walker *walk, const void *value) {
   if (peek(&in) != '\0' || in.at != in.length)
     return refused(walk, AGX_TYPE, "text follows the JSON value");
   in.at = 0;
-  return distinct(&in) || refused(walk, AGX_TYPE, "a member is repeated");
+  return finite(&in) || refused(walk, inner.status, inner.reason);
 }
 
 static const void *field_names(const agx_type *type) {
@@ -1319,11 +1362,43 @@ static bool copy_raw(reader *in, const agx_type *type, void *value) {
   return true;
 }
 
+/* Takes the member of the unknown members that `name` names out of them. */
+static void drop_unknown(const reader *name, void *value) {
+  char *data = AGX_IN(value, sizeof(uint32_t));
+  uint32_t used = count_of(value);
+  agx_error ignored;
+  reader in;
+  if (used == 0) return;
+  begin(&ignored);
+  in = reader_of(data, used, &ignored);
+  (void)eat(&in, '{');
+  while (peek(&in) == '"') {
+    size_t from = in.at, to;
+    bool found = same_string(in, *name);
+    if (!skip(&in) || !eat(&in, ':') || !skip(&in)) return;
+    to = in.at;
+    if (found) {
+      /* Its comma goes with it: the one after, or the one before. */
+      if (data[to] == ',') to++;
+      else if (data[from - 1] == ',') from--;
+      memmove(data + from, data + to, used - to);
+      used -= (uint32_t)(to - from);
+      close_text(value, used == 2 ? 0 : used);
+      return;
+    }
+    (void)eat(&in, ',');
+  }
+}
+
 /* Adds the member whose name starts at `start` to the unknown members. */
 static bool add_unknown(reader *in, const agx_type *type, void *value, size_t start) {
-  uint32_t used = count_of(value);
+  uint32_t used;
   size_t size = in->at - start;
   char *data = AGX_IN(value, sizeof(uint32_t));
+  reader name = *in;
+  name.at = start;
+  drop_unknown(&name, value);
+  used = count_of(value);
   if (size + 2 > type->capacity || used > type->capacity - (used == 0 ? size + 2 : size + 1))
     return full(in, type, "the unknown members are longer than the raw JSON bound");
   data[used == 0 ? 0 : used - 1] = used == 0 ? '{' : ',';
@@ -1527,9 +1602,11 @@ static bool read_value(reader *in, const agx_type *type, void *value) {
       if (length > AGX_NUMBER_MAX)
         return refuse(in, AGX_CAPACITY, "the number is longer than the reader takes");
       if (!to_double(text, length, &wide) || wide > DBL_MAX || wide < -DBL_MAX ||
-          (type->kind == AGX_KIND_FLOAT32 && (wide > FLT_MAX || wide < -FLT_MAX)))
+          /* From half a step past FLT_MAX a float rounds to infinity. */
+          (type->kind == AGX_KIND_FLOAT32 && (wide >= 0x1.ffffffp127 || wide <= -0x1.ffffffp127)))
         return refuse(in, AGX_VALUE, "the number is not finite");
-      if (type->kind == AGX_KIND_FLOAT32) *(float *)value = (float)wide;
+      if (type->kind == AGX_KIND_FLOAT32)
+        *(float *)value = wide > FLT_MAX ? FLT_MAX : wide < -FLT_MAX ? -FLT_MAX : (float)wide;
       else *(double *)value = wide;
       return true;
     case AGX_KIND_ENUM:
