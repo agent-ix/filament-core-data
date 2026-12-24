@@ -90,7 +90,8 @@ fn a_module_needs_one_agreeing_sample_for_each_declaration() {
     let file = repository.join("native/declarations.json");
     let inputs = read(&file);
     let report = "/samples/artifact_types/Report";
-    let cases: [(&str, &str, &str, fn(&mut Value)); 5] = [
+    type Case = (&'static str, &'static str, &'static str, fn(&mut Value));
+    let cases: [Case; 5] = [
         (
             "/samples/object_types",
             "inventory",
