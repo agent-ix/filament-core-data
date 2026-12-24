@@ -24,6 +24,9 @@ The Filament review is owned by
 The Quire/Quoin/module review is owned by
 [quoin#288](https://github.com/agent-ix/quoin/issues/288).
 
+Both reviews are complete (status on 2026-12-24). The Filament review is
+[SR-011](../../reviews/2026-08-29-filament-contract-census.md).
+
 ## Machine-readable inventory
 
 Each item records repository, path/symbol, language/format, declared identity,

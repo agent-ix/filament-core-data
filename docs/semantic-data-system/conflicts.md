@@ -30,11 +30,18 @@ made indirectly through this repository.
 
 ## Open decisions
 
-- Exact reconciliation of separate current artifact/object manifest sections
-  with unified-archetype intent belongs to
-  [quoin#289](https://github.com/agent-ix/quoin/issues/289) and the corpus review.
-- Exact metamodel fields and module package metadata belong to
-  [filament-core-data#9](https://github.com/agent-ix/filament-core-data/issues/9).
+- The metamodel fields specified under
+  [filament-core-data#9](https://github.com/agent-ix/filament-core-data/issues/9)
+  stay provisional until the contract freeze under
+  [FR-135](../../spec/functional/FR-135-freeze-the-first-contract-major.md).
+
+## Settled since publication
+
+Status on 2026-12-24:
+
+- Unified-archetype intent (Quire ADR-0003): [quoin#289](https://github.com/agent-ix/quoin/issues/289)
+  keeps it as a structural parser model, not a universal semantic base class
+  (`quoin/docs/semantic-module-architecture/adr/0002-preserve-quire-quoin-boundaries.md`).
 - TypeSpec is the structural schema source per
   [ADR-0005](adr/0005-typespec-structural-source.md); the compiler and emitters
   stay in `filament-core-data` per [ADR-0002](adr/0002-generated-package-ownership.md).
