@@ -178,7 +178,7 @@ fn decide(fixture: &str) {
     assert!(problems.is_empty(), "{problems:#?}");
 }
 
-#[trace("FR-198-AC-1", "FR-197-AC-1", "FR-197-AC-2")]
+#[trace("FR-198-AC-1")]
 #[test]
 fn the_generated_c_decides_every_row_of_the_target_verdicts() {
     decide(VERDICTS);

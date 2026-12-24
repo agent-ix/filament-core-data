@@ -515,20 +515,7 @@ fn native_registry_matches_published_target_vocabulary() {
         let (name, owner) = target.registration();
         assert_eq!(name.parse(), Ok(target));
         assert!(owner.starts_with("agent-ix/filament-core-data#"));
-        assert_eq!(
-            target.is_implemented(),
-            matches!(
-                target,
-                Target::JsonSchema
-                    | Target::Rust
-                    | Target::SysmlTextual
-                    | Target::TypeScript
-                    | Target::PythonPydantic
-                    | Target::PythonDataclass
-                    | Target::Java
-                    | Target::CSharp
-            )
-        );
+        assert!(target.is_implemented());
     }
     assert!("spec-bundle".parse::<Target>().is_err());
 }
@@ -1018,7 +1005,7 @@ fn implemented() -> impl Iterator<Item = Target> {
 #[test]
 fn an_unknown_key_of_the_c99_bounds_writes_no_file() {
     let mut request = request();
-    request["backend"]["options"]["c99Bounds"] = json!({ "characters": 8 });
+    request["backend"]["options"]["c99Bounds"] = serde_json::json!({ "characters": 8 });
     let result = generate_target(Target::C99, &parse_request(&request), |_, _| {
         panic!("unexpected output")
     })
