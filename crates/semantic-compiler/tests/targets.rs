@@ -1014,18 +1014,16 @@ fn implemented() -> impl Iterator<Item = Target> {
         .filter(|target| target.is_implemented())
 }
 
-#[trace("FR-063-AC-1")]
+#[trace("FR-196-AC-3")]
 #[test]
-fn a_declared_target_with_no_backend_writes_no_file() {
-    let request = request();
+fn an_unknown_key_of_the_c99_bounds_writes_no_file() {
+    let mut request = request();
+    request["backend"]["options"]["c99Bounds"] = json!({ "characters": 8 });
     let result = generate_target(Target::C99, &parse_request(&request), |_, _| {
         panic!("unexpected output")
     })
     .unwrap();
-    assert_eq!(result.state, State::Unavailable);
+    assert_eq!(result.state, State::Invalid);
     assert!(result.files.is_empty());
-    assert_eq!(
-        result.diagnostics[0].code,
-        "agent-ix.compiler.BACKEND_NOT_IMPLEMENTED"
-    );
+    assert_eq!(result.diagnostics[0].code, "agent-ix.c99.INVALID_BOUNDS");
 }
