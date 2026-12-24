@@ -3713,3 +3713,37 @@ fn tc_1794_a_construct_requiring_feature_order_refuses_its_artifacts_for_want_of
         "no type of the refused entity is emitted"
     );
 }
+
+#[trace("TC-1752", "FR-143-AC-2")]
+#[test]
+fn a_hyphenated_state_machine_id_lowers_to_a_type_named_by_that_id() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().join("business");
+    copy_tree(&fixture("business"), &root);
+    for relative in [
+        "spec/functional/SM_001-order-lifecycle.md",
+        "spec/functional/FR-001-order.md",
+    ] {
+        let path = root.join(relative);
+        let text = fs::read_to_string(&path).expect("read");
+        fs::write(&path, text.replace("SM_001", "SM-ORDER-LIFECYCLE")).expect("write");
+    }
+    let lowered = lower(&root);
+    assert!(
+        lowered.diagnostics.iter().all(|d| !d.blocking),
+        "{:#?}",
+        lowered.diagnostics
+    );
+    assert!(
+        lowered
+            .types
+            .iter()
+            .any(|t| t.identity == type_ref("SM-ORDER-LIFECYCLE")),
+        "{:?}",
+        lowered
+            .types
+            .iter()
+            .map(|t| &t.identity)
+            .collect::<Vec<_>>()
+    );
+}

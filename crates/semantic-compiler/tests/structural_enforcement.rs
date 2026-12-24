@@ -4945,6 +4945,23 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
         edit(&mut changed);
         refused(&changed, code);
     }
+    let mut scalar_state = bound.clone();
+    node_mut(&mut scalar_state, STATE_BASE)["fields"][0]["typeRef"] =
+        json!("ix://agent-ix/orders/String");
+    let report = check(&scalar_state);
+    let message = report
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.code.ends_with("INVALID_STATE_FIELD"))
+        .map(|diagnostic| diagnostic.message.clone())
+        .expect("a scalar state field is refused");
+    assert!(
+        message.contains(STATE_BASE)
+            && message.contains("ix://agent-ix/orders/String")
+            && message.contains("closed enumeration")
+            && message.contains("one-to-one"),
+        "{message}"
+    );
     let mut defaulted = bound.clone();
     let field = &mut node_mut(&mut defaulted, STATE_BASE)["fields"][0];
     field["defaultKind"] = json!("semantic");
