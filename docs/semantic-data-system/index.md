@@ -36,8 +36,8 @@ their own ticket before they can become implementation input.
 | [Terminology](terminology.md) | normative | — | Shared vocabulary and status meanings |
 | [Concern-specific authority](authority.md) | normative | — | Authority, edit direction, and provenance by concern |
 | [Ownership boundaries](ownership.md) | normative | — | Repository and subsystem responsibilities |
-| [Metamodel and data planes](metamodel.md) | provisional | [issue #9](https://github.com/agent-ix/filament-core-data/issues/9) | Semantic IR, kernel, identity, planes, and extensions |
-| [Semantic contract v1](contracts-v1.md) | provisional | [issue #9](https://github.com/agent-ix/filament-core-data/issues/9) | Executable IR, package, mapping, projection, target, compatibility, and legacy contracts |
+| [Metamodel and data planes](metamodel.md) | provisional | [contract freeze, FR-135](../../spec/functional/FR-135-freeze-the-first-contract-major.md) | Semantic IR, kernel, identity, planes, and extensions |
+| [Semantic contract v1](contracts-v1.md) | provisional | [contract freeze, FR-135](../../spec/functional/FR-135-freeze-the-first-contract-major.md) | Executable IR, package, mapping, projection, target, compatibility, and legacy contracts |
 | [Generated package contract](generated-packages.md) | normative | — | Cross-language package and consumer boundary |
 | [Representations and transformations](representations-and-transformations.md) | normative | — | Output selection, mappings, profiles, loss, and provenance |
 | [Compatibility policy](compatibility.md) | normative | — | Cross-format evolution and retired-boundary policy |
@@ -59,7 +59,7 @@ their own ticket before they can become implementation input.
 | [ADR-0010: Resolve a document-derived name against the reserved namespace](adr/0010-reserved-namespace-resolution.md) | normative | — | Decision record |
 | [ADR-0011: Domain packages: construct kinds are module data](adr/0011-domain-packages-construct-kinds-are-module-data.md) | normative | — | Decision record |
 | [ADR-0012: Select only lift dependency features at the frontend edge](adr/0012-lift-dependency-feature-selection.md) | normative | — | Decision record |
-| [ADR-0013: Bind a state machine to its state field](adr/0013-bind-a-state-machine-to-its-state-field.md) | proposed | — | Decision record |
+| [ADR-0013: Bind a state machine to its state field](adr/0013-bind-a-state-machine-to-its-state-field.md) | normative | — | Decision record |
 
 The issue #9 work is complete, but the Semantic IR fields have not been frozen.
 The metamodel and the semantic contract stay provisional until an ADR or an

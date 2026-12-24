@@ -50,8 +50,8 @@ human schema-source decision.
 
 The fourth delivery is the versioned semantic IR, package, mapping, profile,
 compatibility, and generated-target contract. Its structural source is TypeSpec
-(ADR-0005); the contract itself remains provisional on issue #9 until its IR
-fields are frozen.
+(ADR-0005); the contract itself remains provisional until its IR fields are
+frozen under [FR-135](functional/FR-135-freeze-the-first-contract-major.md).
 
 The fifth delivery is semantic IR v1.1 (issue #34): an additive revision that
 adds field multiplicity and units, first-class relationships, operations, and
@@ -500,6 +500,13 @@ module manifest pin for a domain classification profile.
 - TypeSpec feasibility and source decision: `agent-ix/filament-core-data#4`
   (resolved; ADR-0005).
 - Corpus reviews: `agent-ix/filament-core-data#10` and `agent-ix/quoin#288`.
+  Status on 2026-12-24: both ran. Quoin later withdrew the `quoin#288` audit and
+  deleted its retained output in `agent-ix/quoin#654` (2026-09-29). The Filament
+  review is
+  [SR-011](../reviews/2026-08-29-filament-contract-census.md), a one-time audit.
+  Its evidence packet is not in this repository and its test suite was removed in
+  `agent-ix/filament-core-data#216`, so FR-009 to FR-013, NFR-004 and NFR-005
+  describe that audit and have no current executable evidence.
 
 ### 8.1 Programme issue backing register
 

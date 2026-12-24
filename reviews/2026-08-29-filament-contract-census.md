@@ -19,6 +19,21 @@ relationships:
 ---
 # Filament contract census and parity review
 
+> **Status note, 2026-12-24.** This review records the sources as inspected on
+> 2026-08-29 and has not been re-measured. Since then:
+>
+> - The `audit/filament-contract-census/` evidence packet linked below is not in
+>   this repository, and `test/contract-census.test.ts`, the suite that validated
+>   it, was removed in
+>   [#216](https://github.com/agent-ix/filament-core-data/pull/216).
+> - Recommendation 3 no longer applies: the Avro boundary is
+>   [retired](../docs/semantic-data-system/legacy-avro-retirement.md) and
+>   [TypeSpec is the structural source](../docs/semantic-data-system/adr/0005-typespec-structural-source.md).
+> - The semantic-module reviews that recommendation 4 waits on ran
+>   (quoin#288 and quoin#289). Quoin later withdrew the quoin#288 audit and
+>   deleted its retained output in
+>   [quoin#654](https://github.com/agent-ix/quoin/pull/654) (2026-09-29).
+
 ## Summary
 
 **PASS for the read-only evidence baseline; HOLD for disruptive implementation.**

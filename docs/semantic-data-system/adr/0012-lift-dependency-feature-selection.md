@@ -92,3 +92,6 @@ not name. This adoption preserves the fsl-replay-only consumer boundary.
 The decision is normative upon merge. Implementation and runtime qualification
 under IR-640 are **planned and unimplemented by this spec-only change**. This
 record reports no candidate measurement or claimed savings.
+
+Status on 2026-12-24: IR-640 is done, and the feature selection merged in
+[#297](https://github.com/agent-ix/filament-core-data/pull/297) on 2026-10-22.

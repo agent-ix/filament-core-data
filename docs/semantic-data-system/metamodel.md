@@ -2,14 +2,15 @@
 id: ARCH-005
 title: "Semantic metamodel and data planes"
 status: provisional
-resolution_gate: "https://github.com/agent-ix/filament-core-data/issues/9"
+resolution_gate: "https://github.com/agent-ix/filament-core-data/blob/main/spec/functional/FR-135-freeze-the-first-contract-major.md"
 ---
 # Semantic metamodel and data planes
 
 The separation in this document is the preferred model for issue #9. Exact
-field names, serialization, and compiler APIs remain provisional until that
-specification passes. The architectural distinctions below constrain the spike:
-they may be refined, but must not be collapsed without a superseding ADR.
+field names, serialization, and compiler APIs remain provisional until the
+contract freeze under
+[FR-135](../../spec/functional/FR-135-freeze-the-first-contract-major.md).
+The architectural distinctions below constrain the spike: they may be refined, but must not be collapsed without a superseding ADR.
 
 ## Compiler metamodel
 
