@@ -65,7 +65,7 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
 /// The same bundle for a target whose types enforce no constraint: a bound the
 /// schema cannot state is reported without blocking, as it changes no type.
 #[implements("FR-194-AC-8")]
-pub(crate) fn project_shapes(ir: &Json) -> JsonSchemaProjection {
+pub fn project_shapes(ir: &Json) -> JsonSchemaProjection {
     projection(ir, true)
 }
 

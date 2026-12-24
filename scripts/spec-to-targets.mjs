@@ -27,14 +27,16 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	cpSync,
+	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 
@@ -45,6 +47,7 @@ const TARGETS = [
 	"python-pydantic-v2",
 	"python-dataclass",
 	"java",
+	"csharp",
 ];
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
@@ -239,8 +242,8 @@ function compileJsonSchema(outRoot) {
 	return problems;
 }
 
-/** Compiles the Java package against the pinned JDK and Jackson jars. */
-function compileJava(outRoot) {
+/** The verified toolchain files of this host, by their lock role. */
+function verifiedArtifacts() {
 	const lock = JSON.parse(
 		readFileSync(
 			join(REPO_ROOT, "crates/export-toolchain/export-toolchain.lock"),
@@ -264,7 +267,7 @@ function compileJava(outRoot) {
 		.trim()
 		.split("\n")
 		.map((line) => line.split(" "));
-	const found = (role) =>
+	return (role) =>
 		listed
 			.filter(([name, version]) =>
 				lock.some(
@@ -275,6 +278,11 @@ function compileJava(outRoot) {
 				),
 			)
 			.map(([, version, ...path]) => ({ version, path: path.join(" ") }));
+}
+
+/** Compiles the Java package against the pinned JDK and Jackson jars. */
+function compileJava(outRoot) {
+	const found = verifiedArtifacts();
 	const [jdk] = found("jdk");
 	const home = join(jdk.path, "..", "unpacked", `jdk-${jdk.version}`);
 	const javac = join(
@@ -312,6 +320,55 @@ function compileJava(outRoot) {
 	}
 }
 
+/**
+ * Restores the C# package in locked mode from a folder of the locked packages
+ * and builds it with the pinned SDK.
+ */
+function compileCsharp(outRoot) {
+	const found = verifiedArtifacts();
+	const [sdk] = found("dotnet-sdk");
+	const dotnet = join(sdk.path, "..", "unpacked", "dotnet");
+	const scratch = scratchDir("csharp");
+	try {
+		const project = join(scratch, "package");
+		const feed = join(scratch, "feed");
+		cpSync(outRoot, project, { recursive: true });
+		mkdirSync(feed);
+		for (const { path } of found("csharp-runtime")) {
+			cpSync(path, join(feed, basename(path)));
+		}
+		writeFileSync(
+			join(scratch, "nuget.config"),
+			'<configuration><packageSources><clear/><add key="locked" value="feed"/></packageSources></configuration>',
+		);
+		const env = {
+			HOME: scratch,
+			DOTNET_CLI_HOME: scratch,
+			NUGET_PACKAGES: join(scratch, "packages"),
+			DOTNET_CLI_TELEMETRY_OPTOUT: "1",
+			DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1",
+			HTTP_PROXY: "http://127.0.0.1:9",
+			HTTPS_PROXY: "http://127.0.0.1:9",
+		};
+		for (const args of [
+			["restore", "--locked-mode"],
+			[
+				"build",
+				"--no-restore",
+				"-nodeReuse:false",
+				"-p:UseSharedCompilation=false",
+			],
+		]) {
+			execFileSync(dotnet, args, { cwd: project, env, stdio: "pipe" });
+		}
+		return [];
+	} catch (error) {
+		return [`csharp: ${error.stdout ?? ""}${error.stderr ?? error.message}`];
+	} finally {
+		rmSync(scratch, { recursive: true, force: true });
+	}
+}
+
 const COMPILERS = {
 	rust: compileRust,
 	typescript: compileTypescript,
@@ -320,6 +377,7 @@ const COMPILERS = {
 		compilePython("python-pydantic-v2", outRoot),
 	"python-dataclass": (outRoot) => compilePython("python-dataclass", outRoot),
 	java: compileJava,
+	csharp: compileCsharp,
 };
 
 const countFiles = (dir) => {

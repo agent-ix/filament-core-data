@@ -30,10 +30,20 @@ and check it against the model's JSON Schema.
 - The export SHALL project the document to its JSON Schema bundle and run
   `corvusjson config` with every document of the bundle as a root type, each
   listed under its `$id`. No generated text SHALL be edited.
-- Every document of the bundle SHALL have a type of its name. Each variant of a
-  union SHALL be a document of its own, named `<Union><Variant>`, so that its
-  type has a stable name. No other schema of the bundle SHALL be changed; a
-  nullable member keeps its `anyOf` with `null`.
+- Every document of the bundle SHALL have a type of its name. A document whose
+  name is a C# keyword, a namespace segment, or a name the generated types use
+  for a member or a helper (for example `Kind`, `Match` or `Regex`) SHALL have
+  the type `<Name>Model`.
+- Each variant of a union SHALL be a document of its own, named `<Union><Variant>`, so that its
+  type has a stable name. A nullable member keeps its `anyOf` with `null`.
+- The bundle SHALL otherwise be changed only where no verdict changes. A
+  document the generator would fold into a built-in type (a bare string,
+  boolean, format or unrestricted value) SHALL get an `allOf` that asserts
+  nothing. A line terminator in a title, description, comment or example SHALL
+  be written as a line feed, so that the text stays in its comment. A `default`
+  SHALL be left out, so that an absent member stays absent.
+- The package SHALL also have a type of the semantic-IR extension envelope,
+  from its definition in the IR contract.
 - `EvaluateSchema()` of a type SHALL give the verdict the JSON Schema of the
   document gives, with `format` asserted.
 - The typed accessors of a type SHALL give every part of a value it read, so
@@ -41,7 +51,8 @@ and check it against the model's JSON Schema.
 - The project SHALL name the runtime package of the generator's version and
   carry a package lock, so that a restore in locked mode takes exactly the
   locked packages.
-- A document name that cannot name a type of the package, and a reference that
+- A document name that is no identifier, two names that differ only in case, and
+  a reference that
   names no document of the bundle, SHALL be refused with no file written.
 - A constraint the JSON Schema bundle cannot state SHALL be reported without
   blocking.

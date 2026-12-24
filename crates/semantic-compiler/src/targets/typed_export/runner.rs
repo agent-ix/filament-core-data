@@ -58,7 +58,8 @@ pub fn java_toolchain() -> Result<JavaToolchain, String> {
     let mut generator = Vec::new();
     let mut runtime = Vec::new();
     for artifact in lock.for_platform(platform) {
-        let Some(role) = artifact.role else {
+        let Some(role @ (Role::Jdk | Role::JavaGenerator | Role::JavaRuntime)) = artifact.role
+        else {
             continue;
         };
         let found = verify(artifact, &root).map_err(|error| error.to_string())?;
@@ -73,7 +74,7 @@ pub fn java_toolchain() -> Result<JavaToolchain, String> {
                 });
             }
             Role::JavaGenerator => generator.push(found.file),
-            Role::JavaRuntime => runtime.push(found.file),
+            _ => runtime.push(found.file),
         }
     }
     let home = home.ok_or("the lock pins no JDK for this host")?;
@@ -83,6 +84,100 @@ pub fn java_toolchain() -> Result<JavaToolchain, String> {
         generator,
         runtime,
     })
+}
+
+/// The verified files of the C# export.
+#[derive(Clone, Debug)]
+pub struct CsharpToolchain {
+    /// The directory of the pinned .NET SDK.
+    pub root: PathBuf,
+    /// The `dotnet` host of the pinned SDK.
+    pub dotnet: PathBuf,
+    /// The assembly of the generator's command line.
+    pub generator: PathBuf,
+    /// The packages a consumer of the generated types restores.
+    pub runtime: Vec<PathBuf>,
+}
+
+/// Checks every C# artifact of this host against the lock.
+#[implements("FR-195-AC-7")]
+pub fn csharp_toolchain() -> Result<CsharpToolchain, String> {
+    let lock = Lock::parse(LOCK).map_err(|error| error.to_string())?;
+    let platform = host_platform().map_err(|error| error.to_string())?;
+    let root = cache_root().map_err(|error| error.to_string())?;
+    let mut sdk = None;
+    let mut generator = None;
+    let mut runtime = Vec::new();
+    for artifact in lock.for_platform(platform) {
+        let Some(role @ (Role::DotnetSdk | Role::CsharpGenerator | Role::CsharpRuntime)) =
+            artifact.role
+        else {
+            continue;
+        };
+        let found = verify(artifact, &root).map_err(|error| error.to_string())?;
+        match role {
+            Role::DotnetSdk => sdk = found.unpacked,
+            Role::CsharpGenerator => {
+                generator = found
+                    .unpacked
+                    .map(|tree| tree.join("tools/net10.0/any/Corvus.Json.Cli.dll"));
+            }
+            _ => runtime.push(found.file),
+        }
+    }
+    let root = sdk.ok_or("the lock pins no .NET SDK for this host")?;
+    Ok(CsharpToolchain {
+        dotnet: root.join("dotnet"),
+        root,
+        generator: generator.ok_or("the lock pins no C# generator")?,
+        runtime,
+    })
+}
+
+/// The environment of a `dotnet` process whose HTTP and HTTPS requests go to
+/// `proxy_port`, keeping its state under `home`.
+#[implements("NFR-045-AC-1")]
+pub fn dotnet_environment(
+    toolchain: &CsharpToolchain,
+    home: &Path,
+    proxy_port: u16,
+) -> Vec<(&'static str, std::ffi::OsString)> {
+    let proxy = format!("http://127.0.0.1:{proxy_port}");
+    vec![
+        ("DOTNET_ROOT", toolchain.root.clone().into_os_string()),
+        ("DOTNET_CLI_HOME", home.as_os_str().to_owned()),
+        ("NUGET_PACKAGES", home.join("packages").into_os_string()),
+        ("DOTNET_CLI_TELEMETRY_OPTOUT", "1".into()),
+        ("DOTNET_NOLOGO", "1".into()),
+        ("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1".into()),
+        ("DOTNET_CLI_UI_LANGUAGE", "en".into()),
+        ("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "1".into()),
+        ("HTTP_PROXY", proxy.clone().into()),
+        ("HTTPS_PROXY", proxy.clone().into()),
+        ("http_proxy", proxy.clone().into()),
+        ("https_proxy", proxy.into()),
+    ]
+}
+
+/// Runs `corvusjson config` on `specification`, which names its documents
+/// relative to its own directory and writes into `out`.
+#[implements("NFR-045-AC-1", "NFR-045-AC-3")]
+pub fn corvusjson(
+    toolchain: &CsharpToolchain,
+    specification: &Path,
+    out: &Path,
+    proxy_port: u16,
+    limits: Limits,
+) -> Result<(), String> {
+    let scratch = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let mut command = Command::new(&toolchain.dotnet);
+    command
+        .arg(&toolchain.generator)
+        .arg("config")
+        .arg(specification)
+        .current_dir(specification.parent().unwrap_or(scratch.path()));
+    let environment = dotnet_environment(toolchain, scratch.path(), proxy_port);
+    bounded(command, scratch.path(), out, limits, &environment)
 }
 
 /// Runs jsonschema2pojo over the schema files of `schemas`, writing into `out`.
@@ -118,10 +213,10 @@ pub fn jsonschema2pojo(
         .args(["-p", package])
         .args(["-a", "JACKSON2", "-bi", "-i", "-N", "-D", "-tv", "17"])
         .current_dir(scratch.path());
-    bounded(command, scratch.path(), out, limits)
+    bounded(command, scratch.path(), out, limits, &[])
 }
 
-/// Runs `command` with an empty environment until it ends, and kills it when
+/// Runs `command` with an environment of only `environment` and a scratch home until it ends, and kills it when
 /// it runs past the time limit or writes more than the size limit into `out`.
 #[implements("NFR-045-AC-4")]
 pub fn bounded(
@@ -129,6 +224,7 @@ pub fn bounded(
     scratch: &Path,
     out: &Path,
     limits: Limits,
+    environment: &[(&str, std::ffi::OsString)],
 ) -> Result<(), String> {
     let log = scratch.join("generator.log");
     let output = fs::File::create(&log).map_err(|error| error.to_string())?;
@@ -138,6 +234,7 @@ pub fn bounded(
         .env("HOME", scratch)
         .env("TMPDIR", scratch)
         .env("LANG", "C.UTF-8")
+        .envs(environment.iter().map(|(name, value)| (name, value)))
         .stdin(Stdio::null())
         .stdout(output)
         .stderr(errors)

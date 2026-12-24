@@ -4,15 +4,9 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    io::Read,
-    net::TcpListener,
     path::{Path, PathBuf},
     process::Command,
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        Arc,
-    },
-    thread,
+    sync::atomic::Ordering,
     time::Duration,
 };
 
@@ -21,19 +15,16 @@ use agent_ix_semantic_compiler::targets::typed_export::{
     java::{self, Plan},
     runner::{self, java_toolchain, JavaToolchain, Limits, CLOSED_PORT},
 };
-use agent_ix_semantic_ir::json::parse;
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
 
+#[path = "typed_export/shared.rs"]
+mod shared;
+
+use shared::*;
+
 const HARNESS: &str = include_str!("typed_export/Harness.java");
-const VERDICTS: &str = include_str!("../../../fixtures/semantic/v1/target-verdicts.json");
-const SHARED_ROWS: &str =
-    include_str!("../../../fixtures/semantic/v1/rust-typescript-verdicts.json");
 const GOLDEN_MANIFEST: &str = include_str!("typed_export/presence-manifest.json");
-const INSTANCES: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../test/fixtures/backends/typescript/instances"
-);
 
 fn toolchain() -> JavaToolchain {
     java_toolchain().expect("the pinned toolchain; run `make export-toolchain`")
@@ -142,83 +133,6 @@ fn run(root: &Path, rows: &[(String, String, String)]) -> Value {
     serde_json::from_slice(&fs::read(output).unwrap()).unwrap()
 }
 
-/// A number's value as sign, digits and exponent, so that `1.50` equals `1.5`.
-fn number(text: &str) -> String {
-    let (sign, text) = text
-        .strip_prefix('-')
-        .map_or(("", text), |rest| ("-", rest));
-    let (mantissa, exponent) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
-    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits = format!("{whole}{fraction}");
-    let digits = digits.trim_start_matches('0');
-    let significant = digits.trim_end_matches('0');
-    if significant.is_empty() {
-        return "0".to_owned();
-    }
-    let exponent = exponent.parse::<i64>().unwrap() - fraction.len() as i64
-        + (digits.len() - significant.len()) as i64;
-    format!("{sign}{significant}e{exponent}")
-}
-
-/// Canonical JSON: members sorted and numbers by value.
-fn canonical(value: &Value) -> String {
-    match value {
-        Value::Number(found) => number(&found.to_string()),
-        Value::Array(items) => format!(
-            "[{}]",
-            items.iter().map(canonical).collect::<Vec<_>>().join(",")
-        ),
-        Value::Object(members) => {
-            let mut members: Vec<_> = members
-                .iter()
-                .map(|(name, value)| format!("{}:{}", json!(name), canonical(value)))
-                .collect();
-            members.sort();
-            format!("{{{}}}", members.join(","))
-        }
-        other => other.to_string(),
-    }
-}
-
-/// Every row whose answer is not canonically its input.
-fn differences(report: &Value, rows: &[(String, String, String)]) -> Vec<String> {
-    let answers = report["answers"].as_array().unwrap();
-    assert_eq!(answers.len(), rows.len());
-    rows.iter()
-        .zip(answers)
-        .filter_map(|((id, class, input), answer)| {
-            let expected = canonical(&serde_json::from_str(input).unwrap());
-            match answer["json"].as_str() {
-                Some(output) => (canonical(&serde_json::from_str(output).unwrap()) != expected)
-                    .then(|| format!("{id} ({class}): {input} became {output}")),
-                None => Some(format!("{id} ({class}): {input}: {}", answer["error"])),
-            }
-        })
-        .collect()
-}
-
-fn accept_rows(fixture: &Value) -> Vec<(String, String, String)> {
-    fixture["cases"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|case| {
-            case["verdicts"]
-                .as_object()
-                .unwrap()
-                .values()
-                .any(|verdict| verdict == "accept")
-        })
-        .map(|case| {
-            (
-                case["id"].as_str().unwrap().to_owned(),
-                case["type"].as_str().unwrap().to_owned(),
-                case["value"].to_string(),
-            )
-        })
-        .collect()
-}
-
 fn round_trip(ir: &Value, rows: &[(String, String, String)]) -> Value {
     let scratch = tempfile::tempdir().unwrap();
     let out = scratch.path().join("java");
@@ -248,102 +162,12 @@ fn every_accepted_verdict_row_round_trips() {
     }
 }
 
-/// The instance cases generated Rust accepts: those TypeScript accepts, and
-/// DOM-003, an integer beyond the safe range that only TypeScript refuses.
 #[trace("TC-2666", "FR-194-AC-3")]
 #[test]
 fn every_accepted_instance_case_round_trips() {
-    for name in ["constraints", "domain", "presence", "unknown"] {
-        let read = |path: String| -> Value {
-            serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
-        };
-        let cases = read(format!("{INSTANCES}/{name}.cases.json"));
-        let rows: Vec<_> = cases["cases"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|case| case["expect"] == "accept" || case["id"] == "DOM-003")
-            .filter(|case| !case["payload"].is_null())
-            .map(|case| {
-                let class = case["type"].as_str().unwrap().rsplit('/').next().unwrap();
-                (
-                    case["id"].as_str().unwrap().to_owned(),
-                    class.to_owned(),
-                    case["payload"].to_string(),
-                )
-            })
-            .collect();
-        assert!(!rows.is_empty(), "{name}");
-        round_trip(&read(format!("{INSTANCES}/ir/{name}.ir.json")), &rows);
+    for (_, ir, rows) in instance_sets() {
+        round_trip(&ir, &rows);
     }
-}
-
-fn document(name: &str, schema: Value) -> (String, String, agent_ix_semantic_ir::json::Json) {
-    (
-        name.to_owned(),
-        format!("ix://acme/probe/{name}"),
-        parse(&schema.to_string()).unwrap(),
-    )
-}
-
-/// One schema per construct, in the shapes the JSON Schema projection writes.
-fn probe_documents() -> Vec<(String, String, agent_ix_semantic_ir::json::Json)> {
-    let reference = |name: &str| json!({"$ref": format!("./{name}.json")});
-    let nullable = |schema: Value| json!({"anyOf": [schema, {"type": "null"}]});
-    let variant = |tag: &str, payload: Value| {
-        json!({"type": "object", "additionalProperties": false, "required": ["kind", "value"],
-            "properties": {"kind": {"const": tag}, "value": payload}})
-    };
-    let text = json!({"type": "string"});
-    vec![
-        document("Text", text.clone()),
-        document("Many", json!({"type": "array", "items": reference("Text")})),
-        document(
-            "Lookup",
-            json!({"type": "object", "additionalProperties": reference("Text")}),
-        ),
-        document(
-            "Colour",
-            json!({"type": "string", "enum": ["red", "Red", "a-b", "a_b", ""]}),
-        ),
-        document(
-            "Choice",
-            json!({"oneOf": [
-                variant("text", reference("Text")),
-                variant("node", reference("Node")),
-                {"type": "object", "additionalProperties": false, "required": ["kind"],
-                    "properties": {"kind": {"const": "none"}}},
-            ]}),
-        ),
-        document("Open", json!({"type": "object", "properties": {"a": text}})),
-        document(
-            "Node",
-            json!({"type": "object", "additionalProperties": false, "properties": {
-                "next": reference("Node"),
-                "maybe": nullable(reference("Text")),
-                "anything": {},
-                "maybe-anything": nullable(json!({})),
-                "choice": reference("Choice"),
-                "maybeChoice": nullable(reference("Choice")),
-                "choices": {"type": "array", "items": reference("Choice")},
-                "colour": reference("Colour"),
-                "integer": {"type": "integer"},
-                "wide": {"type": "string", "pattern": "^-?[0-9]+$"},
-                "decimal": {"type": "string"},
-                "number": {"type": "number"},
-                "at": {"type": "string", "format": "date-time"},
-                "bytes": {"type": "string", "contentEncoding": "base64"},
-                "many": reference("Many"),
-                "lookup": reference("Lookup"),
-                "open": reference("Open"),
-                "restricted": {"allOf": [reference("Text"), {"minLength": 1}]},
-                "class": text,
-                "additionalProperties": text,
-                "a-b": text,
-                "aB": text,
-            }}),
-        ),
-    ]
 }
 
 fn compile_probes(plan: &Plan, root: &Path) {
@@ -360,30 +184,7 @@ fn each_construct_round_trips() {
     let scratch = tempfile::tempdir().unwrap();
     let plan = java::plan("acme/probe", &probe_documents()).unwrap();
     compile_probes(&plan, scratch.path());
-    let rows: Vec<_> = [
-        ("root-scalar", "Text", r#""a""#),
-        ("root-sequence", "Many", r#"["a","b"]"#),
-        ("root-map", "Lookup", r#"{"b":"1","a":"2"}"#),
-        ("enum", "Colour", r#""a_b""#),
-        ("enum-empty", "Colour", r#""""#),
-        ("union", "Choice", r#"{"kind":"text","value":"a"}"#),
-        ("union-record", "Choice", r#"{"kind":"node","value":{"integer":1}}"#),
-        ("union-unit", "Choice", r#"{"kind":"none"}"#),
-        ("absent", "Node", "{}"),
-        ("null", "Node", r#"{"maybe":null,"maybe-anything":null,"maybeChoice":null}"#),
-        ("present", "Node", r#"{"maybe":"x","maybe-anything":{"a":[1.5,null]},"maybeChoice":{"kind":"none"}}"#),
-        ("any-null", "Node", r#"{"anything":null}"#),
-        ("recursion", "Node", r#"{"next":{"next":{"choice":{"kind":"node","value":{}}}}}"#),
-        ("union-list", "Node", r#"{"choices":[{"kind":"none"},{"kind":"text","value":"b"}]}"#),
-        ("int64", "Node", r#"{"integer":9223372036854775807}"#),
-        ("beyond-int64", "Node", r#"{"integer":-170141183460469231731687303715884105728,"wide":"18446744073709551616"}"#),
-        ("exact", "Node", r#"{"decimal":"1.50","number":0.1000000000000000000001,"at":"2024-01-01T00:00:00.000001+02:00","bytes":"AAE="}"#),
-        ("containers", "Node", r#"{"many":[],"lookup":{},"open":{"a":"x","extra":1.25},"restricted":"r","colour":"Red"}"#),
-        ("names", "Node", r#"{"class":"c","additionalProperties":"p","a-b":"1","aB":"2"}"#),
-    ]
-    .iter()
-    .map(|(id, class, text)| ((*id).to_owned(), (*class).to_owned(), (*text).to_owned()))
-    .collect();
+    let rows = probe_rows();
     let report = run(scratch.path(), &rows);
     let failed = differences(&report, &rows);
     assert!(failed.is_empty(), "{failed:#?}");
@@ -526,21 +327,6 @@ fn a_name_no_class_can_take_is_refused() {
     assert_eq!(manifest["state"], "unsupported", "{manifest}");
     assert_eq!(manifest["files"], json!([]));
     assert!(!out.exists());
-}
-
-/// A local proxy that counts the connections made to it and closes each.
-fn trap() -> (u16, Arc<AtomicUsize>) {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let count = Arc::new(AtomicUsize::new(0));
-    let seen = count.clone();
-    thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            seen.fetch_add(1, Ordering::SeqCst);
-            let _ = (&stream).take(1024).read(&mut [0; 1024]);
-        }
-    });
-    (port, count)
 }
 
 fn generate_schema(schema: &Value, port: u16, limits: Limits) -> (Result<(), String>, usize) {

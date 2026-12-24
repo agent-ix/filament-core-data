@@ -59,6 +59,12 @@ pub enum Role {
     JavaGenerator,
     /// A jar the generated Java types run with.
     JavaRuntime,
+    /// The .NET SDK.
+    DotnetSdk,
+    /// The package of the C# generator.
+    CsharpGenerator,
+    /// A package the generated C# types run with.
+    CsharpRuntime,
 }
 
 /// How an artifact is held in the cache.
@@ -69,6 +75,8 @@ pub enum Kind {
     File,
     /// A gzip tar archive, held as published and unpacked beside it.
     TarGz,
+    /// A zip archive, held as published and unpacked beside it.
+    Zip,
 }
 
 /// A verified artifact in the cache.
@@ -100,7 +108,7 @@ pub enum Error {
         /// The digest of the file found.
         actual: String,
     },
-    /// `curl` or `tar` failed.
+    /// `curl`, `tar` or `unzip` failed.
     Command(String),
     /// A filesystem operation failed.
     Io(PathBuf, io::Error),
@@ -207,7 +215,7 @@ fn check_digest(artifact: &Artifact, path: &Path) -> Result<(), Error> {
 fn installed(artifact: &Artifact, root: &Path) -> Installed {
     let directory = root.join(&artifact.sha256);
     let file = directory.join(file_name(&artifact.url).unwrap_or_default());
-    let unpacked = (artifact.kind == Kind::TarGz).then(|| directory.join("unpacked"));
+    let unpacked = (artifact.kind != Kind::File).then(|| directory.join("unpacked"));
     Installed {
         artifact: artifact.clone(),
         file,
@@ -276,14 +284,22 @@ fn fill(artifact: &Artifact, staging: &Path) -> Result<(), Error> {
         .arg(&file)
         .arg(&artifact.url))?;
     check_digest(artifact, &file)?;
-    if artifact.kind == Kind::TarGz {
+    if artifact.kind != Kind::File {
         let unpacked = staging.join("unpacked");
         fs::create_dir(&unpacked).map_err(|e| Error::Io(unpacked.clone(), e))?;
-        run(Command::new("tar")
-            .arg("-xzf")
-            .arg(&file)
-            .arg("-C")
-            .arg(&unpacked))?;
+        if artifact.kind == Kind::Zip {
+            run(Command::new("unzip")
+                .arg("-q")
+                .arg(&file)
+                .arg("-d")
+                .arg(&unpacked))?;
+        } else {
+            run(Command::new("tar")
+                .arg("-xzf")
+                .arg(&file)
+                .arg("-C")
+                .arg(&unpacked))?;
+        }
     }
     Ok(())
 }

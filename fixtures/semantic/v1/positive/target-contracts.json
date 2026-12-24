@@ -163,5 +163,34 @@
 		"backendQualification": "upstream-qualified",
 		"qualificationEvidence": "crates/semantic-compiler/tests/typed_export_java.rs",
 		"customSourceLicense": "AGPL-3.0-or-later"
+	},
+	{
+		"contractVersion": "1.0.0",
+		"target": "csharp",
+		"nativeApi": ["readonly partial struct"],
+		"runtimeValidation": "JSON Schema evaluation by EvaluateSchema, format asserted",
+		"identityMetadata": "output manifest semantic identities",
+		"unsupportedFeaturePolicy": "fail",
+		"prohibitedDependencies": [
+			"ui",
+			"orm",
+			"sqlalchemy",
+			"tauri",
+			"network-client",
+			"database-migration",
+			"application-service"
+		],
+		"runtimeDependencies": ["Corvus.Text.Json"],
+		"executableGeneratorDependencies": [
+			{
+				"name": "Corvus.Json.Cli",
+				"exactVersion": "5.8.15",
+				"provenance": "crates/export-toolchain/export-toolchain.lock"
+			}
+		],
+		"securityFindings": [],
+		"backendQualification": "upstream-qualified",
+		"qualificationEvidence": "crates/semantic-compiler/tests/typed_export_csharp.rs",
+		"customSourceLicense": "AGPL-3.0-or-later"
 	}
 ]

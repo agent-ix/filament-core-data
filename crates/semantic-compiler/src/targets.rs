@@ -112,6 +112,7 @@ impl Target {
                 | Self::PythonPydantic
                 | Self::PythonDataclass
                 | Self::Java
+                | Self::CSharp
         )
     }
 
@@ -422,8 +423,14 @@ pub fn generate_with_producer(
             include_contracts,
         );
     }
-    if target == Target::Java {
-        return Ok(generate_java(ir, admitted.document(), findings, format));
+    if matches!(target, Target::Java | Target::CSharp) {
+        return Ok(generate_typed(
+            target,
+            ir,
+            admitted.document(),
+            findings,
+            format,
+        ));
     }
     if target == Target::Rust {
         return Ok(generate_rust(
@@ -496,14 +503,47 @@ fn read_refusal(target: Target, error: JsonError) -> Generation {
     )
 }
 
-#[implements("FR-194-AC-5", "FR-194-AC-6")]
-fn generate_java(
+/// Why a typed export wrote no package.
+struct Refusal {
+    state: State,
+    message: String,
+}
+
+#[implements("FR-194-AC-6", "FR-195-AC-5")]
+fn typed_package(
+    target: Target,
+    identity: &str,
+    version: &str,
+    projected: &[json_schema::JsonSchemaFile],
+) -> Result<Vec<typed_export::Source>, Refusal> {
+    let refused = |state| move |message| Refusal { state, message };
+    let limits = typed_export::runner::Limits::default();
+    let documents = typed_export::documents(projected).map_err(refused(State::Unsupported))?;
+    if target == Target::CSharp {
+        let plan = typed_export::csharp::plan(identity, &documents)
+            .map_err(refused(State::Unsupported))?;
+        let toolchain =
+            typed_export::runner::csharp_toolchain().map_err(refused(State::Unavailable))?;
+        typed_export::csharp::write(&plan, version, &toolchain, limits)
+            .map_err(refused(State::Invalid))
+    } else {
+        let plan =
+            typed_export::java::plan(identity, &documents).map_err(refused(State::Unsupported))?;
+        let toolchain =
+            typed_export::runner::java_toolchain().map_err(refused(State::Unavailable))?;
+        typed_export::java::write(&plan, version, &toolchain, limits)
+            .map_err(refused(State::Invalid))
+    }
+}
+
+#[implements("FR-194-AC-5", "FR-195-AC-6")]
+fn generate_typed(
+    target: Target,
     ir: &Json,
     document: &Json,
     mut findings: Vec<Located>,
     mut format: impl FnMut(&str, &str) -> String,
 ) -> Generation {
-    let target = Target::Java;
     let mut projected = json_schema::project_shapes(document);
     if projected.diagnostics.iter().any(|finding| finding.blocking) {
         findings.extend(projected.diagnostics);
@@ -523,38 +563,32 @@ fn generate_java(
                 .all(|c| c.is_ascii_alphanumeric() || "._+-".contains(c))
         })
         .unwrap_or("0.0.0");
-    let refuse = |state, message: String, mut findings: Vec<Located>| {
-        findings.push(diagnostic(
-            String::new(),
-            "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
-            format!("the Java export: {message}"),
-        ));
-        result(target, state, Vec::new(), findings)
-    };
-    let plan = typed_export::java::documents(&projected.files)
-        .and_then(|documents| typed_export::java::plan(identity, &documents));
-    let plan = match plan {
-        Ok(plan) => plan,
-        Err(message) => return refuse(State::Unsupported, message, findings),
-    };
-    let toolchain = match typed_export::runner::java_toolchain() {
-        Ok(toolchain) => toolchain,
-        Err(message) => return refuse(State::Unavailable, message, findings),
-    };
-    let limits = typed_export::runner::Limits::default();
-    let sources = match typed_export::java::write(&plan, version, &toolchain, limits) {
+    let sources = match typed_package(target, identity, version, &projected.files) {
         Ok(sources) => sources,
-        Err(message) => return refuse(State::Invalid, message, findings),
+        Err(refusal) => {
+            let language = if target == Target::CSharp {
+                "C#"
+            } else {
+                "Java"
+            };
+            findings.push(diagnostic(
+                String::new(),
+                "agent-ix.compiler.BACKEND_CONTRACT_VIOLATION",
+                format!("the {language} export: {}", refusal.message),
+            ));
+            return result(target, refusal.state, Vec::new(), findings);
+        }
     };
     findings.append(&mut projected.diagnostics);
     let package_identity = format!("ix://{identity}");
     let files = sources
         .into_iter()
         .map(|source| {
-            let media_type = if source.path.ends_with(".java") {
-                "text/x-java-source"
-            } else {
-                "application/xml"
+            let media_type = match source.path.rsplit('.').next() {
+                Some("java") => "text/x-java-source",
+                Some("cs") => "text/x-csharp",
+                Some("json") => "application/json",
+                _ => "application/xml",
             };
             let text = format(&source.text, &source.path);
             File {

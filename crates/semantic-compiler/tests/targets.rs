@@ -526,6 +526,7 @@ fn native_registry_matches_published_target_vocabulary() {
                     | Target::PythonPydantic
                     | Target::PythonDataclass
                     | Target::Java
+                    | Target::CSharp
             )
         );
     }
@@ -1017,7 +1018,7 @@ fn implemented() -> impl Iterator<Item = Target> {
 #[test]
 fn a_declared_target_with_no_backend_writes_no_file() {
     let request = request();
-    for target in [Target::CSharp, Target::C99] {
+    for target in [Target::C99] {
         let result = generate_target(target, &parse_request(&request), |_, _| {
             panic!("unexpected output")
         })

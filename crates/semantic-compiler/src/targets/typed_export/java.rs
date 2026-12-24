@@ -7,14 +7,14 @@ use std::{
     fs,
 };
 
-use agent_ix_semantic_ir::json::{parse, to_document_string, Json};
+use agent_ix_semantic_ir::json::{to_document_string, Json};
 use ix_trace_rs::implements;
 
 use super::{
-    prepare,
+    camel, prepare,
     runner::{self, Limits},
+    Source,
 };
-use crate::json_schema::JsonSchemaFile;
 
 const NULLABLE: &str = include_str!("templates/Nullable.java");
 const MAPPER: &str = include_str!("templates/Mapper.java");
@@ -155,24 +155,6 @@ fn object(entries: Vec<(&str, Json)>) -> Json {
 
 fn string(value: impl Into<String>) -> Json {
     Json::Str(value.into())
-}
-
-/// The ASCII words of `name`, joined in camel case.
-fn camel(name: &str, upper_first: bool) -> String {
-    let mut out = String::new();
-    for word in name.split(|c: char| !c.is_ascii_alphanumeric()) {
-        let mut chars = word.chars();
-        let Some(first) = chars.next() else {
-            continue;
-        };
-        out.push(if out.is_empty() && !upper_first {
-            first.to_ascii_lowercase()
-        } else {
-            first.to_ascii_uppercase()
-        });
-        out.extend(chars);
-    }
-    out
 }
 
 /// `base`, made a legal identifier that no earlier caller took. Two names that
@@ -566,34 +548,6 @@ pub fn plan(package_identity: &str, documents: &[(String, String, Json)]) -> Res
         sources,
         records,
     })
-}
-
-/// The documents of a JSON Schema projection, without its index.
-pub(crate) fn documents(files: &[JsonSchemaFile]) -> Result<Vec<(String, String, Json)>, String> {
-    files
-        .iter()
-        .filter(|file| file.path != "index.json")
-        .map(|file| {
-            let schema = parse(&file.text).map_err(|error| error.to_string())?;
-            let name = file.path.strip_suffix(".json").unwrap_or(&file.path);
-            let identity = file
-                .semantic_identities
-                .first()
-                .cloned()
-                .unwrap_or_default();
-            Ok((name.to_owned(), identity, schema))
-        })
-        .collect()
-}
-
-/// One file of the Java package.
-pub struct Source {
-    /// Package-relative path.
-    pub path: String,
-    /// The identity of the type the file declares.
-    pub identity: Option<String>,
-    /// Its text.
-    pub text: String,
 }
 
 /// Runs the pinned generator over a plan and returns the whole package.
