@@ -591,6 +591,21 @@ fn verify_wheel_license(metadata: &str) -> Result<()> {
     Ok(())
 }
 
+fn verify_license_text(package: &Path, source: &Path) -> Result<()> {
+    if fs::read(package.join("LICENSE"))? != fs::read(source.join("LICENSE"))? {
+        return Err(invalid(format!("license text changed in {}", package.display())).into());
+    }
+    Ok(())
+}
+
+fn package_version<'a>(packages: &'a Value, name: &str) -> Option<&'a str> {
+    packages.as_array()?.iter().find_map(|item| {
+        (item["name"].as_str() == Some(name))
+            .then(|| item["version"].as_str())
+            .flatten()
+    })
+}
+
 #[cfg(test)]
 mod python_tests {
     use super::*;
@@ -631,19 +646,4 @@ mod python_tests {
         );
         assert!(verify_wheel_license(&format!("{good} OR MIT\r\n\r\n")).is_err());
     }
-}
-
-fn verify_license_text(package: &Path, source: &Path) -> Result<()> {
-    if fs::read(package.join("LICENSE"))? != fs::read(source.join("LICENSE"))? {
-        return Err(invalid(format!("license text changed in {}", package.display())).into());
-    }
-    Ok(())
-}
-
-fn package_version<'a>(packages: &'a Value, name: &str) -> Option<&'a str> {
-    packages.as_array()?.iter().find_map(|item| {
-        (item["name"].as_str() == Some(name))
-            .then(|| item["version"].as_str())
-            .flatten()
-    })
 }
