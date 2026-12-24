@@ -52,6 +52,18 @@ their own ticket before they can become implementation input.
 | [ADR-0003: Best-fit representations](adr/0003-best-fit-representations.md) | normative | — | Select wire and analytical formats per boundary |
 | [ADR-0004: Conditional TypeSpec source](adr/0004-conditional-typespec-source.md) | historical | — | Superseded by ADR-0005 |
 | [ADR-0005: TypeSpec structural source](adr/0005-typespec-structural-source.md) | normative | — | TypeSpec is the structural schema source; compiler and emitters stay here |
+| [ADR-0006: Inject the extraction producer, as the formatter is injected](adr/0006-frontend-host-boundary.md) | normative | — | Decision record |
+| [ADR-0007: Specify the emitted set as concepts, realised per language](adr/0007-emitted-set-contract.md) | normative | — | Decision record |
+| [ADR-0008: Deliver every backend through the seam](adr/0008-one-backend-delivery-path.md) | normative | — | Decision record |
+| [ADR-0009: Resolve a reference target by declaring where it lives](adr/0009-reference-target-resolution.md) | normative | — | Decision record |
+| [ADR-0010: Resolve a document-derived name against the reserved namespace](adr/0010-reserved-namespace-resolution.md) | normative | — | Decision record |
+| [ADR-0011: Domain packages: construct kinds are module data](adr/0011-domain-packages-construct-kinds-are-module-data.md) | normative | — | Decision record |
+| [ADR-0012: Select only lift dependency features at the frontend edge](adr/0012-lift-dependency-feature-selection.md) | normative | — | Decision record |
+| [ADR-0013: Bind a state machine to its state field](adr/0013-bind-a-state-machine-to-its-state-field.md) | proposed | — | Decision record |
+
+The issue #9 work is complete, but the Semantic IR fields have not been frozen.
+The metamodel and the semantic contract stay provisional until an ADR or an
+explicit review records the contract freeze.
 
 ## Program ownership
 

@@ -9,10 +9,10 @@ record. Subsequent directories supply offline schema providers. Each provider mu
 published identifier. The optional TypeSpec arguments select a single source,
 its pinned semantic-core source and the namespace to emit instead of reading
 the installed schemas. The bridge accepts only semantic-core and the official
-JSON Schema emitter as imports. The CLI looks for the bridge under
-`crates/semantic-compiler/typespec/module.mjs` in the current directory.
-When running elsewhere, set `FCD_MODULE_RUNTIME` to the trusted repository
-root containing that bridge and its locked pnpm installation.
+JSON Schema emitter as imports.
+The CLI finds the bridge and its locked pnpm packages beside its own
+executable in a compiler bundle, and in its own source tree otherwise. It
+refuses a semantic-core package whose TypeSpec peer differs from the compiler's.
 
 From the repository root with both compiler binaries on PATH, generate one
 Business package with these commands. `BUSINESS` is the module repository and
@@ -36,9 +36,12 @@ semantic-compiler generate --ir business-ir.json --out-root business-rust --targ
 ```
 
 Omit the `--typespec` line to use the installed Business schemas. They refer to
-semantic-core 0.4.5, so set `CORE` to that published package, which then only
-supplies schemas. For Process use its own release version and the provider
-`packages/semantic-core/generated/json-schema`. For other consumers choose `typescript`, `python-pydantic-v2` or
+semantic-core 0.4.5, so set `CORE` to that published package and leave out
+`packages/semantic-core/generated/json-schema`. The published package then only
+supplies schemas. For Process use its own release version and a provider of
+semantic-core 0.4.4, which `git archive 0c557b802b2eac3448c275d1c6f6fd903f6da75f
+packages/semantic-core/generated/json-schema` reads from this repository.
+For other consumers choose `typescript`, `python-pydantic-v2` or
 `python-dataclass` and a fresh output directory.
 
 Look up an entry in `bindings` under its registry, then use that display name
@@ -146,9 +149,9 @@ repositories.
 
 | Environment | Input |
 | --- | --- |
-| `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `244122c28d15803a9e01dec4b120c7cfbe09b1fc` (main) |
+| `PLAT2235_BUSINESS` | A `spec-objects-business` repository with the commits `ecfd4b5d19a1cd770af9c54de0d0208452fed60d` (v0.15.0) and `ec2dcb355da5325ecbc1fd24aa694412487b7cd3` (main) |
 | `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
-| `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `0e144a184f67d5ca6ce21f3a7fff84234a9fee07` (main) |
+| `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `886da173ced8538b001d1079822d3f15b7a53882` (main) |
 | `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5, the schema provider that the installed Business schemas name |
 | `PLAT2235_CORE_SOURCE` | Root of the unpacked `@agent-ix/semantic-core` 0.4.6 package built as above, for the TypeSpec frontend |
 
@@ -169,9 +172,9 @@ Business as `fixtures`.
 | Module | Commit of main |
 | --- | --- |
 | `spec-artifacts-iso` | `0542b718e8cd0ac3de40c31ed56c7bfc06547f82` |
-| `spec-artifacts-process` | `0e144a184f67d5ca6ce21f3a7fff84234a9fee07` |
+| `spec-artifacts-process` | `886da173ced8538b001d1079822d3f15b7a53882` |
 | `spec-objects-enterprise` | `3764dec914bad8815ac8d5ad367b14be53362126` |
-| `spec-objects-business` | `244122c28d15803a9e01dec4b120c7cfbe09b1fc` |
+| `spec-objects-business` | `ec2dcb355da5325ecbc1fd24aa694412487b7cd3` |
 
 To extract it again:
 

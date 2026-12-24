@@ -19,14 +19,34 @@ const KERNEL: &str = "packages/semantic-core/generated/json-schema";
 const RELATIONS: &str = "packages/semantic-core/relation-carrier/generated/json-schema";
 
 /// The commits of main that the module tests pack.
-const BUSINESS: &str = "244122c28d15803a9e01dec4b120c7cfbe09b1fc";
-const PROCESS: &str = "0e144a184f67d5ca6ce21f3a7fff84234a9fee07";
+const BUSINESS: &str = "ec2dcb355da5325ecbc1fd24aa694412487b7cd3";
+const PROCESS: &str = "886da173ced8538b001d1079822d3f15b7a53882";
+/// Commit whose tree holds the semantic-core 0.4.4 schemas that Process refers to.
+const CORE_044: &str = "0c557b802b2eac3448c275d1c6f6fd903f6da75f";
 
 /// Records that a module does not supply, relative to its repository.
 const RECORDS: &str = "native/records.json";
 
 fn input(name: &str) -> PathBuf {
     PathBuf::from(env::var_os(name).unwrap_or_else(|| panic!("missing {name}")))
+}
+
+/// Write the semantic-core 0.4.4 schemas of this repository's history.
+fn core_044_schemas(destination: &Path) {
+    let git = || {
+        let mut command = Command::new("git");
+        command.arg("-C").arg(compiler_root());
+        command
+    };
+    let directory = format!("{CORE_044}:packages/semantic-core/generated/json-schema");
+    let listing = successful(git().args(["ls-tree", "--name-only", &directory]));
+    fs::create_dir_all(destination).unwrap();
+    for name in String::from_utf8(listing).unwrap().lines() {
+        if name.ends_with(".json") {
+            let blob = successful(git().arg("show").arg(format!("{directory}/{name}")));
+            fs::write(destination.join(name), blob).unwrap();
+        }
+    }
 }
 
 fn compiler_root() -> PathBuf {
@@ -211,7 +231,6 @@ fn qualify_business(module: &Module, release: &str) {
 
     let compiler = compiler_root();
     let providers = [
-        compiler.join(KERNEL),
         compiler.join(RELATIONS),
         released_core.join("generated/json-schema"),
     ];
@@ -220,12 +239,12 @@ fn qualify_business(module: &Module, release: &str) {
         let mut command = module.lower(release);
         command
             .current_dir(module.root.path())
-            .env("FCD_MODULE_RUNTIME", &compiler)
             .arg("--typespec")
             .arg(module.repository().join("typespec/main.tsp"))
             .arg(core.join("main.tsp"))
             .arg(namespace)
-            .args(&providers[..2])
+            .arg(compiler.join(KERNEL))
+            .arg(compiler.join(RELATIONS))
             .arg(core.join("generated/json-schema"));
         command
     };
@@ -239,16 +258,16 @@ fn qualify_business(module: &Module, release: &str) {
         source.as_bytes() == package,
         "Business frontends differ in more than the semantic-core version"
     );
+    // The published package names an older TypeSpec, and the frontend says so.
+    let mut released = module.lower(release);
+    released
+        .arg("--typespec")
+        .arg(module.repository().join("typespec/main.tsp"))
+        .arg(released_core.join("main.tsp"))
+        .arg("AgentIx.SpecObjects.Business");
     for (mut command, reason) in [
         (typespec("AgentIx.Other"), "missing module namespace"),
-        (
-            {
-                let mut command = typespec("AgentIx.SpecObjects.Business");
-                command.env_remove("FCD_MODULE_RUNTIME");
-                command
-            },
-            "FCD_MODULE_RUNTIME",
-        ),
+        (released, "semantic-core 0.4.5 is for TypeSpec 1.15.0"),
     ] {
         let output = command.output().unwrap();
         let report = String::from_utf8_lossy(&output.stderr);
@@ -269,7 +288,7 @@ fn qualify_business(module: &Module, release: &str) {
     successful(
         Command::new("cp")
             .arg("-R")
-            .arg(&providers[2])
+            .arg(&providers[1])
             .arg(module.repository().join(provider)),
     );
     let samples: serde_json::Map<_, _> = objects
@@ -281,7 +300,7 @@ fn qualify_business(module: &Module, release: &str) {
     module.qualify(
         &records,
         &json!({
-            "providers":{"module":[provider],"compiler":[KERNEL, RELATIONS]},
+            "providers":{"module":[provider],"compiler":[RELATIONS]},
             "samples":{"object_types":samples}
         }),
     );
@@ -331,7 +350,9 @@ fn process_module_qualifies() {
         module.registry("object_types"),
         BTreeSet::from(["standard".to_owned()])
     );
-    let package = successful(module.lower("0.45.0").arg(compiler_root().join(KERNEL)));
+    let core = "native/semantic-core-044";
+    core_044_schemas(&module.repository().join(core));
+    let package = successful(module.lower("0.45.0").arg(module.repository().join(core)));
     let declarations: Value = serde_json::from_slice(&package).unwrap();
     assert_registered(&module, &declarations);
     assert_eq!(
@@ -371,7 +392,7 @@ fn process_module_qualifies() {
     module.qualify(
         &records,
         &json!({
-            "providers":{"compiler":[KERNEL]},
+            "providers":{"module":[core]},
             "samples":{
                 "artifact_types":samples,
                 "object_types":{"standard":{"record":format!("{RECORDS}#/standard")}}

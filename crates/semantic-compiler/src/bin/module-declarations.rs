@@ -1,24 +1,15 @@
 //! Prepare one module's native generation input and declaration map.
 use agent_ix_semantic_compiler::frontend::module::{schema_documents, Module};
+use agent_ix_semantic_compiler::support::{check_semantic_core, typespec};
 use ix_trace_rs::implements;
 use serde_json::Value;
-use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
+use std::{collections::BTreeMap, env, fs, path::Path};
 
-#[implements("FR-155-AC-2")]
+#[implements("FR-155-AC-2", "FR-190-AC-9")]
 fn emit(source: &Path, core: &Path, namespace: &str) -> Result<BTreeMap<String, Value>, String> {
-    let runtime = env::var_os("FCD_MODULE_RUNTIME")
-        .map(std::path::PathBuf::from)
-        .map_or_else(env::current_dir, Ok)
-        .map_err(|e| e.to_string())?;
-    let bridge = runtime.join("crates/semantic-compiler/typespec/module.mjs");
-    if !bridge.is_file() {
-        return Err(format!(
-            "missing TypeSpec bridge at {}. Run from the repository root or set FCD_MODULE_RUNTIME",
-            bridge.display()
-        ));
-    }
-    let output = Command::new("node")
-        .arg(bridge)
+    check_semantic_core(core).map_err(|e| e.to_string())?;
+    let output = typespec("module.mjs")
+        .map_err(|e| e.to_string())?
         .arg(source)
         .arg(core)
         .arg(namespace)
