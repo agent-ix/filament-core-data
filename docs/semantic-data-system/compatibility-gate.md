@@ -17,6 +17,16 @@ Protobuf reservations require reviewed inapplicability dispositions for the
 initial target inventory. Hosted Filament and retired Avro are outside the
 current program scope. [Owner scope decision](https://linear.app/agent-ix/issue/PLAT-293)
 
+## Current candidate
+
+The candidate under PLAT-293 is
+`ced6fc616ac2394c6494105d583f9f4e2d4e3c92`. The program result is **HOLD**.
+The [release rehearsal](compiler-release-rehearsal.md) has not run on this
+candidate and is owed before release, so no receipt, matrix observation or
+gate evidence exists for it. The catalog still names the earlier candidate
+`cc203302fa284eb087daa5ea5c1f5d3205e482f9`, whose evidence does not apply to
+this one.
+
 ## Excluded generation consumer census
 
 The lock and manifest review below searched the exact excluded tag and
@@ -27,10 +37,10 @@ requires separate evidence.
 
 | Consumer snapshot | Observed lock boundary |
 |---|---|
-| [Filament Contract Codegen](https://github.com/agent-ix/filament-contract-codegen/blob/7783914fa7025ed91741ac2f9917d9fd79a5def4/Cargo.lock) | Compiler frontend and IR at FCD `eaf21daab6ff129cccc410af984f26455f97e398`, schema at `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. |
-| [Quire](https://github.com/agent-ix/quire-rs/blob/df2b2bbf2f6263f0c0e4665e1097371d73ff2a00/Cargo.lock) | FCD schema at `fb2f6ccdd8a24ad50821ddf60db39d04d31d18af`. |
-| [Quoin](https://github.com/agent-ix/quoin/tree/5fde4dcf5e7050f5df9fca116c2cd67cac68a597) | semantic-core npm 0.4.3, semantic-schema npm 0.5.0, FCD schema at `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. |
-| [Business spec objects](https://github.com/agent-ix/spec-objects-business/blob/9f84f4fb265a31a570f69263867003580f2f31c7/package-lock.json) | semantic-core npm 0.4.5. |
+| [Filament Contract Codegen](https://github.com/agent-ix/filament-contract-codegen/blob/403ef7669ffbc0bef9600fcb98a0c9814bd005c5/Cargo.lock) | Compiler frontend and IR at FCD `eaf21daab6ff129cccc410af984f26455f97e398`, schema at `18ea589c4154d7f9be37e4dfb60bc53e8b58bc20`. |
+| [Quire](https://github.com/agent-ix/quire-rs/blob/dd5813603e0d0c5f2de06c890782c2157d755d3d/Cargo.lock) | FCD schema at `0c557b802b2eac3448c275d1c6f6fd903f6da75f`. |
+| [Quoin](https://github.com/agent-ix/quoin/tree/4c5724ae5a9560ca95ab726e8c0e81bec1814077) | semantic-core npm 0.4.3, semantic-schema npm 0.5.0, FCD schema at `0c557b802b2eac3448c275d1c6f6fd903f6da75f`, `81fedf14861388990cfd06c917c6d026ffb42a26` and `ebd2d68a0d7016080be615cf3cfaf8d73feefe71`. |
+| [Business spec objects](https://github.com/agent-ix/spec-objects-business/tree/d047b56ffe18355962209bee55e5d0244ff88751) | semantic-core npm 0.4.5. `Makefile` builds the compiler's `module-package` tool from FCD `ced6fc616ac2394c6494105d583f9f4e2d4e3c92` for native declaration packages. |
 
 A deployment still using the excluded IR would encounter the strict
 admission failures below. The source locks establish the inspected pins.
