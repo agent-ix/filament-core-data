@@ -87,6 +87,9 @@ class Target(Enum):
     python_pydantic_v2 = 'python-pydantic-v2'
     python_dataclass = 'python-dataclass'
     sysml_v2_textual = 'sysml-v2-textual'
+    java = 'java'
+    csharp = 'csharp'
+    c99 = 'c99'
     markdown = 'markdown'
     json = 'json'
     postgresql = 'postgresql'
@@ -422,6 +425,41 @@ class EdgeTypeEntry(Struct):
         ]
         | UnsetType
     ) = UNSET
+
+
+type NoneOfItem = Annotated[str, Meta(pattern='\\S')]
+
+
+class EndpointTest(Struct):
+    field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
+    in_effect: bool | UnsetType = UNSET
+    none_of: Annotated[list[NoneOfItem], Meta(min_length=1)] | UnsetType = UNSET
+
+
+type EvidenceFacts1 = Annotated[str, Meta(pattern='^\\S(.*\\S)?$')]
+
+
+type FactsAdditionalProperty = Annotated[str, Meta(pattern='\\S')]
+
+
+class EvidenceKindEntry(Struct):
+    description: Annotated[str, Meta(pattern='\\S')]
+    facts: Annotated[
+        dict[str, FactsAdditionalProperty],
+        Meta(description='Fact name -> what the fact says.', min_length=1),
+    ]
+
+
+type I = Annotated[str, Meta(pattern='^\\S(.*\\S)?$')]
+
+
+class FactField(Struct):
+    field_: Annotated[str, Meta(pattern='^\\S(.*\\S)?$')] = field(name='field')
+    is_: Annotated[list[I], Meta(min_length=1)] = field(name='is')
+
+
+class FactLink(Struct):
+    link: Annotated[str, Meta(pattern='^\\S(.*\\S)?$')]
 
 
 type From1 = Annotated[
@@ -803,6 +841,10 @@ class Language1(Enum):
     ts = 'ts'
     c = 'c'
     cpp = 'cpp'
+    ada = 'ada'
+    csharp = 'csharp'
+    java = 'java'
+    go = 'go'
     shell = 'shell'
 
 
@@ -812,6 +854,9 @@ class Syntax1(Enum):
     typescript_decorator = 'typescript_decorator'
     typescript_wrapper = 'typescript_wrapper'
     comment = 'comment'
+    c_macro = 'c_macro'
+    csharp_attribute = 'csharp_attribute'
+    java_annotation = 'java_annotation'
 
 
 class TraceImplementsForm(Struct):
@@ -832,6 +877,10 @@ class TraceImplementsForm(Struct):
 
 class Syntax2(Enum):
     comment = 'comment'
+    c_macro = 'c_macro'
+    csharp_attribute = 'csharp_attribute'
+    java_annotation = 'java_annotation'
+    go_call = 'go_call'
 
 
 class TraceMarkerForm(Struct):
@@ -1186,20 +1235,6 @@ class CoreRecord(Struct):
     version: RecordVersion
 
 
-class ArchetypeEntry(Struct):
-    kind: Annotated[str, Meta(min_length=1)]
-    composition: dict[str, Any] | UnsetType = UNSET
-    description: str | UnsetType = UNSET
-    doc_backed: bool | UnsetType = False
-    has_service: bool | UnsetType = False
-    icon: str | UnsetType = UNSET
-    name: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
-    parent_kind: str | UnsetType = UNSET
-    record_validation: RecordValidation | UnsetType = UNSET
-    state_schema_ref: str | UnsetType = UNSET
-    supports_membership: bool | UnsetType = False
-
-
 class CarriedField(Struct):
     from_: Annotated[From | NameList, Meta(description='Archetypes the value is read from.')] = field(
         name='from'
@@ -1260,6 +1295,11 @@ class EdgeCondition(Struct):
     verb: Annotated[str, Meta(pattern='\\S')]
 
 
+type EvidenceFacts = Annotated[
+    dict[str, EvidenceFacts1 | FactField | FactLink], Meta(min_length=1)
+]
+
+
 class FieldConsistency(Struct):
     check: Annotated[
         str,
@@ -1302,6 +1342,16 @@ class FlowStep(Struct):
     direction: EdgeDirection
     edge: Annotated[str, Meta(pattern='\\S')]
     to: NameList
+    require: (
+        Annotated[
+            list[EndpointTest],
+            Meta(
+                description='Tests that a reached document must pass to count.',
+                min_length=1,
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
 
 
 type Locator1 = Annotated[
@@ -1407,6 +1457,29 @@ class WhereSelector(Struct):
     values: Annotated[list[WhereValue], Meta(min_length=1)]
 
 
+class ArchetypeEntry(Struct):
+    kind: Annotated[str, Meta(min_length=1)]
+    composition: dict[str, Any] | UnsetType = UNSET
+    description: str | UnsetType = UNSET
+    doc_backed: bool | UnsetType = False
+    has_service: bool | UnsetType = False
+    icon: str | UnsetType = UNSET
+    name: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
+    parent_kind: str | UnsetType = UNSET
+    provides: (
+        Annotated[
+            dict[str, EvidenceFacts],
+            Meta(
+                description='Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    record_validation: RecordValidation | UnsetType = UNSET
+    state_schema_ref: str | UnsetType = UNSET
+    supports_membership: bool | UnsetType = False
+
+
 class YieldPattern(Struct):
     iterate_over: IterateOver | UnsetType = UNSET
     match: dict[str, Locator] | UnsetType = UNSET
@@ -1455,6 +1528,15 @@ class ObjectTypeEntry(Struct):
         | UnsetType
     ) = UNSET
     description: str | UnsetType = UNSET
+    provides: (
+        Annotated[
+            dict[str, EvidenceFacts],
+            Meta(
+                description='Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     record_validation: RecordValidation | UnsetType = UNSET
     roles: (
         Annotated[
@@ -1520,6 +1602,16 @@ class RequiredRelation(Struct):
         ]
         | UnsetType
     ) = UNSET
+    to_require: (
+        Annotated[
+            list[EndpointTest],
+            Meta(
+                description='Tests that a document at the other end must pass to satisfy the relation.',
+                min_length=1,
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     to_where: (
         Annotated[
             WhereSelector,
@@ -1582,6 +1674,15 @@ class ArtifactTypeEntry(Struct):
     defaults: Defaults | UnsetType = UNSET
     examples: list[Example] | UnsetType = UNSET
     lint_rules_ref: list[LintRulesRefItem] | UnsetType = UNSET
+    provides: (
+        Annotated[
+            dict[str, EvidenceFacts],
+            Meta(
+                description='Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     record_validation: RecordValidation | UnsetType = UNSET
 
 
@@ -1733,6 +1834,15 @@ class FilamentModuleManifest(Struct):
             dict[str, EdgeTypeEntry],
             Meta(
                 description='Mergeable edge-type registry (FR-040): verb -> {description, category, inverse?}. Merged first-wins across active modules; a conflicting re-declaration is advisory (quire-rs DuplicateEdgeType), a verb used in allowed_links but absent here is advisory (UnknownEdgeType). The controlled vocabulary that closes the free-string edge type.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    evidence_kinds: (
+        Annotated[
+            dict[str, EvidenceKindEntry],
+            Meta(
+                description='Mergeable evidence-kind registry (quire-rs FR-106): kind -> {description, facts}. A type says with `provides` which kinds its records are; a clause asks for a kind with `needs`. Merged first-wins across active modules; a kind used but absent here is advisory (UnknownEvidence).'
             ),
         ]
         | UnsetType

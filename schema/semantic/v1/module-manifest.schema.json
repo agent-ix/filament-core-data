@@ -159,6 +159,13 @@
 				"$ref": "#/$defs/RoleEntry"
 			}
 		},
+		"evidence_kinds": {
+			"type": "object",
+			"description": "Mergeable evidence-kind registry (quire-rs FR-106): kind -> {description, facts}. A type says with `provides` which kinds its records are; a clause asks for a kind with `needs`. Merged first-wins across active modules; a kind used but absent here is advisory (UnknownEvidence).",
+			"additionalProperties": {
+				"$ref": "#/$defs/EvidenceKindEntry"
+			}
+		},
 		"semantic": {
 			"type": "object",
 			"description": "Optional semantic-module block (quoin FR-070, agent-ix/quoin#293; this repository owns the schema per agent-ix/filament-core-service#21). Versioned independently of manifest_version. Install-time rejections are Quoin's; artifact-time diagnostics are Quire's.",
@@ -402,6 +409,13 @@
 				"record_validation": {
 					"$ref": "#/$defs/RecordValidation"
 				},
+				"provides": {
+					"type": "object",
+					"description": "Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).",
+					"additionalProperties": {
+						"$ref": "#/$defs/EvidenceFacts"
+					}
+				},
 				"kind": {
 					"type": "string",
 					"minLength": 1
@@ -447,6 +461,13 @@
 			"properties": {
 				"record_validation": {
 					"$ref": "#/$defs/RecordValidation"
+				},
+				"provides": {
+					"type": "object",
+					"description": "Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).",
+					"additionalProperties": {
+						"$ref": "#/$defs/EvidenceFacts"
+					}
 				},
 				"name": {
 					"type": "string",
@@ -554,6 +575,13 @@
 			"properties": {
 				"record_validation": {
 					"$ref": "#/$defs/RecordValidation"
+				},
+				"provides": {
+					"type": "object",
+					"description": "Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).",
+					"additionalProperties": {
+						"$ref": "#/$defs/EvidenceFacts"
+					}
 				},
 				"name": {
 					"type": "string",
@@ -733,6 +761,78 @@
 				"description": {
 					"type": "string",
 					"minLength": 1
+				}
+			}
+		},
+		"EvidenceKindEntry": {
+			"type": "object",
+			"description": "One evidence_kinds registry entry (quire-rs EvidenceKindDef, deny_unknown_fields). That no fact name is blank is checked by the loader.",
+			"required": ["description", "facts"],
+			"additionalProperties": false,
+			"properties": {
+				"description": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"facts": {
+					"type": "object",
+					"description": "Fact name -> what the fact says.",
+					"minProperties": 1,
+					"additionalProperties": {
+						"type": "string",
+						"pattern": "\\S"
+					}
+				}
+			}
+		},
+		"EvidenceFacts": {
+			"type": "object",
+			"description": "Fact name -> where a record of the type holds the fact: the name of a yield_pattern.match key, that key with the values that show the fact, or an allowed_links verb. That the key or the verb exists on the type is checked by the loader.",
+			"minProperties": 1,
+			"additionalProperties": {
+				"oneOf": [
+					{
+						"type": "string",
+						"pattern": "^\\S(.*\\S)?$"
+					},
+					{
+						"$ref": "#/$defs/FactField"
+					},
+					{
+						"$ref": "#/$defs/FactLink"
+					}
+				]
+			}
+		},
+		"FactField": {
+			"type": "object",
+			"description": "A field that shows a fact only with one of the values of `is`.",
+			"required": ["field", "is"],
+			"additionalProperties": false,
+			"properties": {
+				"field": {
+					"type": "string",
+					"pattern": "^\\S(.*\\S)?$"
+				},
+				"is": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "string",
+						"pattern": "^\\S(.*\\S)?$"
+					}
+				}
+			}
+		},
+		"FactLink": {
+			"type": "object",
+			"description": "A link that shows a fact.",
+			"required": ["link"],
+			"additionalProperties": false,
+			"properties": {
+				"link": {
+					"type": "string",
+					"pattern": "^\\S(.*\\S)?$"
 				}
 			}
 		},
@@ -1585,7 +1685,7 @@
 		},
 		"TraceMarkerForm": {
 			"type": "object",
-			"description": "A trace-marker form in source. A shell, C or C++ form reads comments and declares `syntax: comment`.",
+			"description": "A trace-marker form in source. A shell, C, C++, C#, Java or Go form declares how the tag is written, as `syntax`. A Go form also declares the call it reads, as `template`.",
 			"required": ["name", "language", "pattern"],
 			"additionalProperties": false,
 			"properties": {
@@ -1594,7 +1694,19 @@
 					"minLength": 1
 				},
 				"language": {
-					"enum": ["rust", "python", "typescript", "ts", "c", "cpp", "shell"]
+					"enum": [
+						"rust",
+						"python",
+						"typescript",
+						"ts",
+						"c",
+						"cpp",
+						"ada",
+						"csharp",
+						"java",
+						"go",
+						"shell"
+					]
 				},
 				"pattern": {
 					"type": "string",
@@ -1604,7 +1716,13 @@
 					"type": "string"
 				},
 				"syntax": {
-					"enum": ["comment"]
+					"enum": [
+						"comment",
+						"c_macro",
+						"csharp_attribute",
+						"java_annotation",
+						"go_call"
+					]
 				},
 				"entry_paths": {
 					"type": "array",
@@ -1617,19 +1735,85 @@
 			"allOf": [
 				{
 					"if": {
+						"required": ["syntax"]
+					},
+					"then": {
+						"anyOf": [
+							{
+								"properties": {
+									"language": {
+										"enum": ["shell", "ada"]
+									},
+									"syntax": {
+										"enum": ["comment"]
+									}
+								}
+							},
+							{
+								"properties": {
+									"language": {
+										"enum": ["c", "cpp"]
+									},
+									"syntax": {
+										"enum": ["comment", "c_macro"]
+									}
+								}
+							},
+							{
+								"properties": {
+									"language": {
+										"enum": ["csharp"]
+									},
+									"syntax": {
+										"enum": ["csharp_attribute"]
+									}
+								}
+							},
+							{
+								"properties": {
+									"language": {
+										"enum": ["java"]
+									},
+									"syntax": {
+										"enum": ["java_annotation"]
+									}
+								}
+							},
+							{
+								"properties": {
+									"language": {
+										"enum": ["go"]
+									},
+									"syntax": {
+										"enum": ["go_call"]
+									}
+								}
+							}
+						]
+					}
+				},
+				{
+					"if": {
 						"properties": {
 							"language": {
-								"enum": ["c", "cpp", "shell"]
+								"enum": ["c", "cpp", "csharp", "java", "go", "shell"]
 							}
 						}
 					},
 					"then": {
 						"required": ["syntax"]
-					},
-					"else": {
-						"not": {
-							"required": ["syntax"]
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"language": {
+								"enum": ["go"]
+							}
 						}
+					},
+					"then": {
+						"required": ["template"]
 					}
 				},
 				{
@@ -1822,6 +2006,14 @@
 					"$ref": "#/$defs/WhereSelector",
 					"description": "Narrows the accepted documents at the other end."
 				},
+				"to_require": {
+					"type": "array",
+					"description": "Tests that a document at the other end must pass to satisfy the relation.",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/EndpointTest"
+					}
+				},
 				"when_any": {
 					"type": "array",
 					"description": "The relation is required only of a document that has one of these edges.",
@@ -1905,7 +2097,7 @@
 		},
 		"TraceImplementsForm": {
 			"type": "object",
-			"description": "A trace_tags.implements form: a tag naming the requirement that a declaration implements. A C or C++ form declares `syntax: comment`.",
+			"description": "A trace_tags.implements form: a tag naming the requirement that a declaration implements. A C, C++, C#, Java or Go form declares how the tag is written, as `syntax`.",
 			"required": ["name", "language", "pattern"],
 			"additionalProperties": false,
 			"properties": {
@@ -1914,7 +2106,19 @@
 					"minLength": 1
 				},
 				"language": {
-					"enum": ["rust", "python", "typescript", "ts", "c", "cpp", "shell"]
+					"enum": [
+						"rust",
+						"python",
+						"typescript",
+						"ts",
+						"c",
+						"cpp",
+						"ada",
+						"csharp",
+						"java",
+						"go",
+						"shell"
+					]
 				},
 				"pattern": {
 					"type": "string",
@@ -1929,7 +2133,10 @@
 						"python_decorator",
 						"typescript_decorator",
 						"typescript_wrapper",
-						"comment"
+						"comment",
+						"c_macro",
+						"csharp_attribute",
+						"java_annotation"
 					],
 					"description": "How the tag is attached to a declaration in the corresponding language."
 				}
@@ -1972,10 +2179,40 @@
 					{
 						"properties": {
 							"language": {
-								"enum": ["c", "cpp", "shell"]
+								"enum": ["shell", "ada", "go"]
 							},
 							"syntax": {
 								"enum": ["comment"]
+							}
+						}
+					},
+					{
+						"properties": {
+							"language": {
+								"enum": ["c", "cpp"]
+							},
+							"syntax": {
+								"enum": ["comment", "c_macro"]
+							}
+						}
+					},
+					{
+						"properties": {
+							"language": {
+								"enum": ["csharp"]
+							},
+							"syntax": {
+								"enum": ["csharp_attribute"]
+							}
+						}
+					},
+					{
+						"properties": {
+							"language": {
+								"enum": ["java"]
+							},
+							"syntax": {
+								"enum": ["java_annotation"]
 							}
 						}
 					}
@@ -1986,7 +2223,7 @@
 					"if": {
 						"properties": {
 							"language": {
-								"enum": ["c", "cpp"]
+								"enum": ["c", "cpp", "csharp", "java", "go"]
 							}
 						}
 					},
@@ -2545,7 +2782,52 @@
 				},
 				"to": {
 					"$ref": "#/$defs/NameList"
+				},
+				"require": {
+					"type": "array",
+					"description": "Tests that a reached document must pass to count.",
+					"minItems": 1,
+					"items": {
+						"$ref": "#/$defs/EndpointTest"
+					}
 				}
+			}
+		},
+		"EndpointTest": {
+			"type": "object",
+			"description": "One test of a linked document (quire-rs FR-105). `none_of` passes a document whose frontmatter `field` holds none of the values; `in_effect` passes one whose interval in `field` covers the evaluation date, or that states none. That no two `none_of` values are equal after trim and ASCII case folding is checked by the loader.",
+			"required": ["field"],
+			"additionalProperties": false,
+			"properties": {
+				"field": {
+					"type": "string",
+					"pattern": "\\S"
+				},
+				"none_of": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "string",
+						"pattern": "\\S"
+					}
+				},
+				"in_effect": {
+					"type": "boolean",
+					"not": {
+						"const": false
+					}
+				}
+			},
+			"if": {
+				"required": ["none_of"]
+			},
+			"then": {
+				"not": {
+					"required": ["in_effect"]
+				}
+			},
+			"else": {
+				"required": ["in_effect"]
 			}
 		},
 		"FlowRemediation": {

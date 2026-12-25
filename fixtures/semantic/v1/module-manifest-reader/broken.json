@@ -287,5 +287,163 @@
 		"rule": "remediation with no change",
 		"remove": "/traceability/remediations/1/sets",
 		"refused_at": "/traceability/remediations/1"
+	},
+	{
+		"rule": "an evidence kind without facts",
+		"remove": "/evidence_kinds/approved-requirement/facts",
+		"refused_at": "/evidence_kinds/approved-requirement"
+	},
+	{
+		"rule": "an evidence kind with an empty list of facts",
+		"set": "/evidence_kinds/approved-requirement/facts",
+		"value": {},
+		"refused_at": "/evidence_kinds/approved-requirement/facts"
+	},
+	{
+		"rule": "an evidence kind with a blank description",
+		"set": "/evidence_kinds/approved-requirement/description",
+		"value": " ",
+		"refused_at": "/evidence_kinds/approved-requirement/description"
+	},
+	{
+		"rule": "a fact with a blank text",
+		"set": "/evidence_kinds/approved-requirement/facts/approval",
+		"value": " ",
+		"refused_at": "/evidence_kinds/approved-requirement/facts/approval"
+	},
+	{
+		"rule": "an evidence kind with an undeclared member",
+		"set": "/evidence_kinds/approved-requirement/owner",
+		"value": "x",
+		"refused_at": "/evidence_kinds/approved-requirement"
+	},
+	{
+		"rule": "a provided kind without facts",
+		"set": "/artifact_types/0/provides/approved-requirement",
+		"value": {},
+		"refused_at": "/artifact_types/0/provides/approved-requirement"
+	},
+	{
+		"rule": "a fact place that is a list",
+		"set": "/artifact_types/0/provides/approved-requirement/priority",
+		"value": ["priority"],
+		"refused_at": "/artifact_types/0/provides/approved-requirement/priority"
+	},
+	{
+		"rule": "a fact place with a field and no values",
+		"set": "/artifact_types/0/provides/approved-requirement/approval",
+		"value": {
+			"field": "status"
+		},
+		"refused_at": "/artifact_types/0/provides/approved-requirement/approval"
+	},
+	{
+		"rule": "a fact place with an empty list of values",
+		"set": "/artifact_types/0/provides/approved-requirement/approval/is",
+		"value": [],
+		"refused_at": "/artifact_types/0/provides/approved-requirement/approval"
+	},
+	{
+		"rule": "a fact place with a field and a link",
+		"set": "/artifact_types/0/provides/approved-requirement/origin",
+		"value": {
+			"link": "implements",
+			"field": "status"
+		},
+		"refused_at": "/artifact_types/0/provides/approved-requirement/origin"
+	},
+	{
+		"rule": "to_require without a test",
+		"set": "/traceability/required_relations/0/to_require",
+		"value": [],
+		"refused_at": "/traceability/required_relations/0/to_require"
+	},
+	{
+		"rule": "an endpoint test without a check",
+		"set": "/traceability/required_relations/0/to_require",
+		"value": [
+			{
+				"field": "status"
+			}
+		],
+		"refused_at": "/traceability/required_relations/0/to_require/0"
+	},
+	{
+		"rule": "an endpoint test with both checks",
+		"set": "/traceability/required_relations/0/to_require",
+		"value": [
+			{
+				"field": "status",
+				"none_of": ["draft"],
+				"in_effect": true
+			}
+		],
+		"refused_at": "/traceability/required_relations/0/to_require/0"
+	},
+	{
+		"rule": "in_effect: false",
+		"set": "/traceability/required_relations/0/to_require",
+		"value": [
+			{
+				"field": "validity_interval",
+				"in_effect": false
+			}
+		],
+		"refused_at": "/traceability/required_relations/0/to_require/0"
+	},
+	{
+		"rule": "an endpoint test with an empty none_of",
+		"set": "/traceability/flow_rules/0/unless_any/2/path/0/require",
+		"value": [
+			{
+				"field": "status",
+				"none_of": []
+			}
+		],
+		"refused_at": "/traceability/flow_rules/0/unless_any/2/path/0/require/0"
+	},
+	{
+		"rule": "an endpoint test without a field",
+		"set": "/traceability/flow_rules/0/unless_any/2/path/0/require",
+		"value": [
+			{
+				"none_of": ["draft"]
+			}
+		],
+		"refused_at": "/traceability/flow_rules/0/unless_any/2/path/0/require/0"
+	},
+	{
+		"rule": "a C marker with an attribute syntax",
+		"set": "/traceability/trace_tags/markers/7/syntax",
+		"value": "csharp_attribute",
+		"refused_at": "/traceability/trace_tags/markers/7"
+	},
+	{
+		"rule": "a C# marker without syntax",
+		"remove": "/traceability/trace_tags/markers/10/syntax",
+		"refused_at": "/traceability/trace_tags/markers/10"
+	},
+	{
+		"rule": "a Java marker that reads comments",
+		"set": "/traceability/trace_tags/markers/11/syntax",
+		"value": "comment",
+		"refused_at": "/traceability/trace_tags/markers/11"
+	},
+	{
+		"rule": "a Go marker without a template",
+		"remove": "/traceability/trace_tags/markers/12/template",
+		"refused_at": "/traceability/trace_tags/markers/12"
+	},
+	{
+		"rule": "a Go marker that reads comments",
+		"set": "/traceability/trace_tags/markers/12/syntax",
+		"value": "comment",
+		"refused_at": "/traceability/trace_tags/markers/12"
+	},
+	{
+		"rule": "a Go implements form that reads calls",
+		"set": "/traceability/trace_tags/implements/11/syntax",
+		"value": "go_call",
+		"refused_at": "/traceability/trace_tags/implements/11"
 	}
 ]

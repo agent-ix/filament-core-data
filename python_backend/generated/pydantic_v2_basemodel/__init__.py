@@ -10,7 +10,7 @@ from .compatibility_report_schema import AffectedConsumer, Change, ConsumerEvide
 from .compiler_request_schema import Backend, FilamentCompilerRequestV1, Limits, SupportedFeature
 from .consumer_policy_schema import FilamentSemanticConsumerPolicyV1, IdentityPlane, Mode
 from .mapping_schema import Base, ConflictPolicy, Correspondence, DecodePolicy, FilamentSemanticMappingV1, GetPutLaw, LateDataPolicy, Lifetime, Preservation, Purity, Transformation
-from .module_manifest_schema import AcyclicEdge, AllowedLink, AllowedLinks, AmbiguityTermEntry, ArchetypeEntry, ArtifactTypeEntry, BodyExtraction, CarriedField, Category1, ChildValueWarning, ClauseSet, Column, ColumnSource, ColumnVocabularies, CombinatorialColumns, CoreRecord, DataSchema, Declaration, Defaults, DependsOnItem, DesignRelation, Direction1, DocKind, DocumentReference, DocumentType, Edge, EdgeCondition, EdgeDirection, EdgeFields, EdgeTypeEntry, EmitEdge, Evidence, Example, FieldConsistency, FilamentModuleManifest, FlowAddRemediation, FlowCondition, FlowPath, FlowRemediation, FlowRemoveRemediation, FlowRule, FlowSetRemediation, FlowStep, From, From1, From2, From3, From4, From5, From6, From7, GrammarEntry, GrammarSeverity, IdColumn, ImportTypesAdditionalPropertyItem, IterateOver, KeyProduct, Kind2, KindTargetsAdditionalPropertyItem, Language, Language1, LegacyForms, LintRuleEntry, LintRulesRefItem, Locator, Locator1, LocatorAssert, LocatorPrimitive, MinimumConfidence, NameList, NameListItem, Nav, ObjectTypeEntry, ObligationSource, ObligationSource1, ObligationSource2, OptionalColumn, OrderFrom, PathFamily, PathPolicy, PlainLanguageProfile, PolicyDisposition, PropertyIdiomEntry, RecordKey, RecordValidation, RecordVersion, Reference, Remediation, RequiredField, RequiredReference, RequiredRelation, RoleEntry, Rule1, Section, SectionList, SectionListItem, SectionPathItem, Semantic, Shape1, StateSchemas, StatusVocabulary, Syntax, Syntax1, Syntax2, TableAssertion, Target2, To, ToItem, TraceFormalizesForm, TraceIdQualifier, TraceImplementsForm, TraceMarkerForm, TraceTagGrammar, TraceTarget, TraceTarget1, TraceTarget2, TraceTarget3, TraceabilityModel, Type, VerificationMethodEntry, ViaHop, VocabularyCoverage, VocabularyRule, VocabularyTerm, WhereSelector, WhereValue, YieldPattern
+from .module_manifest_schema import AcyclicEdge, AllowedLink, AllowedLinks, AmbiguityTermEntry, ArchetypeEntry, ArtifactTypeEntry, BodyExtraction, CarriedField, Category1, ChildValueWarning, ClauseSet, Column, ColumnSource, ColumnVocabularies, CombinatorialColumns, CoreRecord, DataSchema, Declaration, Defaults, DependsOnItem, DesignRelation, Direction1, DocKind, DocumentReference, DocumentType, Edge, EdgeCondition, EdgeDirection, EdgeFields, EdgeTypeEntry, EmitEdge, EndpointTest, Evidence, EvidenceFacts, EvidenceFacts1, EvidenceKindEntry, Example, FactField, FactLink, FieldConsistency, FilamentModuleManifest, FlowAddRemediation, FlowCondition, FlowPath, FlowRemediation, FlowRemoveRemediation, FlowRule, FlowSetRemediation, FlowStep, From, From1, From2, From3, From4, From5, From6, From7, GrammarEntry, GrammarSeverity, I, IdColumn, ImportTypesAdditionalPropertyItem, IterateOver, KeyProduct, Kind2, KindTargetsAdditionalPropertyItem, Language, Language1, LegacyForms, LintRuleEntry, LintRulesRefItem, Locator, Locator1, LocatorAssert, LocatorPrimitive, MinimumConfidence, NameList, NameListItem, Nav, NoneOfItem, ObjectTypeEntry, ObligationSource, ObligationSource1, ObligationSource2, OptionalColumn, OrderFrom, PathFamily, PathPolicy, PlainLanguageProfile, PolicyDisposition, PropertyIdiomEntry, RecordKey, RecordValidation, RecordVersion, Reference, Remediation, RequiredField, RequiredReference, RequiredRelation, RoleEntry, Rule1, Section, SectionList, SectionListItem, SectionPathItem, Semantic, Shape1, StateSchemas, StatusVocabulary, Syntax, Syntax1, Syntax2, TableAssertion, Target2, To, ToItem, TraceFormalizesForm, TraceIdQualifier, TraceImplementsForm, TraceMarkerForm, TraceTagGrammar, TraceTarget, TraceTarget1, TraceTarget2, TraceTarget3, TraceabilityModel, Type, VerificationMethodEntry, ViaHop, VocabularyCoverage, VocabularyRule, VocabularyTerm, WhereSelector, WhereValue, YieldPattern
 from .module_semantic_block_schema import FilamentModuleManifestSemanticBlockV1, ImportTypesAdditionalProperty1Item
 from .output_manifest_schema import FilamentCompilerOutputManifestV1, File
 from .package_manifest_schema import Capability, Export3, FilamentSemanticPackageManifestV1, Import, SourceRoot, Visibility
@@ -124,12 +124,18 @@ __all__ = [
     "EdgeTypeEntry",
     "EditDirection",
     "EmitEdge",
+    "EndpointTest",
     "Evidence",
+    "EvidenceFacts",
+    "EvidenceFacts1",
+    "EvidenceKindEntry",
     "Example",
     "ExecutableGeneratorDependency",
     "Export3",
     "Extension",
     "Extent",
+    "FactField",
+    "FactLink",
     "Fails",
     "Family",
     "FieldConsistency",
@@ -171,6 +177,7 @@ __all__ = [
     "GetPutLaw",
     "GrammarEntry",
     "GrammarSeverity",
+    "I",
     "IdColumn",
     "IdentityList",
     "IdentityPlane",
@@ -216,6 +223,7 @@ __all__ = [
     "NativeApiItem",
     "Nav",
     "NonUs",
+    "NoneOfItem",
     "NormalizedCanonicalization",
     "ObjectTypeEntry",
     "ObligationSource",
