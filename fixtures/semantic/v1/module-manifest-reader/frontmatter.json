@@ -5,6 +5,7 @@
 		"priority": { "type": "string", "enum": ["low", "high"] },
 		"quality_attribute": { "type": "string", "enum": ["safety"] },
 		"criticality": { "type": "string" },
-		"waiver": { "type": "string" }
+		"waiver": { "type": "string" },
+		"validity_interval": { "type": "object" }
 	}
 }

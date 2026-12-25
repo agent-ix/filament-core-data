@@ -88,6 +88,9 @@ class Target(Enum):
     python_pydantic_v2 = 'python-pydantic-v2'
     python_dataclass = 'python-dataclass'
     sysml_v2_textual = 'sysml-v2-textual'
+    java = 'java'
+    csharp = 'csharp'
+    c99 = 'c99'
     markdown = 'markdown'
     json = 'json'
     postgresql = 'postgresql'
@@ -393,6 +396,45 @@ class EdgeTypeEntry:
             description='`A verb B` holds exactly when `B verb A` does, so the relationship has no direction. Defaults to false.'
         ),
     ] = None
+
+
+type NoneOfItem = Annotated[str, Field(pattern='\\S')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class EndpointTest:
+    field: Annotated[str, Field(pattern='\\S')]
+    in_effect: bool | None = None
+    none_of: Annotated[list[NoneOfItem] | None, Field(min_length=1)] = None
+
+
+type EvidenceFacts1 = Annotated[str, Field(pattern='^\\S(.*\\S)?$')]
+
+
+type FactsAdditionalProperty = Annotated[str, Field(pattern='\\S')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class EvidenceKindEntry:
+    description: Annotated[str, Field(pattern='\\S')]
+    facts: Annotated[
+        dict[str, FactsAdditionalProperty],
+        Field(description='Fact name -> what the fact says.', min_length=1),
+    ]
+
+
+type I = Annotated[str, Field(pattern='^\\S(.*\\S)?$')]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FactField:
+    field: Annotated[str, Field(pattern='^\\S(.*\\S)?$')]
+    is_: Annotated[list[I], Field(alias='is', min_length=1)]
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class FactLink:
+    link: Annotated[str, Field(pattern='^\\S(.*\\S)?$')]
 
 
 type From1 = Annotated[
@@ -762,6 +804,10 @@ class Language1(Enum):
     ts = 'ts'
     c = 'c'
     cpp = 'cpp'
+    ada = 'ada'
+    csharp = 'csharp'
+    java = 'java'
+    go = 'go'
     shell = 'shell'
 
 
@@ -771,6 +817,9 @@ class Syntax1(Enum):
     typescript_decorator = 'typescript_decorator'
     typescript_wrapper = 'typescript_wrapper'
     comment = 'comment'
+    c_macro = 'c_macro'
+    csharp_attribute = 'csharp_attribute'
+    java_annotation = 'java_annotation'
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
@@ -789,6 +838,10 @@ class TraceImplementsForm:
 
 class Syntax2(Enum):
     comment = 'comment'
+    c_macro = 'c_macro'
+    csharp_attribute = 'csharp_attribute'
+    java_annotation = 'java_annotation'
+    go_call = 'go_call'
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
@@ -1104,21 +1157,6 @@ class CoreRecord:
     version: RecordVersion
 
 
-@dataclass(config=ConfigDict(extra='allow'))
-class ArchetypeEntry:
-    kind: Annotated[str, Field(min_length=1)]
-    composition: dict[str, Any] | None = None
-    description: str | None = None
-    doc_backed: bool = False
-    has_service: bool = False
-    icon: str | None = None
-    name: Annotated[str | None, Field(min_length=1)] = None
-    parent_kind: str | None = None
-    record_validation: RecordValidation | None = None
-    state_schema_ref: str | None = None
-    supports_membership: bool = False
-
-
 @dataclass(config=ConfigDict(extra='forbid'))
 class CarriedField:
     from_: Annotated[
@@ -1177,6 +1215,11 @@ class EdgeCondition:
     verb: Annotated[str, Field(pattern='\\S')]
 
 
+type EvidenceFacts = Annotated[
+    dict[str, EvidenceFacts1 | FactField | FactLink], Field(min_length=1)
+]
+
+
 @dataclass(config=ConfigDict(extra='forbid'))
 class FieldConsistency:
     check: Annotated[
@@ -1222,6 +1265,13 @@ class FlowStep:
     direction: EdgeDirection
     edge: Annotated[str, Field(pattern='\\S')]
     to: NameList
+    require: Annotated[
+        list[EndpointTest] | None,
+        Field(
+            description='Tests that a reached document must pass to count.',
+            min_length=1,
+        ),
+    ] = None
 
 
 type Locator1 = Annotated[
@@ -1317,6 +1367,27 @@ class WhereSelector:
     values: Annotated[list[WhereValue], Field(min_length=1)]
 
 
+@dataclass(config=ConfigDict(extra='allow'))
+class ArchetypeEntry:
+    kind: Annotated[str, Field(min_length=1)]
+    composition: dict[str, Any] | None = None
+    description: str | None = None
+    doc_backed: bool = False
+    has_service: bool = False
+    icon: str | None = None
+    name: Annotated[str | None, Field(min_length=1)] = None
+    parent_kind: str | None = None
+    provides: Annotated[
+        dict[str, EvidenceFacts] | None,
+        Field(
+            description='Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).'
+        ),
+    ] = None
+    record_validation: RecordValidation | None = None
+    state_schema_ref: str | None = None
+    supports_membership: bool = False
+
+
 @dataclass(config=ConfigDict(extra='forbid'))
 class YieldPattern:
     iterate_over: IterateOver | None = None
@@ -1362,6 +1433,12 @@ class ObjectTypeEntry:
         ),
     ] = None
     description: str | None = None
+    provides: Annotated[
+        dict[str, EvidenceFacts] | None,
+        Field(
+            description='Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).'
+        ),
+    ] = None
     record_validation: RecordValidation | None = None
     roles: Annotated[
         list[Role] | None,
@@ -1421,6 +1498,13 @@ class RequiredRelation:
         list[ToItem] | None,
         Field(description='Accepted archetypes at the other end; empty means any.'),
     ] = None
+    to_require: Annotated[
+        list[EndpointTest] | None,
+        Field(
+            description='Tests that a document at the other end must pass to satisfy the relation.',
+            min_length=1,
+        ),
+    ] = None
     to_where: Annotated[
         WhereSelector | None,
         Field(description='Narrows the accepted documents at the other end.'),
@@ -1466,6 +1550,12 @@ class ArtifactTypeEntry:
     defaults: Defaults | None = None
     examples: list[Example] | None = None
     lint_rules_ref: list[LintRulesRefItem] | None = None
+    provides: Annotated[
+        dict[str, EvidenceFacts] | None,
+        Field(
+            description='Evidence kind -> the facts that a record of this type can show, and where (quire-rs FR-106).'
+        ),
+    ] = None
     record_validation: RecordValidation | None = None
 
 
@@ -1593,6 +1683,12 @@ class FilamentModuleManifest:
         dict[str, EdgeTypeEntry] | None,
         Field(
             description='Mergeable edge-type registry (FR-040): verb -> {description, category, inverse?}. Merged first-wins across active modules; a conflicting re-declaration is advisory (quire-rs DuplicateEdgeType), a verb used in allowed_links but absent here is advisory (UnknownEdgeType). The controlled vocabulary that closes the free-string edge type.'
+        ),
+    ] = None
+    evidence_kinds: Annotated[
+        dict[str, EvidenceKindEntry] | None,
+        Field(
+            description='Mergeable evidence-kind registry (quire-rs FR-106): kind -> {description, facts}. A type says with `provides` which kinds its records are; a clause asks for a kind with `needs`. Merged first-wins across active modules; a kind used but absent here is advisory (UnknownEvidence).'
         ),
     ] = None
     grammar_severity: Annotated[

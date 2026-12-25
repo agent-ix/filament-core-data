@@ -20,8 +20,8 @@ schema is the contract the module loader and the installer enforce, so a key it
 cannot see or a form it cannot type is unenforced.
 
 The schema shapes below mirror the typed readers in quire-rs
-(`src/vocab.rs`, `src/traceability.rs`, `src/grammar/mod.rs`,
-`src/loader/manifest.rs`); where quire-rs ignores an unknown member the schema
+(`src/vocab.rs`, `src/traceability.rs`, `src/evidence_kinds.rs`,
+`src/grammar/mod.rs`, `src/loader/manifest.rs`); where quire-rs ignores an unknown member the schema
 does too, and where it denies one the schema does. Relations between
 declarations (a trace target named by a reference, a regular expression's
 validity, one status value in one class) are checked by the consumer at module
@@ -33,8 +33,8 @@ The Quire revision these shapes follow is the one
 comparison's pin is the moment a new Quire key reaches this schema.
 
 The comparison covers the key lists that the reader declares. The reader checks
-the members of a `where` selector and of a `when_any` condition by hand and
-declares no list for them.
+the members of a `where` selector, of a `when_any` condition, of an endpoint
+test and of the place of a fact by hand and declares no list for them.
 
 ## Inputs
 
@@ -63,12 +63,20 @@ declares no list for them.
   | List | `language` | `syntax` |
   |---|---|---|
   | `markers` | `rust`, `python`, `typescript` | absent |
-  | `markers` | `shell`, `c`, `cpp` | `comment`, required |
+  | `markers` | `shell` | `comment`, required |
+  | `markers` | `c`, `cpp` | `comment` or `c_macro`, required |
+  | `markers` | `ada` | absent or `comment` |
+  | `markers` | `csharp` | `csharp_attribute`, required |
+  | `markers` | `java` | `java_annotation`, required |
+  | `markers` | `go` | `go_call`, required, with a `template` |
   | `implements` | `rust` | absent or `rust_attribute` |
   | `implements` | `python` | absent or `python_decorator` |
   | `implements` | `typescript` | absent, `typescript_decorator` or `typescript_wrapper` |
-  | `implements` | `shell` | absent or `comment` |
-  | `implements` | `c`, `cpp` | `comment`, required |
+  | `implements` | `shell`, `ada` | absent or `comment` |
+  | `implements` | `c`, `cpp` | `comment` or `c_macro`, required |
+  | `implements` | `csharp` | `csharp_attribute`, required |
+  | `implements` | `java` | `java_annotation`, required |
+  | `implements` | `go` | `comment`, required |
   | `formalizes` | `qsl` | `comment`, required |
 
 - A `trace_id_qualifiers` entry SHALL be exactly `prefix`, without whitespace, and `repository`, of the form `<org>/<repo>`.
@@ -76,15 +84,18 @@ declares no list for them.
 - An obligation SHALL NOT name both `target` and `archetype`, and SHALL name one of them; an obligation naming `archetype` SHALL also name `section` and `id_format`. A combinatorial `strength` SHALL be at least 1.
 - A required relation SHALL declare a non-empty `edges` and a `direction` of `outgoing`, `incoming` or `either`.
 - A required relation MAY declare `where`: an object of exactly `field` (a non-blank string) and `values` (a non-empty list of non-blank strings). That no two `values` are equal after trimming and ASCII case folding cannot be expressed in JSON Schema; the schema does not state it and the module loader enforces it (quire-rs FR-058).
-- A required relation MAY declare `to_where`, of the same form as `where`; `when_any`, a non-empty list of `{verb, direction, other}` where `direction` is `outgoing` or `incoming` and `other` is a non-empty list; and `record_keys`, a non-empty list of distinct non-blank strings. `design_relations` SHALL be a list of distinct non-blank relation names.
+- A required relation MAY declare `to_where`, of the same form as `where`; `when_any`, a non-empty list of `{verb, direction, other}` where `direction` is `outgoing` or `incoming` and `other` is a non-empty list; and `record_keys`, a non-empty list of distinct non-blank strings. It MAY declare `to_require`, a non-empty list of endpoint tests. `design_relations` SHALL be a list of distinct non-blank relation names.
 - `carried_fields`, `field_consistency`, `required_fields` and `vocabulary` entries SHALL name the archetypes they read in `from` as one non-blank name or a non-empty list of them, and a `field_consistency` entry its `to` likewise.
   - A `carried_fields` entry SHALL be exactly `name` (a lower-case letter, then lower-case letters, digits and `_`), `from` and `key`.
   - A `field_consistency` entry SHALL declare `name`, `from`, `field`, `edges`, `direction` (`incoming` or `outgoing`), `to`, `to_field`, `order_from` (`archetype`, `field`), `rule: not_below` and `check`, and MAY declare `via` (`archetype`, `edges`, `direction`).
   - A `required_fields` entry SHALL declare `name`, `from`, `field` and `check`, and MAY declare `exclude` and `where`.
   - A `vocabulary` entry SHALL be exactly `name`, `from`, `field`, `carried` and `check`.
-- A `flow_rules` entry SHALL declare `name`, a non-empty `subject`, a non-empty `match`, `check` and `rationale`, and MAY declare `unless_any` and `remediations`. A condition in `match` or `unless_any` SHALL declare `field`, exactly one of `path` (at most two steps) and `any_path` (a non-empty list of such paths), and exactly one of `any_of` (a non-empty list), `absent: true` and `present: true`. A step SHALL be exactly `edge`, `direction` and a non-empty `to`.
+- A `flow_rules` entry SHALL declare `name`, a non-empty `subject`, a non-empty `match`, `check` and `rationale`, and MAY declare `unless_any` and `remediations`. A condition in `match` or `unless_any` SHALL declare `field`, exactly one of `path` (at most two steps) and `any_path` (a non-empty list of such paths), and exactly one of `any_of` (a non-empty list), `absent: true` and `present: true`. A step SHALL declare `edge`, `direction` and a non-empty `to`, and MAY declare `require`, a non-empty list of endpoint tests.
+- An endpoint test SHALL be a non-blank `field` and exactly one of `none_of` (a non-empty list of non-blank strings) and `in_effect: true` (quire-rs FR-105). That no two `none_of` values are equal after trimming and ASCII case folding is checked by the module loader.
 - A `remediations` entry SHALL declare `name`, `description` and exactly one of `adds` (`edge`, `direction`, `from`, `field`, `value`), `sets` (`field`, `value`) and `removes` (`edge`, `direction`).
 - A `path_policies` entry SHALL be exactly `id`, `version` and `families`, a map from family name to `{directions, minimum_confidence}`, where a direction is `forward` or `reverse` and the confidence is `declared` or `verified`. `path_families` SHALL be a map from `<package>:<family>` to `{verb, from_types, to_types, declarations, edge_fields}` with an optional `metadata_field`; a declaration is `frontmatter` or `relationship_row`, and an edge field is `string`, `boolean` or `integer`. The form of a family name and the types it uses are checked by the consumer.
+- `evidence_kinds` SHALL be a map from an evidence kind to exactly `description` (a non-blank string) and `facts`, a non-empty map from a fact name to a non-blank string (quire-rs FR-106).
+- An archetype in `artifact_types`, `object_types` or `archetypes` MAY declare `provides`: a map from an evidence kind to a non-empty map from a fact to its place. A place SHALL be the name of a field, exactly `field` and a non-empty list `is` of values, or exactly `link`; each name and value SHALL be a non-empty string without white space at either end. Whether the type has that field or link, and whether the kind and the fact are declared, are checked by the loader.
 - An archetype in `artifact_types`, `object_types` or `archetypes` MAY declare `record_validation`: an object of exactly `schema` (a non-empty string path) and `locate_absence_at` (a non-empty string), both required (quire-rs FR-069). Whether the path resolves and whether `locate_absence_at` names a `yield_pattern.match` key are checked by the loader.
 
 - A locator `assert` SHALL additionally declare, as the quire-rs `LocatorAssert` reader does, `optional_columns` (list of strings), `max_rows` (integer, at least 0), `matches` (non-empty string), `choices` (list of strings), `column_choices` (header to list of strings), `column_patterns` (header to non-empty string), `from_vocabulary` (non-empty string) and `column_vocabularies` (header to non-empty string), and SHALL refuse a value of another type. It MAY declare `key_product`: a non-empty `keys` map, and optional `references` map, from a column header to `{section, column}`.
@@ -115,7 +126,9 @@ The scalar-or-list `section` is one named definition (`SectionList` for the list
 | FR-149-AC-14 | The keys of the manifest root, `traceability`, each traceability entry and the locator `assert` equal the keys the pinned quire-rs reader declares, read from the reader at test time. | Test (TC-2652) |
 | FR-149-AC-15 | A `path_policies` or `path_families` entry with an unknown direction, confidence, declaration or edge-field type, a missing member, or an empty `id`, `version`, `verb`, `from_types`, `to_types` or `declarations` is refused. | Test (TC-2653) |
 | FR-149-AC-16 | A locator `assert` with `key_product` and an artifact type with `allowed_links` as a list or as a map are accepted; a `key_product` with no `keys`, a source missing `section` or `column` and an `allowed_links` that is a string are refused. | Test (TC-2654) |
+| FR-149-AC-17 | A manifest with `evidence_kinds` and a type with `provides` that names a field, a field with values and a link is accepted. A kind without `description` or `facts`, with an empty `facts`, a blank text or an extra member, a provided kind without facts, and a place that is a list, has a `field` without `is`, an empty `is`, or both `field` and `link` are refused. | Test (TC-2650, TC-2651) |
+| FR-149-AC-18 | `to_require` on a required relation and `require` on a flow step are accepted; an empty list, a test without `field`, with neither or both of `none_of` and `in_effect`, an empty `none_of` and `in_effect: false` are refused. | Test (TC-2650, TC-2651) |
 
 ## Dependencies
 
-- **Referenced**: [FR-142](./FR-142-declare-construct-kinds-as-module-data.md) (object-type declarations in the same manifest), quoin FR-073 (the `data_schema` reference form), quire-rs FR-043, FR-047, FR-048, FR-050, FR-052, FR-054, FR-056, FR-058 (`where`), FR-069 (`record_validation`), FR-090 and FR-091 (field rules), FR-096 (flow rules) and FR-103 (path queries) (the typed readers)
+- **Referenced**: [FR-142](./FR-142-declare-construct-kinds-as-module-data.md) (object-type declarations in the same manifest), quoin FR-073 (the `data_schema` reference form), quire-rs FR-043, FR-047, FR-048, FR-050, FR-052, FR-054, FR-056, FR-058 (`where`), FR-069 (`record_validation`), FR-090 and FR-091 (field rules), FR-096 (flow rules), FR-103 (path queries), FR-105 (endpoint tests) and FR-106 (evidence kinds) (the typed readers)
