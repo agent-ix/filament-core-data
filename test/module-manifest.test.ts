@@ -631,7 +631,9 @@ describe("traceability", () => {
 		);
 		rejects(
 			trace({
-				trace_tags: { markers: [{ name: "m", language: "go", pattern: "x" }] },
+				trace_tags: {
+					markers: [{ name: "m", language: "cobol", pattern: "x" }],
+				},
 			}),
 			`${T}/trace_tags/markers/0/language`,
 			"enum",

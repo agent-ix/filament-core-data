@@ -5,6 +5,12 @@ version before it. A change is `breaking` when a document that the version
 before accepts can be refused, `additive` when further documents are accepted,
 and `patch` when the same documents are accepted. No `$id` changes.
 
+## 0.9.0
+
+- additive: `module-manifest`: `evidence_kinds`, and `provides` on a type.
+- additive: `module-manifest`: `to_require` on a required relation, and `require` on a step of a flow rule.
+- additive: `module-manifest`: the Ada, C#, Java and Go trace tag forms, and `c_macro` on a C or C++ form.
+
 ## 0.8.0
 
 - additive: `common` and `module-manifest`: the targets `java`, `csharp` and `c99`.

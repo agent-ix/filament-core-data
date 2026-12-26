@@ -11,7 +11,7 @@ use quire_rs::extract::locator::LocatorAssert;
 use quire_rs::loader::manifest::Manifest;
 use quire_rs::path_query::{PathFamily, PathPolicy, PolicyDisposition};
 use quire_rs::traceability as model;
-use quire_rs::Registry;
+use quire_rs::{EvidenceKindDef, Registry};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
@@ -64,7 +64,7 @@ fn reader_refusal(manifest: &Value) -> Option<String> {
 }
 
 #[test]
-#[trace("TC-2650", "FR-149-AC-12")]
+#[trace("TC-2650", "FR-149-AC-12", "FR-149-AC-17", "FR-149-AC-18")]
 fn tc_2650_a_manifest_with_every_key_is_accepted_and_loaded_whole() {
     let manifest: Value = serde_json::from_str(EVERY_KEY).unwrap();
     assert_eq!(refusals(&manifest), Vec::<String>::new());
@@ -107,7 +107,7 @@ fn broken(manifest: &Value, change: &Value) -> Value {
 }
 
 #[test]
-#[trace("TC-2651", "FR-149-AC-13")]
+#[trace("TC-2651", "FR-149-AC-13", "FR-149-AC-17", "FR-149-AC-18")]
 fn tc_2651_each_broken_rule_is_refused_by_the_schema_and_by_the_reader() {
     let manifest: Value = serde_json::from_str(EVERY_KEY).unwrap();
     let changes: Vec<Value> = serde_json::from_str(BROKEN).unwrap();
@@ -175,6 +175,7 @@ fn reader_keys() -> BTreeMap<&'static str, BTreeSet<String>> {
 
     BTreeMap::from([
         ("", keys_of::<Manifest>(probe())),
+        ("EvidenceKindEntry", keys_of::<EvidenceKindDef>(probe())),
         ("LocatorAssert", keys_of::<LocatorAssert>(probe())),
         (
             "KeyProduct",
@@ -312,8 +313,8 @@ fn tc_2652_the_schema_and_the_reader_declare_the_same_keys() {
     }
 
     // A definition under `traceability` that no line above compares would let
-    // a key pass unseen. The reader checks the two conditions by hand and
-    // names no key list for them.
+    // a key pass unseen. The reader checks the two conditions and the endpoint
+    // test by hand and names no key list for them.
     let mut found = BTreeSet::new();
     reachable(&schema, &schema["$defs"]["TraceabilityModel"], &mut found);
     let uncompared = found
@@ -321,5 +322,8 @@ fn tc_2652_the_schema_and_the_reader_declare_the_same_keys() {
         .filter(|name| schema["$defs"][name]["properties"].is_object())
         .filter(|name| !reader.contains_key(name))
         .collect::<Vec<_>>();
-    assert_eq!(uncompared, ["EdgeCondition", "WhereSelector"]);
+    assert_eq!(
+        uncompared,
+        ["EdgeCondition", "EndpointTest", "WhereSelector"]
+    );
 }

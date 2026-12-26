@@ -10,6 +10,22 @@
 			"data_schema": {
 				"type": "object",
 				"properties": { "priority": { "type": "string" } }
+			},
+			"allowed_links": { "implements": ["StR"] },
+			"body_extraction": {
+				"yield_pattern": {
+					"match": {
+						"priority": { "from": "frontmatter_field", "path": ["priority"] },
+						"status": { "from": "frontmatter_field", "path": ["status"] }
+					}
+				}
+			},
+			"provides": {
+				"approved-requirement": {
+					"priority": "priority",
+					"approval": { "field": "status", "is": ["approved"] },
+					"origin": { "link": "implements" }
+				}
 			}
 		},
 		{
@@ -66,6 +82,16 @@
 			"category": "traceability"
 		},
 		"verifies": { "description": "verifies", "category": "traceability" }
+	},
+	"evidence_kinds": {
+		"approved-requirement": {
+			"description": "A requirement that somebody approved.",
+			"facts": {
+				"priority": "How much it matters.",
+				"approval": "Somebody approved it.",
+				"origin": "What it comes from."
+			}
+		}
 	},
 	"traceability": {
 		"exclude": ["fixtures/**"],
@@ -185,6 +211,43 @@
 					"language": "cpp",
 					"syntax": "comment",
 					"pattern": "// trace: (.*)"
+				},
+				{
+					"name": "c-macro",
+					"language": "c",
+					"syntax": "c_macro",
+					"pattern": "TRACE\\((.*)\\)"
+				},
+				{
+					"name": "cpp-macro",
+					"language": "cpp",
+					"syntax": "c_macro",
+					"pattern": "TRACE\\((.*)\\)"
+				},
+				{
+					"name": "ada",
+					"language": "ada",
+					"syntax": "comment",
+					"pattern": "-- trace: (.*)"
+				},
+				{
+					"name": "csharp",
+					"language": "csharp",
+					"syntax": "csharp_attribute",
+					"pattern": "Trace\\((.*)\\)"
+				},
+				{
+					"name": "java",
+					"language": "java",
+					"syntax": "java_annotation",
+					"pattern": "@Trace\\((.*)\\)"
+				},
+				{
+					"name": "go",
+					"language": "go",
+					"syntax": "go_call",
+					"pattern": "trace\\(t, (.*)\\)",
+					"template": "trace(t, {ids})"
 				}
 			],
 			"implements": [
@@ -227,6 +290,36 @@
 				{
 					"name": "cpp-implements",
 					"language": "cpp",
+					"syntax": "comment",
+					"pattern": "// implements: (.*)"
+				},
+				{
+					"name": "c-macro-implements",
+					"language": "c",
+					"syntax": "c_macro",
+					"pattern": "IMPLEMENTS\\((.*)\\)"
+				},
+				{
+					"name": "ada-implements",
+					"language": "ada",
+					"syntax": "comment",
+					"pattern": "-- implements: (.*)"
+				},
+				{
+					"name": "csharp-implements",
+					"language": "csharp",
+					"syntax": "csharp_attribute",
+					"pattern": "Implements\\((.*)\\)"
+				},
+				{
+					"name": "java-implements",
+					"language": "java",
+					"syntax": "java_annotation",
+					"pattern": "@Implements\\((.*)\\)"
+				},
+				{
+					"name": "go-implements",
+					"language": "go",
 					"syntax": "comment",
 					"pattern": "// implements: (.*)"
 				}
@@ -286,6 +379,10 @@
 				"exclude": ["drafts/**"],
 				"where": { "field": "status", "values": ["approved"] },
 				"to_where": { "field": "status", "values": ["approved"] },
+				"to_require": [
+					{ "field": "status", "none_of": ["draft"] },
+					{ "field": "validity_interval", "in_effect": true }
+				],
 				"when_any": [
 					{ "verb": "depends_on", "direction": "incoming", "other": ["NFR"] }
 				],
@@ -372,7 +469,15 @@
 					{ "path": [], "field": "status", "any_of": ["draft"] },
 					{
 						"path": [
-							{ "edge": "verifies", "direction": "incoming", "to": ["TC"] }
+							{
+								"edge": "verifies",
+								"direction": "incoming",
+								"to": ["TC"],
+								"require": [
+									{ "field": "status", "none_of": ["draft"] },
+									{ "field": "validity_interval", "in_effect": true }
+								]
+							}
 						],
 						"field": "status",
 						"any_of": ["planned"]

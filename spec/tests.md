@@ -2379,8 +2379,8 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2616 | Compare two bundles built from the same input in different directories | Integration | P0 | FR-191-AC-8 |
 | TC-2617 | Build the presence codec wheel and refuse a wheel that differs from the module's pin and a published build without a pin | Integration | P0 | FR-191-AC-9 |
 | TC-2618 | Refuse unknown members in the declaration input and the release record | Unit | P0 | FR-191-AC-10 |
-| TC-2650 | A manifest with every `traceability` key and member is accepted by the schema and loads in the pinned quire-rs reader with no dropped declaration. | Integration | P0 | FR-149-AC-12 |
-| TC-2651 | Each single rule-breaking change to that manifest is refused by the schema at the changed entry and refused or dropped by the pinned quire-rs reader. | Integration | P0 | FR-149-AC-13 |
+| TC-2650 | A manifest with every `traceability` key and member is accepted by the schema and loads in the pinned quire-rs reader with no dropped declaration. | Integration | P0 | FR-149-AC-12, FR-149-AC-17, FR-149-AC-18 |
+| TC-2651 | Each single rule-breaking change to that manifest is refused by the schema at the changed entry and refused or dropped by the pinned quire-rs reader. | Integration | P0 | FR-149-AC-13, FR-149-AC-17, FR-149-AC-18 |
 | TC-2652 | The schema's manifest, traceability and locator `assert` keys equal the keys that the pinned quire-rs reader declares, read from its deserializers. | Integration | P0 | FR-149-AC-14 |
 | TC-2653 | `path_policies` and `path_families` refuse unknown directions, confidences, declarations and edge-field types, missing members and empty values. | Unit | P0 | FR-149-AC-15 |
 | TC-2654 | `key_product` and both forms of an artifact type's `allowed_links` are accepted, and malformed ones are refused. | Unit | P0 | FR-149-AC-16 |
