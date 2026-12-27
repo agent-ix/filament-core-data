@@ -199,6 +199,7 @@ impl Staging<'_> {
         Ok(built)
     }
 
+    #[implements("FR-190-AC-1")]
     fn assemble(&self, bundle: &Path, built: &Path) -> Result<()> {
         let everything = |_: &Path| true;
         for command in COMMANDS {
