@@ -443,6 +443,39 @@ fn referenced_field_constraints_remain_on_the_field() {
     assert_eq!(field["constraints"][0]["operands"]["regex"], "\\S");
 }
 
+#[trace("FR-155-AC-14")]
+#[test]
+fn mixed_reference_and_array_union_lowers_as_untagged() {
+    let provider = json!({
+        "$id":"https://example.org/NonBlankText.json",
+        "type":"string",
+        "minLength":1
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "controller":{"anyOf":[
+                {"$ref":"https://example.org/NonBlankText.json"},
+                {"type":"array","items":{"$ref":"https://example.org/NonBlankText.json"},"minItems":1}
+            ]}
+        },"required":["controller"]}}]),
+        &BTreeMap::from([("schemas/NonBlankText.json".into(), provider)]),
+    )
+    .unwrap();
+    let union = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "union")
+        .expect("mixed reference and array union");
+    assert_eq!(union["representation"], "untagged");
+    assert_eq!(union["variants"].as_array().unwrap().len(), 2);
+    assert!(ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|ty| ty["kind"] == "sequence"));
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {

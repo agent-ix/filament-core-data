@@ -64,6 +64,22 @@ fn property_shape(schema: &Value) -> Result<(Cow<'_, Value>, bool), &'static str
             return Ok((Cow::Borrowed(schema), false));
         }
     }
+    if branches.iter().all(|branch| {
+        branch.as_object().is_some_and(|object| {
+            object.len() == 1 && object.get("$ref").and_then(Value::as_str).is_some()
+                || object.get("type").and_then(Value::as_str) == Some("array")
+                    && object
+                        .get("items")
+                        .and_then(|items| items.get("$ref"))
+                        .is_some()
+                    && object.keys().all(|key| {
+                        matches!(key.as_str(), "type" | "items" | "minItems" | "uniqueItems")
+                            || annotation(key)
+                    })
+        })
+    }) {
+        return Ok((Cow::Borrowed(schema), false));
+    }
     let mut seen = BTreeSet::new();
     let mut values = Vec::new();
     for branch in branches {
@@ -244,15 +260,27 @@ impl<'a> Graph<'a> {
                 || !branches.iter().all(|branch| {
                     branch.as_object().is_some_and(|branch| {
                         branch.len() == 1 && branch.get("$ref").and_then(Value::as_str).is_some()
+                            || branch.get("type").and_then(Value::as_str) == Some("array")
+                                && branch
+                                    .get("items")
+                                    .and_then(|items| items.get("$ref"))
+                                    .is_some()
+                                && branch.keys().all(|key| {
+                                    matches!(
+                                        key.as_str(),
+                                        "type" | "items" | "minItems" | "uniqueItems"
+                                    ) || annotation(key)
+                                })
                     })
                 })
             {
                 return Err("unsupported anyOf schema".into());
             }
             let mut references = BTreeSet::new();
-            if !branches.iter().all(|branch| {
-                references.insert(branch["$ref"].as_str().expect("checked reference"))
-            }) {
+            if !branches
+                .iter()
+                .all(|branch| references.insert(branch.to_string()))
+            {
                 return Err("anyOf schema has duplicate references".into());
             }
         }
@@ -403,13 +431,27 @@ impl<'a> Graph<'a> {
             let mut variants = Vec::new();
             let mut names = BTreeSet::new();
             for branch in branches {
-                let url = branch["$ref"].as_str().ok_or("expected reference union")?;
-                let suffix = url
-                    .rsplit('/')
-                    .next()
-                    .and_then(|file| file.strip_suffix(".json"))
-                    .ok_or("invalid union reference")?;
-                let label = super::public_name(name, suffix)?;
+                let label = if let Some(url) = branch["$ref"].as_str() {
+                    let suffix = url
+                        .rsplit('/')
+                        .next()
+                        .and_then(|file| file.strip_suffix(".json"))
+                        .ok_or("invalid union reference")?;
+                    super::public_name(name, suffix)?
+                } else if branch["type"] == "array" {
+                    let url = branch
+                        .pointer("/items/$ref")
+                        .and_then(Value::as_str)
+                        .ok_or("expected array item reference")?;
+                    let suffix = url
+                        .rsplit('/')
+                        .next()
+                        .and_then(|file| file.strip_suffix(".json"))
+                        .ok_or("invalid array item reference")?;
+                    super::public_name(name, &format!("{suffix}List"))?
+                } else {
+                    return Err(format!("{path}: expected reference or array union branch"));
+                };
                 if !names.insert(label.clone()) {
                     return Err(format!("{path}: duplicate union member {label}"));
                 }
@@ -501,6 +543,32 @@ impl<'a> Graph<'a> {
                 json!("string"),
                 vec![constraint],
             );
+        }
+        if schema["type"] == "array" {
+            let minimum = schema.get("minItems").and_then(Value::as_u64).unwrap_or(0);
+            if minimum > 1 {
+                return Err(format!("{path}: array minItems above one is unsupported"));
+            }
+            let target = self.reference(
+                &super::public_name(name, "Item")?,
+                path,
+                schema
+                    .get("items")
+                    .ok_or_else(|| format!("{path}: array has no items"))?,
+            )?;
+            let mut constraints = Vec::new();
+            let id = self.identity(name);
+            if minimum == 1 {
+                constraints.push(json!({"identity":format!("{id}/constraint/nonEmpty"),
+                    "keyword":"nonEmpty","appliesTo":id,"operands":{},
+                    "diagnosticCode":"agent-ix.compiler.NON_EMPTY","origin":self.origin(path)}));
+            }
+            if schema["uniqueItems"] == true {
+                constraints.push(json!({"identity":format!("{id}/constraint/unique"),
+                    "keyword":"unique","appliesTo":id,"operands":{},
+                    "diagnosticCode":"agent-ix.compiler.UNIQUE","origin":self.origin(path)}));
+            }
+            return self.insert(name, path, "sequence", "items", json!(target), constraints);
         }
         let kind = match schema["type"].as_str() {
             Some("object")
