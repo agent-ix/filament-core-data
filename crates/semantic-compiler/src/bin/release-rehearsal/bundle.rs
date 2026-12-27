@@ -224,8 +224,12 @@ impl Staging<'_> {
         let modules = support.join("node_modules");
         node_packages(&self.source.join("node_modules"), &modules)?;
         let biome = biome_package().ok_or_else(|| invalid("Biome has no package for this host"))?;
+        let biome_link = self.biome_launcher()?.with_file_name(biome);
+        let biome_source = biome_link
+            .canonicalize()
+            .map_err(|error| invalid(format!("{}: {error}", biome_link.display())))?;
         copy(
-            &self.biome_launcher()?.with_file_name(biome),
+            &biome_source,
             &modules.join("@biomejs").join(biome),
             &everything,
         )?;
