@@ -127,7 +127,7 @@ describe("the oracle's schema-violation sites", () => {
 			layer.schemaRegistry() as Map<string, Json>,
 		) as Map<string, Json>;
 		const ir =
-			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json";
+			"https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json";
 		const flattened = structuredClone(registry.get(ir)) as Json;
 		const defs = flattened.$defs as Record<string, Json>;
 		const constraints = (defs.typeDefinition.properties as Record<string, Json>)

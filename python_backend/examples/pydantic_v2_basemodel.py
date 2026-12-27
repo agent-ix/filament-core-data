@@ -10,7 +10,7 @@ from python_backend.generated.pydantic_v2_basemodel import common_schema
 
 CONFORMING: dict[str, Any] = {
     "sourceIdentity": "ix://agent-ix/filament-core-data",
-    "path": "schema/semantic/v1/common.schema.json",
+    "path": "schema/semantic/v2/common.schema.json",
     "startLine": 1,
     "startColumn": 1,
 }

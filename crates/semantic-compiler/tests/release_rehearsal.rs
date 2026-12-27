@@ -203,16 +203,21 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
         let schema = compiler["schemaSubjects"]
             .as_array()
             .ok_or("missing archived schemas")?;
-        let archived_schema = run
-            .join(directory)
-            .join("unpacked/source/schema/semantic/v1/semantic-ir.schema.json");
-        let digest = format!("{:x}", Sha256::digest(fs::read(&archived_schema)?));
-        assert!(schema.iter().any(|row| {
-            row["path"]
-                .as_str()
-                .is_some_and(|path| Path::new(path) == archived_schema)
-                && row["sha256"] == digest
-        }));
+        let archive_schemas = run.join(directory).join("unpacked/source/schema/semantic");
+        for segment in ["v1", "v2"] {
+            let schema_dir = archive_schemas.join(segment);
+            if segment == "v2" && !schema_dir.try_exists()? {
+                continue;
+            }
+            let archived_schema = schema_dir.join("semantic-ir.schema.json");
+            let digest = format!("{:x}", Sha256::digest(fs::read(&archived_schema)?));
+            assert!(schema.iter().any(|row| {
+                row["path"]
+                    .as_str()
+                    .is_some_and(|path| Path::new(path) == archived_schema)
+                    && row["sha256"] == digest
+            }));
+        }
         let refusal = document(&run, &format!("{directory}/source-substitution.json"))?;
         assert!(refusal["refusal"]
             .as_str()

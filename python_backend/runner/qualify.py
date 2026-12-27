@@ -107,7 +107,7 @@ def mismatches(
 
 def _published_set() -> Prepared:
     return prepare_input_set(
-        sorted((ROOT.parent / "schema" / "semantic" / "v1").glob("*.schema.json"))
+        sorted((ROOT.parent / "schema" / "semantic" / "v2").glob("*.schema.json"))
     )
 
 
@@ -208,7 +208,7 @@ def build() -> tuple[dict[str, Any], dict[str, Any]]:
                 "publishedSetCensus": census,
                 "evidence": {
                     "probes": "python_backend/qualification/probes/",
-                    "publishedSet": "schema/semantic/v1/*.schema.json",
+                    "publishedSet": "schema/semantic/v2/*.schema.json",
                 },
             }
         )

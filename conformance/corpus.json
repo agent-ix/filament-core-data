@@ -8,7 +8,7 @@
 	"repeatLimit": 512,
 	"contractArtifacts": [
 		"docs/semantic-data-system/",
-		"schema/semantic/v1/",
+		"schema/semantic/v2/",
 		"fixtures/semantic/v1/"
 	],
 	"familyPrefixes": {
@@ -40,7 +40,7 @@
 			"title": "The IR envelope and its contract version",
 			"family": "envelope",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "schema",
@@ -59,8 +59,8 @@
 			"title": "Stable semantic identity and document-wide uniqueness",
 			"family": "identity",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
-				"schema/semantic/v1/common.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
+				"schema/semantic/v2/common.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "cross-field",
@@ -72,7 +72,7 @@
 			"title": "The closed scalar vocabulary",
 			"family": "scalar",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "schema",
@@ -84,7 +84,7 @@
 			"title": "Alias definitions and their resolution",
 			"family": "alias",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "cross-field",
@@ -96,7 +96,7 @@
 			"title": "Enumerations and their variants",
 			"family": "enum",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "schema",
@@ -108,7 +108,7 @@
 			"title": "Sequences and maps over one element type",
 			"family": "sequence-map",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "cross-field",
@@ -120,7 +120,7 @@
 			"title": "Discriminated unions and their payload types",
 			"family": "union",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "cross-field",
@@ -132,7 +132,7 @@
 			"title": "Semantic references between definitions",
 			"family": "reference",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "cross-field",
@@ -144,7 +144,7 @@
 			"title": "Presence, nullability, and multiplicity as independent members",
 			"family": "field-presence",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md",
 				"fixtures/semantic/v1/negative/reader-cases.json"
 			],
@@ -157,7 +157,7 @@
 			"title": "No, semantic, representation, and migration defaults",
 			"family": "field-default",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "schema",
@@ -169,7 +169,7 @@
 			"title": "UCUM units on scalar-resolved fields",
 			"family": "unit",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md",
 				"fixtures/semantic/v1/negative/reader-cases.json"
 			],
@@ -182,7 +182,7 @@
 			"title": "The closed constraint keyword vocabulary and its applicability",
 			"family": "constraint",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md",
 				"fixtures/semantic/v1/negative/reader-cases.json"
 			],
@@ -195,7 +195,7 @@
 			"title": "Recursive type graphs, alias cycles, and the depth bound",
 			"family": "recursion",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md",
 				"fixtures/semantic/v1/negative/reader-cases.json"
 			],
@@ -208,7 +208,7 @@
 			"title": "First-class relationships and acyclic composite graphs",
 			"family": "relationship",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md",
 				"fixtures/semantic/v1/negative/reader-cases.json"
 			],
@@ -221,7 +221,7 @@
 			"title": "Operations, parameters, returns, and clause binding",
 			"family": "operation",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md",
 				"fixtures/semantic/v1/negative/reader-cases.json"
 			],
@@ -234,7 +234,7 @@
 			"title": "Opaque formal clauses and their spans",
 			"family": "clause",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md",
 				"fixtures/semantic/v1/negative/reader-cases.json"
 			],
@@ -247,8 +247,8 @@
 			"title": "Source loci and generated origins",
 			"family": "provenance",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
-				"schema/semantic/v1/common.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
+				"schema/semantic/v2/common.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "schema",
@@ -260,8 +260,8 @@
 			"title": "Preserve, reject, and surface unknown policy",
 			"family": "unknown",
 			"sources": [
-				"schema/semantic/v1/semantic-ir.schema.json",
-				"schema/semantic/v1/common.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
+				"schema/semantic/v2/common.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "schema",
@@ -273,8 +273,8 @@
 			"title": "Extensions and required capability against consumer policy",
 			"family": "extension",
 			"sources": [
-				"schema/semantic/v1/common.schema.json",
-				"schema/semantic/v1/consumer-policy.schema.json",
+				"schema/semantic/v2/common.schema.json",
+				"schema/semantic/v2/consumer-policy.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "cross-field",
@@ -286,10 +286,10 @@
 			"title": "Package identity, imports, exports, mappings, and declared loss",
 			"family": "package",
 			"sources": [
-				"schema/semantic/v1/package-manifest.schema.json",
+				"schema/semantic/v2/package-manifest.schema.json",
 				"conformance/schema/package-graph.schema.json",
-				"schema/semantic/v1/mapping.schema.json",
-				"schema/semantic/v1/profile.schema.json",
+				"schema/semantic/v2/mapping.schema.json",
+				"schema/semantic/v2/profile.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "cross-field",
@@ -301,7 +301,7 @@
 			"title": "IR-surface compatibility classification",
 			"family": "compatibility",
 			"sources": [
-				"schema/semantic/v1/compatibility-report.schema.json",
+				"schema/semantic/v2/compatibility-report.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"decidedBy": "compatibility",

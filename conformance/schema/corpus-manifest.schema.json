@@ -19,7 +19,7 @@
 	],
 	"properties": {
 		"corpusVersion": {
-			"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/semver"
+			"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/semver"
 		},
 		"contractVersions": {
 			"type": "array",

@@ -14,7 +14,7 @@ from python_backend.generated.msgspec_struct import common_schema
 
 CONFORMING = (
     b'{"sourceIdentity": "ix://agent-ix/filament-core-data",'
-    b' "path": "schema/semantic/v1/common.schema.json",'
+    b' "path": "schema/semantic/v2/common.schema.json",'
     b' "startLine": 1, "startColumn": 1}'
 )
 

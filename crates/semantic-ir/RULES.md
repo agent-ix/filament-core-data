@@ -2,7 +2,7 @@
 
 FR-059-CON-1 confines this crate's sources to three artifacts:
 
-- `schema/semantic/v1/*.json`
+- `schema/semantic/v2/*.json`
 - `docs/semantic-data-system/contracts-v1.md`
 - `conformance/diagnostic-codes.json`
 
@@ -56,7 +56,7 @@ documents at run time. Two published clauses shape it.
 |---|---|
 | A violation is reported once, at the deepest failing instance location, with any location that is a strict prefix of another dropped. | `spec/functional/FR-036`: "one diagnostic per distinct failing instance location, discarding any location that is a strict prefix of another reported location, so that one violation inside a `oneOf` or `allOf` cascade yields one diagnostic at the deepest failing node." |
 | When the schema layer produces any diagnostic, it is the only layer that speaks. | Same requirement: "return only the schema layer's diagnostics when that layer produced any, so that a schema-decided case is decided once." |
-| A schema discriminated by a member is walked by that member: `origin` by `source`/`generated`, `constraint` by `keyword`, `typeDefinition` by `kind`. | `schema/semantic/v1/semantic-ir.schema.json` `$defs.origin` (a two-branch `oneOf`), `$defs.constraint` (a six-branch `oneOf` whose branches are disjoint on `keyword`), and `$defs.typeDefinition`'s `allOf` of `if`/`then` on `kind`. Walking the discriminator is what makes the reported location the deepest failing node rather than every branch's. |
+| A schema discriminated by a member is walked by that member: `origin` by `source`/`generated`, `constraint` by `keyword`, `typeDefinition` by `kind`. | `schema/semantic/v2/semantic-ir.schema.json` `$defs.origin` (a two-branch `oneOf`), `$defs.constraint` (a six-branch `oneOf` whose branches are disjoint on `keyword`), and `$defs.typeDefinition`'s `allOf` of `if`/`then` on `kind`. Walking the discriminator is what makes the reported location the deepest failing node rather than every branch's. |
 | A keyword outside the closed constraint set is reported at the constraint object, not at `/keyword`. | It matches no `oneOf` branch, so the failing location is the object; `conformance/cases/constraint/CONS-005.json` is the corpus's own statement of the same reading. |
 | A `sourceLocus` `path` is decided structurally. It is non-empty and relative, with no drive prefix, backslash, parent segment, NUL, or line terminator. | `common.schema.json#/$defs/sourceLocus` states the same rule using ECMAScript lookaheads. GAP-002 records that those lookaheads cannot compile under RE2. |
 
@@ -214,7 +214,7 @@ first time and before any file under `conformance/oracle/` was opened:
 None outstanding. No question arose during this work that could only have been
 answered by reading `conformance/oracle/` or `src/compiler/ir/`; every rule
 above resolves to a clause in `contracts-v1.md`, a locator in
-`schema/semantic/v1/`, a row of `conformance/diagnostic-codes.json`, or a
+`schema/semantic/v2/`, a row of `conformance/diagnostic-codes.json`, or a
 requirement under `spec/`.
 
 ## Clock, dimensions and units (FR-146 / IR-991)

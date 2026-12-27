@@ -4,7 +4,7 @@
 		{
 			"id": "GAP-002",
 			"title": "The `sourceLocus` path pattern cannot compile under RE2",
-			"artifacts": ["schema/semantic/v1/common.schema.json"],
+			"artifacts": ["schema/semantic/v2/common.schema.json"],
 			"finding": "`common.schema.json#/$defs/sourceLocus` constrains `path` with `^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$`, four ECMAScript lookaheads.",
 			"consequence": "Every reader without ECMAScript lookahead hand-writes and proves the check, which is a second place for the rule to drift. The Rust reader does (FR-057), and answers PROV-002 supported and matched.",
 			"corpusDisposition": "The oracle checks the published path pattern when deciding whether a locus is usable. Rust readers check the path rules structurally and the generated Rust validator is compared with the published pattern.",
@@ -15,7 +15,7 @@
 		{
 			"id": "GAP-003",
 			"title": "The published diagnostic has no member for a location inside the document",
-			"artifacts": ["schema/semantic/v1/common.schema.json"],
+			"artifacts": ["schema/semantic/v2/common.schema.json"],
 			"finding": "`common.schema.json#/$defs/diagnostic` is sealed with `additionalProperties: false` and locates only by `locus`, a source-file position.",
 			"consequence": "A JSON-level checker, and every negative fixture that addresses a node, has nowhere contract-defined to put an RFC 6901 instance pointer. The merged readers invented a dotted `path`; this corpus carries an RFC 6901 `pointer` beside the diagnostic rather than inside it. Two implementations will disagree on where that information lives.",
 			"corpusDisposition": "The corpus keeps the published diagnostic verbatim and carries `pointer` as corpus metadata beside it.",
@@ -27,7 +27,7 @@
 			"id": "GAP-005",
 			"title": "Three constructs issue #20 names have no IR node",
 			"artifacts": [
-				"schema/semantic/v1/semantic-ir.schema.json",
+				"schema/semantic/v2/semantic-ir.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"finding": "Issue #20's deliverables list generics, renames, and deprecations. The IR has no node for a generic type parameter, no rename record, and no deprecation member.",
@@ -41,7 +41,7 @@
 			"id": "GAP-006",
 			"title": "`resultState` carries values no rule assigns",
 			"artifacts": [
-				"schema/semantic/v1/common.schema.json",
+				"schema/semantic/v2/common.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"finding": "`common.schema.json#/$defs/resultState` admits `partial` and `unsupported`; `contracts-v1.md` says an invalid, unsupported, or unavailable result emits zero files and at least one diagnostic, but nothing says when a compiler returns `partial` rather than `lossy`, or `unsupported` rather than `invalid`.",
@@ -55,8 +55,8 @@
 			"id": "GAP-007",
 			"title": "A consumer policy cannot say which capabilities it admits",
 			"artifacts": [
-				"schema/semantic/v1/consumer-policy.schema.json",
-				"schema/semantic/v1/common.schema.json",
+				"schema/semantic/v2/consumer-policy.schema.json",
+				"schema/semantic/v2/common.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"finding": "`common.schema.json#/$defs/extension` carries `capability`, and `contracts-v1.md` says unknown required capabilities fail; `consumer-policy.schema.json` has `unknownExtensions` and `exports` but no capability member.",
@@ -71,7 +71,7 @@
 			"title": "The constraint applicability table is named but not published",
 			"artifacts": [
 				"docs/semantic-data-system/contracts-v1.md",
-				"schema/semantic/v1/semantic-ir.schema.json"
+				"schema/semantic/v2/semantic-ir.schema.json"
 			],
 			"finding": "`contracts-v1.md` says the keyword set carries 'typed operands per keyword and an applicability table over the resolved kind'. No artifact publishes the table.",
 			"consequence": "Every implementation reconstructs it, and this corpus reconstructed it too. A disagreement between two backends about whether `nonEmpty` applies to a map is a disagreement about an unpublished rule.",
@@ -84,7 +84,7 @@
 			"id": "GAP-010",
 			"title": "The unknown-policy tightening direction is not ordered",
 			"artifacts": [
-				"schema/semantic/v1/common.schema.json",
+				"schema/semantic/v2/common.schema.json",
 				"docs/semantic-data-system/contracts-v1.md"
 			],
 			"finding": "`contracts-v1.md` calls unknown-policy tightening breaking; `common.schema.json#/$defs/unknownPolicy` lists `preserve`, `reject`, and `surface` with no ordering.",

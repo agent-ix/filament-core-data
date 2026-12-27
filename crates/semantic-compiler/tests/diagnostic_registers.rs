@@ -136,7 +136,7 @@ fn rust_mapping_rows_cover_the_published_axes_and_reach_the_rendered_page() {
     let mapping: Value =
         serde_json::from_str(include_str!("../data/rust-serde/mapping-table.json")).unwrap();
     let vocabulary: Value = serde_json::from_str(include_str!(
-        "../../../schema/semantic/v1/construct-vocabulary.json"
+        "../../../schema/semantic/v2/construct-vocabulary.json"
     ))
     .unwrap();
     let rows = mapping["rows"].as_array().unwrap();

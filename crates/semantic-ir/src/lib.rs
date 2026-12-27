@@ -1,6 +1,6 @@
-//! Independent Rust reader for the Filament semantic IR v1 contract.
+//! Independent Rust reader for the current Filament semantic IR contract.
 //!
-//! Every rule this crate decides is derived from `schema/semantic/v1/*.json`,
+//! Every rule this crate decides is derived from `schema/semantic/v2/*.json`,
 //! `docs/semantic-data-system/contracts-v1.md`, and
 //! `conformance/diagnostic-codes.json`, and from nothing else.
 //! `crates/semantic-ir/RULES.md` beside this file records the derivation source

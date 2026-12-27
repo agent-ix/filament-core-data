@@ -86,13 +86,21 @@ impl Compiler {
         .into_iter()
         .map(|path| Subject::new(source.join(path)))
         .collect::<Result<Vec<_>>>()?;
-        let mut schema_subjects = fs::read_dir(source.join("schema/semantic/v1"))?
-            .collect::<std::io::Result<Vec<_>>>()?
-            .into_iter()
-            .map(|entry| entry.path())
-            .filter(|path| path.extension().is_some_and(|suffix| suffix == "json"))
-            .map(Subject::new)
-            .collect::<Result<Vec<_>>>()?;
+        let schema_root = source.join("schema/semantic");
+        let mut schema_dirs = vec![schema_root.join("v1")];
+        let current = schema_root.join("v2");
+        if current.try_exists()? {
+            schema_dirs.push(current);
+        }
+        let mut schema_subjects = Vec::new();
+        for directory in schema_dirs {
+            for entry in fs::read_dir(directory)? {
+                let path = entry?.path();
+                if path.extension().is_some_and(|suffix| suffix == "json") {
+                    schema_subjects.push(Subject::new(path)?);
+                }
+            }
+        }
         schema_subjects.sort_by(|left, right| left.path.cmp(&right.path));
         let metadata = root.join("cargo-metadata.json");
         logged(

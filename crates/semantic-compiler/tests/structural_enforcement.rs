@@ -4975,11 +4975,11 @@ fn state_field_reader_and_schema_admit_the_binding_and_refuse_incompatible_forms
     admitted(&defaulted);
 
     let common: Value = serde_json::from_str(include_str!(
-        "../../../schema/semantic/v1/common.schema.json"
+        "../../../schema/semantic/v2/common.schema.json"
     ))
     .unwrap();
     let root: Value = serde_json::from_str(include_str!(
-        "../../../schema/semantic/v1/semantic-ir.schema.json"
+        "../../../schema/semantic/v2/semantic-ir.schema.json"
     ))
     .unwrap();
     let identity = common["$id"].as_str().unwrap().to_owned();

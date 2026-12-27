@@ -8,8 +8,8 @@
 			"decidedBy": "schema",
 			"sources": [
 				"docs/semantic-data-system/contracts-v1.md",
-				"schema/semantic/v1/semantic-ir.schema.json",
-				"schema/semantic/v1/common.schema.json"
+				"schema/semantic/v2/semantic-ir.schema.json",
+				"schema/semantic/v2/common.schema.json"
 			],
 			"rule": "A value the published v1 schema for its bundle member rejects, reported at the deepest failing instance location.",
 			"citation": "All identifiers below are rooted at",
@@ -71,7 +71,7 @@
 			"decidedBy": "cross-field",
 			"sources": [
 				"docs/semantic-data-system/contracts-v1.md",
-				"schema/semantic/v1/semantic-ir.schema.json"
+				"schema/semantic/v2/semantic-ir.schema.json"
 			],
 			"rule": "A sequence item type or map value type that resolves to no declared type.",
 			"citation": "The closed structural vocabulary is scalar, record, enum, discriminated union,",
@@ -84,7 +84,7 @@
 			"decidedBy": "cross-field",
 			"sources": [
 				"docs/semantic-data-system/contracts-v1.md",
-				"schema/semantic/v1/semantic-ir.schema.json"
+				"schema/semantic/v2/semantic-ir.schema.json"
 			],
 			"rule": "A union variant payload type that resolves to no declared type.",
 			"citation": "The closed structural vocabulary is scalar, record, enum, discriminated union,",
@@ -97,7 +97,7 @@
 			"decidedBy": "cross-field",
 			"sources": [
 				"docs/semantic-data-system/contracts-v1.md",
-				"schema/semantic/v1/semantic-ir.schema.json"
+				"schema/semantic/v2/semantic-ir.schema.json"
 			],
 			"rule": "An occurrence naming a definition no type declares.",
 			"citation": "semantic identity. Definitions and occurrences remain separate.",

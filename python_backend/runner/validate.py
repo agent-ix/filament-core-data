@@ -425,7 +425,7 @@ def _exercise(
 
 def build() -> dict[str, Any]:
     documents = prepare_input_set(
-        sorted((ROOT.parent / "schema" / "semantic" / "v1").glob("*.schema.json"))
+        sorted((ROOT.parent / "schema" / "semantic" / "v2").glob("*.schema.json"))
     ).documents
     report = json.loads(REPORT.read_text(encoding="utf-8"))
     verdicts = {row["profileId"]: row for row in report["verdicts"]}

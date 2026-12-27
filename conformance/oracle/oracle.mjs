@@ -3,7 +3,7 @@
  *
  * It decides, for an input bundle, the result state and the ordered diagnostic
  * list the published v1 contract requires. Every rule below was written from
- * `schema/semantic/v1/*.json` and `docs/semantic-data-system/contracts-v1.md`.
+ * `schema/semantic/v2/*.json` and `docs/semantic-data-system/contracts-v1.md`.
  * It imports nothing from `spikes/`, `src/`, `test/`, `tests/`, or
  * `conformance/adapters/`; it reads no clock, no network, and no environment.
  */

@@ -6,7 +6,7 @@
 //! adds this crate as a git dependency (see `Cargo.toml`) gets the exact
 //! published contract, not a Rust-side transcription of it.
 //!
-//! `SCHEMAS` covers the filament-core-data v1 contract; `SEMANTIC_CORE_SCHEMAS`
+//! `SCHEMAS` covers the filament-core-data v2 schema bundle. `SEMANTIC_CORE_SCHEMAS`
 //! covers semantic-core's generated JSON Schema, which previously reached npm
 //! (`@agent-ix/semantic-core`) but had no cargo route at all.
 
@@ -28,58 +28,58 @@ pub const ENTERPRISE_PROFILE_V2: &str =
 
 /// `common.schema.json`: SemVer, digests, identities, origins, extensions,
 /// diagnostics, and result states shared by every other document here.
-pub const COMMON: &str = include_str!("../../../schema/semantic/v1/common.schema.json");
+pub const COMMON: &str = include_str!("../../../schema/semantic/v2/common.schema.json");
 
 /// `compatibility-report.schema.json`.
 pub const COMPATIBILITY_REPORT: &str =
-    include_str!("../../../schema/semantic/v1/compatibility-report.schema.json");
+    include_str!("../../../schema/semantic/v2/compatibility-report.schema.json");
 
 /// `compiler-request.schema.json`.
 pub const COMPILER_REQUEST: &str =
-    include_str!("../../../schema/semantic/v1/compiler-request.schema.json");
+    include_str!("../../../schema/semantic/v2/compiler-request.schema.json");
 
 /// `consumer-policy.schema.json`.
 pub const CONSUMER_POLICY: &str =
-    include_str!("../../../schema/semantic/v1/consumer-policy.schema.json");
+    include_str!("../../../schema/semantic/v2/consumer-policy.schema.json");
 
 /// `mapping.schema.json`.
-pub const MAPPING: &str = include_str!("../../../schema/semantic/v1/mapping.schema.json");
+pub const MAPPING: &str = include_str!("../../../schema/semantic/v2/mapping.schema.json");
 
 /// `module-manifest.schema.json`: the filament module manifest contract
 /// (moved here from agent-ix/filament-core-service; fcd is the contract
 /// repo, fcs is a consumer of it like any other).
 pub const MODULE_MANIFEST: &str =
-    include_str!("../../../schema/semantic/v1/module-manifest.schema.json");
+    include_str!("../../../schema/semantic/v2/module-manifest.schema.json");
 
 /// `module-semantic-block.schema.json`: the module manifest's optional
 /// `semantic` block.
 pub const MODULE_SEMANTIC_BLOCK: &str =
-    include_str!("../../../schema/semantic/v1/module-semantic-block.schema.json");
+    include_str!("../../../schema/semantic/v2/module-semantic-block.schema.json");
 
 /// `output-manifest.schema.json`.
 pub const OUTPUT_MANIFEST: &str =
-    include_str!("../../../schema/semantic/v1/output-manifest.schema.json");
+    include_str!("../../../schema/semantic/v2/output-manifest.schema.json");
 
 /// `package-manifest.schema.json`.
 pub const PACKAGE_MANIFEST: &str =
-    include_str!("../../../schema/semantic/v1/package-manifest.schema.json");
+    include_str!("../../../schema/semantic/v2/package-manifest.schema.json");
 
 /// `profile.schema.json`.
-pub const PROFILE: &str = include_str!("../../../schema/semantic/v1/profile.schema.json");
+pub const PROFILE: &str = include_str!("../../../schema/semantic/v2/profile.schema.json");
 
 /// `representation.schema.json`.
 pub const REPRESENTATION: &str =
-    include_str!("../../../schema/semantic/v1/representation.schema.json");
+    include_str!("../../../schema/semantic/v2/representation.schema.json");
 
 /// `semantic-ir.schema.json`.
-pub const SEMANTIC_IR: &str = include_str!("../../../schema/semantic/v1/semantic-ir.schema.json");
+pub const SEMANTIC_IR: &str = include_str!("../../../schema/semantic/v2/semantic-ir.schema.json");
 
 /// `target-contract.schema.json`.
 pub const TARGET_CONTRACT: &str =
-    include_str!("../../../schema/semantic/v1/target-contract.schema.json");
+    include_str!("../../../schema/semantic/v2/target-contract.schema.json");
 
 /// Every embedded schema, keyed by its filename exactly as it appears under
-/// `schema/semantic/v1/` — the same names `@agent-ix/semantic-schema`
+/// `schema/semantic/v2/` — the same names `@agent-ix/semantic-schema`
 /// publishes and the same names the census in `test/semantic-contract.test.ts`
 /// enumerates.
 pub const SCHEMAS: &[(&str, &str)] = &[
@@ -342,6 +342,8 @@ pub const RELATION_CARRIER_SCHEMAS: &[(&str, &str)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ix_trace_rs::trace;
+    use sha2::{Digest, Sha256};
 
     #[test]
     fn every_generated_semantic_core_document_is_embedded_byte_exact() {
@@ -385,18 +387,42 @@ mod tests {
     }
 
     #[test]
-    fn every_embedded_schema_is_well_formed_json_with_a_matching_id() {
+    #[trace("FR-192-AC-2", "TC-2656")]
+    fn schema_namespaces_are_distinct_and_v1_matches_the_published_bundle() {
+        use std::{fs, path::Path};
+
+        let legacy = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema/semantic/v1");
+        let mut files = fs::read_dir(legacy)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect::<Vec<_>>();
+        files.sort();
+        let mut digest = Sha256::new();
+        for path in files {
+            let name = path.file_name().unwrap().to_str().unwrap();
+            let bytes = fs::read(&path).unwrap();
+            if name.ends_with(".schema.json") {
+                let document: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(
+                    document["$id"],
+                    format!("https://schemas.agent-ix.org/filament-core-data/v1/{name}")
+                );
+            }
+            digest.update(name.as_bytes());
+            digest.update([0]);
+            digest.update(bytes);
+            digest.update([0]);
+        }
+        assert_eq!(
+            format!("{:x}", digest.finalize()),
+            "9c9eae69a61b49e80c6fe16fc45c3f6823d65e05f036b013ed05e300f011c7bc"
+        );
+
         for (name, text) in SCHEMAS {
-            assert!(
-                text.contains("\"$id\""),
-                "{name} has no $id: {text_start}",
-                text_start = &text[..text.len().min(80)]
-            );
-            assert!(
-                text.contains(&format!(
-                    "https://schemas.agent-ix.org/filament-core-data/v1/{name}"
-                )),
-                "{name}'s $id does not match its own filename"
+            let document: serde_json::Value = serde_json::from_str(text).unwrap();
+            assert_eq!(
+                document["$id"],
+                format!("https://schemas.agent-ix.org/filament-core-data/v2/{name}")
             );
         }
     }

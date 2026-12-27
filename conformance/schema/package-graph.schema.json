@@ -6,7 +6,7 @@
 	"required": ["rootPackage", "packages"],
 	"properties": {
 		"rootPackage": {
-			"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/packageIdentity"
+			"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/packageIdentity"
 		},
 		"packages": {
 			"type": "array",
@@ -15,22 +15,22 @@
 				"required": ["identity", "version", "imports", "exports"],
 				"properties": {
 					"identity": {
-						"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/packageIdentity"
+						"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/packageIdentity"
 					},
 					"version": {
-						"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/semver"
+						"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/semver"
 					},
 					"imports": {
 						"type": "array",
 						"items": {
-							"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/packageIdentity"
+							"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/packageIdentity"
 						},
 						"uniqueItems": true
 					},
 					"exports": {
 						"type": "array",
 						"items": {
-							"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/semanticIdentity"
+							"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/semanticIdentity"
 						},
 						"uniqueItems": true
 					}

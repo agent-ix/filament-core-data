@@ -86,7 +86,7 @@
 						"properties": {
 							"pointer": { "type": "string" },
 							"diagnostic": {
-								"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/diagnostic"
+								"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/diagnostic"
 							}
 						},
 						"additionalProperties": false

@@ -27,7 +27,7 @@ import {
 	validatePublished,
 } from "./oracle/schema-layer.mjs";
 
-const PUBLISHED_BASE = "https://schemas.agent-ix.org/filament-core-data/v1/";
+const PUBLISHED_BASE = "https://schemas.agent-ix.org/filament-core-data/v2/";
 
 export const ROOT = dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = join(ROOT, "..");

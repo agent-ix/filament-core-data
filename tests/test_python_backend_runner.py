@@ -23,7 +23,7 @@ from python_backend.adapter import guard, prepare  # noqa: E402
 from python_backend.runner import constructs, inspect_source  # noqa: E402
 from python_backend.runner import generate as runner  # noqa: E402
 
-PUBLISHED = sorted((REPO / "schema" / "semantic" / "v1").glob("*.schema.json"))
+PUBLISHED = sorted((REPO / "schema" / "semantic" / "v2").glob("*.schema.json"))
 SPIKE = json.loads(
     (
         REPO

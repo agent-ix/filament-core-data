@@ -6,9 +6,9 @@ import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const schemaRoot = resolve(root, "schema/semantic/v1");
+const schemaRoot = resolve(root, "schema/semantic/v2");
 const fixtureRoot = resolve(root, "fixtures/semantic/v1");
-const schemaBase = "https://schemas.agent-ix.org/filament-core-data/v1/";
+const schemaBase = "https://schemas.agent-ix.org/filament-core-data/v2/";
 /**
  * Exact automated issue #9 matrix trace inventory:
  * TC-130, TC-131, TC-132, TC-133, TC-134, TC-135, TC-136, TC-137, TC-138,
@@ -1352,6 +1352,6 @@ describe("semantic package contract v1", () => {
 			"human",
 		])
 			expect(plan.toLowerCase()).toContain(gate);
-		expect(relative(root, schemaRoot)).toBe("schema/semantic/v1");
+		expect(relative(root, schemaRoot)).toBe("schema/semantic/v2");
 	});
 });
