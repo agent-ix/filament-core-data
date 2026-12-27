@@ -85,6 +85,12 @@ procedure.
     - IT-001-SC-10: The receipt holds the author workflow outcome bound to the
       staged bundle. The assessment has no hold for the author workflow, and the
       program and publication holds remain.
+11. Stage the Linux x86-64 bundle from the locked pnpm dependency layout, then
+    repeat staging with the platform Biome link redirected outside the extracted
+    source archive and with an unrelated bundle input replaced by a symlink.
+    - IT-001-SC-11: The locked Biome link stages its platform executable and the
+      bundled executable runs. Both altered links are refused, and no unrelated
+      bundle input is accepted through a symlink.
 
 ## Expected Results
 

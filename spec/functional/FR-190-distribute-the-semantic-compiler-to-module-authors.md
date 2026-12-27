@@ -267,6 +267,7 @@ and its notice is the library copyright file that the pinned toolchain ships.
 | FR-190-AC-14 | Neither command executable contains the path of its build directory, the path of the Cargo home, or the building user's name as a path component. | Test |
 | FR-190-AC-15 | The Python packages in the bundle are exactly the listed ones. A package that is not listed and a listed package that is absent each fail staging, and the refusal names the package. | Test |
 | FR-190-AC-16 | The comparison covers every IR 2.0.0 document of `fixtures/semantic/v1` for both Python targets, and each result is the same with the bundle and with the complete locked environment. A bundled run that fails or gives another file where the complete environment succeeds, a target for which nothing generates, and an absent observation each hold the technical result, and the hold names the target or the absent observation. | Test |
+| FR-190-AC-17 | Staging the Linux x86-64 bundle from the locked pnpm layout copies the platform Biome executable reached through the package's pnpm link, and the bundled executable runs. Staging refuses a Biome link that resolves outside the extracted source archive and refuses an unrelated symlink; it does not relax the regular-file rule for other bundle inputs. | Test |
 
 ### FR-190-AC-8
 
