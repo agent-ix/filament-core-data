@@ -12,7 +12,8 @@ use super::consumer::{self, Installed};
 use super::pack::{pinned_codec, Names};
 use super::{
     inventory, members, only_entry, read, record, refuse, run, scratch, source, unpack, wheel,
-    Check, Language, NativeRelease, Provenance, Refusal, Release, Result, PROVENANCE, RELEASE,
+    Check, Language, NativeRelease, Origin, Provenance, Refusal, Release, Result, PROVENANCE,
+    RELEASE,
 };
 use crate::targets::GENERATED_SOURCE_LICENSE;
 
