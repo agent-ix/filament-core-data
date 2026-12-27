@@ -401,7 +401,13 @@ pub(super) fn bundled_biome_path(modules: &Path, package: &str) -> PathBuf {
 
 fn copy_biome(executable: &Path, modules: &Path, package: &str) -> Result<PathBuf> {
     let destination = bundled_biome_path(modules, package);
-    copy(executable, &destination, &|_| true)?;
+    let source_package = executable
+        .parent()
+        .ok_or_else(|| invalid("the locked Biome executable has no package directory"))?;
+    let package_directory = destination
+        .parent()
+        .ok_or_else(|| invalid("the bundled Biome executable has no package directory"))?;
+    copy(source_package, package_directory, &|_| true)?;
     Ok(destination)
 }
 
@@ -741,9 +747,16 @@ mod tests {
                 r#"{"name":"@biomejs/biome","version":"2.6.11"}"#,
             )
             .unwrap();
+            fs::write(launcher.join("LICENSE"), "Biome license").unwrap();
+            fs::write(launcher.join("ROME-LICENSE-MIT"), "Rome MIT license").unwrap();
+            fs::write(
+                store_package.join("CHANGELOG.md"),
+                "locked package changelog",
+            )
+            .unwrap();
             fs::write(
                 store_package.join("package.json"),
-                r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
+                r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11","license":"Apache-2.0"}"#,
             )
             .unwrap();
             fs::write(store_package.join("biome"), "pinned executable bytes").unwrap();
@@ -801,6 +814,27 @@ mod tests {
                     .is_file(),
                 "the copied platform executable must be a regular file"
             );
+            let launcher = source
+                .join("node_modules/@biomejs/biome")
+                .canonicalize()
+                .unwrap();
+            let components = crate::notices::npm(&modules, &launcher).unwrap();
+            assert_eq!(components.len(), 1);
+            assert_eq!(components[0].name, "@biomejs/cli-linux-x64");
+            assert_eq!(components[0].version, version);
+            assert_eq!(components[0].license, "MIT OR Apache-2.0");
+            let mut package_files = fs::read_dir(&expected_package)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+                .collect::<Vec<_>>();
+            package_files.sort();
+            assert!(package_files.contains(&"CHANGELOG.md".to_owned()));
+            assert!(package_files.contains(&"package.json".to_owned()));
+            assert!(package_files.contains(&"biome".to_owned()));
+            eprintln!(
+                "retained pnpm Biome notice_component={}@{} license={} package_files={package_files:?}",
+                components[0].name, components[0].version, components[0].license
+            );
         }
 
         let (root, source, _store_package) = fixture();
@@ -822,6 +856,18 @@ mod tests {
             .file_type()
             .is_file());
         assert_eq!(fs::read(&destination).unwrap(), b"pinned executable bytes");
+        let launcher = source
+            .join("node_modules/@biomejs/biome")
+            .canonicalize()
+            .unwrap();
+        let components =
+            crate::notices::npm(&root.path().join("bundle/support/node_modules"), &launcher)
+                .unwrap();
+        assert_eq!(components.len(), 1);
+        assert_eq!(components[0].name, "@biomejs/cli-linux-x64");
+        assert_eq!(components[0].version, "2.6.11");
+        assert_eq!(components[0].license, "Apache-2.0");
+        assert!(destination.parent().unwrap().join("CHANGELOG.md").is_file());
 
         let outside = root.path().join("outside");
         fs::create_dir_all(&outside).unwrap();
