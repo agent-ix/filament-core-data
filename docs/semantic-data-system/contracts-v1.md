@@ -42,7 +42,7 @@ structural source + package + mappings + profile
 
 ## Published schema inventory
 
-The current schema bundle uses
+All identifiers below are rooted at
 `https://schemas.agent-ix.org/filament-core-data/v2/`. The original npm
 0.6.0 files remain at their v1 identifiers for the legacy reader pair.
 
