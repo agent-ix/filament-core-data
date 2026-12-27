@@ -38,6 +38,7 @@ the contract clause it was derived from.
 - `conformance/schema/input-bundle.schema.json`, `package-graph.schema.json`, `corpus-case.schema.json`, `corpus-manifest.schema.json`, `adapter-result.schema.json`
 - `conformance/bases/<base-id>.json`: the shared, contract-valid input bundles
 - `conformance/cases/<family>/<case-id>.json`: one file per case
+- `conformance/oracle/rust-state-subset/index.json`: a separate test-only index of state-field, state, transition, guard, and subset cross-field fixtures and their rule coverage; it is not an entry in `conformance/corpus.json`
 - `conformance/README.md`: the versioning, minimization, canonical-form, and provenance rules in prose
 
 ## Behavior
@@ -50,6 +51,7 @@ the contract clause it was derived from.
 - `conformance/schema/input-bundle.schema.json` SHALL compose the published schemas by reference.
 - `conformance/schema/input-bundle.schema.json` SHALL validate `packageGraph` against `conformance/schema/package-graph.schema.json`, a closed conformance graph schema with the exact members above. Neither conformance schema references the retired `schema/semantic/v1/package-lock.schema.json`.
 - `conformance/schema/input-bundle.schema.json` SHALL redefine no field a published schema already defines.
+- The test-only Rust state/subset index SHALL remain separate from the canonical corpus manifest and its four-class case files, so it does not become an input to the JavaScript corpus oracle or the differential harness.
 - A case file SHALL carry `id`, `title`, `family`, `class` (`positive`, `negative`, `boundary`, or `evolution`), `kind` (`document` or `compatibility`), `contractVersion`, `base`, `ops`, `covers`, `decidedBy` (`schema`, `cross-field`, or `compatibility`), `derivedFrom`, `provenance`, and `expected`.
 - A case file SHALL admit the optional member `unsupportedBy`.
 - `covers` SHALL name the construct-register rows the case exercises.
@@ -94,6 +96,7 @@ the contract clause it was derived from.
 | FR-035-AC-8 | Deleting a case that a `defect` register row names fails the gate. | Test |
 | FR-035-AC-9 | Every expected diagnostic validates against `common.schema.json#/$defs/diagnostic`, and its `pointer` resolves in the case's built input bundle. | Test |
 | FR-035-AC-10 | Every case id matches the declared pattern, is unique, and sits in the directory its `family` names. | Test |
+| FR-035-AC-11 | Every case id in `conformance/oracle/rust-state-subset/index.json` is absent from the case-id list in `conformance/corpus.json`; the separation test fails and names an id if it appears in both indexes. | Test (TC-2620) |
 
 ## Dependencies
 

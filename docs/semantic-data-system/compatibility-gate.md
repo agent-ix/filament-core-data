@@ -125,29 +125,34 @@ representation gates.
 
 ## Historical serialization sample
 
-The measurement command uses the existing governed projection fixture.
+The [historical measurement](evidence/plat-293-codec-measurement.json) records
+the earlier Avro and compact JSON sample under its original implementation
+revision and lock digest. It remains historical evidence. The active measurement
+below measures only compact JSON.
+
+## Candidate-bound native JSON measurement
+
+The measured codec is Rust `serde_json` from the exact candidate lock. The
+sample is the ConfigRevision-shaped record `{"name":"doc","revision":12}`.
+The procedure measures compact encoding and decoding without schema setup or
+file I/O. It runs 100 warm-ups followed by 15 batches of 1,000 operations and
+reports the median batch time divided by the operation count. The evidence
+records exact JSON bytes, the candidate source archive and Cargo.lock digests,
+the measurement implementation revision, and Rust, Cargo, codec, and host
+versions. Timing is observational for this sample.
+
+Run the measurement and retained-input check with normal ix-build admission:
 
 ```sh
-ix-build run --class point --units 4 --memory 16GiB -- make compatibility-measure MEASUREMENT_OUT=/tmp/plat-293-codec-replay.json
-ix-build run --class point --units 4 --memory 16GiB -- make compatibility-measure-check
+ix-build run --ticket PLAT-293 --class block -- make compatibility-measure \
+  MEASUREMENT_SOURCE_REVISION=1dcb5e827020a8525c0f5265e1ec0477f170d0e1 \
+  MEASUREMENT_SOURCE_ARCHIVE_SHA256=17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784 \
+  MEASUREMENT_OUT=/tmp/plat-293-native-json-measurement-1dcb.json
+ix-build run --ticket PLAT-293 --class block -- make compatibility-measure-check
 ```
 
-The sample is the mapped ConfigRevision record `{"name":"doc","revision":12}`,
-measured on macOS 26.4.1 arm64 with an optimized Rust build. The test confirms
-both decoded values and compares the bare Avro datum to the actual projection
-output byte for byte. It measures compact serde_json bytes and bare apache-avro
-datum bytes using the fixture writer schema. The Avro encode path copies its
-owned datum. Schema parsing, projection startup, validation, and I/O are
-outside the timed section. Each operation warms up 100 times. The result is
-the median of 15 batches of 1,000 operations divided by 1,000.
-The [retained measurement](evidence/plat-293-codec-measurement.json) records
-the criterion, exact implementation revision and measurement input digests.
-The check compares those digests with the current measurement inputs.
-
-| Encoding | Bytes | Encode (ns/op) | Decode (ns/op) |
-|---|---:|---:|---:|
-| Compact JSON | 28 | 35 | 125 |
-| Bare Avro datum | 5 | 353 | 159 |
+The retained record is
+[the 1dcb native JSON measurement](evidence/plat-293-native-json-measurement-1dcb.json).
 
 ## Schema bundle migration for PLAT-301
 

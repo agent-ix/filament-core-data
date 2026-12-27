@@ -26,7 +26,7 @@ pub use record::{
     ArchiveSource, Compiler, DeclarationInputs, Language, ModuleSource, NativeRelease, Origin,
     Package, Provenance, Providers, Sample,
 };
-pub use verify::verify;
+pub use verify::{inspect_publication, verify};
 
 /// The module's declaration inputs, relative to its repository.
 pub const INPUTS: &str = "native/declarations.json";

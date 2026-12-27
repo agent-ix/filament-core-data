@@ -1,0 +1,46 @@
+{
+  "candidateRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
+  "firstSupportedCompilerVersion": "0.1.0",
+  "releaseTag": "semantic-compiler-v0.1.0",
+  "semanticIrContract": "2.0.0",
+  "platform": {
+    "os": "linux",
+    "architecture": "x86_64",
+    "minimumGlibc": "2.35"
+  },
+  "semanticCore": {
+    "package": "@agent-ix/semantic-core",
+    "version": "0.4.6",
+    "candidateRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1"
+  },
+  "publicationRoutes": [
+    "GitHub Release draft promotion",
+    "schema-release.yml npm Trusted Publishing"
+  ],
+  "productionDownstreamCanaries": [
+    {
+      "target": "filament-contract-codegen",
+      "role": "referenced FCD frontend, IR and schema inputs"
+    },
+    {
+      "target": "quire-rs",
+      "role": "versioned embedded-schema reader and unread/refusal behavior"
+    },
+    {
+      "target": "quoin",
+      "role": "staged module installation and matching reader validation"
+    },
+    {
+      "target": "spec-objects-business",
+      "role": "native lowering and installed Rust, TypeScript and Python verification"
+    }
+  ],
+  "decisionRecords": [
+    "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-5be3b835",
+    "https://linear.app/agent-ix/issue/PLAT-293/fcd7-gate-prove-cross-language-compatibility-and-schema-diffing#comment-31c9e906"
+  ],
+  "decisionActor": "draco:quoin:hard25 under direct session delegation from titan:quoin:arch",
+  "standingOwnerAuthorization": "2026-12-26",
+  "canaryExecution": "pending",
+  "publicationExecution": "pending"
+}

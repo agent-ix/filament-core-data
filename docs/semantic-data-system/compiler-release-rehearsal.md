@@ -177,12 +177,39 @@ matrix entry records the fixture and direction, expected
 outcome or diagnostic, tools, profile, the exact artifact and locks.
 Missing, mismatched and contradictory evidence holds.
 
+The compiler release route is
+[`.github/workflows/compiler-release.yml`](../../.github/workflows/compiler-release.yml).
+It runs from `main` and promotes the `semantic-compiler-v0.1.0` draft only
+after the release metadata and the exact source, bundle and checksum assets
+match the reviewed candidate manifest. The publish job requests only
+`contents: write`. The workflow separately resolves
+`refs/tags/semantic-compiler-v0.1.0^{commit}` from the full checkout, so an
+annotated tag is peeled to its commit. Rust compares that resolved commit with
+the archived candidate; GitHub release `targetCommitish` is retained only as
+metadata and is not treated as the tag target. The versioned release manifest
+lists the three asset names and digests. `release-rehearsal
+--verify-publication-draft` checks the draft metadata, resolved tag commit,
+asset set, file digests and `SHA256SUMS` before the workflow publishes it.
+
+The [release decision record](evidence/plat-254-293-1dcb/release-decisions.json)
+names compiler version `0.1.0`, Semantic IR `2.0.0`, the Linux x86-64 platform,
+the `@agent-ix/semantic-core@0.4.6` prerequisite and four production canary
+roles. It records the decision references. Canary execution and publication
+remain pending until their evidence exists.
+
 The optional `--publication-review FILE` must match an externally reviewed
-subject in the catalog for the exact candidate. It records required
-operations, effective permissions, and required and effective scope
-including issuer, source repository, source ref, workflow, registry and
-artifact. A missing compiler route or unapproved review holds publication.
-There is no compiler publication workflow in this qualification path.
+subject in the catalog for the exact candidate. It records the `main` source
+ref, workflow, GitHub Releases artifact, required `contents:write` operation,
+effective permission and review reference. A missing route or unapproved
+review holds publication.
+
+The existing [`schema-release.yml`](../../.github/workflows/schema-release.yml)
+name remains the npm Trusted Publisher identity. The `semantic-core` route
+checks out the exact candidate commit, stages version `0.4.6`, verifies its
+archive digest, and downloads the exact immutable workflow artifact by ID
+with its files merged into the release directory. The workflow artifact zip
+digest is not a release subject. The package file itself is rechecked against
+the reviewed candidate digest before npm publication.
 
 ## Retained evidence
 

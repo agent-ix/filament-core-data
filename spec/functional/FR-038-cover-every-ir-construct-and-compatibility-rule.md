@@ -31,6 +31,7 @@ that register, or a written justification for a class that row cannot carry.
 - `conformance/corpus.json` `constructRegister[]`: one row per construct or rule, each with `id`, `title`, `family`, the contract `sources` it is read from, its `decidedBy` layer, the criterion it exercises, and any `notApplicable` class with its justification
 - `conformance/defects.json`: the defect register, one row per defect discovered in an implementation
 - The case files that satisfy the register
+- The separate test-only Rust state/subset index and its register-to-case coverage, without changing the canonical four-class construct register
 
 ## Behavior
 
@@ -55,6 +56,7 @@ that register, or a written justification for a class that row cannot carry.
 - The corpus SHALL record, for every register row, whether its expectation is decided by the schema layer, by the oracle's cross-field rules, or by the oracle's compatibility classification.
 - The corpus SHALL record every construct the ticket names that the published IR has no node for — generic type parameters, renames, and deprecations — as a `contract-gaps.json` row rather than as a register row.
 - The corpus SHALL NOT derive a register row from an implementation's feature list.
+- The supplemental Rust state/subset index SHALL declare every rule it judges and at least one positive and one negative case for each rule. This supplemental register is separate from the canonical corpus's positive/negative/boundary/evolution register.
 
 ## Constraints
 

@@ -1,0 +1,20 @@
+{
+  "releaseTag": "semantic-compiler-v0.1.0",
+  "candidateRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
+  "compilerVersion": "0.1.0",
+  "semanticIrContract": "2.0.0",
+  "assets": [
+    {
+      "name": "SHA256SUMS",
+      "sha256": "3c7151fc7401b901f2b28b41239f87a756a4a879c9d92aec41e9f31c5be61d49"
+    },
+    {
+      "name": "semantic-compiler-0.1.0-source.tar",
+      "sha256": "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784"
+    },
+    {
+      "name": "semantic-compiler-0.1.0-x86_64-linux.tar.gz",
+      "sha256": "b566d0e70e0087d7678d89685600857e4682c475623aabe00276e1de2bae3642"
+    }
+  ]
+}

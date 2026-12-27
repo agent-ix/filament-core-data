@@ -1,0 +1,39 @@
+{
+	"codec": {
+		"name": "serde_json",
+		"version": "1.0.157"
+	},
+	"compactJson": {
+		"bytes": 28,
+		"decodeMedianNsPerOperation": 138,
+		"encodeMedianNsPerOperation": 39,
+		"wireBytesHex": "7b226e616d65223a22646f63222c227265766973696f6e223a31327d",
+		"wireSha256": "fd133039f0a1ffe6da2e982da9260e796bee340880d2d91bbf4d7090b523356e"
+	},
+	"compilerVersion": "0.1.0",
+	"criterion": "FR-007-AC-5",
+	"implementationRevision": "94c51526441fad969272bf67c9e6c34a46d7aebe",
+	"measurementInputs": {
+		"cargoLockSha256": "8a5a8b91166dbb343924a8593880852562a8749e7a78e4d60169ad84a2026375",
+		"projectionTestSha256": "e467978139e775486a45f183f77c2b1a13733242bb1a8f5fb26fb5b9d0ab2f55",
+		"sampleSha256": "fd133039f0a1ffe6da2e982da9260e796bee340880d2d91bbf4d7090b523356e"
+	},
+	"procedure": {
+		"batches": 15,
+		"operationsPerBatch": 1000,
+		"statistic": "median batch elapsed nanoseconds divided by operation count",
+		"warmupOperations": 100
+	},
+	"runtime": {
+		"architecture": "aarch64",
+		"cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+		"os": "macos",
+		"rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)\nbinary: rustc\ncommit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf\ncommit-date: 2026-11-25\nhost: aarch64-apple-darwin\nrelease: 1.100.1\nLLVM version: 23.1.5"
+	},
+	"sample": {
+		"name": "doc",
+		"revision": 12
+	},
+	"sourceArchiveSha256": "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784",
+	"sourceRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1"
+}

@@ -34,7 +34,7 @@ use canaries::{Canaries, Canary};
 use compiler::{Compiler, Delivery};
 use selection::Recovery;
 
-const USAGE: &str = "release-rehearsal CANDIDATE ROLLBACK_BASELINE NEW_OUTPUT_DIR [--declaration-validator-observation FILE] [evidence options]\nrelease-rehearsal --assess RETAINED_RUN_DIR NEW_OUTPUT_DIR [evidence options]\nEvidence options: --predecessor-run DIR --program-evidence FILE --publication-review FILE --historical";
+const USAGE: &str = "release-rehearsal CANDIDATE ROLLBACK_BASELINE NEW_OUTPUT_DIR [--declaration-validator-observation FILE] [evidence options]\nrelease-rehearsal --assess RETAINED_RUN_DIR NEW_OUTPUT_DIR [evidence options]\nrelease-rehearsal --verify-publication-draft RELEASE_METADATA_JSON RESOLVED_TAG_COMMIT_FILE RELEASE_ASSET_DIRECTORY\nEvidence options: --predecessor-run DIR --program-evidence FILE --publication-review FILE --historical";
 
 enum Action {
     Stage {
@@ -42,6 +42,11 @@ enum Action {
         baseline: OsString,
     },
     Assess(PathBuf),
+    VerifyPublicationDraft {
+        metadata: PathBuf,
+        resolved_tag_commit: PathBuf,
+        assets: PathBuf,
+    },
 }
 
 struct Options {
@@ -53,7 +58,26 @@ struct Options {
 
 impl Options {
     fn parse() -> Result<Self> {
-        let mut arguments = env::args_os().skip(1);
+        let arguments: Vec<_> = env::args_os().skip(1).collect();
+        if arguments
+            .first()
+            .is_some_and(|argument| argument == "--verify-publication-draft")
+        {
+            let [_, metadata, resolved_tag_commit, assets] = arguments.as_slice() else {
+                return Err(invalid(USAGE).into());
+            };
+            return Ok(Self {
+                action: Action::VerifyPublicationDraft {
+                    metadata: PathBuf::from(metadata.as_os_str()),
+                    resolved_tag_commit: PathBuf::from(resolved_tag_commit.as_os_str()),
+                    assets: PathBuf::from(assets.as_os_str()),
+                },
+                output: PathBuf::new(),
+                evidence: EvidenceOptions::default(),
+                declaration_validator_observation: None,
+            });
+        }
+        let mut arguments = arguments.into_iter();
         let mut position = || arguments.next().ok_or_else(|| invalid(USAGE));
         let first = position()?;
         let action = if first == "--assess" {
@@ -614,6 +638,16 @@ fn log_range(
 
 fn execute() -> Result<bool> {
     let options = Options::parse()?;
+    if let Action::VerifyPublicationDraft {
+        metadata,
+        resolved_tag_commit,
+        assets,
+    } = &options.action
+    {
+        assessment::verify_publication_draft(metadata, resolved_tag_commit, assets)?;
+        println!("Verified the staged semantic compiler release draft");
+        return Ok(true);
+    }
     let checkout = git_checkout()?;
     let output = output_root(&options.output, &checkout)?;
     let authority = Authority::resolve();
@@ -624,6 +658,9 @@ fn execute() -> Result<bool> {
         } => (candidate, baseline),
         Action::Assess(retained) => {
             return assessment::report(&authority, &retained, &output, &options.evidence);
+        }
+        Action::VerifyPublicationDraft { .. } => {
+            return Err(invalid("unexpected publication verification action").into());
         }
     };
     let substitute = output.join("substituted-archive");

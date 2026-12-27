@@ -17,6 +17,7 @@ implementer of the thing it checks is not an oracle.
 | `cases/<family>/` | One file per case: a base, a patch, a citation, and an expected result |
 | `schema/` | The input-bundle, case, manifest, and adapter-result schemas, composing the published v1 schemas |
 | `oracle/` | The verdict engine, the pinned schema layer, the canonical-JSON and patch dialect, and the import API |
+| `oracle/rust-state-subset/index.json` | A supplemental test-only Rust reference index for state-field, state, transition, guard, and subset cross-field rules, with separate rule/case coverage |
 | `adapters/registry.json` | The three declared adapter slots and who owns each |
 | `runner/differential.mjs` | The harness |
 | `diagnostic-codes.json` | The authoritative severity of each registered code, its deciding layer, and its contract clause |
@@ -72,6 +73,23 @@ generated-target, and consumer-evidence surfaces; where both speak, the FR-025
 report wins and this classification never overrides it. A change no rule models
 classifies `unknown` rather than passing silently, because an unclassifiable
 change prevents a compatible promotion.
+
+## Supplemental Rust state and subset reference
+
+`oracle/rust-state-subset/index.json` indexes a focused test-only Rust
+reference for state-field binding, state and transition references, guards,
+and field-subset references. The Rust integration test evaluates each indexed
+case with a pure reference function derived from the published contract and
+schema, then compares that result with the Rust semantic IR reader. The
+reference imports no generator or producer code.
+
+This index is not part of `corpus.json`; the JavaScript oracle and the
+differential harness do not decide these cases, and the canonical corpus
+version, adapter scores, and run report do not count them. The
+`UA-state-machines-and-subsets` row remains in the canonical manifest to name
+that boundary. Its rationale records that the supplemental Rust comparison
+now supplies a second-reader check for the indexed rules without extending the
+legacy JavaScript corpus oracle.
 
 ## Canonical form
 

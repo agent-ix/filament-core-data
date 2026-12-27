@@ -36,6 +36,7 @@ divergence register does not record.
 
 - The harness SHALL obtain each adapter's result as an `adapter-result.schema.json` document carrying `adapter`, `adapterVersion`, `caseId`, `support`, `resultState`, `diagnostics[]`, `classification`, and `normalized`.
 - The harness SHALL compare an adapter result only with the oracle verdict for the same case.
+- The harness SHALL report only cases indexed by `conformance/corpus.json`. The test-only Rust state/subset index is evaluated by its separate Rust integration test and SHALL NOT be counted as a JavaScript-oracle case, an adapter result, or a differential-harness pass.
 - The harness SHALL NOT compare one adapter result with another adapter result.
 - The harness SHALL evaluate `support` before `resultState`, so that the two vocabularies cannot both decide one case.
 - The harness SHALL treat an adapter result whose `support` is `supported` as matching only when its `resultState` equals the oracle's, its ordered sequence of diagnostic `code`, `severity`, and `locus` equals the oracle's, its `classification` equals the oracle's for a `compatibility` case, and its `normalized` bytes equal the oracle's.
@@ -85,6 +86,7 @@ divergence register does not record.
 | FR-037-AC-9 | A source analysis of `conformance/runner/` reports no comparison between two adapter results and no import of an adapter's internals. | Analysis |
 | FR-037-AC-11 | A `pointerCompatible: false` adapter that matches on code, severity, locus, classification, and normalized bytes passes despite a different pointer scheme; the same adapter fails on a wrong locus. | Test |
 | FR-037-AC-12 | The schema-site test generates schema-invalid bundles by enumeration over the corpus bases, the reader-contract fixtures and the authored schema seeds, never over the corpus cases: one bundle for each instance location pattern (array positions generalized) and each value kind the published schemas derive there, taken from the first seed and position that reach it, then the pairs of those sites in a fixed order up to a declared count. The list is byte-identical across runs, and adding or removing a corpus case does not change it. It fails when a `$def` or a combinator branch is never reached, and fails, naming the bundle, the adapter and both site sets, when a pointer-compatible adapter's `SCHEMA_VIOLATION` pointers differ from the oracle's. | Test |
+| FR-037-AC-13 | The differential harness's canonical case set comes from `conformance/corpus.json`; the Rust supplemental index's case ids are disjoint from that source and are not added as JavaScript oracle or differential cases. The separation test fails and names any overlapping id. | Test (TC-2620) |
 
 ## Dependencies
 
