@@ -5,7 +5,7 @@
 			"profileId": "pydantic_v2_basemodel",
 			"outputModelType": "pydantic_v2.BaseModel",
 			"runtimeValidation": "validating",
-			"verdict": "qualified-x-with-conditions",
+			"verdict": "qualified-with-conditions",
 			"retained": [
 				"alias",
 				"closure-additional",

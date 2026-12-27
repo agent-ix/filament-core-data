@@ -7,25 +7,25 @@
 	"required": ["ir"],
 	"properties": {
 		"ir": {
-			"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json"
+			"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json"
 		},
 		"manifest": {
-			"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/package-manifest.schema.json"
+			"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/package-manifest.schema.json"
 		},
 		"packageGraph": {
 			"$ref": "package-graph.schema.json"
 		},
 		"profile": {
-			"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/profile.schema.json"
+			"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/profile.schema.json"
 		},
 		"mappings": {
 			"type": "array",
 			"items": {
-				"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/mapping.schema.json"
+				"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/mapping.schema.json"
 			}
 		},
 		"consumerPolicy": {
-			"$ref": "https://schemas.agent-ix.org/filament-core-data/v1/consumer-policy.schema.json"
+			"$ref": "https://schemas.agent-ix.org/filament-core-data/v2/consumer-policy.schema.json"
 		}
 	},
 	"additionalProperties": false

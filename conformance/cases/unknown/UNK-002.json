@@ -27,7 +27,7 @@
 			"quote": "whether unknowns are preserved, rejected, or surfaced; unknowns never become a"
 		},
 		{
-			"artifact": "schema/semantic/v1/common.schema.json",
+			"artifact": "schema/semantic/v2/common.schema.json",
 			"locator": "#/$defs/unknownPolicy",
 			"quote": "\"unknownPolicy\": {"
 		}
