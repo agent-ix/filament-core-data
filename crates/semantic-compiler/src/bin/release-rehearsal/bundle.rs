@@ -351,7 +351,10 @@ fn bundled_biome_executable(source: &Path, package: &str) -> Result<PathBuf> {
         .into());
     }
     let launcher = source.join("node_modules/@biomejs/biome").canonicalize()?;
-    let link = launcher.join("node_modules/@biomejs").join(package);
+    let link = launcher
+        .parent()
+        .ok_or_else(|| invalid("the locked Biome launcher has no package directory"))?
+        .join(package);
     let package_root = link
         .canonicalize()
         .map_err(|error| invalid(format!("{}: {error}", link.display())))?;
@@ -714,27 +717,50 @@ mod tests {
     #[test]
     #[trace("FR-190-AC-17", "TC-2606")]
     fn pnpm_biome_link_is_copied_from_the_locked_store_and_other_links_are_refused() {
-        let root = tempfile::tempdir().unwrap();
-        let source = root.path().join("source");
-        let launcher = source.join("node_modules/@biomejs/biome");
-        let store_package = source.join(
-            "node_modules/.pnpm/@biomejs+cli-linux-x64@2.6.11/node_modules/@biomejs/cli-linux-x64",
-        );
-        fs::create_dir_all(launcher.join("node_modules/@biomejs")).unwrap();
-        fs::create_dir_all(&store_package).unwrap();
-        fs::write(
-            launcher.join("package.json"),
-            r#"{"name":"@biomejs/biome","version":"2.6.11"}"#,
-        )
-        .unwrap();
-        fs::write(
-            store_package.join("package.json"),
-            r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
-        )
-        .unwrap();
-        fs::write(store_package.join("biome"), "pinned executable bytes").unwrap();
-        let link = launcher.join("node_modules/@biomejs/cli-linux-x64");
-        symlink(&store_package, &link).unwrap();
+        fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
+            let root = tempfile::tempdir().unwrap();
+            let source = root.path().join("source");
+            let launcher =
+                source.join("node_modules/.pnpm/@biomejs+biome@2.6.11/node_modules/@biomejs/biome");
+            let store_package = source.join(
+                "node_modules/.pnpm/@biomejs+cli-linux-x64@2.6.11/node_modules/@biomejs/cli-linux-x64",
+            );
+            fs::create_dir_all(&launcher).unwrap();
+            fs::create_dir_all(source.join("node_modules/@biomejs")).unwrap();
+            symlink(&launcher, source.join("node_modules/@biomejs/biome")).unwrap();
+            fs::create_dir_all(&store_package).unwrap();
+            fs::write(
+                launcher.join("package.json"),
+                r#"{"name":"@biomejs/biome","version":"2.6.11"}"#,
+            )
+            .unwrap();
+            fs::write(
+                store_package.join("package.json"),
+                r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
+            )
+            .unwrap();
+            fs::write(store_package.join("biome"), "pinned executable bytes").unwrap();
+            symlink(
+                &store_package,
+                launcher.parent().unwrap().join("cli-linux-x64"),
+            )
+            .unwrap();
+            (root, source, store_package)
+        }
+
+        if let Some(source) = std::env::var_os("FCD_REHEARSAL_BIOME_SOURCE") {
+            let executable =
+                bundled_biome_executable(&PathBuf::from(source), "cli-linux-x64").unwrap();
+            assert!(
+                fs::symlink_metadata(executable)
+                    .unwrap()
+                    .file_type()
+                    .is_file(),
+                "the retained pnpm sibling must resolve to a regular executable"
+            );
+        }
+
+        let (root, source, _store_package) = fixture();
 
         let executable = bundled_biome_executable(&source, "cli-linux-x64").unwrap();
         let destination = root
@@ -755,6 +781,8 @@ mod tests {
             r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
         )
         .unwrap();
+        let link = source
+            .join("node_modules/.pnpm/@biomejs+biome@2.6.11/node_modules/@biomejs/cli-linux-x64");
         fs::remove_file(&link).unwrap();
         symlink(&outside, &link).unwrap();
         let refusal = bundled_biome_executable(&source, "cli-linux-x64")
@@ -764,7 +792,18 @@ mod tests {
             refusal.contains("outside the locked pnpm store"),
             "{refusal}"
         );
+        fs::remove_dir_all(&source).unwrap();
+        assert_eq!(fs::read(&destination).unwrap(), b"pinned executable bytes");
 
+        let (root, source, _store_package) = fixture();
+        let outside = root.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("biome"), "outside executable").unwrap();
+        fs::write(
+            outside.join("package.json"),
+            r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
+        )
+        .unwrap();
         let outside_store = outside.join(".pnpm");
         let outside_package =
             outside_store.join("@biomejs+cli-linux-x64@2.6.11/node_modules/@biomejs/cli-linux-x64");
@@ -777,8 +816,6 @@ mod tests {
         fs::write(outside_package.join("biome"), "outside locked store").unwrap();
         fs::remove_dir_all(source.join("node_modules/.pnpm")).unwrap();
         symlink(&outside_store, source.join("node_modules/.pnpm")).unwrap();
-        fs::remove_file(&link).unwrap();
-        symlink(&outside_package, &link).unwrap();
         let refusal = bundled_biome_executable(&source, "cli-linux-x64")
             .unwrap_err()
             .to_string();
@@ -790,7 +827,5 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(refusal.contains("not a file or directory"), "{refusal}");
-        fs::remove_dir_all(&source).unwrap();
-        assert_eq!(fs::read(&destination).unwrap(), b"pinned executable bytes");
     }
 }
