@@ -476,6 +476,28 @@ fn mixed_reference_and_array_union_lowers_as_untagged() {
         .any(|ty| ty["kind"] == "sequence"));
 }
 
+#[trace("FR-155-AC-14")]
+#[test]
+fn mixed_union_refuses_constrained_array_item_references() {
+    let provider = json!({
+        "$id":"https://example.org/NonBlankText.json",
+        "type":"string"
+    });
+    let result = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "controller":{"anyOf":[
+                {"$ref":"https://example.org/NonBlankText.json"},
+                {"type":"array","items":{"$ref":"https://example.org/NonBlankText.json","pattern":"^allowed$"},"minItems":1}
+            ]}
+        }}}]),
+        &BTreeMap::from([("schemas/NonBlankText.json".into(), provider)]),
+    );
+    assert!(result
+        .unwrap_err()
+        .to_string()
+        .contains("unsupported anyOf schema"));
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {

@@ -72,7 +72,7 @@ instance of the entity carries values for those fields.
 | FR-155-AC-11 | A property `anyOf` of two distinct schema references lowers to an untagged union; JSON Schema, Rust Serde, and TypeScript preserve the referenced payload wire forms without introducing a tagged object wire shape. | Test |
 | FR-155-AC-12 | A boolean schema const lowers to a boolean scalar constrained to the exact const value. | Test |
 | FR-155-AC-13 | A supported constraint alongside a property `$ref` lowers as a field constraint while preserving the resolved `typeRef`. | Test |
-| FR-155-AC-14 | An untagged `anyOf` of a referenced type and a non-empty array of that referenced type preserves both alternatives in the module IR. | Test |
+| FR-155-AC-14 | An untagged `anyOf` of a referenced type and a non-empty array of that referenced type preserves both alternatives in the module IR when the array item is a bare reference. A constrained array item reference is refused at the property so its constraint cannot be silently lost. | Test |
 
 ### FR-155-AC-4
 

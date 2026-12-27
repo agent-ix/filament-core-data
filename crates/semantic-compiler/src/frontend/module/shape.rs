@@ -14,7 +14,7 @@ fn annotation(key: &str) -> bool {
 
 // Normalize only complete property shapes. In particular, a nullable
 // array element cannot be represented by the collection's nullable flag.
-#[implements("FR-155-AC-9")]
+#[implements("FR-155-AC-9", "FR-155-AC-14")]
 fn property_shape(schema: &Value) -> Result<(Cow<'_, Value>, bool), &'static str> {
     if schema["$ref"].is_string()
         && schema.as_object().is_some_and(|object| {
@@ -70,8 +70,10 @@ fn property_shape(schema: &Value) -> Result<(Cow<'_, Value>, bool), &'static str
                 || object.get("type").and_then(Value::as_str) == Some("array")
                     && object
                         .get("items")
-                        .and_then(|items| items.get("$ref"))
-                        .is_some()
+                        .and_then(Value::as_object)
+                        .is_some_and(|items| {
+                            items.len() == 1 && items.get("$ref").and_then(Value::as_str).is_some()
+                        })
                     && object.keys().all(|key| {
                         matches!(key.as_str(), "type" | "items" | "minItems" | "uniqueItems")
                             || annotation(key)
@@ -220,7 +222,7 @@ impl<'a> Graph<'a> {
 
     // A reference or adjacent union is a complete shape. Annotations
     // may accompany it, but a second shape would silently narrow the type.
-    #[implements("FR-155-AC-3", "FR-155-AC-9")]
+    #[implements("FR-155-AC-3", "FR-155-AC-9", "FR-155-AC-14")]
     fn check_shape(schema: &Value) -> Result<(), String> {
         let object = schema.as_object().ok_or("expected schema object")?;
         for keyword in ["$ref", "oneOf", "enum", "const"] {
@@ -261,10 +263,12 @@ impl<'a> Graph<'a> {
                     branch.as_object().is_some_and(|branch| {
                         branch.len() == 1 && branch.get("$ref").and_then(Value::as_str).is_some()
                             || branch.get("type").and_then(Value::as_str) == Some("array")
-                                && branch
-                                    .get("items")
-                                    .and_then(|items| items.get("$ref"))
-                                    .is_some()
+                                && branch.get("items").and_then(Value::as_object).is_some_and(
+                                    |items| {
+                                        items.len() == 1
+                                            && items.get("$ref").and_then(Value::as_str).is_some()
+                                    },
+                                )
                                 && branch.keys().all(|key| {
                                     matches!(
                                         key.as_str(),
