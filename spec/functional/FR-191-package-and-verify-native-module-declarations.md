@@ -24,12 +24,16 @@ to know which module release and which compiler produced an archive. One tool,
 - The module repository, with `native/declarations.json`: the schema providers,
   one sample record per declaration and the pinned presence codec wheel.
 - The compiler checkout that the tool was built from.
+- For publication review, an expected `native-release.json` digest and the
+  module identity, release version, module commit and compiler commit reviewed
+  for the staged assets.
 
 ## Outputs
 
 - One bundle per module release: a Rust crate, an npm package, one Python wheel
-  with the Pydantic v2 and dataclass profiles, and `native-release.json`, which
-  records the provenance, the tools and each archive's checksum and members.
+  with the Pydantic v2 and dataclass profiles, the pinned platform codec wheel,
+  and `native-release.json`, which records the provenance, the tools and each
+  archive's checksum and members.
 - The presence codec wheel, built once for all modules.
 - A refusal that names the check that failed.
 
@@ -46,6 +50,13 @@ to know which module release and which compiler produced an archive. One tool,
 - The packed wheel SHALL name the presence codec in its `dataclass` extra.
 - Each package SHALL contain the provenance that the bundle records.
 - The tool SHALL verify archives by installing them in a new consumer that holds no generated source.
+- `module-package inspect-publication` SHALL check a staged bundle without
+  unpacking, installing or executing its packages. It SHALL verify the exact
+  reviewed `native-release.json` digest, all three package archive digests and
+  the codec wheel digest, then require the expected module identity, published
+  nonzero release version, module commit and compiler commit. It SHALL refuse
+  local or modified producer metadata. Its output SHALL state that this is a
+  metadata inspection and does not replace full producer verification.
 - If a check fails during packing, then the tool SHALL write no bundle.
 - If a check fails, then the tool SHALL name that check in its refusal.
 - The tool SHALL publish nothing.
@@ -74,6 +85,7 @@ each of them. Modules and release workflows call the tool and do not parse the f
 | FR-191-AC-8 | Two builds of the same input in different directories with the same tools produce byte-identical bundles. | Test (TC-2616) |
 | FR-191-AC-9 | The codec wheel carries the version of its crate and the tag of its interpreter and platform. A build with a codec wheel that differs from the module's pin is refused with the check `codec`, and so is a published build without a pin. | Test (TC-2617) |
 | FR-191-AC-10 | An unknown member in `native/declarations.json` or `native-release.json` is refused. | Test (TC-2618) |
+| FR-191-AC-11 | Publication inspection accepts a digest-bound `NativeRelease` for the expected published module/version/source/compiler, with exactly the recorded crate, npm tarball, Python wheel and codec wheel present; it refuses a changed manifest or asset, an extra or missing asset, mismatched identity/version/source/compiler, modified or local producer metadata, and the 0.0.0 demo release. It does not unpack, install or execute package contents and identifies its output as metadata-only. | Test |
 
 ## Dependencies
 
