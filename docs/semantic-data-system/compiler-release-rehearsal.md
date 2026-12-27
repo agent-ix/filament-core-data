@@ -160,5 +160,6 @@ The archive and install test runs the same rehearsal. Set
 Set `FCD_REHEARSAL_VERIFY_RETAINED=1` to verify an already completed run's
 result and subjects without repeating installation or builds.
 
-Publication, contract freeze and downstream migration remain on HOLD under
-[PLAT-301](https://linear.app/agent-ix/issue/PLAT-301).
+The owner authorized migration under
+[PLAT-301](https://linear.app/agent-ix/issue/PLAT-301). Publication and the
+first-major freeze require the qualification evidence for the selected release.

@@ -22,6 +22,8 @@
 			"!test/fixtures/compiler/evolution/**",
 			"!crates/semantic-compiler/tests/checked_contracts/**",
 			"!crates/semantic-compiler/tests/checked_hosts/**",
+			"!crates/semantic-compiler/src/targets/typed_export/templates/packages.lock.json",
+			"!crates/semantic-compiler/tests/typed_export/csharp-manifest.json",
 			"!crates/semantic-compiler/tests/typed_export/presence-manifest.json"
 		]
 	},
