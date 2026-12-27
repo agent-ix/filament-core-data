@@ -5,7 +5,9 @@ The release compatibility gate now reads the reviewed
 compiler run using the [release rehearsal procedure](compiler-release-rehearsal.md).
 The published v0.3.1 generation below is excluded from the supported matrix.
 Its strict admission result and exploratory report remain historical evidence.
-PLAT-301 remains on HOLD.
+The owner authorized migration on December 26, 2026. Candidate qualification
+and the first-major freeze still require evidence for the exact release.
+[PLAT-301 owner decision](https://linear.app/agent-ix/issue/PLAT-301#comment-07eeed75)
 
 ## Initial target scope
 

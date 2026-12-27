@@ -19,8 +19,8 @@ on PATH. The compiler invokes it locally without index or dependency resolution.
 The [end-to-end cases](../../crates/semantic-compiler/tests/projection.rs)
 construct complete requests for every format. Each request has one `export`,
 a named `boundary`, `format`, consuming contract `targetVersion`, a `source`,
-a `fixture`, a [mapping](../../schema/semantic/v1/mapping.schema.json)
-and a [profile](../../schema/semantic/v1/profile.schema.json). The source
+a `fixture`, a [mapping](../../schema/semantic/v2/mapping.schema.json)
+and a [profile](../../schema/semantic/v2/profile.schema.json). The source
 package binds the mapping and profile versions. Select one source type in
 `transformation.selectedIdentities`. Set the transformation kind to
 `projection`, declare it pure and deterministic, and match its preservation

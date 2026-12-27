@@ -43,7 +43,7 @@ Status on 2026-12-24:
   keeps it as a structural parser model, not a universal semantic base class
   (`quoin/docs/semantic-module-architecture/adr/0002-preserve-quire-quoin-boundaries.md`).
 - Separate artifact and object manifest sections: they stay. The
-  [module manifest schema](../../schema/semantic/v1/module-manifest.schema.json)
+  [module manifest schema](../../schema/semantic/v2/module-manifest.schema.json)
   declares `artifact_types` and `object_types` as separate sections, as do
   [FR-149](../../spec/functional/FR-149-type-the-module-manifest-registry-and-traceability-keys.md)
   and [FR-155](../../spec/functional/FR-155-generate-module-declaration-types.md).
