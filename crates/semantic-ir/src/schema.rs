@@ -726,7 +726,6 @@ pub fn is_construct_name(text: &str) -> bool {
 const DECLARATION_MEMBER_NAMES: &[&str] = &[
     "fields",
     "variants",
-    "representation",
     "relationships",
     "operations",
     "clauses",
@@ -1456,6 +1455,7 @@ const TYPE_MEMBERS: &[&str] = &[
     "decimal",
     "fields",
     "variants",
+    "representation",
     "target",
     "items",
     "values",

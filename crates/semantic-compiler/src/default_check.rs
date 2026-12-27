@@ -23,6 +23,23 @@ const NATIVE: &str = "ix://filament/native/";
 /// The largest integer a JSON number and a TypeScript number hold exactly.
 const SAFE: i128 = 9_007_199_254_740_991;
 
+fn enum_value_matches(member: &Json, value: &Json) -> bool {
+    member == value
+        || member
+            .as_str()
+            .zip(value.as_str())
+            .is_some_and(|(left, right)| {
+                left.parse::<f64>()
+                    .ok()
+                    .zip(right.parse::<f64>().ok())
+                    .is_some_and(|(left, right)| left == right)
+            })
+        || member
+            .as_f64()
+            .zip(integer_of(value).map(|n| n as f64))
+            .is_some_and(|(left, right)| left == right)
+}
+
 fn text<'a>(node: &'a Json, key: &str) -> &'a str {
     node.get(key).and_then(Json::as_str).unwrap_or_default()
 }
@@ -400,38 +417,12 @@ fn scalar_defect(scalar: &str, value: &Json, checks: &[Check<'_>], wide: bool) -
             (Check::Pattern(_, Pattern::Program(program)), _) => {
                 value.as_str().is_some_and(|text| !matches(program, text))
             }
-            (Check::EnumValues(values), _) => !values.iter().any(|member| {
-                member == value
-                    || member
-                        .as_str()
-                        .zip(value.as_str())
-                        .is_some_and(|(left, right)| {
-                            left.parse::<f64>()
-                                .ok()
-                                .zip(right.parse::<f64>().ok())
-                                .is_some_and(|(left, right)| left == right)
-                        })
-                    || member
-                        .as_f64()
-                        .zip(integer_of(value).map(|n| n as f64))
-                        .is_some_and(|(left, right)| left == right)
-            }),
-            (Check::NotEnumValues(values), _) => values.iter().any(|member| {
-                member == value
-                    || member
-                        .as_str()
-                        .zip(value.as_str())
-                        .is_some_and(|(left, right)| {
-                            left.parse::<f64>()
-                                .ok()
-                                .zip(right.parse::<f64>().ok())
-                                .is_some_and(|(left, right)| left == right)
-                        })
-                    || member
-                        .as_f64()
-                        .zip(integer_of(value).map(|n| n as f64))
-                        .is_some_and(|(left, right)| left == right)
-            }),
+            (Check::EnumValues(values), _) => {
+                !values.iter().any(|member| enum_value_matches(member, value))
+            }
+            (Check::NotEnumValues(values), _) => {
+                values.iter().any(|member| enum_value_matches(member, value))
+            }
             (Check::Nonempty, _) => value.as_str().is_some_and(str::is_empty),
             _ => false,
         };
@@ -604,4 +595,19 @@ pub(crate) fn refused(ir: &Json, subjects: &Subjects<'_>) -> Vec<Located> {
         }
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::enum_value_matches;
+    use agent_ix_semantic_ir::json::Json;
+    use ix_trace_rs::trace;
+
+    #[trace("FR-029-AC-15")]
+    #[test]
+    fn exclusion_constraint_rejects_listed_values_and_admits_others() {
+        let excluded = Json::Str("not_assessed".into());
+        assert!(enum_value_matches(&excluded, &Json::Str("not_assessed".into())));
+        assert!(!enum_value_matches(&excluded, &Json::Str("C2".into())));
+    }
 }

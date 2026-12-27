@@ -191,6 +191,8 @@ export type ExportedTypeName =
 	| "MultiplicityUpper"
 	| "NonEmptyConstraint"
 	| "NonEmptyConstraintKeyword"
+	| "NotEnumValuesConstraint"
+	| "NotEnumValuesConstraintKeyword"
 	| "OperationDecl"
 	| "PatternConstraint"
 	| "PatternConstraintDialect"
@@ -250,6 +252,8 @@ export type ExportedFieldKey =
 	| "Multiplicity.unique"
 	| "Multiplicity.upper"
 	| "NonEmptyConstraint.keyword"
+	| "NotEnumValuesConstraint.keyword"
+	| "NotEnumValuesConstraint.values"
 	| "OperationDecl.name"
 	| "OperationDecl.params"
 	| "OperationDecl.post"
@@ -362,6 +366,10 @@ export const TYPE_IDENTITY = {
 	NonEmptyConstraint: "ix://agent-ix/semantic-core/NonEmptyConstraint",
 	NonEmptyConstraintKeyword:
 		"ix://agent-ix/semantic-core/NonEmptyConstraintKeyword",
+	NotEnumValuesConstraint:
+		"ix://agent-ix/semantic-core/NotEnumValuesConstraint",
+	NotEnumValuesConstraintKeyword:
+		"ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword",
 	OperationDecl: "ix://agent-ix/semantic-core/OperationDecl",
 	PatternConstraint: "ix://agent-ix/semantic-core/PatternConstraint",
 	PatternConstraintDialect:
@@ -450,6 +458,8 @@ export const TYPE_KIND = {
 	MultiplicityUpper: "scalar",
 	NonEmptyConstraint: "record",
 	NonEmptyConstraintKeyword: "enum",
+	NotEnumValuesConstraint: "record",
+	NotEnumValuesConstraintKeyword: "enum",
 	OperationDecl: "record",
 	PatternConstraint: "record",
 	PatternConstraintDialect: "enum",
@@ -535,6 +545,8 @@ export const TYPE_ROLES = {
 	MultiplicityUpper: [],
 	NonEmptyConstraint: [],
 	NonEmptyConstraintKeyword: [],
+	NotEnumValuesConstraint: [],
+	NotEnumValuesConstraintKeyword: [],
 	OperationDecl: [],
 	PatternConstraint: [],
 	PatternConstraintDialect: [],
@@ -626,6 +638,8 @@ export const TYPE_UNKNOWN_POLICY = {
 	MultiplicityUpper: "reject",
 	NonEmptyConstraint: "reject",
 	NonEmptyConstraintKeyword: "reject",
+	NotEnumValuesConstraint: "reject",
+	NotEnumValuesConstraintKeyword: "reject",
 	OperationDecl: "reject",
 	PatternConstraint: "reject",
 	PatternConstraintDialect: "reject",
@@ -719,6 +733,8 @@ export const TYPE_EXTENSIONS = {
 	MultiplicityUpper: [],
 	NonEmptyConstraint: [],
 	NonEmptyConstraintKeyword: [],
+	NotEnumValuesConstraint: [],
+	NotEnumValuesConstraintKeyword: [],
 	OperationDecl: [],
 	PatternConstraint: [],
 	PatternConstraintDialect: [],
@@ -804,6 +820,8 @@ export const TYPE_RELATIONSHIPS = {
 	MultiplicityUpper: [],
 	NonEmptyConstraint: [],
 	NonEmptyConstraintKeyword: [],
+	NotEnumValuesConstraint: [],
+	NotEnumValuesConstraintKeyword: [],
 	OperationDecl: [],
 	PatternConstraint: [],
 	PatternConstraintDialect: [],
@@ -880,6 +898,10 @@ export const FIELD_IDENTITY = {
 	"Multiplicity.upper": "ix://agent-ix/semantic-core/Multiplicity/upper",
 	"NonEmptyConstraint.keyword":
 		"ix://agent-ix/semantic-core/NonEmptyConstraint/keyword",
+	"NotEnumValuesConstraint.keyword":
+		"ix://agent-ix/semantic-core/NotEnumValuesConstraint/keyword",
+	"NotEnumValuesConstraint.values":
+		"ix://agent-ix/semantic-core/NotEnumValuesConstraint/values",
 	"OperationDecl.name": "ix://agent-ix/semantic-core/OperationDecl/name",
 	"OperationDecl.params": "ix://agent-ix/semantic-core/OperationDecl/params",
 	"OperationDecl.post": "ix://agent-ix/semantic-core/OperationDecl/post",
@@ -953,6 +975,8 @@ export const FIELD_EXTENSIONS = {
 	"Multiplicity.unique": [],
 	"Multiplicity.upper": [],
 	"NonEmptyConstraint.keyword": [],
+	"NotEnumValuesConstraint.keyword": [],
+	"NotEnumValuesConstraint.values": [],
 	"OperationDecl.name": [],
 	"OperationDecl.params": [],
 	"OperationDecl.post": [],
@@ -1063,6 +1087,8 @@ export const TYPE_OPERATIONS = {
 	MultiplicityUpper: [],
 	NonEmptyConstraint: [],
 	NonEmptyConstraintKeyword: [],
+	NotEnumValuesConstraint: [],
+	NotEnumValuesConstraintKeyword: [],
 	OperationDecl: [],
 	PatternConstraint: [],
 	PatternConstraintDialect: [],
@@ -1153,6 +1179,8 @@ export const TYPE_CLAUSES = {
 	MultiplicityUpper: [],
 	NonEmptyConstraint: [],
 	NonEmptyConstraintKeyword: [],
+	NotEnumValuesConstraint: [],
+	NotEnumValuesConstraintKeyword: [],
 	OperationDecl: [],
 	PatternConstraint: [],
 	PatternConstraintDialect: [],
@@ -1235,6 +1263,12 @@ export const TYPE_VARIANTS = {
 		},
 		{
 			identity:
+				"ix://agent-ix/semantic-core/ConstraintDecl/variant/NotEnumValuesConstraint",
+			name: "NotEnumValuesConstraint",
+			payloadType: "ix://agent-ix/semantic-core/NotEnumValuesConstraint",
+		},
+		{
+			identity:
 				"ix://agent-ix/semantic-core/ConstraintDecl/variant/PatternConstraint",
 			name: "PatternConstraint",
 			payloadType: "ix://agent-ix/semantic-core/PatternConstraint",
@@ -1296,6 +1330,12 @@ export const TYPE_VARIANTS = {
 			identity:
 				"ix://agent-ix/semantic-core/ConstraintKeyword/variant/nonEmpty",
 			name: "nonEmpty",
+			payloadType: "",
+		},
+		{
+			identity:
+				"ix://agent-ix/semantic-core/ConstraintKeyword/variant/notEnumValues",
+			name: "notEnumValues",
 			payloadType: "",
 		},
 		{
@@ -1611,6 +1651,15 @@ export const TYPE_VARIANTS = {
 			payloadType: "",
 		},
 	],
+	NotEnumValuesConstraint: [],
+	NotEnumValuesConstraintKeyword: [
+		{
+			identity:
+				"ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword/variant/notEnumValues",
+			name: "notEnumValues",
+			payloadType: "",
+		},
+	],
 	OperationDecl: [],
 	PatternConstraint: [],
 	PatternConstraintDialect: [
@@ -1895,6 +1944,8 @@ export const TYPE_CONSTRAINTS = {
 	],
 	NonEmptyConstraint: [],
 	NonEmptyConstraintKeyword: [],
+	NotEnumValuesConstraint: [],
+	NotEnumValuesConstraintKeyword: [],
 	OperationDecl: [],
 	PatternConstraint: [],
 	PatternConstraintDialect: [],
@@ -2087,6 +2138,8 @@ export const FIELD_DEFAULT = {
 	"Multiplicity.unique": { kind: "none", value: null },
 	"Multiplicity.upper": { kind: "none", value: null },
 	"NonEmptyConstraint.keyword": { kind: "none", value: null },
+	"NotEnumValuesConstraint.keyword": { kind: "none", value: null },
+	"NotEnumValuesConstraint.values": { kind: "none", value: null },
 	"OperationDecl.name": { kind: "none", value: null },
 	"OperationDecl.params": { kind: "none", value: null },
 	"OperationDecl.post": { kind: "none", value: null },

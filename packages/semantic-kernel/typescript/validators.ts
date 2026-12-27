@@ -95,6 +95,8 @@ import type {
 	MultiplicityUpper,
 	NonEmptyConstraint,
 	NonEmptyConstraintKeyword,
+	NotEnumValuesConstraint,
+	NotEnumValuesConstraintKeyword,
 	OperationDecl,
 	PatternConstraint,
 	PatternConstraintDialect,
@@ -446,6 +448,15 @@ function prepareConstraintDecl(value: unknown, depth: number): unknown {
 			out.value = prepareNonEmptyConstraint(payload.value, depth + 1);
 			return out;
 		}
+		case "NotEnumValuesConstraint": {
+			const out: Record<string, unknown> = {};
+			copyAccessor(out, value, "kind");
+			for (const key of ownKeys(value)) {
+				if (key !== "kind" && key !== "value") copyAccessor(out, value, key);
+			}
+			out.value = prepareNotEnumValuesConstraint(payload.value, depth + 1);
+			return out;
+		}
 		case "PatternConstraint": {
 			const out: Record<string, unknown> = {};
 			copyAccessor(out, value, "kind");
@@ -762,6 +773,35 @@ function checkConstraintDecl(
 			);
 			break;
 		}
+		case "NotEnumValuesConstraint": {
+			for (const key of ownKeys(candidate)) {
+				if (key === "kind" || key === "value") continue;
+				fail(
+					errors,
+					join(pointer, key),
+					CODES.UNKNOWN_MEMBER,
+					"the member is not declared by this union variant",
+				);
+			}
+			const payload = ownMember(candidate, "value");
+			if (payload.state !== "value") {
+				fail(
+					errors,
+					join(pointer, "value"),
+					CODES.MISSING_REQUIRED,
+					"the variant payload is absent",
+				);
+				break;
+			}
+			checkNotEnumValuesConstraint(
+				payload.value,
+				join(pointer, "value"),
+				errors,
+				surfaced,
+				depth + 1,
+			);
+			break;
+		}
 		case "PatternConstraint": {
 			for (const key of ownKeys(candidate)) {
 				if (key === "kind" || key === "value") continue;
@@ -880,6 +920,7 @@ function checkConstraintKeyword(
 		"min",
 		"minLength",
 		"nonEmpty",
+		"notEnumValues",
 		"pattern",
 		"unique",
 	];
@@ -6284,6 +6325,239 @@ export function validateNonEmptyConstraintKeyword(
 	const surfaced: ValidationError[] = [];
 	const value = prepareNonEmptyConstraintKeyword(input, 0);
 	if (checkNonEmptyConstraintKeyword(value, "", errors, surfaced, 0)) {
+		return { ok: true, value, surfaced: sortErrors(surfaced) };
+	}
+	return { ok: false, errors: sortErrors(errors) };
+}
+
+function prepareNotEnumValuesConstraint(
+	value: unknown,
+	depth: number,
+): unknown {
+	if (depth > MAX_VALIDATION_DEPTH) return value;
+	if (!isPlainObject(value)) return value;
+	const out: Record<string, unknown> = Object.create(null);
+	let accessor = false;
+	{
+		const member = ownMember(value, "keyword");
+		if (member.state === "value") {
+			out["keyword"] =
+				member.value === null
+					? member.value
+					: prepareNotEnumValuesConstraintKeyword(member.value, depth + 1);
+		} else if (member.state === "accessor") {
+			copyAccessor(out, value, "keyword");
+			accessor = true;
+		}
+	}
+	{
+		const member = ownMember(value, "values");
+		if (member.state === "value") {
+			out["values"] = Array.isArray(member.value)
+				? member.value.map((value) =>
+						prepareEnumValuesConstraintValues(value, depth + 1),
+					)
+				: member.value;
+		} else if (member.state === "accessor") {
+			copyAccessor(out, value, "values");
+			accessor = true;
+		}
+	}
+	const declared: readonly string[] = ["keyword", "values"];
+	for (const key of ownKeys(value)) {
+		if (declared.includes(key)) continue;
+		const member = ownMember(value, key);
+		if (member.state === "value") out[key] = member.value;
+		else if (member.state === "accessor") {
+			copyAccessor(out, value, key);
+			accessor = true;
+		}
+	}
+	return accessor ? out : { ...out };
+}
+
+function checkNotEnumValuesConstraint(
+	candidate: unknown,
+	pointer: string,
+	errors: ValidationError[],
+	surfaced: ValidationError[],
+	depth: number,
+): candidate is NotEnumValuesConstraint {
+	const before = errors.length;
+	if (depth > MAX_VALIDATION_DEPTH) {
+		fail(
+			errors,
+			pointer,
+			CODES.DEPTH_LIMIT_EXCEEDED,
+			"the value nests past the declared bound",
+		);
+		return false;
+	}
+	if (!isPlainObject(candidate)) {
+		fail(errors, pointer, CODES.NOT_AN_OBJECT, "the value is not an object");
+		return false;
+	}
+	{
+		const member = ownMember(candidate, "keyword");
+		const at = join(pointer, "keyword");
+		if (member.state === "accessor") {
+			fail(
+				errors,
+				at,
+				CODES.ACCESSOR_MEMBER,
+				"the member is an accessor and is not read",
+			);
+		} else if (member.state === "absent") {
+			fail(errors, at, CODES.MISSING_REQUIRED, "the property is absent");
+		} else if (member.value === undefined) {
+			fail(
+				errors,
+				at,
+				CODES.EXPLICIT_UNDEFINED,
+				"the property is present with the value undefined",
+			);
+		} else if (member.value === null) {
+			fail(
+				errors,
+				at,
+				CODES.NULL_NOT_PERMITTED,
+				"the property is null and the field is not nullable",
+			);
+		} else {
+			checkNotEnumValuesConstraintKeyword(
+				member.value,
+				at,
+				errors,
+				surfaced,
+				depth + 1,
+			);
+		}
+	}
+	{
+		const member = ownMember(candidate, "values");
+		const at = join(pointer, "values");
+		if (member.state === "accessor") {
+			fail(
+				errors,
+				at,
+				CODES.ACCESSOR_MEMBER,
+				"the member is an accessor and is not read",
+			);
+		} else if (member.state === "absent") {
+			fail(errors, at, CODES.MISSING_REQUIRED, "the property is absent");
+		} else if (member.value === undefined) {
+			fail(
+				errors,
+				at,
+				CODES.EXPLICIT_UNDEFINED,
+				"the property is present with the value undefined",
+			);
+		} else if (member.value === null) {
+			fail(
+				errors,
+				at,
+				CODES.NULL_NOT_PERMITTED,
+				"the property is null and the field is not nullable",
+			);
+		} else {
+			if (!Array.isArray(member.value)) {
+				fail(errors, at, CODES.NOT_AN_ARRAY, "the value is not an array");
+			} else {
+				if (member.value.length < 1)
+					fail(
+						errors,
+						at,
+						CODES.COLLECTION_TOO_SHORT,
+						"the collection is shorter than its declared lower bound",
+					);
+				for (let index = 0; index < member.value.length; index += 1) {
+					checkEnumValuesConstraintValues(
+						member.value[index],
+						join(at, String(index)),
+						errors,
+						surfaced,
+						depth + 1,
+					);
+				}
+			}
+		}
+	}
+	const declared: readonly string[] = ["keyword", "values"];
+	for (const key of ownKeys(candidate)) {
+		if (!declared.includes(key))
+			fail(
+				errors,
+				join(pointer, key),
+				CODES.UNKNOWN_MEMBER,
+				"the member is not declared and this record rejects unknown members",
+			);
+	}
+	return errors.length === before;
+}
+
+/** Decide an untrusted value against `ix://agent-ix/semantic-core/NotEnumValuesConstraint`. */
+export function validateNotEnumValuesConstraint(
+	input: unknown,
+): ValidationResult<NotEnumValuesConstraint> {
+	const errors: ValidationError[] = [];
+	const surfaced: ValidationError[] = [];
+	const value = prepareNotEnumValuesConstraint(input, 0);
+	if (checkNotEnumValuesConstraint(value, "", errors, surfaced, 0)) {
+		return { ok: true, value, surfaced: sortErrors(surfaced) };
+	}
+	return { ok: false, errors: sortErrors(errors) };
+}
+
+function prepareNotEnumValuesConstraintKeyword(
+	value: unknown,
+	depth: number,
+): unknown {
+	if (depth > MAX_VALIDATION_DEPTH) return value;
+	return value;
+}
+
+function checkNotEnumValuesConstraintKeyword(
+	candidate: unknown,
+	pointer: string,
+	errors: ValidationError[],
+	_surfaced: ValidationError[],
+	depth: number,
+): candidate is NotEnumValuesConstraintKeyword {
+	const before = errors.length;
+	if (depth > MAX_VALIDATION_DEPTH) {
+		fail(
+			errors,
+			pointer,
+			CODES.DEPTH_LIMIT_EXCEEDED,
+			"the value nests past the declared bound",
+		);
+		return false;
+	}
+	if (!(typeof candidate === "string")) {
+		fail(errors, pointer, CODES.NOT_A_STRING, "the value is of the wrong type");
+		return false;
+	}
+	const variants: readonly string[] = ["notEnumValues"];
+	if (!variants.includes(candidate)) {
+		fail(
+			errors,
+			pointer,
+			CODES.NOT_A_DECLARED_VARIANT,
+			"the value names no declared variant",
+		);
+		return false;
+	}
+	return errors.length === before;
+}
+
+/** Decide an untrusted value against `ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword`. */
+export function validateNotEnumValuesConstraintKeyword(
+	input: unknown,
+): ValidationResult<NotEnumValuesConstraintKeyword> {
+	const errors: ValidationError[] = [];
+	const surfaced: ValidationError[] = [];
+	const value = prepareNotEnumValuesConstraintKeyword(input, 0);
+	if (checkNotEnumValuesConstraintKeyword(value, "", errors, surfaced, 0)) {
 		return { ok: true, value, surfaced: sortErrors(surfaced) };
 	}
 	return { ok: false, errors: sortErrors(errors) };

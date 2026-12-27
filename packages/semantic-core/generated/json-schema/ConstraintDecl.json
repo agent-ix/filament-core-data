@@ -135,6 +135,22 @@
 			"properties": {
 				"kind": {
 					"type": "string",
+					"const": "NotEnumValuesConstraint"
+				},
+				"value": {
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.5/NotEnumValuesConstraint.json"
+				}
+			},
+			"required": ["kind", "value"],
+			"unevaluatedProperties": {
+				"not": {}
+			}
+		},
+		{
+			"type": "object",
+			"properties": {
+				"kind": {
+					"type": "string",
 					"const": "NonEmptyConstraint"
 				},
 				"value": {
