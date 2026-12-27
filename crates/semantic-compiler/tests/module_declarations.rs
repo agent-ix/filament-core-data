@@ -1,7 +1,8 @@
 //! Offline module declaration binding and native consumer qualification.
 use agent_ix_semantic_compiler::frontend::module::Module;
 use agent_ix_semantic_schema::{
-    SEMANTIC_CORE_SCHEMAS_0_4_1, SEMANTIC_CORE_SCHEMAS_0_4_5, SEMANTIC_CORE_SCHEMAS_0_4_6,
+    SEMANTIC_CORE_SCHEMAS_0_4_1, SEMANTIC_CORE_SCHEMAS_0_4_4, SEMANTIC_CORE_SCHEMAS_0_4_5,
+    SEMANTIC_CORE_SCHEMAS_0_4_6,
 };
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
@@ -73,6 +74,8 @@ fn module_declarations_resolves_versioned_core_documents_offline() {
     write_schema_set(&candidate, SEMANTIC_CORE_SCHEMAS_0_4_6);
     let legacy = scratch.path().join("published-0.4.5");
     write_schema_set(&legacy, SEMANTIC_CORE_SCHEMAS_0_4_5);
+    let previous = scratch.path().join("published-0.4.4");
+    write_schema_set(&previous, SEMANTIC_CORE_SCHEMAS_0_4_4);
     let oldest = scratch.path().join("published-0.4.1");
     write_schema_set(&oldest, SEMANTIC_CORE_SCHEMAS_0_4_1);
 
@@ -123,6 +126,37 @@ fn module_declarations_resolves_versioned_core_documents_offline() {
         .values()
         .any(|provider| provider.as_str() == Some(&legacy_reference)));
 
+    let previous_module = scratch.path().join("previous-module");
+    let previous_reference = format!("{CORE}0.4.4/ClauseRef.json");
+    write_module(&previous_module, &previous_reference);
+    let released_previous = run_declarations(&previous_module, &previous);
+    assert!(
+        released_previous.status.success(),
+        "{}",
+        String::from_utf8_lossy(&released_previous.stderr)
+    );
+    let previous_ir: Value = serde_json::from_slice(&released_previous.stdout).unwrap();
+    assert!(previous_ir["providers"]
+        .as_object()
+        .expect("resolved 0.4.4 provider map")
+        .values()
+        .any(|provider| provider.as_str() == Some(&previous_reference)));
+
+    let previous_absent_module = scratch.path().join("previous-absent-module");
+    let previous_absent_reference = format!("{CORE}0.4.4/NotEnumValuesConstraint.json");
+    write_module(&previous_absent_module, &previous_absent_reference);
+    let previous_absent = run_declarations(&previous_absent_module, &previous);
+    let previous_absent_error = String::from_utf8_lossy(&previous_absent.stderr);
+    assert!(
+        !previous_absent.status.success() && previous_absent.stdout.is_empty(),
+        "unexpected output: {}",
+        String::from_utf8_lossy(&previous_absent.stdout)
+    );
+    assert!(
+        previous_absent_error.contains(&format!("unresolved schema {previous_absent_reference}")),
+        "{previous_absent_error}"
+    );
+
     let oldest_module = scratch.path().join("oldest-module");
     let oldest_reference = format!("{CORE}0.4.1/FieldDecl.json");
     write_module(&oldest_module, &oldest_reference);
@@ -170,6 +204,15 @@ fn module_declarations_resolves_versioned_core_documents_offline() {
     assert!(
         !crossed_oldest.status.success() && crossed_oldest_error.contains(&oldest_reference),
         "{crossed_oldest_error}"
+    );
+
+    let crossed_previous_module = scratch.path().join("crossed-previous-module");
+    write_module(&crossed_previous_module, &previous_reference);
+    let crossed_previous = run_declarations(&crossed_previous_module, &oldest);
+    let crossed_previous_error = String::from_utf8_lossy(&crossed_previous.stderr);
+    assert!(
+        !crossed_previous.status.success() && crossed_previous_error.contains(&previous_reference),
+        "{crossed_previous_error}"
     );
 }
 

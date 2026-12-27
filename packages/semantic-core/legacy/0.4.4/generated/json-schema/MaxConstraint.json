@@ -1,0 +1,19 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.4/MaxConstraint.json",
+	"type": "object",
+	"properties": {
+		"keyword": {
+			"type": "string",
+			"const": "max"
+		},
+		"value": {
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.4/MaxConstraintValue.json"
+		}
+	},
+	"required": ["keyword", "value"],
+	"unevaluatedProperties": {
+		"not": {}
+	},
+	"x-agent-ix-semantic-id": "ix://agent-ix/semantic-core/MaxConstraint"
+}
