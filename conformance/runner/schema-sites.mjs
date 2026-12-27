@@ -56,7 +56,7 @@ export const PAIRS = {
 	cousins: { cap: 150, width: 2 },
 };
 /** The declared size of the whole sweep: the tables, the dates, the singles and the pairs. */
-export const BUNDLE_COUNT = 3984;
+export const BUNDLE_COUNT = 3986;
 
 /**
  * Adapters whose registered command does not read the staged directory. The

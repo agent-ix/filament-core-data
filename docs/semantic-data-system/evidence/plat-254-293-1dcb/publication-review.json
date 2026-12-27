@@ -1,0 +1,24 @@
+{
+  "candidateRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
+  "route": "GitHub Releases draft promotion",
+  "neededOperations": ["contents:write"],
+  "effectivePermissions": ["contents:write"],
+  "requiredTrustScope": {
+    "issuer": "GitHub Actions GITHUB_TOKEN",
+    "sourceRepository": "agent-ix/filament-core-data",
+    "sourceRef": "refs/heads/main",
+    "workflow": ".github/workflows/compiler-release.yml",
+    "artifactRegistry": "GitHub Releases",
+    "artifact": "semantic-compiler-v0.1.0"
+  },
+  "effectiveTrustScope": {
+    "issuer": "GitHub Actions GITHUB_TOKEN",
+    "sourceRepository": "agent-ix/filament-core-data",
+    "sourceRef": "refs/heads/main",
+    "workflow": ".github/workflows/compiler-release.yml",
+    "artifactRegistry": "GitHub Releases",
+    "artifact": "semantic-compiler-v0.1.0"
+  },
+  "approved": true,
+  "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-2525bb8b"
+}

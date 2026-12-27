@@ -31,6 +31,14 @@
 		"enabled": true,
 		"indentStyle": "tab"
 	},
+	"overrides": [
+		{
+			"includes": [
+				"docs/semantic-data-system/evidence/plat-254-293-1dcb/*.json"
+			],
+			"formatter": { "enabled": false }
+		}
+	],
 	"markdown": {
 		"formatter": {
 			"enabled": false

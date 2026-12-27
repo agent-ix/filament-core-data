@@ -1,0 +1,8 @@
+{
+	"model": "NotEnumValuesConstraint",
+	"reason": "empty values",
+	"value": {
+		"keyword": "notEnumValues",
+		"values": []
+	}
+}

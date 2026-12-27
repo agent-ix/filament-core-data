@@ -35,6 +35,10 @@ Combine current IR admission, existing diff results, family evidence, candidate 
 - Keep structural, local technical, program, and publication assessments distinct.
 - Evaluate retained artifacts without rebuilding them. Exercise missing, conflicting and mismatched evidence.
 - Rehearse local archive qualification and rollback and retain the publication hold.
+- For the initial release, review consumer release-impact dispositions against
+  the ticket's deferred-migration scope. Retain future canary and rollback
+  plans without claiming executed adoption. Reassess the retained run against
+  the reviewed program and publication decisions on canonical main.
 
 ## Deliverables
 

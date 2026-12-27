@@ -80,6 +80,13 @@ the reviewed release boundary under [FR-170](./FR-170-resolve-the-supported-comp
 - While a required consumer disposition is pending, both routes SHALL hold
   the program result. The release assessment names that consumer in its
   publication hold.
+- For the initial compiler release, a consumer disposition SHALL identify
+  its exposure to the selected release and whether adoption occurs in this
+  campaign. When consumer migration is
+  outside the campaign, the disposition SHALL record that boundary and the
+  future canary and rollback plan without requiring a dependency upgrade.
+  Such a disposition SHALL NOT claim executed adoption or reader/writer
+  compatibility for the new candidate.
 - The assessment SHALL retain the exact semantic-kernel-v0.3.1 strict
   admission refusal with its seven diagnostics and no strict report as
   historical evidence. Exploratory comparisons carry their own input
@@ -98,7 +105,7 @@ each applicable family, with the cross-release comparisons omitted.
 | Constraint vocabulary and scalar types | Closed vocabulary and scalar inventories, with registered acceptance and refusal witnesses on the admitted schemas and generated targets. |
 | Generated API | Installed Rust, npm/TypeScript and Python outcomes, and JSON Schema validation for declared rows. A later release includes per-target compatibility dispositions and supported old-writer/new-reader and new-writer/old-reader checks. A row claiming the npm semantic-schema-v0.6.0 or Rust agent-ix-semantic-schema-v0.3.1 validator identifies and executes that exact archived validator. |
 | Protobuf reservations | Reservation registries and observations of retained names/numbers and refused reuse for supported Protobuf surfaces. A surface outside the matrix requires a reviewed applicability disposition supported by the target/profile inventory. |
-| Deployed consumers | An exact active-consumer inventory, installed artifact and lock inputs, applicable reader/writer and rollback observations, and owner disposition. Record any excluded-generation exposure separately from the supported evidence. |
+| Deployed consumers | An exact active-consumer inventory, installed artifact and lock inputs, release-impact and adoption disposition, and applicable reader/writer and rollback observations. Where migration is outside this campaign, retain the future canary and rollback plan instead of requiring migration execution. Record any excluded-generation exposure separately from the supported evidence. |
 
 ### Declaration-profile evidence identity
 
@@ -127,7 +134,7 @@ each applicable family, with the cross-release comparisons omitted.
 | FR-171-AC-6 | The historical record preserves the admission failure for the excluded generation with the two obsolete digest members and five disallowed number scalar occurrences. It holds no place in the supported matrix, and the structural exploration is labeled separately. | Test |
 | FR-171-AC-7 | Both routes account for every cataloged required support row and promised writer/reader direction, including the expected outcome and diagnostic. A full passing matrix records the exact producer and consumer inputs, installed artifacts and toolchains for the declared targets. A missing target, profile, direction or unexpected outcome holds while the other rows and the structural diff pass. | Test |
 | FR-171-AC-8 | Both routes credit the declaration-profile observation only for the exact reviewed candidate archive, report and tracked inputs. A missing or changed report, substituted input, out-of-root input or cross-revision report holds and names the affected subject. An out-of-root input is refused before reading its contents. An unchanged new report supplied for the earlier target earns no declaration-profile credit, and the earlier archive and receipt retain their original digests. The matching observation leaves unresolved consumer and publication decisions held. | Test |
-| FR-171-AC-9 | The initial target requires applicable consumer findings for Filament Contract Codegen, Quire, Quoin and Business Spec Objects. Its inventory declares mapping and loss inapplicable and names no hosted Filament or retired Avro consumer. | Test |
+| FR-171-AC-9 | The initial target requires applicable consumer findings for Filament Contract Codegen, Quire, Quoin and Business Spec Objects, including release exposure and adoption disposition. A finding that defers migration records its future canary and rollback plan and makes no executed-adoption claim. Its inventory declares mapping and loss inapplicable and names no hosted Filament or retired Avro consumer. | Test |
 
 ## Dependencies
 

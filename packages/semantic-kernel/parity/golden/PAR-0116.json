@@ -1,0 +1,35 @@
+{
+	"id": "PAR-0116",
+	"title": "A scalar exclusion constraint with one typed value",
+	"declaration": "NotEnumValuesConstraint",
+	"class": "positive",
+	"properties": ["serialized-member-names", "round-trip"],
+	"unknownPolicy": "reject",
+	"instance": {
+		"keyword": "notEnumValues",
+		"values": [{ "kind": "string", "value": "blocked" }]
+	},
+	"expected": {
+		"resultState": "success",
+		"wire": {
+			"keyword": "notEnumValues",
+			"values": [{ "kind": "string", "value": "blocked" }]
+		}
+	},
+	"derivedFrom": [
+		{
+			"artifact": "packages/semantic-core/generated/json-schema/NotEnumValuesConstraint.json",
+			"locator": "#/properties/keyword/const",
+			"quote": "\"const\": \"notEnumValues\""
+		},
+		{
+			"artifact": "packages/semantic-core/generated/json-schema/NotEnumValuesConstraint.json",
+			"locator": "#/properties/values/minItems",
+			"quote": "\"minItems\": 1"
+		}
+	],
+	"provenance": {
+		"authoredFor": "FR-090",
+		"blessedFromRun": false
+	}
+}

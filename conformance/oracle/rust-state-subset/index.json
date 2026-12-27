@@ -53,7 +53,7 @@
 					"retainNames": ["placed", "shipped"]
 				}
 			],
-			"expected": {"resultState": "success", "diagnostics": []}
+			"expected": { "resultState": "success", "diagnostics": [] }
 		},
 		{
 			"id": "SFS-002",
@@ -69,7 +69,12 @@
 			],
 			"expected": {
 				"resultState": "invalid",
-				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF", "pointer": "/ir/types/16/stateField"}]
+				"diagnostics": [
+					{
+						"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF",
+						"pointer": "/ir/types/16/stateField"
+					}
+				]
 			}
 		},
 		{
@@ -86,7 +91,12 @@
 			],
 			"expected": {
 				"resultState": "invalid",
-				"diagnostics": [{"code": "agent-ix.semantic-ir.INVALID_STATE_FIELD", "pointer": "/ir/types/16/stateField"}]
+				"diagnostics": [
+					{
+						"code": "agent-ix.semantic-ir.INVALID_STATE_FIELD",
+						"pointer": "/ir/types/16/stateField"
+					}
+				]
 			}
 		},
 		{
@@ -94,7 +104,7 @@
 			"class": "positive",
 			"covers": ["states-and-transition-state-references"],
 			"edits": [],
-			"expected": {"resultState": "success", "diagnostics": []}
+			"expected": { "resultState": "success", "diagnostics": [] }
 		},
 		{
 			"id": "STS-002",
@@ -110,7 +120,12 @@
 			],
 			"expected": {
 				"resultState": "invalid",
-				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF", "pointer": "/ir/types/16/transitions/0/from"}]
+				"diagnostics": [
+					{
+						"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF",
+						"pointer": "/ir/types/16/transitions/0/from"
+					}
+				]
 			}
 		},
 		{
@@ -118,7 +133,7 @@
 			"class": "positive",
 			"covers": ["transition-trigger-references"],
 			"edits": [],
-			"expected": {"resultState": "success", "diagnostics": []}
+			"expected": { "resultState": "success", "diagnostics": [] }
 		},
 		{
 			"id": "TRN-002",
@@ -134,7 +149,12 @@
 			],
 			"expected": {
 				"resultState": "invalid",
-				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF", "pointer": "/ir/types/16/transitions/0/trigger"}]
+				"diagnostics": [
+					{
+						"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF",
+						"pointer": "/ir/types/16/transitions/0/trigger"
+					}
+				]
 			}
 		},
 		{
@@ -142,7 +162,7 @@
 			"class": "positive",
 			"covers": ["transition-guard-references"],
 			"edits": [],
-			"expected": {"resultState": "success", "diagnostics": []}
+			"expected": { "resultState": "success", "diagnostics": [] }
 		},
 		{
 			"id": "GRD-002",
@@ -158,7 +178,12 @@
 			],
 			"expected": {
 				"resultState": "invalid",
-				"diagnostics": [{"code": "agent-ix.semantic-ir.DANGLING_CLAUSE_REF", "pointer": "/ir/types/16/transitions/0/guard"}]
+				"diagnostics": [
+					{
+						"code": "agent-ix.semantic-ir.DANGLING_CLAUSE_REF",
+						"pointer": "/ir/types/16/transitions/0/guard"
+					}
+				]
 			}
 		},
 		{
@@ -166,7 +191,7 @@
 			"class": "positive",
 			"covers": ["subset-field-membership"],
 			"edits": [],
-			"expected": {"resultState": "success", "diagnostics": []}
+			"expected": { "resultState": "success", "diagnostics": [] }
 		},
 		{
 			"id": "SUB-002",
@@ -182,7 +207,12 @@
 			],
 			"expected": {
 				"resultState": "invalid",
-				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_FEATURE_REF", "pointer": "/ir/types/6/fields/7/subsets/0"}]
+				"diagnostics": [
+					{
+						"code": "agent-ix.semantic-ir.UNRESOLVED_FEATURE_REF",
+						"pointer": "/ir/types/6/fields/7/subsets/0"
+					}
+				]
 			}
 		}
 	]
