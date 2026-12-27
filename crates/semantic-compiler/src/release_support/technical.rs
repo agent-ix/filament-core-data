@@ -301,7 +301,7 @@ impl Run {
     }
 }
 
-#[implements("FR-007-CON-1", "FR-007-AC-4", "FR-158-AC-7")]
+#[implements("FR-007-CON-1", "FR-007-AC-4", "FR-158-AC-7", "FR-158-AC-10")]
 fn verify_compatibility_log(log: &str) -> io::Result<()> {
     require(
         log.lines().last() == Some("Archived compatibility checks completed"),
@@ -331,14 +331,10 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
             name,
         )?;
     }
-    let named_pass = log.lines().any(|line| {
-        line.trim_start()
-            .starts_with("✓ test/conformance-corpus.test.ts ")
-    });
     // Vitest's summary-only reporter omits the filename. Bind its counts to
     // the single-file, single-case command that the archived Make target runs.
     let filtered_pass = log
-        .split_once("\npnpm exec vitest run test/conformance-corpus.test.ts -t TC-298\n")
+        .split_once("\npnpm exec vitest run test/conformance-corpus.test.ts -t TC-298 --no-color\n")
         .and_then(|(_, tail)| tail.split_once("\ncargo test "))
         .is_some_and(|(report, _)| {
             let lines: Vec<_> = report
@@ -349,19 +345,28 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
             let [run, files, tests, start, duration] = lines.as_slice() else {
                 return false;
             };
+            let tests = tests.split_whitespace().collect::<Vec<_>>();
+            let one_selected_test_passed = match tests.as_slice() {
+                ["Tests", "1", "passed", "|", skipped, "skipped", total] => {
+                    skipped.parse::<usize>().is_ok_and(|skipped| {
+                        total
+                            .strip_prefix('(')
+                            .and_then(|total| total.strip_suffix(')'))
+                            .and_then(|total| total.parse::<usize>().ok())
+                            == Some(skipped + 1)
+                    })
+                }
+                _ => false,
+            };
             run.starts_with("RUN  v")
                 && files
                     .split_whitespace()
                     .eq(["Test", "Files", "1", "passed", "(1)"])
-                && tests
-                    .split_whitespace()
-                    .take(3)
-                    .eq(["Tests", "1", "passed"])
-                && !tests.contains("failed")
+                && one_selected_test_passed
                 && start.starts_with("Start at ")
                 && duration.starts_with("Duration ")
         });
-    require(named_pass || filtered_pass, "conformance-corpus")
+    require(filtered_pass, "conformance-corpus")
 }
 
 #[cfg(test)]
@@ -388,19 +393,21 @@ mod tests {
     #[test]
     #[trace("FR-007-AC-4", "FR-158-AC-7", "FR-171-CON-2")]
     fn echoed_make_command_or_completion_without_passes_never_qualifies() {
-        for log in ["echo 'Archived compatibility checks completed'\n",
+        for log in [
+            "echo 'Archived compatibility checks completed'\n",
             "Archived compatibility checks completed\n",
-            "test compatibility_gate_requires_full_package_agreement ... FAILED\nArchived compatibility checks completed\n"] {
+            "test compatibility_gate_requires_full_package_agreement ... FAILED\nArchived compatibility checks completed\n",
+        ] {
             assert!(verify_compatibility_log(log).is_err());
         }
     }
 
     #[test]
-    #[trace("FR-007-AC-4", "FR-158-AC-7")]
+    #[trace("FR-007-AC-4", "FR-158-AC-7", "FR-158-AC-10")]
     fn summary_only_vitest_requires_the_expected_filtered_pass() {
         let log = concat!(
             "1/1 documents agree; 0 divergence rows, 0 unadjudicated\n",
-            "pnpm exec vitest run test/conformance-corpus.test.ts -t TC-298\n",
+            "pnpm exec vitest run test/conformance-corpus.test.ts -t TC-298 --no-color\n",
             " RUN  v5.1.2 /archive/source\n",
             " Test Files  1 passed (1)\n",
             "      Tests  1 passed | 108 skipped (109)\n",
@@ -418,7 +425,14 @@ mod tests {
         assert!(verify_compatibility_log(log).is_ok());
         for invalid in [
             log.replace("TC-298", "TC-299"),
+            log.replace(" --no-color", ""),
             log.replace("1 passed | 108 skipped", "109 skipped"),
+            log.replace("1 passed | 108 skipped", "1 passed garbage | 108 skipped"),
+            log.replace("1 passed | 108 skipped", "1 passed | 2 passed"),
+            log.replace(
+                "      Tests  1 passed | 108 skipped (109)\n",
+                "      Tests  1 passed | 108 skipped (109)\n      Tests  1 passed | 108 skipped (109)\n",
+            ),
             log.replace("Tests  1 passed", "Tests  1 passed | 1 failed"),
             log.replace(
                 " Test Files",
@@ -428,5 +442,7 @@ mod tests {
         ] {
             assert!(verify_compatibility_log(&invalid).is_err());
         }
+        let colored = log.replace("RUN  v", "\u{1b}[32mRUN  v");
+        assert!(verify_compatibility_log(&colored).is_err());
     }
 }

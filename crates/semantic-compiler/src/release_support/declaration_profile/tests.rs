@@ -59,7 +59,7 @@ fn fixture_receipt(root: &Path, compiler: Artifact) -> io::Result<Run> {
 #[trace("TC-2499", "FR-088-AC-18")]
 fn admits_exact_profile_and_refuses_scoped_variation_before_emitting_evidence() -> io::Result<()> {
     let default_limits = IrLimits::default();
-    let version = "0.4.5";
+    let version = "0.4.6";
     let exact = scoped_profile(PROFILE_JSON.as_bytes(), default_limits, version)?;
     let mismatches = [
         (
@@ -80,7 +80,7 @@ fn admits_exact_profile_and_refuses_scoped_variation_before_emitting_evidence() 
         ("/materializationLifetime", json!("run")),
         ("/options/target", json!("avro")),
         ("/options/indexPath", json!("alternate.json")),
-        ("/options/semanticCoreVersion", json!("0.4.6")),
+        ("/options/semanticCoreVersion", json!("0.4.5")),
         ("/options/schemaMediaType", json!("application/json")),
         ("/options/indexMediaType", json!("application/schema+json")),
         (
@@ -127,11 +127,12 @@ fn admits_exact_profile_and_refuses_scoped_variation_before_emitting_evidence() 
 }
 
 #[test]
-#[trace("TC-2500", "FR-088-AC-19")]
+#[trace("TC-2500", "FR-088-AC-12", "FR-088-AC-19")]
 fn binds_all_declarations_and_refuses_inventory_and_reference_drift() -> io::Result<()> {
     let source = repository()?;
     let declarations = Declarations::read(&source)?;
-    assert_eq!(declarations.exports.len(), 37);
+    assert_eq!(declarations.package_version, "0.4.6");
+    assert_eq!(declarations.exports.len(), 38);
     assert_eq!(declarations.external_resolutions, 0);
     assert!(declarations.references > 0);
 

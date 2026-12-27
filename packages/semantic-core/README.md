@@ -14,7 +14,7 @@ JSON with the generated schemas and no build step.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/hero-dark.svg">
-  <img alt="main.tsp, the TypeSpec source for the AgentIx.Semantic.Core namespace, compiles with the @typespec/json-schema emitter into 37 JSON Schema documents under generated/json-schema/. A JSON Schema validator checks a field declaration against FieldDecl.json and answers true or false. Three tables ship beside them: inventory.json, kernel-scalars.json (11 scalars) and lowering.json (62 rows)." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/hero-light.svg">
+  <img alt="main.tsp, the TypeSpec source for the AgentIx.Semantic.Core namespace, compiles with the @typespec/json-schema emitter into 38 JSON Schema documents under generated/json-schema/. A JSON Schema validator checks a field declaration against FieldDecl.json and answers true or false. Three tables ship beside them: inventory.json, kernel-scalars.json (11 scalars) and lowering.json (62 rows)." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/hero-light.svg">
 </picture>
 
 ## Getting started
@@ -58,7 +58,7 @@ const ajv = new Ajv2020({ strict: false });
 for (const file of readdirSync(dir)) {
   ajv.addSchema(JSON.parse(readFileSync(`${dir}/${file}`, "utf8")));
 }
-const validate = ajv.getSchema("https://schemas.agent-ix.org/semantic-core/0.4.5/FieldDecl.json");
+const validate = ajv.getSchema("https://schemas.agent-ix.org/semantic-core/0.4.6/FieldDecl.json");
 
 const field = {
   name: "amount",
@@ -74,7 +74,7 @@ console.log(validate(field)); // true
 console.log(validate({ name: "1bad", type: field.type })); // false, at /name
 ```
 
-Replace `0.4.5` in the `$id` with the installed package version.
+Replace `0.4.6` in the `$id` with the installed package version.
 
 ## Reference
 
