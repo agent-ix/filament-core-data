@@ -457,14 +457,24 @@ fn body_end(lines: &[String], header: usize) -> usize {
 }
 
 fn class_header(lines: &[String], class: &str) -> Result<usize, String> {
-    lines
-        .iter()
-        .position(|line| {
-            line.strip_prefix("class ")
-                .and_then(|rest| rest.split(['(', ':']).next())
-                == Some(class)
-        })
-        .ok_or_else(|| format!("missing model class {class}"))
+    let header = lines.iter().position(|line| {
+        line.strip_prefix("class ")
+            .and_then(|rest| rest.split(['(', ':']).next())
+            == Some(class)
+    });
+    header.ok_or_else(|| {
+        let declared = lines
+            .iter()
+            .filter_map(|line| {
+                line.strip_prefix("class ")
+                    .and_then(|rest| rest.split(['(', ':']).next())
+            })
+            .collect::<Vec<_>>();
+        format!(
+            "missing model class {class}; generated classes: {}",
+            declared.join(", ")
+        )
+    })
 }
 
 /// The attribute the producer declared in a class body for the field named
