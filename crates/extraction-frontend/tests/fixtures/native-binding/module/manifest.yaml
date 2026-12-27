@@ -6,7 +6,7 @@ semantic:
   package: fixture/native-binding
   exports: [value_type]
   imports: {}
-  targets: [json-schema]
+  targets: [json-schema, java, csharp, c99]
   mappings: [typed-table]
   compatibility_posture: strict
   legacy_forms: warning

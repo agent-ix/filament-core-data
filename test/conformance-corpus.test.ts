@@ -718,7 +718,7 @@ describe("TC-290..301 the oracle (FR-036)", () => {
 
 	it("TC-297 every diagnostic the oracle emits validates against the published definition", () => {
 		const DIAGNOSTIC =
-			"https://schemas.agent-ix.org/filament-core-data/v1/common.schema.json#/$defs/diagnostic";
+			"https://schemas.agent-ix.org/filament-core-data/v2/common.schema.json#/$defs/diagnostic";
 		const errors = (value: unknown) =>
 			(validateAgainst(DIAGNOSTIC, value) as unknown[]).length;
 		// The validator really does reject a malformed diagnostic.

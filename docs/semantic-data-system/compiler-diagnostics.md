@@ -136,7 +136,7 @@ blocking code carries severity `error`; nothing is a blocking `info`.
 
 The compiler applies these defaults where a caller supplies no `--limits`
 document. A `--limits` file is valid against
-`schema/semantic/v1/compiler-request.schema.json#/properties/limits`.
+`schema/semantic/v2/compiler-request.schema.json#/properties/limits`.
 
 | Limit | Default | Bounds |
 |---|---|---|

@@ -43,7 +43,8 @@ structural source + package + mappings + profile
 ## Published schema inventory
 
 All identifiers below are rooted at
-`https://schemas.agent-ix.org/filament-core-data/v1/`.
+`https://schemas.agent-ix.org/filament-core-data/v2/`. The original npm
+0.6.0 files remain at their v1 identifiers for the legacy reader pair.
 
 | Schema | Contract |
 |---|---|
@@ -403,7 +404,7 @@ and inline operation clauses. Other admitted languages remain unchecked.
 `record`, `enum`, `union`, `alias`, `sequence`, `map`, `reference`) or a module
 construct kind `{module, name}`. The module owns the kind's declaration; the
 contract owns only the vocabulary the declaration is written in, published as
-`schema/semantic/v1/construct-vocabulary.json`.
+`schema/semantic/v2/construct-vocabulary.json`.
 
 | Vocabulary | Names |
 |---|---|
@@ -619,7 +620,7 @@ To locate a diagnostic, take the addressed node's `origin.source`, then the
 nearest ancestor's valid `origin.source`. If neither yields a locus, use the
 nearest enclosing clause's `sourceSpan`, including the addressed node when it
 is a clause. Each candidate must satisfy the full
-[`sourceLocus` schema](../../schema/semantic/v1/common.schema.json),
+[`sourceLocus` schema](../../schema/semantic/v2/common.schema.json),
 including its relative path and position rules. Skip an invalid candidate.
 Copy the first valid candidate verbatim. Omit `locus` when none is valid.
 

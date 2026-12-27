@@ -73,6 +73,8 @@ pub use crate::types::multiplicity_unique::MultiplicityUnique;
 pub use crate::types::multiplicity_upper::MultiplicityUpper;
 pub use crate::types::non_empty_constraint::NonEmptyConstraint;
 pub use crate::types::non_empty_constraint_keyword::NonEmptyConstraintKeyword;
+pub use crate::types::not_enum_values_constraint::NotEnumValuesConstraint;
+pub use crate::types::not_enum_values_constraint_keyword::NotEnumValuesConstraintKeyword;
 pub use crate::types::operation_decl::OperationDecl;
 pub use crate::types::pattern_constraint::PatternConstraint;
 pub use crate::types::pattern_constraint_dialect::PatternConstraintDialect;
@@ -348,6 +350,14 @@ pub enum SemanticType {
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/NonEmptyConstraintKeyword.
     NonEmptyConstraintKeyword,
+    /// NotEnumValuesConstraint
+    ///
+    /// Semantic identity: ix://agent-ix/semantic-core/NotEnumValuesConstraint.
+    NotEnumValuesConstraint,
+    /// NotEnumValuesConstraintKeyword
+    ///
+    /// Semantic identity: ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword.
+    NotEnumValuesConstraintKeyword,
     /// OperationDecl
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/OperationDecl.
@@ -551,6 +561,12 @@ impl SemanticType {
             SemanticType::NonEmptyConstraint => "ix://agent-ix/semantic-core/NonEmptyConstraint",
             SemanticType::NonEmptyConstraintKeyword => {
                 "ix://agent-ix/semantic-core/NonEmptyConstraintKeyword"
+            }
+            SemanticType::NotEnumValuesConstraint => {
+                "ix://agent-ix/semantic-core/NotEnumValuesConstraint"
+            }
+            SemanticType::NotEnumValuesConstraintKeyword => {
+                "ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword"
             }
             SemanticType::OperationDecl => "ix://agent-ix/semantic-core/OperationDecl",
             SemanticType::PatternConstraint => "ix://agent-ix/semantic-core/PatternConstraint",

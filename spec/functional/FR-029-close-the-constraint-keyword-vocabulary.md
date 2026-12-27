@@ -32,7 +32,7 @@ checks are delegated to Filament.
 
 ## Behavior
 
-- The `keyword` value SHALL be one of `min`, `max`, `exclusiveMin`, `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `nonEmpty`, `unique`, `format`.
+- The `keyword` value SHALL be one of `min`, `max`, `exclusiveMin`, `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `notEnumValues`, `nonEmpty`, `unique`, `format`.
 - If a constraint carries a keyword outside that enumeration, then IR validation SHALL fail at the constraint with its locus.
 - The `min`, `max`, `exclusiveMin`, and `exclusiveMax` keywords SHALL take `operands { value }` where `value` is spelled for its subject by [FR-144](./FR-144-carry-exact-numeric-scalars-under-one-literal-encoding.md) (a canonical integer string for `integer`, a canonical decimal string for `decimal`, a JSON number for `float32`/`float64`) and is an ISO 8601 string for `date`/`datetime`/`duration` scalars.
 - The `minLength` and `maxLength` keywords SHALL take `operands { value: integer >= 0 }` and apply only to `string` and `bytes` scalars.
@@ -40,6 +40,8 @@ checks are delegated to Filament.
 - If a `pattern` regex does not compile under the named dialect, then IR validation SHALL fail at the constraint with its locus.
 - The `enumValues` keyword SHALL take `operands { values: array (minItems 1, uniqueItems) }` whose items are typed by the applied scalar kind, and apply only to `scalar` kinds.
 - The `enumValues` keyword SHALL NOT apply to the `any` scalar (`JsonObject`), which no item types (FR-032, FR-139), or to an enumeration, a union, an option or any other kind that is not a scalar.
+- The `notEnumValues` keyword SHALL take `operands { values: array (minItems 1, uniqueItems) }` whose items are typed by the applied scalar kind, apply only to scalar kinds, and reject values equal to any listed operand.
+- The `notEnumValues` keyword SHALL NOT apply to the `any` scalar (`JsonObject`), which has no scalar item type, or to an enumeration, a union, an option or any other kind that is not a scalar.
 - If a `min`, `max`, `exclusiveMin` or `exclusiveMax` operand on a `date`, `datetime` or `duration` subject is not a JSON string, then every reader SHALL raise `INVALID_OPERAND` at `operands/value`.
 - The `nonEmpty` keyword SHALL take `operands {}` and apply only to `string`, `bytes`, `sequence`, and `map` kinds.
 - The `unique` keyword SHALL take `operands {}` and apply only to `sequence` kinds; it constrains element uniqueness of the sequence type itself, while FR-027 `multiplicity.unique` constrains a field's collection.
@@ -74,6 +76,7 @@ checks are delegated to Filament.
 | FR-029-AC-12 | A `min` bound whose operand is a JSON number on a `datetime`, `date` or `duration` field raises `INVALID_OPERAND` at `operands/value`, in the Rust IR reader and the independent oracle. | Test (TC-2222) |
 | FR-029-AC-13 | `enumValues` applies only to scalar kinds; `any` (`JsonObject`) is not a scalar kind for it. | Test (TC-2220) |
 | FR-029-AC-14 | A `unique` constraint whose subject resolves to a map, in a type definition's list, in a list that names the map, over an alias of the map or in a member's own list, raises `CONSTRAINT_NOT_APPLICABLE` at the constraint and nothing else, in the Rust IR reader and the independent oracle, and no generation target reaches its own refusal. | Test (TC-2260, TC-2161) |
+| FR-029-AC-15 | A `notEnumValues` constraint rejects each listed scalar value and admits an unlisted value; invalid operand shapes and application to `any` are refused at the constraint. | Test |
 
 ## Dependencies
 

@@ -20,7 +20,7 @@ sys.path.insert(0, str(REPO))
 
 from python_backend.adapter import guard, prepare, profiles  # noqa: E402
 
-PUBLISHED = sorted((REPO / "schema" / "semantic" / "v1").glob("*.schema.json"))
+PUBLISHED = sorted((REPO / "schema" / "semantic" / "v2").glob("*.schema.json"))
 SPIKE = (
     REPO
     / "spikes"
@@ -307,7 +307,7 @@ def test_the_source_locus_lookahead_pattern_survives_and_compiles() -> None:
     the obligation here is that the pass copies it rather than normalizes it.
     """
     common = json.loads(
-        (REPO / "schema" / "semantic" / "v1" / "common.schema.json").read_text()
+        (REPO / "schema" / "semantic" / "v2" / "common.schema.json").read_text()
     )
     original = common["$defs"]["sourceLocus"]["properties"]["path"]["pattern"]
     prepared = prepare.prepare_input_set(PUBLISHED)
@@ -317,7 +317,7 @@ def test_the_source_locus_lookahead_pattern_survives_and_compiles() -> None:
     assert carried == original
     assert original.count("(?!") == 4
     compiled = re.compile(carried)
-    assert compiled.match("schema/semantic/v1/common.schema.json")
+    assert compiled.match("schema/semantic/v2/common.schema.json")
     assert compiled.match("../escape") is None
 
 

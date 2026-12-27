@@ -477,8 +477,8 @@ impl Declarations {
             "packages/semantic-core/tspconfig.yaml",
             "package.json",
             "biome.json",
-            "schema/semantic/v1/profile.schema.json",
-            "schema/semantic/v1/common.schema.json",
+            "schema/semantic/v2/profile.schema.json",
+            "schema/semantic/v2/common.schema.json",
         ]
         .into_iter()
         .map(str::to_owned)

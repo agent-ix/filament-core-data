@@ -8,9 +8,9 @@ import { describe, expect, it } from "vitest";
 import { readSemanticIr } from "./native-compiler-cli";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const schemaRoot = resolve(root, "schema/semantic/v1");
+const schemaRoot = resolve(root, "schema/semantic/v2");
 const fixtureRoot = resolve(root, "fixtures/semantic/v1");
-const schemaBase = "https://schemas.agent-ix.org/filament-core-data/v1/";
+const schemaBase = "https://schemas.agent-ix.org/filament-core-data/v2/";
 /**
  * Issue #34 (semantic IR v1.1) matrix trace inventory:
  * TC-203, TC-204, TC-206, TC-207, TC-208, TC-209, TC-210, TC-211,

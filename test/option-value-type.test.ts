@@ -293,7 +293,7 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 			strictRequired: false,
 		});
 		addFormats(ajv);
-		const schemaRoot = resolve("schema/semantic/v1");
+		const schemaRoot = resolve("schema/semantic/v2");
 		for (const name of readdirSync(schemaRoot).filter((name) =>
 			name.endsWith(".schema.json"),
 		))
@@ -301,7 +301,7 @@ describe.skipIf(!available)("FR-148 option value types", () => {
 				JSON.parse(readFileSync(resolve(schemaRoot, name), "utf8")),
 			);
 		const validate = ajv.getSchema(
-			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
+			"https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json",
 		);
 		if (!validate) throw new Error("missing published IR schema");
 		const distinct = (paths: string[]): string[] => [...new Set(paths)].sort();

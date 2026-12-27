@@ -262,6 +262,19 @@
 					}
 				},
 				{
+					"identity": "ix://agent-ix/semantic-core/ConstraintDecl/variant/NotEnumValuesConstraint",
+					"name": "NotEnumValuesConstraint",
+					"payloadType": "ix://agent-ix/semantic-core/NotEnumValuesConstraint",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/ConstraintDecl.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				},
+				{
 					"identity": "ix://agent-ix/semantic-core/ConstraintDecl/variant/NonEmptyConstraint",
 					"name": "NonEmptyConstraint",
 					"payloadType": "ix://agent-ix/semantic-core/NonEmptyConstraint",
@@ -406,6 +419,18 @@
 				{
 					"identity": "ix://agent-ix/semantic-core/ConstraintKeyword/variant/enumValues",
 					"name": "enumValues",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/ConstraintKeyword.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				},
+				{
+					"identity": "ix://agent-ix/semantic-core/ConstraintKeyword/variant/notEnumValues",
+					"name": "notEnumValues",
 					"origin": {
 						"source": {
 							"sourceIdentity": "ix://agent-ix/semantic-core",
@@ -3037,6 +3062,99 @@
 						"source": {
 							"sourceIdentity": "ix://agent-ix/semantic-core",
 							"path": "packages/semantic-core/generated/json-schema/NonEmptyConstraint.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				}
+			]
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/NotEnumValuesConstraint",
+			"displayName": "NotEnumValuesConstraint",
+			"kind": "record",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/semantic-core",
+					"path": "packages/semantic-core/generated/json-schema/NotEnumValuesConstraint.json",
+					"startLine": 1,
+					"startColumn": 1
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"fields": [
+				{
+					"identity": "ix://agent-ix/semantic-core/NotEnumValuesConstraint/keyword",
+					"name": "keyword",
+					"typeRef": "ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword",
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/NotEnumValuesConstraint.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
+					"multiplicity": {
+						"lower": 1,
+						"upper": 1,
+						"ordered": false,
+						"unique": false
+					}
+				},
+				{
+					"identity": "ix://agent-ix/semantic-core/NotEnumValuesConstraint/values",
+					"name": "values",
+					"typeRef": "ix://agent-ix/semantic-core/EnumValuesConstraintValues",
+					"presence": "required",
+					"nullable": false,
+					"defaultKind": "none",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/NotEnumValuesConstraint.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					},
+					"multiplicity": {
+						"lower": 1,
+						"ordered": false,
+						"unique": false
+					}
+				}
+			]
+		},
+		{
+			"identity": "ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword",
+			"displayName": "NotEnumValuesConstraintKeyword",
+			"kind": "enum",
+			"roles": [],
+			"origin": {
+				"source": {
+					"sourceIdentity": "ix://agent-ix/semantic-core",
+					"path": "packages/semantic-core/generated/json-schema/NotEnumValuesConstraint.json",
+					"startLine": 1,
+					"startColumn": 1
+				}
+			},
+			"constraints": [],
+			"extensions": [],
+			"unknownPolicy": "reject",
+			"variants": [
+				{
+					"identity": "ix://agent-ix/semantic-core/NotEnumValuesConstraintKeyword/variant/notEnumValues",
+					"name": "notEnumValues",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/NotEnumValuesConstraint.json",
 							"startLine": 1,
 							"startColumn": 1
 						}

@@ -265,6 +265,21 @@
 			"note": "Select each EnumValuesConstraintValues.kind, unwrap each EnumValuesConstraintValues.value"
 		},
 		{
+			"model": "NotEnumValuesConstraint",
+			"property": "keyword",
+			"irNode": "constraint",
+			"irProperty": "keyword",
+			"loss": "none"
+		},
+		{
+			"model": "NotEnumValuesConstraint",
+			"property": "values",
+			"irNode": "constraint",
+			"irProperty": "operands.values",
+			"loss": "none",
+			"note": "Select each EnumValuesConstraintValues.kind, unwrap each EnumValuesConstraintValues.value"
+		},
+		{
 			"model": "NonEmptyConstraint",
 			"property": "keyword",
 			"irNode": "constraint",

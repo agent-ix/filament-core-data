@@ -290,7 +290,7 @@ model Entity { id: SemanticId; }
 		const program = await compileGrammar();
 		const ir = JSON.parse(
 			readFileSync(
-				resolve(root, "schema/semantic/v1/semantic-ir.schema.json"),
+				resolve(root, "schema/semantic/v2/semantic-ir.schema.json"),
 				"utf8",
 			),
 		) as JsonObject;
@@ -857,7 +857,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 		});
 		addFormats(ajv);
 		declareAnnotations(ajv);
-		const dir = resolve(root, "schema/semantic/v1");
+		const dir = resolve(root, "schema/semantic/v2");
 		for (const name of readdirSync(dir).filter((n) =>
 			n.endsWith(".schema.json"),
 		))
@@ -1021,7 +1021,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 		expect(readDeclarations(instance)).toEqual([]);
 		const document = lower(instance);
 		const validate = irAjv.getSchema(
-			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
+			"https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json",
 		);
 		expect(validate?.(document), JSON.stringify(validate?.errors)).toBe(true);
 		expect(readSemanticIr(document)).toEqual([]);
@@ -1049,7 +1049,7 @@ describe("FR-034 lowering table, reference lowerer, and lowered fixture (Task-04
 	it("validates the lowered document as 2.0.0 and reads it clean with the Rust IR reader", () => {
 		const document = committedLowered();
 		const validate = irAjv.getSchema(
-			"https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
+			"https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json",
 		);
 		expect(validate?.(document), JSON.stringify(validate?.errors)).toBe(true);
 		// The relationship target ConfigOverlay lives in another package, whose

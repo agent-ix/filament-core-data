@@ -88,14 +88,14 @@ Replace `0.4.5` in the `$id` with the installed package version.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/inventory-dark.svg">
-  <img alt="The AgentIx.Semantic.Core namespace declares 21 models, 1 union, 6 wire unions, 4 enums, 5 scalars, 37 in all, and each one has a generated JSON Schema document." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/inventory-light.svg">
+  <img alt="The AgentIx.Semantic.Core namespace declares 22 models, 1 union, 6 wire unions, 4 enums, 5 scalars, 38 in all, and each one has a generated JSON Schema document." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/packages/semantic-core/docs/images/inventory-light.svg">
 </picture>
 
 | Group | Members |
 | --- | --- |
 | Kernel scalars | `UUID`, `Boolean`, `Integer`, `Decimal`, `Float32`, `Float64`, `String`, `Timestamp`, `Duration`, `Bytes`, `JsonObject` |
 | Edge categories | `structural`, `behavioral`, `dataflow`, `dependency`, `realization`, `governance`, `traceability` |
-| Constraint keywords | `min`, `max`, `exclusiveMin`, `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `nonEmpty`, `unique`, `format` |
+| Constraint keywords | `min`, `max`, `exclusiveMin`, `exclusiveMax`, `pattern`, `minLength`, `maxLength`, `enumValues`, `notEnumValues`, `nonEmpty`, `unique`, `format` |
 | Default kinds | `semantic`, `representation`, `migration` |
 | Declarations | `FieldDecl`, `RelationDecl`, `OperationDecl`, `ClauseRef`, `EnumValue`, `ConstraintDecl`, `TypeRef`, `Multiplicity` |
 

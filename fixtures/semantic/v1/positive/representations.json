@@ -39,7 +39,7 @@
 		"mapping": {
 			"kind": "json",
 			"mediaType": "application/vnd.agent-ix.semantic+json",
-			"schemaIdentity": "https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
+			"schemaIdentity": "https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json",
 			"discriminator": "kind",
 			"canonicalization": "RFC8785-JCS-with-identity-sorted-sets-v1",
 			"unknownFields": "reject"
@@ -161,7 +161,7 @@
 		"compatibilityMethod": "external-schema and byte fixture comparison",
 		"mapping": {
 			"kind": "csv",
-			"externalSchema": "https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
+			"externalSchema": "https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json",
 			"encoding": "UTF-8",
 			"delimiter": ",",
 			"escape": "RFC4180 double quote",
@@ -182,7 +182,7 @@
 		"compatibilityMethod": "external-schema and byte fixture comparison",
 		"mapping": {
 			"kind": "tsv",
-			"externalSchema": "https://schemas.agent-ix.org/filament-core-data/v1/semantic-ir.schema.json",
+			"externalSchema": "https://schemas.agent-ix.org/filament-core-data/v2/semantic-ir.schema.json",
 			"encoding": "UTF-8",
 			"delimiter": "\t",
 			"escape": "backslash escape",

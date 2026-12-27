@@ -2531,7 +2531,7 @@ fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
         }
         "minLength" | "maxLength" => kind == "scalar" && matches!(scalar, "string" | "bytes"),
         "pattern" | "format" => kind == "scalar" && scalar == "string",
-        "enumValues" => kind == "scalar" && scalar != "any",
+        "enumValues" | "notEnumValues" => kind == "scalar" && scalar != "any",
         "nonEmpty" => {
             (kind == "scalar" && matches!(scalar, "string" | "bytes"))
                 || matches!(kind, "sequence" | "map")
@@ -2872,7 +2872,7 @@ fn constraint_rules(
                 "a date, datetime or duration bound is an ISO 8601 string",
             );
         }
-        if keyword == "enumValues" {
+        if matches!(keyword, "enumValues" | "notEnumValues") {
             if let Some(values) = constraint
                 .get("operands")
                 .and_then(|operands| operands.get("values"))
@@ -2918,7 +2918,7 @@ fn special_constraint(
     special: Special,
     sink: &mut Sink<'_>,
 ) {
-    const KEYWORDS: [&str; 11] = [
+    const KEYWORDS: [&str; 12] = [
         "min",
         "max",
         "exclusiveMin",
@@ -2928,6 +2928,7 @@ fn special_constraint(
         "pattern",
         "format",
         "enumValues",
+        "notEnumValues",
         "nonEmpty",
         "unique",
     ];

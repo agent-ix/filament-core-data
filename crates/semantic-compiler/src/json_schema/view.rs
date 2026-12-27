@@ -396,24 +396,36 @@ impl<'a> View<'a> {
             "union" => {
                 let mut variants: Vec<_> = list(node, "variants").iter().collect();
                 variants.sort_by(|left, right| compare_name(left, right));
-                Object::new([(
-                    "oneOf",
-                    Json::Array(
-                        variants
-                            .into_iter()
-                            .map(|variant| self.union_variant(variant))
-                            .collect(),
-                    ),
-                )])
+                if text(node, "representation") == "untagged" {
+                    Object::new([(
+                        "anyOf",
+                        Json::Array(
+                            variants
+                                .into_iter()
+                                .filter_map(|variant| get(variant, "payloadType").as_str())
+                                .map(|identity| self.reference(identity).into_json())
+                                .collect(),
+                        ),
+                    )])
+                } else {
+                    Object::new([(
+                        "oneOf",
+                        Json::Array(
+                            variants
+                                .into_iter()
+                                .map(|variant| self.union_variant(variant))
+                                .collect(),
+                        ),
+                    )])
+                }
             }
             "alias" => {
                 if self.scalar(identity, Some("integer")) == Some("integer") {
                     let chain = self.chain_constraints(identity);
                     let mut integer = keywords::integer(chain.iter().copied());
-                    for entry in chain
-                        .iter()
-                        .filter(|entry| text(entry, "keyword") == "enumValues")
-                    {
+                    for entry in chain.iter().filter(|entry| {
+                        matches!(text(entry, "keyword"), "enumValues" | "notEnumValues")
+                    }) {
                         keywords::constrain(
                             &mut integer,
                             [*entry],
@@ -490,6 +502,7 @@ impl<'a> View<'a> {
         head.into_json()
     }
 
+    #[implements("FR-155-AC-15")]
     fn record(&self, node: &'a Json) -> Object {
         let mut fields = self.effective_fields(node);
         fields.sort_by(|left, right| compare_name(left, right));
@@ -511,6 +524,21 @@ impl<'a> View<'a> {
         if text(node, "unknownPolicy") == "reject" {
             schema.set("additionalProperties", Json::Bool(false));
         }
+        if let Some(validation) = list(node, "extensions")
+            .iter()
+            .find(|extension| {
+                text(extension, "identity")
+                    == "ix://agent-ix/semantic-core/extension/json-schema-record-validation"
+            })
+            .map(|extension| get(get(extension, "payload"), "schema"))
+        {
+            for key in ["anyOf", "oneOf", "not"] {
+                if let Some(value) = validation.get(key) {
+                    schema.set(key, value.clone());
+                }
+            }
+        }
+        annotated(&mut schema, node);
         schema
     }
 
@@ -563,7 +591,7 @@ impl<'a> View<'a> {
             let enumerations: Vec<&Json> = inherited
                 .iter()
                 .copied()
-                .filter(|entry| text(entry, "keyword") == "enumValues")
+                .filter(|entry| matches!(text(entry, "keyword"), "enumValues" | "notEnumValues"))
                 .collect();
             let mut integer = keywords::integer(inherited.into_iter().chain(own));
             keywords::constrain(&mut integer, enumerations, "alias", Some("integer"), &NULL);

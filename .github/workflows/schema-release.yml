@@ -31,8 +31,8 @@ name: Schema Release
 # Tags are package-prefixed (`<package>-vX.Y.Z`) because the two payloads
 # version independently; a bare `vX.Y.Z` tag cannot say which one moved.
 #
-# `schema/` carries one payload: the JSON Schema documents under
-# schema/semantic/v1/. It is published to npm only.
+# `schema/` carries both JSON Schema bundles under schema/semantic/.
+# It is published to npm only.
 #
 # It was briefly also published to internal-pypi as
 # `agent-ix-filament-core-schema`, for filament-core-service. That job is gone:

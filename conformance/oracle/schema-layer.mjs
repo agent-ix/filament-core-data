@@ -25,9 +25,9 @@ import {
 } from "./json.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PUBLISHED = join(HERE, "..", "..", "schema", "semantic", "v1");
+const PUBLISHED = join(HERE, "..", "..", "schema", "semantic", "v2");
 const CONFORMANCE = join(HERE, "..", "schema");
-const BASE = "https://schemas.agent-ix.org/filament-core-data/v1/";
+const BASE = "https://schemas.agent-ix.org/filament-core-data/v2/";
 const BUNDLE_SCHEMA =
 	"https://schemas.agent-ix.org/filament-core-data/conformance/v1/input-bundle.schema.json";
 
@@ -78,7 +78,7 @@ export function validateAgainst(id, value) {
 	return validate(value) ? [] : [...(validate.errors ?? [])];
 }
 
-/** Validates against a published v1 schema by file name. */
+/** Validates against a current published schema by file name. */
 export function validatePublished(file, value) {
 	return validateAgainst(`${BASE}${file}`, value);
 }

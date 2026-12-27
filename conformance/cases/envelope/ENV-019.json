@@ -35,7 +35,7 @@
 	"decidedBy": "schema",
 	"derivedFrom": [
 		{
-			"artifact": "schema/semantic/v1/semantic-ir.schema.json",
+			"artifact": "schema/semantic/v2/semantic-ir.schema.json",
 			"locator": "typeDefinition positions",
 			"quote": "\"minItems\": 1"
 		},

@@ -49,6 +49,11 @@ pub enum ConstraintKeyword {
     /// Semantic identity: ix://agent-ix/semantic-core/ConstraintKeyword/variant/enumValues.
     #[serde(rename = "enumValues")]
     EnumValues,
+    /// notEnumValues
+    ///
+    /// Semantic identity: ix://agent-ix/semantic-core/ConstraintKeyword/variant/notEnumValues.
+    #[serde(rename = "notEnumValues")]
+    NotEnumValues,
     /// nonEmpty
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/ConstraintKeyword/variant/nonEmpty.

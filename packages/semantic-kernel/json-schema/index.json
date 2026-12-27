@@ -121,6 +121,10 @@
 			"path": "../../semantic-core/generated/json-schema/NonEmptyConstraint.json"
 		},
 		{
+			"name": "NotEnumValuesConstraint.json",
+			"path": "../../semantic-core/generated/json-schema/NotEnumValuesConstraint.json"
+		},
+		{
 			"name": "OperationDecl.json",
 			"path": "../../semantic-core/generated/json-schema/OperationDecl.json"
 		},

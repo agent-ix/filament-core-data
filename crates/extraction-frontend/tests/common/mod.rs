@@ -124,7 +124,7 @@ pub fn diagnostic_schema_violations(instance: &Value, schema: &Value, at: &str) 
 }
 
 pub fn common_schema() -> Value {
-    let path = workspace_dir().join("schema/semantic/v1/common.schema.json");
+    let path = workspace_dir().join("schema/semantic/v2/common.schema.json");
     serde_json::from_str(&fs::read_to_string(&path).expect("common.schema.json"))
         .expect("common.schema.json is JSON")
 }

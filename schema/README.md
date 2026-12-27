@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](#license)
 
 @agent-ix/semantic-schema is the set of JSON Schema (draft 2020-12) documents for
-the filament-core-data semantic package contract v1. It holds the schema for the
+the filament-core-data semantic package contracts. It holds the schema for the
 filament module manifest, including its optional `semantic` block, and the schemas
 for the semantic IR and the compiler's request and output documents.
 
@@ -14,7 +14,7 @@ dependency.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/schema/docs/images/hero-dark.svg">
-  <img alt="A module manifest JSON document goes to a draft 2020-12 JSON Schema validator loaded with module-manifest.schema.json, one of 13 schema documents in semantic/v1/. The validator answers true when the document has the required properties manifest_version, name, version, and false with the missing property named when it does not." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/schema/docs/images/hero-light.svg">
+  <img alt="A validator checks that a module manifest supplies manifest_version, name and version." src="https://raw.githubusercontent.com/agent-ix/filament-core-data/main/schema/docs/images/hero-light.svg">
 </picture>
 
 ## Getting started
@@ -23,9 +23,9 @@ dependency.
 npm install @agent-ix/semantic-schema
 ```
 
-The documents are in `node_modules/@agent-ix/semantic-schema/semantic/v1/`. To use a
-clone of [filament-core-data](https://github.com/agent-ix/filament-core-data), read
-them from `schema/semantic/v1/`.
+Use `semantic/v2/` in the installed package for the current compiler and module
+contracts. The package also carries the original 0.6.0 bundle under
+`semantic/v1/`. The same directories are under `schema/` in the source tree.
 
 ## Usage
 
@@ -36,7 +36,7 @@ save the script as an ES module, for example `validate.mjs`.
 import Ajv2020 from "ajv/dist/2020.js";
 import { readFileSync } from "node:fs";
 
-const dir = "node_modules/@agent-ix/semantic-schema/semantic/v1";
+const dir = "node_modules/@agent-ix/semantic-schema/semantic/v2";
 const load = (file) => JSON.parse(readFileSync(`${dir}/${file}`, "utf8"));
 
 const ajv = new Ajv2020({ strict: false });
@@ -70,8 +70,13 @@ The module manifest requires `manifest_version`, `name` and `version`. The `sema
 block requires `contract_version` and `package`.
 
 Each document's `$id` has the form
-`https://schemas.agent-ix.org/filament-core-data/v1/<file>`. The `v1` segment is the
-contract version and does not change with the package version.
+`https://schemas.agent-ix.org/filament-core-data/<segment>/<file>`. Choose the
+complete directory for the producer you are reading. The segment distinguishes
+the schema bundles even when two documents both declare IR contract version
+`2.0.0`. Legacy v1 includes the clause language `quire`, the native clock
+`ix://quire/native/Clock` and unit identities under `ix://quire/unit/`.
+The corresponding v2 forms use `filament`. Upgrade readers before changing
+writers and retain the old pinned reader for existing v1 data.
 [CHANGELOG.md](https://github.com/agent-ix/filament-core-data/blob/main/schema/CHANGELOG.md)
 lists what each package version changed.
 

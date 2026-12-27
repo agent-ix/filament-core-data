@@ -6,7 +6,7 @@
 # `crates/conformance-adapter` is the process the `rust-backend` slot of
 # `conformance/adapters/registry.json` starts. `crates/semantic-schema` is
 # the de-vendoring producer surface (PLAT-899 follow-on): it embeds
-# `schema/semantic/v1/*.schema.json` via `include_str!` so a Rust consumer
+# `schema/semantic/v2/*.schema.json` via `include_str!` so a Rust consumer
 # (e.g. quire-rs) can depend on this repository by git tag instead of
 # vendoring a copy of the schema.
 #
@@ -22,7 +22,7 @@
 
 [workspace]
 resolver = "2"
-members = ["crates/semantic-ir", "crates/conformance-adapter", "crates/extraction-frontend", "crates/semantic-schema", "crates/semantic-compiler", "crates/checked-contracts", "crates/export-toolchain"]
+members = ["crates/semantic-ir", "crates/conformance-adapter", "crates/extraction-frontend", "crates/semantic-schema", "crates/semantic-core-assets", "crates/semantic-compiler", "crates/checked-contracts", "crates/export-toolchain"]
 exclude = [
 	"crates/consumer-compile-time",
 	"crates/consumer-runtime",

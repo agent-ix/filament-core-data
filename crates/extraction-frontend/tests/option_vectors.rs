@@ -810,7 +810,7 @@ fn tc_1893_the_kind_enumeration_names_option_in_every_surface() {
     // Dropping `option` from the closed kind enumeration fails here: the
     // schema's kind enum, the frontend's kind and the reader each name it.
     let schema: Value = serde_json::from_str(include_str!(
-        "../../../schema/semantic/v1/semantic-ir.schema.json"
+        "../../../schema/semantic/v2/semantic-ir.schema.json"
     ))
     .unwrap();
     let kinds = &schema["$defs"]["typeDefinition"]["properties"]["kind"]["anyOf"][0]["enum"];

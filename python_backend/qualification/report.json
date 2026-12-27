@@ -50,7 +50,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -102,7 +102,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -143,7 +143,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -184,7 +184,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -230,7 +230,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		}
 	]

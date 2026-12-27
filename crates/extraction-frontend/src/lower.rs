@@ -108,7 +108,7 @@ pub const DECIMAL_POLICY_EXTENSION: &str = "ix://agent-ix/semantic-core/ext/deci
 pub const FIELD_EXTENSION_VERSION: &str = "1.0.0";
 
 // ---------------------------------------------------------------------------
-// IR node shapes (`schema/semantic/v1/semantic-ir.schema.json`)
+// IR node shapes (`schema/semantic/v2/semantic-ir.schema.json`)
 // ---------------------------------------------------------------------------
 
 /// `typeDefinition.kind` as this frontend emits it: `alias` is minted for a

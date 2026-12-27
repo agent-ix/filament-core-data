@@ -168,7 +168,7 @@ cross-language gate.
 lookaheads compile under no RE2-family engine, so this backend hand-writes the
 check. The registry of proved validators carries undefined entry, and an entry is
 admitted only through a differential equivalence harness against an ECMA-262
-engine reading the pattern out of `schema/semantic/v1/common.schema.json`
+engine reading the pattern out of `schema/semantic/v2/common.schema.json`
 rather than a retyped copy.
 
 The corpus once budgeted this slot one divergence for exactly this gap. The

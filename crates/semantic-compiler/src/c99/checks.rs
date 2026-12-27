@@ -150,6 +150,11 @@ impl Package<'_> {
                 let (name, count) = self.values(&values);
                 format!("{{.kind = AGX_CHECK_ENUM, .values = {name}, .length = {count}}}")
             }
+            Check::NotEnumValues(values) => {
+                let values: Vec<_> = values.iter().map(value).collect();
+                let (name, count) = self.values(&values);
+                format!("{{.kind = AGX_CHECK_NOT_ENUM, .values = {name}, .length = {count}}}")
+            }
             Check::Nonempty => "{.kind = AGX_CHECK_NONEMPTY}".to_owned(),
             Check::Unique => "{.kind = AGX_CHECK_UNIQUE}".to_owned(),
             Check::Pattern(source, Pattern::Program(program)) => self.program(source, program),

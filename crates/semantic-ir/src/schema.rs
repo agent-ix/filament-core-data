@@ -1455,6 +1455,7 @@ const TYPE_MEMBERS: &[&str] = &[
     "decimal",
     "fields",
     "variants",
+    "representation",
     "target",
     "items",
     "values",
@@ -1538,6 +1539,29 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
     };
     let declaration_position = construct.and_then(|(module, name)| table.position(module, name));
     let rational = definition.get("scalar").and_then(Json::as_str) == Some("rational");
+    if let Some(representation) = definition.get("representation") {
+        expect_enum(
+            Some(representation),
+            &child(at, "representation"),
+            &["tagged", "untagged"],
+            "a union representation",
+            f,
+        );
+        if definition.get("kind").and_then(Json::as_str) != Some("union") {
+            f.push(
+                &child(at, "representation"),
+                "representation is only valid on a union",
+            );
+        }
+        if representation.as_str() == Some("untagged")
+            && definition.get("unknownPolicy").and_then(Json::as_str) != Some("reject")
+        {
+            f.push(
+                &child(at, "unknownPolicy"),
+                "an untagged union must reject unknown variants",
+            );
+        }
+    }
     let rational_value_type = rational
         && declaration_position
             .and_then(|position| table.entries[position].declaration.as_ref())
@@ -3252,6 +3276,30 @@ fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: 
                             f.push(
                                 &index(&values_at, position),
                                 "an enum value is a string, a number or a boolean",
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        "notEnumValues" => {
+            forbid_extra(operands, &operands_at, &["values"], f);
+            require_members(operands, &operands_at, &["values"], f);
+            if let Some(values) = operands.get("values") {
+                let values_at = child(&operands_at, "values");
+                if expect_array(values, &values_at, "excluded enum values", f) {
+                    let items = values.as_array().unwrap_or(&[]);
+                    if items.is_empty() {
+                        f.push(&values_at, "notEnumValues carries at least one value");
+                    }
+                    if has_duplicate_values(items) {
+                        f.push(&values_at, "notEnumValues entries are unique");
+                    }
+                    for (position, value) in items.iter().enumerate() {
+                        if !matches!(value, Json::Str(_) | Json::Number(_) | Json::Bool(_)) {
+                            f.push(
+                                &index(&values_at, position),
+                                "an excluded enum value is a string, a number or a boolean",
                             );
                         }
                     }

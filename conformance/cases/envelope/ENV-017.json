@@ -22,7 +22,7 @@
 	"decidedBy": "schema",
 	"derivedFrom": [
 		{
-			"artifact": "schema/semantic/v1/consumer-policy.schema.json",
+			"artifact": "schema/semantic/v2/consumer-policy.schema.json",
 			"locator": "exports",
 			"quote": "\"uniqueItems\": true"
 		},

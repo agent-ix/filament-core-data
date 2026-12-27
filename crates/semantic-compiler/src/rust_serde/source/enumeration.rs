@@ -38,6 +38,8 @@ pub struct Enumeration<'a> {
     pub docs: &'a [String],
     /// Whether the wire shape is adjacent tag and optional payload.
     pub union: bool,
+    /// Whether this union serializes as its payload without an adjacent tag.
+    pub untagged: bool,
     /// Unknown variant policy declared in the Semantic IR.
     pub unknown_policy: &'a str,
     /// Variants in document order.
@@ -365,7 +367,7 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
     output.push(
         if catch_all {
             "#[derive(Clone, Debug, PartialEq)]"
-        } else if model.union {
+        } else if model.union && !model.untagged {
             "#[derive(Clone, Debug, PartialEq, Serialize)]"
         } else {
             "#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]"
@@ -373,7 +375,11 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
         .to_owned(),
     );
     if model.union && !catch_all {
-        output.push("#[serde(tag = \"kind\", content = \"value\")]".to_owned());
+        output.push(if model.untagged {
+            "#[serde(untagged)]".to_owned()
+        } else {
+            "#[serde(tag = \"kind\", content = \"value\")]".to_owned()
+        });
     }
     output.extend(struct_header("pub enum", model.name, "{"));
     for variant in model.variants {
@@ -410,7 +416,7 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
             string_serde(model, &mut output);
         }
         output.push(String::new());
-    } else if model.union {
+    } else if model.union && !model.untagged {
         union_visitor(model, &mut output, false);
         output.push(String::new());
     }
@@ -504,6 +510,7 @@ mod tests {
                     name,
                     docs: &doc,
                     union,
+                    untagged: false,
                     unknown_policy: text(node, "unknownPolicy"),
                     variants: &variants,
                 });
@@ -536,6 +543,7 @@ mod tests {
                 name: "UnitUnion",
                 docs: &[],
                 union: true,
+                untagged: false,
                 unknown_policy,
                 variants: &[Variant {
                     identifier: "Chosen",
@@ -546,5 +554,46 @@ mod tests {
             });
             assert!(actual.contains(guard));
         }
+    }
+
+    #[trace("FR-054-AC-35", "FR-155-AC-11")]
+    #[test]
+    fn untagged_union_uses_serde_untagged_representation() {
+        let actual = render_enum(&Enumeration {
+            identity: "ix://example/Choice",
+            display_name: "Choice",
+            name: "Choice",
+            docs: &[],
+            union: true,
+            untagged: true,
+            unknown_policy: "reject",
+            variants: &[Variant {
+                identifier: "Text",
+                wire: "text",
+                payload: Some("String"),
+                docs: &[],
+            }],
+        });
+        assert!(actual.contains("#[serde(untagged)]"));
+        assert!(!actual.contains("#[serde(tag = \"kind\""));
+        assert!(actual.contains("#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]"));
+        assert!(!actual.contains("impl<'de> Deserialize<'de> for Choice"));
+    }
+
+    #[trace("FR-054-AC-35", "FR-155-AC-11")]
+    #[test]
+    fn untagged_union_round_trips_the_payload_without_a_tag() {
+        use serde::{Deserialize, Serialize};
+
+        #[derive(Debug, PartialEq, Serialize, Deserialize)]
+        #[serde(untagged)]
+        enum Choice {
+            First { first: String },
+            Second { second: i64 },
+        }
+
+        let wire = serde_json::json!({"second": 4});
+        let parsed: Choice = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(), wire);
     }
 }

@@ -488,6 +488,7 @@ fn enumeration(context: &Context<'_>, entry: &Entry<'_>) -> ProjectionResult<Str
         name: &entry.name,
         docs: &entry.docs,
         union,
+        untagged: text(entry.node, "representation") == "untagged",
         unknown_policy: policy,
         variants: &variants,
     }))
