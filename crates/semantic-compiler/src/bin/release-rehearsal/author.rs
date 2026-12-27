@@ -823,6 +823,30 @@ impl<'a> Author<'a> {
         let result = result?;
         let mut files = BTreeMap::new();
         read_files(&directory, Path::new(""), &mut files)?;
+        // Generation may report the refusal in its requested diagnostic manifest.
+        if let Some(path) = command
+            .split_once(" --manifest \"")
+            .and_then(|(_, value)| value.split_once('"'))
+            .map(|(path, _)| PathBuf::from(path.replace("$model", "readings")))
+        {
+            if let Some(bytes) = files.remove(&path) {
+                let manifest: Value = serde_json::from_slice(&bytes)?;
+                if manifest["state"] != "invalid"
+                    || !manifest["files"].as_array().is_some_and(Vec::is_empty)
+                    || !manifest["diagnostics"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|diagnostic| diagnostic["blocking"] == true)
+                {
+                    return Err(invalid(format!(
+                        "prerequisite case {} wrote an unexpected manifest",
+                        case.name
+                    ))
+                    .into());
+                }
+            }
+        }
         if result.status.code() != Some(case.status)
             || !case.named.iter().all(|text| said(&result, text))
             || !result.stdout.is_empty()
