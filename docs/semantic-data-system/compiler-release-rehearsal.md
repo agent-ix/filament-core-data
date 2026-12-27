@@ -113,7 +113,7 @@ candidate branch and caller-supplied evidence cannot select authority.
 1. Keep the completed run and its `qualification-inputs.json`. The receipt
    names the staged subjects, the compiler archive SHA-256, source commit,
    version and tracked input paths. Preserve the original bytes.
-2. Copy the six small tracked input files beside the receipt before
+2. Copy the seven small tracked input files beside the receipt before
    assessment. The tracked folder is only a set of reproducible input copies;
    the run's package artifacts and declaration profile remain in
    `REHEARSAL_OUT`. Set `PROGRAM_EVIDENCE` to the copied file, never to the
@@ -122,6 +122,7 @@ candidate branch and caller-supplied evidence cannot select authority.
    ```sh
    cp "$EVIDENCE_INPUTS/program-evidence.json" "$REHEARSAL_OUT/program-evidence.json"
    cp "$EVIDENCE_INPUTS/initial-target-boundary.json" "$REHEARSAL_OUT/initial-target-boundary.json"
+   cp "$EVIDENCE_INPUTS/profile-authority-gate.json" "$REHEARSAL_OUT/profile-authority-gate.json"
    cp "$EVIDENCE_INPUTS/consumer-census-refresh.md" "$REHEARSAL_OUT/consumer-census-refresh.md"
    cp "$EVIDENCE_INPUTS/business-1dcb-observation.md" "$REHEARSAL_OUT/business-1dcb-observation.md"
    cp "$EVIDENCE_INPUTS/ajv.json" "$REHEARSAL_OUT/ajv.json"

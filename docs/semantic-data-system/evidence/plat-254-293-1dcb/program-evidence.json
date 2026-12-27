@@ -8,8 +8,8 @@
       "disposition": "pass",
       "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
       "evidence": {
-        "path": "declaration-profile.json",
-        "sha256": "0389014f39e4d1cf3fc604968374a46e874df78cb0c77f9a84493c167bfd052b"
+        "path": "profile-authority-gate.json",
+        "sha256": "fc24b869566f33c347911a948d934deb3a860300837865cdf4174c73749704a9"
       },
       "reason": "The exact candidate declaration profile and source-bound validator observation passed on the staged Node 26.15.1 runtime."
     },

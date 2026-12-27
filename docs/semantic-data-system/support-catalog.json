@@ -9,7 +9,7 @@
 		"archiveSha256": "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784",
 		"receiptSha256": "00cd8bb88748cfa884c12a9d0086103eb84d3f45ace77cd0c4ba3559b66cd69a",
 		"reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
-		"programSha256": "b8c4ae1991872b7cfa97154ec9357b0fb8e9d2c94acd01e8a4fe3591e6322b5a",
+		"programSha256": "a822953d1b52dff8e7371a0d73913f07836e1772c84172fff8adc87aebbeeb7e",
 		"publicationSha256": null,
 		"requiredGates": [
 			{
