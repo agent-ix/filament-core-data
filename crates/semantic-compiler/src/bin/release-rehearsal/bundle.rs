@@ -232,11 +232,7 @@ impl Staging<'_> {
         node_packages(&self.source.join("node_modules"), &modules)?;
         let biome = biome_package().ok_or_else(|| invalid("Biome has no package for this host"))?;
         let executable = bundled_biome_executable(self.source, biome)?;
-        copy(
-            &executable,
-            &modules.join("@biomejs").join(biome),
-            &everything,
-        )?;
+        copy_biome(&executable, &modules, biome)?;
         let site = bundle.join("python").join(SITE_PACKAGES);
         python_distributions(&self.source.join(".venv").join(SITE_PACKAGES), &site)?;
         check_python_packages(&site)?;
@@ -396,6 +392,17 @@ fn bundled_biome_executable(source: &Path, package: &str) -> Result<PathBuf> {
         .into());
     }
     Ok(executable)
+}
+
+/// Return the executable path shared by bundle assembly and the author check.
+pub(super) fn bundled_biome_path(modules: &Path, package: &str) -> PathBuf {
+    modules.join("@biomejs").join(package).join("biome")
+}
+
+fn copy_biome(executable: &Path, modules: &Path, package: &str) -> Result<PathBuf> {
+    let destination = bundled_biome_path(modules, package);
+    copy(executable, &destination, &|_| true)?;
+    Ok(destination)
 }
 
 /// Copy a file, or the kept entries of a directory. A link is refused.
@@ -757,27 +764,38 @@ mod tests {
             .unwrap();
             let version = manifest["version"].as_str().expect("package version");
             assert_eq!(version, "2.6.11");
+            let retained_bundle = tempfile::tempdir().unwrap();
+            let modules = retained_bundle.path().join("support/node_modules");
+            let destination = copy_biome(&executable, &modules, "cli-linux-x64").unwrap();
             eprintln!(
-                "retained pnpm Biome source={} executable={} package_version={version}",
+                "retained pnpm Biome source={} executable={} staged={} package_version={version}",
                 source.display(),
-                executable.display()
+                executable.display(),
+                destination.display()
             );
             assert!(
-                fs::symlink_metadata(executable)
+                destination.parent().unwrap().is_dir(),
+                "the copied platform package directory must exist"
+            );
+            assert!(
+                fs::symlink_metadata(&destination)
                     .unwrap()
                     .file_type()
                     .is_file(),
-                "the retained pnpm sibling must resolve to a regular executable"
+                "the copied platform executable must be a regular file"
             );
         }
 
         let (root, source, _store_package) = fixture();
 
         let executable = bundled_biome_executable(&source, "cli-linux-x64").unwrap();
-        let destination = root
-            .path()
-            .join("bundle/support/node_modules/@biomejs/cli-linux-x64/biome");
-        copy(&executable, &destination, &|_| true).unwrap();
+        let destination = copy_biome(
+            &executable,
+            &root.path().join("bundle/support/node_modules"),
+            "cli-linux-x64",
+        )
+        .unwrap();
+        assert!(destination.parent().unwrap().is_dir());
         assert!(fs::symlink_metadata(&destination)
             .unwrap()
             .file_type()

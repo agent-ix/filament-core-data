@@ -17,7 +17,7 @@ use ix_trace_rs::implements;
 use serde_json::Value;
 
 use crate::artifacts::{invalid, json_file, logged, read_files, text, Result, Runner};
-use crate::bundle::{copy, Bundle, CHECKSUMS};
+use crate::bundle::{bundled_biome_path, copy, Bundle, CHECKSUMS};
 use crate::compiler::Compiler;
 use crate::guide::{Guide, SEMANTIC_CORE_LOCATION};
 
@@ -147,11 +147,10 @@ impl<'a> Author<'a> {
     fn check_biome(&self, directory: &Path, session: &Session) -> Result<()> {
         let package =
             biome_package().ok_or_else(|| invalid("Biome has no package for this host"))?;
-        let executable = directory
-            .join(&self.name)
-            .join("support/node_modules/@biomejs")
-            .join(package)
-            .join("biome");
+        let executable = bundled_biome_path(
+            &directory.join(&self.name).join("support/node_modules"),
+            package,
+        );
         if !fs::symlink_metadata(&executable)?.file_type().is_file() {
             return Err(invalid(format!(
                 "{} is not a regular bundled Biome executable",
