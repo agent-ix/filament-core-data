@@ -18,6 +18,7 @@ use super::naming;
 use crate::enforcement::{
     self, Generated, FRAME_VIOLATION, SUBSET_VIOLATION, TRANSITION_NOT_DECLARED,
 };
+use crate::record_presence::RecordPresence;
 use crate::rust_serde::model::{Subject, Types};
 use crate::rust_serde::rows::integer_storage;
 use agent_ix_semantic_ir::rules::NATIVE_PREFIX;
@@ -177,7 +178,13 @@ pub(super) fn bind_nullability(
 
 /// Adds the structural checks of the document to the generated files and
 /// returns the occurrences they cover.
-#[implements("FR-156-AC-1", "FR-156-AC-8", "FR-156-AC-17", "FR-156-AC-25")]
+#[implements(
+    "FR-155-AC-16",
+    "FR-156-AC-1",
+    "FR-156-AC-8",
+    "FR-156-AC-17",
+    "FR-156-AC-25"
+)]
 pub(super) fn apply(
     ir: &Json,
     request: &Json,
@@ -197,6 +204,7 @@ pub(super) fn apply(
             || !omitted_defaults(&types, node, request).is_empty()
             || !restated_members(&types, node, request).is_empty()
             || enum_root_restrictions(node, request).is_some()
+            || matches!(RecordPresence::from_type(node), Ok(Some(_)))
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
     });
@@ -227,6 +235,12 @@ pub(super) fn apply(
         let wire = unique_members(&types, node, Mode::Wire);
         let defaults = omitted_defaults(&types, node, request);
         let restated = restated_members(&types, node, request);
+        let record_presence = RecordPresence::from_type(node)
+            .map_err(|detail| format!("record-presence extension on {identity}: {detail}"))?;
+        if let Some(presence) = &record_presence {
+            let model = package.model(identity)?;
+            record_presence_validator(&mut package, &model, presence)?;
+        }
         for mode in [Mode::Unique, Mode::Wire] {
             if let Some(path) = unique_root(&types, node, mode) {
                 let model = package.model(identity)?;
@@ -245,6 +259,7 @@ pub(super) fn apply(
             && wire.is_empty()
             && restated.is_empty()
             && defaults.is_empty()
+            && record_presence.is_none()
         {
             continue;
         }
@@ -583,6 +598,52 @@ fn subset_validator(
         body.push("                )".to_owned());
     }
     body.push("        return self".to_owned());
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    add_imports(
+        &mut rewritten,
+        &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
+    )?;
+    *source = rewritten;
+    Ok(())
+}
+
+#[implements("FR-155-AC-16")]
+fn record_presence_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    presence: &RecordPresence,
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with("    def _semantic_record_presence("))
+    {
+        return Err(format!(
+            "the model {} already declares _semantic_record_presence",
+            model.class
+        ));
+    }
+    let expression = presence.python_expression(|name| Some(format!("{} in value", string(name))));
+    let body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        "    def _semantic_record_presence(cls, value):".to_owned(),
+        format!("        if isinstance(value, dict) and not ({expression}):"),
+        "            raise _SemanticCustomError(".to_owned(),
+        "                'record_presence_violated',".to_owned(),
+        "                'the record-level member-presence clauses are not satisfied',".to_owned(),
+        "            )".to_owned(),
+        "        return value".to_owned(),
+    ];
     lines.splice(end..end, body);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');

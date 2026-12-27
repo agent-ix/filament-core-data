@@ -19,6 +19,7 @@ pub mod package_version;
 pub mod projection;
 #[cfg(feature = "qa-projection")]
 pub mod qa;
+mod record_presence;
 pub mod release_support;
 pub mod rust_serde;
 pub mod support;
