@@ -241,7 +241,12 @@ pub(super) fn apply(
             .map_err(|detail| format!("record-presence extension on {identity}: {detail}"))?;
         if let Some(presence) = &record_presence {
             let model = package.model(identity)?;
-            record_presence_validator(&mut package, &model, presence, module_dataclass)?;
+            record_presence_validator(
+                &mut package,
+                &model,
+                presence,
+                text(request, "profileId") == "pydantic_v2_dataclass",
+            )?;
         }
         for mode in [Mode::Unique, Mode::Wire] {
             if let Some(path) = unique_root(&types, node, mode) {
