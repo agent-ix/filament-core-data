@@ -1,0 +1,20 @@
+{
+  "declarationProfile": {
+    "path": "declaration-profile.json",
+    "sha256": "0389014f39e4d1cf3fc604968374a46e874df78cb0c77f9a84493c167bfd052b"
+  },
+  "nativeProfileSubjects": {
+    "rust": {
+      "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
+      "sha256": "7bf75252a3e2e82bead2eb806fdf3e8b975c79ab3db02fe9f209be2c99643949"
+    },
+    "typescript": {
+      "path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz",
+      "sha256": "856308fee856f0970b68e56790691771b4240a74d137d8baa38cce5102b4e75e"
+    },
+    "python-pydantic-v2": {
+      "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
+      "sha256": "f91df57e67d73d6b4e9c4cc9dee71726ac54df3970fcc4f4091f047427b8b715"
+    }
+  }
+}
