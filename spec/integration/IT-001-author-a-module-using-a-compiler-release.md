@@ -86,11 +86,14 @@ procedure.
       staged bundle. The assessment has no hold for the author workflow, and the
       program and publication holds remain.
 11. Stage the Linux x86-64 bundle from the locked pnpm dependency layout, then
-    repeat staging with the platform Biome link redirected outside the extracted
-    source archive and with an unrelated bundle input replaced by a symlink.
-    - IT-001-SC-11: The locked Biome link stages its platform executable and the
-      bundled executable runs. Both altered links are refused, and no unrelated
-      bundle input is accepted through a symlink.
+    make the extracted source archive and its installed pnpm tree unavailable.
+    Inspect the Biome executable in the staged bundle and run it. Repeat staging
+    with the platform Biome link redirected outside the extracted source archive
+    and with an unrelated bundle input replaced by a symlink.
+    - IT-001-SC-11: The staged Biome executable is a regular file inside the
+      bundle and runs while the source archive and pnpm tree are unavailable.
+      Staging refuses both altered links, and no unrelated bundle input is
+      accepted through a symlink.
 
 ## Expected Results
 

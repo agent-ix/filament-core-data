@@ -18,13 +18,16 @@ Verify the locked pnpm package layout and symlink boundary required by
 
 Use the archived candidate source with its locked pnpm dependencies. Confirm the
 platform-specific Biome package link created by pnpm resolves to the executable
-inside the archive's installed dependency tree. Stage the release bundle. Then
-repeat with that link resolving outside the extracted source archive, and with
-an unrelated bundle input replaced by a symlink.
+inside the archive's installed dependency tree. Stage the release bundle,
+confirm the bundled Biome executable is a regular file, then make the extracted
+source archive and installed pnpm tree unavailable and run the bundled
+executable. Repeat staging with the Biome link resolving outside the extracted
+source archive, and with an unrelated bundle input replaced by a symlink.
 
 ## Expected Results
 
-Staging succeeds for the normal locked pnpm layout and the resulting bundled
-Biome executable runs. Staging refuses both altered cases and does not follow
-the unrelated symlink. The acceptance is limited to the locked platform Biome
+Staging succeeds for the normal locked pnpm layout. The bundled Biome path is a
+regular file and runs when neither the source archive nor its installed pnpm
+tree is available. Staging refuses both altered cases and does not follow the
+unrelated symlink. The acceptance is limited to the locked platform Biome
 package link; all other bundle inputs retain the regular-file requirement.
