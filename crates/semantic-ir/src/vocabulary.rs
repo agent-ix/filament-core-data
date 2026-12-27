@@ -4,7 +4,7 @@
 //! shape, the presence of each IR member, the roles each reference member
 //! admits, the named core rules, and a Filament meaning id the contract carries
 //! without interpreting.
-//! `schema/semantic/v1/construct-vocabulary.json` states the vocabulary once;
+//! `schema/semantic/v2/construct-vocabulary.json` states the vocabulary once;
 //! the enums here are its Rust reading, and the parity test below compares
 //! them to that file and to `semantic-ir.schema.json`. Nothing here names a
 //! construct kind: a kind is `{module, name}` data the document carries.
@@ -733,8 +733,8 @@ mod tests {
     use super::{Declaration, Identity, Member, Presence, Rule, Shape};
     use crate::json::{parse, to_canonical_string, Json};
 
-    const VOCABULARY: &str = include_str!("../../../schema/semantic/v1/construct-vocabulary.json");
-    const SCHEMA: &str = include_str!("../../../schema/semantic/v1/semantic-ir.schema.json");
+    const VOCABULARY: &str = include_str!("../../../schema/semantic/v2/construct-vocabulary.json");
+    const SCHEMA: &str = include_str!("../../../schema/semantic/v2/semantic-ir.schema.json");
 
     fn strings(value: Option<&Json>) -> Vec<&str> {
         value

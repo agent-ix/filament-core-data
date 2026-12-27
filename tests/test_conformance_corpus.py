@@ -23,7 +23,7 @@ from referencing import Registry, Resource
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 CONF = REPO / "conformance"
-PUBLISHED = REPO / "schema" / "semantic" / "v1"
+PUBLISHED = REPO / "schema" / "semantic" / "v2"
 
 
 def _read(path: pathlib.Path) -> dict:
@@ -53,7 +53,7 @@ def _store() -> dict:
 
 
 CONF_BASE = "https://schemas.agent-ix.org/filament-core-data/conformance/v1/"
-PUB_BASE = "https://schemas.agent-ix.org/filament-core-data/v1/"
+PUB_BASE = "https://schemas.agent-ix.org/filament-core-data/v2/"
 
 STORE = _store()
 REGISTRY_OF_SCHEMAS = Registry().with_resources(

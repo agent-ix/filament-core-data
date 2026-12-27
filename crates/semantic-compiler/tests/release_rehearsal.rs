@@ -205,7 +205,7 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
             .ok_or("missing archived schemas")?;
         let archived_schema = run
             .join(directory)
-            .join("unpacked/source/schema/semantic/v1/semantic-ir.schema.json");
+            .join("unpacked/source/schema/semantic/v2/semantic-ir.schema.json");
         let digest = format!("{:x}", Sha256::digest(fs::read(&archived_schema)?));
         assert!(schema.iter().any(|row| {
             row["path"]

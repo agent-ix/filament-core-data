@@ -1,11 +1,11 @@
-# Rust access to schema/semantic/v1/*.schema.json and
+# Rust access to schema/semantic/v2/*.schema.json and
 # packages/semantic-core/generated/json-schema/*.json (PLAT de-vendoring
 # program).
 #
 # quire-rs previously vendored a committed copy of both families' files. This
 # crate replaces that copy: it embeds the SAME files at compile time via
 # `include_str!`, using paths relative to this crate that reach back into
-# `schema/semantic/v1/` and `packages/semantic-core/generated/json-schema/`
+# `schema/semantic/v2/` and `packages/semantic-core/generated/json-schema/`
 # rather than a second copy living under `src/`. semantic-core previously
 # reached npm (`@agent-ix/semantic-core`) but had no cargo route at all.
 #
@@ -26,7 +26,7 @@
 [package]
 name = "agent-ix-semantic-schema"
 version = "0.3.1"
-description = "Compile-time access to the semantic v1 contracts, semantic-core grammar and Quire record schemas and profiles."
+description = "Compile-time access to the current semantic contracts, semantic-core grammar and Quire record schemas and profiles."
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

@@ -86,7 +86,7 @@ impl Compiler {
         .into_iter()
         .map(|path| Subject::new(source.join(path)))
         .collect::<Result<Vec<_>>>()?;
-        let mut schema_subjects = fs::read_dir(source.join("schema/semantic/v1"))?
+        let mut schema_subjects = fs::read_dir(source.join("schema/semantic/v2"))?
             .collect::<std::io::Result<Vec<_>>>()?
             .into_iter()
             .map(|entry| entry.path())

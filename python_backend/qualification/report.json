@@ -5,7 +5,7 @@
 			"profileId": "pydantic_v2_basemodel",
 			"outputModelType": "pydantic_v2.BaseModel",
 			"runtimeValidation": "validating",
-			"verdict": "qualified-with-conditions",
+			"verdict": "qualified-x-with-conditions",
 			"retained": [
 				"alias",
 				"closure-additional",
@@ -50,7 +50,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -102,7 +102,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -143,7 +143,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -184,7 +184,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		},
 		{
@@ -230,7 +230,7 @@
 			},
 			"evidence": {
 				"probes": "python_backend/qualification/probes/",
-				"publishedSet": "schema/semantic/v1/*.schema.json"
+				"publishedSet": "schema/semantic/v2/*.schema.json"
 			}
 		}
 	]

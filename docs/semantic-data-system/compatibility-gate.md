@@ -147,7 +147,33 @@ The check compares those digests with the current measurement inputs.
 | Compact JSON | 28 | 35 | 125 |
 | Bare Avro datum | 5 | 353 | 159 |
 
-## Consumer locks for PLAT-301
+## Schema bundle migration for PLAT-301
+
+The published v1 schema bundle is the byte-for-byte
+`@agent-ix/semantic-schema@0.6.0` release from
+`327a49ca9d7ab2c12269a8db65b75f1331e165bd`. It keeps its original npm path
+and schema IDs. The current bundled compiler and Rust schema crate select
+`schema/semantic/v2/`, with independent IDs and internal references within
+that bundle. The new bundle remains a candidate for the first-major freeze.
+
+Select a whole bundle using the producer's package lock. Both bundles carry
+IR contract version `2.0.0`. In v1 the clause token is `quire`, the clock is
+`ix://quire/native/Clock`, and units use the `ix://quire/unit/` prefix. V2
+carries `filament` and the corresponding `ix://filament/` identities. Use
+the pinned v1 schema and reader for retained data with the old spellings.
+This source change does not convert stored data.
+
+Qualify and move the schema readers in Quire and Quoin first. Then exercise
+the FSL extraction path, Contract IR and Contract Codegen against the same
+candidate. Qualify Business's native package compiler using the candidate
+while keeping its independently released Semantic Core dependency pinned to
+the version it extends. During the transition, retain the exact preceding
+reader and writer pins for each boundary. Test the new writer with its
+upgraded reader before switching it, and rehearse reverting both lock sets
+against an untouched v1 canary. Preserve the old reader as long as any
+supported retained data still requires it.
+
+## Historical consumer locks for PLAT-301
 
 These are observed canary candidates and lock inputs for the downstream
 exercise. Each needs a named owner, an exact candidate package and lock set,

@@ -6,7 +6,7 @@
 		"^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$": {
 			"validator": "SourceLocusPath",
 			"patternSource": {
-				"file": "schema/semantic/v1/common.schema.json",
+				"file": "schema/semantic/v2/common.schema.json",
 				"pointer": "/$defs/sourceLocus/properties/path/pattern"
 			},
 			"reason": "The pattern carries four lookaheads. No RE2-family engine compiles a lookahead, and this backend generates its own matcher rather than linking one, so the declared subset of the native Rust matcher cannot express it and a hand-written validator with a proof is the only alternative to refusing the one path member every IR document carries.",

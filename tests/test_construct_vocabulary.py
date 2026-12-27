@@ -1,7 +1,7 @@
 """Construct-vocabulary parity, Python side (issue #172, TC-1786).
 
 The closed core vocabulary of contract 2.0.0 construct declarations is stated
-once, in ``schema/semantic/v1/construct-vocabulary.json``. The Python reading of
+once, in ``schema/semantic/v2/construct-vocabulary.json``. The Python reading of
 it is the generated ``semantic_ir_schema`` module; these tests hold that reading,
 the vocabulary file and the published schema's ``constructDeclaration`` to the
 same terms.
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from python_backend.generated.pydantic_v2_basemodel import semantic_ir_schema
 
-SCHEMA_ROOT = Path(__file__).resolve().parents[1] / "schema" / "semantic" / "v1"
+SCHEMA_ROOT = Path(__file__).resolve().parents[1] / "schema" / "semantic" / "v2"
 
 VOCABULARY = json.loads((SCHEMA_ROOT / "construct-vocabulary.json").read_text())
 SCHEMA = json.loads((SCHEMA_ROOT / "semantic-ir.schema.json").read_text())

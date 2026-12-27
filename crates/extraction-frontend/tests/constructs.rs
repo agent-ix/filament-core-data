@@ -3571,7 +3571,7 @@ fn tc_1787_no_business_kind_name_is_a_literal_in_source() {
     assert_eq!(kinds.len(), 11, "{kinds:?}");
     // A kind name that is also a core shape term (`enumeration`,
     // `state_machine`) names the shape, which backends dispatch on.
-    let vocabulary = read_json(&root.join("schema/semantic/v1/construct-vocabulary.json"));
+    let vocabulary = read_json(&root.join("schema/semantic/v2/construct-vocabulary.json"));
     let shapes: Vec<&str> = vocabulary["shapes"]
         .as_array()
         .expect("shapes")

@@ -28,7 +28,7 @@ from python_backend.runner.qualify import NOT_QUALIFIED, REPORT
 
 GENERATED = ROOT / "generated"
 EXAMPLES = ROOT / "examples"
-PUBLISHED = ROOT.parent / "schema" / "semantic" / "v1"
+PUBLISHED = ROOT.parent / "schema" / "semantic" / "v2"
 
 
 class LayoutError(RuntimeError):

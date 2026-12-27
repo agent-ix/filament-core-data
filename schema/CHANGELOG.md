@@ -1,9 +1,13 @@
 # Changes to the published schema documents
 
-Each version lists the changes to the documents of `semantic/v1/` since the
+Each version lists the changes to the schema bundles since the
 version before it. A change is `breaking` when a document that the version
 before accepts can be refused, `additive` when further documents are accepted,
-and `patch` when the same documents are accepted. No `$id` changes.
+and `patch` when the same documents are accepted.
+
+## 0.10.0
+
+- additive: Publish the current contracts in `semantic/v2/` under their own schema IDs, and retain the previously published 0.6.0 bundle in `semantic/v1/` at its original IDs. The 0.7.0 through 0.9.0 entries below describe the changes carried forward in v2.
 
 ## 0.9.0
 

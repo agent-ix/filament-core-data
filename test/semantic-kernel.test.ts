@@ -67,15 +67,15 @@ const ajv = new Ajv2020({
 	strictRequired: false,
 });
 addFormats(ajv);
-for (const name of readdirSync(resolve(root, "schema/semantic/v1")).sort()) {
+for (const name of readdirSync(resolve(root, "schema/semantic/v2")).sort()) {
 	if (!name.endsWith(".schema.json")) continue;
 	ajv.addSchema(
-		JSON.parse(readFileSync(resolve(root, "schema/semantic/v1", name), "utf8")),
+		JSON.parse(readFileSync(resolve(root, "schema/semantic/v2", name), "utf8")),
 	);
 }
 const manifestSchema = (value: unknown): boolean => {
 	const validate = ajv.getSchema(
-		"https://schemas.agent-ix.org/filament-core-data/v1/output-manifest.schema.json",
+		"https://schemas.agent-ix.org/filament-core-data/v2/output-manifest.schema.json",
 	);
 	if (!validate)
 		throw new Error("output-manifest.schema.json was not registered");
@@ -1361,7 +1361,7 @@ describe("TC-1086..1097 the kernel parity measurement and its gates (FR-090)", (
 					"status",
 					"--porcelain",
 					"--",
-					"schema/semantic/v1",
+					"schema/semantic/v2",
 					"docs/semantic-data-system",
 				],
 				{ cwd: root, encoding: "utf8" },

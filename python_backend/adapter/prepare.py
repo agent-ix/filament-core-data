@@ -12,7 +12,7 @@ family, silently.
 This pass deliberately does *not* call FR-043's `normalizeJsonSchemaForPython`.
 That function is defined over the official spike bundle alone: it stamps a
 spike-specific `urn:` `$id` and deletes every `$defs` entry's `$id` and
-`$schema`. Over a published `schema/semantic/v1/*.schema.json` document that
+`$schema`. Over a published `schema/semantic/v2/*.schema.json` document that
 would destroy the identities its cross-file `$ref`s resolve through. Where the
 input *is* the spike bundle, the committed adapter output is consumed as-is, so
 FR-043's byte-golden stays the authority for its own half.

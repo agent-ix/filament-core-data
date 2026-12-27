@@ -1,0 +1,56 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://schemas.agent-ix.org/filament-core-data/v2/output-manifest.schema.json",
+	"title": "Filament compiler output manifest v1",
+	"type": "object",
+	"required": ["contractVersion", "backend", "state", "files", "diagnostics"],
+	"properties": {
+		"contractVersion": { "const": "1.0.0" },
+		"backend": { "$ref": "common.schema.json#/$defs/semanticIdentity" },
+		"state": { "$ref": "common.schema.json#/$defs/resultState" },
+		"files": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": ["path", "mediaType", "semanticIdentities"],
+				"properties": {
+					"path": {
+						"type": "string",
+						"minLength": 1,
+						"pattern": "^(?!/)(?![A-Za-z]:)(?![\\s\\S]*[\\u005c\\u000a\\u000d\\u2028\\u2029])(?!.*(?:^|/)\\.\\.(?:/|$))[^\\u0000]+$"
+					},
+					"mediaType": { "type": "string", "minLength": 1 },
+					"semanticIdentities": {
+						"type": "array",
+						"minItems": 1,
+						"items": { "$ref": "common.schema.json#/$defs/semanticIdentity" },
+						"uniqueItems": true
+					}
+				},
+				"additionalProperties": false
+			}
+		},
+		"diagnostics": {
+			"type": "array",
+			"items": { "$ref": "common.schema.json#/$defs/diagnostic" }
+		}
+	},
+	"allOf": [
+		{
+			"if": {
+				"type": "object",
+				"properties": {
+					"state": { "enum": ["invalid", "unsupported", "unavailable"] }
+				}
+			},
+			"then": {
+				"type": "object",
+				"properties": {
+					"files": { "type": "array", "maxItems": 0 },
+					"diagnostics": { "type": "array", "minItems": 1 }
+				}
+			}
+		}
+	],
+	"additionalProperties": false
+}

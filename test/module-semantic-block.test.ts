@@ -15,9 +15,9 @@ import { describe, expect, it } from "vitest";
  */
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const schemaRoot = resolve(root, "schema/semantic/v1");
+const schemaRoot = resolve(root, "schema/semantic/v2");
 const fixtureRoot = resolve(root, "fixtures/semantic/v1");
-const schemaBase = "https://schemas.agent-ix.org/filament-core-data/v1/";
+const schemaBase = "https://schemas.agent-ix.org/filament-core-data/v2/";
 const schemaFile = "module-semantic-block.schema.json";
 
 function buildAjv(): Ajv2020 {

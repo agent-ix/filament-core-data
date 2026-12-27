@@ -179,34 +179,6 @@
 			},
 			"additionalProperties": false
 		},
-		"rationalBoundConstraint": {
-			"description": "The structural envelope of a Rational bound. Filament validates the operand after checking the bound set.",
-			"type": "object",
-			"required": [
-				"identity",
-				"keyword",
-				"operands",
-				"appliesTo",
-				"diagnosticCode",
-				"origin"
-			],
-			"properties": {
-				"identity": { "$ref": "common.schema.json#/$defs/semanticIdentity" },
-				"keyword": {
-					"enum": [
-						"minNumerator",
-						"maxNumerator",
-						"minDenominator",
-						"maxDenominator"
-					]
-				},
-				"operands": true,
-				"appliesTo": { "$ref": "common.schema.json#/$defs/semanticIdentity" },
-				"diagnosticCode": { "type": "string", "minLength": 1 },
-				"origin": { "$ref": "common.schema.json#/$defs/origin" }
-			},
-			"additionalProperties": false
-		},
 		"constraint": {
 			"oneOf": [
 				{
@@ -790,11 +762,11 @@
 							"typeRef": {
 								"anyOf": [
 									{
-										"const": "ix://filament/native/Clock"
+										"const": "ix://quire/native/Clock"
 									},
 									{
 										"type": "string",
-										"pattern": "^ix://filament/unit/(?:(?:[A-Za-z][A-Za-z0-9_]*|[a-z0-9][a-z0-9._-]*)/)*[A-Za-z][A-Za-z0-9_]*$"
+										"pattern": "^ix://quire/unit/(?:(?:[A-Za-z][A-Za-z0-9_]*|[a-z0-9][a-z0-9._-]*)/)*[A-Za-z][A-Za-z0-9_]*$"
 									}
 								]
 							}
@@ -816,11 +788,11 @@
 								"typeRef": {
 									"anyOf": [
 										{
-											"const": "ix://filament/native/Clock"
+											"const": "ix://quire/native/Clock"
 										},
 										{
 											"type": "string",
-											"pattern": "^ix://filament/unit/(?:(?:[A-Za-z][A-Za-z0-9_]*|[a-z0-9][a-z0-9._-]*)/)*[A-Za-z][A-Za-z0-9_]*$"
+											"pattern": "^ix://quire/unit/(?:(?:[A-Za-z][A-Za-z0-9_]*|[a-z0-9][a-z0-9._-]*)/)*[A-Za-z][A-Za-z0-9_]*$"
 										}
 									]
 								}
@@ -944,10 +916,7 @@
 				"constraints": {
 					"type": "array",
 					"items": {
-						"anyOf": [
-							{ "$ref": "#/$defs/rationalBoundConstraint" },
-							{ "$ref": "#/$defs/constraint" }
-						]
+						"$ref": "#/$defs/constraint"
 					}
 				},
 				"extensions": {
@@ -972,12 +941,8 @@
 						"datetime",
 						"duration",
 						"uuid",
-						"any",
-						"rational"
+						"any"
 					]
-				},
-				"unit": {
-					"description": "A Rational value type's unit. Filament validates and resolves it."
 				},
 				"decimal": {
 					"$ref": "#/$defs/decimalPolicy"
@@ -1045,9 +1010,6 @@
 					"$ref": "#/$defs/identityList"
 				},
 				"occurrenceField": {
-					"$ref": "common.schema.json#/$defs/semanticIdentity"
-				},
-				"stateField": {
 					"$ref": "common.schema.json#/$defs/semanticIdentity"
 				},
 				"states": {
@@ -1127,26 +1089,6 @@
 				}
 			},
 			"allOf": [
-				{
-					"if": {
-						"required": ["scalar"],
-						"properties": { "scalar": { "const": "rational" } }
-					},
-					"then": {
-						"properties": {
-							"kind": { "$ref": "#/$defs/constructKind" }
-						}
-					},
-					"else": {
-						"properties": {
-							"unit": false,
-							"constraints": {
-								"type": "array",
-								"items": { "$ref": "#/$defs/constraint" }
-							}
-						}
-					}
-				},
 				{
 					"if": {
 						"type": "object",
@@ -1389,7 +1331,6 @@
 							"owner": false,
 							"members": false,
 							"occurrenceField": false,
-							"stateField": false,
 							"states": false,
 							"transitions": false,
 							"steps": false,
@@ -1407,17 +1348,6 @@
 							"featureOrder": false,
 							"positions": false
 						}
-					}
-				},
-				{
-					"if": {
-						"type": "object",
-						"properties": { "abstract": { "const": true } },
-						"required": ["abstract"]
-					},
-					"then": {
-						"type": "object",
-						"properties": { "stateField": false }
 					}
 				}
 			],
@@ -1609,16 +1539,6 @@
 					},
 					"additionalProperties": false
 				},
-				"fails": {
-					"type": "object",
-					"required": ["typeRef"],
-					"properties": {
-						"typeRef": {
-							"$ref": "common.schema.json#/$defs/semanticIdentity"
-						}
-					},
-					"additionalProperties": false
-				},
 				"pre": {
 					"type": "array",
 					"items": {
@@ -1654,7 +1574,7 @@
 				},
 				"language": {
 					"type": "string",
-					"pattern": "^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$"
+					"pattern": "^(quire|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$"
 				},
 				"clauseId": {
 					"type": "string",
@@ -1832,7 +1752,7 @@
 			"properties": {
 				"language": {
 					"type": "string",
-					"pattern": "^(filament|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$"
+					"pattern": "^(quire|ocl|sysml|fretish|[a-z0-9][a-z0-9.-]*:[A-Za-z0-9][A-Za-z0-9._-]*)$"
 				},
 				"text": {
 					"type": "string"
@@ -2054,10 +1974,7 @@
 					"if": {
 						"type": "object",
 						"properties": {
-							"shape": { "not": { "const": "alias" } },
-							"meaning": {
-								"not": { "const": "filament.meaning.model.value-type/v1" }
-							}
+							"shape": { "not": { "const": "alias" } }
 						},
 						"required": ["shape"]
 					},
@@ -2068,29 +1985,6 @@
 								"type": "object",
 								"properties": {
 									"target": { "const": "forbidden" }
-								}
-							}
-						}
-					}
-				},
-				{
-					"if": {
-						"type": "object",
-						"properties": {
-							"shape": { "not": { "const": "alias" } },
-							"meaning": {
-								"const": "filament.meaning.model.value-type/v1"
-							}
-						},
-						"required": ["shape", "meaning"]
-					},
-					"then": {
-						"type": "object",
-						"properties": {
-							"members": {
-								"type": "object",
-								"properties": {
-									"target": { "enum": ["optional", "forbidden"] }
 								}
 							}
 						}

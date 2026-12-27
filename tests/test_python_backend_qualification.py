@@ -204,7 +204,7 @@ def test_the_layout_is_one_module_per_document_with_a_sorted_all(
     root = BACKEND / "generated" / profile_id
     documents = sorted(
         path.name
-        for path in (REPO / "schema" / "semantic" / "v1").glob("*.schema.json")
+        for path in (REPO / "schema" / "semantic" / "v2").glob("*.schema.json")
     )
     modules = {path.stem for path in root.glob("*.py")} - {"__init__"}
     assert len(modules) >= len(documents)
