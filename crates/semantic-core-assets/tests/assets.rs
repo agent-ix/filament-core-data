@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Agent-IX
 
+//! Check the stable in-memory module asset interface.
+
 use semantic_core_assets::assets;
 
 #[test]
