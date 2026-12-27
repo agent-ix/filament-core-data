@@ -12,24 +12,65 @@ comes from the reviewed catalog and can name a different release.
 
 Use the compiler repository on a Linux x86-64 host with the pinned Rust
 toolchain, Git, GNU tar, gzip, curl, readelf, Bubblewrap, Node 26, pnpm, npm,
-Poetry, and Python 3.13. A bundle is staged on the host it is for, and Linux
-x86-64 is the only one. Provision locked Cargo packages for offline use. The
-rehearsal installs generator dependencies from the archived Node and Python
-lockfiles. The Python canary installs its dependencies with the hashes in the
-archived `poetry.lock`. The author workflow builds `@agent-ix/semantic-core` from
-the candidate's archive with `semantic-core-release`, at the version the author
-guide states, and downloads it from a local server.
+Poetry, and Python 3.13. Keep rustup on `PATH` and leave `RUSTC` unset so each
+archive uses the toolchain in its own `rust-toolchain.toml`. Use the same actual
+Node version for the declaration-validator observation and the staged producer;
+`pnpm-lock.yaml` does not pin a Node minor version. A bundle is staged on the
+host it is for, and Linux x86-64 is the only one. Provision locked Cargo
+packages for offline use. The rehearsal installs generator dependencies from
+the archived Node and Python lockfiles. The Python canary installs its
+dependencies with the hashes in the archived `poetry.lock`. The author workflow
+builds `@agent-ix/semantic-core` from the candidate's archive with
+`semantic-core-release`, at the version the author guide states, and downloads
+it from a local server.
 
 Set `CANDIDATE` and `ROLLBACK_BASELINE` to distinct Git revisions. Set
 `REHEARSAL_OUT` to an unused directory outside the checkout with an existing
 parent. Source archive staging, native artifacts, and restore checks run
-before evaluation of the program evidence.
+before evaluation of the program evidence. The tracked
+[evidence input copies](evidence/plat-254-293-1dcb/) are reproducible inputs,
+not a complete run packet: they do not contain candidate packages,
+`declaration-profile.json`, or the receipt. Assessment resolves artifact paths
+from the parent directory of `program-evidence.json`, so copy these files into
+the completed run directory before assessment and pass that copied file:
 
 ```sh
-ix-build run --class block --units 4 --memory 16GiB -- \
+EVIDENCE_INPUTS=docs/semantic-data-system/evidence/plat-254-293-1dcb
+DECLARATION_OBSERVATION="$EVIDENCE_INPUTS/ajv.json"
+```
+
+For another candidate, use its matching evidence inputs. Set
+`DECLARATION_OBSERVATION` to the independent Ajv JSON observation for the exact
+candidate archive. Its source revision and archive digest must match
+`CANDIDATE` and the staged tar. The
+[Declaration schema input contract](../../spec/functional/FR-088-ship-the-modular-kernel-json-schema.md)
+defines the tracked producer, validator, and inventory that the rehearsal
+records.
+
+The retained run12 observation provides an example of the required binding.
+These are its recorded summary fields:
+
+```json
+{
+  "sourceRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
+  "archiveSha256": "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784",
+  "nodeVersion": "v26.15.1",
+  "ajvVersion": "8.20.0",
+  "compiledSchemaCount": 38,
+  "socketAttempts": 0
+}
+```
+
+The tracked `ajv.json` is the `DECLARATION_OBSERVATION` input. The staged run
+records its resulting `declaration-profile.json`.
+
+```sh
+env -u RUSTC PATH="$HOME/.cargo/bin:$PATH" ix-build run \
+  --ticket PLAT-254 --class block -- \
   cargo run --locked --offline -j 4 \
   -p agent-ix-semantic-compiler --bin release-rehearsal -- \
-  "$CANDIDATE" "$ROLLBACK_BASELINE" "$REHEARSAL_OUT"
+  "$CANDIDATE" "$ROLLBACK_BASELINE" "$REHEARSAL_OUT" \
+  --declaration-validator-observation "$DECLARATION_OBSERVATION"
 ```
 
 A successful staging exit reports local technical execution. Read
@@ -72,23 +113,43 @@ candidate branch and caller-supplied evidence cannot select authority.
 1. Keep the completed run and its `qualification-inputs.json`. The receipt
    names the staged subjects, the compiler archive SHA-256, source commit,
    version and tracked input paths. Preserve the original bytes.
-2. Submit a separate reviewed catalog change naming the exact staged
+2. Copy the six small tracked input files beside the receipt before
+   assessment. The tracked folder is only a set of reproducible input copies;
+   the run's package artifacts and declaration profile remain in
+   `REHEARSAL_OUT`. Set `PROGRAM_EVIDENCE` to the copied file, never to the
+   repository template path:
+
+   ```sh
+   cp "$EVIDENCE_INPUTS/program-evidence.json" "$REHEARSAL_OUT/program-evidence.json"
+   cp "$EVIDENCE_INPUTS/initial-target-boundary.json" "$REHEARSAL_OUT/initial-target-boundary.json"
+   cp "$EVIDENCE_INPUTS/consumer-census-refresh.md" "$REHEARSAL_OUT/consumer-census-refresh.md"
+   cp "$EVIDENCE_INPUTS/business-1dcb-observation.md" "$REHEARSAL_OUT/business-1dcb-observation.md"
+   cp "$EVIDENCE_INPUTS/ajv.json" "$REHEARSAL_OUT/ajv.json"
+   cp "$EVIDENCE_INPUTS/decimal.json" "$REHEARSAL_OUT/decimal.json"
+   PROGRAM_EVIDENCE="$REHEARSAL_OUT/program-evidence.json"
+   ```
+
+3. Submit a separate reviewed catalog change naming the exact staged
    commit, version, archive and receipt SHA-256 under the initial release ID.
    Record the review reference. Give the required matrix and family decisions
    their authoritative scope. Record the reviewed program evidence SHA-256
    when that file exists. The catalog can name an initial target with program
    evidence still pending.
-3. Evaluate the retained run from both routes with the reviewed catalog
+4. Evaluate the retained run from both routes with the reviewed catalog
    available. Reassessment uses the retained archive and checked subjects.
-   Keep the output directories fresh.
+   Keep the output directories fresh. Preserve the original run12 receipt,
+   logs, and assessment unchanged; write any canonical-main reassessment to a
+   new output directory such as `FRESH_OUT`.
 
 ```sh
-ix-build run --class block --units 4 --memory 16GiB -- \
+env -u RUSTC PATH="$HOME/.cargo/bin:$PATH" ix-build run \
+  --ticket PLAT-254 --class block -- \
   cargo run --locked --offline -j 4 \
   -p agent-ix-semantic-compiler --bin release-rehearsal -- \
   --assess "$REHEARSAL_OUT" "$ASSESSMENT_OUT" --program-evidence "$PROGRAM_EVIDENCE"
 
-ix-build run --class block --units 4 --memory 16GiB -- \
+env -u RUSTC PATH="$HOME/.cargo/bin:$PATH" ix-build run \
+  --ticket PLAT-254 --class block -- \
   make compatibility-gate CANDIDATE_RUN="$REHEARSAL_OUT" \
   RUN_DIR="$COMPATIBILITY_OUT" PROGRAM_EVIDENCE="$PROGRAM_EVIDENCE"
 ```

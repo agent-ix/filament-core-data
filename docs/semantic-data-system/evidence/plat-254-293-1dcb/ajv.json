@@ -1,0 +1,222 @@
+{
+  "sourceRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
+  "archiveSha256": "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784",
+  "nodeVersion": "v26.15.1",
+  "ajvVersion": "8.20.0",
+  "compiledSchemas": [
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ClauseLanguage.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ClauseRef.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ConstraintDecl.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ConstraintKeyword.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/DecimalPolicy.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/DefaultDecl.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/DefaultKind.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/EdgeCategory.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/EnumValue.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/EnumValueName.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/EnumValuesConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/EnumValuesConstraintValues.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ExclusiveMaxConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ExclusiveMaxConstraintValue.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ExclusiveMinConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/ExclusiveMinConstraintValue.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/FieldDecl.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/FormatConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/Identifier.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/KernelScalar.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/MaxConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/MaxConstraintValue.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/MaxLengthConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/MinConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/MinConstraintValue.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/MinLengthConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/Multiplicity.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/NonEmptyConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/NotEnumValuesConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/OperationDecl.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/PatternConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/RelationDecl.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/SemanticId.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/SourceLocus.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/TypeRef.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/TypeRefTarget.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/UniqueConstraint.json",
+    "https://schemas.agent-ix.org/semantic-core/0.4.6/UnitSymbol.json"
+  ],
+  "socketAttempts": 0,
+  "cases": [
+    {
+      "id": "PAR-0006",
+      "instance": {
+        "target": {
+          "kind": "KernelScalar",
+          "value": "String"
+        }
+      },
+      "accepted": true,
+      "afterValidation": {
+        "target": {
+          "kind": "KernelScalar",
+          "value": "String"
+        }
+      },
+      "errors": []
+    },
+    {
+      "id": "PAR-0010",
+      "instance": {
+        "target": {
+          "kind": "KernelScalar",
+          "value": "String"
+        },
+        "extra": true
+      },
+      "accepted": false,
+      "afterValidation": {
+        "target": {
+          "kind": "KernelScalar",
+          "value": "String"
+        },
+        "extra": true
+      },
+      "errors": [
+        {
+          "instancePath": "/extra",
+          "schemaPath": "#/unevaluatedProperties/not",
+          "keyword": "not",
+          "params": {},
+          "message": "must NOT be valid"
+        }
+      ]
+    },
+    {
+      "id": "PAR-0114",
+      "instance": {
+        "target": {
+          "kind": "KernelScalar",
+          "value": "String",
+          "extra": 1
+        }
+      },
+      "accepted": false,
+      "afterValidation": {
+        "target": {
+          "kind": "KernelScalar",
+          "value": "String",
+          "extra": 1
+        }
+      },
+      "errors": [
+        {
+          "instancePath": "/target/kind",
+          "schemaPath": "#/oneOf/0/properties/kind/const",
+          "keyword": "const",
+          "params": {
+            "allowedValue": "SemanticId"
+          },
+          "message": "must be equal to constant"
+        },
+        {
+          "instancePath": "/target/value",
+          "schemaPath": "https://schemas.agent-ix.org/semantic-core/0.4.6/SemanticId.json/pattern",
+          "keyword": "pattern",
+          "params": {
+            "pattern": "^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$"
+          },
+          "message": "must match pattern \"^ix://[a-z0-9][a-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._~:/-]*$\""
+        },
+        {
+          "instancePath": "/target/extra",
+          "schemaPath": "#/oneOf/0/unevaluatedProperties/not",
+          "keyword": "not",
+          "params": {},
+          "message": "must NOT be valid"
+        },
+        {
+          "instancePath": "/target/extra",
+          "schemaPath": "#/oneOf/1/unevaluatedProperties/not",
+          "keyword": "not",
+          "params": {},
+          "message": "must NOT be valid"
+        },
+        {
+          "instancePath": "/target",
+          "schemaPath": "#/oneOf",
+          "keyword": "oneOf",
+          "params": {
+            "passingSchemas": null
+          },
+          "message": "must match exactly one schema in oneOf"
+        }
+      ]
+    },
+    {
+      "id": "PAR-0015-open-value",
+      "instance": {
+        "kind": "semantic",
+        "value": {
+          "outer": {
+            "values": [
+              true,
+              null,
+              "example"
+            ]
+          }
+        }
+      },
+      "accepted": true,
+      "afterValidation": {
+        "kind": "semantic",
+        "value": {
+          "outer": {
+            "values": [
+              true,
+              null,
+              "example"
+            ]
+          }
+        }
+      },
+      "errors": []
+    },
+    {
+      "id": "PAR-0015-closed-declaration",
+      "instance": {
+        "kind": "semantic",
+        "value": {
+          "outer": {
+            "values": [
+              true,
+              null,
+              "example"
+            ]
+          }
+        },
+        "extra": true
+      },
+      "accepted": false,
+      "afterValidation": {
+        "kind": "semantic",
+        "value": {
+          "outer": {
+            "values": [
+              true,
+              null,
+              "example"
+            ]
+          }
+        },
+        "extra": true
+      },
+      "errors": [
+        {
+          "instancePath": "/extra",
+          "schemaPath": "#/unevaluatedProperties/not",
+          "keyword": "not",
+          "params": {},
+          "message": "must NOT be valid"
+        }
+      ]
+    }
+  ]
+}
