@@ -206,7 +206,10 @@ impl<'a> Graph<'a> {
                 }
                 if matches!(keyword, "enum" | "const")
                     && key == "type"
-                    && schema["type"] == "string"
+                    && (schema["type"] == "string"
+                        || (keyword == "const"
+                            && schema["type"] == "boolean"
+                            && schema["const"].is_boolean()))
                 {
                     continue;
                 }
@@ -413,6 +416,22 @@ impl<'a> Graph<'a> {
                 variants.push(variant);
             }
             return self.insert(name, path, "union", "variants", json!(variants), Vec::new());
+        }
+        if let Some(value) = schema.get("const").filter(|value| value.is_boolean()) {
+            if schema["type"] != "boolean" {
+                return Err(format!("{path}: boolean const requires boolean type"));
+            }
+            let constraint = json!({"identity":format!("{id}/constraint/enumValues"),
+                "keyword":"enumValues","appliesTo":id,"operands":{"values":[value]},
+                "diagnosticCode":"agent-ix.compiler.ENUM_VALUES","origin":self.origin(path)});
+            return self.insert(
+                name,
+                path,
+                "scalar",
+                "scalar",
+                json!("boolean"),
+                vec![constraint],
+            );
         }
         if schema.get("enum").is_some() || schema["const"].is_string() {
             let values = schema

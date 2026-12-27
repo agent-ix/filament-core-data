@@ -398,6 +398,24 @@ fn referenced_property_unions_and_typed_maps_lower() {
     assert_eq!(map["keys"], "ix://example/widget/ObjectItemLabelsKey");
 }
 
+#[trace("FR-155-AC-12")]
+#[test]
+fn typed_boolean_const_lowers_to_a_boolean_scalar_constraint() {
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "no_regulated_categories":{"type":"boolean","const":true}
+        },"required":["no_regulated_categories"]}}]),
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    assert!(ir["types"].as_array().unwrap().iter().any(|ty| {
+        ty["kind"] == "scalar"
+            && ty["scalar"] == "boolean"
+            && ty["constraints"][0]["keyword"] == "enumValues"
+            && ty["constraints"][0]["operands"]["values"] == json!([true])
+    }));
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {
