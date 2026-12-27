@@ -54,6 +54,7 @@ fn answer(declaration: &str, instance: &Value) -> Option<(String, Option<Value>)
         "MinLengthConstraint" => decide::<kernel::MinLengthConstraint>(instance),
         "Multiplicity" => decide::<kernel::Multiplicity>(instance),
         "NonEmptyConstraint" => decide::<kernel::NonEmptyConstraint>(instance),
+        "NotEnumValuesConstraint" => decide::<kernel::NotEnumValuesConstraint>(instance),
         "OperationDecl" => decide::<kernel::OperationDecl>(instance),
         "PatternConstraint" => decide::<kernel::PatternConstraint>(instance),
         "RelationDecl" => decide::<kernel::RelationDecl>(instance),
@@ -80,7 +81,10 @@ fn fate(document: &Value) -> String {
 fn exercised(document: &Value) -> bool {
     document["properties"]
         .as_array()
-        .map(|rows| rows.iter().any(|row| row == &json!("unknown-member-states")))
+        .map(|rows| {
+            rows.iter()
+                .any(|row| row == &json!("unknown-member-states"))
+        })
         .unwrap_or(false)
 }
 

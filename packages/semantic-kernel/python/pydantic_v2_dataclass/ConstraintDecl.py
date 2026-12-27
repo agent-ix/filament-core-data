@@ -17,6 +17,7 @@ from .MaxLengthConstraint import MaxLengthConstraint
 from .MinConstraint import MinConstraint
 from .MinLengthConstraint import MinLengthConstraint
 from .NonEmptyConstraint import NonEmptyConstraint
+from .NotEnumValuesConstraint import NotEnumValuesConstraint
 from .PatternConstraint import PatternConstraint
 from .UniqueConstraint import UniqueConstraint
 
@@ -41,18 +42,24 @@ class ConstraintDecl7:
 
 @dataclass(config=ConfigDict(extra='forbid'))
 class ConstraintDecl9:
+    kind: Literal['NotEnumValuesConstraint']
+    value: NotEnumValuesConstraint
+
+
+@dataclass(config=ConfigDict(extra='forbid'))
+class ConstraintDecl10:
     kind: Literal['NonEmptyConstraint']
     value: NonEmptyConstraint
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
-class ConstraintDecl10:
+class ConstraintDecl11:
     kind: Literal['UniqueConstraint']
     value: UniqueConstraint
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
-class ConstraintDecl11:
+class ConstraintDecl12:
     kind: Literal['FormatConstraint']
     value: FormatConstraint
 
@@ -88,7 +95,7 @@ class ConstraintDecl8:
 
 
 type ConstraintDecl = Annotated[
-    ConstraintDecl1 | ConstraintDecl2 | ConstraintDecl3 | ConstraintDecl4 | ConstraintDecl5 | ConstraintDecl6 | ConstraintDecl7 | ConstraintDecl8 | ConstraintDecl9 | ConstraintDecl10 | ConstraintDecl11,
+    ConstraintDecl1 | ConstraintDecl2 | ConstraintDecl3 | ConstraintDecl4 | ConstraintDecl5 | ConstraintDecl6 | ConstraintDecl7 | ConstraintDecl8 | ConstraintDecl9 | ConstraintDecl10 | ConstraintDecl11 | ConstraintDecl12,
     Field(
         description='FR-029 constraint declaration, tagged by `kind` with its record in `value`.',
         title='ConstraintDecl',
