@@ -205,6 +205,7 @@ impl Staging<'_> {
         Ok(built)
     }
 
+    #[implements("FR-190-AC-17")]
     fn assemble(&self, bundle: &Path, built: &Path) -> Result<()> {
         let everything = |_: &Path| true;
         for command in COMMANDS {
@@ -342,6 +343,13 @@ impl Staging<'_> {
 fn bundled_biome_executable(source: &Path, package: &str) -> Result<PathBuf> {
     let source = source.canonicalize()?;
     let store = source.join("node_modules/.pnpm").canonicalize()?;
+    if !store.starts_with(&source) {
+        return Err(invalid(format!(
+            "{} resolves outside the source archive",
+            source.join("node_modules/.pnpm").display()
+        ))
+        .into());
+    }
     let launcher = source.join("node_modules/@biomejs/biome").canonicalize()?;
     let link = launcher.join("node_modules/@biomejs").join(package);
     let package_root = link
@@ -756,6 +764,25 @@ mod tests {
             refusal.contains("outside the locked pnpm store"),
             "{refusal}"
         );
+
+        let outside_store = outside.join(".pnpm");
+        let outside_package =
+            outside_store.join("@biomejs+cli-linux-x64@2.6.11/node_modules/@biomejs/cli-linux-x64");
+        fs::create_dir_all(&outside_package).unwrap();
+        fs::write(
+            outside_package.join("package.json"),
+            r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
+        )
+        .unwrap();
+        fs::write(outside_package.join("biome"), "outside locked store").unwrap();
+        fs::remove_dir_all(source.join("node_modules/.pnpm")).unwrap();
+        symlink(&outside_store, source.join("node_modules/.pnpm")).unwrap();
+        fs::remove_file(&link).unwrap();
+        symlink(&outside_package, &link).unwrap();
+        let refusal = bundled_biome_executable(&source, "cli-linux-x64")
+            .unwrap_err()
+            .to_string();
+        assert!(refusal.contains("outside the source archive"), "{refusal}");
 
         let unrelated_link = root.path().join("unrelated-link");
         symlink(&outside.join("biome"), &unrelated_link).unwrap();
