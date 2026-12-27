@@ -749,8 +749,19 @@ mod tests {
         }
 
         if let Some(source) = std::env::var_os("FCD_REHEARSAL_BIOME_SOURCE") {
-            let executable =
-                bundled_biome_executable(&PathBuf::from(source), "cli-linux-x64").unwrap();
+            let source = PathBuf::from(source);
+            let executable = bundled_biome_executable(&source, "cli-linux-x64").unwrap();
+            let manifest: Value = serde_json::from_slice(
+                &fs::read(executable.with_file_name("package.json")).unwrap(),
+            )
+            .unwrap();
+            let version = manifest["version"].as_str().expect("package version");
+            assert_eq!(version, "2.6.11");
+            eprintln!(
+                "retained pnpm Biome source={} executable={} package_version={version}",
+                source.display(),
+                executable.display()
+            );
             assert!(
                 fs::symlink_metadata(executable)
                     .unwrap()
