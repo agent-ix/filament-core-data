@@ -211,9 +211,7 @@ fn state_field_is_valid(
     };
     let types = ir["types"].as_array().expect("fixture has a type array");
     let enumeration = &types[enum_index];
-    if !type_is_shape(ir, enumeration, "enumeration")
-        || enumeration["unknownPolicy"] != "reject"
-    {
+    if !type_is_shape(ir, enumeration, "enumeration") || enumeration["unknownPolicy"] != "reject" {
         return false;
     }
 
@@ -226,9 +224,11 @@ fn state_field_is_valid(
         None => return false,
     };
     if enum_names.is_empty()
-        || enumeration["variants"]
-            .as_array()
-            .is_some_and(|variants| variants.iter().any(|variant| variant.get("payloadType").is_some()))
+        || enumeration["variants"].as_array().is_some_and(|variants| {
+            variants
+                .iter()
+                .any(|variant| variant.get("payloadType").is_some())
+        })
     {
         return false;
     }
@@ -332,9 +332,9 @@ fn reference_findings(bundle: &Value) -> Vec<Finding> {
                         }
                     }
                     if let Some(wanted) = transition.get("guard").and_then(Value::as_str) {
-                        let has_clause = ty["clauses"]
-                            .as_array()
-                            .is_some_and(|clauses| clauses.iter().any(|clause| clause["clauseId"] == wanted));
+                        let has_clause = ty["clauses"].as_array().is_some_and(|clauses| {
+                            clauses.iter().any(|clause| clause["clauseId"] == wanted)
+                        });
                         if !has_clause {
                             findings.push(Finding {
                                 code: "agent-ix.semantic-ir.DANGLING_CLAUSE_REF".to_string(),
@@ -373,9 +373,7 @@ fn reference_findings(bundle: &Value) -> Vec<Finding> {
         }
     }
 
-    findings.sort_by(|left, right| {
-        (&left.pointer, &left.code).cmp(&(&right.pointer, &right.code))
-    });
+    findings.sort_by(|left, right| (&left.pointer, &left.code).cmp(&(&right.pointer, &right.code)));
     findings
 }
 
@@ -442,9 +440,15 @@ fn independent_rust_oracle_and_sut_cover_every_indexed_state_subset_case() {
         let bundle = apply_case(&base, case);
         let expected = expected_findings(case);
         let reference = reference_findings(&bundle);
-        let reference_state = if reference.is_empty() { "success" } else { "invalid" };
+        let reference_state = if reference.is_empty() {
+            "success"
+        } else {
+            "invalid"
+        };
         if reference != expected {
-            failures.push(format!("{id}: independent reference {reference:?} != {expected:?}"));
+            failures.push(format!(
+                "{id}: independent reference {reference:?} != {expected:?}"
+            ));
         }
         if case["expected"]["resultState"] != reference_state {
             failures.push(format!(
@@ -495,16 +499,25 @@ fn independent_rust_oracle_and_sut_cover_every_indexed_state_subset_case() {
                 "negative"
             };
             if indexed.iter().filter_map(Value::as_str).any(|case_id| {
-                !cases.iter().any(|case| case["id"] == case_id && case["class"] == class)
+                !cases
+                    .iter()
+                    .any(|case| case["id"] == case_id && case["class"] == class)
             }) {
-                failures.push(format!("{rule_id}: {class_member} indexes a case of another class"));
+                failures.push(format!(
+                    "{rule_id}: {class_member} indexes a case of another class"
+                ));
             }
         }
     }
 
     for case in cases {
         let id = case["id"].as_str().expect("case id is text");
-        for covered in case["covers"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        for covered in case["covers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
             if !register.iter().any(|rule| {
                 rule["id"] == covered
                     && ["positiveCases", "negativeCases"].iter().any(|member| {
@@ -513,7 +526,9 @@ fn independent_rust_oracle_and_sut_cover_every_indexed_state_subset_case() {
                             .is_some_and(|listed| listed.iter().any(|item| item == id))
                     })
             }) {
-                failures.push(format!("{id}: coverage rule {covered} does not index this case"));
+                failures.push(format!(
+                    "{id}: coverage rule {covered} does not index this case"
+                ));
             }
         }
     }
