@@ -25,6 +25,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Fetch the verifier's locked dependencies
+        env:
+          CARGO_NET_OFFLINE: "false"
+        run: cargo fetch --locked
+
       - name: Verify the staged compiler release
         env:
           GH_TOKEN: ${{ github.token }}
