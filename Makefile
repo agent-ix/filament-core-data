@@ -427,9 +427,9 @@ compatibility-checks: python-test-env-check semantic-kernel-parity-check
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test target_verdicts -- every_row --test-threads=4
 	@echo 'Archived compatibility checks completed'
 
-MEASUREMENT_SOURCE_REVISION ?= 189e1fc305ccc49ddd31ba43b339914a5a5d2e18
-MEASUREMENT_SOURCE_ARCHIVE_SHA256 ?= 2e9a3c826d41f61ac2f06787d22c693ecac1b0f0856d9fc13eed040f3c88a759
-MEASUREMENT_RECORD ?= docs/semantic-data-system/evidence/plat-293-native-json-measurement-189e1fc3.json
+MEASUREMENT_SOURCE_REVISION ?= 052d2efb8379cadcfdb7b2b940bea284d3f35ee8
+MEASUREMENT_SOURCE_ARCHIVE_SHA256 ?= af0c40e1e129d5f645cc5dd8ba8aa3abddd72748304d724d5f31f00afa98c7ed
+MEASUREMENT_RECORD ?= docs/semantic-data-system/evidence/plat-293-native-json-measurement-052d2efb.json
 
 compatibility-measure:
 	FCD_MEASUREMENT_SOURCE_REVISION="$(MEASUREMENT_SOURCE_REVISION)" FCD_MEASUREMENT_SOURCE_ARCHIVE_SHA256="$(MEASUREMENT_SOURCE_ARCHIVE_SHA256)" FCD_MEASUREMENT_OUT="$(MEASUREMENT_OUT)" cargo test --release --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- measure_candidate_native_json_serialization --ignored --exact --test-threads=4 --nocapture
