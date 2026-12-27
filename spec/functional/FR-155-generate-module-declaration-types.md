@@ -69,6 +69,7 @@ instance of the entity carries values for those fields.
 | FR-155-AC-8 | A data schema property of type `array` whose `items` is the untyped schema `{}` lowers to a collection field that is not nullable. | Test (TC-2052) |
 | FR-155-AC-9 | The ISO criticality choices lower to exactly low, medium and high. A nullable reference keeps its provider and presence in either order. Empty, repeated, mixed, constrained or malformed alternatives, competing siblings and a list of types fail at the property. | Test (TC-2443) |
 | FR-155-AC-10 | A module with manifest version 0.12.0 lowered for release 0.15.0 yields package version 0.15.0 and source version 0.12.0. An absent release version and the values `0.15`, `v0.15.0`, `0.15.0-rc.1`, `0.15.0+1` and `0.015.0` are refused. | Test (TC-2610) |
+| FR-155-AC-11 | A property `anyOf` of two distinct schema references lowers to an untagged union, and JSON Schema projection preserves it as `anyOf` references without introducing a tagged object wire shape. | Test |
 
 ### FR-155-AC-4
 

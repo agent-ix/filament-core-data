@@ -370,7 +370,14 @@ impl<'a> Graph<'a> {
                 variants.push(json!({"identity":format!("{id}/variant/{label}"),
                     "name":label,"payloadType":payload,"origin":self.origin(path)}));
             }
-            return self.insert(name, path, "union", "variants", json!(variants), Vec::new());
+            let id = self.insert(name, path, "union", "variants", json!(variants), Vec::new())?;
+            self.types
+                .get_mut(name)
+                .expect("inserted union type")
+                .as_object_mut()
+                .expect("type definition is an object")
+                .insert("representation".into(), json!("untagged"));
+            return Ok(id);
         }
         if let Some(branches) = schema["oneOf"].as_array() {
             if branches.len() < 2 {

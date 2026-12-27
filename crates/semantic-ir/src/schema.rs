@@ -726,6 +726,7 @@ pub fn is_construct_name(text: &str) -> bool {
 const DECLARATION_MEMBER_NAMES: &[&str] = &[
     "fields",
     "variants",
+    "representation",
     "relationships",
     "operations",
     "clauses",
@@ -1538,6 +1539,21 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
     };
     let declaration_position = construct.and_then(|(module, name)| table.position(module, name));
     let rational = definition.get("scalar").and_then(Json::as_str) == Some("rational");
+    if let Some(representation) = definition.get("representation") {
+        expect_enum(
+            Some(representation),
+            &child(at, "representation"),
+            &["tagged", "untagged"],
+            "a union representation",
+            f,
+        );
+        if definition.get("kind").and_then(Json::as_str) != Some("union") {
+            f.push(
+                &child(at, "representation"),
+                "representation is only valid on a union",
+            );
+        }
+    }
     let rational_value_type = rational
         && declaration_position
             .and_then(|position| table.entries[position].declaration.as_ref())

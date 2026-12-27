@@ -43,6 +43,33 @@ fn adjacent_union_schema_matches_the_native_wire_form() {
     }
 }
 
+#[trace("FR-155-AC-11")]
+#[test]
+fn untagged_union_projection_preserves_any_of_reference_wire_shape() {
+    use serde_json::json;
+    let mut input: Value = serde_json::from_str(CONFIG).unwrap();
+    input["types"] = json!([
+        {"identity":"ix://agent-ix/config-service/First","displayName":"First","kind":"record","fields":[],"unknownPolicy":"reject"},
+        {"identity":"ix://agent-ix/config-service/Second","displayName":"Second","kind":"record","fields":[],"unknownPolicy":"reject"},
+        {"identity":"ix://agent-ix/config-service/Choice","displayName":"Choice","kind":"union","representation":"untagged","unknownPolicy":"reject",
+         "variants":[{"name":"First","payloadType":"ix://agent-ix/config-service/First"},{"name":"Second","payloadType":"ix://agent-ix/config-service/Second"}]}
+    ]);
+    let projected = project(&parse(&input.to_string()).unwrap());
+    let file = projected
+        .files
+        .iter()
+        .find(|file| file.path == "Choice.json")
+        .unwrap();
+    let schema: Value = serde_json::from_str(&file.text).unwrap();
+    assert_eq!(schema["anyOf"].as_array().unwrap().len(), 2);
+    assert!(schema["anyOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|branch| branch["$ref"].is_string()));
+    assert!(schema.get("oneOf").is_none());
+}
+
 const CONFIG: &str =
     include_str!("../../../../fixtures/semantic/v1/positive/config-version-v2.json");
 const LIFTED: &str =

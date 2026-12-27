@@ -396,15 +396,28 @@ impl<'a> View<'a> {
             "union" => {
                 let mut variants: Vec<_> = list(node, "variants").iter().collect();
                 variants.sort_by(|left, right| compare_name(left, right));
-                Object::new([(
-                    "oneOf",
-                    Json::Array(
-                        variants
-                            .into_iter()
-                            .map(|variant| self.union_variant(variant))
-                            .collect(),
-                    ),
-                )])
+                if text(node, "representation") == "untagged" {
+                    Object::new([(
+                        "anyOf",
+                        Json::Array(
+                            variants
+                                .into_iter()
+                                .filter_map(|variant| get(variant, "payloadType").as_str())
+                                .map(|identity| self.reference(identity).into_json())
+                                .collect(),
+                        ),
+                    )])
+                } else {
+                    Object::new([(
+                        "oneOf",
+                        Json::Array(
+                            variants
+                                .into_iter()
+                                .map(|variant| self.union_variant(variant))
+                                .collect(),
+                        ),
+                    )])
+                }
             }
             "alias" => {
                 if self.scalar(identity, Some("integer")) == Some("integer") {

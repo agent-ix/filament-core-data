@@ -994,6 +994,9 @@
 						"$ref": "#/$defs/variant"
 					}
 				},
+				"representation": {
+					"enum": ["tagged", "untagged"]
+				},
 				"target": {
 					"$ref": "common.schema.json#/$defs/semanticIdentity"
 				},

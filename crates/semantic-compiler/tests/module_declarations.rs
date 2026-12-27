@@ -372,6 +372,7 @@ fn referenced_property_unions_and_typed_maps_lower() {
         .find(|ty| ty["kind"] == "union")
         .expect("referenced anyOf union");
     assert_eq!(union["variants"].as_array().unwrap().len(), 2);
+    assert_eq!(union["representation"], "untagged");
     assert!(ir["types"].as_array().unwrap().iter().any(|ty| {
         ty["identity"] == "ix://example/widget/SchemaEstimateLevelText"
             && ty["constraints"]
