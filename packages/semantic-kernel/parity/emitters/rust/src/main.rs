@@ -12,6 +12,7 @@
 //! resolved from this file's own compile-time path.
 
 use agent_ix_semantic_kernel as kernel;
+use ix_trace_rs::implements;
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -30,6 +31,7 @@ where
 }
 
 /// Routes one golden document to the generated type its declaration names.
+#[implements("FR-090-AC-3")]
 fn answer(declaration: &str, instance: &Value) -> Option<(String, Option<Value>)> {
     Some(match declaration {
         "ClauseLanguage" => decide::<kernel::ClauseLanguage>(instance),
