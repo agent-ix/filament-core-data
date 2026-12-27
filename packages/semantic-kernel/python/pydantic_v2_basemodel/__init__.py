@@ -7,7 +7,7 @@ local name; they are reachable as `<module>.<Name>`."""
 
 from .ClauseLanguage import ClauseLanguage
 from .ClauseRef import ClauseRef
-from .ConstraintDecl import ConstraintDecl, ConstraintDecl1, ConstraintDecl10, ConstraintDecl11, ConstraintDecl2, ConstraintDecl3, ConstraintDecl4, ConstraintDecl5, ConstraintDecl6, ConstraintDecl7, ConstraintDecl8, ConstraintDecl9
+from .ConstraintDecl import ConstraintDecl, ConstraintDecl1, ConstraintDecl10, ConstraintDecl11, ConstraintDecl12, ConstraintDecl2, ConstraintDecl3, ConstraintDecl4, ConstraintDecl5, ConstraintDecl6, ConstraintDecl7, ConstraintDecl8, ConstraintDecl9
 from .ConstraintKeyword import ConstraintKeyword
 from .DecimalPolicy import DecimalPolicy
 from .DefaultDecl import DefaultDecl
@@ -33,6 +33,7 @@ from .MinConstraintValue import MinConstraintValue, MinConstraintValue1, MinCons
 from .MinLengthConstraint import MinLengthConstraint
 from .Multiplicity import Multiplicity
 from .NonEmptyConstraint import NonEmptyConstraint
+from .NotEnumValuesConstraint import NotEnumValuesConstraint
 from .OperationDecl import OperationDecl
 from .PatternConstraint import PatternConstraint
 from .RelationDecl import RelationDecl
@@ -50,6 +51,7 @@ __all__ = [
     "ConstraintDecl1",
     "ConstraintDecl10",
     "ConstraintDecl11",
+    "ConstraintDecl12",
     "ConstraintDecl2",
     "ConstraintDecl3",
     "ConstraintDecl4",
@@ -94,6 +96,7 @@ __all__ = [
     "MinLengthConstraint",
     "Multiplicity",
     "NonEmptyConstraint",
+    "NotEnumValuesConstraint",
     "OperationDecl",
     "PatternConstraint",
     "RelationDecl",

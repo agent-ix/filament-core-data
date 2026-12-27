@@ -16,6 +16,7 @@ from .MaxLengthConstraint import MaxLengthConstraint
 from .MinConstraint import MinConstraint
 from .MinLengthConstraint import MinLengthConstraint
 from .NonEmptyConstraint import NonEmptyConstraint
+from .NotEnumValuesConstraint import NotEnumValuesConstraint
 from .PatternConstraint import PatternConstraint
 from .UniqueConstraint import UniqueConstraint
 
@@ -48,11 +49,19 @@ class ConstraintDecl9(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    kind: Literal['NotEnumValuesConstraint']
+    value: NotEnumValuesConstraint
+
+
+class ConstraintDecl10(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
     kind: Literal['NonEmptyConstraint']
     value: NonEmptyConstraint
 
 
-class ConstraintDecl10(BaseModel):
+class ConstraintDecl11(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -60,7 +69,7 @@ class ConstraintDecl10(BaseModel):
     value: UniqueConstraint
 
 
-class ConstraintDecl11(BaseModel):
+class ConstraintDecl12(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
@@ -121,10 +130,11 @@ class ConstraintDecl(
         | ConstraintDecl9
         | ConstraintDecl10
         | ConstraintDecl11
+        | ConstraintDecl12
     ]
 ):
     root: Annotated[
-        ConstraintDecl1 | ConstraintDecl2 | ConstraintDecl3 | ConstraintDecl4 | ConstraintDecl5 | ConstraintDecl6 | ConstraintDecl7 | ConstraintDecl8 | ConstraintDecl9 | ConstraintDecl10 | ConstraintDecl11,
+        ConstraintDecl1 | ConstraintDecl2 | ConstraintDecl3 | ConstraintDecl4 | ConstraintDecl5 | ConstraintDecl6 | ConstraintDecl7 | ConstraintDecl8 | ConstraintDecl9 | ConstraintDecl10 | ConstraintDecl11 | ConstraintDecl12,
         Field(
             description='FR-029 constraint declaration, tagged by `kind` with its record in `value`.',
             title='ConstraintDecl',

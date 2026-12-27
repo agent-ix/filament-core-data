@@ -16,6 +16,7 @@ from .MaxLengthConstraint import MaxLengthConstraint
 from .MinConstraint import MinConstraint
 from .MinLengthConstraint import MinLengthConstraint
 from .NonEmptyConstraint import NonEmptyConstraint
+from .NotEnumValuesConstraint import NotEnumValuesConstraint
 from .PatternConstraint import PatternConstraint
 from .UniqueConstraint import UniqueConstraint
 
@@ -32,15 +33,19 @@ class ConstraintDecl7(Struct, tag_field='kind', tag='MaxLengthConstraint'):
     value: MaxLengthConstraint
 
 
-class ConstraintDecl9(Struct, tag_field='kind', tag='NonEmptyConstraint'):
+class ConstraintDecl9(Struct, tag_field='kind', tag='NotEnumValuesConstraint'):
+    value: NotEnumValuesConstraint
+
+
+class ConstraintDecl10(Struct, tag_field='kind', tag='NonEmptyConstraint'):
     value: NonEmptyConstraint
 
 
-class ConstraintDecl10(Struct, tag_field='kind', tag='UniqueConstraint'):
+class ConstraintDecl11(Struct, tag_field='kind', tag='UniqueConstraint'):
     value: UniqueConstraint
 
 
-class ConstraintDecl11(Struct, tag_field='kind', tag='FormatConstraint'):
+class ConstraintDecl12(Struct, tag_field='kind', tag='FormatConstraint'):
     value: FormatConstraint
 
 
@@ -65,7 +70,7 @@ class ConstraintDecl8(Struct, tag_field='kind', tag='EnumValuesConstraint'):
 
 
 type ConstraintDecl = Annotated[
-    ConstraintDecl1 | ConstraintDecl2 | ConstraintDecl3 | ConstraintDecl4 | ConstraintDecl5 | ConstraintDecl6 | ConstraintDecl7 | ConstraintDecl8 | ConstraintDecl9 | ConstraintDecl10 | ConstraintDecl11,
+    ConstraintDecl1 | ConstraintDecl2 | ConstraintDecl3 | ConstraintDecl4 | ConstraintDecl5 | ConstraintDecl6 | ConstraintDecl7 | ConstraintDecl8 | ConstraintDecl9 | ConstraintDecl10 | ConstraintDecl11 | ConstraintDecl12,
     Meta(
         description='FR-029 constraint declaration, tagged by `kind` with its record in `value`.',
         title='ConstraintDecl',

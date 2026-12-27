@@ -15,6 +15,7 @@ class ConstraintKeyword(StrEnum):
     minLength = 'minLength'
     maxLength = 'maxLength'
     enumValues = 'enumValues'
+    notEnumValues = 'notEnumValues'
     nonEmpty = 'nonEmpty'
     unique = 'unique'
     format = 'format'
