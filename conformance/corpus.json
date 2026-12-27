@@ -314,7 +314,7 @@
 			"id": "UA-state-machines-and-subsets",
 			"title": "Conformance cases over state machines and subsets",
 			"owningIssues": ["agent-ix/filament-core-data#20"],
-			"rationale": "No case or base carries the state field, states, transitions, guards or subset members, so no second reader judges their cross-field rules. The schema sweep covers their shapes and the compiler tests cover their lowering and enforcement."
+			"rationale": "The canonical JavaScript corpus still has no state-field, state, transition, guard or subset cases, so its oracle and differential run do not judge these cross-field rules. A separate test-only Rust index at conformance/oracle/rust-state-subset/index.json carries positive and negative cases for the named rules and compares an independent raw-JSON reference with the Rust semantic IR reader. That supplemental coverage is reported separately and does not claim a JavaScript-oracle verdict or alter the canonical corpus score. The schema sweep covers their shapes and compiler tests cover their lowering and enforcement."
 		},
 		{
 			"id": "UA-semantic-core-grammar",

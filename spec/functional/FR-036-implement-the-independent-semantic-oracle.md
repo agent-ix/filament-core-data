@@ -32,6 +32,7 @@ from no implementation under test.
 - `conformance/oracle/index.mjs`: the stable import surface (FR-039)
 - `conformance/diagnostic-codes.json`: one row per diagnostic code with its severity, rule, deciding layer, and the contract clause that obliges it
 - A verdict object `{ contractVersion, resultState, diagnostics[], normalized }`
+- A test-only Rust reference for state-field, state, transition, guard, and subset cross-field rules, driven by `conformance/oracle/rust-state-subset/index.json`; this supplement has no production API and does not change the canonical JavaScript oracle
 
 ## Behavior
 
@@ -67,6 +68,7 @@ from no implementation under test.
 - If a `negative` case yields other than exactly one oracle diagnostic, then the corpus gate SHALL fail and name that case.
 - If an expected diagnostic addresses a node under an `origin.source` and its `locus` differs from the locus the oracle emits, then the corpus gate SHALL fail and name that diagnostic.
 - The oracle SHALL NOT import, execute, or read the output of `spikes/typespec-feasibility/`, `src/`, or any adapter under `conformance/adapters/`.
+- The supplemental Rust reference SHALL decide only the indexed state/subset rules from raw JSON using the published contract and schema. It SHALL share no code with a generator or producer, and its indexed cases SHALL be compared separately with the Rust semantic IR reader as the system under test. It SHALL NOT be represented as a verdict of the canonical JavaScript oracle or of the differential harness.
 
 ## Constraints
 
@@ -112,6 +114,7 @@ from no implementation under test.
 | FR-036-AC-30 | No corpus case builds a bundle whose `constructs` declare a construct of the alias shape, the one construct shape the oracle does not model, so no case depends on it. | Test |
 | FR-036-AC-31 | An added enum or union variant classifies `breaking` with no after-bundle consumer policy or with `unknownExtensions: reject`, and `additive` with `unknownExtensions: preserve` or `surface`. | Test |
 | FR-036-AC-32 | The oracle rejects formerly admitted payloads after supported bounds narrow, classifies that change `breaking`, and keeps a redundant length edit `patch`. Moving between equivalent aliases is `patch`; moving to a stricter alias that rejects the same payload is `breaking`. | Test |
+| FR-036-AC-33 | The test-only Rust reference derives the indexed state-field, state-reference, transition-trigger, guard, and subset-reference decisions from raw JSON and the published contract, without importing generator or producer code, and each reference result is compared with the Rust semantic IR reader. | Test |
 
 ## Dependencies
 

@@ -38,6 +38,7 @@ oracle verdicts without copying them.
 - The coverage account SHALL report, per register row, the case ids by class, each adapter's verdict count, and each adapter's unmet count.
 - The coverage account SHALL report a register row with zero cases as an unmet row rather than omitting it.
 - The coverage account SHALL report every outstanding unmet-area row and its owning issues from the corpus manifest.
+- Coverage from the separate test-only Rust state/subset index SHALL be reported and evaluated separately from the canonical JavaScript corpus coverage account; combining the two SHALL NOT imply that the unchanged JavaScript oracle decided those fixtures.
 - The coverage account SHALL exclude every value that varies with the machine, the clock, or the environment, so that two runs on different hosts produce the same bytes.
 - `conformance/thresholds.json` SHALL declare, for each of Rust (issue #21), TypeScript (issue #22), Python (issue #23), and the compiler frontend (issue #19), the proposed construct-register coverage, corpus pass rate, permitted count of declared divergences, and mutation-detection score, each with the issue that owns the decision.
 - `conformance/thresholds.json` SHALL record each threshold row's status as `proposed` until its owning issue accepts it, so that this issue proposes and does not impose.
@@ -78,6 +79,7 @@ oracle verdicts without copying them.
 | FR-039-AC-7 | A registry adapter with no threshold row, and a threshold row with no registry adapter, each fail the gate. | Test |
 | FR-039-AC-8 | `package.json` gains no `exports` or `files` entry for the corpus, and the coverage account reports the unmet areas and owning issues in the corpus manifest. | Analysis |
 | FR-039-AC-9 | The coverage account is byte-identical when regenerated from a different working directory and under a different locale. | Test |
+| FR-039-AC-10 | Every rule in the test-only Rust state/subset index has indexed positive and negative cases; every indexed case is run by the independent Rust reference, compared with the Rust semantic IR reader, and counted in its separate coverage check. | Test |
 
 ## Dependencies
 

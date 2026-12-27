@@ -36,6 +36,7 @@ divergence register does not record.
 
 - The harness SHALL obtain each adapter's result as an `adapter-result.schema.json` document carrying `adapter`, `adapterVersion`, `caseId`, `support`, `resultState`, `diagnostics[]`, `classification`, and `normalized`.
 - The harness SHALL compare an adapter result only with the oracle verdict for the same case.
+- The harness SHALL report only cases indexed by `conformance/corpus.json`. The test-only Rust state/subset index is evaluated by its separate Rust integration test and SHALL NOT be counted as a JavaScript-oracle case, an adapter result, or a differential-harness pass.
 - The harness SHALL NOT compare one adapter result with another adapter result.
 - The harness SHALL evaluate `support` before `resultState`, so that the two vocabularies cannot both decide one case.
 - The harness SHALL treat an adapter result whose `support` is `supported` as matching only when its `resultState` equals the oracle's, its ordered sequence of diagnostic `code`, `severity`, and `locus` equals the oracle's, its `classification` equals the oracle's for a `compatibility` case, and its `normalized` bytes equal the oracle's.

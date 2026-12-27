@@ -1,0 +1,189 @@
+{
+	"format": "rust-state-subset-index-v1",
+	"purpose": "Test-only independent Rust cross-field oracle fixtures; not inputs to the canonical JavaScript corpus oracle.",
+	"base": "fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json",
+	"register": [
+		{
+			"id": "state-field-binding",
+			"source": "spec/functional/FR-141-carry-the-model-members-in-the-semantic-ir.md#state-field-binding",
+			"positiveCases": ["SFS-001"],
+			"negativeCases": ["SFS-002", "SFS-003"]
+		},
+		{
+			"id": "states-and-transition-state-references",
+			"source": "spec/functional/FR-142-declare-one-construct-per-object-type.md#behavior",
+			"positiveCases": ["STS-001"],
+			"negativeCases": ["STS-002"]
+		},
+		{
+			"id": "transition-trigger-references",
+			"source": "spec/functional/FR-142-declare-one-construct-per-object-type.md#behavior",
+			"positiveCases": ["TRN-001"],
+			"negativeCases": ["TRN-002"]
+		},
+		{
+			"id": "transition-guard-references",
+			"source": "spec/functional/FR-142-declare-one-construct-per-object-type.md#behavior",
+			"positiveCases": ["GRD-001"],
+			"negativeCases": ["GRD-002"]
+		},
+		{
+			"id": "subset-field-membership",
+			"source": "spec/functional/FR-141-carry-the-model-members-in-the-semantic-ir.md#behavior",
+			"positiveCases": ["SUB-001"],
+			"negativeCases": ["SUB-002"]
+		}
+	],
+	"cases": [
+		{
+			"id": "SFS-001",
+			"class": "positive",
+			"covers": ["state-field-binding"],
+			"edits": [
+				{
+					"target": "type",
+					"identity": "ix://agent-ix/orders/SM-001",
+					"member": "stateField",
+					"value": "ix://agent-ix/orders/SM-001/current"
+				},
+				{
+					"target": "type",
+					"identity": "ix://agent-ix/orders/EN-001",
+					"member": "variants",
+					"retainNames": ["placed", "shipped"]
+				}
+			],
+			"expected": {"resultState": "success", "diagnostics": []}
+		},
+		{
+			"id": "SFS-002",
+			"class": "negative",
+			"covers": ["state-field-binding"],
+			"edits": [
+				{
+					"target": "type",
+					"identity": "ix://agent-ix/orders/SM-001",
+					"member": "stateField",
+					"value": "ix://agent-ix/orders/SM-001/missing"
+				}
+			],
+			"expected": {
+				"resultState": "invalid",
+				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF", "pointer": "/ir/types/16/stateField"}]
+			}
+		},
+		{
+			"id": "SFS-003",
+			"class": "negative",
+			"covers": ["state-field-binding"],
+			"edits": [
+				{
+					"target": "type",
+					"identity": "ix://agent-ix/orders/SM-001",
+					"member": "stateField",
+					"value": "ix://agent-ix/orders/SM-001/current"
+				}
+			],
+			"expected": {
+				"resultState": "invalid",
+				"diagnostics": [{"code": "agent-ix.semantic-ir.INVALID_STATE_FIELD", "pointer": "/ir/types/16/stateField"}]
+			}
+		},
+		{
+			"id": "STS-001",
+			"class": "positive",
+			"covers": ["states-and-transition-state-references"],
+			"edits": [],
+			"expected": {"resultState": "success", "diagnostics": []}
+		},
+		{
+			"id": "STS-002",
+			"class": "negative",
+			"covers": ["states-and-transition-state-references"],
+			"edits": [
+				{
+					"target": "transition",
+					"identity": "ix://agent-ix/orders/SM-001/transition0",
+					"member": "from",
+					"value": "ix://agent-ix/orders/SM-001/missing-state"
+				}
+			],
+			"expected": {
+				"resultState": "invalid",
+				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF", "pointer": "/ir/types/16/transitions/0/from"}]
+			}
+		},
+		{
+			"id": "TRN-001",
+			"class": "positive",
+			"covers": ["transition-trigger-references"],
+			"edits": [],
+			"expected": {"resultState": "success", "diagnostics": []}
+		},
+		{
+			"id": "TRN-002",
+			"class": "negative",
+			"covers": ["transition-trigger-references"],
+			"edits": [
+				{
+					"target": "transition",
+					"identity": "ix://agent-ix/orders/SM-001/transition0",
+					"member": "trigger",
+					"value": "ix://agent-ix/orders/SM-001/missing-operation"
+				}
+			],
+			"expected": {
+				"resultState": "invalid",
+				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_CONSTRUCT_REF", "pointer": "/ir/types/16/transitions/0/trigger"}]
+			}
+		},
+		{
+			"id": "GRD-001",
+			"class": "positive",
+			"covers": ["transition-guard-references"],
+			"edits": [],
+			"expected": {"resultState": "success", "diagnostics": []}
+		},
+		{
+			"id": "GRD-002",
+			"class": "negative",
+			"covers": ["transition-guard-references"],
+			"edits": [
+				{
+					"target": "transition",
+					"identity": "ix://agent-ix/orders/SM-001/transition0",
+					"member": "guard",
+					"value": "missing_clause"
+				}
+			],
+			"expected": {
+				"resultState": "invalid",
+				"diagnostics": [{"code": "agent-ix.semantic-ir.DANGLING_CLAUSE_REF", "pointer": "/ir/types/16/transitions/0/guard"}]
+			}
+		},
+		{
+			"id": "SUB-001",
+			"class": "positive",
+			"covers": ["subset-field-membership"],
+			"edits": [],
+			"expected": {"resultState": "success", "diagnostics": []}
+		},
+		{
+			"id": "SUB-002",
+			"class": "negative",
+			"covers": ["subset-field-membership"],
+			"edits": [
+				{
+					"target": "field",
+					"identity": "ix://agent-ix/orders/FR-001/badges",
+					"member": "subsets",
+					"value": ["ix://agent-ix/orders/SM-001/current"]
+				}
+			],
+			"expected": {
+				"resultState": "invalid",
+				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_FEATURE_REF", "pointer": "/ir/types/7/fields/7/subsets/0"}]
+			}
+		}
+	]
+}
