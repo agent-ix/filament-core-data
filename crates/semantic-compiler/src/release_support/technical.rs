@@ -331,13 +331,25 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
             name,
         )?;
     }
-    require(
-        log.lines().any(|line| {
-            line.trim_start()
-                .starts_with("✓ test/conformance-corpus.test.ts ")
-        }),
-        "conformance-corpus",
-    )
+    let named_pass = log.lines().any(|line| {
+        line.trim_start()
+            .starts_with("✓ test/conformance-corpus.test.ts ")
+    });
+    // Vitest's summary-only reporter omits the filename. Bind its counts to
+    // the single-file, single-case command that the archived Make target runs.
+    let filtered_pass = log
+        .split_once("\npnpm exec vitest run test/conformance-corpus.test.ts -t TC-298\n")
+        .and_then(|(_, tail)| tail.split_once("\ncargo test "))
+        .is_some_and(|(report, _)| {
+            report.lines().any(|line| {
+                line.split_whitespace()
+                    .eq(["Test", "Files", "1", "passed", "(1)"])
+            }) && report.lines().any(|line| {
+                line.split_whitespace().take(3).eq(["Tests", "1", "passed"])
+                    && !line.contains("failed")
+            })
+        });
+    require(named_pass || filtered_pass, "conformance-corpus")
 }
 
 #[cfg(test)]
@@ -368,6 +380,33 @@ mod tests {
             "Archived compatibility checks completed\n",
             "test compatibility_gate_requires_full_package_agreement ... FAILED\nArchived compatibility checks completed\n"] {
             assert!(verify_compatibility_log(log).is_err());
+        }
+    }
+
+    #[test]
+    #[trace("FR-007-AC-4", "FR-158-AC-7")]
+    fn summary_only_vitest_requires_the_expected_filtered_pass() {
+        let log = concat!(
+            "1/1 documents agree; 0 divergence rows, 0 unadjudicated\n",
+            "pnpm exec vitest run test/conformance-corpus.test.ts -t TC-298\n",
+            " Test Files  1 passed (1)\n",
+            "      Tests  1 passed | 108 skipped (109)\n",
+            "cargo test --offline --locked\n",
+            "test compatibility_gate_requires_full_package_agreement ... ok\n",
+            "test the_generated_json_schema_decides_every_row ... ok\n",
+            "test the_generated_typescript_validators_decide_every_row ... ok\n",
+            "test the_generated_dataclass_models_decide_every_row ... ok\n",
+            "test the_generated_pydantic_models_decide_every_row ... ok\n",
+            "test the_generated_rust_crate_decides_every_row ... ok\n",
+            "Archived compatibility checks completed\n",
+        );
+        assert!(verify_compatibility_log(log).is_ok());
+        for invalid in [
+            log.replace("TC-298", "TC-299"),
+            log.replace("1 passed | 108 skipped", "109 skipped"),
+            log.replace("Tests  1 passed", "Tests  1 passed | 1 failed"),
+        ] {
+            assert!(verify_compatibility_log(&invalid).is_err());
         }
     }
 }
