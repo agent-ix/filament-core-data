@@ -15,6 +15,7 @@
 		"MinLengthConstraint",
 		"MaxLengthConstraint",
 		"EnumValuesConstraint",
+		"NotEnumValuesConstraint",
 		"NonEmptyConstraint",
 		"UniqueConstraint",
 		"FormatConstraint",

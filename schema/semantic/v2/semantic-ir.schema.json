@@ -367,7 +367,7 @@
 							"$ref": "common.schema.json#/$defs/origin"
 						},
 						"keyword": {
-							"enum": ["enumValues"]
+							"enum": ["enumValues", "notEnumValues"]
 						},
 						"operands": {
 							"type": "object",
@@ -993,6 +993,9 @@
 					"items": {
 						"$ref": "#/$defs/variant"
 					}
+				},
+				"representation": {
+					"enum": ["tagged", "untagged"]
 				},
 				"target": {
 					"$ref": "common.schema.json#/$defs/semanticIdentity"

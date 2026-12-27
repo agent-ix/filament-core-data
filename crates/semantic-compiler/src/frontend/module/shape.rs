@@ -12,10 +12,51 @@ fn annotation(key: &str) -> bool {
     ) || key.starts_with("x-")
 }
 
+const RECORD_VALIDATION_EXTENSION: &str =
+    "ix://agent-ix/semantic-core/extension/json-schema-record-validation";
+
+fn record_presence_choice(schema: &Value) -> bool {
+    if schema["type"] != "object" || !schema["properties"].is_object() {
+        return false;
+    }
+    let branches = schema
+        .get("anyOf")
+        .or_else(|| schema.get("oneOf"))
+        .and_then(Value::as_array);
+    if let Some(branches) = branches {
+        return branches.len() >= 2
+            && branches.iter().all(|branch| {
+                branch.as_object().is_some_and(|branch| {
+                    branch
+                        .get("required")
+                        .and_then(Value::as_array)
+                        .is_some_and(|required| {
+                            !required.is_empty() && required.iter().all(Value::is_string)
+                        })
+                        && branch.keys().all(|key| key == "required" || key == "not")
+                })
+            });
+    }
+    schema["not"]["required"]
+        .as_array()
+        .is_some_and(|required| !required.is_empty() && required.iter().all(Value::is_string))
+}
+
 // Normalize only complete property shapes. In particular, a nullable
 // array element cannot be represented by the collection's nullable flag.
-#[implements("FR-155-AC-9")]
+#[implements("FR-155-AC-9", "FR-155-AC-14")]
 fn property_shape(schema: &Value) -> Result<(Cow<'_, Value>, bool), &'static str> {
+    if schema["$ref"].is_string()
+        && schema.as_object().is_some_and(|object| {
+            object.keys().all(|key| {
+                key == "$ref"
+                    || annotation(key)
+                    || matches!(key.as_str(), "pattern" | "minLength" | "maxLength")
+            })
+        })
+    {
+        return Ok((Cow::Borrowed(schema), false));
+    }
     let Some(alternatives) = schema.get("anyOf") else {
         return Ok((Cow::Borrowed(schema), false));
     };
@@ -39,6 +80,37 @@ fn property_shape(schema: &Value) -> Result<(Cow<'_, Value>, bool), &'static str
                 return Ok((Cow::Borrowed(reference), true));
             }
         }
+    }
+    if branches.iter().all(|branch| {
+        branch.as_object().is_some_and(|object| {
+            object.len() == 1 && object.get("$ref").and_then(Value::as_str).is_some()
+        })
+    }) {
+        let mut references = BTreeSet::new();
+        if branches
+            .iter()
+            .all(|branch| references.insert(branch["$ref"].as_str().expect("checked reference")))
+        {
+            return Ok((Cow::Borrowed(schema), false));
+        }
+    }
+    if branches.iter().all(|branch| {
+        branch.as_object().is_some_and(|object| {
+            object.len() == 1 && object.get("$ref").and_then(Value::as_str).is_some()
+                || object.get("type").and_then(Value::as_str) == Some("array")
+                    && object
+                        .get("items")
+                        .and_then(Value::as_object)
+                        .is_some_and(|items| {
+                            items.len() == 1 && items.get("$ref").and_then(Value::as_str).is_some()
+                        })
+                    && object.keys().all(|key| {
+                        matches!(key.as_str(), "type" | "items" | "minItems" | "uniqueItems")
+                            || annotation(key)
+                    })
+        })
+    }) {
+        return Ok((Cow::Borrowed(schema), false));
     }
     let mut seen = BTreeSet::new();
     let mut values = Vec::new();
@@ -180,9 +252,10 @@ impl<'a> Graph<'a> {
 
     // A reference or adjacent union is a complete shape. Annotations
     // may accompany it, but a second shape would silently narrow the type.
-    #[implements("FR-155-AC-3", "FR-155-AC-9")]
+    #[implements("FR-155-AC-3", "FR-155-AC-9", "FR-155-AC-14", "FR-155-AC-15")]
     fn check_shape(schema: &Value) -> Result<(), String> {
         let object = schema.as_object().ok_or("expected schema object")?;
+        let record_choice = record_presence_choice(schema);
         for keyword in ["$ref", "oneOf", "enum", "const"] {
             if !object.contains_key(keyword) {
                 continue;
@@ -191,9 +264,20 @@ impl<'a> Graph<'a> {
                 if key == keyword || annotation(key) {
                     continue;
                 }
+                if keyword == "oneOf" && record_choice {
+                    continue;
+                }
+                if keyword == "$ref"
+                    && matches!(key.as_str(), "pattern" | "minLength" | "maxLength")
+                {
+                    continue;
+                }
                 if matches!(keyword, "enum" | "const")
                     && key == "type"
-                    && schema["type"] == "string"
+                    && (schema["type"] == "string"
+                        || (keyword == "const"
+                            && schema["type"] == "boolean"
+                            && schema["const"].is_boolean()))
                 {
                     continue;
                 }
@@ -203,13 +287,45 @@ impl<'a> Graph<'a> {
                 return Err("expected oneOf array".into());
             }
         }
-        if object.contains_key("anyOf") {
-            return Err("unsupported anyOf schema".into());
+        if object.contains_key("anyOf") && !record_choice {
+            let branches = object["anyOf"]
+                .as_array()
+                .ok_or_else(|| "unsupported anyOf schema".to_owned())?;
+            if branches.len() < 2
+                || object.keys().any(|key| key != "anyOf" && !annotation(key))
+                || !branches.iter().all(|branch| {
+                    branch.as_object().is_some_and(|branch| {
+                        branch.len() == 1 && branch.get("$ref").and_then(Value::as_str).is_some()
+                            || branch.get("type").and_then(Value::as_str) == Some("array")
+                                && branch.get("items").and_then(Value::as_object).is_some_and(
+                                    |items| {
+                                        items.len() == 1
+                                            && items.get("$ref").and_then(Value::as_str).is_some()
+                                    },
+                                )
+                                && branch.keys().all(|key| {
+                                    matches!(
+                                        key.as_str(),
+                                        "type" | "items" | "minItems" | "uniqueItems"
+                                    ) || annotation(key)
+                                })
+                    })
+                })
+            {
+                return Err("unsupported anyOf schema".into());
+            }
+            let mut references = BTreeSet::new();
+            if !branches
+                .iter()
+                .all(|branch| references.insert(branch.to_string()))
+            {
+                return Err("anyOf schema has duplicate references".into());
+            }
         }
         Ok(())
     }
 
-    #[implements("FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-9")]
+    #[implements("FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-9", "FR-155-AC-15")]
     pub(super) fn record(&mut self, name: &str, path: &str, doc: &Value) -> Result<String, String> {
         Self::check_shape(doc).map_err(|error| format!("{path}: {error}"))?;
         if doc["type"] != "object" {
@@ -251,21 +367,64 @@ impl<'a> Graph<'a> {
             };
             let nullable =
                 nullable_ref || (!array && item.as_object().is_some_and(|v| v.is_empty()));
+            let (reference, constraints) = if item["$ref"].is_string() {
+                let mut reference = item.clone();
+                let mut constraints = Vec::new();
+                for keyword in ["pattern", "minLength", "maxLength"] {
+                    if let Some(value) = item.get(keyword) {
+                        let field_id = format!("{}/{key}", self.identity(name));
+                        let operands = if keyword == "pattern" {
+                            json!({"regex":value,"dialect":"ecma-262"})
+                        } else {
+                            json!({"value":value})
+                        };
+                        constraints.push(json!({"identity":format!("{field_id}/constraint/{keyword}"),
+                            "keyword":keyword,"appliesTo":field_id,"operands":operands,
+                            "diagnosticCode":format!("agent-ix.compiler.{}", keyword.to_ascii_uppercase()),
+                            "origin":self.origin(path)}));
+                        reference
+                            .as_object_mut()
+                            .expect("schema object")
+                            .remove(keyword);
+                    }
+                }
+                (reference, constraints)
+            } else {
+                (item.clone(), Vec::new())
+            };
             let target = self
-                .reference(&site, path, item)
+                .reference(&site, path, &reference)
                 .map_err(|e| format!("{path}/properties/{key}: {e}"))?;
-            fields.push(json!({"identity":format!("{}/{key}",self.identity(name)), "name":key,
+            fields.push(
+                json!({"identity":format!("{}/{key}",self.identity(name)), "name":key,
                 "typeRef":target,"presence":if is_required {"required"} else {"optional"},
-                "nullable":nullable,"defaultKind":"none","origin":self.origin(path),"multiplicity":bounds}));
+                "nullable":nullable,"defaultKind":"none","constraints":constraints,
+                "origin":self.origin(path),"multiplicity":bounds}),
+            );
         }
-        self.insert(
+        let id = self.insert(
             name,
             path,
             "record",
             "fields",
             Value::Array(fields),
             Vec::new(),
-        )
+        )?;
+        if record_presence_choice(doc) {
+            let mut validation = json!({});
+            for key in ["anyOf", "oneOf", "not"] {
+                if let Some(value) = doc.get(key) {
+                    validation[key] = value.clone();
+                }
+            }
+            self.types.get_mut(name).expect("inserted record type")["extensions"] = json!([{
+                "identity":RECORD_VALIDATION_EXTENSION,
+                "version":"1.0.0",
+                "required":true,
+                "payload":{"schema":validation}
+            }]);
+        }
+        Ok(id)
     }
 
     #[implements("FR-155-AC-2", "FR-155-AC-3")]
@@ -318,9 +477,65 @@ impl<'a> Graph<'a> {
         self.definition(site, path, schema)
     }
 
-    #[implements("FR-155-AC-2", "FR-155-AC-3")]
+    #[implements("FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-15")]
     fn definition(&mut self, name: &str, path: &str, schema: &Value) -> Result<String, String> {
         let id = self.identity(name);
+        if record_presence_choice(schema) {
+            return self.record(name, path, schema);
+        }
+        if let Some(branches) = schema["anyOf"].as_array() {
+            let mut variants = Vec::new();
+            let mut names = BTreeSet::new();
+            for branch in branches {
+                let label = if let Some(url) = branch["$ref"].as_str() {
+                    let suffix = url
+                        .rsplit('/')
+                        .next()
+                        .and_then(|file| file.strip_suffix(".json"))
+                        .ok_or("invalid union reference")?;
+                    super::public_name(name, suffix)?
+                } else if branch["type"] == "array" {
+                    let url = branch
+                        .pointer("/items/$ref")
+                        .and_then(Value::as_str)
+                        .ok_or("expected array item reference")?;
+                    let suffix = url
+                        .rsplit('/')
+                        .next()
+                        .and_then(|file| file.strip_suffix(".json"))
+                        .ok_or("invalid array item reference")?;
+                    super::public_name(name, &format!("{suffix}List"))?
+                } else {
+                    return Err(format!("{path}: expected reference or array union branch"));
+                };
+                if !names.insert(label.clone()) {
+                    return Err(format!("{path}: duplicate union member {label}"));
+                }
+                let payload = self.reference(&label, path, branch)?;
+                variants.push(json!({"identity":format!("{id}/variant/{label}"),
+                    "name":label,"payloadType":payload,"origin":self.origin(path)}));
+            }
+            let id = self.insert(name, path, "union", "variants", json!(variants), Vec::new())?;
+            self.types
+                .get_mut(name)
+                .expect("inserted union type")
+                .as_object_mut()
+                .expect("type definition is an object")
+                .insert("representation".into(), json!("untagged"));
+            self.types
+                .get_mut(name)
+                .expect("inserted union type")
+                .as_object_mut()
+                .expect("type definition is an object")
+                .insert(
+                    "extensions".into(),
+                    json!([{
+                        "identity":"ix://agent-ix/semantic-core/extension/untagged-union-wire-form",
+                        "version":"1.0.0","required":false,"payload":{"wireForm":"untagged"}
+                    }]),
+                );
+            return Ok(id);
+        }
         if let Some(branches) = schema["oneOf"].as_array() {
             if branches.len() < 2 {
                 return Err("adjacent union requires two or more branches".into());
@@ -343,6 +558,22 @@ impl<'a> Graph<'a> {
                 variants.push(variant);
             }
             return self.insert(name, path, "union", "variants", json!(variants), Vec::new());
+        }
+        if let Some(value) = schema.get("const").filter(|value| value.is_boolean()) {
+            if schema["type"] != "boolean" {
+                return Err(format!("{path}: boolean const requires boolean type"));
+            }
+            let constraint = json!({"identity":format!("{id}/constraint/enumValues"),
+                "keyword":"enumValues","appliesTo":id,"operands":{"values":[value]},
+                "diagnosticCode":"agent-ix.compiler.ENUM_VALUES","origin":self.origin(path)});
+            return self.insert(
+                name,
+                path,
+                "scalar",
+                "scalar",
+                json!("boolean"),
+                vec![constraint],
+            );
         }
         if schema.get("enum").is_some() || schema["const"].is_string() {
             let values = schema
@@ -369,21 +600,67 @@ impl<'a> Graph<'a> {
                 vec![constraint],
             );
         }
+        if schema["type"] == "array" {
+            let minimum = schema.get("minItems").and_then(Value::as_u64).unwrap_or(0);
+            if minimum > 1 {
+                return Err(format!("{path}: array minItems above one is unsupported"));
+            }
+            let target = self.reference(
+                &super::public_name(name, "Item")?,
+                path,
+                schema
+                    .get("items")
+                    .ok_or_else(|| format!("{path}: array has no items"))?,
+            )?;
+            let mut constraints = Vec::new();
+            let id = self.identity(name);
+            if minimum == 1 {
+                constraints.push(json!({"identity":format!("{id}/constraint/nonEmpty"),
+                    "keyword":"nonEmpty","appliesTo":id,"operands":{},
+                    "diagnosticCode":"agent-ix.compiler.NON_EMPTY","origin":self.origin(path)}));
+            }
+            if schema["uniqueItems"] == true {
+                constraints.push(json!({"identity":format!("{id}/constraint/unique"),
+                    "keyword":"unique","appliesTo":id,"operands":{},
+                    "diagnosticCode":"agent-ix.compiler.UNIQUE","origin":self.origin(path)}));
+            }
+            return self.insert(name, path, "sequence", "items", json!(target), constraints);
+        }
         let kind = match schema["type"].as_str() {
             Some("object")
                 if schema["properties"]
                     .as_object()
-                    .is_some_and(|p| p.is_empty())
-                    && schema["unevaluatedProperties"]["type"] == "string" =>
+                    .is_none_or(|p| p.is_empty())
+                    && (schema["unevaluatedProperties"]["type"] == "string"
+                        || schema
+                            .get("additionalProperties")
+                            .is_some_and(Value::is_object)) =>
             {
-                return self.insert(
-                    name,
-                    path,
-                    "map",
-                    "values",
-                    json!("ix://filament/native/String"),
-                    Vec::new(),
-                )
+                let values = if schema["unevaluatedProperties"]["type"] == "string" {
+                    "ix://filament/native/String".to_owned()
+                } else {
+                    self.reference(name, path, &schema["additionalProperties"])?
+                };
+                let id = self.insert(name, path, "map", "values", json!(values), Vec::new())?;
+                if let Some(pattern) = schema["propertyNames"]["pattern"].as_str() {
+                    let key_name = super::public_name(name, "Key")?;
+                    let key_id = self.identity(&key_name);
+                    let key_id = self.insert(
+                        &key_name,
+                        path,
+                        "scalar",
+                        "scalar",
+                        json!("string"),
+                        vec![json!({"identity":format!("{key_id}/constraint/pattern"),
+                            "keyword":"pattern","appliesTo":key_id,
+                            "operands":{"regex":pattern,"dialect":"ecma-262"},
+                            "diagnosticCode":"agent-ix.compiler.PATTERN","origin":self.origin(path)})],
+                    )?;
+                    let map_type = self.types.get_mut(name).expect("inserted map type");
+                    map_type["keys"] = json!(key_id);
+                    map_type["bound"] = json!({"lower":0});
+                }
+                return Ok(id);
             }
             Some("object") => return self.record(name, path, schema),
             Some("string") => "string",
@@ -408,6 +685,18 @@ impl<'a> Graph<'a> {
                 constraints.push(json!({"identity":format!("{id}/constraint/{keyword}"),
                     "keyword":keyword,"appliesTo":id,"operands":{"value":value},"diagnosticCode":format!("agent-ix.compiler.{}",keyword.to_ascii_uppercase()),"origin":self.origin(path)}));
             }
+        }
+        if let Some(values) = schema
+            .get("not")
+            .and_then(|excluded| excluded.get("enum"))
+            .and_then(Value::as_array)
+        {
+            if values.is_empty() || !values.iter().all(Value::is_string) {
+                return Err(format!("{path}: expected a nonempty string exclusion enum"));
+            }
+            constraints.push(json!({"identity":format!("{id}/constraint/notEnumValues"),
+                "keyword":"notEnumValues","appliesTo":id,"operands":{"values":values},
+                "diagnosticCode":"agent-ix.compiler.NOT_ENUM_VALUES","origin":self.origin(path)}));
         }
         self.insert(name, path, "scalar", "scalar", json!(kind), constraints)
     }

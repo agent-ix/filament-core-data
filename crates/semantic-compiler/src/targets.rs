@@ -755,7 +755,7 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
     Ok(findings)
 }
 
-#[implements("FR-148-AC-8", "FR-147-AC-11", "FR-142-AC-19")]
+#[implements("FR-148-AC-8", "FR-147-AC-11", "FR-142-AC-19", "FR-155-AC-15")]
 fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
     enum Feature {
         Shape(&'static str),
@@ -776,6 +776,27 @@ fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
         .iter()
         .enumerate()
         .find_map(|(at, definition)| {
+            if target != Target::JsonSchema {
+                if let Some((extension_at, extension)) = array(definition, "extensions")
+                    .iter()
+                    .enumerate()
+                    .find(|(_, extension)| {
+                        extension.get("identity").and_then(Json::as_str)
+                            == Some("ix://agent-ix/semantic-core/extension/json-schema-record-validation")
+                    })
+                {
+                    let pointer = format!("{}/extensions/{extension_at}", index("/types", at));
+                    return Some(diagnostic(
+                        pointer,
+                        "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
+                        format!(
+                            "backend {} cannot enforce required record-level JSON Schema presence clauses for {}",
+                            target.registration().0,
+                            extension.get("identity").and_then(Json::as_str).unwrap_or("undefined")
+                        ),
+                    ));
+                }
+            }
             let kind = definition.get("kind")?;
             let shape = if kind.as_str() == Some("option") {
                 Feature::Shape("option")

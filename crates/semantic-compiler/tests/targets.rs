@@ -230,6 +230,48 @@ fn native_targets_refuse_admitted_option_shapes_before_projection() {
     }
 }
 
+#[trace("FR-155-AC-15")]
+#[test]
+fn only_json_schema_projects_required_record_presence_extensions() {
+    let mut request = request();
+    let record = request["ir"]["types"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|definition| definition["kind"] == "record")
+        .expect("fixture record");
+    record["extensions"] = serde_json::json!([{
+        "identity":"ix://agent-ix/semantic-core/extension/json-schema-record-validation",
+        "version":"1.0.0",
+        "required":true,
+        "payload":{"schema":{"oneOf":[{"required":["left"]},{"required":["right"]}]}}
+    }]);
+    let parsed = parse_request(&request);
+    for target in implemented() {
+        let generated = generate_target(target, &parsed, |text, _| text.to_owned()).unwrap();
+        if target == Target::JsonSchema {
+            assert_ne!(generated.state, State::Unsupported, "{target:?}");
+            assert!(
+                !generated.files.is_empty(),
+                "{target:?}: {:?}",
+                generated.diagnostics
+            );
+            continue;
+        }
+        assert_eq!(generated.state, State::Unsupported, "{target:?}");
+        assert!(generated.files.is_empty(), "{target:?}");
+        assert!(
+            generated.diagnostics.iter().any(|issue| {
+                issue
+                    .message
+                    .contains("cannot enforce required record-level JSON Schema presence clauses")
+            }),
+            "{target:?}: {:?}",
+            generated.diagnostics
+        );
+    }
+}
+
 #[trace("FR-071-AC-2", "FR-071-AC-3", "FR-071-AC-4", "FR-138-AC-1")]
 #[test]
 fn native_cli_writes_sysml_and_manifest_only_after_admission() {

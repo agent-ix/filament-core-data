@@ -162,7 +162,7 @@ pub fn constants(subject: &Subject<'_>, checks: &[Constraint<'_>]) -> Vec<String
                 ));
                 lines.push(String::new());
             }
-            Check::EnumValues(values) => {
+            Check::EnumValues(values) | Check::NotEnumValues(values) => {
                 let name = format!("{}_ENUM_{index}", subject.constant);
                 let ty = match subject.scalar {
                     Some("boolean") => "bool",
@@ -509,18 +509,29 @@ pub fn render(
             lines.push("            }".to_owned());
             lines
         }
-        Check::EnumValues(values) => {
+        Check::EnumValues(values) | Check::NotEnumValues(values) => {
             let constant = format!("{}_ENUM_{index}", subject.constant);
+            let not_enumeration = matches!(check.check, Check::NotEnumValues(_));
             let test = match subject.scalar {
-                Some("decimal") => format!("!{constant}.iter().any(|member| matches!(crate::support::decimal_cmp({}, member), Some(std::cmp::Ordering::Equal)))", string()),
-                Some("bytes") => format!("!{constant}.contains(&{value}.to_base64().as_str())"),
+                Some("decimal") => {
+                    let prefix = if not_enumeration { "" } else { "!" };
+                    format!("{prefix}{constant}.iter().any(|member| matches!(crate::support::decimal_cmp({}, member), Some(std::cmp::Ordering::Equal)))", string())
+                }
+                Some("bytes") => {
+                    let prefix = if not_enumeration { "" } else { "!" };
+                    format!("{prefix}{constant}.contains(&{value}.to_base64().as_str())")
+                }
                 Some("integer" | "number" | "float32" | "float64" | "boolean") => {
                     let borrowed = owned
                         .strip_prefix('*')
                         .map_or_else(|| format!("&{owned}"), str::to_owned);
-                    format!("!{constant}.contains({borrowed})")
+                    let prefix = if not_enumeration { "" } else { "!" };
+                    format!("{prefix}{constant}.contains({borrowed})")
                 }
-                _ => format!("!{constant}.contains(&{})", string()),
+                _ => {
+                    let prefix = if not_enumeration { "" } else { "!" };
+                    format!("{prefix}{constant}.contains(&{})", string())
+                }
             };
             let values = values
                 .iter()

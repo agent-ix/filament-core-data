@@ -80,6 +80,7 @@ enum ConstraintKeyword {
   minLength,
   maxLength,
   enumValues,
+  notEnumValues,
   nonEmpty,
   unique,
   format,
@@ -213,6 +214,11 @@ model EnumValuesConstraint {
   @minItems(1) values: EnumValuesConstraintValues[];
 }
 
+model NotEnumValuesConstraint {
+  keyword: ConstraintKeyword.notEnumValues;
+  @minItems(1) values: EnumValuesConstraintValues[];
+}
+
 model NonEmptyConstraint {
   keyword: ConstraintKeyword.nonEmpty;
 }
@@ -237,6 +243,7 @@ union ConstraintDecl {
   MinLengthConstraint: { kind: "MinLengthConstraint"; value: MinLengthConstraint },
   MaxLengthConstraint: { kind: "MaxLengthConstraint"; value: MaxLengthConstraint },
   EnumValuesConstraint: { kind: "EnumValuesConstraint"; value: EnumValuesConstraint },
+  NotEnumValuesConstraint: { kind: "NotEnumValuesConstraint"; value: NotEnumValuesConstraint },
   NonEmptyConstraint: { kind: "NonEmptyConstraint"; value: NonEmptyConstraint },
   UniqueConstraint: { kind: "UniqueConstraint"; value: UniqueConstraint },
   FormatConstraint: { kind: "FormatConstraint"; value: FormatConstraint },

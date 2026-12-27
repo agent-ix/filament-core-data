@@ -62,6 +62,8 @@ pub mod multiplicity_unique;
 pub mod multiplicity_upper;
 pub mod non_empty_constraint;
 pub mod non_empty_constraint_keyword;
+pub mod not_enum_values_constraint;
+pub mod not_enum_values_constraint_keyword;
 pub mod operation_decl;
 pub mod pattern_constraint;
 pub mod pattern_constraint_dialect;

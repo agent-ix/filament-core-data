@@ -43,6 +43,10 @@ export type ConstraintDecl =
 			readonly value: MinLengthConstraint;
 	  }
 	| { readonly kind: "NonEmptyConstraint"; readonly value: NonEmptyConstraint }
+	| {
+			readonly kind: "NotEnumValuesConstraint";
+			readonly value: NotEnumValuesConstraint;
+	  }
 	| { readonly kind: "PatternConstraint"; readonly value: PatternConstraint }
 	| { readonly kind: "UniqueConstraint"; readonly value: UniqueConstraint };
 
@@ -56,6 +60,7 @@ export type ConstraintKeyword =
 	| "min"
 	| "minLength"
 	| "nonEmpty"
+	| "notEnumValues"
 	| "pattern"
 	| "unique";
 
@@ -272,6 +277,13 @@ export interface NonEmptyConstraint {
 }
 
 export type NonEmptyConstraintKeyword = "nonEmpty";
+
+export interface NotEnumValuesConstraint {
+	readonly keyword: NotEnumValuesConstraintKeyword;
+	readonly values: readonly EnumValuesConstraintValues[];
+}
+
+export type NotEnumValuesConstraintKeyword = "notEnumValues";
 
 export interface OperationDecl {
 	readonly name: Identifier;

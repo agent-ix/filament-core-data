@@ -43,6 +43,8 @@ pub enum Check<'a> {
     Pattern(&'a str, Pattern),
     /// The ordered set of admitted scalar values.
     EnumValues(&'a [Json]),
+    /// The ordered set of scalar values that are excluded.
+    NotEnumValues(&'a [Json]),
     /// A nonempty scalar or collection.
     Nonempty,
     /// A sequence with pairwise distinct elements.
@@ -359,6 +361,16 @@ pub fn lower<'a>(
             format(name).ok_or(Refusal::UnknownFormat(name))
         }
         "enumValues" => enumeration(scalar, operands),
+        "notEnumValues" if scalar == Some("string") => {
+            let values = operands
+                .get("values")
+                .and_then(Json::as_array)
+                .ok_or(Refusal::InvalidOperand)?;
+            if values.is_empty() || !values.iter().all(|value| value.as_str().is_some()) {
+                return Err(Refusal::InvalidOperand);
+            }
+            Ok(Check::NotEnumValues(values))
+        }
         "nonEmpty"
             if matches!(scalar, Some("string" | "bytes")) || matches!(kind, "sequence" | "map") =>
         {

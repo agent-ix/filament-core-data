@@ -1115,6 +1115,8 @@ static bool check_holds(walker *walk, const agx_type *type, const void *value,
              refused(walk, AGX_VALUE, "the value does not match its pattern");
     case AGX_CHECK_ENUM:
       return among(type, value, check) || refused(walk, AGX_VALUE, "the value is not enumerated");
+    case AGX_CHECK_NOT_ENUM:
+      return !among(type, value, check) || refused(walk, AGX_VALUE, "the value is excluded");
     case AGX_CHECK_NONEMPTY:
       return count_of(value) > 0 || refused(walk, AGX_VALUE, "the value is empty");
     case AGX_CHECK_UNIQUE:

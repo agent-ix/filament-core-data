@@ -708,6 +708,10 @@ fn condition(domain: &ConstraintDomain<'_>, keyword: &str, constraint: &Json) ->
             }
         }
         "enumValues" => enum_condition(scalar, wide, operands.get("values")?.as_array()?)?,
+        "notEnumValues" => format!(
+            "!({})",
+            enum_condition(scalar, wide, operands.get("values")?.as_array()?)?
+        ),
         "unique" => format!("{}(candidate)", domain.uniqueness),
         _ => return None,
     })

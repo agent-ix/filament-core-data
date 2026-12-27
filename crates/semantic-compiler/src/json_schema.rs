@@ -191,7 +191,11 @@ fn required_extension(ir: &Json) -> Option<&Json> {
     nodes
         .into_iter()
         .flat_map(|node| list(node, "extensions"))
-        .find(|extension| get(extension, "required").as_bool() == Some(true))
+        .find(|extension| {
+            get(extension, "required").as_bool() == Some(true)
+                && text(extension, "identity")
+                    != "ix://agent-ix/semantic-core/extension/json-schema-record-validation"
+        })
 }
 
 /// The scalars whose bounds JSON Schema has no keyword for: it orders numbers only.

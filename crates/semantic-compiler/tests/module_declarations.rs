@@ -313,6 +313,253 @@ fn unsupported_property_alternatives_fail_at_the_property() {
     );
 }
 
+#[trace("TC-2468", "FR-155-AC-9")]
+#[test]
+fn referenced_property_unions_and_typed_maps_lower() {
+    let first = json!({
+        "$id":"https://example.org/First.json",
+        "type":"string",
+        "enum":["first"]
+    });
+    let second = json!({
+        "$id":"https://example.org/Second.json",
+        "type":"string",
+        "enum":["second"]
+    });
+    let map_value = json!({
+        "$id":"https://example.org/MapValue.json",
+        "type":"string",
+        "minLength":1
+    });
+    let estimate_level = json!({
+        "$id":"https://example.org/EstimateLevelText.json",
+        "type":"string",
+        "minLength":1,
+        "not":{"enum":["unknown","not_assessed","not_applicable"]}
+    });
+    let epistemic = json!({
+        "$id":"https://example.org/EpistemicState.json",
+        "type":"string",
+        "enum":["unknown","not_assessed","not_applicable"]
+    });
+    let docs = BTreeMap::from([
+        ("schemas/first.json".into(), first),
+        ("schemas/second.json".into(), second),
+        ("schemas/map-value.json".into(), map_value),
+        ("schemas/estimate-level.json".into(), estimate_level),
+        ("schemas/epistemic-state.json".into(), epistemic),
+    ]);
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "choice":{"anyOf":[
+                {"$ref":"https://example.org/First.json"},
+                {"$ref":"https://example.org/Second.json"}
+            ]},
+            "estimate_level":{"anyOf":[
+                {"$ref":"https://example.org/EstimateLevelText.json"},
+                {"$ref":"https://example.org/EpistemicState.json"}
+            ]},
+            "labels":{"type":"object","propertyNames":{"pattern":"^[a-z]+$"},
+                "additionalProperties":{"$ref":"https://example.org/MapValue.json"}}
+        }}}]),
+        &docs,
+    )
+    .unwrap();
+    let union = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "union")
+        .expect("referenced anyOf union");
+    assert_eq!(union["variants"].as_array().unwrap().len(), 2);
+    assert_eq!(union["representation"], "untagged");
+    assert_eq!(
+        union["extensions"][0]["identity"],
+        "ix://agent-ix/semantic-core/extension/untagged-union-wire-form"
+    );
+    assert!(ir["types"].as_array().unwrap().iter().any(|ty| {
+        ty["identity"] == "ix://example/widget/SchemaEstimateLevelText"
+            && ty["constraints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|constraint| {
+                    constraint["keyword"] == "notEnumValues"
+                        && constraint["operands"]["values"].as_array().unwrap().len() == 3
+                })
+    }));
+    let map = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "map")
+        .expect("typed map");
+    assert_eq!(map["values"], "ix://example/widget/SchemaMapValue");
+    assert_eq!(map["keys"], "ix://example/widget/ObjectItemLabelsKey");
+}
+
+#[trace("FR-155-AC-12")]
+#[test]
+fn typed_boolean_const_lowers_to_a_boolean_scalar_constraint() {
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "no_regulated_categories":{"type":"boolean","const":true}
+        },"required":["no_regulated_categories"]}}]),
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    assert!(ir["types"].as_array().unwrap().iter().any(|ty| {
+        ty["kind"] == "scalar"
+            && ty["scalar"] == "boolean"
+            && ty["constraints"][0]["keyword"] == "enumValues"
+            && ty["constraints"][0]["operands"]["values"] == json!([true])
+    }));
+}
+
+#[trace("FR-155-AC-13")]
+#[test]
+fn referenced_field_constraints_remain_on_the_field() {
+    let provider = json!({
+        "$id":"https://example.org/NonBlankText.json",
+        "type":"string",
+        "minLength":1
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "name":{"$ref":"https://example.org/NonBlankText.json","pattern":"\\S"}
+        },"required":["name"]}}]),
+        &BTreeMap::from([("schemas/NonBlankText.json".into(), provider)]),
+    )
+    .unwrap();
+    let field = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "record")
+        .unwrap()["fields"][0]
+        .clone();
+    assert_eq!(field["typeRef"], "ix://example/widget/SchemaNonBlankText");
+    assert_eq!(field["constraints"][0]["keyword"], "pattern");
+    assert_eq!(field["constraints"][0]["operands"]["regex"], "\\S");
+}
+
+#[trace("FR-155-AC-14")]
+#[test]
+fn mixed_reference_and_array_union_lowers_as_untagged() {
+    let provider = json!({
+        "$id":"https://example.org/NonBlankText.json",
+        "type":"string",
+        "minLength":1
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "controller":{"anyOf":[
+                {"$ref":"https://example.org/NonBlankText.json"},
+                {"type":"array","items":{"$ref":"https://example.org/NonBlankText.json"},"minItems":1}
+            ]}
+        },"required":["controller"]}}]),
+        &BTreeMap::from([("schemas/NonBlankText.json".into(), provider)]),
+    )
+    .unwrap();
+    let union = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "union")
+        .expect("mixed reference and array union");
+    assert_eq!(union["representation"], "untagged");
+    assert_eq!(union["variants"].as_array().unwrap().len(), 2);
+    assert!(ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|ty| ty["kind"] == "sequence"));
+}
+
+#[trace("FR-155-AC-14")]
+#[test]
+fn mixed_union_refuses_constrained_array_item_references() {
+    let provider = json!({
+        "$id":"https://example.org/NonBlankText.json",
+        "type":"string"
+    });
+    let result = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "controller":{"anyOf":[
+                {"$ref":"https://example.org/NonBlankText.json"},
+                {"type":"array","items":{"$ref":"https://example.org/NonBlankText.json","pattern":"^allowed$"},"minItems":1}
+            ]}
+        }}}]),
+        &BTreeMap::from([("schemas/NonBlankText.json".into(), provider)]),
+    );
+    assert!(result
+        .unwrap_err()
+        .to_string()
+        .contains("unsupported anyOf schema"));
+}
+
+#[trace("FR-155-AC-15")]
+#[test]
+fn record_presence_choice_is_preserved_as_a_native_extension() {
+    let choice = json!({
+        "$id":"https://example.org/Choice.json",
+        "type":"object",
+        "properties":{"left":{"type":"string"},"right":{"type":"string"}},
+        "required":[],
+        "oneOf":[{"required":["left"]},{"required":["right"]}],
+        "not":{"required":["left","right"]}
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":choice.clone()}]),
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    let record = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "record")
+        .expect("record type");
+    let extension = record["extensions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|extension| {
+            extension["identity"]
+                == "ix://agent-ix/semantic-core/extension/json-schema-record-validation"
+        })
+        .expect("record validation extension");
+    assert_eq!(extension["required"], true);
+    assert_eq!(extension["payload"]["schema"]["oneOf"], choice["oneOf"]);
+    assert_eq!(extension["payload"]["schema"]["not"], choice["not"]);
+}
+
+#[trace("FR-155-AC-15")]
+#[test]
+fn record_any_of_and_standalone_not_are_preserved_as_native_extensions() {
+    let record = json!({
+        "type":"object",
+        "properties":{"left":{"type":"string"},"right":{"type":"string"}},
+        "anyOf":[{"required":["left"]},{"required":["right"]}],
+        "not":{"required":["left","right"]}
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":record.clone()}]),
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    let definition = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "record")
+        .unwrap();
+    let extension = &definition["extensions"][0]["payload"]["schema"];
+    assert_eq!(definition["extensions"][0]["required"], true);
+    assert_eq!(extension["anyOf"], record["anyOf"]);
+    assert_eq!(extension["not"], record["not"]);
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {

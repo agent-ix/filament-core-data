@@ -42,6 +42,10 @@ pub enum ConstraintDecl {
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/ConstraintDecl/variant/EnumValuesConstraint.
     EnumValuesConstraint(crate::EnumValuesConstraint),
+    /// NotEnumValuesConstraint
+    ///
+    /// Semantic identity: ix://agent-ix/semantic-core/ConstraintDecl/variant/NotEnumValuesConstraint.
+    NotEnumValuesConstraint(crate::NotEnumValuesConstraint),
     /// NonEmptyConstraint
     ///
     /// Semantic identity: ix://agent-ix/semantic-core/ConstraintDecl/variant/NonEmptyConstraint.
@@ -65,6 +69,7 @@ const VARIANTS: &[&str] = &[
     "MinLengthConstraint",
     "MaxLengthConstraint",
     "EnumValuesConstraint",
+    "NotEnumValuesConstraint",
     "NonEmptyConstraint",
     "UniqueConstraint",
     "FormatConstraint",
@@ -167,6 +172,13 @@ impl<'de> serde::de::Visitor<'de> for ConstraintDeclVisitor {
                     None => crate::support::read_adjacent_payload(&mut access)?,
                 };
                 ConstraintDecl::EnumValuesConstraint(payload)
+            }
+            "NotEnumValuesConstraint" => {
+                let payload = match buffered.take() {
+                    Some(value) => value.read().map_err(serde::de::Error::custom)?,
+                    None => crate::support::read_adjacent_payload(&mut access)?,
+                };
+                ConstraintDecl::NotEnumValuesConstraint(payload)
             }
             "NonEmptyConstraint" => {
                 let payload = match buffered.take() {
