@@ -767,14 +767,31 @@ mod tests {
             let retained_bundle = tempfile::tempdir().unwrap();
             let modules = retained_bundle.path().join("support/node_modules");
             let destination = copy_biome(&executable, &modules, "cli-linux-x64").unwrap();
-            eprintln!(
-                "retained pnpm Biome source={} executable={} staged={} package_version={version}",
-                source.display(),
-                executable.display(),
-                destination.display()
+            let expected_package = modules.join("@biomejs/cli-linux-x64");
+            assert_eq!(destination, expected_package.join("biome"));
+            let smoke = Command::new(&destination)
+                .arg("--version")
+                .output()
+                .unwrap();
+            assert!(smoke.status.success(), "copied Biome --version failed");
+            let reported_version = format!(
+                "{}{}",
+                String::from_utf8_lossy(&smoke.stdout),
+                String::from_utf8_lossy(&smoke.stderr)
             );
             assert!(
-                destination.parent().unwrap().is_dir(),
+                reported_version.contains(version),
+                "copied Biome reported {reported_version:?}, expected {version}"
+            );
+            eprintln!(
+                "retained pnpm Biome source={} executable={} staged={} package_version={version} smoke_version={}",
+                source.display(),
+                executable.display(),
+                destination.display(),
+                reported_version.trim()
+            );
+            assert!(
+                expected_package.is_dir(),
                 "the copied platform package directory must exist"
             );
             assert!(
@@ -795,7 +812,11 @@ mod tests {
             "cli-linux-x64",
         )
         .unwrap();
-        assert!(destination.parent().unwrap().is_dir());
+        let expected_package = root
+            .path()
+            .join("bundle/support/node_modules/@biomejs/cli-linux-x64");
+        assert_eq!(destination, expected_package.join("biome"));
+        assert!(expected_package.is_dir());
         assert!(fs::symlink_metadata(&destination)
             .unwrap()
             .file_type()
