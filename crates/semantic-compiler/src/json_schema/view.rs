@@ -410,10 +410,9 @@ impl<'a> View<'a> {
                 if self.scalar(identity, Some("integer")) == Some("integer") {
                     let chain = self.chain_constraints(identity);
                     let mut integer = keywords::integer(chain.iter().copied());
-                    for entry in chain
-                        .iter()
-                        .filter(|entry| text(entry, "keyword") == "enumValues")
-                    {
+                    for entry in chain.iter().filter(|entry| {
+                        matches!(text(entry, "keyword"), "enumValues" | "notEnumValues")
+                    }) {
                         keywords::constrain(
                             &mut integer,
                             [*entry],
@@ -563,7 +562,7 @@ impl<'a> View<'a> {
             let enumerations: Vec<&Json> = inherited
                 .iter()
                 .copied()
-                .filter(|entry| text(entry, "keyword") == "enumValues")
+                .filter(|entry| matches!(text(entry, "keyword"), "enumValues" | "notEnumValues"))
                 .collect();
             let mut integer = keywords::integer(inherited.into_iter().chain(own));
             keywords::constrain(&mut integer, enumerations, "alias", Some("integer"), &NULL);

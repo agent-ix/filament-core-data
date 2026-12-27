@@ -367,7 +367,7 @@
 							"$ref": "common.schema.json#/$defs/origin"
 						},
 						"keyword": {
-							"enum": ["enumValues"]
+							"enum": ["enumValues", "notEnumValues"]
 						},
 						"operands": {
 							"type": "object",

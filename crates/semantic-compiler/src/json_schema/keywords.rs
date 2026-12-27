@@ -363,6 +363,9 @@ pub(super) fn constraint(
             }
         }
         "unique" => schema.set("uniqueItems", Json::Bool(true)),
+        "notEnumValues" => {
+            schema.set("not", object([("enum", get(operands, "values").clone())]));
+        }
         "enumValues" => {
             let values = get(operands, "values");
             match scalar {
@@ -640,7 +643,10 @@ pub(super) fn repeated<'a>(entries: &[&'a Json]) -> Vec<&'a str> {
             }
             other => other,
         };
-        if !matches!(keyword, "pattern" | "format" | "enumValues") {
+        if !matches!(
+            keyword,
+            "pattern" | "format" | "enumValues" | "notEnumValues"
+        ) {
             continue;
         }
         if seen.contains(&keyword) && !repeats.contains(&keyword) {
@@ -656,6 +662,7 @@ pub(super) fn repeated<'a>(entries: &[&'a Json]) -> Vec<&'a str> {
 #[derive(Clone, Copy, PartialEq)]
 enum Restriction<'a> {
     Enumeration,
+    Exclusion,
     Pattern,
     Format(&'a str),
     Length,
@@ -673,6 +680,7 @@ fn restriction(entry: &Json) -> Option<Restriction<'_>> {
                 .unwrap_or_default(),
         )),
         "enumValues" => Some(Restriction::Enumeration),
+        "notEnumValues" => Some(Restriction::Exclusion),
         "minLength" | "maxLength" | "nonEmpty" => Some(Restriction::Length),
         "min" | "max" | "exclusiveMin" | "exclusiveMax" => Some(Restriction::Bound),
         _ => None,
@@ -685,15 +693,17 @@ fn restriction(entry: &Json) -> Option<Restriction<'_>> {
 /// the producer keeps beside a pattern, a format or a length, and a date or
 /// date-time format refuses a pattern or a length when the model is built.
 fn unholdable(own: Restriction<'_>, chain: Restriction<'_>) -> bool {
-    use Restriction::{Bound, Enumeration, Format, Length, Pattern};
+    use Restriction::{Bound, Enumeration, Exclusion, Format, Length, Pattern};
     let temporal = |name: &str| matches!(name, "agent-ix:date" | "agent-ix:date-time");
     match (own, chain) {
-        (Enumeration, _) | (_, Enumeration) => true,
+        (Enumeration, Exclusion) | (Exclusion, Enumeration) => false,
+        (Enumeration, _) | (_, Enumeration) | (Exclusion, Exclusion) => true,
         (Bound, _) | (_, Bound) => false,
         (Pattern, Pattern) => true,
         (Format(left), Format(right)) => left != right,
         (Format(name), Pattern | Length) | (Pattern | Length, Format(name)) => temporal(name),
         (Length, Length) | (Pattern, Length) | (Length, Pattern) => false,
+        (Exclusion, _) | (_, Exclusion) => false,
     }
 }
 

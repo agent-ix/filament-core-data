@@ -556,6 +556,15 @@ impl<'a> Package<'a> {
                             .max(),
                     );
                 }
+                Check::NotEnumValues(values) if scalar != "decimal" => {
+                    model.extend(
+                        values
+                            .iter()
+                            .filter_map(Json::as_str)
+                            .map(|text| text.len().max(1) as u64)
+                            .max(),
+                    );
+                }
                 Check::Pattern(_, Pattern::Program(program)) => {
                     model.extend(pattern_bytes(program))
                 }

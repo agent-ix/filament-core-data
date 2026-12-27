@@ -416,6 +416,22 @@ fn scalar_defect(scalar: &str, value: &Json, checks: &[Check<'_>], wide: bool) -
                         .zip(integer_of(value).map(|n| n as f64))
                         .is_some_and(|(left, right)| left == right)
             }),
+            (Check::NotEnumValues(values), _) => values.iter().all(|member| {
+                !(member == value
+                    || member
+                        .as_str()
+                        .zip(value.as_str())
+                        .is_some_and(|(left, right)| {
+                            left.parse::<f64>()
+                                .ok()
+                                .zip(right.parse::<f64>().ok())
+                                .is_some_and(|(left, right)| left == right)
+                        })
+                    || member
+                        .as_f64()
+                        .zip(integer_of(value).map(|n| n as f64))
+                        .is_some_and(|(left, right)| left == right))
+            }),
             (Check::Nonempty, _) => value.as_str().is_some_and(str::is_empty),
             _ => false,
         };

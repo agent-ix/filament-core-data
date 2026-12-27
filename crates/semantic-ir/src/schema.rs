@@ -3258,6 +3258,30 @@ fn constraint_schema(constraint: &Json, at: &str, rational_value_type: bool, f: 
                 }
             }
         }
+        "notEnumValues" => {
+            forbid_extra(operands, &operands_at, &["values"], f);
+            require_members(operands, &operands_at, &["values"], f);
+            if let Some(values) = operands.get("values") {
+                let values_at = child(&operands_at, "values");
+                if expect_array(values, &values_at, "excluded enum values", f) {
+                    let items = values.as_array().unwrap_or(&[]);
+                    if items.is_empty() {
+                        f.push(&values_at, "notEnumValues carries at least one value");
+                    }
+                    if has_duplicate_values(items) {
+                        f.push(&values_at, "notEnumValues entries are unique");
+                    }
+                    for (position, value) in items.iter().enumerate() {
+                        if !matches!(value, Json::Str(_) | Json::Number(_) | Json::Bool(_)) {
+                            f.push(
+                                &index(&values_at, position),
+                                "an excluded enum value is a string, a number or a boolean",
+                            );
+                        }
+                    }
+                }
+            }
+        }
         "nonEmpty" | "unique" => {
             forbid_extra(operands, &operands_at, &[], f);
         }

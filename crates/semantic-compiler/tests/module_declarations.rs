@@ -313,6 +313,86 @@ fn unsupported_property_alternatives_fail_at_the_property() {
     );
 }
 
+#[trace("TC-2468", "FR-155-AC-9")]
+#[test]
+fn referenced_property_unions_and_typed_maps_lower() {
+    let first = json!({
+        "$id":"https://example.org/First.json",
+        "type":"string",
+        "enum":["first"]
+    });
+    let second = json!({
+        "$id":"https://example.org/Second.json",
+        "type":"string",
+        "enum":["second"]
+    });
+    let map_value = json!({
+        "$id":"https://example.org/MapValue.json",
+        "type":"string",
+        "minLength":1
+    });
+    let estimate_level = json!({
+        "$id":"https://example.org/EstimateLevelText.json",
+        "type":"string",
+        "minLength":1,
+        "not":{"enum":["unknown","not_assessed","not_applicable"]}
+    });
+    let epistemic = json!({
+        "$id":"https://example.org/EpistemicState.json",
+        "type":"string",
+        "enum":["unknown","not_assessed","not_applicable"]
+    });
+    let docs = BTreeMap::from([
+        ("schemas/first.json".into(), first),
+        ("schemas/second.json".into(), second),
+        ("schemas/map-value.json".into(), map_value),
+        ("schemas/estimate-level.json".into(), estimate_level),
+        ("schemas/epistemic-state.json".into(), epistemic),
+    ]);
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "choice":{"anyOf":[
+                {"$ref":"https://example.org/First.json"},
+                {"$ref":"https://example.org/Second.json"}
+            ]},
+            "estimate_level":{"anyOf":[
+                {"$ref":"https://example.org/EstimateLevelText.json"},
+                {"$ref":"https://example.org/EpistemicState.json"}
+            ]},
+            "labels":{"type":"object","propertyNames":{"pattern":"^[a-z]+$"},
+                "additionalProperties":{"$ref":"https://example.org/MapValue.json"}}
+        }}}]),
+        &docs,
+    )
+    .unwrap();
+    let union = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "union")
+        .expect("referenced anyOf union");
+    assert_eq!(union["variants"].as_array().unwrap().len(), 2);
+    assert!(ir["types"].as_array().unwrap().iter().any(|ty| {
+        ty["identity"] == "ix://example/widget/SchemaEstimateLevelText"
+            && ty["constraints"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|constraint| {
+                    constraint["keyword"] == "notEnumValues"
+                        && constraint["operands"]["values"].as_array().unwrap().len() == 3
+                })
+    }));
+    let map = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "map")
+        .expect("typed map");
+    assert_eq!(map["values"], "ix://example/widget/SchemaMapValue");
+    assert_eq!(map["keys"], "ix://example/widget/ObjectItemLabelsKey");
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {
