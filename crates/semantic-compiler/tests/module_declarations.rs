@@ -498,6 +498,41 @@ fn mixed_union_refuses_constrained_array_item_references() {
         .contains("unsupported anyOf schema"));
 }
 
+#[trace("FR-155-AC-15")]
+#[test]
+fn record_presence_choice_is_preserved_as_a_native_extension() {
+    let choice = json!({
+        "$id":"https://example.org/Choice.json",
+        "type":"object",
+        "properties":{"left":{"type":"string"},"right":{"type":"string"}},
+        "required":[],
+        "oneOf":[{"required":["left"]},{"required":["right"]}],
+        "not":{"required":["left","right"]}
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":choice.clone()}]),
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    let record = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "record")
+        .expect("record type");
+    let extension = record["extensions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|extension| {
+            extension["identity"]
+                == "ix://agent-ix/semantic-core/extension/json-schema-record-validation"
+        })
+        .expect("record validation extension");
+    assert_eq!(extension["payload"]["schema"]["oneOf"], choice["oneOf"]);
+    assert_eq!(extension["payload"]["schema"]["not"], choice["not"]);
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {

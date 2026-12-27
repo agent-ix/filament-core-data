@@ -73,6 +73,7 @@ instance of the entity carries values for those fields.
 | FR-155-AC-12 | A boolean schema const lowers to a boolean scalar constrained to the exact const value. | Test |
 | FR-155-AC-13 | A supported constraint alongside a property `$ref` lowers as a field constraint while preserving the resolved `typeRef`. | Test |
 | FR-155-AC-14 | An untagged `anyOf` of a referenced type and a non-empty array of that referenced type preserves both alternatives in the module IR when the array item is a bare reference. A constrained array item reference is refused at the property so its constraint cannot be silently lost. | Test |
+| FR-155-AC-15 | A closed object schema with record-level `oneOf` presence branches lowers its fields and preserves the exact `oneOf` and `not` validation clauses in a native extension and JSON Schema projection. | Test |
 
 ### FR-155-AC-4
 

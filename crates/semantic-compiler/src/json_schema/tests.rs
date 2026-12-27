@@ -70,6 +70,44 @@ fn untagged_union_projection_preserves_any_of_reference_wire_shape() {
     assert!(schema.get("oneOf").is_none());
 }
 
+#[trace("FR-155-AC-15")]
+#[test]
+fn record_validation_extension_projects_the_original_presence_schema() {
+    use serde_json::json;
+    let mut input: Value = serde_json::from_str(CONFIG).unwrap();
+    input["types"] = json!([{
+        "identity":"ix://agent-ix/config-service/Choice",
+        "displayName":"Choice",
+        "kind":"record",
+        "fields":[],
+        "unknownPolicy":"reject",
+        "extensions":[{
+            "identity":"ix://agent-ix/semantic-core/extension/json-schema-record-validation",
+            "version":"1.0.0",
+            "required":false,
+            "payload":{"schema":{
+                "oneOf":[{"required":["left"]},{"required":["right"]}],
+                "not":{"required":["left","right"]}
+            }}
+        }]
+    }]);
+    let projected = project(&parse(&input.to_string()).unwrap());
+    let file = projected
+        .files
+        .iter()
+        .find(|file| file.path == "Choice.json")
+        .unwrap();
+    let schema: Value = serde_json::from_str(&file.text).unwrap();
+    assert_eq!(
+        schema["oneOf"],
+        input["types"][0]["extensions"][0]["payload"]["schema"]["oneOf"]
+    );
+    assert_eq!(
+        schema["not"],
+        input["types"][0]["extensions"][0]["payload"]["schema"]["not"]
+    );
+}
+
 const CONFIG: &str =
     include_str!("../../../../fixtures/semantic/v1/positive/config-version-v2.json");
 const LIFTED: &str =

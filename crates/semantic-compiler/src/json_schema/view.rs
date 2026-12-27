@@ -523,6 +523,20 @@ impl<'a> View<'a> {
         if text(node, "unknownPolicy") == "reject" {
             schema.set("additionalProperties", Json::Bool(false));
         }
+        if let Some(validation) = list(node, "extensions")
+            .iter()
+            .find(|extension| {
+                text(extension, "identity")
+                    == "ix://agent-ix/semantic-core/extension/json-schema-record-validation"
+            })
+            .map(|extension| get(get(extension, "payload"), "schema"))
+        {
+            for key in ["oneOf", "not"] {
+                if let Some(value) = validation.get(key) {
+                    schema.set(key, value.clone());
+                }
+            }
+        }
         schema
     }
 

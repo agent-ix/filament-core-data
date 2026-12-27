@@ -12,6 +12,28 @@ fn annotation(key: &str) -> bool {
     ) || key.starts_with("x-")
 }
 
+const RECORD_VALIDATION_EXTENSION: &str =
+    "ix://agent-ix/semantic-core/extension/json-schema-record-validation";
+
+fn record_presence_choice(schema: &Value) -> bool {
+    schema["type"] == "object"
+        && schema["properties"].is_object()
+        && schema["oneOf"].as_array().is_some_and(|branches| {
+            branches.len() >= 2
+                && branches.iter().all(|branch| {
+                    branch.as_object().is_some_and(|branch| {
+                        branch
+                            .get("required")
+                            .and_then(Value::as_array)
+                            .is_some_and(|required| {
+                                !required.is_empty() && required.iter().all(Value::is_string)
+                            })
+                            && branch.keys().all(|key| key == "required" || key == "not")
+                    })
+                })
+        })
+}
+
 // Normalize only complete property shapes. In particular, a nullable
 // array element cannot be represented by the collection's nullable flag.
 #[implements("FR-155-AC-9", "FR-155-AC-14")]
@@ -222,15 +244,19 @@ impl<'a> Graph<'a> {
 
     // A reference or adjacent union is a complete shape. Annotations
     // may accompany it, but a second shape would silently narrow the type.
-    #[implements("FR-155-AC-3", "FR-155-AC-9", "FR-155-AC-14")]
+    #[implements("FR-155-AC-3", "FR-155-AC-9", "FR-155-AC-14", "FR-155-AC-15")]
     fn check_shape(schema: &Value) -> Result<(), String> {
         let object = schema.as_object().ok_or("expected schema object")?;
+        let record_choice = record_presence_choice(schema);
         for keyword in ["$ref", "oneOf", "enum", "const"] {
             if !object.contains_key(keyword) {
                 continue;
             }
             for key in object.keys() {
                 if key == keyword || annotation(key) {
+                    continue;
+                }
+                if keyword == "oneOf" && record_choice {
                     continue;
                 }
                 if keyword == "$ref"
@@ -291,7 +317,7 @@ impl<'a> Graph<'a> {
         Ok(())
     }
 
-    #[implements("FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-9")]
+    #[implements("FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-9", "FR-155-AC-15")]
     pub(super) fn record(&mut self, name: &str, path: &str, doc: &Value) -> Result<String, String> {
         Self::check_shape(doc).map_err(|error| format!("{path}: {error}"))?;
         if doc["type"] != "object" {
@@ -368,14 +394,27 @@ impl<'a> Graph<'a> {
                 "origin":self.origin(path),"multiplicity":bounds}),
             );
         }
-        self.insert(
+        let id = self.insert(
             name,
             path,
             "record",
             "fields",
             Value::Array(fields),
             Vec::new(),
-        )
+        )?;
+        if record_presence_choice(doc) {
+            let mut validation = json!({"oneOf":doc["oneOf"]});
+            if let Some(not) = doc.get("not") {
+                validation["not"] = not.clone();
+            }
+            self.types.get_mut(name).expect("inserted record type")["extensions"] = json!([{
+                "identity":RECORD_VALIDATION_EXTENSION,
+                "version":"1.0.0",
+                "required":false,
+                "payload":{"schema":validation}
+            }]);
+        }
+        Ok(id)
     }
 
     #[implements("FR-155-AC-2", "FR-155-AC-3")]
@@ -431,6 +470,9 @@ impl<'a> Graph<'a> {
     #[implements("FR-155-AC-2", "FR-155-AC-3")]
     fn definition(&mut self, name: &str, path: &str, schema: &Value) -> Result<String, String> {
         let id = self.identity(name);
+        if record_presence_choice(schema) {
+            return self.record(name, path, schema);
+        }
         if let Some(branches) = schema["anyOf"].as_array() {
             let mut variants = Vec::new();
             let mut names = BTreeSet::new();
