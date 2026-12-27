@@ -7,9 +7,7 @@
 			"member": "capacity",
 			"surface": "admission",
 			"rule": "A value the model may admit is longer, deeper or has more items or nodes than the capacity its fixed-size type holds.",
-			"targets": [
-				"c99"
-			],
+			"targets": ["c99"],
 			"exercisedBy": "test:TC-2673"
 		},
 		{
