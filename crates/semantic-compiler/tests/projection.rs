@@ -375,11 +375,6 @@ fn measure_candidate_native_json_serialization() {
     const WARMUP: usize = 100;
     const BATCHES: usize = 15;
     const OPERATIONS: usize = 1_000;
-    const CANDIDATE_SOURCE_REVISION: &str = "189e1fc305ccc49ddd31ba43b339914a5a5d2e18";
-    const CANDIDATE_SOURCE_ARCHIVE_SHA256: &str =
-        "2e9a3c826d41f61ac2f06787d22c693ecac1b0f0856d9fc13eed040f3c88a759";
-    const CANDIDATE_CARGO_LOCK_SHA256: &str =
-        "8a5a8b91166dbb343924a8593880852562a8749e7a78e4d60169ad84a2026375";
 
     fn median_ns<T>(mut operation: impl FnMut() -> T) -> u128 {
         for _ in 0..WARMUP {
@@ -409,13 +404,40 @@ fn measure_candidate_native_json_serialization() {
         .expect("Makefile supplies the candidate source revision");
     let source_archive_sha256 = std::env::var("FCD_MEASUREMENT_SOURCE_ARCHIVE_SHA256")
         .expect("Makefile supplies the candidate source archive digest");
-    assert_eq!(source_revision, CANDIDATE_SOURCE_REVISION);
-    assert_eq!(source_archive_sha256, CANDIDATE_SOURCE_ARCHIVE_SHA256);
+    assert_eq!(source_revision.len(), 40);
+    assert!(source_revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let archive = Command::new("git")
+        .current_dir(&repository)
+        .args([
+            "archive",
+            "--format=tar",
+            "--prefix=source/",
+            "--",
+            &source_revision,
+        ])
+        .output()
+        .expect("archive the exact candidate commit");
+    assert!(archive.status.success(), "{archive:?}");
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&archive.stdout)),
+        source_archive_sha256
+    );
     let cargo_lock_sha256 = format!(
         "{:x}",
         Sha256::digest(include_bytes!("../../../Cargo.lock"))
     );
-    assert_eq!(cargo_lock_sha256, CANDIDATE_CARGO_LOCK_SHA256);
+    let candidate_lock = Command::new("git")
+        .current_dir(&repository)
+        .args(["show", &format!("{source_revision}:Cargo.lock")])
+        .output()
+        .expect("read the candidate's locked codec inputs");
+    assert!(candidate_lock.status.success(), "{candidate_lock:?}");
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&candidate_lock.stdout)),
+        cargo_lock_sha256,
+        "the observation must use the candidate's actual lockfile"
+    );
 
     let revision = Command::new("git")
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
