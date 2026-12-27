@@ -417,12 +417,12 @@ fn scalar_defect(scalar: &str, value: &Json, checks: &[Check<'_>], wide: bool) -
             (Check::Pattern(_, Pattern::Program(program)), _) => {
                 value.as_str().is_some_and(|text| !matches(program, text))
             }
-            (Check::EnumValues(values), _) => {
-                !values.iter().any(|member| enum_value_matches(member, value))
-            }
-            (Check::NotEnumValues(values), _) => {
-                values.iter().any(|member| enum_value_matches(member, value))
-            }
+            (Check::EnumValues(values), _) => !values
+                .iter()
+                .any(|member| enum_value_matches(member, value)),
+            (Check::NotEnumValues(values), _) => values
+                .iter()
+                .any(|member| enum_value_matches(member, value)),
             (Check::Nonempty, _) => value.as_str().is_some_and(str::is_empty),
             _ => false,
         };
@@ -607,7 +607,10 @@ mod tests {
     #[test]
     fn exclusion_constraint_rejects_listed_values_and_admits_others() {
         let excluded = Json::Str("not_assessed".into());
-        assert!(enum_value_matches(&excluded, &Json::Str("not_assessed".into())));
+        assert!(enum_value_matches(
+            &excluded,
+            &Json::Str("not_assessed".into())
+        ));
         assert!(!enum_value_matches(&excluded, &Json::Str("C2".into())));
     }
 }

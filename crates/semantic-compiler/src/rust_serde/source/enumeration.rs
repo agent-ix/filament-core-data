@@ -367,7 +367,7 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
     output.push(
         if catch_all {
             "#[derive(Clone, Debug, PartialEq)]"
-        } else if model.union {
+        } else if model.union && !model.untagged {
             "#[derive(Clone, Debug, PartialEq, Serialize)]"
         } else {
             "#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]"
@@ -416,7 +416,7 @@ pub fn render_enum(model: &Enumeration<'_>) -> String {
             string_serde(model, &mut output);
         }
         output.push(String::new());
-    } else if model.union {
+    } else if model.union && !model.untagged {
         union_visitor(model, &mut output, false);
         output.push(String::new());
     }
@@ -556,7 +556,7 @@ mod tests {
         }
     }
 
-    #[trace("FR-155-AC-11")]
+    #[trace("FR-054-AC-35", "FR-155-AC-11")]
     #[test]
     fn untagged_union_uses_serde_untagged_representation() {
         let actual = render_enum(&Enumeration {
@@ -576,5 +576,24 @@ mod tests {
         });
         assert!(actual.contains("#[serde(untagged)]"));
         assert!(!actual.contains("#[serde(tag = \"kind\""));
+        assert!(actual.contains("#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]"));
+        assert!(!actual.contains("impl<'de> Deserialize<'de> for Choice"));
+    }
+
+    #[trace("FR-054-AC-35", "FR-155-AC-11")]
+    #[test]
+    fn untagged_union_round_trips_the_payload_without_a_tag() {
+        use serde::{Deserialize, Serialize};
+
+        #[derive(Debug, PartialEq, Serialize, Deserialize)]
+        #[serde(untagged)]
+        enum Choice {
+            First { first: String },
+            Second { second: i64 },
+        }
+
+        let wire = serde_json::json!({"second": 4});
+        let parsed: Choice = serde_json::from_value(wire.clone()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(), wire);
     }
 }
