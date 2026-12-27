@@ -427,8 +427,11 @@ compatibility-checks: python-test-env-check semantic-kernel-parity-check
 	cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test target_verdicts -- every_row --test-threads=4
 	@echo 'Archived compatibility checks completed'
 
+MEASUREMENT_SOURCE_REVISION ?= 1dcb5e827020a8525c0f5265e1ec0477f170d0e1
+MEASUREMENT_SOURCE_ARCHIVE_SHA256 ?= 17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784
+
 compatibility-measure:
-	FCD_MEASUREMENT_OUT="$(MEASUREMENT_OUT)" cargo test --release --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- measure_projected_avro_and_json_serialization --ignored --exact --test-threads=4 --nocapture
+	FCD_MEASUREMENT_SOURCE_REVISION="$(MEASUREMENT_SOURCE_REVISION)" FCD_MEASUREMENT_SOURCE_ARCHIVE_SHA256="$(MEASUREMENT_SOURCE_ARCHIVE_SHA256)" FCD_MEASUREMENT_OUT="$(MEASUREMENT_OUT)" cargo test --release --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- measure_candidate_native_json_serialization --ignored --exact --test-threads=4 --nocapture
 
 compatibility-measure-check:
 	FCD_CHECK_MEASUREMENT_INPUTS=1 cargo test --offline --locked -j 4 -p agent-ix-semantic-compiler --test projection -- retained_measurement_carries_locked_inputs_and_observations --exact --test-threads=4

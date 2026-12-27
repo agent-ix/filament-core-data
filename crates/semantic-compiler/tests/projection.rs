@@ -365,17 +365,21 @@ fn projection_avro_compatibility() {
     );
 }
 
-/// Measures the same writer record in both encodings, without schema setup or file I/O.
-#[trace("FR-007-AC-5")]
+/// Measures one named compact JSON wire sample without schema setup or file I/O.
+#[trace("FR-007-AC-5", "FR-007-CON-1")]
 #[test]
 #[ignore = "run explicitly for observational release measurements"]
-fn measure_projected_avro_and_json_serialization() {
-    use apache_avro::{from_avro_datum, to_avro_datum, types::Value as Datum, Schema};
+fn measure_candidate_native_json_serialization() {
     use std::{hint::black_box, time::Instant};
 
     const WARMUP: usize = 100;
     const BATCHES: usize = 15;
     const OPERATIONS: usize = 1_000;
+    const CANDIDATE_SOURCE_REVISION: &str = "1dcb5e827020a8525c0f5265e1ec0477f170d0e1";
+    const CANDIDATE_SOURCE_ARCHIVE_SHA256: &str =
+        "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784";
+    const CANDIDATE_CARGO_LOCK_SHA256: &str =
+        "8a5a8b91166dbb343924a8593880852562a8749e7a78e4d60169ad84a2026375";
 
     fn median_ns<T>(mut operation: impl FnMut() -> T) -> u128 {
         for _ in 0..WARMUP {
@@ -393,34 +397,25 @@ fn measure_projected_avro_and_json_serialization() {
         elapsed[BATCHES / 2] / OPERATIONS as u128
     }
 
-    let request = avro_request();
-    let fixture = &request["fixture"];
-    let writer = Schema::parse(&fixture["writer"]).unwrap();
-    let record =
-        json!({"name": fixture["record"]["key"], "revision": fixture["record"]["revision"]});
-    let datum = Datum::from(record.clone()).resolve(&writer).unwrap();
+    let record = json!({"name": "doc", "revision": 12});
     let encode_json = || serde_json::to_vec(black_box(&record)).unwrap();
-    let encode_avro = || to_avro_datum(black_box(&writer), black_box(datum.clone())).unwrap();
     let json_bytes = encode_json();
-    let avro_bytes = encode_avro();
     let decode_json = || serde_json::from_slice::<Value>(black_box(&json_bytes)).unwrap();
-    let decode_avro = || {
-        from_avro_datum(
-            black_box(&writer),
-            &mut black_box(avro_bytes.as_slice()),
-            None,
-        )
-        .unwrap()
-    };
 
     assert_eq!(decode_json(), record);
-    assert_eq!(Value::try_from(decode_avro()).unwrap(), record);
-    let tmp = tempdir().unwrap();
-    run(tmp.path(), &request, "success");
-    assert_eq!(
-        fs::read(tmp.path().join("out/record.datum")).unwrap(),
-        avro_bytes
+    assert_eq!(json_bytes, br#"{"name":"doc","revision":12}"#);
+
+    let source_revision = std::env::var("FCD_MEASUREMENT_SOURCE_REVISION")
+        .expect("Makefile supplies the candidate source revision");
+    let source_archive_sha256 = std::env::var("FCD_MEASUREMENT_SOURCE_ARCHIVE_SHA256")
+        .expect("Makefile supplies the candidate source archive digest");
+    assert_eq!(source_revision, CANDIDATE_SOURCE_REVISION);
+    assert_eq!(source_archive_sha256, CANDIDATE_SOURCE_ARCHIVE_SHA256);
+    let cargo_lock_sha256 = format!(
+        "{:x}",
+        Sha256::digest(include_bytes!("../../../Cargo.lock"))
     );
+    assert_eq!(cargo_lock_sha256, CANDIDATE_CARGO_LOCK_SHA256);
 
     let revision = Command::new("git")
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -431,21 +426,34 @@ fn measure_projected_avro_and_json_serialization() {
     let revision = String::from_utf8(revision.stdout).unwrap();
     let measurements = json!({
         "criterion": "FR-007-AC-5",
+        "sourceRevision": source_revision,
+        "sourceArchiveSha256": source_archive_sha256,
         "implementationRevision": revision.trim(),
-        "measurementInputs": measurement_input_digests(),
-        "record": record,
-        "warmupOperations": WARMUP,
-        "batches": BATCHES,
-        "operationsPerBatch": OPERATIONS,
+        "compilerVersion": env!("CARGO_PKG_VERSION"),
+        "measurementInputs": measurement_input_digests(&record),
+        "codec": {
+            "name": "serde_json",
+            "version": locked_package_version("serde_json")
+        },
+        "runtime": {
+            "rustc": tool_version("rustc", &["--version", "--verbose"]),
+            "cargo": tool_version("cargo", &["--version"]),
+            "os": std::env::consts::OS,
+            "architecture": std::env::consts::ARCH
+        },
+        "sample": record,
+        "procedure": {
+            "warmupOperations": WARMUP,
+            "batches": BATCHES,
+            "operationsPerBatch": OPERATIONS,
+            "statistic": "median batch elapsed nanoseconds divided by operation count"
+        },
         "compactJson": {
             "bytes": json_bytes.len(),
+            "wireBytesHex": bytes_hex(&json_bytes),
+            "wireSha256": format!("{:x}", Sha256::digest(&json_bytes)),
             "encodeMedianNsPerOperation": median_ns(encode_json),
             "decodeMedianNsPerOperation": median_ns(decode_json)
-        },
-        "avroDatum": {
-            "bytes": avro_bytes.len(),
-            "encodeMedianNsPerOperation": median_ns(encode_avro),
-            "decodeMedianNsPerOperation": median_ns(decode_avro)
         }
     });
     use serde::Serialize as _;
@@ -467,27 +475,67 @@ fn measure_projected_avro_and_json_serialization() {
     print!("{}", String::from_utf8(bytes).unwrap());
 }
 
-fn measurement_input_digests() -> Value {
+fn measurement_input_digests(sample: &Value) -> Value {
     json!({
         "cargoLockSha256": format!("{:x}", Sha256::digest(include_bytes!("../../../Cargo.lock"))),
         "projectionTestSha256": format!("{:x}", Sha256::digest(include_bytes!("projection.rs"))),
-        "projectionSourceFixtureSha256": format!("{:x}", Sha256::digest(DOMAIN))
+        "sampleSha256": format!("{:x}", Sha256::digest(serde_json::to_vec(sample).unwrap()))
     })
 }
 
-#[trace("FR-007-AC-5")]
+fn bytes_hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn locked_package_version(name: &str) -> String {
+    let name_line = format!("name = \"{name}\"");
+    include_str!("../../../Cargo.lock")
+        .split("[[package]]")
+        .find(|package| package.lines().any(|line| line == name_line))
+        .and_then(|package| {
+            package.lines().find_map(|line| {
+                line.strip_prefix("version = \"")
+                    .and_then(|version| version.strip_suffix('"'))
+            })
+        })
+        .map(str::to_owned)
+        .unwrap_or_else(|| panic!("Cargo.lock has no version for {name}"))
+}
+
+fn tool_version(program: &str, arguments: &[&str]) -> String {
+    let output = Command::new(program).args(arguments).output().unwrap();
+    assert!(output.status.success(), "{program} version probe failed");
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+#[trace("FR-007-AC-5", "FR-007-CON-1")]
 #[test]
 fn retained_measurement_carries_locked_inputs_and_observations() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bytes =
-        fs::read(root.join("docs/semantic-data-system/evidence/plat-293-codec-measurement.json"))
-            .unwrap();
+    let bytes = fs::read(
+        root.join("docs/semantic-data-system/evidence/plat-293-native-json-measurement-1dcb.json"),
+    )
+    .unwrap();
     let measurement: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(measurement["criterion"], "FR-007-AC-5");
+    assert_eq!(
+        measurement["sourceRevision"],
+        "1dcb5e827020a8525c0f5265e1ec0477f170d0e1"
+    );
+    assert_eq!(
+        measurement["sourceArchiveSha256"],
+        "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784"
+    );
+    assert_eq!(measurement["compilerVersion"], "0.1.0");
     let revision = measurement["implementationRevision"].as_str().unwrap();
     assert_eq!(revision.len(), 40);
     assert!(revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    for name in measurement_input_digests().as_object().unwrap().keys() {
+    let sample = json!({"name": "doc", "revision": 12});
+    for name in measurement_input_digests(&sample)
+        .as_object()
+        .unwrap()
+        .keys()
+    {
         let digest = measurement["measurementInputs"][name].as_str().unwrap();
         assert_eq!(digest.len(), 64, "{name}");
         assert!(
@@ -495,31 +543,60 @@ fn retained_measurement_carries_locked_inputs_and_observations() {
             "{name}"
         );
     }
+    assert_eq!(
+        measurement["measurementInputs"]["cargoLockSha256"],
+        "8a5a8b91166dbb343924a8593880852562a8749e7a78e4d60169ad84a2026375"
+    );
     if std::env::var_os("FCD_CHECK_MEASUREMENT_INPUTS").is_some() {
         assert_eq!(
             measurement["measurementInputs"],
-            measurement_input_digests()
+            measurement_input_digests(&sample)
         );
     }
+    assert_eq!(measurement["sample"], sample);
+    assert_eq!(measurement["codec"]["name"], "serde_json");
+    assert_eq!(
+        measurement["codec"]["version"],
+        locked_package_version("serde_json")
+    );
+    assert_eq!(measurement["runtime"]["os"], "linux");
+    assert_eq!(measurement["runtime"]["architecture"], "x86_64");
+    assert!(measurement["runtime"]["rustc"]
+        .as_str()
+        .unwrap()
+        .starts_with("rustc 1.100.1"));
+    assert!(measurement["runtime"]["cargo"]
+        .as_str()
+        .unwrap()
+        .starts_with("cargo 1.100.1"));
+    assert_eq!(
+        measurement["procedure"]["statistic"],
+        "median batch elapsed nanoseconds divided by operation count"
+    );
     for field in ["batches", "operationsPerBatch", "warmupOperations"] {
         assert!(
-            measurement[field].as_u64().unwrap_or_default() > 0,
+            measurement["procedure"][field].as_u64().unwrap_or_default() > 0,
             "{field}"
         );
     }
-    for encoding in ["compactJson", "avroDatum"] {
-        let codec = &measurement[encoding];
-        assert!(
-            codec["bytes"].as_u64().unwrap_or_default() > 0,
-            "{encoding}"
-        );
-        assert!(codec["encodeMedianNsPerOperation"].is_u64(), "{encoding}");
-        assert!(codec["decodeMedianNsPerOperation"].is_u64(), "{encoding}");
-    }
+    let compact_json = &measurement["compactJson"];
+    let wire = br#"{"name":"doc","revision":12}"#;
     assert_eq!(
-        measurement["compactJson"]["bytes"],
-        serde_json::to_vec(&measurement["record"]).unwrap().len()
+        compact_json["bytes"],
+        serde_json::to_vec(&sample).unwrap().len()
     );
+    assert_eq!(compact_json["wireBytesHex"], bytes_hex(wire));
+    assert_eq!(
+        compact_json["wireSha256"],
+        format!("{:x}", Sha256::digest(wire))
+    );
+    assert!(compact_json["encodeMedianNsPerOperation"]
+        .as_u64()
+        .is_some());
+    assert!(compact_json["decodeMedianNsPerOperation"]
+        .as_u64()
+        .is_some());
+    assert!(measurement.get("avroDatum").is_none());
 }
 
 fn sdk_installed(package: &str) -> bool {
