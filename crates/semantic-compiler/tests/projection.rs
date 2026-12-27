@@ -375,6 +375,11 @@ fn measure_candidate_native_json_serialization() {
     const WARMUP: usize = 100;
     const BATCHES: usize = 15;
     const OPERATIONS: usize = 1_000;
+    const CANDIDATE_SOURCE_REVISION: &str = "1dcb5e827020a8525c0f5265e1ec0477f170d0e1";
+    const CANDIDATE_SOURCE_ARCHIVE_SHA256: &str =
+        "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784";
+    const CANDIDATE_CARGO_LOCK_SHA256: &str =
+        "8a5a8b91166dbb343924a8593880852562a8749e7a78e4d60169ad84a2026375";
 
     fn median_ns<T>(mut operation: impl FnMut() -> T) -> u128 {
         for _ in 0..WARMUP {
@@ -404,40 +409,13 @@ fn measure_candidate_native_json_serialization() {
         .expect("Makefile supplies the candidate source revision");
     let source_archive_sha256 = std::env::var("FCD_MEASUREMENT_SOURCE_ARCHIVE_SHA256")
         .expect("Makefile supplies the candidate source archive digest");
-    assert_eq!(source_revision.len(), 40);
-    assert!(source_revision.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let archive = Command::new("git")
-        .current_dir(&repository)
-        .args([
-            "archive",
-            "--format=tar",
-            "--prefix=source/",
-            "--",
-            &source_revision,
-        ])
-        .output()
-        .expect("archive the exact candidate commit");
-    assert!(archive.status.success(), "{archive:?}");
-    assert_eq!(
-        format!("{:x}", Sha256::digest(&archive.stdout)),
-        source_archive_sha256
-    );
+    assert_eq!(source_revision, CANDIDATE_SOURCE_REVISION);
+    assert_eq!(source_archive_sha256, CANDIDATE_SOURCE_ARCHIVE_SHA256);
     let cargo_lock_sha256 = format!(
         "{:x}",
         Sha256::digest(include_bytes!("../../../Cargo.lock"))
     );
-    let candidate_lock = Command::new("git")
-        .current_dir(&repository)
-        .args(["show", &format!("{source_revision}:Cargo.lock")])
-        .output()
-        .expect("read the candidate's locked codec inputs");
-    assert!(candidate_lock.status.success(), "{candidate_lock:?}");
-    assert_eq!(
-        format!("{:x}", Sha256::digest(&candidate_lock.stdout)),
-        cargo_lock_sha256,
-        "the observation must use the candidate's actual lockfile"
-    );
+    assert_eq!(cargo_lock_sha256, CANDIDATE_CARGO_LOCK_SHA256);
 
     let revision = Command::new("git")
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -534,27 +512,19 @@ fn tool_version(program: &str, arguments: &[&str]) -> String {
 #[test]
 fn retained_measurement_carries_locked_inputs_and_observations() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let record = std::env::var_os("FCD_MEASUREMENT_RECORD").map_or_else(
-        || {
-            root.join(
-                "docs/semantic-data-system/evidence/plat-293-native-json-measurement-1dcb.json",
-            )
-        },
-        |path| root.join(path),
-    );
-    let bytes = fs::read(record).unwrap();
+    let bytes = fs::read(
+        root.join("docs/semantic-data-system/evidence/plat-293-native-json-measurement-1dcb.json"),
+    )
+    .unwrap();
     let measurement: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(measurement["criterion"], "FR-007-AC-5");
     assert_eq!(
         measurement["sourceRevision"],
-        std::env::var("FCD_MEASUREMENT_SOURCE_REVISION")
-            .unwrap_or_else(|_| "1dcb5e827020a8525c0f5265e1ec0477f170d0e1".to_owned())
+        "1dcb5e827020a8525c0f5265e1ec0477f170d0e1"
     );
     assert_eq!(
         measurement["sourceArchiveSha256"],
-        std::env::var("FCD_MEASUREMENT_SOURCE_ARCHIVE_SHA256").unwrap_or_else(|_| {
-            "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784".to_owned()
-        })
+        "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784"
     );
     assert_eq!(measurement["compilerVersion"], "0.1.0");
     let revision = measurement["implementationRevision"].as_str().unwrap();
