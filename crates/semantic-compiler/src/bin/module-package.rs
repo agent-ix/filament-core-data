@@ -129,7 +129,7 @@ fn run() -> Result<String, Failure> {
                 &compiler_commit,
             )?;
             Ok(format!(
-                "{} publication metadata is verified; package contents were not installed or executed",
+                "{} publication metadata is verified; this metadata inspection does not replace full producer verification, and package contents were not installed or executed",
                 bundle.display()
             ))
         }

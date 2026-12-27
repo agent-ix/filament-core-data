@@ -96,6 +96,7 @@ the contract clause it was derived from.
 | FR-035-AC-8 | Deleting a case that a `defect` register row names fails the gate. | Test |
 | FR-035-AC-9 | Every expected diagnostic validates against `common.schema.json#/$defs/diagnostic`, and its `pointer` resolves in the case's built input bundle. | Test |
 | FR-035-AC-10 | Every case id matches the declared pattern, is unique, and sits in the directory its `family` names. | Test |
+| FR-035-AC-11 | Every case id in `conformance/oracle/rust-state-subset/index.json` is absent from the case-id list in `conformance/corpus.json`; the separation test fails and names an id if it appears in both indexes. | Test (TC-2620) |
 
 ## Dependencies
 

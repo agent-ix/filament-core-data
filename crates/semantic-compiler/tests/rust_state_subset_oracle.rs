@@ -397,10 +397,13 @@ fn expected_findings(case: &Value) -> Vec<Finding> {
         .collect()
 }
 
-/// Trace: FR-036-AC-33, FR-039-AC-10; FR-141-AC-3, FR-141-AC-12, FR-141-AC-13, FR-142-AC-4, FR-142-AC-16.
+/// Trace: FR-035-AC-11, FR-036-AC-33, FR-037-AC-13, FR-039-AC-10, TC-2620; FR-141-AC-3, FR-141-AC-12, FR-141-AC-13, FR-142-AC-4, FR-142-AC-16.
 #[trace(
+    "FR-035-AC-11",
     "FR-036-AC-33",
+    "FR-037-AC-13",
     "FR-039-AC-10",
+    "TC-2620",
     "FR-141-AC-3",
     "FR-141-AC-12",
     "FR-141-AC-13",

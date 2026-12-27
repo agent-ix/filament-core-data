@@ -85,7 +85,7 @@ each of them. Modules and release workflows call the tool and do not parse the f
 | FR-191-AC-8 | Two builds of the same input in different directories with the same tools produce byte-identical bundles. | Test (TC-2616) |
 | FR-191-AC-9 | The codec wheel carries the version of its crate and the tag of its interpreter and platform. A build with a codec wheel that differs from the module's pin is refused with the check `codec`, and so is a published build without a pin. | Test (TC-2617) |
 | FR-191-AC-10 | An unknown member in `native/declarations.json` or `native-release.json` is refused. | Test (TC-2618) |
-| FR-191-AC-11 | Publication inspection accepts a digest-bound `NativeRelease` for the expected published module/version/source/compiler, with exactly the recorded crate, npm tarball, Python wheel and codec wheel present; it refuses a changed manifest or asset, an extra or missing asset, mismatched identity/version/source/compiler, modified or local producer metadata, and the 0.0.0 demo release. It does not unpack, install or execute package contents and identifies its output as metadata-only. | Test |
+| FR-191-AC-11 | Publication inspection accepts a digest-bound `NativeRelease` for the expected published module/version/source/compiler, with exactly the recorded crate, npm tarball, Python wheel and codec wheel present; it refuses a changed manifest or asset, an extra or missing asset, mismatched identity/version/source/compiler, modified or local producer metadata, and the 0.0.0 demo release. It does not unpack, install or execute package contents, and its CLI output says metadata inspection does not replace full producer verification. | Test (TC-2619) |
 
 ## Dependencies
 
