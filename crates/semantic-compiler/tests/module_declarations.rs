@@ -529,8 +529,35 @@ fn record_presence_choice_is_preserved_as_a_native_extension() {
                 == "ix://agent-ix/semantic-core/extension/json-schema-record-validation"
         })
         .expect("record validation extension");
+    assert_eq!(extension["required"], true);
     assert_eq!(extension["payload"]["schema"]["oneOf"], choice["oneOf"]);
     assert_eq!(extension["payload"]["schema"]["not"], choice["not"]);
+}
+
+#[trace("FR-155-AC-15")]
+#[test]
+fn record_any_of_and_standalone_not_are_preserved_as_native_extensions() {
+    let record = json!({
+        "type":"object",
+        "properties":{"left":{"type":"string"},"right":{"type":"string"}},
+        "anyOf":[{"required":["left"]},{"required":["right"]}],
+        "not":{"required":["left","right"]}
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":record.clone()}]),
+        &BTreeMap::new(),
+    )
+    .unwrap();
+    let definition = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "record")
+        .unwrap();
+    let extension = &definition["extensions"][0]["payload"]["schema"];
+    assert_eq!(definition["extensions"][0]["required"], true);
+    assert_eq!(extension["anyOf"], record["anyOf"]);
+    assert_eq!(extension["not"], record["not"]);
 }
 
 #[trace("TC-2052", "FR-155-AC-8")]

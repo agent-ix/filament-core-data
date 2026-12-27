@@ -16,22 +16,30 @@ const RECORD_VALIDATION_EXTENSION: &str =
     "ix://agent-ix/semantic-core/extension/json-schema-record-validation";
 
 fn record_presence_choice(schema: &Value) -> bool {
-    schema["type"] == "object"
-        && schema["properties"].is_object()
-        && schema["oneOf"].as_array().is_some_and(|branches| {
-            branches.len() >= 2
-                && branches.iter().all(|branch| {
-                    branch.as_object().is_some_and(|branch| {
-                        branch
-                            .get("required")
-                            .and_then(Value::as_array)
-                            .is_some_and(|required| {
-                                !required.is_empty() && required.iter().all(Value::is_string)
-                            })
-                            && branch.keys().all(|key| key == "required" || key == "not")
-                    })
+    if schema["type"] != "object" || !schema["properties"].is_object() {
+        return false;
+    }
+    let branches = schema
+        .get("anyOf")
+        .or_else(|| schema.get("oneOf"))
+        .and_then(Value::as_array);
+    if let Some(branches) = branches {
+        return branches.len() >= 2
+            && branches.iter().all(|branch| {
+                branch.as_object().is_some_and(|branch| {
+                    branch
+                        .get("required")
+                        .and_then(Value::as_array)
+                        .is_some_and(|required| {
+                            !required.is_empty() && required.iter().all(Value::is_string)
+                        })
+                        && branch.keys().all(|key| key == "required" || key == "not")
                 })
-        })
+            });
+    }
+    schema["not"]["required"]
+        .as_array()
+        .is_some_and(|required| !required.is_empty() && required.iter().all(Value::is_string))
 }
 
 // Normalize only complete property shapes. In particular, a nullable
@@ -279,7 +287,7 @@ impl<'a> Graph<'a> {
                 return Err("expected oneOf array".into());
             }
         }
-        if object.contains_key("anyOf") {
+        if object.contains_key("anyOf") && !record_choice {
             let branches = object["anyOf"]
                 .as_array()
                 .ok_or_else(|| "unsupported anyOf schema".to_owned())?;
@@ -403,14 +411,16 @@ impl<'a> Graph<'a> {
             Vec::new(),
         )?;
         if record_presence_choice(doc) {
-            let mut validation = json!({"oneOf":doc["oneOf"]});
-            if let Some(not) = doc.get("not") {
-                validation["not"] = not.clone();
+            let mut validation = json!({});
+            for key in ["anyOf", "oneOf", "not"] {
+                if let Some(value) = doc.get(key) {
+                    validation[key] = value.clone();
+                }
             }
             self.types.get_mut(name).expect("inserted record type")["extensions"] = json!([{
                 "identity":RECORD_VALIDATION_EXTENSION,
                 "version":"1.0.0",
-                "required":false,
+                "required":true,
                 "payload":{"schema":validation}
             }]);
         }
@@ -467,7 +477,7 @@ impl<'a> Graph<'a> {
         self.definition(site, path, schema)
     }
 
-    #[implements("FR-155-AC-2", "FR-155-AC-3")]
+    #[implements("FR-155-AC-2", "FR-155-AC-3", "FR-155-AC-15")]
     fn definition(&mut self, name: &str, path: &str, schema: &Value) -> Result<String, String> {
         let id = self.identity(name);
         if record_presence_choice(schema) {

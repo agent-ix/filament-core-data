@@ -502,6 +502,7 @@ impl<'a> View<'a> {
         head.into_json()
     }
 
+    #[implements("FR-155-AC-15")]
     fn record(&self, node: &'a Json) -> Object {
         let mut fields = self.effective_fields(node);
         fields.sort_by(|left, right| compare_name(left, right));
@@ -531,12 +532,13 @@ impl<'a> View<'a> {
             })
             .map(|extension| get(get(extension, "payload"), "schema"))
         {
-            for key in ["oneOf", "not"] {
+            for key in ["anyOf", "oneOf", "not"] {
                 if let Some(value) = validation.get(key) {
                     schema.set(key, value.clone());
                 }
             }
         }
+        annotated(&mut schema, node);
         schema
     }
 

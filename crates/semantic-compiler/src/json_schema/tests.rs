@@ -84,7 +84,7 @@ fn record_validation_extension_projects_the_original_presence_schema() {
         "extensions":[{
             "identity":"ix://agent-ix/semantic-core/extension/json-schema-record-validation",
             "version":"1.0.0",
-            "required":false,
+            "required":true,
             "payload":{"schema":{
                 "oneOf":[{"required":["left"]},{"required":["right"]}],
                 "not":{"required":["left","right"]}
