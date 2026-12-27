@@ -230,9 +230,9 @@ fn native_targets_refuse_admitted_option_shapes_before_projection() {
     }
 }
 
-#[trace("FR-155-AC-15")]
+#[trace("FR-155-AC-15", "FR-155-AC-16")]
 #[test]
-fn only_json_schema_projects_required_record_presence_extensions() {
+fn supported_targets_enforce_required_record_presence_extensions() {
     let mut request = request();
     let record = request["ir"]["types"]
         .as_array_mut()
@@ -240,22 +240,64 @@ fn only_json_schema_projects_required_record_presence_extensions() {
         .iter_mut()
         .find(|definition| definition["kind"] == "record")
         .expect("fixture record");
+    for field in record["fields"].as_array_mut().unwrap() {
+        field["presence"] = serde_json::json!("optional");
+    }
     record["extensions"] = serde_json::json!([{
         "identity":"ix://agent-ix/semantic-core/extension/json-schema-record-validation",
         "version":"1.0.0",
         "required":true,
-        "payload":{"schema":{"oneOf":[{"required":["left"]},{"required":["right"]}]}}
+        "payload":{"schema":{"oneOf":[{"required":["key"]},{"required":["revision"]}]}},
     }]);
     let parsed = parse_request(&request);
     for target in implemented() {
-        let generated = generate_target(target, &parsed, |text, _| text.to_owned()).unwrap();
-        if target == Target::JsonSchema {
+        let generated = if target.python_profile().is_some() {
+            let mut producer = |_: &Json| {
+                Ok::<_, String>(std::collections::BTreeMap::from([
+                    ("model/__init__.py".to_owned(), String::new()),
+                    (
+                        "ConfigRevision.py".to_owned(),
+                        "from __future__ import annotations\n\nclass ConfigRevision:\n    key: object\n    revision: object\n".to_owned(),
+                    ),
+                ]))
+            };
+            generate_with_producer(
+                target,
+                &parsed,
+                |text, _| text.to_owned(),
+                Some(&mut producer),
+            )
+            .unwrap()
+        } else {
+            generate_target(target, &parsed, |text, _| text.to_owned()).unwrap()
+        };
+        if target == Target::JsonSchema
+            || target == Target::Rust
+            || target == Target::TypeScript
+            || target.python_profile().is_some()
+        {
             assert_ne!(generated.state, State::Unsupported, "{target:?}");
             assert!(
                 !generated.files.is_empty(),
                 "{target:?}: {:?}",
                 generated.diagnostics
             );
+            let source = generated
+                .files
+                .iter()
+                .map(|file| file.text.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
+            match target {
+                Target::Rust => assert!(source.contains("key.is_some()"), "{source}"),
+                Target::TypeScript => {
+                    assert!(source.contains("ownMember(candidate, \"key\")"), "{source}")
+                }
+                _ if target.python_profile().is_some() => {
+                    assert!(source.contains("record_presence_violated"), "{source}")
+                }
+                _ => {}
+            }
             continue;
         }
         assert_eq!(generated.state, State::Unsupported, "{target:?}");

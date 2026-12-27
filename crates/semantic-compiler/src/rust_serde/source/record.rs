@@ -6,6 +6,7 @@ mod validation;
 pub(crate) use structural::FrameCheck;
 
 use super::checks::{self, Constraint, Subject};
+use crate::record_presence::RecordPresence;
 use crate::rust_serde::envelope::{doc_comments, escape_doc};
 use crate::rust_serde::identity;
 use crate::rust_serde::literals::{
@@ -105,6 +106,8 @@ pub struct Record<'a> {
     pub identity_members: &'a [&'a str],
     /// Authored wire names of identity fields, when the kind carries them.
     pub identity_fields: Option<&'a [&'a str]>,
+    /// Required record-level member-presence clauses that construction enforces.
+    pub(crate) record_presence: Option<RecordPresence>,
 }
 
 #[derive(Default)]
@@ -508,6 +511,7 @@ fn wire_struct(model: &Record<'_>, output: &mut Vec<String>) {
 }
 
 #[implements("FR-060-AC-16")]
+#[implements("FR-155-AC-16")]
 fn constructor(
     model: &Record<'_>,
     output: &mut Vec<String>,
@@ -558,6 +562,28 @@ fn constructor(
     for (index, field) in model.fields.iter().enumerate() {
         validation::normalize_decimal(field, index, output);
         impossible |= validation::render(model.constant, field, output);
+    }
+    if let Some(presence) = &model.record_presence {
+        let expression = presence.rust_expression(|name| {
+            model
+                .fields
+                .iter()
+                .find(|field| field.text("name") == name)
+                .map(|field| (field.identifier.to_owned(), field.optional))
+        });
+        output.push(format!("        if !({expression}) {{"));
+        output.extend(crate::rust_serde::literals::call(
+            "            ",
+            "return Err(crate::support::ValidationError::new",
+            &[
+                rust_string(presence.identity()),
+                rust_string("recordPresence"),
+                rust_string(model.display_name),
+                rust_string("required record-level presence clauses"),
+            ],
+            ");",
+        ));
+        output.push("        }".to_owned());
     }
     if !impossible {
         for (subsetting, subsetted) in subsets {
@@ -1058,6 +1084,7 @@ mod tests {
                     fields: &fields,
                     identity_members: &[],
                     identity_fields: None,
+                    record_presence: None,
                 });
                 let expected = std::fs::read_to_string(root.join(format!(
                     "test/fixtures/rust-serde/goldens/{base}/src/types/{module}.rs"

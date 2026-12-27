@@ -18,6 +18,7 @@ use super::naming;
 use crate::enforcement::{
     self, Generated, FRAME_VIOLATION, SUBSET_VIOLATION, TRANSITION_NOT_DECLARED,
 };
+use crate::record_presence::RecordPresence;
 use crate::rust_serde::model::{Subject, Types};
 use crate::rust_serde::rows::integer_storage;
 use agent_ix_semantic_ir::rules::NATIVE_PREFIX;
@@ -25,6 +26,8 @@ use agent_ix_semantic_ir::rules::NATIVE_PREFIX;
 const REFUSAL: &str = "InstanceRefusal";
 const VALIDATOR_IMPORT: &str = "from pydantic import model_validator as _semantic_model_validator";
 const ERROR_IMPORT: &str = "from pydantic_core import PydanticCustomError as _SemanticCustomError";
+const MAPPING_IMPORT: &str = "from collections.abc import Mapping as _SemanticMapping";
+const ARGS_KWARGS_IMPORT: &str = "from pydantic_core import ArgsKwargs as _SemanticArgsKwargs";
 const CALLABLE_IMPORT: &str = "from collections.abc import Callable";
 const ENUM_IMPORT: &str = "from enum import StrEnum";
 const VALIDATOR: &str = "_semantic_subsets";
@@ -177,7 +180,13 @@ pub(super) fn bind_nullability(
 
 /// Adds the structural checks of the document to the generated files and
 /// returns the occurrences they cover.
-#[implements("FR-156-AC-1", "FR-156-AC-8", "FR-156-AC-17", "FR-156-AC-25")]
+#[implements(
+    "FR-155-AC-16",
+    "FR-156-AC-1",
+    "FR-156-AC-8",
+    "FR-156-AC-17",
+    "FR-156-AC-25"
+)]
 pub(super) fn apply(
     ir: &Json,
     request: &Json,
@@ -197,6 +206,7 @@ pub(super) fn apply(
             || !omitted_defaults(&types, node, request).is_empty()
             || !restated_members(&types, node, request).is_empty()
             || enum_root_restrictions(node, request).is_some()
+            || matches!(RecordPresence::from_type(node), Ok(Some(_)))
             || !enforcement::effective_states(&types, node).is_empty()
                 && enforcement::machine(&types, node).is_some()
     });
@@ -227,6 +237,17 @@ pub(super) fn apply(
         let wire = unique_members(&types, node, Mode::Wire);
         let defaults = omitted_defaults(&types, node, request);
         let restated = restated_members(&types, node, request);
+        let record_presence = RecordPresence::from_type(node)
+            .map_err(|detail| format!("record-presence extension on {identity}: {detail}"))?;
+        if let Some(presence) = &record_presence {
+            let model = package.model(identity)?;
+            record_presence_validator(
+                &mut package,
+                &model,
+                presence,
+                text(request, "profileId") == "pydantic_v2_dataclass",
+            )?;
+        }
         for mode in [Mode::Unique, Mode::Wire] {
             if let Some(path) = unique_root(&types, node, mode) {
                 let model = package.model(identity)?;
@@ -245,6 +266,7 @@ pub(super) fn apply(
             && wire.is_empty()
             && restated.is_empty()
             && defaults.is_empty()
+            && record_presence.is_none()
         {
             continue;
         }
@@ -435,14 +457,24 @@ fn body_end(lines: &[String], header: usize) -> usize {
 }
 
 fn class_header(lines: &[String], class: &str) -> Result<usize, String> {
-    lines
-        .iter()
-        .position(|line| {
-            line.strip_prefix("class ")
-                .and_then(|rest| rest.split(['(', ':']).next())
-                == Some(class)
-        })
-        .ok_or_else(|| format!("missing model class {class}"))
+    let header = lines.iter().position(|line| {
+        line.strip_prefix("class ")
+            .and_then(|rest| rest.split(['(', ':']).next())
+            == Some(class)
+    });
+    header.ok_or_else(|| {
+        let declared = lines
+            .iter()
+            .filter_map(|line| {
+                line.strip_prefix("class ")
+                    .and_then(|rest| rest.split(['(', ':']).next())
+            })
+            .collect::<Vec<_>>();
+        format!(
+            "missing model class {class}; generated classes: {}",
+            declared.join(", ")
+        )
+    })
 }
 
 /// The attribute the producer declared in a class body for the field named
@@ -590,6 +622,79 @@ fn subset_validator(
         &mut rewritten,
         &BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]),
     )?;
+    *source = rewritten;
+    Ok(())
+}
+
+#[implements("FR-155-AC-16")]
+fn record_presence_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    presence: &RecordPresence,
+    module_dataclass: bool,
+) -> Result<(), String> {
+    let source = package
+        .files
+        .get_mut(&model.module)
+        .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let header = class_header(&lines, &model.class)?;
+    let end = body_end(&lines, header);
+    if lines[header + 1..end]
+        .iter()
+        .any(|line| line.starts_with("    def _semantic_record_presence("))
+    {
+        return Err(format!(
+            "the model {} already declares _semantic_record_presence",
+            model.class
+        ));
+    }
+    let expression =
+        presence.python_expression(|name| Some(format!("{} in supplied", string(name))));
+    let mut body = vec![
+        String::new(),
+        "    @_semantic_model_validator(mode='before')".to_owned(),
+        "    @classmethod".to_owned(),
+        "    def _semantic_record_presence(cls, value):".to_owned(),
+    ];
+    if module_dataclass {
+        body.extend([
+            "        supplied = value".to_owned(),
+            "        if isinstance(value, _SemanticArgsKwargs):".to_owned(),
+            "            supplied = dict(value.kwargs or {})".to_owned(),
+            "            fields = cls.__pydantic_fields__".to_owned(),
+            "            positional = ((name, field) for name, field in fields.items() if field.init is not False and not field.kw_only)".to_owned(),
+            "            for (name, field), item in zip(positional, value.args):".to_owned(),
+            "                supplied.setdefault(field.alias or name, item)".to_owned(),
+            "            for name, field in fields.items():".to_owned(),
+            "                if field.alias and name in supplied:".to_owned(),
+            "                    supplied.setdefault(field.alias, supplied[name])".to_owned(),
+        ]);
+    } else {
+        body.push("        supplied = value".to_owned());
+    }
+    body.extend([
+        "        if isinstance(supplied, _SemanticMapping) and not (".to_owned(),
+        format!("            {expression}"),
+        "        ):".to_owned(),
+        "            raise _SemanticCustomError(".to_owned(),
+        "                'record_presence_violated',".to_owned(),
+        "                'the record-level member-presence clauses are not satisfied',".to_owned(),
+        "            )".to_owned(),
+        "        return value".to_owned(),
+    ]);
+    lines.splice(end..end, body);
+    let mut rewritten = lines.join("\n");
+    rewritten.push('\n');
+    let mut imports = BTreeSet::from([
+        VALIDATOR_IMPORT.to_owned(),
+        ERROR_IMPORT.to_owned(),
+        MAPPING_IMPORT.to_owned(),
+    ]);
+    if module_dataclass {
+        imports.insert(ARGS_KWARGS_IMPORT.to_owned());
+    }
+    add_imports(&mut rewritten, &imports)?;
     *source = rewritten;
     Ok(())
 }
@@ -913,12 +1018,12 @@ fn null_validator(
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
     let mut imports = BTreeSet::from([
-        "from collections.abc import Mapping as _SemanticMapping".to_owned(),
+        MAPPING_IMPORT.to_owned(),
         VALIDATOR_IMPORT.to_owned(),
         ERROR_IMPORT.to_owned(),
     ]);
     if module_dataclass {
-        imports.insert("from pydantic_core import ArgsKwargs as _SemanticArgsKwargs".to_owned());
+        imports.insert(ARGS_KWARGS_IMPORT.to_owned());
     }
     add_imports(&mut rewritten, &imports)?;
     *source = rewritten;
@@ -1965,6 +2070,36 @@ mod tests {
         assert_eq!(end_anchored(r"\\$"), r"\\\Z");
         assert_eq!(end_anchored(r"^\cJ$"), r"^\x0a\Z");
         assert_eq!(end_anchored(r"\cj\c1"), r"\x0a\c1");
+    }
+
+    #[trace("TC-2307", "FR-155-AC-16")]
+    #[test]
+    fn record_presence_validator_checks_pydantic_dataclass_positional_and_keyword_inputs() {
+        let definition = parse(
+            r#"{"identity":"ix://t/Plain","kind":"record","fields":[{"name":"name","typeRef":"ix://filament/native/String"},{"name":"label","typeRef":"ix://filament/native/String"}],"extensions":[{"identity":"ix://agent-ix/semantic-core/extension/json-schema-record-validation","required":true,"payload":{"schema":{"anyOf":[{"required":["name"]},{"required":["label"]}]}}}]}"#,
+        )
+        .expect("record definition");
+        let presence = RecordPresence::from_type(&definition)
+            .expect("valid record presence")
+            .expect("presence extension");
+        let request = parse(
+            r#"{"documents":{"Plain.json":{"title":"Plain","x-agent-ix-semantic-id":"ix://t/Plain"}}}"#,
+        )
+        .expect("request");
+        let mut files = stub();
+        let mut package = Package {
+            request: &request,
+            files: &mut files,
+        };
+        let model = package.model("ix://t/Plain").expect("model");
+        record_presence_validator(&mut package, &model, &presence, true)
+            .expect("dataclass validator");
+        let source = &package.files["Plain.py"];
+        assert!(source.contains("ArgsKwargs as _SemanticArgsKwargs"));
+        assert!(source.contains("supplied = dict(value.kwargs or {})"));
+        assert!(source.contains("zip(positional, value.args)"));
+        assert!(source.contains("'name' in supplied"));
+        assert!(source.contains("'label' in supplied"));
     }
 
     #[trace("TC-2255", "FR-156-AC-42")]
