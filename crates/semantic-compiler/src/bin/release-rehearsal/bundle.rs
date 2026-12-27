@@ -24,10 +24,9 @@ pub(super) const CHECKSUMS: &str = "SHA256SUMS";
 const COMMANDS: [&str; 2] = ["semantic-compiler", "module-declarations"];
 
 /// Dependencies of the TypeSpec packages that only their own command lines use.
-const UNUSED_NODE_PACKAGES: [&str; 6] = [
+const UNUSED_NODE_PACKAGES: [&str; 5] = [
     "@inquirer/prompts",
     "env-paths",
-    "semver",
     "tar",
     "vscode-languageserver-textdocument",
     "yargs",
@@ -199,6 +198,7 @@ impl Staging<'_> {
         Ok(built)
     }
 
+    #[implements("FR-190-AC-1")]
     fn assemble(&self, bundle: &Path, built: &Path) -> Result<()> {
         let everything = |_: &Path| true;
         for command in COMMANDS {
@@ -224,8 +224,12 @@ impl Staging<'_> {
         let modules = support.join("node_modules");
         node_packages(&self.source.join("node_modules"), &modules)?;
         let biome = biome_package().ok_or_else(|| invalid("Biome has no package for this host"))?;
+        let biome_link = self.biome_launcher()?.with_file_name(biome);
+        let biome_source = biome_link
+            .canonicalize()
+            .map_err(|error| invalid(format!("{}: {error}", biome_link.display())))?;
         copy(
-            &self.biome_launcher()?.with_file_name(biome),
+            &biome_source,
             &modules.join("@biomejs").join(biome),
             &everything,
         )?;

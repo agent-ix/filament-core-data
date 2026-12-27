@@ -13,6 +13,7 @@ use std::thread;
 
 use agent_ix_semantic_compiler::release_support::AuthorWorkflow;
 use agent_ix_semantic_compiler::support::{biome_package, SITE_PACKAGES};
+use agent_ix_semantic_schema::{COMMON, OUTPUT_MANIFEST};
 use ix_trace_rs::implements;
 use serde_json::Value;
 
@@ -20,6 +21,9 @@ use crate::artifacts::{invalid, json_file, logged, read_files, text, Result, Run
 use crate::bundle::{copy, Bundle, CHECKSUMS};
 use crate::compiler::Compiler;
 use crate::guide::{Guide, SEMANTIC_CORE_LOCATION};
+
+#[path = "../../embedded_schema.rs"]
+mod embedded_schema;
 
 /// Every file or directory that the guide's compile, declaration and generation
 /// commands write.
@@ -786,6 +790,7 @@ impl<'a> Author<'a> {
 
     /// Run one command with something missing. It must fail with the status and
     /// message, and leave no new file.
+    #[implements("FR-190-AC-9")]
     fn missing_prerequisite(
         &self,
         first: &Path,
@@ -823,6 +828,34 @@ impl<'a> Author<'a> {
         let result = result?;
         let mut files = BTreeMap::new();
         read_files(&directory, Path::new(""), &mut files)?;
+        // Generation may report the refusal in its requested diagnostic manifest.
+        if let Some(path) = command
+            .split_once(" --manifest \"")
+            .and_then(|(_, value)| value.split_once('"'))
+            .map(|(path, _)| PathBuf::from(path.replace("$model", "readings")))
+        {
+            if let Some(bytes) = files.remove(&path) {
+                let manifest: Value = serde_json::from_slice(&bytes)?;
+                let validator =
+                    embedded_schema::validator(OUTPUT_MANIFEST, &[COMMON]).map_err(invalid)?;
+                validator
+                    .validate(&manifest)
+                    .map_err(|error| invalid(format!("{}: {error}", path.display())))?;
+                if manifest["state"] != "invalid"
+                    || !manifest["diagnostics"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .any(|diagnostic| diagnostic["blocking"] == true)
+                {
+                    return Err(invalid(format!(
+                        "prerequisite case {} wrote an unexpected manifest",
+                        case.name
+                    ))
+                    .into());
+                }
+            }
+        }
         if result.status.code() != Some(case.status)
             || !case.named.iter().all(|text| said(&result, text))
             || !result.stdout.is_empty()

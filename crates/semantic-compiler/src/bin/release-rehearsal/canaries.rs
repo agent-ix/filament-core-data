@@ -549,7 +549,11 @@ fn hashed_requirements(lock: &str, names: &[&str]) -> Result<String> {
             .lines()
             .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
             .ok_or_else(|| invalid(format!("poetry.lock has no version of {name}")))?;
-        let hashes = entry
+        let files = entry
+            .split_once("\nfiles = [\n")
+            .and_then(|(_, tail)| tail.split_once("\n]"))
+            .map_or("", |(files, _)| files);
+        let hashes = files
             .split("hash = \"")
             .skip(1)
             .filter_map(|rest| rest.split('"').next())
@@ -618,16 +622,23 @@ mod python_tests {
             fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../poetry.lock"))?;
         let tracked = hashed_requirements(&lock, &PYDANTIC_PACKAGES)?;
         assert_eq!(tracked.lines().count(), PYDANTIC_PACKAGES.len());
-        assert!(tracked
-            .lines()
-            .all(|line| line.contains("==") && line.contains(" --hash=sha256:")));
+        assert!(tracked.lines().all(|line| line.contains("==")
+            && line.contains(" --hash=")
+            && line
+                .split(" --hash=")
+                .skip(1)
+                .all(|hash| hash.starts_with("sha256:"))));
 
-        let lock = "# lock\n\n[[package]]\nname = \"a\"\nversion = \"1.0\"\nfiles = [\n    {file = \"a.whl\", hash = \"sha256:01\"},\n    {file = \"a.tar.gz\", hash = \"sha256:02\"},\n]\n\n[[package]]\nname = \"b\"\nversion = \"2.0\"\nfiles = []\n";
+        let lock = "# lock\n\n[[package]]\nname = \"a\"\nversion = \"1.0\"\nfiles = [\n    {file = \"a.whl\", hash = \"sha256:01\"},\n    {file = \"a.tar.gz\", hash = \"sha256:02\"},\n]\n\n[metadata]\ncontent-hash = \"lock metadata\"\n";
         assert_eq!(
             hashed_requirements(lock, &["a"])?,
             "a==1.0 --hash=sha256:01 --hash=sha256:02\n"
         );
-        assert!(hashed_requirements(lock, &["b"]).is_err());
+        assert!(hashed_requirements(
+            "\n[[package]]\nname = \"b\"\nversion = \"2.0\"\nfiles = []\n",
+            &["b"]
+        )
+        .is_err());
         assert!(hashed_requirements(lock, &["c"]).is_err());
         Ok(())
     }
