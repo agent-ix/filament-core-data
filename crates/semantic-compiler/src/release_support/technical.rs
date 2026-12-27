@@ -341,13 +341,25 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
         .split_once("\npnpm exec vitest run test/conformance-corpus.test.ts -t TC-298\n")
         .and_then(|(_, tail)| tail.split_once("\ncargo test "))
         .is_some_and(|(report, _)| {
-            report.lines().any(|line| {
-                line.split_whitespace()
+            let lines: Vec<_> = report
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .collect();
+            let [run, files, tests, start, duration] = lines.as_slice() else {
+                return false;
+            };
+            run.starts_with("RUN  v")
+                && files
+                    .split_whitespace()
                     .eq(["Test", "Files", "1", "passed", "(1)"])
-            }) && report.lines().any(|line| {
-                line.split_whitespace().take(3).eq(["Tests", "1", "passed"])
-                    && !line.contains("failed")
-            })
+                && tests
+                    .split_whitespace()
+                    .take(3)
+                    .eq(["Tests", "1", "passed"])
+                && !tests.contains("failed")
+                && start.starts_with("Start at ")
+                && duration.starts_with("Duration ")
         });
     require(named_pass || filtered_pass, "conformance-corpus")
 }
@@ -389,8 +401,11 @@ mod tests {
         let log = concat!(
             "1/1 documents agree; 0 divergence rows, 0 unadjudicated\n",
             "pnpm exec vitest run test/conformance-corpus.test.ts -t TC-298\n",
+            " RUN  v5.1.2 /archive/source\n",
             " Test Files  1 passed (1)\n",
             "      Tests  1 passed | 108 skipped (109)\n",
+            "   Start at  22:39:53\n",
+            "   Duration  4.46s (import 91%, transform 8%, tests 1%)\n",
             "cargo test --offline --locked\n",
             "test compatibility_gate_requires_full_package_agreement ... ok\n",
             "test the_generated_json_schema_decides_every_row ... ok\n",
@@ -405,6 +420,11 @@ mod tests {
             log.replace("TC-298", "TC-299"),
             log.replace("1 passed | 108 skipped", "109 skipped"),
             log.replace("Tests  1 passed", "Tests  1 passed | 1 failed"),
+            log.replace(
+                " Test Files",
+                "pnpm exec vitest run other.test.ts\n Test Files",
+            ),
+            log.replace("      Tests", "      Tests  1 failed (1)\n      Tests"),
         ] {
             assert!(verify_compatibility_log(&invalid).is_err());
         }
