@@ -512,19 +512,27 @@ fn tool_version(program: &str, arguments: &[&str]) -> String {
 #[test]
 fn retained_measurement_carries_locked_inputs_and_observations() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let bytes = fs::read(
-        root.join("docs/semantic-data-system/evidence/plat-293-native-json-measurement-1dcb.json"),
-    )
-    .unwrap();
+    let record = std::env::var_os("FCD_MEASUREMENT_RECORD").map_or_else(
+        || {
+            root.join(
+                "docs/semantic-data-system/evidence/plat-293-native-json-measurement-1dcb.json",
+            )
+        },
+        |path| root.join(path),
+    );
+    let bytes = fs::read(record).unwrap();
     let measurement: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(measurement["criterion"], "FR-007-AC-5");
     assert_eq!(
         measurement["sourceRevision"],
-        "1dcb5e827020a8525c0f5265e1ec0477f170d0e1"
+        std::env::var("FCD_MEASUREMENT_SOURCE_REVISION")
+            .unwrap_or_else(|_| "1dcb5e827020a8525c0f5265e1ec0477f170d0e1".to_owned())
     );
     assert_eq!(
         measurement["sourceArchiveSha256"],
-        "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784"
+        std::env::var("FCD_MEASUREMENT_SOURCE_ARCHIVE_SHA256").unwrap_or_else(|_| {
+            "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784".to_owned()
+        })
     );
     assert_eq!(measurement["compilerVersion"], "0.1.0");
     let revision = measurement["implementationRevision"].as_str().unwrap();
