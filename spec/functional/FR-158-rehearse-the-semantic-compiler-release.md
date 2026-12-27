@@ -94,6 +94,11 @@ limits the rehearsal to the compiler release and its consumers.
   these adapter invocations with the executable's path and SHA-256 and the
   source archive's SHA-256. An unavailable or failed required adapter leaves
   the corpus run incomplete.
+- The archived compatibility-check command SHALL record the selected Vitest
+  conformance case in plain text regardless of inherited color settings. The
+  check SHALL preserve its strict single-file, single-passing-test summary
+  requirement and SHALL refuse a missing, failed, duplicated or malformed
+  summary.
 - The rehearsal SHALL verify that the compiler refuses both historical IR
   versions 1.0.0 and 1.1.0 under [NFR-044](../non-functional/NFR-044-preserve-semantic-ir-revision-compatibility.md).
 
@@ -170,6 +175,7 @@ limits the rehearsal to the compiler release and its consumers.
 | FR-158-AC-7 | The assessment reports separate technical, program and publication results. An accepted authoritative boundary, a passing applicable program disposition, passing technical checks and approved least-privilege publication route evidence are each necessary for a go recommendation to the owner. The assessment holds for missing or mismatched authority or subjects, unresolved program evidence, an absent route, a failed technical check, or a failed or missing author workflow. The rehearsal runs no registry operation. | Test |
 | FR-158-AC-8 | The assessment records the proposed publication route, required operations, effective permissions and trust scope, and the least-privilege review or explicit publication hold. It lists the local canaries, downstream decisions and rollback steps. | Inspection |
 | FR-158-AC-9 | The bill of materials names the compiler build dependencies, the dependencies of each packaged canary, and every component the bundle redistributes from outside this repository, including the Rust standard library, with the versions used in the rehearsal. | Test |
+| FR-158-AC-10 | With inherited color-forcing enabled, the archived compatibility-check command records exactly one passing Vitest file and one passing selected conformance case without ANSI control sequences. The existing parser continues to reject an absent, failed, duplicated or malformed summary. | Test |
 
 ## Dependencies
 
