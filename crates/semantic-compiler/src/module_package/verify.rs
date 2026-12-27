@@ -404,6 +404,7 @@ mod publication_tests {
     use ix_trace_rs::trace;
     use std::collections::BTreeMap;
     use std::fs;
+    use std::path::Path;
     use tempfile::TempDir;
 
     const MODULE: &str = "agent-ix/spec-objects-business";
