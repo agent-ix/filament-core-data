@@ -14,7 +14,9 @@ use ix_trace_rs::trace;
 use serde_json::{json, Value};
 
 const INDEX: &str = include_str!("../../../conformance/oracle/rust-state-subset/index.json");
-const BASE: &str = include_str!("../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json");
+const CANONICAL_CORPUS: &str = include_str!("../../../conformance/corpus.json");
+const BASE: &str =
+    include_str!("../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json");
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct Finding {
@@ -31,12 +33,20 @@ fn type_mut<'a>(ir: &'a mut Value, identity: &str) -> &'a mut Value {
         .unwrap_or_else(|| panic!("fixture type {identity} exists"))
 }
 
+// `Value`'s mutable index operator inserts null for a missing key. Keep the
+// search read-only for types without this optional member, then mutate only
+// the matching published base node.
 fn field_mut<'a>(ir: &'a mut Value, identity: &str) -> &'a mut Value {
     ir["types"]
         .as_array_mut()
         .expect("fixture has a type array")
         .iter_mut()
-        .flat_map(|ty| ty["fields"].as_array_mut().into_iter().flatten())
+        .flat_map(|ty| {
+            ty.get_mut("fields")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+        })
         .find(|field| field["identity"] == identity)
         .unwrap_or_else(|| panic!("fixture field {identity} exists"))
 }
@@ -46,7 +56,12 @@ fn transition_mut<'a>(ir: &'a mut Value, identity: &str) -> &'a mut Value {
         .as_array_mut()
         .expect("fixture has a type array")
         .iter_mut()
-        .flat_map(|ty| ty["transitions"].as_array_mut().into_iter().flatten())
+        .flat_map(|ty| {
+            ty.get_mut("transitions")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+        })
         .find(|transition| transition["identity"] == identity)
         .unwrap_or_else(|| panic!("fixture transition {identity} exists"))
 }
@@ -395,8 +410,13 @@ fn expected_findings(case: &Value) -> Vec<Finding> {
 #[test]
 fn independent_rust_oracle_and_sut_cover_every_indexed_state_subset_case() {
     let index: Value = serde_json::from_str(INDEX).expect("the Rust state-subset index is JSON");
+    let canonical: Value =
+        serde_json::from_str(CANONICAL_CORPUS).expect("the canonical corpus is JSON");
     let base: Value = serde_json::from_str(BASE).expect("the published base fixture is JSON");
     let cases = index["cases"].as_array().expect("index cases are an array");
+    let canonical_cases = canonical["cases"]
+        .as_array()
+        .expect("the canonical corpus cases are an array");
     let register = index["register"]
         .as_array()
         .expect("index register is an array");
@@ -405,6 +425,14 @@ fn independent_rust_oracle_and_sut_cover_every_indexed_state_subset_case() {
 
     for case in cases {
         let id = case["id"].as_str().expect("case id is text");
+        if canonical_cases
+            .iter()
+            .any(|canonical| canonical["id"] == id)
+        {
+            failures.push(format!(
+                "{id}: supplemental case leaked into the canonical corpus"
+            ));
+        }
         if !ids.insert(id) {
             failures.push(format!("{id}: duplicate case id"));
         }

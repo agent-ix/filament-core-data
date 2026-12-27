@@ -182,7 +182,7 @@
 			],
 			"expected": {
 				"resultState": "invalid",
-				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_FEATURE_REF", "pointer": "/ir/types/7/fields/7/subsets/0"}]
+				"diagnostics": [{"code": "agent-ix.semantic-ir.UNRESOLVED_FEATURE_REF", "pointer": "/ir/types/6/fields/7/subsets/0"}]
 			}
 		}
 	]
