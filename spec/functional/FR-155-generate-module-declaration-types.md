@@ -74,6 +74,7 @@ instance of the entity carries values for those fields.
 | FR-155-AC-13 | A supported constraint alongside a property `$ref` lowers as a field constraint while preserving the resolved `typeRef`. | Test |
 | FR-155-AC-14 | An untagged `anyOf` of a referenced type and a non-empty array of that referenced type preserves both alternatives in the module IR when the array item is a bare reference. A constrained array item reference is refused at the property so its constraint cannot be silently lost. | Test |
 | FR-155-AC-15 | A closed object schema with record-level `anyOf` or `oneOf` required-property branches lowers its fields and preserves the exact composition and `not` validation clauses in a native extension and JSON Schema projection. A standalone `not` required-property clause is preserved the same way. | Test |
+| FR-155-AC-16 | A required `json-schema-record-validation` extension whose schema uses only `required`, `anyOf`, `oneOf` and `not` over direct declared properties is enforced by Rust Serde, TypeScript, Pydantic v2 and dataclass decoding and checked construction. Each backend refuses an extension containing another keyword, an unknown property name, or a presence schema deeper than its supported limit; no target emits a weakened contract. | Test |
 
 ### FR-155-AC-4
 

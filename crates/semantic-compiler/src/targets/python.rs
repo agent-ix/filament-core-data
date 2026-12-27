@@ -18,6 +18,7 @@ pub use structure::bind_structure;
 
 use super::typed_export::prepare::without_member_unions;
 use super::{diagnostic, json_schema, result, File, Generation, State, Target};
+use crate::record_presence::RecordPresence;
 use ix_trace_rs::implements;
 
 pub(super) const IDENTITY: &str = "ix://agent-ix/filament-core-data/backend/python";
@@ -62,7 +63,8 @@ pub(super) fn render(
         return Ok(result(target, State::Unavailable, Vec::new(), findings));
     };
     let input = producer_input(projected.files, profile)?;
-    let mut files = match producer(&without_member_unions(input.clone())) {
+    let producer_bundle = without_record_presence_clauses(input.clone(), ir);
+    let mut files = match producer(&without_member_unions(producer_bundle)) {
         Ok(files) if !files.is_empty() => files,
         other => {
             let message = other
@@ -173,4 +175,63 @@ fn producer_input(files: Vec<json_schema::JsonSchemaFile>, profile: &str) -> Res
     }
     members.push(("documents".to_owned(), Json::Object(documents)));
     Ok(Json::Object(members))
+}
+
+/// Let the qualified producer build one record class; the Python enforcement
+/// pass applies these clauses itself after model generation.
+fn without_record_presence_clauses(mut bundle: Json, ir: &Json) -> Json {
+    let identities: std::collections::BTreeSet<&str> = ir
+        .get("types")
+        .and_then(Json::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|node| matches!(RecordPresence::from_type(node), Ok(Some(_))))
+        .filter_map(|node| node.get("identity").and_then(Json::as_str))
+        .collect();
+    let Json::Object(members) = &mut bundle else {
+        return bundle;
+    };
+    let Some((_, Json::Object(documents))) = members.iter_mut().find(|(key, _)| key == "documents")
+    else {
+        return bundle;
+    };
+    for (_, document) in documents {
+        if !document
+            .get("x-agent-ix-semantic-id")
+            .and_then(Json::as_str)
+            .is_some_and(|identity| identities.contains(identity))
+        {
+            continue;
+        }
+        if let Json::Object(entries) = document {
+            entries.retain(|(key, _)| !matches!(key.as_str(), "anyOf" | "oneOf" | "not"));
+        }
+    }
+    bundle
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agent_ix_semantic_ir::json::parse;
+    use ix_trace_rs::trace;
+
+    #[trace("TC-2308", "FR-155-AC-16")]
+    #[test]
+    fn producer_drops_only_supported_record_presence_keywords() {
+        let ir = parse(
+            r#"{"types":[{"identity":"ix://t/Record","kind":"record","fields":[{"name":"left"},{"name":"right"}],"extensions":[{"identity":"ix://agent-ix/semantic-core/extension/json-schema-record-validation","required":true,"payload":{"schema":{"anyOf":[{"required":["left"]},{"required":["right"]}],"not":{"required":["left","right"]}}}}]}]}"#,
+        )
+        .expect("IR");
+        let bundle = parse(
+            r#"{"documents":{"Record.json":{"x-agent-ix-semantic-id":"ix://t/Record","anyOf":[{"required":["left"]},{"required":["right"]}],"not":{"required":["left","right"]}},"Other.json":{"x-agent-ix-semantic-id":"ix://t/Other","oneOf":[{"required":["value"]}]}}}"#,
+        )
+        .expect("producer input");
+        let input = without_record_presence_clauses(bundle, &ir);
+        let record = input.get("documents").unwrap().get("Record.json").unwrap();
+        assert!(record.get("anyOf").is_none());
+        assert!(record.get("not").is_none());
+        let other = input.get("documents").unwrap().get("Other.json").unwrap();
+        assert!(other.get("oneOf").is_some());
+    }
 }

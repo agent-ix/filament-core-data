@@ -4,6 +4,7 @@ use super::{
     defaults, docs, get, list, name_error, native_scalar, text, Context, Entry, ProjectionResult,
 };
 use crate::enforcement::Generated;
+use crate::record_presence::RecordPresence;
 use crate::rust_serde::names::{self, NameCase};
 use crate::rust_serde::rows::{self, FieldMapping, FieldRefusal};
 use crate::rust_serde::source::{
@@ -195,7 +196,7 @@ fn map<'a>(
     })
 }
 
-#[implements("FR-156-AC-48")]
+#[implements("FR-155-AC-16", "FR-156-AC-48")]
 pub(super) fn render(
     context: &Context<'_>,
     entry: &Entry<'_>,
@@ -308,6 +309,13 @@ pub(super) fn render(
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
+    let record_presence = RecordPresence::from_type(entry.node).map_err(|detail| {
+        rust_error!(
+            "UNSUPPORTED_CONSTRUCT_SHAPE",
+            entry.pointer(),
+            format!("the required record-presence extension cannot be enforced: {detail}")
+        )
+    })?;
     if !abstract_record {
         for field in fields
             .iter()
@@ -351,6 +359,7 @@ pub(super) fn render(
             fields: &fields,
             identity_members: &identity_members,
             identity_fields: identity_fields.as_deref(),
+            record_presence,
         },
         ConstructRecord {
             members: items,

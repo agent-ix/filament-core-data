@@ -1,5 +1,6 @@
 use std::fmt::Write;
 
+use crate::record_presence::RecordPresence;
 use agent_ix_semantic_ir::json::Json;
 use ix_trace_rs::implements;
 
@@ -185,6 +186,7 @@ pub(super) fn union<'a>(
     Ok(())
 }
 
+#[implements("FR-155-AC-16")]
 pub(super) fn record<'a>(
     entry: &Entry<'a>,
     fields: &[Member<'a>],
@@ -256,6 +258,18 @@ pub(super) fn record<'a>(
     }
     constraints(check, entry)?;
     super::super::structural::subsets(check, targets.model, entry, fields);
+    let presence = RecordPresence::from_type(entry.authored).map_err(|_| Unsupported {
+        identity: text(entry.authored, "identity"),
+        feature: "unsupported required record-presence extension",
+    })?;
+    if let Some(presence) = presence {
+        let expression = presence.typescript_expression();
+        writeln!(
+            check,
+            "\tif (!({expression})) fail(errors, pointer, CODES.SHAPE_MISMATCH, \"the record-level member-presence clauses are not satisfied\");"
+        )
+        .expect("write into String");
+    }
     Ok(())
 }
 

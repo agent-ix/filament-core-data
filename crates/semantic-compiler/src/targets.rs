@@ -755,7 +755,13 @@ fn request_findings(request: &Json) -> Result<Vec<Located>, String> {
     Ok(findings)
 }
 
-#[implements("FR-148-AC-8", "FR-147-AC-11", "FR-142-AC-19", "FR-155-AC-15")]
+#[implements(
+    "FR-148-AC-8",
+    "FR-147-AC-11",
+    "FR-142-AC-19",
+    "FR-155-AC-15",
+    "FR-155-AC-16"
+)]
 fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
     enum Feature {
         Shape(&'static str),
@@ -785,16 +791,27 @@ fn unrendered_shape(ir: &Json, target: Target) -> Option<Located> {
                             == Some("ix://agent-ix/semantic-core/extension/json-schema-record-validation")
                     })
                 {
-                    let pointer = format!("{}/extensions/{extension_at}", index("/types", at));
-                    return Some(diagnostic(
-                        pointer,
-                        "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
-                        format!(
-                            "backend {} cannot enforce required record-level JSON Schema presence clauses for {}",
-                            target.registration().0,
-                            extension.get("identity").and_then(Json::as_str).unwrap_or("undefined")
-                        ),
-                    ));
+                    let presence_target = matches!(target, Target::Rust | Target::TypeScript)
+                        || target.python_profile().is_some();
+                    let unsupported = crate::record_presence::RecordPresence::from_type(definition)
+                        .err()
+                        .or_else(|| {
+                            (!presence_target)
+                                .then_some("this backend has no record-presence enforcement".to_owned())
+                        });
+                    if let Some(reason) = unsupported {
+                        let pointer =
+                            format!("{}/extensions/{extension_at}", index("/types", at));
+                        return Some(diagnostic(
+                            pointer,
+                            "agent-ix.compiler.UNSUPPORTED_CONSTRUCT_SHAPE",
+                            format!(
+                                "backend {} cannot enforce required record-level JSON Schema presence clauses for {}: {reason}",
+                                target.registration().0,
+                                extension.get("identity").and_then(Json::as_str).unwrap_or("undefined")
+                            ),
+                        ));
+                    }
                 }
             }
             let kind = definition.get("kind")?;
