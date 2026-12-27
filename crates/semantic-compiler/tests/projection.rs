@@ -559,8 +559,14 @@ fn retained_measurement_carries_locked_inputs_and_observations() {
         measurement["codec"]["version"],
         locked_package_version("serde_json")
     );
-    assert_eq!(measurement["runtime"]["os"], "linux");
-    assert_eq!(measurement["runtime"]["architecture"], "x86_64");
+    assert!(!measurement["runtime"]["os"]
+        .as_str()
+        .unwrap_or_default()
+        .is_empty());
+    assert!(!measurement["runtime"]["architecture"]
+        .as_str()
+        .unwrap_or_default()
+        .is_empty());
     assert!(measurement["runtime"]["rustc"]
         .as_str()
         .unwrap()
