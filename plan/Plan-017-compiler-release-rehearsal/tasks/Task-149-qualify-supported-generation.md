@@ -6,6 +6,9 @@ status: todo
 track: Release
 priority: P0
 relationships:
+  - { target: "ix://agent-ix/filament-core-data/Task-145", type: depends_on }
+  - { target: "ix://agent-ix/filament-core-data/Task-146", type: depends_on }
+  - { target: "ix://agent-ix/filament-core-data/Task-147", type: depends_on }
   - { target: "ix://agent-ix/filament-core-data/Task-148", type: depends_on }
   - { target: "ix://agent-ix/filament-core-data/Task-150", type: depends_on }
   - { target: "ix://agent-ix/filament-core-data/FR-007", type: references }

@@ -1,4 +1,5 @@
-import "../main.tsp";
+// Keep relation-carrier 0.5.0 tied to the published semantic-core 0.4.5 input.
+import "../legacy/0.4.5/main.tsp";
 
 using TypeSpec.JsonSchema;
 using AgentIx.Semantic.Core;

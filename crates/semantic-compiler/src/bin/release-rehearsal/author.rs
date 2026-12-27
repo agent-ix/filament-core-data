@@ -18,7 +18,7 @@ use ix_trace_rs::implements;
 use serde_json::Value;
 
 use crate::artifacts::{invalid, json_file, logged, read_files, text, Result, Runner};
-use crate::bundle::{copy, Bundle, CHECKSUMS};
+use crate::bundle::{bundled_biome_path, copy, Bundle, CHECKSUMS};
 use crate::compiler::Compiler;
 use crate::guide::{Guide, SEMANTIC_CORE_LOCATION};
 
@@ -39,7 +39,7 @@ const SHELL_FILES: [&str; 2] = ["cat", "mkdir"];
 const LANGUAGES: [&str; 4] = ["rust", "typescript", "python", "json-schema"];
 
 /// Run the author workflow and record its outcome for the archive it ran on.
-#[implements("FR-158-AC-7", "FR-190-AC-11")]
+#[implements("FR-158-AC-7", "FR-190-AC-11", "FR-190-AC-17")]
 pub(super) fn workflow(
     runner: &Runner,
     checkout: &Path,
@@ -120,11 +120,13 @@ impl<'a> Author<'a> {
         Ok(author)
     }
 
+    #[implements("FR-190-AC-17")]
     fn run(&self) -> Result<()> {
         let full = self.tools("full", &["node", "python3.13"])?;
         let session = Session::offline(&full);
         let first = self.work.join("first");
         self.obtain(&first)?;
+        self.check_biome(&first, &session)?;
         self.guided(&first, &session, "$PWD", "setup")?;
         self.write_packages(&first, &session)?;
         let expected = self.produce(&first, &session, "$PWD")?;
@@ -142,6 +144,33 @@ impl<'a> Author<'a> {
         self.refuse_invalid_input(&first, &session, &place)?;
         self.require_compile_commands(&first, &session, &place)?;
         self.name_prerequisites(&first, &session)
+    }
+
+    /// Assert and run the bundled Biome executable with the source tree hidden.
+    #[implements("FR-190-AC-17")]
+    fn check_biome(&self, directory: &Path, session: &Session) -> Result<()> {
+        let package =
+            biome_package().ok_or_else(|| invalid("Biome has no package for this host"))?;
+        let executable = bundled_biome_path(
+            &directory.join(&self.name).join("support/node_modules"),
+            package,
+        );
+        if !fs::symlink_metadata(&executable)?.file_type().is_file() {
+            return Err(invalid(format!(
+                "{} is not a regular bundled Biome executable",
+                executable.display()
+            ))
+            .into());
+        }
+        let command = format!(
+            "./{}/support/node_modules/@biomejs/{package}/biome --version",
+            self.name
+        );
+        text(
+            self.shell(directory, session, &command)?,
+            "standalone bundled Biome executable",
+        )?;
+        Ok(())
     }
 
     /// A directory with only the named programs and the basic file commands.

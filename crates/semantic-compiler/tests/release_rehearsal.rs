@@ -15,6 +15,95 @@ fn document(run: &Path, path: &str) -> Result<Value> {
     Ok(serde_json::from_slice(&fs::read(run.join(path))?)?)
 }
 
+fn archived_ir_documents(root: &Path) -> Result<Vec<String>> {
+    fn visit(root: &Path, relative: &Path, documents: &mut Vec<String>) -> Result<()> {
+        let path = root.join(relative);
+        if path.is_dir() {
+            for entry in fs::read_dir(path)? {
+                visit(root, &relative.join(entry?.file_name()), documents)?;
+            }
+        } else if path
+            .extension()
+            .is_some_and(|extension| extension == "json")
+        {
+            let value: Value = serde_json::from_slice(&fs::read(path)?)?;
+            for candidate in [&value, &value["ir"]] {
+                if candidate["contractVersion"] == "2.0.0" && candidate["types"].is_array() {
+                    documents.push(relative.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    let mut documents = Vec::new();
+    visit(root, Path::new(""), &mut documents)?;
+    documents.sort();
+    Ok(documents)
+}
+
+fn verify_python_route_inventory(documents: &[String], route: &[Value]) -> Result<()> {
+    let mut expected = documents
+        .iter()
+        .flat_map(|document| {
+            ["python-pydantic-v2", "python-dataclass"]
+                .into_iter()
+                .map(move |target| (document.clone(), target.to_owned()))
+        })
+        .collect::<Vec<_>>();
+    expected.sort();
+    let mut observed = route
+        .iter()
+        .map(|row| {
+            Ok((
+                row["document"]
+                    .as_str()
+                    .ok_or("route row has no document")?
+                    .to_owned(),
+                row["target"]
+                    .as_str()
+                    .ok_or("route row has no target")?
+                    .to_owned(),
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    observed.sort();
+    if observed != expected {
+        return Err(
+            "Python route does not cover the exact archived IR inventory for both targets".into(),
+        );
+    }
+    Ok(())
+}
+
+#[test]
+#[trace("FR-190-AC-16")]
+fn python_route_inventory_rejects_missing_duplicate_and_extra_rows() {
+    let documents = vec!["a.json".to_owned(), "nested/b.json".to_owned()];
+    let mut complete = Vec::new();
+    for document in &documents {
+        for target in ["python-pydantic-v2", "python-dataclass"] {
+            complete.push(serde_json::json!({ "document": document, "target": target }));
+        }
+    }
+    assert!(verify_python_route_inventory(&documents, &complete).is_ok());
+
+    let mut missing = complete.clone();
+    missing.pop();
+    assert!(verify_python_route_inventory(&documents, &missing).is_err());
+
+    let mut duplicate = complete.clone();
+    duplicate[3] = duplicate[0].clone();
+    assert!(verify_python_route_inventory(&documents, &duplicate).is_err());
+
+    let mut extra = complete;
+    extra.push(serde_json::json!({
+        "document": "unexpected.json",
+        "target": "python-pydantic-v2"
+    }));
+    assert!(verify_python_route_inventory(&documents, &extra).is_err());
+}
+
 /// Check the release directory, the archived executable, and that the bill of
 /// materials names every component with a notice in the bundle.
 fn verify_bundle(run: &Path, provenance: &Value, inventory: &Value) -> Result<()> {
@@ -137,6 +226,7 @@ fn verify_bundle(run: &Path, provenance: &Value, inventory: &Value) -> Result<()
     "TC-2600",
     "TC-2601",
     "TC-2603",
+    "TC-2606",
     "FR-158-AC-1",
     "FR-158-AC-2",
     "FR-158-AC-3",
@@ -160,6 +250,8 @@ fn verify_bundle(run: &Path, provenance: &Value, inventory: &Value) -> Result<()
     "FR-190-AC-11",
     "FR-190-AC-12",
     "FR-190-AC-14",
+    "FR-190-AC-16",
+    "FR-190-AC-17",
     "NFR-040-AC-1",
     "NFR-040-AC-2",
     "NFR-040-AC-3",
@@ -349,6 +441,13 @@ fn qualifies_archived_candidate_and_retains_release_evidence() -> Result<()> {
     let route = document(&run, "candidate/python-route.json")?;
     let route = route.as_array().ok_or("missing Python comparison")?;
     assert!(route.iter().all(|row| row["equal"] == true));
+    let fixture_root = run.join("candidate/unpacked/source/fixtures/semantic/v1");
+    let documents = archived_ir_documents(&fixture_root)?;
+    assert!(
+        !documents.is_empty(),
+        "archived IR 2.0.0 fixture inventory is empty"
+    );
+    verify_python_route_inventory(&documents, route)?;
     for target in ["python-pydantic-v2", "python-dataclass"] {
         assert!(route.iter().any(|row| {
             row["document"] == "target-verdicts.json"

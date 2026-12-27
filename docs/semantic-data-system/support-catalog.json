@@ -4,12 +4,12 @@
 	"qualified": [],
 	"target": {
 		"id": "compiler-generation-2-initial",
-		"sourceRevision": "cc203302fa284eb087daa5ea5c1f5d3205e482f9",
+		"sourceRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
 		"compilerVersion": "0.1.0",
-		"archiveSha256": "77694e479bdffa29925dc438b62c24e70d65dc27b485c1059c58c45611c8566f",
-		"receiptSha256": "2947a01459cf2ca2fe2b21620131853bec034e219474f8352dab0328abe5775a",
-		"reviewRecord": "https://linear.app/agent-ix/issue/PLAT-293#comment-c496d5f6",
-		"programSha256": null,
+		"archiveSha256": "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784",
+		"receiptSha256": "00cd8bb88748cfa884c12a9d0086103eb84d3f45ace77cd0c4ba3559b66cd69a",
+		"reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+		"programSha256": "b8c4ae1991872b7cfa97154ec9357b0fb8e9d2c94acd01e8a4fe3591e6322b5a",
 		"publicationSha256": null,
 		"requiredGates": [
 			{
@@ -110,12 +110,12 @@
 				"irContract": "2.0.0",
 				"backend": "ix://agent-ix/filament-core-data/rust-backend",
 				"profile": "rust-serde",
-				"runtime": "Rust 1.100.0 aarch64-apple-darwin",
-				"packager": "Cargo 1.100.0",
+				"runtime": "Rust 1.100.1 x86_64-unknown-linux-gnu",
+				"packager": "Cargo 1.100.1",
 				"packageVersion": "1.0.0",
 				"artifact": {
 					"path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
-					"sha256": "b8767e59e5f2cd71e8ad7dd19f6d6471bc1ebbe35f009c0d691317a133e18aae"
+					"sha256": "7bf75252a3e2e82bead2eb806fdf3e8b975c79ab3db02fe9f209be2c99643949"
 				},
 				"locks": ["Cargo.lock"],
 				"outcome": "accept",
@@ -133,12 +133,12 @@
 				"irContract": "2.0.0",
 				"backend": "ix://agent-ix/filament-core-data/rust-backend",
 				"profile": "rust-serde",
-				"runtime": "Rust 1.100.0 aarch64-apple-darwin",
-				"packager": "Cargo 1.100.0",
+				"runtime": "Rust 1.100.1 x86_64-unknown-linux-gnu",
+				"packager": "Cargo 1.100.1",
 				"packageVersion": "1.0.0",
 				"artifact": {
 					"path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
-					"sha256": "b8767e59e5f2cd71e8ad7dd19f6d6471bc1ebbe35f009c0d691317a133e18aae"
+					"sha256": "7bf75252a3e2e82bead2eb806fdf3e8b975c79ab3db02fe9f209be2c99643949"
 				},
 				"locks": ["Cargo.lock"],
 				"outcome": "reject",
@@ -156,12 +156,12 @@
 				"irContract": "2.0.0",
 				"backend": "ix://agent-ix/filament-core-data/backend/typescript",
 				"profile": "esm",
-				"runtime": "Node 26.13.1",
-				"packager": "npm 11.20.0",
+				"runtime": "Node 26.15.1",
+				"packager": "npm 11.21.3",
 				"packageVersion": "1.0.0",
 				"artifact": {
 					"path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz",
-					"sha256": "fb438b3c32e4ecfbdaea46416eabb078c9b462550445193842c0fb2f66b7c727"
+					"sha256": "856308fee856f0970b68e56790691771b4240a74d137d8baa38cce5102b4e75e"
 				},
 				"locks": ["pnpm-lock.yaml"],
 				"outcome": "accept",
@@ -179,12 +179,12 @@
 				"irContract": "2.0.0",
 				"backend": "ix://agent-ix/filament-core-data/backend/typescript",
 				"profile": "esm",
-				"runtime": "Node 26.13.1",
-				"packager": "npm 11.20.0",
+				"runtime": "Node 26.15.1",
+				"packager": "npm 11.21.3",
 				"packageVersion": "1.0.0",
 				"artifact": {
 					"path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz",
-					"sha256": "fb438b3c32e4ecfbdaea46416eabb078c9b462550445193842c0fb2f66b7c727"
+					"sha256": "856308fee856f0970b68e56790691771b4240a74d137d8baa38cce5102b4e75e"
 				},
 				"locks": ["pnpm-lock.yaml"],
 				"outcome": "reject",
@@ -202,12 +202,12 @@
 				"irContract": "2.0.0",
 				"backend": "ix://agent-ix/filament-core-data/backend/python",
 				"profile": "pydantic_v2_basemodel",
-				"runtime": "CPython 3.13.15, Pydantic 2.12.5",
-				"packager": "Poetry 2.5.1",
+				"runtime": "CPython 3.13.18, Pydantic 2.12.5",
+				"packager": "Poetry 2.5.2",
 				"packageVersion": "1.0.0",
 				"artifact": {
 					"path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
-					"sha256": "159b3c57c465dea50534dc536ed0f516367b5e98c80e03fe9cd60b084f2f1eb0"
+					"sha256": "f91df57e67d73d6b4e9c4cc9dee71726ac54df3970fcc4f4091f047427b8b715"
 				},
 				"locks": ["poetry.lock"],
 				"outcome": "accept",
@@ -225,12 +225,12 @@
 				"irContract": "2.0.0",
 				"backend": "ix://agent-ix/filament-core-data/backend/python",
 				"profile": "pydantic_v2_basemodel",
-				"runtime": "CPython 3.13.15, Pydantic 2.12.5",
-				"packager": "Poetry 2.5.1",
+				"runtime": "CPython 3.13.18, Pydantic 2.12.5",
+				"packager": "Poetry 2.5.2",
 				"packageVersion": "1.0.0",
 				"artifact": {
 					"path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
-					"sha256": "159b3c57c465dea50534dc536ed0f516367b5e98c80e03fe9cd60b084f2f1eb0"
+					"sha256": "f91df57e67d73d6b4e9c4cc9dee71726ac54df3970fcc4f4091f047427b8b715"
 				},
 				"locks": ["poetry.lock"],
 				"outcome": "reject",
@@ -248,12 +248,12 @@
 				"irContract": "2.0.0",
 				"backend": "@typespec/json-schema@1.15.0",
 				"profile": "FR-088 modular kernel index, JSON Schema Draft 2020-12, DecimalPolicy",
-				"runtime": "Node 26.13.1, Ajv 8.20.0",
+				"runtime": "Node 26.15.1, Ajv 8.20.0",
 				"packager": "semantic-kernel JSON Schema index (FR-088)",
-				"packageVersion": "0.4.4",
+				"packageVersion": "0.4.6",
 				"artifact": {
 					"path": "candidate/unpacked/source/packages/semantic-kernel/json-schema/index.json",
-					"sha256": "675168df8e871cfd0a120b49b605bc83a209af83dffcff217b9a2222672d1fe0"
+					"sha256": "dc4aa3a704fecc681cf82f9158909d1ada712a3425fb07e1fc3157c5083ff6df"
 				},
 				"locks": ["candidate/unpacked/source/pnpm-lock.yaml"],
 				"outcome": "accept",
@@ -271,12 +271,12 @@
 				"irContract": "2.0.0",
 				"backend": "@typespec/json-schema@1.15.0",
 				"profile": "FR-088 modular kernel index, JSON Schema Draft 2020-12, DecimalPolicy",
-				"runtime": "Node 26.13.1, Ajv 8.20.0",
+				"runtime": "Node 26.15.1, Ajv 8.20.0",
 				"packager": "semantic-kernel JSON Schema index (FR-088)",
-				"packageVersion": "0.4.4",
+				"packageVersion": "0.4.6",
 				"artifact": {
 					"path": "candidate/unpacked/source/packages/semantic-kernel/json-schema/index.json",
-					"sha256": "675168df8e871cfd0a120b49b605bc83a209af83dffcff217b9a2222672d1fe0"
+					"sha256": "dc4aa3a704fecc681cf82f9158909d1ada712a3425fb07e1fc3157c5083ff6df"
 				},
 				"locks": ["candidate/unpacked/source/pnpm-lock.yaml"],
 				"outcome": "reject",

@@ -1,0 +1,39 @@
+{
+  "sourceRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
+  "archiveSha256": "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784",
+  "nodeVersion": "v26.15.1",
+  "ajvVersion": "8.20.0",
+  "schemaCount": 38,
+  "socketAttempts": 0,
+  "cases": [
+    {
+      "id": "PAR-0011",
+      "declaration": "DecimalPolicy",
+      "instance": {
+        "precision": 18,
+        "scale": 6
+      },
+      "accepted": true,
+      "errors": []
+    },
+    {
+      "id": "PAR-0014",
+      "declaration": "DecimalPolicy",
+      "instance": {
+        "precision": 9
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "instancePath": "",
+          "schemaPath": "#/required",
+          "keyword": "required",
+          "params": {
+            "missingProperty": "scale"
+          },
+          "message": "must have required property 'scale'"
+        }
+      ]
+    }
+  ]
+}

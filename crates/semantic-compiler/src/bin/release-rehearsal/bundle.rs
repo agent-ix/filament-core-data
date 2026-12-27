@@ -92,7 +92,13 @@ pub(super) struct Staging<'a> {
 
 impl Staging<'_> {
     /// Build, check, archive and unpack the bundle, then run the setup command.
-    #[implements("FR-158-AC-1", "FR-158-AC-5", "FR-190-AC-1", "NFR-040-AC-3")]
+    #[implements(
+        "FR-158-AC-1",
+        "FR-158-AC-5",
+        "FR-190-AC-1",
+        "FR-190-AC-17",
+        "NFR-040-AC-3"
+    )]
     pub(super) fn stage(&self, substitute: &Path) -> Result<Bundle> {
         if (env::consts::OS, env::consts::ARCH) != ("linux", "x86_64") {
             return Err(invalid(format!("a bundle for {HOST} is staged on that host only")).into());
@@ -198,7 +204,7 @@ impl Staging<'_> {
         Ok(built)
     }
 
-    #[implements("FR-190-AC-1")]
+    #[implements("FR-190-AC-1", "FR-190-AC-17")]
     fn assemble(&self, bundle: &Path, built: &Path) -> Result<()> {
         let everything = |_: &Path| true;
         for command in COMMANDS {
@@ -224,15 +230,8 @@ impl Staging<'_> {
         let modules = support.join("node_modules");
         node_packages(&self.source.join("node_modules"), &modules)?;
         let biome = biome_package().ok_or_else(|| invalid("Biome has no package for this host"))?;
-        let biome_link = self.biome_launcher()?.with_file_name(biome);
-        let biome_source = biome_link
-            .canonicalize()
-            .map_err(|error| invalid(format!("{}: {error}", biome_link.display())))?;
-        copy(
-            &biome_source,
-            &modules.join("@biomejs").join(biome),
-            &everything,
-        )?;
+        let executable = bundled_biome_executable(self.source, biome)?;
+        copy_biome(&executable, &modules, biome)?;
         let site = bundle.join("python").join(SITE_PACKAGES);
         python_distributions(&self.source.join(".venv").join(SITE_PACKAGES), &site)?;
         check_python_packages(&site)?;
@@ -332,6 +331,83 @@ impl Staging<'_> {
         )?;
         Ok(bundle)
     }
+}
+
+/// Resolve one host's platform executable from this archive's locked pnpm store.
+#[implements("FR-190-AC-17")]
+fn bundled_biome_executable(source: &Path, package: &str) -> Result<PathBuf> {
+    let source = source.canonicalize()?;
+    let store = source.join("node_modules/.pnpm").canonicalize()?;
+    if !store.starts_with(&source) {
+        return Err(invalid(format!(
+            "{} resolves outside the source archive",
+            source.join("node_modules/.pnpm").display()
+        ))
+        .into());
+    }
+    let launcher = source.join("node_modules/@biomejs/biome").canonicalize()?;
+    let link = launcher
+        .parent()
+        .ok_or_else(|| invalid("the locked Biome launcher has no package directory"))?
+        .join(package);
+    let package_root = link
+        .canonicalize()
+        .map_err(|error| invalid(format!("{}: {error}", link.display())))?;
+    if !package_root.starts_with(&store) {
+        return Err(invalid(format!(
+            "{} resolves outside the locked pnpm store",
+            link.display()
+        ))
+        .into());
+    }
+
+    let launcher_manifest: Value =
+        serde_json::from_slice(&fs::read(launcher.join("package.json"))?)?;
+    let package_manifest: Value =
+        serde_json::from_slice(&fs::read(package_root.join("package.json"))?)?;
+    let expected_name = format!("@biomejs/{package}");
+    let launcher_version = launcher_manifest["version"]
+        .as_str()
+        .ok_or_else(|| invalid("the locked Biome launcher has no version"))?;
+    let package_version = package_manifest["version"]
+        .as_str()
+        .ok_or_else(|| invalid(format!("{} has no version", link.display())))?;
+    if package_manifest["name"].as_str() != Some(&expected_name)
+        || package_version != launcher_version
+    {
+        return Err(invalid(format!(
+            "{} is not the locked {expected_name} package",
+            link.display()
+        ))
+        .into());
+    }
+
+    let executable = package_root.join("biome");
+    if !fs::symlink_metadata(&executable)?.file_type().is_file() {
+        return Err(invalid(format!(
+            "{} is not a regular Biome executable",
+            executable.display()
+        ))
+        .into());
+    }
+    Ok(executable)
+}
+
+/// Return the executable path shared by bundle assembly and the author check.
+pub(super) fn bundled_biome_path(modules: &Path, package: &str) -> PathBuf {
+    modules.join("@biomejs").join(package).join("biome")
+}
+
+fn copy_biome(executable: &Path, modules: &Path, package: &str) -> Result<PathBuf> {
+    let destination = bundled_biome_path(modules, package);
+    let source_package = executable
+        .parent()
+        .ok_or_else(|| invalid("the locked Biome executable has no package directory"))?;
+    let package_directory = destination
+        .parent()
+        .ok_or_else(|| invalid("the bundled Biome executable has no package directory"))?;
+    copy(source_package, package_directory, &|_| true)?;
+    Ok(destination)
 }
 
 /// Copy a file, or the kept entries of a directory. A link is refused.
@@ -539,6 +615,8 @@ fn build_trace(bytes: &[u8], directories: &[&Path], user: &str) -> Option<String
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::symlink;
+
     use ix_trace_rs::trace;
 
     use super::*;
@@ -646,5 +724,203 @@ mod tests {
         fs::remove_dir_all(store.join("shared")).unwrap();
         let refusal = node_packages(&store, &root.path().join("again")).unwrap_err();
         assert!(refusal.to_string().contains("shared"), "{refusal}");
+    }
+
+    #[test]
+    #[trace("FR-190-AC-17", "TC-2606")]
+    fn pnpm_biome_link_is_copied_from_the_locked_store_and_other_links_are_refused() {
+        fn fixture() -> (tempfile::TempDir, PathBuf, PathBuf) {
+            let root = tempfile::tempdir().unwrap();
+            let source = root.path().join("source");
+            let launcher =
+                source.join("node_modules/.pnpm/@biomejs+biome@2.6.11/node_modules/@biomejs/biome");
+            let store_package = source.join(
+                "node_modules/.pnpm/@biomejs+cli-linux-x64@2.6.11/node_modules/@biomejs/cli-linux-x64",
+            );
+            fs::create_dir_all(&launcher).unwrap();
+            fs::create_dir_all(source.join("node_modules/@biomejs")).unwrap();
+            symlink(&launcher, source.join("node_modules/@biomejs/biome")).unwrap();
+            fs::create_dir_all(&store_package).unwrap();
+            fs::write(
+                launcher.join("package.json"),
+                r#"{"name":"@biomejs/biome","version":"2.6.11"}"#,
+            )
+            .unwrap();
+            fs::write(launcher.join("LICENSE"), "Biome license").unwrap();
+            fs::write(launcher.join("ROME-LICENSE-MIT"), "Rome MIT license").unwrap();
+            fs::write(
+                store_package.join("CHANGELOG.md"),
+                "locked package changelog",
+            )
+            .unwrap();
+            fs::write(
+                store_package.join("package.json"),
+                r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11","license":"Apache-2.0"}"#,
+            )
+            .unwrap();
+            fs::write(store_package.join("biome"), "pinned executable bytes").unwrap();
+            symlink(
+                &store_package,
+                launcher.parent().unwrap().join("cli-linux-x64"),
+            )
+            .unwrap();
+            (root, source, store_package)
+        }
+
+        if let Some(source) = std::env::var_os("FCD_REHEARSAL_BIOME_SOURCE") {
+            let source = PathBuf::from(source);
+            let executable = bundled_biome_executable(&source, "cli-linux-x64").unwrap();
+            let manifest: Value = serde_json::from_slice(
+                &fs::read(executable.with_file_name("package.json")).unwrap(),
+            )
+            .unwrap();
+            let version = manifest["version"].as_str().expect("package version");
+            assert_eq!(version, "2.6.11");
+            let retained_bundle = tempfile::tempdir().unwrap();
+            let modules = retained_bundle.path().join("support/node_modules");
+            let destination = copy_biome(&executable, &modules, "cli-linux-x64").unwrap();
+            let expected_package = modules.join("@biomejs/cli-linux-x64");
+            assert_eq!(destination, expected_package.join("biome"));
+            let smoke = Command::new(&destination)
+                .arg("--version")
+                .output()
+                .unwrap();
+            assert!(smoke.status.success(), "copied Biome --version failed");
+            let reported_version = format!(
+                "{}{}",
+                String::from_utf8_lossy(&smoke.stdout),
+                String::from_utf8_lossy(&smoke.stderr)
+            );
+            assert!(
+                reported_version.contains(version),
+                "copied Biome reported {reported_version:?}, expected {version}"
+            );
+            eprintln!(
+                "retained pnpm Biome source={} executable={} staged={} package_version={version} smoke_version={}",
+                source.display(),
+                executable.display(),
+                destination.display(),
+                reported_version.trim()
+            );
+            assert!(
+                expected_package.is_dir(),
+                "the copied platform package directory must exist"
+            );
+            assert!(
+                fs::symlink_metadata(&destination)
+                    .unwrap()
+                    .file_type()
+                    .is_file(),
+                "the copied platform executable must be a regular file"
+            );
+            let launcher = source
+                .join("node_modules/@biomejs/biome")
+                .canonicalize()
+                .unwrap();
+            let components = crate::notices::npm(&modules, &launcher).unwrap();
+            assert_eq!(components.len(), 1);
+            assert_eq!(components[0].name, "@biomejs/cli-linux-x64");
+            assert_eq!(components[0].version, version);
+            assert_eq!(components[0].license, "MIT OR Apache-2.0");
+            let mut package_files = fs::read_dir(&expected_package)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+                .collect::<Vec<_>>();
+            package_files.sort();
+            assert!(package_files.contains(&"CHANGELOG.md".to_owned()));
+            assert!(package_files.contains(&"package.json".to_owned()));
+            assert!(package_files.contains(&"biome".to_owned()));
+            eprintln!(
+                "retained pnpm Biome notice_component={}@{} license={} package_files={package_files:?}",
+                components[0].name, components[0].version, components[0].license
+            );
+        }
+
+        let (root, source, _store_package) = fixture();
+
+        let executable = bundled_biome_executable(&source, "cli-linux-x64").unwrap();
+        let destination = copy_biome(
+            &executable,
+            &root.path().join("bundle/support/node_modules"),
+            "cli-linux-x64",
+        )
+        .unwrap();
+        let expected_package = root
+            .path()
+            .join("bundle/support/node_modules/@biomejs/cli-linux-x64");
+        assert_eq!(destination, expected_package.join("biome"));
+        assert!(expected_package.is_dir());
+        assert!(fs::symlink_metadata(&destination)
+            .unwrap()
+            .file_type()
+            .is_file());
+        assert_eq!(fs::read(&destination).unwrap(), b"pinned executable bytes");
+        let launcher = source
+            .join("node_modules/@biomejs/biome")
+            .canonicalize()
+            .unwrap();
+        let components =
+            crate::notices::npm(&root.path().join("bundle/support/node_modules"), &launcher)
+                .unwrap();
+        assert_eq!(components.len(), 1);
+        assert_eq!(components[0].name, "@biomejs/cli-linux-x64");
+        assert_eq!(components[0].version, "2.6.11");
+        assert_eq!(components[0].license, "Apache-2.0");
+        assert!(destination.parent().unwrap().join("CHANGELOG.md").is_file());
+
+        let outside = root.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("biome"), "outside executable").unwrap();
+        fs::write(
+            outside.join("package.json"),
+            r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
+        )
+        .unwrap();
+        let link = source
+            .join("node_modules/.pnpm/@biomejs+biome@2.6.11/node_modules/@biomejs/cli-linux-x64");
+        fs::remove_file(&link).unwrap();
+        symlink(&outside, &link).unwrap();
+        let refusal = bundled_biome_executable(&source, "cli-linux-x64")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refusal.contains("outside the locked pnpm store"),
+            "{refusal}"
+        );
+        fs::remove_dir_all(&source).unwrap();
+        assert_eq!(fs::read(&destination).unwrap(), b"pinned executable bytes");
+
+        let (root, source, _store_package) = fixture();
+        let outside = root.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("biome"), "outside executable").unwrap();
+        fs::write(
+            outside.join("package.json"),
+            r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
+        )
+        .unwrap();
+        let outside_store = outside.join(".pnpm");
+        let outside_package =
+            outside_store.join("@biomejs+cli-linux-x64@2.6.11/node_modules/@biomejs/cli-linux-x64");
+        fs::create_dir_all(&outside_package).unwrap();
+        fs::write(
+            outside_package.join("package.json"),
+            r#"{"name":"@biomejs/cli-linux-x64","version":"2.6.11"}"#,
+        )
+        .unwrap();
+        fs::write(outside_package.join("biome"), "outside locked store").unwrap();
+        fs::remove_dir_all(source.join("node_modules/.pnpm")).unwrap();
+        symlink(&outside_store, source.join("node_modules/.pnpm")).unwrap();
+        let refusal = bundled_biome_executable(&source, "cli-linux-x64")
+            .unwrap_err()
+            .to_string();
+        assert!(refusal.contains("outside the source archive"), "{refusal}");
+
+        let unrelated_link = root.path().join("unrelated-link");
+        symlink(&outside.join("biome"), &unrelated_link).unwrap();
+        let refusal = copy(&unrelated_link, &root.path().join("refused"), &|_| true)
+            .unwrap_err()
+            .to_string();
+        assert!(refusal.contains("not a file or directory"), "{refusal}");
     }
 }

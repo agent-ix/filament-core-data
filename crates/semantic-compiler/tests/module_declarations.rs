@@ -1,8 +1,11 @@
 //! Offline module declaration binding and native consumer qualification.
 use agent_ix_semantic_compiler::frontend::module::Module;
+use agent_ix_semantic_schema::{SEMANTIC_CORE_SCHEMAS_0_4_5, SEMANTIC_CORE_SCHEMAS_0_4_6};
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
 
 fn lower(entries: Value, docs: &BTreeMap<String, Value>) -> Result<Value, String> {
     let manifest =
@@ -16,6 +19,114 @@ fn lower(entries: Value, docs: &BTreeMap<String, Value>) -> Result<Value, String
     }
     .lower()
     .map(|d| d.ir)
+}
+
+fn write_schema_set(root: &Path, schemas: &[(&str, &str)]) {
+    fs::create_dir_all(root).unwrap();
+    for (name, source) in schemas {
+        fs::write(root.join(name), source).unwrap();
+    }
+}
+
+fn write_module(root: &Path, reference: &str) {
+    fs::create_dir_all(root.join("schemas")).unwrap();
+    fs::write(
+        root.join("manifest.yaml"),
+        json!({
+            "semantic": {"package": "example/widget"},
+            "version": "1.0.0",
+            "object_types": [{"name": "item", "data_schema": {"schema": "schemas/item.json"}}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    fs::write(
+        root.join("schemas/item.json"),
+        json!({
+            "$id": "https://example.invalid/Item.json",
+            "type": "object",
+            "properties": {"constraint": {"$ref": reference}},
+            "required": []
+        })
+        .to_string(),
+    )
+    .unwrap();
+}
+
+fn run_declarations(module: &Path, provider: &Path) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_module-declarations"))
+        .arg(module)
+        .args(["--release-version", "1.0.0"])
+        .arg(provider)
+        .output()
+        .unwrap()
+}
+
+#[trace("FR-190-AC-18")]
+#[test]
+fn module_declarations_resolves_versioned_core_documents_offline() {
+    const CORE: &str = "https://schemas.agent-ix.org/semantic-core/";
+    let scratch = tempfile::tempdir().unwrap();
+    let candidate = scratch.path().join("candidate-0.4.6");
+    write_schema_set(&candidate, SEMANTIC_CORE_SCHEMAS_0_4_6);
+    let legacy = scratch.path().join("published-0.4.5");
+    write_schema_set(&legacy, SEMANTIC_CORE_SCHEMAS_0_4_5);
+
+    let current_module = scratch.path().join("current-module");
+    let current_reference = format!("{CORE}0.4.6/NotEnumValuesConstraint.json");
+    write_module(&current_module, &current_reference);
+    let current = run_declarations(&current_module, &candidate);
+    assert!(
+        current.status.success(),
+        "{}",
+        String::from_utf8_lossy(&current.stderr)
+    );
+    let current_ir: Value = serde_json::from_slice(&current.stdout).unwrap();
+    assert!(current_ir["providers"]
+        .as_object()
+        .expect("resolved provider map")
+        .values()
+        .any(|provider| provider.as_str() == Some(&current_reference)));
+
+    let absent_module = scratch.path().join("absent-module");
+    let absent_reference = format!("{CORE}0.4.5/NotEnumValuesConstraint.json");
+    write_module(&absent_module, &absent_reference);
+    let absent = run_declarations(&absent_module, &legacy);
+    let absent_error = String::from_utf8_lossy(&absent.stderr);
+    assert!(
+        !absent.status.success() && absent.stdout.is_empty(),
+        "unexpected output: {}",
+        String::from_utf8_lossy(&absent.stdout)
+    );
+    assert!(
+        absent_error.contains(&format!("unresolved schema {absent_reference}")),
+        "{absent_error}"
+    );
+
+    let legacy_module = scratch.path().join("legacy-module");
+    let legacy_reference = format!("{CORE}0.4.5/FieldDecl.json");
+    write_module(&legacy_module, &legacy_reference);
+    let released = run_declarations(&legacy_module, &legacy);
+    assert!(
+        released.status.success(),
+        "{}",
+        String::from_utf8_lossy(&released.stderr)
+    );
+    let legacy_ir: Value = serde_json::from_slice(&released.stdout).unwrap();
+    assert!(legacy_ir["providers"]
+        .as_object()
+        .expect("resolved legacy provider map")
+        .values()
+        .any(|provider| provider.as_str() == Some(&legacy_reference)));
+
+    let crossed_module = scratch.path().join("crossed-module");
+    write_module(&crossed_module, &legacy_reference);
+    let crossed = run_declarations(&crossed_module, &candidate);
+    let crossed_error = String::from_utf8_lossy(&crossed.stderr);
+    assert!(
+        !crossed.status.success() && crossed_error.contains(&legacy_reference),
+        "{crossed_error}"
+    );
 }
 
 #[trace("TC-1960", "FR-155-AC-3")]

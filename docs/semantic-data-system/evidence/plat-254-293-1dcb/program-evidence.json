@@ -1,0 +1,258 @@
+{
+  "generation": "semantic-ir-2.0",
+  "candidateReceipt": "00cd8bb88748cfa884c12a9d0086103eb84d3f45ace77cd0c4ba3559b66cd69a",
+  "predecessorReceipt": null,
+  "gates": [
+    {
+      "key": { "family": "profile-authority", "target": "qualified compiler targets" },
+      "disposition": "pass",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "declaration-profile.json",
+        "sha256": "0389014f39e4d1cf3fc604968374a46e874df78cb0c77f9a84493c167bfd052b"
+      },
+      "reason": "The exact candidate declaration profile and source-bound validator observation passed on the staged Node 26.15.1 runtime."
+    },
+    {
+      "key": { "family": "mapping-loss", "target": "declared initial release target inventory" },
+      "disposition": "not-applicable",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "initial-target-boundary.json",
+        "sha256": "550dfe5f79b5cc4c6bce81297e4810f866a1d6cbc941c972ab41b511caa8a179"
+      },
+      "reason": "No mapped projection is selected in the four-profile initial matrix. The separate documented projection CLI remains outside this target boundary."
+    },
+    {
+      "key": { "family": "vocabulary", "target": "Semantic IR 2.0.0 semantic kernel" },
+      "disposition": "pass",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "candidate/unpacked/source/packages/semantic-kernel/semantic-ir.json",
+        "sha256": "c0feba4dc643b89b5d9ae81158a852ae3359e84ed2aee416d218e8685e794fe8"
+      },
+      "reason": "The candidate archive carries Semantic IR 2.0.0, and run12's archived parity and schema checks passed."
+    },
+    {
+      "key": { "family": "generated-api", "target": "rust" },
+      "disposition": "pass",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate",
+        "sha256": "7bf75252a3e2e82bead2eb806fdf3e8b975c79ab3db02fe9f209be2c99643949"
+      },
+      "reason": "The run12 Rust canary package accepted the valid fixture and refused the empty-identity fixture."
+    },
+    {
+      "key": { "family": "generated-api", "target": "typescript" },
+      "disposition": "pass",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz",
+        "sha256": "856308fee856f0970b68e56790691771b4240a74d137d8baa38cce5102b4e75e"
+      },
+      "reason": "The run12 TypeScript canary package accepted the valid fixture and refused the empty-identity fixture."
+    },
+    {
+      "key": { "family": "generated-api", "target": "python-pydantic-v2" },
+      "disposition": "pass",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl",
+        "sha256": "f91df57e67d73d6b4e9c4cc9dee71726ac54df3970fcc4f4091f047427b8b715"
+      },
+      "reason": "The run12 Pydantic canary package accepted the valid fixture and refused the empty-identity fixture."
+    },
+    {
+      "key": { "family": "generated-api", "target": "json-schema" },
+      "disposition": "pass",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "candidate/unpacked/source/packages/semantic-kernel/json-schema/index.json",
+        "sha256": "dc4aa3a704fecc681cf82f9158909d1ada712a3425fb07e1fc3157c5083ff6df"
+      },
+      "reason": "The run12 JSON Schema canary accepted PAR-0011 and refused PAR-0014 with the required-field diagnostic."
+    },
+    {
+      "key": { "family": "protobuf-reservation", "target": "declared initial release target inventory" },
+      "disposition": "not-applicable",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "initial-target-boundary.json",
+        "sha256": "550dfe5f79b5cc4c6bce81297e4810f866a1d6cbc941c972ab41b511caa8a179"
+      },
+      "reason": "The initial matrix selects no Protobuf reservation target. The separate project CLI's Protobuf surface is outside this matrix; this is not a product-wide absence claim."
+    },
+    {
+      "key": { "family": "deployed-consumers", "target": "filament-contract-codegen" },
+      "disposition": "pending",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "consumer-census-refresh.md",
+        "sha256": "497eac9fce1abf69af654e418ecddb4202c7b49699867eec594e41b1e4fa5809"
+      },
+      "reason": "The current source and lock snapshot records the active pin boundary only. Candidate adoption, reader/writer behavior, refusal, rollback and owner disposition remain pending."
+    },
+    {
+      "key": { "family": "deployed-consumers", "target": "quire-rs" },
+      "disposition": "pending",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "consumer-census-refresh.md",
+        "sha256": "497eac9fce1abf69af654e418ecddb4202c7b49699867eec594e41b1e4fa5809"
+      },
+      "reason": "The current source and lock snapshot records the active pin boundary only. Candidate adoption, reader/writer behavior, refusal, rollback and owner disposition remain pending."
+    },
+    {
+      "key": { "family": "deployed-consumers", "target": "quoin" },
+      "disposition": "pending",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "consumer-census-refresh.md",
+        "sha256": "497eac9fce1abf69af654e418ecddb4202c7b49699867eec594e41b1e4fa5809"
+      },
+      "reason": "The current source and lock snapshot records the active pin boundary only. Candidate adoption, reader/writer behavior, refusal, rollback and owner disposition remain pending."
+    },
+    {
+      "key": { "family": "deployed-consumers", "target": "spec-objects-business" },
+      "disposition": "pending",
+      "reviewRecord": "https://linear.app/agent-ix/issue/PLAT-254/fcd26-gate-establish-semantic-compiler-releases-and-cross-version#comment-b80ae372",
+      "evidence": {
+        "path": "business-1dcb-observation.md",
+        "sha256": "bf42e4b767506bd8fa5690897ba98fcbcbefdcfa3c653a9e93305c5ba826da34"
+      },
+      "reason": "Business main 96cc passed native-lower and native build/verify with an invocation-only 1dcb FCD override. Its tracked FCD pin remains 0a4747, and activation, refusal, restoration and owner disposition remain pending."
+    }
+  ],
+  "matrix": [
+    {
+      "key": { "row": "rust", "direction": "candidate", "fixture": "note-valid" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "TypeSpec frontend",
+      "irContract": "2.0.0",
+      "backend": "ix://agent-ix/filament-core-data/rust-backend",
+      "profile": "rust-serde",
+      "runtime": "Rust 1.100.1 x86_64-unknown-linux-gnu",
+      "packager": "Cargo 1.100.1",
+      "packageVersion": "1.0.0",
+      "artifact": { "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate", "sha256": "7bf75252a3e2e82bead2eb806fdf3e8b975c79ab3db02fe9f209be2c99643949" },
+      "locks": ["Cargo.lock"],
+      "outcome": "accept",
+      "diagnostic": null
+    },
+    {
+      "key": { "row": "rust", "direction": "candidate", "fixture": "note-empty-id" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "TypeSpec frontend",
+      "irContract": "2.0.0",
+      "backend": "ix://agent-ix/filament-core-data/rust-backend",
+      "profile": "rust-serde",
+      "runtime": "Rust 1.100.1 x86_64-unknown-linux-gnu",
+      "packager": "Cargo 1.100.1",
+      "packageVersion": "1.0.0",
+      "artifact": { "path": "candidate/rust/agent-ix-shared-scalars-1.0.0.crate", "sha256": "7bf75252a3e2e82bead2eb806fdf3e8b975c79ab3db02fe9f209be2c99643949" },
+      "locks": ["Cargo.lock"],
+      "outcome": "reject",
+      "diagnostic": "Text-minLength"
+    },
+    {
+      "key": { "row": "typescript", "direction": "candidate", "fixture": "note-valid" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "TypeSpec frontend",
+      "irContract": "2.0.0",
+      "backend": "ix://agent-ix/filament-core-data/backend/typescript",
+      "profile": "esm",
+      "runtime": "Node 26.15.1",
+      "packager": "npm 11.21.3",
+      "packageVersion": "1.0.0",
+      "artifact": { "path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz", "sha256": "856308fee856f0970b68e56790691771b4240a74d137d8baa38cce5102b4e75e" },
+      "locks": ["pnpm-lock.yaml"],
+      "outcome": "accept",
+      "diagnostic": null
+    },
+    {
+      "key": { "row": "typescript", "direction": "candidate", "fixture": "note-empty-id" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "TypeSpec frontend",
+      "irContract": "2.0.0",
+      "backend": "ix://agent-ix/filament-core-data/backend/typescript",
+      "profile": "esm",
+      "runtime": "Node 26.15.1",
+      "packager": "npm 11.21.3",
+      "packageVersion": "1.0.0",
+      "artifact": { "path": "candidate/npm/agent-ix-semantic-agent-ix__shared-scalars-1.0.0.tgz", "sha256": "856308fee856f0970b68e56790691771b4240a74d137d8baa38cce5102b4e75e" },
+      "locks": ["pnpm-lock.yaml"],
+      "outcome": "reject",
+      "diagnostic": "agent-ix.shared-scalars.TEXT_MINLENGTH"
+    },
+    {
+      "key": { "row": "python-pydantic-v2", "direction": "candidate", "fixture": "note-valid" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "TypeSpec frontend",
+      "irContract": "2.0.0",
+      "backend": "ix://agent-ix/filament-core-data/backend/python",
+      "profile": "pydantic_v2_basemodel",
+      "runtime": "CPython 3.13.18, Pydantic 2.12.5",
+      "packager": "Poetry 2.5.2",
+      "packageVersion": "1.0.0",
+      "artifact": { "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl", "sha256": "f91df57e67d73d6b4e9c4cc9dee71726ac54df3970fcc4f4091f047427b8b715" },
+      "locks": ["poetry.lock"],
+      "outcome": "accept",
+      "diagnostic": null
+    },
+    {
+      "key": { "row": "python-pydantic-v2", "direction": "candidate", "fixture": "note-empty-id" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "TypeSpec frontend",
+      "irContract": "2.0.0",
+      "backend": "ix://agent-ix/filament-core-data/backend/python",
+      "profile": "pydantic_v2_basemodel",
+      "runtime": "CPython 3.13.18, Pydantic 2.12.5",
+      "packager": "Poetry 2.5.2",
+      "packageVersion": "1.0.0",
+      "artifact": { "path": "candidate/python/semantic_release_canary-1.0.0-py3-none-any.whl", "sha256": "f91df57e67d73d6b4e9c4cc9dee71726ac54df3970fcc4f4091f047427b8b715" },
+      "locks": ["poetry.lock"],
+      "outcome": "reject",
+      "diagnostic": "string_too_short"
+    },
+    {
+      "key": { "row": "json-schema", "direction": "candidate", "fixture": "PAR-0011" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "@typespec/compiler@1.15.0",
+      "irContract": "2.0.0",
+      "backend": "@typespec/json-schema@1.15.0",
+      "profile": "FR-088 modular kernel index, JSON Schema Draft 2020-12, DecimalPolicy",
+      "runtime": "Node 26.15.1, Ajv 8.20.0",
+      "packager": "semantic-kernel JSON Schema index (FR-088)",
+      "packageVersion": "0.4.6",
+      "artifact": { "path": "candidate/unpacked/source/packages/semantic-kernel/json-schema/index.json", "sha256": "dc4aa3a704fecc681cf82f9158909d1ada712a3425fb07e1fc3157c5083ff6df" },
+      "locks": ["candidate/unpacked/source/pnpm-lock.yaml"],
+      "outcome": "accept",
+      "diagnostic": null
+    },
+    {
+      "key": { "row": "json-schema", "direction": "candidate", "fixture": "PAR-0014" },
+      "sourceFormat": "TypeSpec 1.15.0",
+      "compiler": "0.1.0",
+      "frontend": "@typespec/compiler@1.15.0",
+      "irContract": "2.0.0",
+      "backend": "@typespec/json-schema@1.15.0",
+      "profile": "FR-088 modular kernel index, JSON Schema Draft 2020-12, DecimalPolicy",
+      "runtime": "Node 26.15.1, Ajv 8.20.0",
+      "packager": "semantic-kernel JSON Schema index (FR-088)",
+      "packageVersion": "0.4.6",
+      "artifact": { "path": "candidate/unpacked/source/packages/semantic-kernel/json-schema/index.json", "sha256": "dc4aa3a704fecc681cf82f9158909d1ada712a3425fb07e1fc3157c5083ff6df" },
+      "locks": ["candidate/unpacked/source/pnpm-lock.yaml"],
+      "outcome": "reject",
+      "diagnostic": "required"
+    }
+  ],
+  "diffInputs": {}
+}

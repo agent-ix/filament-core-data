@@ -21,6 +21,8 @@ relationships:
     type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/FR-171"
     type: "depends_on"
+  - target: "ix://agent-ix/filament-core-data/FR-088"
+    type: "depends_on"
   - target: "ix://agent-ix/filament-core-data/NFR-040"
     type: "constrained_by"
 ---
@@ -148,6 +150,13 @@ and is outside the author workflow.
 - The stated version SHALL be the release of the semantic-core source in the
   bundle's own source archive. That package names the TypeSpec version that the
   bundle carries.
+- The bundle SHALL resolve each semantic-core schema reference made by an
+  author's module schema through the embedded document with the exact
+  versioned URI. The local candidate SHALL use semantic-core 0.4.6, with the
+  38 indexed documents and all generated IDs and references under version
+  0.4.6. The compiler SHALL keep the published semantic-core 0.4.5 package as
+  a separate, immutable set of its 37 original documents and IDs. References
+  SHALL resolve offline only within their matching version set.
 - While the publication disposition is on hold, the guide SHALL state that the
   download of that version is pending the publication decision.
 - The guide SHALL list which prerequisite each command needs.
@@ -267,6 +276,8 @@ and its notice is the library copyright file that the pinned toolchain ships.
 | FR-190-AC-14 | Neither command executable contains the path of its build directory, the path of the Cargo home, or the building user's name as a path component. | Test |
 | FR-190-AC-15 | The Python packages in the bundle are exactly the listed ones. A package that is not listed and a listed package that is absent each fail staging, and the refusal names the package. | Test |
 | FR-190-AC-16 | The comparison covers every IR 2.0.0 document of `fixtures/semantic/v1` for both Python targets, and each result is the same with the bundle and with the complete locked environment. A bundled run that fails or gives another file where the complete environment succeeds, a target for which nothing generates, and an absent observation each hold the technical result, and the hold names the target or the absent observation. | Test |
+| FR-190-AC-17 | Staging the Linux x86-64 bundle from the locked pnpm layout copies the platform Biome executable reached through the package's pnpm link as a regular file inside the bundle. After the extracted source archive and its installed pnpm tree are unavailable, the executable in the bundle runs. Staging refuses a Biome link that resolves outside the extracted source archive and refuses an unrelated symlink; it does not relax the regular-file rule for other bundle inputs. | Test |
+| FR-190-AC-18 | The compiled reader keeps separate versioned semantic-core sets: the exact 37 published 0.4.5 documents with their original bytes and IDs, and all 38 candidate 0.4.6 indexed documents with their regenerated 0.4.6 IDs. Every `$ref` resolves offline only within its matching version. `module-declarations` admits a module schema using `NotEnumValuesConstraint.json` under 0.4.6 and refuses that absent document under 0.4.5; a module using the existing 0.4.5 declarations still resolves against the frozen 0.4.5 set. Omitting, changing or cross-versioning any document fails the check. | Test |
 
 ### FR-190-AC-8
 

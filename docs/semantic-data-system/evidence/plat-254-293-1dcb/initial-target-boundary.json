@@ -1,0 +1,41 @@
+{
+  "generation": "semantic-ir-2.0",
+  "sourceRevision": "1dcb5e827020a8525c0f5265e1ec0477f170d0e1",
+  "receiptSha256": "00cd8bb88748cfa884c12a9d0086103eb84d3f45ace77cd0c4ba3559b66cd69a",
+  "selectedProfiles": [
+    "rust",
+    "typescript",
+    "python-pydantic-v2",
+    "json-schema"
+  ],
+  "selectedMatrixKeys": [
+    { "row": "rust", "direction": "candidate", "fixture": "note-valid" },
+    { "row": "rust", "direction": "candidate", "fixture": "note-empty-id" },
+    { "row": "typescript", "direction": "candidate", "fixture": "note-valid" },
+    { "row": "typescript", "direction": "candidate", "fixture": "note-empty-id" },
+    { "row": "python-pydantic-v2", "direction": "candidate", "fixture": "note-valid" },
+    { "row": "python-pydantic-v2", "direction": "candidate", "fixture": "note-empty-id" },
+    { "row": "json-schema", "direction": "candidate", "fixture": "PAR-0011" },
+    { "row": "json-schema", "direction": "candidate", "fixture": "PAR-0014" }
+  ],
+  "mappingLoss": {
+    "applicability": "not-applicable",
+    "scope": "declared initial release target inventory",
+    "basis": "FR-171-AC-9 applies mapping-loss only when a mapped projection is selected. No mapped projection is a row in this initial four-profile matrix."
+  },
+  "protobufReservation": {
+    "applicability": "not-applicable",
+    "scope": "declared initial release target inventory",
+    "basis": "No Protobuf reservation target is selected in this initial matrix. This disposition does not assert product-wide absence of Protobuf support."
+  },
+  "outOfMatrixSurface": {
+    "command": "semantic-compiler project",
+    "dispatch": "projection::project",
+    "dispatchPath": "crates/semantic-compiler/src/main.rs",
+    "dispatchSha256": "af0a06a8f509b5b510102dc46668aba7815270d502de02ce47daff7152ff9ab0",
+    "documentationPath": "docs/semantic-data-system/projection-cli.md",
+    "documentationSha256": "891ed7377c0482d0b037806acf482a5f12895dd98e5af6f87bf0fd117a1154cf",
+    "capabilities": ["mapped projections", "Protobuf output"],
+    "scope": "Separate project-level surface; it does not add a target to the initial compiler release matrix."
+  }
+}
