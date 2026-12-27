@@ -24,10 +24,9 @@ pub(super) const CHECKSUMS: &str = "SHA256SUMS";
 const COMMANDS: [&str; 2] = ["semantic-compiler", "module-declarations"];
 
 /// Dependencies of the TypeSpec packages that only their own command lines use.
-const UNUSED_NODE_PACKAGES: [&str; 6] = [
+const UNUSED_NODE_PACKAGES: [&str; 5] = [
     "@inquirer/prompts",
     "env-paths",
-    "semver",
     "tar",
     "vscode-languageserver-textdocument",
     "yargs",
