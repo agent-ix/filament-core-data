@@ -272,9 +272,17 @@ pub(super) fn verify_publication_draft(
 
 #[implements("FR-158-AC-8")]
 fn publication_pass(review: &PublicationReview, revision: &str) -> bool {
-    let needed: BTreeSet<_> = review.needed_operations.iter().collect();
-    let effective: BTreeSet<_> = review.effective_permissions.iter().collect();
-    let required_operations = BTreeSet::from(["contents:write"]);
+    let needed: BTreeSet<&str> = review
+        .needed_operations
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let effective: BTreeSet<&str> = review
+        .effective_permissions
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let required_operations: BTreeSet<&str> = BTreeSet::from(["contents:write"]);
     review.candidate_revision == revision
         && review.approved
         && review.route == "GitHub Releases draft promotion"
