@@ -23,6 +23,7 @@ consumer what changed, and the `$id` tells it which contract it reads.
 ## Inputs
 
 - The schema bundles in the last published version and in the repository
+- The ordered package version entries in the source changelog
 
 ## Outputs
 
@@ -32,13 +33,14 @@ consumer what changed, and the `$id` tells it which contract it reads.
 ## Behavior
 
 - The change record SHALL list each change to a published document since the
-  previous version, with one class from [FR-007](./FR-007-compatibility-and-program-gates.md):
+  preceding source changelog entry, with one class from [FR-007](./FR-007-compatibility-and-program-gates.md):
   - `breaking`: a document that the previous version accepts can be refused.
   - `additive`: every document that the previous version accepts is accepted,
     and further documents are.
   - `patch`: the same documents are accepted. A change to a description is one.
 - The package version SHALL be a Semantic Versioning 2.0.0 version, higher
-  than the previous one by the step that its highest change class requires:
+  than the immediately preceding source changelog version by the step that its highest change class requires.
+  A prepared version reserves its source version even if it was never published.
 
   | Highest class | Major version 0 | Major version 1 or higher |
   |---|---|---|
@@ -60,8 +62,9 @@ consumer what changed, and the `$id` tells it which contract it reads.
   Roll back the pair and its package locks together. Persisted v1
   documents remain on the v1 reader unless a consumer validates a
   separately qualified conversion.
-- The IR field `contractVersion` remains `2.0.0` in both bundles. A reader
-  SHALL select the schema bundle from its pinned producer or schema version.
+- The IR field `contractVersion` remains `2.0.0` in both bundles.
+- The consumer SHALL select the schema bundle identified in its pinned producer record.
+- When the producer record supplies no bundle or conflicts with a supplied schema ID, the consumer SHALL hold the document for resolution.
 - The version of the `agent-ix-semantic-schema` crate is separate. A consumer
   of the crate pins a commit.
 
@@ -69,7 +72,7 @@ consumer what changed, and the `$id` tells it which contract it reads.
 
 | ID | Criteria | Verification |
 |---|---|---|
-| FR-192-AC-1 | The first version in the change record equals the version in `schema/package.json`, each listed change has one of the three classes, and the version follows from the previous version and the highest class. | Test (TC-2655) |
+| FR-192-AC-1 | The first version in the change record equals the version in `schema/package.json`, each listed change has one of the three classes, and the version follows from the immediately preceding source changelog entry and the highest class. | Test (TC-2655) |
 | FR-192-AC-2 | The `$id` of every published schema is the base address, its contract directory and its file name. The published v1 file names and bytes match 0.6.0. | Test (TC-2656) |
 
 ## Dependencies

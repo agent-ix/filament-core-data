@@ -342,6 +342,8 @@ pub const RELATION_CARRIER_SCHEMAS: &[(&str, &str)] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ix_trace_rs::trace;
+    use sha2::{Digest, Sha256};
 
     #[test]
     fn every_generated_semantic_core_document_is_embedded_byte_exact() {
@@ -385,18 +387,42 @@ mod tests {
     }
 
     #[test]
-    fn every_embedded_schema_is_well_formed_json_with_a_matching_id() {
+    #[trace("FR-192-AC-2", "TC-2656")]
+    fn schema_namespaces_are_distinct_and_v1_matches_the_published_bundle() {
+        use std::{fs, path::Path};
+
+        let legacy = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schema/semantic/v1");
+        let mut files = fs::read_dir(legacy)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect::<Vec<_>>();
+        files.sort();
+        let mut digest = Sha256::new();
+        for path in files {
+            let name = path.file_name().unwrap().to_str().unwrap();
+            let bytes = fs::read(&path).unwrap();
+            if name.ends_with(".schema.json") {
+                let document: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(
+                    document["$id"],
+                    format!("https://schemas.agent-ix.org/filament-core-data/v1/{name}")
+                );
+            }
+            digest.update(name.as_bytes());
+            digest.update([0]);
+            digest.update(bytes);
+            digest.update([0]);
+        }
+        assert_eq!(
+            format!("{:x}", digest.finalize()),
+            "9c9eae69a61b49e80c6fe16fc45c3f6823d65e05f036b013ed05e300f011c7bc"
+        );
+
         for (name, text) in SCHEMAS {
-            assert!(
-                text.contains("\"$id\""),
-                "{name} has no $id: {text_start}",
-                text_start = &text[..text.len().min(80)]
-            );
-            assert!(
-                text.contains(&format!(
-                    "https://schemas.agent-ix.org/filament-core-data/v2/{name}"
-                )),
-                "{name}'s $id does not match its own filename"
+            let document: serde_json::Value = serde_json::from_str(text).unwrap();
+            assert_eq!(
+                document["$id"],
+                format!("https://schemas.agent-ix.org/filament-core-data/v2/{name}")
             );
         }
     }

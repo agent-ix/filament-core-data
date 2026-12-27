@@ -4,6 +4,8 @@ Each version lists the changes to the schema bundles since the
 version before it. A change is `breaking` when a document that the version
 before accepts can be refused, `additive` when further documents are accepted,
 and `patch` when the same documents are accepted.
+Source entries 0.7.0 through 0.9.0 were prepared without publication. The
+published predecessor of 0.10.0 is 0.6.0.
 
 ## 0.10.0
 

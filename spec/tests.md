@@ -2385,7 +2385,7 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2653 | `path_policies` and `path_families` refuse unknown directions, confidences, declarations and edge-field types, missing members and empty values. | Unit | P0 | FR-149-AC-15 |
 | TC-2654 | `key_product` and both forms of an artifact type's `allowed_links` are accepted, and malformed ones are refused. | Unit | P0 | FR-149-AC-16 |
 | TC-2655 | The schema package version equals the first change-record version and follows from the previous version and the highest change class. | Unit | P0 | FR-192-AC-1 |
-| TC-2656 | Every published schema document keeps the `v1` address and its file name as its `$id`. | Unit | P0 | FR-192-AC-2 |
+| TC-2656 | Each schema `$id` matches its contract directory and file name. The v1 bundle matches 0.6.0 byte for byte, and a validator can resolve v1 and v2 together. | Unit | P0 | FR-192-AC-2 |
 | TC-2657 | A member named as `serde_json` names its number or raw form is refused with its JSON pointer in JSON text and in bundle frontmatter, and the same text as a value is read | Unit | P0 | FR-063-AC-24 |
 | TC-2658 | A widened integer or string length bound classifies `conditional` in the Rust reader, a removed string length bound `additive`, and a narrowed bound `breaking` | Unit | P0 | FR-051-AC-44, FR-051-AC-47 |
 | TC-2630 | Change a field's `nullable`, `presence` and default in each direction and require the row's disposition | Unit | P0 | FR-051-AC-45 |
