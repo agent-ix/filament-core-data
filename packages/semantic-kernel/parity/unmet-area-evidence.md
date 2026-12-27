@@ -79,3 +79,15 @@ PLAT-2298 had already restored Rust's rejection of `FieldDecl.doc: null`.
 Publication of all four kernel packages remains blocked pending a separate
 owner decision. The record is
 [`publication-gate.json`](./publication-gate.json).
+
+## Remeasurement — 2026-12-27
+
+The scalar-exclusion fixture extends the corpus to 116 documents.
+The existing parity command measured the updated generated packages in run `r24961`:
+
+```text
+116/116 documents agree; 0 divergence rows, 0 unadjudicated
+```
+
+The agreement and divergence reports contain this measurement.
+The 115-document results above describe the earlier corpus.
