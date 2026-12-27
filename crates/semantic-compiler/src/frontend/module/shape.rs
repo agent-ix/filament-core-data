@@ -377,6 +377,18 @@ impl<'a> Graph<'a> {
                 .as_object_mut()
                 .expect("type definition is an object")
                 .insert("representation".into(), json!("untagged"));
+            self.types
+                .get_mut(name)
+                .expect("inserted union type")
+                .as_object_mut()
+                .expect("type definition is an object")
+                .insert(
+                    "extensions".into(),
+                    json!([{
+                        "identity":"ix://agent-ix/semantic-core/extension/untagged-union-wire-form",
+                        "version":"1.0.0","required":false,"payload":{"wireForm":"untagged"}
+                    }]),
+                );
             return Ok(id);
         }
         if let Some(branches) = schema["oneOf"].as_array() {

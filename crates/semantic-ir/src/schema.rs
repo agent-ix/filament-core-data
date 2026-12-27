@@ -1553,6 +1553,14 @@ fn type_definition(definition: &Json, at: &str, table: &mut ConstructTable<'_>, 
                 "representation is only valid on a union",
             );
         }
+        if representation.as_str() == Some("untagged")
+            && definition.get("unknownPolicy").and_then(Json::as_str) != Some("reject")
+        {
+            f.push(
+                &child(at, "unknownPolicy"),
+                "an untagged union must reject unknown variants",
+            );
+        }
     }
     let rational_value_type = rational
         && declaration_position

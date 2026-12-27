@@ -373,6 +373,10 @@ fn referenced_property_unions_and_typed_maps_lower() {
         .expect("referenced anyOf union");
     assert_eq!(union["variants"].as_array().unwrap().len(), 2);
     assert_eq!(union["representation"], "untagged");
+    assert_eq!(
+        union["extensions"][0]["identity"],
+        "ix://agent-ix/semantic-core/extension/untagged-union-wire-form"
+    );
     assert!(ir["types"].as_array().unwrap().iter().any(|ty| {
         ty["identity"] == "ix://example/widget/SchemaEstimateLevelText"
             && ty["constraints"]
