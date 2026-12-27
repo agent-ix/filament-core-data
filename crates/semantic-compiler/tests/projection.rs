@@ -375,9 +375,9 @@ fn measure_candidate_native_json_serialization() {
     const WARMUP: usize = 100;
     const BATCHES: usize = 15;
     const OPERATIONS: usize = 1_000;
-    const CANDIDATE_SOURCE_REVISION: &str = "1dcb5e827020a8525c0f5265e1ec0477f170d0e1";
+    const CANDIDATE_SOURCE_REVISION: &str = "189e1fc305ccc49ddd31ba43b339914a5a5d2e18";
     const CANDIDATE_SOURCE_ARCHIVE_SHA256: &str =
-        "17c7268c0ab0931570129f2bea6e763e7ddd9902b7d5e9b3242822aa5b872784";
+        "2e9a3c826d41f61ac2f06787d22c693ecac1b0f0856d9fc13eed040f3c88a759";
     const CANDIDATE_CARGO_LOCK_SHA256: &str =
         "8a5a8b91166dbb343924a8593880852562a8749e7a78e4d60169ad84a2026375";
 
