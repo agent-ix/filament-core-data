@@ -342,31 +342,70 @@ fn verify_compatibility_log(log: &str) -> io::Result<()> {
                 .map(str::trim)
                 .filter(|line| !line.is_empty())
                 .collect();
-            let [run, files, tests, start, duration] = lines.as_slice() else {
-                return false;
+            let (run, files, tests, start, duration, file_result) = match lines.as_slice() {
+                [run, files, tests, start, duration] => {
+                    (*run, *files, *tests, *start, *duration, None)
+                }
+                [run, file_result, files, tests, start, duration] => {
+                    (*run, *files, *tests, *start, *duration, Some(*file_result))
+                }
+                _ => return false,
             };
             let tests = tests.split_whitespace().collect::<Vec<_>>();
-            let one_selected_test_passed = match tests.as_slice() {
+            let selected_counts = match tests.as_slice() {
                 ["Tests", "1", "passed", "|", skipped, "skipped", total] => {
-                    skipped.parse::<usize>().is_ok_and(|skipped| {
+                    skipped.parse::<usize>().ok().and_then(|skipped| {
                         total
                             .strip_prefix('(')
                             .and_then(|total| total.strip_suffix(')'))
                             .and_then(|total| total.parse::<usize>().ok())
-                            == Some(skipped + 1)
+                            .filter(|total| skipped.checked_add(1) == Some(*total))
+                            .map(|total| (skipped, total))
                     })
                 }
-                _ => false,
+                _ => None,
             };
+            let Some((skipped, total)) = selected_counts else {
+                return false;
+            };
+            let valid_file_result =
+                file_result.is_none_or(|line| valid_conformance_file_result(line, skipped, total));
             run.starts_with("RUN  v")
                 && files
                     .split_whitespace()
                     .eq(["Test", "Files", "1", "passed", "(1)"])
-                && one_selected_test_passed
+                && valid_file_result
                 && start.starts_with("Start at ")
                 && duration.starts_with("Duration ")
         });
     require(filtered_pass, "conformance-corpus")
+}
+
+fn valid_conformance_file_result(
+    line: &str,
+    expected_skipped: usize,
+    expected_total: usize,
+) -> bool {
+    let Some(line) = line.strip_prefix("✓ test/conformance-corpus.test.ts (") else {
+        return false;
+    };
+    let Some((counts, elapsed)) = line.split_once(") ") else {
+        return false;
+    };
+    let Some(elapsed) = elapsed.strip_suffix("ms") else {
+        return false;
+    };
+    let Some((tests, skipped)) = counts.split_once(" tests | ") else {
+        return false;
+    };
+    tests
+        .parse::<usize>()
+        .is_ok_and(|tests| tests == expected_total)
+        && skipped
+            .strip_suffix(" skipped")
+            .and_then(|skipped| skipped.parse::<usize>().ok())
+            == Some(expected_skipped)
+        && elapsed.parse::<u64>().is_ok()
 }
 
 #[cfg(test)]
@@ -423,6 +462,11 @@ mod tests {
             "Archived compatibility checks completed\n",
         );
         assert!(verify_compatibility_log(log).is_ok());
+        let actual_vitest_file_result = log.replace(
+            " RUN  v5.1.2 /archive/source\n",
+            " RUN  v5.1.2 /archive/source\n ✓ test/conformance-corpus.test.ts (109 tests | 108 skipped) 30ms\n",
+        );
+        assert!(verify_compatibility_log(&actual_vitest_file_result).is_ok());
         for invalid in [
             log.replace("TC-298", "TC-299"),
             log.replace(" --no-color", ""),
@@ -435,8 +479,32 @@ mod tests {
             ),
             log.replace("Tests  1 passed", "Tests  1 passed | 1 failed"),
             log.replace(
+                "108 skipped (109)",
+                &format!("{} skipped ({})", usize::MAX, usize::MAX),
+            ),
+            log.replace(
                 " Test Files",
                 "pnpm exec vitest run other.test.ts\n Test Files",
+            ),
+            actual_vitest_file_result.replace(
+                "✓ test/conformance-corpus.test.ts (109 tests | 108 skipped) 30ms",
+                "✓ test/other.test.ts (109 tests | 108 skipped) 30ms",
+            ),
+            actual_vitest_file_result.replace(
+                "✓ test/conformance-corpus.test.ts (109 tests | 108 skipped) 30ms",
+                "✓ test/conformance-corpus.test.ts (109 tests | 108 skipped) 30ms\nextra output",
+            ),
+            actual_vitest_file_result.replace(
+                "✓ test/conformance-corpus.test.ts (109 tests | 108 skipped) 30ms",
+                "✓ test/conformance-corpus.test.ts (109 tests | 108 skipped) 30ms\n✓ test/conformance-corpus.test.ts (109 tests | 108 skipped) 30ms",
+            ),
+            actual_vitest_file_result.replace(
+                "109 tests | 108 skipped",
+                "109 tests | 0 skipped",
+            ),
+            actual_vitest_file_result.replace(
+                "109 tests | 108 skipped",
+                "110 tests | 108 skipped",
             ),
             log.replace("      Tests", "      Tests  1 failed (1)\n      Tests"),
         ] {
