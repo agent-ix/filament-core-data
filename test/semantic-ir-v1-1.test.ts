@@ -552,6 +552,7 @@ const CLOSED_KEYWORDS = [
 	"minLength",
 	"maxLength",
 	"enumValues",
+	"notEnumValues",
 	"nonEmpty",
 	"unique",
 	"format",

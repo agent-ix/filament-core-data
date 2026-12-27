@@ -31,23 +31,6 @@
 			},
 			"constraints": [
 				{
-					"identity": "ix://agent-ix/assurance/constraint/text-excluded-value",
-					"keyword": "notEnumValues",
-					"operands": {
-						"values": ["blocked"]
-					},
-					"appliesTo": "ix://agent-ix/assurance/Text",
-					"diagnosticCode": "agent-ix.assurance.TEXT_EXCLUDED_VALUE",
-					"origin": {
-						"source": {
-							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
-							"path": "types/text.tsp",
-							"startLine": 1,
-							"startColumn": 1
-						}
-					}
-				},
-				{
 					"identity": "ix://agent-ix/assurance/constraint/text-min-length",
 					"keyword": "minLength",
 					"operands": {
@@ -145,6 +128,23 @@
 							"path": "types/text.tsp",
 							"startLine": 7,
 							"startColumn": 3
+						}
+					}
+				},
+				{
+					"identity": "ix://agent-ix/assurance/constraint/text-excluded-value",
+					"keyword": "notEnumValues",
+					"operands": {
+						"values": ["blocked"]
+					},
+					"appliesTo": "ix://agent-ix/assurance/Text",
+					"diagnosticCode": "agent-ix.assurance.TEXT_EXCLUDED_VALUE",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+							"path": "types/text.tsp",
+							"startLine": 1,
+							"startColumn": 1
 						}
 					}
 				}
