@@ -416,6 +416,33 @@ fn typed_boolean_const_lowers_to_a_boolean_scalar_constraint() {
     }));
 }
 
+#[trace("FR-155-AC-13")]
+#[test]
+fn referenced_field_constraints_remain_on_the_field() {
+    let provider = json!({
+        "$id":"https://example.org/NonBlankText.json",
+        "type":"string",
+        "minLength":1
+    });
+    let ir = lower(
+        json!([{"name":"item","data_schema":{"type":"object","properties":{
+            "name":{"$ref":"https://example.org/NonBlankText.json","pattern":"\\S"}
+        },"required":["name"]}}]),
+        &BTreeMap::from([("schemas/NonBlankText.json".into(), provider)]),
+    )
+    .unwrap();
+    let field = ir["types"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|ty| ty["kind"] == "record")
+        .unwrap()["fields"][0]
+        .clone();
+    assert_eq!(field["typeRef"], "ix://example/widget/SchemaNonBlankText");
+    assert_eq!(field["constraints"][0]["keyword"], "pattern");
+    assert_eq!(field["constraints"][0]["operands"]["regex"], "\\S");
+}
+
 #[trace("TC-2052", "FR-155-AC-8")]
 #[test]
 fn an_untyped_element_does_not_make_the_collection_nullable() {

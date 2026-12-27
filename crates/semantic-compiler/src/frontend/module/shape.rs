@@ -16,6 +16,17 @@ fn annotation(key: &str) -> bool {
 // array element cannot be represented by the collection's nullable flag.
 #[implements("FR-155-AC-9")]
 fn property_shape(schema: &Value) -> Result<(Cow<'_, Value>, bool), &'static str> {
+    if schema["$ref"].is_string()
+        && schema.as_object().is_some_and(|object| {
+            object.keys().all(|key| {
+                key == "$ref"
+                    || annotation(key)
+                    || matches!(key.as_str(), "pattern" | "minLength" | "maxLength")
+            })
+        })
+    {
+        return Ok((Cow::Borrowed(schema), false));
+    }
     let Some(alternatives) = schema.get("anyOf") else {
         return Ok((Cow::Borrowed(schema), false));
     };
@@ -204,6 +215,11 @@ impl<'a> Graph<'a> {
                 if key == keyword || annotation(key) {
                     continue;
                 }
+                if keyword == "$ref"
+                    && matches!(key.as_str(), "pattern" | "minLength" | "maxLength")
+                {
+                    continue;
+                }
                 if matches!(keyword, "enum" | "const")
                     && key == "type"
                     && (schema["type"] == "string"
@@ -285,12 +301,40 @@ impl<'a> Graph<'a> {
             };
             let nullable =
                 nullable_ref || (!array && item.as_object().is_some_and(|v| v.is_empty()));
+            let (reference, constraints) = if item["$ref"].is_string() {
+                let mut reference = item.clone();
+                let mut constraints = Vec::new();
+                for keyword in ["pattern", "minLength", "maxLength"] {
+                    if let Some(value) = item.get(keyword) {
+                        let field_id = format!("{}/{key}", self.identity(name));
+                        let operands = if keyword == "pattern" {
+                            json!({"regex":value,"dialect":"ecma-262"})
+                        } else {
+                            json!({"value":value})
+                        };
+                        constraints.push(json!({"identity":format!("{field_id}/constraint/{keyword}"),
+                            "keyword":keyword,"appliesTo":field_id,"operands":operands,
+                            "diagnosticCode":format!("agent-ix.compiler.{}", keyword.to_ascii_uppercase()),
+                            "origin":self.origin(path)}));
+                        reference
+                            .as_object_mut()
+                            .expect("schema object")
+                            .remove(keyword);
+                    }
+                }
+                (reference, constraints)
+            } else {
+                (item.clone(), Vec::new())
+            };
             let target = self
-                .reference(&site, path, item)
+                .reference(&site, path, &reference)
                 .map_err(|e| format!("{path}/properties/{key}: {e}"))?;
-            fields.push(json!({"identity":format!("{}/{key}",self.identity(name)), "name":key,
+            fields.push(
+                json!({"identity":format!("{}/{key}",self.identity(name)), "name":key,
                 "typeRef":target,"presence":if is_required {"required"} else {"optional"},
-                "nullable":nullable,"defaultKind":"none","origin":self.origin(path),"multiplicity":bounds}));
+                "nullable":nullable,"defaultKind":"none","constraints":constraints,
+                "origin":self.origin(path),"multiplicity":bounds}),
+            );
         }
         self.insert(
             name,
