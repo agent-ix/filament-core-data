@@ -2136,7 +2136,7 @@ fn tc_1785_an_engine_declaration_the_construct_cannot_lower_refuses_the_artifact
                     "| sku | String | 1 | pattern: /^[A-Z0-9-]+$/ | required | quantity |",
                 )
             }),
-            "it declares Presence, Subsets or Redefines cells, which no member of the construct lowers",
+            "it declares Presence, Subsets, Redefines or link cells, which no member of the construct lowers",
         ),
         (
             "SM_001",

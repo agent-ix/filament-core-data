@@ -898,9 +898,9 @@ fn unlowered_model_feature(
             field_features.iter().flatten().any(|feature| {
                 feature.subsets.is_some()
                     || feature.redefines.is_some()
-                    || (feature.presence.is_some() && !lowers_fields)
+                    || ((feature.presence.is_some() || feature.links.is_some()) && !lowers_fields)
             }),
-            "Presence, Subsets or Redefines cells",
+            "Presence, Subsets, Redefines or link cells",
             false,
         ),
         (
