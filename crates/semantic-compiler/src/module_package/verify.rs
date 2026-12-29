@@ -95,7 +95,10 @@ pub fn inspect_publication(
         } else {
             Check::Checksum
         };
-        Refusal::new(check, format!("{}: {error}", recorded.codec.path().display()))
+        Refusal::new(
+            check,
+            format!("{}: {error}", recorded.codec.path().display()),
+        )
     })?;
     publication_inventory(&recorded, bundle)?;
     Ok(recorded)
@@ -137,7 +140,10 @@ fn publication_inventory(recorded: &NativeRelease, bundle: &Path) -> Result<()> 
         {
             return Err(Refusal::new(
                 Check::Contents,
-                format!("{} is not a regular publication asset", entry.path().display()),
+                format!(
+                    "{} is not a regular publication asset",
+                    entry.path().display()
+                ),
             ));
         }
         found.insert(PathBuf::from(entry.file_name()));
@@ -394,12 +400,12 @@ fn provenance(language: Language, root: &Path, names: &Names, recorded: &Provena
 
 #[cfg(test)]
 mod publication_tests {
-    use super::inspect_publication;
     use super::super::pack::Names;
     use super::super::{
         record, ArchiveSource, Check, Compiler, Language, ModuleSource, NativeRelease, Origin,
         Package, Provenance, Result, RELEASE,
     };
+    use super::inspect_publication;
     use crate::release_support::Artifact;
     use ix_trace_rs::trace;
     use std::collections::BTreeMap;
@@ -443,7 +449,11 @@ mod publication_tests {
                 language,
                 Package {
                     name: name.to_owned(),
-                    archive: artifact(root.path(), archive, b"not unpacked by publication inspection"),
+                    archive: artifact(
+                        root.path(),
+                        archive,
+                        b"not unpacked by publication inspection",
+                    ),
                     members: Vec::new(),
                 },
             );
@@ -484,7 +494,12 @@ mod publication_tests {
         (root, recorded, digest)
     }
 
-    fn inspect(root: &Path, digest: &str, version: &str, module_commit: &str) -> Result<NativeRelease> {
+    fn inspect(
+        root: &Path,
+        digest: &str,
+        version: &str,
+        module_commit: &str,
+    ) -> Result<NativeRelease> {
         inspect_publication(
             root,
             digest,
@@ -571,7 +586,8 @@ mod publication_tests {
 
         let (root, _, digest) = staged();
         fs::write(
-            root.path().join("agent-ix-spec-objects-business-0.16.2.crate"),
+            root.path()
+                .join("agent-ix-spec-objects-business-0.16.2.crate"),
             b"changed package bytes",
         )
         .unwrap();
@@ -597,7 +613,11 @@ mod publication_tests {
         );
 
         let (root, _, digest) = staged();
-        fs::write(root.path().join("unexpected.txt"), b"unlisted release asset").unwrap();
+        fs::write(
+            root.path().join("unexpected.txt"),
+            b"unlisted release asset",
+        )
+        .unwrap();
         assert_eq!(
             inspect(root.path(), &digest, VERSION, MODULE_COMMIT)
                 .unwrap_err()
@@ -622,7 +642,11 @@ mod publication_tests {
         );
 
         let (root, mut recorded, _) = staged();
-        recorded.packages.get_mut(&Language::TypeScript).unwrap().name = "wrong-name".to_owned();
+        recorded
+            .packages
+            .get_mut(&Language::TypeScript)
+            .unwrap()
+            .name = "wrong-name".to_owned();
         record::store(&root.path().join(RELEASE), &recorded).unwrap();
         let manifest = fs::read(root.path().join(RELEASE)).unwrap();
         let digest = super::super::compiler::sha256(&manifest);

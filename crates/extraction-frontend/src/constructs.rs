@@ -1518,7 +1518,7 @@ pub(crate) fn bind_state_fields(
 pub(crate) fn assign_owners(
     pending: &mut Vec<Pending>,
     mut refused: BTreeSet<String>,
-    of_the_bundle: &BTreeSet<String>,
+    of_the_bundle: &str,
 ) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     loop {
@@ -1544,9 +1544,9 @@ pub(crate) fn assign_owners(
         let mut round: Vec<(Pending, String)> = Vec::new();
         let mut kept = Vec::with_capacity(pending.len());
         for mut item in pending.drain(..) {
-            let to_nothing =
-                |target: &str| of_the_bundle.contains(target) && !lowered.contains(target);
-            let rule = match field_link(&item.lowering.definition, to_nothing) {
+            let to_no_type =
+                |target: &str| target.starts_with(of_the_bundle) && !lowered.contains(target);
+            let rule = match field_link(&item.lowering.definition, to_no_type) {
                 Some((locus, rule)) => {
                     item.head = locus;
                     Some(rule)
@@ -1604,12 +1604,12 @@ fn composite_owners(pending: &[Pending]) -> BTreeMap<String, Vec<Owner>> {
     owners
 }
 
-/// The first link of a field to an artifact of the bundle that lowers to
-/// nothing, with the field's locus.
+/// The first link of a field to an artifact of the bundle that lowers to no
+/// type, with the field's locus.
 #[implements("FR-093-AC-15")]
 fn field_link(
     definition: &TypeDefinition,
-    to_nothing: impl Fn(&str) -> bool,
+    to_no_type: impl Fn(&str) -> bool,
 ) -> Option<(Locus, String)> {
     definition.fields.iter().flatten().find_map(|field| {
         let links = field
@@ -1622,12 +1622,12 @@ fn field_link(
             .filter_map(|link| link["targets"].as_array())
             .flatten()
             .filter_map(Value::as_str)
-            .find(|target| to_nothing(target))?;
+            .find(|target| to_no_type(target))?;
         let Origin::Source(locus) = &field.origin;
         Some((
             locus.clone(),
             format!(
-                "its field `{}` links to {target}, which lowers to nothing",
+                "its field `{}` links to {target}, which lowers to no type",
                 field.name
             ),
         ))

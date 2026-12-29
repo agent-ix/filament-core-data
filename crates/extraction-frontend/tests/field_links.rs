@@ -57,11 +57,12 @@ fn lifted_with(root: &Path, linked: bool, change: impl Fn(&Path)) -> LiftOutcome
     assert!(text.contains(TOKEN) && text.contains(links));
     text = text.replacen(
         links,
-        &format!("{links}    carries: [value_object]\n    reads: [value_object]\n"),
+        &format!("{links}    carries: [value_object]\n    reads: [value_object, entity]\n"),
         1,
     );
     if linked {
         text = text.replace(TOKEN, &format!("{TOKEN}, field-links"));
+        text = text.replace("imports: {}", "imports: { agent-ix/elsewhere: 1.0.0 }");
     }
     fs::write(manifest, text).expect("write manifest");
     for path in &mut request.module_roots {
@@ -166,9 +167,16 @@ fn tc_2685_a_link_column_blocks_without_the_mapping() {
 
 #[trace("TC-2685", "FR-093-AC-15")]
 #[test]
-fn tc_2685_a_link_to_a_type_that_lowers_to_nothing_refuses_the_entity() {
+fn tc_2685_a_link_to_an_artifact_that_lowers_to_no_type_refuses_the_entity() {
     let root = tempfile::tempdir().expect("scratch");
     let outcome = lifted_with(root.path(), true, |functional| {
+        // It links to the basket, so it goes with it.
+        let shelf = "---\nid: FR-002\ntitle: Shelf\nobject: entity\ntype: entity\n---\n\n\
+                     # FR-002\n\n## Description\n\nA shelf.\n\n## Properties\n\n\
+                     | Field | Type | Multiplicity | Constraints | Reads |\n\
+                     | --- | --- | --- | --- | --- |\n\
+                     | id | UUID | 1 | identity | |\n| place | String | 1 | | FR-001 |\n";
+        fs::write(functional.join("FR-002-shelf.md"), shelf).expect("write shelf");
         let label = functional.join("VO-002.md");
         let text = fs::read_to_string(&label).expect("read label");
         let (head, _) = text.split_once("| Field").expect("table");
@@ -184,7 +192,38 @@ fn tc_2685_a_link_to_a_type_that_lowers_to_nothing_refuses_the_entity() {
         .iter()
         .find(|diagnostic| diagnostic.message.contains("its field `contact` links to"))
         .unwrap_or_else(|| panic!("no refusal names the link: {diagnostics:?}"));
-    assert!(refusal.message.contains("/VO-002, which lowers to nothing"));
+    assert!(refusal.message.contains("/VO-002, which lowers to no type"));
     let locus = refusal.locus.as_ref().expect("the row");
     assert!(locus.path.ends_with("FR-001-basket.md"), "{locus:?}");
+    let basket = root.path().join("bundle/spec/functional/FR-001-basket.md");
+    let text = fs::read_to_string(basket).expect("read basket");
+    let row = text.lines().position(|line| line.starts_with("| contact"));
+    assert_eq!(Some(locus.start_line - 1), row);
+    let shelf = "its field `place` links to";
+    assert!(
+        diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains(shelf)
+                && diagnostic
+                    .message
+                    .contains("/FR-001, which lowers to no type")),
+        "{diagnostics:?}"
+    );
+}
+
+#[trace("TC-2685", "FR-093-AC-15")]
+#[test]
+fn tc_2685_a_link_out_of_the_bundle_lifts() {
+    let root = tempfile::tempdir().expect("scratch");
+    let outside = "ix://agent-ix/elsewhere/VO-009";
+    let outcome = lifted_with(root.path(), true, |functional| {
+        let basket = functional.join("FR-001-basket.md");
+        let text = fs::read_to_string(&basket).expect("read basket");
+        fs::write(&basket, text.replace("VO-002, VO-001", outside)).expect("write basket");
+    });
+    let LiftOutcome::Written { document, .. } = outcome else {
+        panic!("the link out of the bundle did not lift: {outcome:?}");
+    };
+    let document = String::from_utf8(document).expect("text");
+    assert!(document.contains(outside), "{document}");
 }
