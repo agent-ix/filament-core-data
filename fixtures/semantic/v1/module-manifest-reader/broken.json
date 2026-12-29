@@ -445,5 +445,155 @@
 		"set": "/traceability/trace_tags/implements/11/syntax",
 		"value": "go_call",
 		"refused_at": "/traceability/trace_tags/implements/11"
+	},
+	{
+		"rule": "field limit with an undeclared member",
+		"set": "/traceability/field_limits/0/unit",
+		"value": "days",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "field limit without from",
+		"remove": "/traceability/field_limits/0/from",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "field limit without at_most",
+		"remove": "/traceability/field_limits/0/at_most",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "field with three parts",
+		"set": "/traceability/field_limits/0/field",
+		"value": "a.b.c",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "field with a blank part",
+		"set": "/traceability/field_limits/0/field",
+		"value": "a. ",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "null link",
+		"set": "/traceability/field_limits/0/link",
+		"value": null,
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "null selector of a field limit",
+		"set": "/traceability/field_limits/0/where",
+		"value": null,
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "limit with an amount and a time",
+		"set": "/traceability/field_limits/0/at_most/time",
+		"value": "created",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "limit with neither an amount nor a time",
+		"remove": "/traceability/field_limits/0/at_most/amount",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "added amount without a unit",
+		"remove": "/traceability/field_limits/1/at_most/unit",
+		"refused_at": "/traceability/field_limits/1"
+	},
+	{
+		"rule": "unit without an added amount",
+		"remove": "/traceability/field_limits/1/at_most/plus",
+		"refused_at": "/traceability/field_limits/1"
+	},
+	{
+		"rule": "unknown unit",
+		"set": "/traceability/field_limits/1/at_most/unit",
+		"value": "weeks",
+		"refused_at": "/traceability/field_limits/1"
+	},
+	{
+		"rule": "link beside a time alone",
+		"set": "/traceability/field_limits/2/link",
+		"value": { "edges": ["implements"], "direction": "outgoing", "to": "US" },
+		"refused_at": "/traceability/field_limits/2"
+	},
+	{
+		"rule": "link without edges",
+		"remove": "/traceability/field_limits/0/link/edges",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "link without a target",
+		"set": "/traceability/field_limits/0/link/to",
+		"value": [],
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "link direction either",
+		"set": "/traceability/field_limits/0/link/direction",
+		"value": "either",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "field limit check with a colon",
+		"set": "/traceability/field_limits/0/check",
+		"value": "a:b",
+		"refused_at": "/traceability/field_limits/0"
+	},
+	{
+		"rule": "row order without a section",
+		"remove": "/traceability/row_order/0/section",
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "row order with an empty section list",
+		"set": "/traceability/row_order/0/section",
+		"value": [],
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "blank order column",
+		"set": "/traceability/row_order/0/order_column",
+		"value": " ",
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "row order without after",
+		"remove": "/traceability/row_order/0/after",
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "row order without check",
+		"remove": "/traceability/row_order/0/check",
+		"refused_at": "/traceability/row_order/0"
+	},
+	{
+		"rule": "agreement with neither reaches nor lists",
+		"remove": "/traceability/link_agreement/0/reaches",
+		"refused_at": "/traceability/link_agreement/0"
+	},
+	{
+		"rule": "agreement with reaches and lists",
+		"set": "/traceability/link_agreement/0/lists",
+		"value": { "section": "Stories", "item_column": "Story" },
+		"refused_at": "/traceability/link_agreement/0"
+	},
+	{
+		"rule": "agreement without a subject",
+		"remove": "/traceability/link_agreement/0/subject",
+		"refused_at": "/traceability/link_agreement/0"
+	},
+	{
+		"rule": "item table without a column",
+		"remove": "/traceability/link_agreement/1/lists/item_column",
+		"refused_at": "/traceability/link_agreement/1"
+	},
+	{
+		"rule": "item table with an undeclared member",
+		"set": "/traceability/link_agreement/1/lists/order_column",
+		"value": "Step",
+		"refused_at": "/traceability/link_agreement/1"
 	}
 ]

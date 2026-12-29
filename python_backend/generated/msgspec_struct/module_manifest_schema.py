@@ -11,6 +11,9 @@ from msgspec import UNSET, Meta, Struct, UnsetType, field
 type ClauseSet = Annotated[str, Meta(min_length=1)]
 
 
+type CrosswalkSet = Annotated[str, Meta(min_length=1)]
+
+
 class DependsOnItem(Struct):
     name: Annotated[str, Meta(min_length=1)]
     version_range: Annotated[str, Meta(min_length=1)]
@@ -476,6 +479,82 @@ type To = Annotated[
 ]
 
 
+class Unit(Enum):
+    minutes = 'minutes'
+    hours = 'hours'
+    days = 'days'
+
+
+class FieldLimitBound1(Struct):
+    amount: Annotated[
+        str,
+        Meta(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ]
+    plus: (
+        Annotated[
+            str,
+            Meta(
+                description='`key` or `key.member`.',
+                pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    time: (
+        Annotated[
+            str,
+            Meta(
+                description='`key` or `key.member`.',
+                pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    unit: Unit | UnsetType = UNSET
+
+
+class FieldLimitBound2(Struct):
+    time: Annotated[
+        str,
+        Meta(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ]
+    amount: (
+        Annotated[
+            str,
+            Meta(
+                description='`key` or `key.member`.',
+                pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    plus: (
+        Annotated[
+            str,
+            Meta(
+                description='`key` or `key.member`.',
+                pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    unit: Unit | UnsetType = UNSET
+
+
+type FieldLimitBound = Annotated[
+    FieldLimitBound1 | FieldLimitBound2,
+    Meta(
+        description='An amount on the limiting record, or a time on the judged record with an optional amount on the limiting record added to it.'
+    ),
+]
+
+
 class FlowAddRemediation(Struct):
     direction: EdgeDirection
     edge: Annotated[str, Meta(pattern='\\S')]
@@ -502,6 +581,15 @@ class GrammarEntry(Struct):
     description: str | UnsetType = UNSET
     doc_kinds: list[DocKind] | UnsetType = UNSET
     version: Annotated[str, Meta(min_length=1)] | UnsetType = UNSET
+
+
+type Section1 = Annotated[
+    str,
+    Meta(
+        description='Heading, or any-of list of headings, the table lives under.',
+        min_length=1,
+    ),
+]
 
 
 class KeyProduct(Struct):
@@ -636,7 +724,7 @@ class LocatorAssert(Struct):
     ) = UNSET
 
 
-class From2(StrEnum):
+class From5(StrEnum):
     frontmatter_field = 'frontmatter_field'
     section_body = 'section_body'
     code_block = 'code_block'
@@ -646,7 +734,7 @@ class From2(StrEnum):
 
 
 class LocatorPrimitive(Struct):
-    from_: From2 = field(name='from')
+    from_: From5 = field(name='from')
     assert_: LocatorAssert | UnsetType = field(name='assert', default=UNSET)
     regex: str | UnsetType = UNSET
     required: bool | UnsetType = True
@@ -659,6 +747,15 @@ type NameList = Annotated[list[NameListItem], Meta(min_length=1)]
 
 
 type Role = Annotated[str, Meta(min_length=1)]
+
+
+type Section2 = Annotated[
+    str,
+    Meta(
+        description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.',
+        min_length=1,
+    ),
+]
 
 
 class OrderFrom(Struct):
@@ -744,6 +841,19 @@ class PropertyIdiomEntry(Struct):
     category: str | UnsetType = UNSET
 
 
+type To1 = Annotated[
+    str, Meta(description='Archetypes of the records reached.', pattern='\\S')
+]
+
+
+class RecordLink(Struct):
+    direction: EdgeDirection
+    edges: NameList
+    to: Annotated[
+        To1 | NameList, Meta(description='Archetypes of the records reached.')
+    ]
+
+
 class RecordValidation(Struct):
     locate_absence_at: Annotated[str, Meta(min_length=1)]
     schema: Annotated[str, Meta(min_length=1)]
@@ -754,7 +864,7 @@ type RecordVersion = Annotated[
 ]
 
 
-type From3 = Annotated[
+type From6 = Annotated[
     str, Meta(description='Archetypes of the judged documents.', pattern='\\S')
 ]
 
@@ -776,6 +886,21 @@ type ToItem = Annotated[str, Meta(min_length=1)]
 
 class RoleEntry(Struct):
     description: Annotated[str, Meta(min_length=1)]
+
+
+type From7 = Annotated[
+    str,
+    Meta(description='Archetypes of the documents that hold the table.', pattern='\\S'),
+]
+
+
+type Section4 = Annotated[
+    str,
+    Meta(
+        description='Heading, or any-of list of headings, the table lives under.',
+        min_length=1,
+    ),
+]
 
 
 type SectionListItem = Annotated[str, Meta(min_length=1)]
@@ -911,7 +1036,7 @@ class Evidence(Enum):
     reference_only = 'reference-only'
 
 
-class From4(Enum):
+class From8(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
@@ -930,6 +1055,15 @@ type IdColumn = Annotated[
 type RequiredReference = Annotated[str, Meta(pattern='\\S')]
 
 
+type Section5 = Annotated[
+    str,
+    Meta(
+        description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.',
+        min_length=1,
+    ),
+]
+
+
 class TraceTarget1(Struct):
     archetype: Annotated[str, Meta(min_length=1)]
     id_column: Annotated[
@@ -940,7 +1074,7 @@ class TraceTarget1(Struct):
     ]
     name: Annotated[str, Meta(min_length=1)]
     section: Annotated[
-        Section | SectionList,
+        Section5 | SectionList,
         Meta(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
@@ -950,7 +1084,7 @@ class TraceTarget1(Struct):
         Annotated[Evidence, Meta(description='Defaults to source.')] | UnsetType
     ) = UNSET
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
-    from_: Annotated[From4, Meta(description='Defaults to table_row.')] | UnsetType = field(
+    from_: Annotated[From8, Meta(description='Defaults to table_row.')] | UnsetType = field(
         name='from', default=UNSET
     )
     parent_id_column: (
@@ -991,7 +1125,7 @@ class TraceTarget1(Struct):
     ) = UNSET
 
 
-class From5(Enum):
+class From9(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
@@ -1002,7 +1136,7 @@ class From5(Enum):
 
 class TraceTarget2(Struct):
     archetype: Annotated[str, Meta(min_length=1)]
-    from_: Annotated[From5, Meta(description='Defaults to table_row.')] = field(
+    from_: Annotated[From9, Meta(description='Defaults to table_row.')] = field(
         name='from'
     )
     name: Annotated[str, Meta(min_length=1)]
@@ -1014,7 +1148,7 @@ class TraceTarget2(Struct):
         ),
     ]
     section: Annotated[
-        Section | SectionList,
+        Section5 | SectionList,
         Meta(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
@@ -1061,7 +1195,7 @@ class TraceTarget2(Struct):
     ) = UNSET
 
 
-class From6(Enum):
+class From10(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
@@ -1071,7 +1205,7 @@ class From6(Enum):
 
 class TraceTarget3(Struct):
     archetype: Annotated[str, Meta(min_length=1)]
-    from_: Annotated[From6, Meta(description='Defaults to table_row.')] = field(
+    from_: Annotated[From10, Meta(description='Defaults to table_row.')] = field(
         name='from'
     )
     name: Annotated[str, Meta(min_length=1)]
@@ -1127,7 +1261,7 @@ class TraceTarget3(Struct):
     ) = UNSET
     section: (
         Annotated[
-            Section | SectionList,
+            Section5 | SectionList,
             Meta(
                 description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
             ),
@@ -1190,7 +1324,7 @@ class VocabularyCoverage(Struct):
     justified_absence_field: str | UnsetType = UNSET
 
 
-type From7 = Annotated[
+type From11 = Annotated[
     str, Meta(description='Archetypes of the judged documents.', pattern='\\S')
 ]
 
@@ -1207,7 +1341,7 @@ class VocabularyRule(Struct):
         ),
     ]
     field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
-    from_: Annotated[From7 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+    from_: Annotated[From11 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
         name='from'
     )
     name: Annotated[str, Meta(pattern='\\S')]
@@ -1354,6 +1488,16 @@ class FlowStep(Struct):
     ) = UNSET
 
 
+class ItemTable(Struct):
+    item_column: Annotated[
+        str, Meta(description='Column naming the listed record.', pattern='\\S')
+    ]
+    section: Annotated[
+        Section1 | SectionList,
+        Meta(description='Heading, or any-of list of headings, the table lives under.'),
+    ]
+
+
 type Locator1 = Annotated[
     list[LocatorPrimitive],
     Meta(
@@ -1396,7 +1540,7 @@ class ObligationSource1(Struct):
     parameters: dict[str, str] | UnsetType = UNSET
     section: (
         Annotated[
-            Section | SectionList,
+            Section2 | SectionList,
             Meta(
                 description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
             ),
@@ -1412,7 +1556,7 @@ class ObligationSource2(Struct):
     ]
     name: Annotated[str, Meta(min_length=1)]
     section: Annotated[
-        Section | SectionList,
+        Section2 | SectionList,
         Meta(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
@@ -1450,6 +1594,36 @@ class PathPolicy(Struct):
     ]
     id: Annotated[str, Meta(min_length=1)]
     version: Annotated[str, Meta(min_length=1)]
+
+
+class RowOrder(Struct):
+    after: Annotated[
+        RecordLink,
+        Meta(
+            description='From a listed record to each record that must come before it.'
+        ),
+    ]
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[From7 | NameList, Meta(description='Archetypes of the documents that hold the table.')] = field(
+        name='from'
+    )
+    item_column: Annotated[
+        str, Meta(description='Column naming the listed record.', pattern='\\S')
+    ]
+    name: Annotated[str, Meta(pattern='\\S')]
+    order_column: Annotated[
+        str, Meta(description='Column holding the order number.', pattern='\\S')
+    ]
+    section: Annotated[
+        Section4 | SectionList,
+        Meta(description='Heading, or any-of list of headings, the table lives under.'),
+    ]
 
 
 class WhereSelector(Struct):
@@ -1496,11 +1670,119 @@ class BodyExtraction(Struct):
     emit_edges: list[EmitEdge] | UnsetType = UNSET
 
 
+class FieldLimit(Struct):
+    at_most: FieldLimitBound
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    field_: Annotated[str, Meta(description='The field held to the limit: `key` or `key.member`.', pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$')] = field(
+        name='field'
+    )
+    from_: Annotated[From1 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+        name='from'
+    )
+    name: Annotated[str, Meta(pattern='\\S')]
+    link: (
+        Annotated[
+            RecordLink,
+            Meta(
+                description='The hop to the limiting record. Without one it is the judged record.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    where: WhereSelector | UnsetType = UNSET
+
+
 type FlowPath = Annotated[
     list[FlowStep],
     Meta(
         description='Steps from the subject document; no steps means the subject itself.',
         max_length=2,
+    ),
+]
+
+
+class LinkAgreement1(Struct):
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[From1 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+        name='from'
+    )
+    link: Annotated[
+        RecordLink,
+        Meta(
+            description='From the judged record to the records that must concern it too.'
+        ),
+    ]
+    name: Annotated[str, Meta(pattern='\\S')]
+    reaches: Annotated[
+        RecordLink,
+        Meta(description='What a linked record concerns, through its own links.'),
+    ]
+    subject: Annotated[
+        RecordLink,
+        Meta(description='From the judged record to the one record it concerns.'),
+    ]
+    lists: (
+        Annotated[
+            ItemTable,
+            Meta(description='What a linked record concerns, as the rows of a table.'),
+        ]
+        | UnsetType
+    ) = UNSET
+    where: WhereSelector | UnsetType = UNSET
+
+
+class LinkAgreement2(Struct):
+    check: Annotated[
+        str,
+        Meta(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[From1 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+        name='from'
+    )
+    link: Annotated[
+        RecordLink,
+        Meta(
+            description='From the judged record to the records that must concern it too.'
+        ),
+    ]
+    lists: Annotated[
+        ItemTable,
+        Meta(description='What a linked record concerns, as the rows of a table.'),
+    ]
+    name: Annotated[str, Meta(pattern='\\S')]
+    subject: Annotated[
+        RecordLink,
+        Meta(description='From the judged record to the one record it concerns.'),
+    ]
+    reaches: (
+        Annotated[
+            RecordLink,
+            Meta(description='What a linked record concerns, through its own links.'),
+        ]
+        | UnsetType
+    ) = UNSET
+    where: WhereSelector | UnsetType = UNSET
+
+
+type LinkAgreement = Annotated[
+    LinkAgreement1 | LinkAgreement2,
+    Meta(
+        description='The records that a record links to concern the record that it concerns itself (quire-rs FR-109).'
     ),
 ]
 
@@ -1558,7 +1840,7 @@ class RequiredField(Struct):
         ),
     ]
     field_: Annotated[str, Meta(pattern='\\S')] = field(name='field')
-    from_: Annotated[From3 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
+    from_: Annotated[From6 | NameList, Meta(description='Archetypes of the judged documents.')] = field(
         name='from'
     )
     name: Annotated[str, Meta(pattern='\\S')]
@@ -1743,7 +2025,9 @@ class TraceabilityModel(Struct):
         | UnsetType
     ) = UNSET
     field_consistency: list[FieldConsistency] | UnsetType = UNSET
+    field_limits: list[FieldLimit] | UnsetType = UNSET
     flow_rules: list[FlowRule] | UnsetType = UNSET
+    link_agreement: list[LinkAgreement] | UnsetType = UNSET
     obligations: list[ObligationSource] | UnsetType = UNSET
     path_families: (
         Annotated[
@@ -1758,6 +2042,7 @@ class TraceabilityModel(Struct):
     remediations: list[FlowRemediation] | UnsetType = UNSET
     required_fields: list[RequiredField] | UnsetType = UNSET
     required_relations: list[RequiredRelation] | UnsetType = UNSET
+    row_order: list[RowOrder] | UnsetType = UNSET
     source_exclude: (
         Annotated[
             list[str],
@@ -1822,6 +2107,15 @@ class FilamentModuleManifest(Struct):
             CoreRecord,
             Meta(
                 description='Exact Quire record and domain profile pins. The loader resolves the tuple offline.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
+    crosswalk_sets: (
+        Annotated[
+            list[CrosswalkSet],
+            Meta(
+                description='Crosswalk-set files, each a mapping between two clause sets (quire-rs FR-101), resolved relative to the module root.'
             ),
         ]
         | UnsetType

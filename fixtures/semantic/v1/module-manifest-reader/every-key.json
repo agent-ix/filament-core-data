@@ -443,6 +443,86 @@
 				"check": "priority-unknown"
 			}
 		],
+		"field_limits": [
+			{
+				"name": "cost-within-budget",
+				"from": "FR",
+				"where": { "field": "status", "values": ["approved"] },
+				"field": "cost.total",
+				"link": {
+					"edges": ["implements"],
+					"direction": "outgoing",
+					"to": ["US"]
+				},
+				"at_most": { "amount": "budget" },
+				"check": "cost-over"
+			},
+			{
+				"name": "review-in-time",
+				"from": ["FR"],
+				"field": "reviewed",
+				"link": {
+					"edges": ["implements"],
+					"direction": "outgoing",
+					"to": "US"
+				},
+				"at_most": { "time": "created", "plus": "review_days", "unit": "days" },
+				"check": "review-late"
+			},
+			{
+				"name": "start-before-end",
+				"from": "FR",
+				"field": "start",
+				"at_most": { "time": "end" },
+				"check": "start-after-end"
+			}
+		],
+		"row_order": [
+			{
+				"name": "build-order",
+				"from": "US",
+				"section": ["Order", "Steps"],
+				"order_column": "Step",
+				"item_column": "Requirement",
+				"after": {
+					"edges": ["derives_from"],
+					"direction": "incoming",
+					"to": ["FR"]
+				},
+				"check": "order-broken"
+			}
+		],
+		"link_agreement": [
+			{
+				"name": "same-story",
+				"from": "TC",
+				"where": { "field": "status", "values": ["approved"] },
+				"subject": {
+					"edges": ["implements"],
+					"direction": "outgoing",
+					"to": "US"
+				},
+				"link": { "edges": ["verifies"], "direction": "outgoing", "to": "FR" },
+				"reaches": {
+					"edges": ["implements"],
+					"direction": "outgoing",
+					"to": "US"
+				},
+				"check": "other-story"
+			},
+			{
+				"name": "listed-story",
+				"from": "TC",
+				"subject": {
+					"edges": ["implements"],
+					"direction": "outgoing",
+					"to": "US"
+				},
+				"link": { "edges": ["verifies"], "direction": "outgoing", "to": "FR" },
+				"lists": { "section": "Stories", "item_column": "Story" },
+				"check": "story-not-listed"
+			}
+		],
 		"flow_rules": [
 			{
 				"name": "unverified",

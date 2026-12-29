@@ -14,6 +14,10 @@ class ClauseSet(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
 
 
+class CrosswalkSet(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
 class DependsOnItem(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -523,6 +527,77 @@ class To(RootModel[str]):
     ]
 
 
+class Unit(Enum):
+    minutes = 'minutes'
+    hours = 'hours'
+    days = 'days'
+
+
+class FieldLimitBound1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    amount: Annotated[
+        str,
+        Field(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ]
+    plus: Annotated[
+        str | None,
+        Field(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ] = None
+    time: Annotated[
+        str | None,
+        Field(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ] = None
+    unit: Unit | None = None
+
+
+class FieldLimitBound2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    amount: Annotated[
+        str | None,
+        Field(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ] = None
+    plus: Annotated[
+        str | None,
+        Field(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ] = None
+    time: Annotated[
+        str,
+        Field(
+            description='`key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ]
+    unit: Unit | None = None
+
+
+class FieldLimitBound(RootModel[FieldLimitBound1 | FieldLimitBound2]):
+    root: Annotated[
+        FieldLimitBound1 | FieldLimitBound2,
+        Field(
+            description='An amount on the limiting record, or a time on the judged record with an optional amount on the limiting record added to it.'
+        ),
+    ]
+
+
 class FlowAddRemediation(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -562,6 +637,16 @@ class GrammarEntry(BaseModel):
     doc_kinds: list[DocKind] | None = None
     name: Annotated[str, Field(min_length=1)]
     version: Annotated[str | None, Field(min_length=1)] = None
+
+
+class Section1(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under.',
+            min_length=1,
+        ),
+    ]
 
 
 class KeyProduct(BaseModel):
@@ -680,7 +765,7 @@ class LocatorAssert(BaseModel):
     ] = None
 
 
-class From2(StrEnum):
+class From5(StrEnum):
     frontmatter_field = 'frontmatter_field'
     section_body = 'section_body'
     code_block = 'code_block'
@@ -691,7 +776,7 @@ class From2(StrEnum):
 
 class LocatorPrimitive(BaseModel):
     assert_: Annotated[LocatorAssert | None, Field(alias='assert')] = None
-    from_: Annotated[From2, Field(alias='from')]
+    from_: Annotated[From5, Field(alias='from')]
     regex: str | None = None
     required: bool = True
 
@@ -706,6 +791,16 @@ class NameList(RootModel[list[NameListItem]]):
 
 class Role(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
+
+
+class Section2(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.',
+            min_length=1,
+        ),
+    ]
 
 
 class OrderFrom(BaseModel):
@@ -801,6 +896,23 @@ class PropertyIdiomEntry(BaseModel):
     shape: Shape1
 
 
+class To1(RootModel[str]):
+    root: Annotated[
+        str, Field(description='Archetypes of the records reached.', pattern='\\S')
+    ]
+
+
+class RecordLink(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    direction: EdgeDirection
+    edges: NameList
+    to: Annotated[
+        To1 | NameList, Field(description='Archetypes of the records reached.')
+    ]
+
+
 class RecordValidation(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -815,7 +927,7 @@ class RecordVersion(RootModel[str]):
     ]
 
 
-class From3(RootModel[str]):
+class From6(RootModel[str]):
     root: Annotated[
         str, Field(description='Archetypes of the judged documents.', pattern='\\S')
     ]
@@ -844,6 +956,26 @@ class RoleEntry(BaseModel):
         extra='forbid',
     )
     description: Annotated[str, Field(min_length=1)]
+
+
+class From7(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='Archetypes of the documents that hold the table.',
+            pattern='\\S',
+        ),
+    ]
+
+
+class Section4(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under.',
+            min_length=1,
+        ),
+    ]
 
 
 class SectionListItem(RootModel[str]):
@@ -996,7 +1128,7 @@ class Evidence(Enum):
     reference_only = 'reference-only'
 
 
-class From4(Enum):
+class From8(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
@@ -1017,6 +1149,16 @@ class RequiredReference(RootModel[str]):
     root: Annotated[str, Field(pattern='\\S')]
 
 
+class Section5(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.',
+            min_length=1,
+        ),
+    ]
+
+
 class TraceTarget1(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -1028,7 +1170,7 @@ class TraceTarget1(BaseModel):
     )
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     from_: Annotated[
-        From4 | None, Field(alias='from', description='Defaults to table_row.')
+        From8 | None, Field(alias='from', description='Defaults to table_row.')
     ] = None
     id_column: Annotated[
         IdColumn | NameList,
@@ -1063,14 +1205,14 @@ class TraceTarget1(BaseModel):
         ),
     ] = None
     section: Annotated[
-        Section | SectionList,
+        Section5 | SectionList,
         Field(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
     ]
 
 
-class From5(Enum):
+class From9(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
@@ -1089,7 +1231,7 @@ class TraceTarget2(BaseModel):
         None
     )
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
-    from_: Annotated[From5, Field(alias='from', description='Defaults to table_row.')]
+    from_: Annotated[From9, Field(alias='from', description='Defaults to table_row.')]
     id_column: Annotated[
         IdColumn | NameList | None,
         Field(
@@ -1123,14 +1265,14 @@ class TraceTarget2(BaseModel):
         ),
     ] = None
     section: Annotated[
-        Section | SectionList,
+        Section5 | SectionList,
         Field(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
     ]
 
 
-class From6(Enum):
+class From10(Enum):
     table_row = 'table_row'
     list_item = 'list_item'
     heading = 'heading'
@@ -1148,7 +1290,7 @@ class TraceTarget3(BaseModel):
         None
     )
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
-    from_: Annotated[From6, Field(alias='from', description='Defaults to table_row.')]
+    from_: Annotated[From10, Field(alias='from', description='Defaults to table_row.')]
     id_column: Annotated[
         IdColumn | NameList | None,
         Field(
@@ -1182,7 +1324,7 @@ class TraceTarget3(BaseModel):
         ),
     ] = None
     section: Annotated[
-        Section | SectionList | None,
+        Section5 | SectionList | None,
         Field(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
@@ -1249,7 +1391,7 @@ class VocabularyCoverage(BaseModel):
     name: Annotated[str, Field(min_length=1)]
 
 
-class From7(RootModel[str]):
+class From11(RootModel[str]):
     root: Annotated[
         str, Field(description='Archetypes of the judged documents.', pattern='\\S')
     ]
@@ -1271,7 +1413,7 @@ class VocabularyRule(BaseModel):
     ]
     field: Annotated[str, Field(pattern='\\S')]
     from_: Annotated[
-        From7 | NameList,
+        From11 | NameList,
         Field(alias='from', description='Archetypes of the judged documents.'),
     ]
     name: Annotated[str, Field(pattern='\\S')]
@@ -1438,6 +1580,21 @@ class FlowStep(BaseModel):
     to: NameList
 
 
+class ItemTable(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    item_column: Annotated[
+        str, Field(description='Column naming the listed record.', pattern='\\S')
+    ]
+    section: Annotated[
+        Section1 | SectionList,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under.'
+        ),
+    ]
+
+
 class Locator1(RootModel[list[LocatorPrimitive]]):
     root: Annotated[
         list[LocatorPrimitive],
@@ -1476,7 +1633,7 @@ class ObligationSource1(BaseModel):
     name: Annotated[str, Field(min_length=1)]
     parameters: dict[str, str] | None = None
     section: Annotated[
-        Section | SectionList | None,
+        Section2 | SectionList | None,
         Field(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
@@ -1504,7 +1661,7 @@ class ObligationSource2(BaseModel):
     name: Annotated[str, Field(min_length=1)]
     parameters: dict[str, str] | None = None
     section: Annotated[
-        Section | SectionList,
+        Section2 | SectionList,
         Field(
             description='Heading, or any-of list of headings, the table lives under. `*` is the only metacharacter.'
         ),
@@ -1532,6 +1689,44 @@ class PathPolicy(BaseModel):
     ]
     id: Annotated[str, Field(min_length=1)]
     version: Annotated[str, Field(min_length=1)]
+
+
+class RowOrder(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    after: Annotated[
+        RecordLink,
+        Field(
+            description='From a listed record to each record that must come before it.'
+        ),
+    ]
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[
+        From7 | NameList,
+        Field(
+            alias='from', description='Archetypes of the documents that hold the table.'
+        ),
+    ]
+    item_column: Annotated[
+        str, Field(description='Column naming the listed record.', pattern='\\S')
+    ]
+    name: Annotated[str, Field(pattern='\\S')]
+    order_column: Annotated[
+        str, Field(description='Column holding the order number.', pattern='\\S')
+    ]
+    section: Annotated[
+        Section4 | SectionList,
+        Field(
+            description='Heading, or any-of list of headings, the table lives under.'
+        ),
+    ]
 
 
 class WhereSelector(BaseModel):
@@ -1587,12 +1782,128 @@ class BodyExtraction(BaseModel):
     ]
 
 
+class FieldLimit(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    at_most: FieldLimitBound
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    field: Annotated[
+        str,
+        Field(
+            description='The field held to the limit: `key` or `key.member`.',
+            pattern='^[^.]*[^.\\s][^.]*(\\.[^.]*[^.\\s][^.]*)?$',
+        ),
+    ]
+    from_: Annotated[
+        From1 | NameList,
+        Field(alias='from', description='Archetypes of the judged documents.'),
+    ]
+    link: Annotated[
+        RecordLink | None,
+        Field(
+            description='The hop to the limiting record. Without one it is the judged record.'
+        ),
+    ] = None
+    name: Annotated[str, Field(pattern='\\S')]
+    where: WhereSelector | None = None
+
+
 class FlowPath(RootModel[list[FlowStep]]):
     root: Annotated[
         list[FlowStep],
         Field(
             description='Steps from the subject document; no steps means the subject itself.',
             max_length=2,
+        ),
+    ]
+
+
+class LinkAgreement1(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[
+        From1 | NameList,
+        Field(alias='from', description='Archetypes of the judged documents.'),
+    ]
+    link: Annotated[
+        RecordLink,
+        Field(
+            description='From the judged record to the records that must concern it too.'
+        ),
+    ]
+    lists: Annotated[
+        ItemTable | None,
+        Field(description='What a linked record concerns, as the rows of a table.'),
+    ] = None
+    name: Annotated[str, Field(pattern='\\S')]
+    reaches: Annotated[
+        RecordLink,
+        Field(description='What a linked record concerns, through its own links.'),
+    ]
+    subject: Annotated[
+        RecordLink,
+        Field(description='From the judged record to the one record it concerns.'),
+    ]
+    where: WhereSelector | None = None
+
+
+class LinkAgreement2(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    check: Annotated[
+        str,
+        Field(
+            description='The <check> half of a `trace:<check>` severity key.',
+            pattern='^[^\\s:]+$',
+        ),
+    ]
+    from_: Annotated[
+        From1 | NameList,
+        Field(alias='from', description='Archetypes of the judged documents.'),
+    ]
+    link: Annotated[
+        RecordLink,
+        Field(
+            description='From the judged record to the records that must concern it too.'
+        ),
+    ]
+    lists: Annotated[
+        ItemTable,
+        Field(description='What a linked record concerns, as the rows of a table.'),
+    ]
+    name: Annotated[str, Field(pattern='\\S')]
+    reaches: Annotated[
+        RecordLink | None,
+        Field(description='What a linked record concerns, through its own links.'),
+    ] = None
+    subject: Annotated[
+        RecordLink,
+        Field(description='From the judged record to the one record it concerns.'),
+    ]
+    where: WhereSelector | None = None
+
+
+class LinkAgreement(RootModel[LinkAgreement1 | LinkAgreement2]):
+    root: Annotated[
+        LinkAgreement1 | LinkAgreement2,
+        Field(
+            description='The records that a record links to concern the record that it concerns itself (quire-rs FR-109).'
         ),
     ]
 
@@ -1646,7 +1957,7 @@ class RequiredField(BaseModel):
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     field: Annotated[str, Field(pattern='\\S')]
     from_: Annotated[
-        From3 | NameList,
+        From6 | NameList,
         Field(alias='from', description='Archetypes of the judged documents.'),
     ]
     name: Annotated[str, Field(pattern='\\S')]
@@ -1803,7 +2114,9 @@ class TraceabilityModel(BaseModel):
         Field(description='Document path globs holding no traceable data.'),
     ] = None
     field_consistency: list[FieldConsistency] | None = None
+    field_limits: list[FieldLimit] | None = None
     flow_rules: list[FlowRule] | None = None
+    link_agreement: list[LinkAgreement] | None = None
     obligations: list[ObligationSource] | None = None
     path_families: Annotated[
         dict[str, PathFamily] | None,
@@ -1815,6 +2128,7 @@ class TraceabilityModel(BaseModel):
     remediations: list[FlowRemediation] | None = None
     required_fields: list[RequiredField] | None = None
     required_relations: list[RequiredRelation] | None = None
+    row_order: list[RowOrder] | None = None
     source_exclude: Annotated[
         list[str] | None,
         Field(description='Code-root path globs holding no traceable source.'),
@@ -1851,6 +2165,12 @@ class FilamentModuleManifest(BaseModel):
         CoreRecord | None,
         Field(
             description='Exact Quire record and domain profile pins. The loader resolves the tuple offline.'
+        ),
+    ] = None
+    crosswalk_sets: Annotated[
+        list[CrosswalkSet] | None,
+        Field(
+            description='Crosswalk-set files, each a mapping between two clause sets (quire-rs FR-101), resolved relative to the module root.'
         ),
     ] = None
     depends_on: list[DependsOnItem] | None = None
