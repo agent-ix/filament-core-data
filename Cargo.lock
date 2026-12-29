@@ -1498,8 +1498,8 @@ checksum = "a1d01941d82fa2ab50be1e79e6714289dd7cde78eba4c074bc5a4374f650dfe0"
 
 [[package]]
 name = "quire-rs"
-version = "0.74.0"
-source = "git+https://github.com/agent-ix/quire-rs?rev=ab5057258353bbda02231d3247b0080662f3276a#ab5057258353bbda02231d3247b0080662f3276a"
+version = "0.75.0"
+source = "git+https://github.com/agent-ix/quire-rs?rev=532e030b0f3f885d3ae5a655008c909394dfc89c#532e030b0f3f885d3ae5a655008c909394dfc89c"
 dependencies = [
  "agent-ix-semantic-schema",
  "cap-std",

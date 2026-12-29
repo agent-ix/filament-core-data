@@ -39,7 +39,7 @@ unicode-ident = "=1.0.24"
 yaml_serde = "=0.10.7"
 
 apache-avro = { version = "=0.20.0", default-features = false }
-quire-rs = { git = "https://github.com/agent-ix/quire-rs", rev = "ab5057258353bbda02231d3247b0080662f3276a", default-features = false, features = ["resolve-file"] }
+quire-rs = { git = "https://github.com/agent-ix/quire-rs", rev = "532e030b0f3f885d3ae5a655008c909394dfc89c", default-features = false, features = ["resolve-file"] }
 sha2 = "=0.10.9"
 tempfile = "=3.27.0"
 
