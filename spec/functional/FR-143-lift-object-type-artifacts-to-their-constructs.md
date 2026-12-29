@@ -110,6 +110,7 @@ declaration raw as the engine loaded it; nothing else reads the key.
   - `single_owner` and which has no admitted owner or more than one.
 - The frontend SHALL refuse, the same way, an artifact that:
   - has a relationship whose target is an artifact of the bundle that lowers to nothing;
+  - has a field with a link ([FR-093](./FR-093-lower-field-declarations-to-ir-fields.md)) whose target is an artifact of the bundle that lowers to nothing, reported at the row of the field;
   - has an unavailable `model` extraction;
   - declares a model feature its construct has no member for: a supertype, an `abstract` flag, Presence cells on a construct whose fields are not lifted, Subsets or Redefines cells, link cells on a construct whose fields are not lifted, Modifies, Creates or Deletes lines, a population or `Members` table, a `Values`, `States`, `Transitions`, `Workflow` or `Ubiquitous Language` table its declaration does not admit, a systems `part`, `port`, `connection` or `allocation` table, or a `Features` table; the engine's `stages`, `stageCapabilityBindings`, `dimension`, `terms` and `unit` model members have no lowering rule here and are refused by this same rule;
   - declares `## Relationships` rows without a supported located carrier, or declares rows the engine reports as unavailable. When the module selects the located carrier, the frontend SHALL lower admitted rows through the navigation or projection rules of FR-094 and SHALL report an unsupported row at its authored span;

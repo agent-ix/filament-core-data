@@ -43,6 +43,7 @@ use quire_rs::semantic::{
     TermDecl, TransitionDecl, SEMANTIC_LOCATED_RELATIONS_FORMAT_VERSION,
 };
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::bundle::Construct;
 use crate::clauses::{Clause, Operation};
@@ -52,7 +53,8 @@ use crate::edges::{
 };
 use crate::identity::Unsluggable;
 use crate::lower::{
-    ArtifactContext, Field, LowerError, Lowering, Origin, TypeDefinition, IDENTITY_FIELD_EXTENSION,
+    ArtifactContext, Field, LowerError, Lowering, Origin, TypeDefinition, FIELD_LINKS_EXTENSION,
+    IDENTITY_FIELD_EXTENSION,
 };
 use crate::resolve::{Resolution, Resolved, Site};
 use crate::scalars::KernelScalar;
@@ -1509,12 +1511,14 @@ pub(crate) fn bind_state_fields(
 /// refusal can orphan an owned construct or leave another edge dangling, so
 /// the pass repeats until no artifact is refused, and no emitted owner or
 /// relationship names a refused artifact. A transition or step naming a type
-/// that is not among the artifacts still pending is refused the same way. A
+/// that is not among the artifacts still pending is refused the same way, and
+/// so is a field whose link names an artifact `of_the_bundle` that isn't. A
 /// refused artifact is removed with its aliases; its own diagnostics are
 /// kept, before its refusal.
 pub(crate) fn assign_owners(
     pending: &mut Vec<Pending>,
     mut refused: BTreeSet<String>,
+    of_the_bundle: &BTreeSet<String>,
 ) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     loop {
@@ -1540,7 +1544,16 @@ pub(crate) fn assign_owners(
         let mut round: Vec<(Pending, String)> = Vec::new();
         let mut kept = Vec::with_capacity(pending.len());
         for mut item in pending.drain(..) {
-            match refusal_rule(&mut item, &owners, &refused, &lowered, &operations) {
+            let to_nothing =
+                |target: &str| of_the_bundle.contains(target) && !lowered.contains(target);
+            let rule = match field_link(&item.lowering.definition, to_nothing) {
+                Some((locus, rule)) => {
+                    item.head = locus;
+                    Some(rule)
+                }
+                None => refusal_rule(&mut item, &owners, &refused, &lowered, &operations),
+            };
+            match rule {
                 Some(rule) => round.push((item, rule)),
                 None => kept.push(item),
             }
@@ -1589,6 +1602,36 @@ fn composite_owners(pending: &[Pending]) -> BTreeMap<String, Vec<Owner>> {
         }
     }
     owners
+}
+
+/// The first link of a field to an artifact of the bundle that lowers to
+/// nothing, with the field's locus.
+#[implements("FR-093-AC-15")]
+fn field_link(
+    definition: &TypeDefinition,
+    to_nothing: impl Fn(&str) -> bool,
+) -> Option<(Locus, String)> {
+    definition.fields.iter().flatten().find_map(|field| {
+        let links = field
+            .extensions
+            .iter()
+            .find(|extension| extension.identity == FIELD_LINKS_EXTENSION)?;
+        let target = links.payload["links"]
+            .as_array()?
+            .iter()
+            .filter_map(|link| link["targets"].as_array())
+            .flatten()
+            .filter_map(Value::as_str)
+            .find(|target| to_nothing(target))?;
+        let Origin::Source(locus) = &field.origin;
+        Some((
+            locus.clone(),
+            format!(
+                "its field `{}` links to {target}, which lowers to nothing",
+                field.name
+            ),
+        ))
+    })
 }
 
 /// The rule `item` breaks this round, or `None` after assigning its owner.
