@@ -2710,6 +2710,7 @@
 			"then": {
 				"properties": {
 					"at_most": {
+						"type": "object",
 						"anyOf": [
 							{
 								"required": ["amount"]
