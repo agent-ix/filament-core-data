@@ -707,7 +707,7 @@ dependencies = [
 [[package]]
 name = "quire-rs"
 version = "0.75.0"
-source = "git+https://github.com/agent-ix/quire-rs?rev=beb41a419404692bf92a8ac046fbd2d169bdddd1#beb41a419404692bf92a8ac046fbd2d169bdddd1"
+source = "git+https://github.com/agent-ix/quire-rs?rev=dbc81ed3c0c7eff62bd94bd53560a6d8b6827723#dbc81ed3c0c7eff62bd94bd53560a6d8b6827723"
 dependencies = [
  "agent-ix-semantic-schema",
  "cap-std",
