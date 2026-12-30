@@ -35,6 +35,7 @@ const KERNEL: Record<string, { scalar?: string; open?: boolean }> = {
 	Decimal: { scalar: "decimal" },
 	String: { scalar: "string" },
 	Timestamp: { scalar: "datetime" },
+	Date: { scalar: "date" },
 	Duration: { scalar: "duration" },
 	Bytes: { scalar: "bytes" },
 	JsonObject: { open: true },

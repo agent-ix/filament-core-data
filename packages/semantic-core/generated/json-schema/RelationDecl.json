@@ -1,22 +1,22 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.6/RelationDecl.json",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.7/RelationDecl.json",
 	"type": "object",
 	"properties": {
 		"verb": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/Identifier.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/Identifier.json"
 		},
 		"category": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/EdgeCategory.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/EdgeCategory.json"
 		},
 		"composite": {
 			"type": "boolean"
 		},
 		"target": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/SemanticId.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/SemanticId.json"
 		},
 		"multiplicity": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/Multiplicity.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/Multiplicity.json"
 		}
 	},
 	"required": ["verb", "category", "target"],

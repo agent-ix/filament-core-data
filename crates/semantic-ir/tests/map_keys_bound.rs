@@ -146,6 +146,7 @@ fn fr154_map_a_scalar_key_through_an_alias_chain_is_admitted() {
         "ix://filament/native/Float64",
         "ix://filament/native/UUID",
         "ix://filament/native/Timestamp",
+        "ix://filament/native/Date",
         "ix://filament/native/Bytes",
         "ix://filament/native/Duration",
         "ix://filament/native/JsonObject",

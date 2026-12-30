@@ -367,6 +367,7 @@ function allowedKernelScalars(program: Program): boolean {
 		"Decimal",
 		"String",
 		"Timestamp",
+		"Date",
 		"Duration",
 		"Bytes",
 		"JsonObject",
@@ -716,6 +717,7 @@ describe("FR-032 kernel scalar table and FR-031 grammar reader (Task-044)", () =
 		expect(Object.keys(table).sort()).toEqual([
 			"Boolean",
 			"Bytes",
+			"Date",
 			"Decimal",
 			"Duration",
 			"Float32",

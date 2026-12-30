@@ -45,6 +45,7 @@ fn native_ir_scalar(name: &str) -> &'static str {
         "Decimal" => "decimal",
         "String" => "string",
         "Timestamp" => "datetime",
+        "Date" => "date",
         "Duration" => "duration",
         "Bytes" => "bytes",
         "JsonObject" => "any",
@@ -136,7 +137,7 @@ fn validate_payload(schema: &[FieldRule], payload: &Value) -> Vec<String> {
             continue;
         }
         let scalar_ok = match rule.scalar.as_str() {
-            "uuid" | "string" | "datetime" => value.is_string(),
+            "uuid" | "string" | "date" | "datetime" => value.is_string(),
             "integer" => value.as_i64().is_some(),
             "number" => value.is_number(),
             "boolean" => value.is_boolean(),

@@ -80,7 +80,7 @@ fn tc_1210_every_kernel_name_is_kernel_scalar_and_snapshot_uses_five_native_refs
 
     // Every kernel scalar name, whatever the order it is asked in.
     let names: Vec<&'static str> = KernelScalar::ALL.iter().map(|k| k.name()).collect();
-    assert_eq!(names.len(), 11, "the FR-032 library has eleven members");
+    assert_eq!(names.len(), 12, "the FR-032 library has twelve members");
     let mut runner = TestRunner::new(Config::with_cases(64));
     runner
         .run(&proptest::sample::select(names.clone()), |name| {
@@ -155,6 +155,7 @@ fn tc_1210_every_kernel_name_is_kernel_scalar_and_snapshot_uses_five_native_refs
             ("Float64", Some("float64")),
             ("String", Some("string")),
             ("Timestamp", Some("datetime")),
+            ("Date", Some("date")),
             ("Duration", Some("duration")),
             ("Bytes", Some("bytes")),
             ("JsonObject", Some("any")),

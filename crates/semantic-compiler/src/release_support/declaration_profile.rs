@@ -29,10 +29,17 @@ pub const PROFILE: &str = "packages/semantic-kernel/profiles/fr-088-declaration-
 pub const PRODUCER: &str = "packages/semantic-core/scripts/generate.mjs";
 const INDEX: &str = "packages/semantic-kernel/json-schema/index.json";
 const SCHEMAS: &str = "packages/semantic-core/generated/json-schema";
-const LEGACY_ROOT: &str = "packages/semantic-core/legacy/0.4.5";
-const LEGACY_SCHEMAS: &str = "packages/semantic-core/legacy/0.4.5/generated/json-schema";
-const LEGACY_CHECKSUMS: &str = "packages/semantic-core/legacy/0.4.5/SHA256SUMS";
-const LEGACY_SOURCE_CHECKSUMS: &str = "packages/semantic-core/legacy/0.4.5/SOURCE.SHA256";
+/// The published semantic-core versions retained with their original bytes.
+const PUBLISHED: [Published; 2] = [
+    Published {
+        version: "0.4.5",
+        schemas: agent_ix_semantic_schema::SEMANTIC_CORE_SCHEMAS_0_4_5,
+    },
+    Published {
+        version: "0.4.6",
+        schemas: agent_ix_semantic_schema::SEMANTIC_CORE_SCHEMAS_0_4_6,
+    },
+];
 const CORE_INVENTORY: &str = "packages/semantic-core/inventory.json";
 const BUNDLE: &str = "packages/semantic-kernel/bundle.json";
 const CORE_PACKAGE: &str = "packages/semantic-core/package.json";
@@ -45,6 +52,47 @@ const WITNESSES: [&str; 4] = ["PAR-0006", "PAR-0010", "PAR-0114", "PAR-0015"];
 const LEGACY_REVISION: &str = "9dbc7377aa7d2da018f9eb99bc2bf02616c38dce";
 const LEGACY_ARCHIVE_SHA256: &str =
     "c46b1f9b6366a89009077c2ad906c06cf8ae66918eda1e304330c68f2d867898";
+
+/// One retained published version and its embedded documents.
+struct Published {
+    version: &'static str,
+    schemas: &'static [(&'static str, &'static str)],
+}
+
+impl Published {
+    fn root(&self) -> String {
+        format!("packages/semantic-core/legacy/{}", self.version)
+    }
+
+    fn schemas(&self) -> String {
+        format!("{}/generated/json-schema", self.root())
+    }
+
+    fn checksums(&self) -> String {
+        format!("{}/SHA256SUMS", self.root())
+    }
+
+    fn source_checksums(&self) -> String {
+        format!("{}/SOURCE.SHA256", self.root())
+    }
+
+    fn tracked_inputs(&self) -> impl Iterator<Item = String> + '_ {
+        let root = self.root();
+        let schemas = self.schemas();
+        [
+            self.checksums(),
+            self.source_checksums(),
+            format!("{root}/main.tsp"),
+            format!("{root}/package.json"),
+        ]
+        .into_iter()
+        .chain(
+            self.schemas
+                .iter()
+                .map(move |(name, _)| format!("{schemas}/{name}")),
+        )
+    }
+}
 
 fn is_legacy(revision: &str, digest: &str) -> bool {
     revision == LEGACY_REVISION && digest == LEGACY_ARCHIVE_SHA256
@@ -302,49 +350,55 @@ fn document_names(root: &Path) -> io::Result<BTreeSet<String>> {
         .collect()
 }
 
-fn validate_legacy_documents(root: &Path) -> io::Result<()> {
-    let expected: BTreeSet<_> = agent_ix_semantic_schema::SEMANTIC_CORE_SCHEMAS_0_4_5
+fn validate_legacy_documents(root: &Path, published: &Published) -> io::Result<()> {
+    let version = published.version;
+    let legacy_root = published.root();
+    let legacy_schemas = published.schemas();
+    let legacy_checksums = published.checksums();
+    let legacy_source_checksums = published.source_checksums();
+    let expected: BTreeSet<_> = published
+        .schemas
         .iter()
         .map(|(name, _)| (*name).to_owned())
         .collect();
-    let directory = root.join(LEGACY_SCHEMAS).canonicalize()?;
+    let directory = root.join(&legacy_schemas).canonicalize()?;
     require(
         directory.starts_with(root),
-        format_args!("{LEGACY_SCHEMAS} is outside its permitted root"),
+        format_args!("{legacy_schemas} is outside its permitted root"),
     )?;
     let actual: BTreeSet<_> = fs::read_dir(directory)?
         .map(|entry| {
             entry?
                 .file_name()
                 .into_string()
-                .map_err(|_| invalid(format!("{LEGACY_SCHEMAS}: non-UTF-8 filename")))
+                .map_err(|_| invalid(format!("{legacy_schemas}: non-UTF-8 filename")))
         })
         .collect::<io::Result<_>>()?;
-    compare_names(&actual, &expected, LEGACY_SCHEMAS)?;
+    compare_names(&actual, &expected, &legacy_schemas)?;
 
-    let checksum_bytes = bytes(root, LEGACY_CHECKSUMS)?;
+    let checksum_bytes = bytes(root, &legacy_checksums)?;
     let sums = std::str::from_utf8(&checksum_bytes)
-        .map_err(|error| invalid(format!("{LEGACY_CHECKSUMS}: {error}")))?;
+        .map_err(|error| invalid(format!("{legacy_checksums}: {error}")))?;
     let mut checksummed = BTreeSet::new();
     let mut schemas = BTreeMap::new();
-    let base = "https://schemas.agent-ix.org/semantic-core/0.4.5/";
+    let base = format!("https://schemas.agent-ix.org/semantic-core/{version}/");
     for line in sums.lines() {
         let (expected_digest, relative) = line
             .split_once("  ")
-            .ok_or_else(|| invalid(format!("{LEGACY_CHECKSUMS}: invalid checksum row")))?;
+            .ok_or_else(|| invalid(format!("{legacy_checksums}: invalid checksum row")))?;
         let name = relative
             .strip_prefix("generated/json-schema/")
             .filter(|name| !name.is_empty() && !name.contains('/'))
-            .ok_or_else(|| invalid(format!("{LEGACY_CHECKSUMS}: invalid path {relative}")))?;
+            .ok_or_else(|| invalid(format!("{legacy_checksums}: invalid path {relative}")))?;
         require(
             checksummed.insert(name.to_owned()),
-            format_args!("{LEGACY_CHECKSUMS}: duplicate {name}"),
+            format_args!("{legacy_checksums}: duplicate {name}"),
         )?;
-        let path = format!("{LEGACY_ROOT}/{relative}");
+        let path = format!("{legacy_root}/{relative}");
         let input = bytes(root, &path)?;
         require(
             format!("{:x}", Sha256::digest(&input)) == expected_digest,
-            format_args!("{path}: published 0.4.5 checksum mismatch"),
+            format_args!("{path}: published {version} checksum mismatch"),
         )?;
         let embedded = agent_ix_semantic_schema::semantic_core_by_uri(&format!("{base}{name}"))
             .ok_or_else(|| invalid(format!("{path}: no embedded published document")))?;
@@ -360,33 +414,33 @@ fn validate_legacy_documents(root: &Path) -> io::Result<()> {
         )?;
         schemas.insert(name.to_owned(), schema);
     }
-    compare_names(&checksummed, &expected, LEGACY_CHECKSUMS)?;
+    compare_names(&checksummed, &expected, &legacy_checksums)?;
     for (name, schema) in &schemas {
-        references(base, &schemas, name, "", schema)?;
+        references(&base, &schemas, name, "", schema)?;
     }
-    let source_checksum_bytes = bytes(root, LEGACY_SOURCE_CHECKSUMS)?;
+    let source_checksum_bytes = bytes(root, &legacy_source_checksums)?;
     let source_checksums = std::str::from_utf8(&source_checksum_bytes)
-        .map_err(|error| invalid(format!("{LEGACY_SOURCE_CHECKSUMS}: {error}")))?;
+        .map_err(|error| invalid(format!("{legacy_source_checksums}: {error}")))?;
     let expected_source_files = BTreeSet::from(["main.tsp".to_owned(), "package.json".to_owned()]);
     let mut source_files = BTreeSet::new();
     for line in source_checksums.lines() {
         let (expected_digest, name) = line
             .split_once("  ")
-            .ok_or_else(|| invalid(format!("{LEGACY_SOURCE_CHECKSUMS}: invalid checksum row")))?;
+            .ok_or_else(|| invalid(format!("{legacy_source_checksums}: invalid checksum row")))?;
         require(
             expected_source_files.contains(name) && source_files.insert(name.to_owned()),
-            format_args!("{LEGACY_SOURCE_CHECKSUMS}: invalid or duplicate {name}"),
+            format_args!("{legacy_source_checksums}: invalid or duplicate {name}"),
         )?;
-        let input = bytes(root, &format!("{LEGACY_ROOT}/{name}"))?;
+        let input = bytes(root, &format!("{legacy_root}/{name}"))?;
         require(
             format!("{:x}", Sha256::digest(&input)) == expected_digest,
-            format_args!("{LEGACY_ROOT}/{name}: published source checksum mismatch"),
+            format_args!("{legacy_root}/{name}: published source checksum mismatch"),
         )?;
     }
     compare_names(
         &source_files,
         &expected_source_files,
-        LEGACY_SOURCE_CHECKSUMS,
+        &legacy_source_checksums,
     )?;
     Ok(())
 }
@@ -519,7 +573,9 @@ impl Declarations {
         )?;
         let expected = inventory_names(root)?;
         compare_names(&document_names(root)?, &expected, SCHEMAS)?;
-        validate_legacy_documents(root)?;
+        for published in &PUBLISHED {
+            validate_legacy_documents(root, published)?;
+        }
         let rows = index["documents"]
             .as_array()
             .ok_or_else(|| invalid(format!("{INDEX}: missing document rows")))?;
@@ -577,17 +633,7 @@ impl Declarations {
         ]
         .into_iter()
         .map(str::to_owned)
-        .chain(std::iter::once(LEGACY_CHECKSUMS.to_owned()))
-        .chain(std::iter::once(LEGACY_SOURCE_CHECKSUMS.to_owned()))
-        .chain([
-            format!("{LEGACY_ROOT}/main.tsp"),
-            format!("{LEGACY_ROOT}/package.json"),
-        ])
-        .chain(
-            agent_ix_semantic_schema::SEMANTIC_CORE_SCHEMAS_0_4_5
-                .iter()
-                .map(|(name, _)| format!("{LEGACY_SCHEMAS}/{name}")),
-        )
+        .chain(PUBLISHED.iter().flat_map(Published::tracked_inputs))
         .chain(WITNESSES.map(|id| format!("{GOLDEN}/{id}.json")))
         .chain(self.exports.iter().map(|export| export.path.clone()))
         .collect()

@@ -296,6 +296,53 @@ fn native_typespec_retains_exact_union_and_indexer_width_aliases() {
     assert_eq!(declaration("Weights")["values"], mint("WeightsValues"));
 }
 
+#[trace("TC-2686", "FR-046-AC-3", "FR-046-AC-10")]
+#[test]
+fn native_typespec_lowers_a_plain_date_to_the_native_date() {
+    let fixture = tempfile::tempdir().unwrap();
+    fs::create_dir(fixture.path().join("types")).unwrap();
+    fs::write(
+        fixture.path().join("package-manifest.json"),
+        include_bytes!("../../../test/fixtures/compiler/shared/typespec/records-and-scalars/package-manifest.json"),
+    ).unwrap();
+    let input = Path::new("types/main.tsp");
+    fs::write(
+        fixture.path().join(input),
+        concat!(
+            "namespace AgentIx.Semantic;\n",
+            "scalar Birthday extends plainDate;\n",
+            "model Invoice { issued: utcDateTime; due: plainDate; paid?: plainDate[]; born: Birthday; }\n",
+        ),
+    )
+    .unwrap();
+    let graph = resolve_packages(fixture.path(), &[], ReadLimits::default(), 1000).unwrap();
+    let output = compile(&graph, None, input, IrLimits::default()).unwrap();
+    assert!(
+        output.diagnostics().is_empty(),
+        "{:?}",
+        output.diagnostics()
+    );
+    let ir: serde_json::Value = serde_json::from_str(&output.normalized().unwrap()).unwrap();
+    let types = ir["types"].as_array().unwrap();
+    let declaration = |name: &str| {
+        types
+            .iter()
+            .find(|ty| ty["displayName"] == name)
+            .unwrap_or_else(|| panic!("{name} in {types:?}"))
+    };
+    assert_eq!(declaration("Birthday")["scalar"], "date");
+    let fields = declaration("Invoice")["fields"].as_array().unwrap();
+    for (name, type_ref) in [
+        ("issued", "ix://filament/native/Timestamp"),
+        ("due", "ix://filament/native/Date"),
+        ("paid", "ix://filament/native/Date"),
+        ("born", "ix://agent-ix/records-and-scalars/Birthday"),
+    ] {
+        let field = fields.iter().find(|field| field["name"] == name).unwrap();
+        assert_eq!(field["typeRef"], type_ref, "{name}");
+    }
+}
+
 #[trace("FR-094-AC-20")]
 #[test]
 fn native_typespec_preserves_source_bounds_and_locates_inverted_ranges() {

@@ -1,19 +1,19 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.6/TypeRef.json",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.7/TypeRef.json",
 	"type": "object",
 	"properties": {
 		"target": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/TypeRefTarget.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/TypeRefTarget.json"
 		},
 		"multiplicity": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/Multiplicity.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/Multiplicity.json"
 		},
 		"unit": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/UnitSymbol.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/UnitSymbol.json"
 		},
 		"decimal": {
-			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/DecimalPolicy.json"
+			"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/DecimalPolicy.json"
 		}
 	},
 	"required": ["target"],

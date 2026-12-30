@@ -2921,7 +2921,7 @@ const DEFAULTED: &str = r#"{"amount":"1.50","count":42,"debt":"-1.50","minus":"-
 
 /// Members declared on the defaulted record beside the fixture's own: a boolean,
 /// a string, a member typed by an alias, and the formatted natives.
-const EXTRA_DEFAULTS: [(&str, &str, &str); 7] = [
+const EXTRA_DEFAULTS: [(&str, &str, &str); 8] = [
     ("flag", "ix://filament/native/Boolean", "true"),
     ("word", "ix://filament/native/String", "\"w\""),
     ("code", "ix://agent-ix/verdicts/Code", "\"abc\""),
@@ -2930,6 +2930,7 @@ const EXTRA_DEFAULTS: [(&str, &str, &str); 7] = [
         "ix://filament/native/Timestamp",
         "\"2020-01-01T00:00:00Z\"",
     ),
+    ("day", "ix://filament/native/Date", "\"2024-02-29\""),
     (
         "uid",
         "ix://filament/native/UUID",
@@ -3249,6 +3250,7 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
 /// the member, is refused at generation by every target with one diagnostic at
 /// the default, and a default at the edge of what is admitted is accepted.
 #[trace("TC-2131", "FR-100-AC-27")]
+#[trace("TC-2686", "FR-032-AC-11")]
 #[test]
 fn a_default_that_breaks_its_member_is_refused_by_every_target() {
     let code = "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE";
@@ -3258,6 +3260,15 @@ fn a_default_that_breaks_its_member_is_refused_by_every_target() {
         ("ix://agent-ix/verdicts/Small", json!("99"), true, ""),
         ("ix://agent-ix/verdicts/Small", json!("50"), false, ""),
         ("ix://filament/native/Timestamp", json!("garbage"), true, ""),
+        ("ix://filament/native/Date", json!("2025-02-29"), true, ""),
+        ("ix://filament/native/Date", json!("0000-01-01"), true, ""),
+        (
+            "ix://filament/native/Date",
+            json!("2024-02-29T00:00:00Z"),
+            true,
+            "",
+        ),
+        ("ix://filament/native/Date", json!("2024-02-29"), false, ""),
         ("ix://filament/native/UUID", json!("zzz"), true, ""),
         ("ix://filament/native/Duration", json!("1 hour"), true, ""),
         ("ix://filament/native/Boolean", json!("yes"), true, ""),
@@ -3456,21 +3467,29 @@ fn constraint_entry(ir: &mut Value, owner: &str, subject: &str, keyword: &str, o
 #[trace("TC-2160", "FR-100-AC-28", "FR-100-AC-31")]
 #[test]
 fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
-    for (scalar, bound, refused_everywhere) in [
-        ("duration", "PT1H", true),
-        ("datetime", "2020-01-01T00:00:00Z", false),
-        ("date", "2020-01-01", false),
+    const INSTANT: &str = "ix://agent-ix/verdicts/Instant";
+    for (scalar, subject, bound, refused_everywhere) in [
+        ("duration", INSTANT, "PT1H", true),
+        ("datetime", INSTANT, "2020-01-01T00:00:00Z", false),
+        ("date", INSTANT, "2020-01-01", false),
+        (
+            "datetime",
+            "ix://filament/native/Timestamp",
+            "2020-01-01T00:00:00Z",
+            false,
+        ),
+        ("date", "ix://filament/native/Date", "2020-01-01", false),
     ] {
         let mut ir = verdict_fixture();
         let mut base = type_mut(&mut ir, "Ident").clone();
-        base["identity"] = json!("ix://agent-ix/verdicts/Instant");
+        base["identity"] = json!(INSTANT);
         base["displayName"] = json!("Instant");
         base["scalar"] = json!(scalar);
         ir["types"].as_array_mut().unwrap().push(base);
         let mut lapse = type_mut(&mut ir, "Small").clone();
         lapse["identity"] = json!("ix://agent-ix/verdicts/Lapse");
         lapse["displayName"] = json!("Lapse");
-        lapse["target"] = json!("ix://agent-ix/verdicts/Instant");
+        lapse["target"] = json!(subject);
         lapse["constraints"] = json!([]);
         ir["types"].as_array_mut().unwrap().push(lapse);
         constraint_entry(&mut ir, "Lapse", "Lapse", "min", json!({"value": bound}));
@@ -3486,11 +3505,11 @@ fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
             };
             match expected {
                 Some(code) => {
-                    assert_eq!(found.len(), 1, "{target} {scalar}: {found:#?}");
-                    assert_eq!(found[0].0, code, "{target} {scalar}");
+                    assert_eq!(found.len(), 1, "{target} {subject}: {found:#?}");
+                    assert_eq!(found[0].0, code, "{target} {subject}");
                     sites.push(found[0].1.split(':').next().unwrap().to_owned());
                 }
-                None => assert!(found.is_empty(), "{target} {scalar}: {found:#?}"),
+                None => assert!(found.is_empty(), "{target} {subject}: {found:#?}"),
             }
         }
         if refused_everywhere {
@@ -5114,13 +5133,13 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
             "rust",
             "Rust",
             Some("OrderLifecycle::check_transition"),
-            "59170fc60a7867d4508c58eaa70eabce96bca067d6b72fcb91878664d037fbc8",
+            "c4b1357f062d7a189d00ea5ea7c3e3f23843f6900a079320ec39f98dbe77882d",
         ),
         (
             "typescript",
             "TypeScript",
             Some("checkOrderLifecycleTransition"),
-            "4a5cfb3449e054a6834ec63818ad910ef1c97cde2a66d8734977d3560a556889",
+            "5c4aecf42dc93fdd6b9e44ace2874b47613d66f9a0f3b628290896a514d75da3",
         ),
         (
             "json-schema",

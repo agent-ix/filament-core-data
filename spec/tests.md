@@ -282,7 +282,7 @@ active test cases for those criteria.
 | TC-255 | `kernel-scalars.json` has exactly one entry per `KernelScalar` member and only `JsonObject` names `any` | Static | P0 | FR-032-AC-1 |
 | TC-256 | The semantic-core reader rejects `Decimal` without `decimal` and `String` with `decimal` | Unit | P0 | FR-032-AC-2 |
 | TC-257 | Every entry's `irScalar` is in the IR v1 scalar enumeration, except `JsonObject` → `any` | Static | P0 | FR-032-AC-3 |
-| TC-258 | A twelfth enum member `Any` added to the source fails the inventory test | Unit | P0 | FR-032-AC-4, US-007-EX-3 |
+| TC-258 | A further enum member `Any` added to the source fails the inventory test | Unit | P0 | FR-032-AC-4, US-007-EX-3 |
 | TC-259 | Every `type.target` in the committed FR-006 `FieldDecl[]` fixture is `UUID`, `Integer`, `String`, `Timestamp`, `JsonObject`, or a `SemanticId` | Unit | P1 | FR-032-AC-5 |
 | TC-260 | A `KernelScalar` addition classifies additive; removal or re-representation classifies breaking, keyed on member name | Unit | P0 | FR-032-CON-1 |
 | TC-261 | One schema file exists per inventory model, public union, wireUnion and enum with an absolute `$id` under the package base | Static | P0 | FR-033-AC-1 |
@@ -2417,3 +2417,4 @@ Issue #20's 62 cases (TC-280..341) are fully mapped and pass. No open mapping ga
 | TC-2682 | Hostile text and member names that are C or C++ keywords compile and stay inside comments and literals. Members with types of their own named `decode`, `validate`, `encode` or `node` in a recursive record compile. | Integration | P0 | FR-197-AC-4 |
 | TC-2683 | The C matcher agrees with the Rust matcher on each pattern, and the `SourceLocusPath` port with its constructor over every probe string up to length 5. | Integration | P0 | FR-198-AC-3 |
 | TC-2684 | Integers at and one past their bounds are decided exactly, within and beyond `int64_t`, and across the two in a subsets pair. Instants are decided exactly at `min` and `exclusiveMin` bounds with a fraction. | Integration | P0 | FR-198-AC-4 |
+| TC-2686 | Every `Date` row of `target-verdicts.json` and `rust-typescript-verdicts.json` (FR-032-AC-11) is decided as stated by the targets the row names, a default outside the instance domain is refused at generation, and a TypeSpec `plainDate` member resolves to `ix://filament/native/Date`. | Integration | P0 | FR-032-AC-11, FR-046-AC-10 |

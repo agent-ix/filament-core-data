@@ -225,12 +225,13 @@ class _Classes:
             "ix://filament/native/Decimal": "Decimal",
             "ix://filament/native/String": "str",
             "ix://filament/native/Timestamp": "datetime",
+            "ix://filament/native/Date": "date",
             "ix://filament/native/Duration": "timedelta",
             "ix://filament/native/Bytes": "bytes",
             "ix://filament/native/JsonObject": "Any",
         }.get(identity)
         if native is not None:
-            if native in {"UUID", "Decimal", "datetime", "timedelta", "Any"}:
+            if native in {"UUID", "Decimal", "date", "datetime", "timedelta", "Any"}:
                 self.native_imports.add(native)
             return native
         found = self.by_identity.get(identity)
@@ -568,7 +569,7 @@ def render(
         "from __future__ import annotations",
         "",
     ]
-    temporal = classes.native_imports & {"datetime", "timedelta"}
+    temporal = classes.native_imports & {"date", "datetime", "timedelta"}
     if temporal:
         lines.append(f"from datetime import {', '.join(sorted(temporal))}")
     if "Decimal" in classes.native_imports:

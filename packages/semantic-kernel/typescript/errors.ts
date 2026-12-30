@@ -155,14 +155,20 @@ export function isIsoDuration(value: string): boolean {
 	);
 }
 
-/** Whether a string is an RFC 3339 section 5.6 full-date naming a day that exists. */
+/** Whether a string is an RFC 3339 section 5.6 full-date naming a day that exists in the years 0001 to 9999. */
 export function isRfc3339Date(value: string): boolean {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 	if (match === null) return false;
 	const [year, month, day] = match.slice(1).map(Number);
 	const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 	const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-	return month >= 1 && month <= 12 && day >= 1 && day <= lengths[month - 1];
+	return (
+		year >= 1 &&
+		month >= 1 &&
+		month <= 12 &&
+		day >= 1 &&
+		day <= lengths[month - 1]
+	);
 }
 
 /** Whether a string is an 8-4-4-4-12 UUID in hexadecimal digits of either case. */

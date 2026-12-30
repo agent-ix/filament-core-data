@@ -1,6 +1,6 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.6/ConstraintDecl.json",
+	"$id": "https://schemas.agent-ix.org/semantic-core/0.4.7/ConstraintDecl.json",
 	"oneOf": [
 		{
 			"type": "object",
@@ -10,7 +10,7 @@
 					"const": "MinConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/MinConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/MinConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -26,7 +26,7 @@
 					"const": "MaxConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/MaxConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/MaxConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -42,7 +42,7 @@
 					"const": "ExclusiveMinConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/ExclusiveMinConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/ExclusiveMinConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -58,7 +58,7 @@
 					"const": "ExclusiveMaxConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/ExclusiveMaxConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/ExclusiveMaxConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -74,7 +74,7 @@
 					"const": "PatternConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/PatternConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/PatternConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -90,7 +90,7 @@
 					"const": "MinLengthConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/MinLengthConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/MinLengthConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -106,7 +106,7 @@
 					"const": "MaxLengthConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/MaxLengthConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/MaxLengthConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -122,7 +122,7 @@
 					"const": "EnumValuesConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/EnumValuesConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/EnumValuesConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -138,7 +138,7 @@
 					"const": "NotEnumValuesConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/NotEnumValuesConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/NotEnumValuesConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -154,7 +154,7 @@
 					"const": "NonEmptyConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/NonEmptyConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/NonEmptyConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -170,7 +170,7 @@
 					"const": "UniqueConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/UniqueConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/UniqueConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],
@@ -186,7 +186,7 @@
 					"const": "FormatConstraint"
 				},
 				"value": {
-					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.6/FormatConstraint.json"
+					"$ref": "https://schemas.agent-ix.org/semantic-core/0.4.7/FormatConstraint.json"
 				}
 			},
 			"required": ["kind", "value"],

@@ -199,6 +199,7 @@ export type Identifier = string;
 export type KernelScalar =
 	| "Boolean"
 	| "Bytes"
+	| "Date"
 	| "Decimal"
 	| "Duration"
 	| "Float32"

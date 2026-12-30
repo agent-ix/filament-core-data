@@ -1,6 +1,8 @@
 //! Offline module declaration binding and native consumer qualification.
 use agent_ix_semantic_compiler::frontend::module::Module;
-use agent_ix_semantic_schema::{SEMANTIC_CORE_SCHEMAS_0_4_5, SEMANTIC_CORE_SCHEMAS_0_4_6};
+use agent_ix_semantic_schema::{
+    SEMANTIC_CORE_SCHEMAS_0_4_5, SEMANTIC_CORE_SCHEMAS_0_4_6, SEMANTIC_CORE_SCHEMAS_0_4_7,
+};
 use ix_trace_rs::trace;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -67,13 +69,13 @@ fn run_declarations(module: &Path, provider: &Path) -> std::process::Output {
 fn module_declarations_resolves_versioned_core_documents_offline() {
     const CORE: &str = "https://schemas.agent-ix.org/semantic-core/";
     let scratch = tempfile::tempdir().unwrap();
-    let candidate = scratch.path().join("candidate-0.4.6");
-    write_schema_set(&candidate, SEMANTIC_CORE_SCHEMAS_0_4_6);
+    let candidate = scratch.path().join("candidate-0.4.7");
+    write_schema_set(&candidate, SEMANTIC_CORE_SCHEMAS_0_4_7);
     let legacy = scratch.path().join("published-0.4.5");
     write_schema_set(&legacy, SEMANTIC_CORE_SCHEMAS_0_4_5);
 
     let current_module = scratch.path().join("current-module");
-    let current_reference = format!("{CORE}0.4.6/NotEnumValuesConstraint.json");
+    let current_reference = format!("{CORE}0.4.7/NotEnumValuesConstraint.json");
     write_module(&current_module, &current_reference);
     let current = run_declarations(&current_module, &candidate);
     assert!(
@@ -119,14 +121,31 @@ fn module_declarations_resolves_versioned_core_documents_offline() {
         .values()
         .any(|provider| provider.as_str() == Some(&legacy_reference)));
 
-    let crossed_module = scratch.path().join("crossed-module");
-    write_module(&crossed_module, &legacy_reference);
-    let crossed = run_declarations(&crossed_module, &candidate);
-    let crossed_error = String::from_utf8_lossy(&crossed.stderr);
+    let published = scratch.path().join("published-0.4.6");
+    write_schema_set(&published, SEMANTIC_CORE_SCHEMAS_0_4_6);
+    let published_module = scratch.path().join("published-module");
+    let published_reference = format!("{CORE}0.4.6/NotEnumValuesConstraint.json");
+    write_module(&published_module, &published_reference);
+    let resolved = run_declarations(&published_module, &published);
     assert!(
-        !crossed.status.success() && crossed_error.contains(&legacy_reference),
-        "{crossed_error}"
+        resolved.status.success(),
+        "{}",
+        String::from_utf8_lossy(&resolved.stderr)
     );
+
+    for (name, reference) in [
+        ("crossed-legacy", &legacy_reference),
+        ("crossed-published", &published_reference),
+    ] {
+        let crossed_module = scratch.path().join(name);
+        write_module(&crossed_module, reference);
+        let crossed = run_declarations(&crossed_module, &candidate);
+        let crossed_error = String::from_utf8_lossy(&crossed.stderr);
+        assert!(
+            !crossed.status.success() && crossed_error.contains(reference),
+            "{crossed_error}"
+        );
+    }
 }
 
 #[trace("TC-1960", "FR-155-AC-3")]

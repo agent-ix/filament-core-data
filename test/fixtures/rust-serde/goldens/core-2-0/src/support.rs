@@ -1871,8 +1871,9 @@ pub fn date_instant(text: &str) -> Option<i128> {
     Some(i128::from(days_from_civil(year, month, day)) * DAY_KEY)
 }
 
+/// A full-date of the years 0001 to 9999, which FR-032 gives a date.
 fn is_rfc3339_date(text: &str) -> bool {
-    date_instant(text).is_some()
+    date_instant(text).is_some() && !text.starts_with("0000")
 }
 
 /// The order key of an RFC 3339 date-time: the seconds and the first 18

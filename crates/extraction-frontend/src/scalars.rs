@@ -41,6 +41,8 @@ pub enum KernelScalar {
     String,
     /// UTC instant carried as an RFC 3339 string.
     Timestamp,
+    /// Calendar day with no time zone carried as an RFC 3339 full-date string.
+    Date,
     /// Exact elapsed time carried as an ISO 8601 duration string.
     Duration,
     /// Octet sequence carried as canonical padded base64.
@@ -110,7 +112,7 @@ fn library() -> &'static Library {
 
 impl KernelScalar {
     /// Every member, in library order.
-    pub const ALL: [KernelScalar; 11] = [
+    pub const ALL: [KernelScalar; 12] = [
         KernelScalar::Uuid,
         KernelScalar::Boolean,
         KernelScalar::Integer,
@@ -119,6 +121,7 @@ impl KernelScalar {
         KernelScalar::Float64,
         KernelScalar::String,
         KernelScalar::Timestamp,
+        KernelScalar::Date,
         KernelScalar::Duration,
         KernelScalar::Bytes,
         KernelScalar::JsonObject,
@@ -136,6 +139,7 @@ impl KernelScalar {
             KernelScalar::Float64 => "Float64",
             KernelScalar::String => "String",
             KernelScalar::Timestamp => "Timestamp",
+            KernelScalar::Date => "Date",
             KernelScalar::Duration => "Duration",
             KernelScalar::Bytes => "Bytes",
             KernelScalar::JsonObject => "JsonObject",

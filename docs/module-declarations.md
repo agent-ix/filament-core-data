@@ -16,15 +16,15 @@ refuses a semantic-core package whose TypeSpec peer differs from the compiler's.
 
 From the repository root with both compiler binaries on PATH, generate one
 Business package with these commands. `BUSINESS` is the module repository and
-`CORE` the `@agent-ix/semantic-core` 0.4.6 package built from this repository.
+`CORE` the `@agent-ix/semantic-core` 0.4.7 package built from this repository.
 npm does not have this version yet, and the published 0.4.5 requires TypeSpec
 1.15.0, so the TypeSpec frontend cannot use it. Write the intermediate file in a
 fresh directory so a shell redirect cannot truncate an earlier result.
 
 ```sh
 cargo run --offline --locked -j 4 -p agent-ix-semantic-schema \
-  --features release-tools --bin semantic-core-release -- 0.4.6 core
-tar -xzf core/agent-ix-semantic-core-0.4.6.tgz -C core
+  --features release-tools --bin semantic-core-release -- 0.4.7 core
+tar -xzf core/agent-ix-semantic-core-0.4.7.tgz -C core
 CORE="$PWD/core/package"
 module-declarations "$BUSINESS/spec_objects_business" --release-version 0.15.0 \
   --typespec "$BUSINESS/typespec/main.tsp" "$CORE/main.tsp" AgentIx.SpecObjects.Business \
@@ -153,7 +153,7 @@ repositories.
 | `PLAT2235_BUSINESS_ARCHIVE` | The published npm archive of `@agent-ix/spec-objects-business` 0.15.0 |
 | `PLAT2235_PROCESS` | A `spec-artifacts-process` repository with commit `311ee822e5d871f0fd2d1fd089d884c4b67406cf` (main) |
 | `PLAT2235_CORE` | Root of the unpacked npm package `@agent-ix/semantic-core` 0.4.5, the schema provider that the installed Business schemas name |
-| `PLAT2235_CORE_SOURCE` | Root of the unpacked `@agent-ix/semantic-core` 0.4.6 package built as above, for the TypeSpec frontend |
+| `PLAT2235_CORE_SOURCE` | Root of the unpacked `@agent-ix/semantic-core` 0.4.7 package built as above, for the TypeSpec frontend |
 | `PLAT2235_ISO` | A `spec-artifacts-iso` repository with commit `0542b718e8cd0ac3de40c31ed56c7bfc06547f82` |
 | `PLAT2235_ENTERPRISE` | A `spec-objects-enterprise` repository with commit `3764dec914bad8815ac8d5ad367b14be53362126` |
 | `PLAT2235_QUIRE` | The `quire` program of Quire CLI 0.58.0 (engine 0.72.0) |

@@ -5,7 +5,7 @@
 	},
 	"source": {
 		"identity": "ix://agent-ix/semantic-core",
-		"version": "0.4.6",
+		"version": "0.4.7",
 		"dialect": "spec-bundle"
 	},
 	"package": {
@@ -2057,6 +2057,18 @@
 				{
 					"identity": "ix://agent-ix/semantic-core/KernelScalar/variant/Timestamp",
 					"name": "Timestamp",
+					"origin": {
+						"source": {
+							"sourceIdentity": "ix://agent-ix/semantic-core",
+							"path": "packages/semantic-core/generated/json-schema/KernelScalar.json",
+							"startLine": 1,
+							"startColumn": 1
+						}
+					}
+				},
+				{
+					"identity": "ix://agent-ix/semantic-core/KernelScalar/variant/Date",
+					"name": "Date",
 					"origin": {
 						"source": {
 							"sourceIdentity": "ix://agent-ix/semantic-core",

@@ -1083,6 +1083,7 @@ fn wire_leaf(subject: &Subject<'_>, own: &[Json]) -> Option<&'static str> {
         "datetime" => Some("datetime"),
         _ if native("UUID") => Some("uuid"),
         _ if native("Timestamp") => Some("datetime"),
+        _ if native("Date") => Some("date"),
         scalar => {
             let scalar = if scalar.is_empty() {
                 [

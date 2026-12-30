@@ -265,9 +265,9 @@ pub const SC_UNIQUE_CONSTRAINT: &str =
 pub const SC_UNIT_SYMBOL: &str =
     include_str!("../../../packages/semantic-core/generated/json-schema/UnitSymbol.json");
 
-/// Every candidate semantic-core 0.4.6 schema, keyed by its filename exactly
+/// Every candidate semantic-core 0.4.7 schema, keyed by its filename exactly
 /// as it appears under `packages/semantic-core/generated/json-schema/`.
-pub const SEMANTIC_CORE_SCHEMAS_0_4_6: &[(&str, &str)] = &[
+pub const SEMANTIC_CORE_SCHEMAS_0_4_7: &[(&str, &str)] = &[
     ("ClauseLanguage.json", SC_CLAUSE_LANGUAGE),
     ("ClauseRef.json", SC_CLAUSE_REF),
     ("ConstraintDecl.json", SC_CONSTRAINT_DECL),
@@ -318,6 +318,239 @@ pub const SEMANTIC_CORE_SCHEMAS_0_4_6: &[(&str, &str)] = &[
     ("TypeRefTarget.json", SC_TYPE_REF_TARGET),
     ("UniqueConstraint.json", SC_UNIQUE_CONSTRAINT),
     ("UnitSymbol.json", SC_UNIT_SYMBOL),
+];
+
+/// The exact published semantic-core 0.4.6 documents. These bytes remain
+/// immutable alongside the candidate set.
+pub const SEMANTIC_CORE_SCHEMAS_0_4_6: &[(&str, &str)] = &[
+    (
+        "ClauseLanguage.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ClauseLanguage.json"
+        ),
+    ),
+    (
+        "ClauseRef.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ClauseRef.json"
+        ),
+    ),
+    (
+        "ConstraintDecl.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ConstraintDecl.json"
+        ),
+    ),
+    (
+        "ConstraintKeyword.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ConstraintKeyword.json"
+        ),
+    ),
+    (
+        "DecimalPolicy.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/DecimalPolicy.json"
+        ),
+    ),
+    (
+        "DefaultDecl.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/DefaultDecl.json"
+        ),
+    ),
+    (
+        "DefaultKind.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/DefaultKind.json"
+        ),
+    ),
+    (
+        "EdgeCategory.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/EdgeCategory.json"
+        ),
+    ),
+    (
+        "EnumValue.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/EnumValue.json"
+        ),
+    ),
+    (
+        "EnumValueName.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/EnumValueName.json"
+        ),
+    ),
+    (
+        "EnumValuesConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/EnumValuesConstraint.json"
+        ),
+    ),
+    (
+        "EnumValuesConstraintValues.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/EnumValuesConstraintValues.json"
+        ),
+    ),
+    (
+        "ExclusiveMaxConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ExclusiveMaxConstraint.json"
+        ),
+    ),
+    (
+        "ExclusiveMaxConstraintValue.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ExclusiveMaxConstraintValue.json"
+        ),
+    ),
+    (
+        "ExclusiveMinConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ExclusiveMinConstraint.json"
+        ),
+    ),
+    (
+        "ExclusiveMinConstraintValue.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/ExclusiveMinConstraintValue.json"
+        ),
+    ),
+    (
+        "FieldDecl.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/FieldDecl.json"
+        ),
+    ),
+    (
+        "FormatConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/FormatConstraint.json"
+        ),
+    ),
+    (
+        "Identifier.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/Identifier.json"
+        ),
+    ),
+    (
+        "KernelScalar.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/KernelScalar.json"
+        ),
+    ),
+    (
+        "MaxConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/MaxConstraint.json"
+        ),
+    ),
+    (
+        "MaxConstraintValue.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/MaxConstraintValue.json"
+        ),
+    ),
+    (
+        "MaxLengthConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/MaxLengthConstraint.json"
+        ),
+    ),
+    (
+        "MinConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/MinConstraint.json"
+        ),
+    ),
+    (
+        "MinConstraintValue.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/MinConstraintValue.json"
+        ),
+    ),
+    (
+        "MinLengthConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/MinLengthConstraint.json"
+        ),
+    ),
+    (
+        "Multiplicity.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/Multiplicity.json"
+        ),
+    ),
+    (
+        "NonEmptyConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/NonEmptyConstraint.json"
+        ),
+    ),
+    (
+        "NotEnumValuesConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/NotEnumValuesConstraint.json"
+        ),
+    ),
+    (
+        "OperationDecl.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/OperationDecl.json"
+        ),
+    ),
+    (
+        "PatternConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/PatternConstraint.json"
+        ),
+    ),
+    (
+        "RelationDecl.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/RelationDecl.json"
+        ),
+    ),
+    (
+        "SemanticId.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/SemanticId.json"
+        ),
+    ),
+    (
+        "SourceLocus.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/SourceLocus.json"
+        ),
+    ),
+    (
+        "TypeRef.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/TypeRef.json"
+        ),
+    ),
+    (
+        "TypeRefTarget.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/TypeRefTarget.json"
+        ),
+    ),
+    (
+        "UniqueConstraint.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/UniqueConstraint.json"
+        ),
+    ),
+    (
+        "UnitSymbol.json",
+        include_str!(
+            "../../../packages/semantic-core/legacy/0.4.6/generated/json-schema/UnitSymbol.json"
+        ),
+    ),
 ];
 
 /// The exact published semantic-core 0.4.5 documents. These bytes remain
@@ -577,6 +810,7 @@ pub fn semantic_core_by_uri(identifier: &str) -> Option<&'static str> {
     let schemas = match version {
         "0.4.5" => SEMANTIC_CORE_SCHEMAS_0_4_5,
         "0.4.6" => SEMANTIC_CORE_SCHEMAS_0_4_6,
+        "0.4.7" => SEMANTIC_CORE_SCHEMAS_0_4_7,
         _ => return None,
     };
     schemas
@@ -622,7 +856,7 @@ mod tests {
             {
                 let name = path.file_name().unwrap().to_str().unwrap().to_owned();
                 generated.insert(name.clone());
-                match SEMANTIC_CORE_SCHEMAS_0_4_6
+                match SEMANTIC_CORE_SCHEMAS_0_4_7
                     .iter()
                     .find(|(schema_name, _)| *schema_name == name)
                     .map(|(_, text)| *text)
@@ -641,13 +875,13 @@ mod tests {
             missing.is_empty(),
             "unshipped generated schemas: {missing:?}"
         );
-        let embedded: std::collections::BTreeSet<_> = SEMANTIC_CORE_SCHEMAS_0_4_6
+        let embedded: std::collections::BTreeSet<_> = SEMANTIC_CORE_SCHEMAS_0_4_7
             .iter()
             .map(|(name, _)| (*name).to_owned())
             .collect();
         assert_eq!(
             embedded.len(),
-            SEMANTIC_CORE_SCHEMAS_0_4_6.len(),
+            SEMANTIC_CORE_SCHEMAS_0_4_7.len(),
             "duplicate names"
         );
         assert_eq!(generated, embedded, "generated and embedded schema census");
@@ -709,6 +943,7 @@ mod tests {
         for (version, schemas) in [
             ("0.4.5", SEMANTIC_CORE_SCHEMAS_0_4_5),
             ("0.4.6", SEMANTIC_CORE_SCHEMAS_0_4_6),
+            ("0.4.7", SEMANTIC_CORE_SCHEMAS_0_4_7),
         ] {
             for (name, text) in schemas {
                 let document: serde_json::Value = serde_json::from_str(text).unwrap();
@@ -733,11 +968,12 @@ mod tests {
 
     #[test]
     #[trace("FR-190-AC-18")]
-    fn exact_uri_resolution_keeps_both_schema_versions_closed() {
+    fn exact_uri_resolution_keeps_every_schema_version_closed() {
         const BASE: &str = "https://schemas.agent-ix.org/semantic-core/";
         for (schemas, version) in [
             (SEMANTIC_CORE_SCHEMAS_0_4_5, "0.4.5"),
             (SEMANTIC_CORE_SCHEMAS_0_4_6, "0.4.6"),
+            (SEMANTIC_CORE_SCHEMAS_0_4_7, "0.4.7"),
         ] {
             for (name, text) in schemas {
                 for (at, _) in text.match_indices("\"$ref\"") {
@@ -758,6 +994,17 @@ mod tests {
                     );
                 }
             }
+        }
+        for (version, member) in [("0.4.5", false), ("0.4.6", false), ("0.4.7", true)] {
+            let scalars: serde_json::Value = serde_json::from_str(
+                semantic_core_by_uri(&format!("{BASE}{version}/KernelScalar.json")).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                scalars["enum"].as_array().unwrap().contains(&"Date".into()),
+                member,
+                "{version}"
+            );
         }
         assert!(semantic_core_by_uri(
             "https://schemas.agent-ix.org/semantic-core/0.4.6/NotEnumValuesConstraint.json"
@@ -787,48 +1034,68 @@ mod tests {
 
     #[test]
     #[trace("FR-088-AC-19", "FR-190-AC-18")]
-    fn published_045_fixture_matches_its_per_document_checksums() {
-        const CHECKSUMS: &str =
-            include_str!("../../../packages/semantic-core/legacy/0.4.5/SHA256SUMS");
-        const SOURCE_CHECKSUMS: &str =
-            include_str!("../../../packages/semantic-core/legacy/0.4.5/SOURCE.SHA256");
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../packages/semantic-core/legacy/0.4.5");
-        let checksums: Vec<_> = CHECKSUMS.lines().collect();
-        assert_eq!(checksums.len(), 37, "published 0.4.5 checksum inventory");
-        let mut checked = std::collections::BTreeSet::new();
-        for line in checksums {
-            let (expected, relative) = line.split_once("  ").expect("checksum line has a filename");
-            let name = relative
-                .strip_prefix("generated/json-schema/")
-                .expect("checksum is scoped to the legacy schema set");
-            assert!(checked.insert(name), "duplicate checksum for {name}");
-            let bytes = std::fs::read(root.join(relative)).expect("published schema bytes");
-            assert_eq!(format!("{:x}", Sha256::digest(&bytes)), expected, "{name}");
-            let embedded = semantic_core_by_uri(&format!(
-                "https://schemas.agent-ix.org/semantic-core/0.4.5/{name}"
-            ))
-            .expect("published schema is embedded");
-            assert_eq!(embedded.as_bytes(), bytes, "embedded {name}");
-        }
-        assert_eq!(checked.len(), SEMANTIC_CORE_SCHEMAS_0_4_5.len());
-        let source_checksums: Vec<_> = SOURCE_CHECKSUMS.lines().collect();
-        assert_eq!(
-            source_checksums.len(),
-            2,
-            "published source input inventory"
-        );
-        for line in source_checksums {
-            let (expected, relative) = line
-                .split_once("  ")
-                .expect("source checksum line has a filename");
-            assert!(matches!(relative, "main.tsp" | "package.json"));
-            let bytes = std::fs::read(root.join(relative)).expect("published source input");
+    fn published_fixtures_match_their_per_document_checksums() {
+        for (version, schemas, checksums, source_checksums) in [
+            (
+                "0.4.5",
+                SEMANTIC_CORE_SCHEMAS_0_4_5,
+                include_str!("../../../packages/semantic-core/legacy/0.4.5/SHA256SUMS"),
+                include_str!("../../../packages/semantic-core/legacy/0.4.5/SOURCE.SHA256"),
+            ),
+            (
+                "0.4.6",
+                SEMANTIC_CORE_SCHEMAS_0_4_6,
+                include_str!("../../../packages/semantic-core/legacy/0.4.6/SHA256SUMS"),
+                include_str!("../../../packages/semantic-core/legacy/0.4.6/SOURCE.SHA256"),
+            ),
+        ] {
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../packages/semantic-core/legacy")
+                .join(version);
+            let mut checked = std::collections::BTreeSet::new();
+            for line in checksums.lines() {
+                let (expected, relative) =
+                    line.split_once("  ").expect("checksum line has a filename");
+                let name = relative
+                    .strip_prefix("generated/json-schema/")
+                    .expect("checksum is scoped to the legacy schema set");
+                assert!(
+                    checked.insert(name),
+                    "{version}: duplicate checksum for {name}"
+                );
+                let bytes = std::fs::read(root.join(relative)).expect("published schema bytes");
+                assert_eq!(
+                    format!("{:x}", Sha256::digest(&bytes)),
+                    expected,
+                    "{version}/{name}"
+                );
+                let embedded = semantic_core_by_uri(&format!(
+                    "https://schemas.agent-ix.org/semantic-core/{version}/{name}"
+                ))
+                .expect("published schema is embedded");
+                assert_eq!(embedded.as_bytes(), bytes, "embedded {version}/{name}");
+            }
+            assert_eq!(checked.len(), schemas.len(), "{version} checksum inventory");
+            let source_checksums: Vec<_> = source_checksums.lines().collect();
             assert_eq!(
-                format!("{:x}", Sha256::digest(&bytes)),
-                expected,
-                "{relative}"
+                source_checksums.len(),
+                2,
+                "{version} published source input inventory"
             );
+            for line in source_checksums {
+                let (expected, relative) = line
+                    .split_once("  ")
+                    .expect("source checksum line has a filename");
+                assert!(matches!(relative, "main.tsp" | "package.json"));
+                let bytes = std::fs::read(root.join(relative)).expect("published source input");
+                assert_eq!(
+                    format!("{:x}", Sha256::digest(&bytes)),
+                    expected,
+                    "{version}/{relative}"
+                );
+            }
         }
+        assert_eq!(SEMANTIC_CORE_SCHEMAS_0_4_5.len(), 37);
+        assert_eq!(SEMANTIC_CORE_SCHEMAS_0_4_6.len(), 38);
     }
 }

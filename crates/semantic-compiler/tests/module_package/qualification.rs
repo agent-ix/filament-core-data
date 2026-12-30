@@ -285,7 +285,7 @@ fn compare_frontends(module: &Module, release: &str, package: &[u8]) {
     // is an older TypeSpec, so the TypeSpec frontend takes a build of this tree.
     let released_core = released_core();
     let core = input("PLAT2235_CORE_SOURCE");
-    assert_eq!(read(&core.join("package.json"))["version"], "0.4.6");
+    assert_eq!(read(&core.join("package.json"))["version"], "0.4.7");
     let compiler = compiler_root();
     let typespec = |namespace: &str| {
         let mut command = module.lower(release);
@@ -302,10 +302,10 @@ fn compare_frontends(module: &Module, release: &str, package: &[u8]) {
     };
     let source = successful(&mut typespec("AgentIx.SpecObjects.Business"));
     let source = String::from_utf8(source).unwrap();
-    assert!(source.contains("semantic-core/0.4.6/FieldDecl.json"));
+    assert!(source.contains("semantic-core/0.4.7/FieldDecl.json"));
     let source = source
-        .replace("semantic-core/0.4.6/", "semantic-core/0.4.5/")
-        .replace("Core0V4V6", "Core0V4V5");
+        .replace("semantic-core/0.4.7/", "semantic-core/0.4.5/")
+        .replace("Core0V4V7", "Core0V4V5");
     assert!(
         merged_types(source.as_bytes()) == merged_types(package),
         "Business frontends differ in more than the semantic-core version"
@@ -330,7 +330,7 @@ fn compare_frontends(module: &Module, release: &str, package: &[u8]) {
 
 /// Declarations with identical types merged and the types in identity order.
 ///
-/// The TypeSpec frontend reads TypeSpec declarations at semantic-core 0.4.6 and
+/// The TypeSpec frontend reads TypeSpec declarations at semantic-core 0.4.7 and
 /// the other module schemas at 0.4.5, so a type both name is declared once per
 /// version until the version is rewritten.
 fn merged_types(declarations: &[u8]) -> Value {

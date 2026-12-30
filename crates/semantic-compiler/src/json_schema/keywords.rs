@@ -28,6 +28,7 @@ pub(super) fn native(reference: &str) -> Option<&'static str> {
         "Float64" => "float64",
         "String" => "string",
         "Timestamp" => "datetime",
+        "Date" => "date",
         "Duration" => "duration",
         "Bytes" => "bytes",
         "JsonObject" => "any",

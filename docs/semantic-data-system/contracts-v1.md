@@ -503,6 +503,9 @@ multiplicity `[1, 1]` raises `INVALID_OPTION_PRESENCE`. A missing or malformed
 generation backend renders an option, and the seam refuses it with
 `UNSUPPORTED_CONSTRUCT_SHAPE`.
 
+A native `Date` resolves to the semantic scalar `date`: a calendar day of the
+years 0001 to 9999 written `YYYY-MM-DD`, with no time, offset or zone (FR-032).
+
 A map type (FSpec FR-154 "Map types") is a type definition of the core `kind`
 `map` that declares `keys`, a type identity, `values`, a type identity, and
 `bound`, an object `{lower, upper}` of non-negative integers whose `upper` is
@@ -514,7 +517,7 @@ or it is a `SCHEMA_VIOLATION`, as is a `bound` that is not an object of a
 `UNRESOLVED_MAP_KEY`; a `keys` naming a declared alias whose chain ends at nothing or closes a cycle raises neither map-key code, because the alias `target` at fault reports. A `keys` that is no scalar key type raises
 `INVALID_MAP_KEY`: the scalar key types are the native value types `Boolean`,
 `Integer`, `Float32`, `Float64`, `Text`, `String`, `UUID`, `Timestamp`,
-`Bytes`, `Duration` and `JsonObject`, a unit, a scalar type definition of
+`Date`, `Bytes`, `Duration` and `JsonObject`, a unit, a scalar type definition of
 scalar `integer` or `string`, an enumeration, a union none of whose cases
 carries a payload, and an alias whose `target` chain reaches one of those; a
 clock, `Rational`, `Decimal`, a record, tuple, option, sequence, map or
