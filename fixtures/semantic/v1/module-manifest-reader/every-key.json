@@ -388,6 +388,16 @@
 					{ "verb": "depends_on", "direction": "incoming", "other": ["NFR"] }
 				],
 				"record_keys": ["priority"]
+			},
+			{
+				"name": "every-story-approved",
+				"from": "FR",
+				"edges": ["implements"],
+				"to": ["StR"],
+				"to_where": { "field": "status", "values": ["approved"] },
+				"every": true,
+				"direction": "outgoing",
+				"check": "unapproved-story"
 			}
 		],
 		"acyclic_edges": ["depends_on"],

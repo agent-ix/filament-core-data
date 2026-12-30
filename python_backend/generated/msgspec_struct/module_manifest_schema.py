@@ -1975,6 +1975,15 @@ class RequiredRelation(Struct):
     ]
     from_: Annotated[str, Meta(min_length=1)] = field(name='from')
     name: Annotated[str, Meta(min_length=1)]
+    every: (
+        Annotated[
+            bool,
+            Meta(
+                description='Whether each linked document of a `to` archetype must pass `to_where` and `to_require`, not only one.'
+            ),
+        ]
+        | UnsetType
+    ) = UNSET
     exclude: Annotated[list[str], Meta(description='Path globs.')] | UnsetType = UNSET
     record_keys: (
         Annotated[

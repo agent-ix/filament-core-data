@@ -707,6 +707,23 @@
 		"refused_at": "/traceability/required_relations/0/unless"
 	},
 	{
+		"rule": "null every",
+		"set": "/traceability/required_relations/1/every",
+		"value": null,
+		"refused_at": "/traceability/required_relations/1/every"
+	},
+	{
+		"rule": "every that is not a boolean",
+		"set": "/traceability/required_relations/1/every",
+		"value": "true",
+		"refused_at": "/traceability/required_relations/1/every"
+	},
+	{
+		"rule": "every without a test that each document must pass",
+		"remove": "/traceability/required_relations/1/to_where",
+		"refused_at": "/traceability/required_relations/1"
+	},
+	{
 		"rule": "agreement with no step",
 		"set": "/traceability/link_agreement/2/link",
 		"value": [],

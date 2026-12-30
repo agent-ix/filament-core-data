@@ -2061,6 +2061,10 @@
 						"$ref": "#/$defs/EndpointTest"
 					}
 				},
+				"every": {
+					"type": "boolean",
+					"description": "Whether each linked document of a `to` archetype must pass `to_where` and `to_require`, not only one."
+				},
 				"when_any": {
 					"type": "array",
 					"description": "The relation is required only of a document that has one of these edges.",
@@ -2091,6 +2095,24 @@
 						"type": "string"
 					}
 				}
+			},
+			"if": {
+				"required": ["every"],
+				"properties": {
+					"every": {
+						"const": true
+					}
+				}
+			},
+			"then": {
+				"anyOf": [
+					{
+						"required": ["to_where"]
+					},
+					{
+						"required": ["to_require"]
+					}
+				]
 			}
 		},
 		"VocabularyCoverage": {

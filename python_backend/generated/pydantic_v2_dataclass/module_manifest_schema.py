@@ -1877,6 +1877,12 @@ class RequiredRelation:
     ]
     from_: Annotated[str, Field(alias='from', min_length=1)]
     name: Annotated[str, Field(min_length=1)]
+    every: Annotated[
+        bool | None,
+        Field(
+            description='Whether each linked document of a `to` archetype must pass `to_where` and `to_require`, not only one.'
+        ),
+    ] = None
     exclude: Annotated[list[str] | None, Field(description='Path globs.')] = None
     record_keys: Annotated[
         list[RecordKey] | None,
