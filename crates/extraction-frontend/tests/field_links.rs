@@ -82,9 +82,9 @@ fn links_of(entry: &Value) -> Vec<&Value> {
         .collect()
 }
 
-#[trace("TC-2685", "FR-093-AC-15")]
+#[trace("TC-2696", "FR-093-AC-15")]
 #[test]
-fn tc_2685_the_links_of_a_field_are_an_extension_of_its_ir_field() {
+fn tc_2696_the_links_of_a_field_are_an_extension_of_its_ir_field() {
     let root = tempfile::tempdir().expect("scratch");
     let outcome = lifted(root.path(), true);
     let LiftOutcome::Written { document, .. } = outcome else {
@@ -148,9 +148,9 @@ fn tc_2685_the_links_of_a_field_are_an_extension_of_its_ir_field() {
     );
 }
 
-#[trace("TC-2685", "FR-093-AC-15")]
+#[trace("TC-2696", "FR-093-AC-15")]
 #[test]
-fn tc_2685_a_link_column_blocks_without_the_mapping() {
+fn tc_2696_a_link_column_blocks_without_the_mapping() {
     let root = tempfile::tempdir().expect("scratch");
     let outcome = lifted(root.path(), false);
     let LiftOutcome::Blocked { diagnostics, .. } = outcome else {
@@ -165,9 +165,9 @@ fn tc_2685_a_link_column_blocks_without_the_mapping() {
     );
 }
 
-#[trace("TC-2685", "FR-093-AC-15")]
+#[trace("TC-2696", "FR-093-AC-15")]
 #[test]
-fn tc_2685_a_link_to_an_artifact_that_lowers_to_no_type_refuses_the_entity() {
+fn tc_2696_a_link_to_an_artifact_that_lowers_to_no_type_refuses_the_entity() {
     let root = tempfile::tempdir().expect("scratch");
     let outcome = lifted_with(root.path(), true, |functional| {
         // It links to the basket, so it goes with it.
@@ -211,9 +211,9 @@ fn tc_2685_a_link_to_an_artifact_that_lowers_to_no_type_refuses_the_entity() {
     );
 }
 
-#[trace("TC-2685", "FR-093-AC-15")]
+#[trace("TC-2696", "FR-093-AC-15")]
 #[test]
-fn tc_2685_a_link_out_of_the_bundle_lifts() {
+fn tc_2696_a_link_out_of_the_bundle_lifts() {
     let root = tempfile::tempdir().expect("scratch");
     let outside = "ix://agent-ix/elsewhere/VO-009";
     let outcome = lifted_with(root.path(), true, |functional| {
