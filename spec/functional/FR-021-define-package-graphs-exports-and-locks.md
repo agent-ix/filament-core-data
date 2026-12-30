@@ -51,7 +51,7 @@ conflating these concerns. Cargo.lock is the repository's dependency lock.
 | FR-021-AC-5 | Dynamic package loading and finite generated export selection derive from the same resolved identities. | Analysis |
 | FR-021-AC-6 | The shared package contract leaves Quoin registry transport and installation policy to `agent-ix/quoin#293` and #287. | Inspection |
 | FR-021-AC-7 | Equivalent package inputs with different file or object ordering resolve to the same graph; a semantic change that alters an import, export, selected package version, or declared profile changes that graph. | Property |
-| FR-021-AC-8 | A package identity with an owner and one or more valid name path segments, including the existing two-component form, is accepted; empty, uppercase, trailing, doubled, or otherwise malformed segments are refused by the schema and Rust reader. | Test (TC-2685, TC-2686) |
+| FR-021-AC-8 | A package identity with an owner and one or more valid name path segments, including the existing two-component form, is accepted; empty, uppercase, trailing, doubled, or otherwise malformed segments are refused by the schema and Rust reader. | Test (TC-2685, TC-2686, TC-2690, TC-2691, TC-2692, TC-2693, TC-2694) |
 
 ## PLAT-1205 retirement
 

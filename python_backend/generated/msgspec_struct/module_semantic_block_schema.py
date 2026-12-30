@@ -49,7 +49,7 @@ class FilamentModuleManifestSemanticBlockV1(Struct):
         Annotated[
             dict[common_schema.PackageIdentity, ImportTypesAdditionalProperty],
             Meta(
-                description='Optional sibling of imports: for an imported package (<org>/<repo>), the names of the types of that package this module uses.'
+                description='Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses.'
             ),
         ]
         | UnsetType

@@ -193,6 +193,7 @@
 				},
 				"imports": {
 					"type": "object",
+					"propertyNames": {"$ref": "common.schema.json#/$defs/packageIdentity"},
 					"additionalProperties": {
 						"type": "string",
 						"pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
@@ -201,6 +202,7 @@
 				},
 				"import_types": {
 					"type": "object",
+					"propertyNames": {"$ref": "common.schema.json#/$defs/packageIdentity"},
 					"additionalProperties": {
 						"type": "array",
 						"items": {

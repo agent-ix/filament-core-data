@@ -31,7 +31,10 @@ class NormalizedCanonicalization:
 
 
 type PackageIdentity = Annotated[
-    str, Field(pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$')
+    str,
+    Field(
+        pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$'
+    ),
 ]
 
 

@@ -181,6 +181,12 @@ active test cases for those criteria.
 | TC-146 | Shared package contract excludes Quoin registry transport and install policy | Static | P0 | FR-021-AC-6 |
 | TC-2685 | The schema and Rust semantic-IR reader accept the existing owner/name package identity and hierarchical owner/name/path identities with valid lowercase segments. | Unit | P0 | FR-021-AC-8 |
 | TC-2686 | The schema and Rust semantic-IR reader refuse empty, uppercase, trailing, doubled, and invalid-character package identity segments. | Unit | P0 | FR-021-AC-8 |
+| TC-2687 | The generated npm package name preserves the legacy two-component mapping and uniquely encodes hierarchical names and literal underscores. | Unit | P0 | FR-065-AC-4 |
+| TC-2690 | The semantic-IR reader admits hierarchical package, construct-module, population-module and type identities and reports exact malformed package/module sites. | Unit | P0 | FR-021-AC-8 |
+| TC-2691 | A package manifest and dependency graph with hierarchical root, package and import identities is accepted. | Unit | P0 | FR-021-AC-8 |
+| TC-2692 | Malformed package manifest and dependency graph identities are refused at their exact schema paths. | Unit | P0 | FR-021-AC-8 |
+| TC-2693 | The embedded v2 module manifest schema accepts hierarchical imports and import_types keys. | Unit | P0 | FR-021-AC-8 |
+| TC-2694 | The embedded v2 module manifest schema rejects malformed imports and import_types keys at the propertyNames locus. | Unit | P0 | FR-021-AC-8 |
 | TC-147 | Exports, targets, mappings, and profile options validate independently | Unit | P0 | FR-022-AC-1 |
 | TC-148 | Every transformation kind has distinct required fields and semantics | Static | P0 | FR-022-AC-2 |
 | TC-149 | Lossy output requires profile permission and complete omission identities | Unit | P0 | FR-022-AC-3 |

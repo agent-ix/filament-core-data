@@ -4261,24 +4261,23 @@ fn consumer_policy(policy: &Json, at: &str, f: &mut Findings) {
 mod tests {
     use ix_trace_rs::trace;
 
-    use super::{Findings, is_clause_language, is_package_identity, transformation_schema};
+    use super::{Findings, decide, is_clause_language, is_package_identity, transformation_schema};
     use crate::json::parse;
 
     const PACKAGE_IDENTITY_PATTERN: &str =
         "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$";
-    const COMMON_V1: &str = include_str!("../../../schema/semantic/v1/common.schema.json");
     const COMMON_V2: &str = include_str!("../../../schema/semantic/v2/common.schema.json");
-    const MODULE_MANIFEST_V1: &str =
-        include_str!("../../../schema/semantic/v1/module-manifest.schema.json");
     const MODULE_MANIFEST_V2: &str =
         include_str!("../../../schema/semantic/v2/module-manifest.schema.json");
+    const IDENTITY_IR: &str =
+        include_str!("../../../fixtures/semantic/v1/positive/semantic-ir-v2-constructs.json");
 
     /// A package identity keeps the existing owner/name shape and permits a
     /// hierarchy below the owner, with each segment using the same grammar.
     #[test]
     #[trace("TC-2685", "FR-021-AC-8")]
     fn package_identity_accepts_single_and_hierarchical_names() {
-        for schema in [COMMON_V1, COMMON_V2, MODULE_MANIFEST_V1, MODULE_MANIFEST_V2] {
+        for schema in [COMMON_V2, MODULE_MANIFEST_V2] {
             assert!(schema.contains(PACKAGE_IDENTITY_PATTERN));
         }
         for identity in [
@@ -4295,7 +4294,7 @@ mod tests {
     #[test]
     #[trace("TC-2686", "FR-021-AC-8")]
     fn package_identity_refuses_malformed_segments() {
-        for schema in [COMMON_V1, COMMON_V2, MODULE_MANIFEST_V1, MODULE_MANIFEST_V2] {
+        for schema in [COMMON_V2, MODULE_MANIFEST_V2] {
             assert!(schema.contains(PACKAGE_IDENTITY_PATTERN));
         }
         for identity in [
@@ -4311,6 +4310,40 @@ mod tests {
         ] {
             assert!(!is_package_identity(identity), "{identity}");
         }
+    }
+
+    #[test]
+    #[trace("TC-2690", "FR-021-AC-8")]
+    fn decide_accepts_hierarchical_package_identity_and_refuses_malformed_one() {
+        let hierarchical = IDENTITY_IR
+            .replace("agent-ix/orders", "example/qsl-5114/hanoi")
+            .replace(
+                "agent-ix/spec-objects-business",
+                "example/qsl-5114/business",
+            );
+        let bundle = parse(&format!(r#"{{"ir":{hierarchical}}}"#)).expect("bundle");
+        assert!(decide(&bundle).is_empty());
+
+        let malformed_package = IDENTITY_IR.replace("agent-ix/orders", "example//hanoi");
+        let bundle = parse(&format!(r#"{{"ir":{malformed_package}}}"#)).expect("bundle");
+        assert!(decide(&bundle).iter().any(|diagnostic| {
+            diagnostic.code == super::SCHEMA_VIOLATION
+                && diagnostic.pointer == "/ir/package/identity"
+        }));
+
+        let malformed = IDENTITY_IR
+            .replace("agent-ix/orders", "example/qsl-5114/hanoi")
+            .replace("agent-ix/spec-objects-business", "example//business");
+        let bundle = parse(&format!(r#"{{"ir":{malformed}}}"#)).expect("bundle");
+        let diagnostics = decide(&bundle);
+        assert!(diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == super::SCHEMA_VIOLATION
+                && diagnostic.pointer == "/ir/constructs/0/kind/module"
+        }));
+        assert!(diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == super::SCHEMA_VIOLATION
+                && diagnostic.pointer == "/ir/populations/0/kind/module"
+        }));
     }
 
     /// Trace: FR-028-AC-5

@@ -205,10 +205,31 @@ fn banner() -> String {
     )
 }
 
-/// The npm package name of an `owner/name` package identity.
-#[implements("FR-065-AC-1")]
+/// The reversible npm name of an owner and hierarchical package name.
+#[implements("FR-065-AC-1", "FR-065-AC-4")]
 pub(crate) fn npm_name(owner: &str, name: &str) -> String {
-    format!("@agent-ix/semantic-{owner}__{name}")
+    let escape = |segment: &str| segment.replace('_', "_u");
+    let encoded_name = name.split('/').map(escape).collect::<Vec<_>>().join("__");
+    format!("@agent-ix/semantic-{}__{encoded_name}", escape(owner))
+}
+
+#[cfg(test)]
+mod package_name_tests {
+    use super::npm_name;
+    use ix_trace_rs::trace;
+
+    #[test]
+    #[trace("TC-2687", "FR-065-AC-4")]
+    fn hierarchical_package_names_are_valid_and_unambiguous() {
+        assert_eq!(
+            npm_name("agent-ix", "semantic-core"),
+            "@agent-ix/semantic-agent-ix__semantic-core"
+        );
+        assert_eq!(
+            npm_name("example", "qsl-5114/hanoi_part"),
+            "@agent-ix/semantic-example__qsl-5114__hanoi_upart"
+        );
+    }
 }
 
 #[implements("FR-024-AC-9")]

@@ -68,7 +68,7 @@ type without acquiring the rest and no framework enters the dependency closure.
 - The generated `package.json` SHALL declare no `dependencies` member.
 - The generated `package.json` SHALL declare no `peerDependencies` member.
 - The generated `package.json` SHALL declare no `optionalDependencies` member.
-- `renderPackage` SHALL derive the generated package name from the IR document's `package.identity` by replacing the single `/` separator with `__` and prefixing the result with `@agent-ix/semantic-`, so that the identity is recoverable from the name by one stated inverse.
+- `renderPackage` SHALL derive the generated package name from the IR document's `package.identity` by replacing each literal `_` in each segment with `_u`, joining the owner and name-path segments with `__`, and prefixing the result with `@agent-ix/semantic-`. Splitting on `__` and replacing each `_u` with `_` SHALL recover the original identity; this encoding SHALL accept every package identity admitted by FR-021.
 - This requirement SHALL NOT publish the generated package to any registry; publication remains blocked pending a separate owner decision.
 
 ### The export surface
