@@ -64,7 +64,13 @@ fn reader_refusal(manifest: &Value) -> Option<String> {
 }
 
 #[test]
-#[trace("TC-2650", "FR-149-AC-12", "FR-149-AC-17", "FR-149-AC-18")]
+#[trace(
+    "TC-2650",
+    "FR-149-AC-12",
+    "FR-149-AC-17",
+    "FR-149-AC-18",
+    "FR-149-AC-19"
+)]
 fn tc_2650_a_manifest_with_every_key_is_accepted_and_loaded_whole() {
     let manifest: Value = serde_json::from_str(EVERY_KEY).unwrap();
     assert_eq!(refusals(&manifest), Vec::<String>::new());
@@ -107,7 +113,13 @@ fn broken(manifest: &Value, change: &Value) -> Value {
 }
 
 #[test]
-#[trace("TC-2651", "FR-149-AC-13", "FR-149-AC-17", "FR-149-AC-18")]
+#[trace(
+    "TC-2651",
+    "FR-149-AC-13",
+    "FR-149-AC-17",
+    "FR-149-AC-18",
+    "FR-149-AC-19"
+)]
 fn tc_2651_each_broken_rule_is_refused_by_the_schema_and_by_the_reader() {
     let manifest: Value = serde_json::from_str(EVERY_KEY).unwrap();
     let changes: Vec<Value> = serde_json::from_str(BROKEN).unwrap();
@@ -246,6 +258,12 @@ fn reader_keys() -> BTreeMap<&'static str, BTreeSet<String>> {
         ),
         ("RequiredField", keys_of::<model::RequiredField>(probe())),
         ("VocabularyRule", keys_of::<model::VocabularyRule>(probe())),
+        ("FieldLimit", keys_of::<model::FieldLimit>(probe())),
+        ("FieldLimitBound", keys_of::<model::Limit>(probe())),
+        ("RecordLink", keys_of::<model::RecordLink>(probe())),
+        ("RowOrder", keys_of::<model::RowOrder>(probe())),
+        ("LinkAgreement", keys_of::<model::LinkAgreement>(probe())),
+        ("ItemTable", keys_of::<model::ItemTable>(probe())),
         ("FlowRule", keys_of::<model::FlowRule>(probe())),
         ("FlowCondition", keys_of::<model::FlowCondition>(probe())),
         ("FlowStep", keys_of::<model::FlowStep>(probe())),

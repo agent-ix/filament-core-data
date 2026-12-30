@@ -110,6 +110,15 @@
 			"note": "The key pattern of a pattern-keyed map must survive."
 		},
 		{
+			"construct": "hierarchical package identity",
+			"probe": "package-identity-hierarchy",
+			"family": "stdlib_dataclass",
+			"severity": "medium",
+			"closableByPreparation": false,
+			"disposition": "recorded; the pinned generator does not carry this construct into this family and no schema rewrite can add it. Upstream is the place to fix it; this repository records the loss.",
+			"note": "The owner and every name path segment use the package identity grammar."
+		},
+		{
 			"construct": "string format",
 			"probe": "string-format",
 			"family": "stdlib_dataclass",
@@ -198,6 +207,15 @@
 			"closableByPreparation": false,
 			"disposition": "recorded; the pinned generator does not carry this construct into this family and no schema rewrite can add it. Upstream is the place to fix it; this repository records the loss.",
 			"note": "The key pattern of a pattern-keyed map must survive."
+		},
+		{
+			"construct": "hierarchical package identity",
+			"probe": "package-identity-hierarchy",
+			"family": "typed_dict",
+			"severity": "medium",
+			"closableByPreparation": false,
+			"disposition": "recorded; the pinned generator does not carry this construct into this family and no schema rewrite can add it. Upstream is the place to fix it; this repository records the loss.",
+			"note": "The owner and every name path segment use the package identity grammar."
 		},
 		{
 			"construct": "string format",

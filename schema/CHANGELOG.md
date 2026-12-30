@@ -7,6 +7,13 @@ and `patch` when the same documents are accepted.
 Source entries 0.7.0 through 0.9.0 were prepared without publication. The
 published predecessor of 0.10.0 is 0.6.0.
 
+## 0.11.0
+
+- additive: `module-manifest`: `crosswalk_sets`, and in `traceability` `field_limits`,
+  `row_order` and `link_agreement`, in `semantic/v2/`.
+- breaking: `module-manifest`: embedded `semantic.imports` and `semantic.import_types` now validate every property name as a package identity, rejecting malformed keys that v2 previously accepted.
+- additive: `common` and `module-manifest`: package identities accept one or more name-path segments after the owner; the existing two-component form remains valid.
+
 ## 0.10.0
 
 - additive: Publish the current contracts in `semantic/v2/` under their own schema IDs, and retain the previously published 0.6.0 bundle in `semantic/v1/` at its original IDs. The 0.7.0 through 0.9.0 entries below describe the changes carried forward in v2.

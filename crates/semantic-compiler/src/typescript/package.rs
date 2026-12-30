@@ -98,8 +98,9 @@ const INTERNAL: &[&str] = &[
 ];
 
 #[derive(Debug)]
-pub(super) enum PackageError<'a> {
+pub(crate) enum PackageError<'a> {
     PackageIdentity,
+    PackageNameTooLong,
     Validator(validators::Unsupported<'a>),
     Export { module: String, name: String },
 }
@@ -109,6 +110,9 @@ impl fmt::Display for PackageError<'_> {
         match self {
             Self::PackageIdentity => {
                 output.write_str("TypeScript requires an owner/name package identity")
+            }
+            Self::PackageNameTooLong => {
+                output.write_str("the generated npm package name exceeds npm's 214-character limit")
             }
             Self::Validator(error) => {
                 write!(output, "{}: unsupported {}", error.identity, error.feature)
@@ -131,6 +135,7 @@ pub(super) fn render<'a>(model: &Model<'a>, checked: bool) -> Result<Vec<File>, 
     let (owner, name) = declared
         .split_once('/')
         .ok_or(PackageError::PackageIdentity)?;
+    let package_name = npm_name(owner, name)?;
     let package_identity = vec![format!("ix://{declared}")];
     let checks = validators::render(model).map_err(PackageError::Validator)?;
     let instance: Vec<(&str, &str)> = super::structural::CODES
@@ -160,7 +165,7 @@ pub(super) fn render<'a>(model: &Model<'a>, checked: bool) -> Result<Vec<File>, 
         file(
             "package.json",
             "application/json",
-            manifest(owner, name, version, checked),
+            manifest(&package_name, version, checked),
             package_identity.clone(),
         ),
     ];
@@ -205,14 +210,59 @@ fn banner() -> String {
     )
 }
 
-/// The npm package name of an `owner/name` package identity.
-#[implements("FR-065-AC-1")]
-pub(crate) fn npm_name(owner: &str, name: &str) -> String {
-    format!("@agent-ix/semantic-{owner}__{name}")
+/// The reversible npm name of an owner and hierarchical package name.
+#[implements("FR-065-AC-4")]
+pub(crate) fn npm_name(owner: &str, name: &str) -> Result<String, PackageError<'static>> {
+    let package_name = if !name.contains('/') {
+        format!("@agent-ix/semantic-{owner}__{name}")
+    } else {
+        let encoded: String = format!("{owner}/{name}")
+            .bytes()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        format!("@agent-ix-hierarchical/semantic-{encoded}")
+    };
+    if package_name.len() > 214 {
+        return Err(PackageError::PackageNameTooLong);
+    }
+    Ok(package_name)
+}
+
+#[cfg(test)]
+mod package_name_tests {
+    use super::npm_name;
+    use ix_trace_rs::trace;
+
+    #[test]
+    #[trace("TC-2687", "FR-065-AC-4")]
+    fn hierarchical_package_names_are_valid_and_unambiguous() {
+        assert_eq!(
+            npm_name("agent-ix", "semantic-core").expect("short legacy name"),
+            "@agent-ix/semantic-agent-ix__semantic-core"
+        );
+        assert_eq!(
+            npm_name("example", "old_name").expect("short legacy name"),
+            "@agent-ix/semantic-example__old_name"
+        );
+        assert_eq!(
+            npm_name("example", "qsl-5114/hanoi_part").expect("short hierarchical name"),
+            "@agent-ix-hierarchical/semantic-6578616d706c652f71736c2d353131342f68616e6f695f70617274"
+        );
+    }
+
+    #[test]
+    #[trace("TC-2695", "FR-065-AC-4")]
+    fn npm_name_refuses_names_over_the_npm_limit() {
+        let name = "a".repeat(199);
+        assert!(matches!(
+            npm_name("example", &name),
+            Err(super::PackageError::PackageNameTooLong)
+        ));
+    }
 }
 
 #[implements("FR-024-AC-9")]
-fn manifest(owner: &str, name: &str, version: &str, checked: bool) -> String {
+fn manifest(package_name: &str, version: &str, checked: bool) -> String {
     let mut output = String::new();
     writeln!(
         output,
@@ -226,7 +276,7 @@ fn manifest(owner: &str, name: &str, version: &str, checked: bool) -> String {
     writeln!(
         output,
         "\t\"name\": {},\n\t\"version\": {},\n\t\"license\": {},",
-        literal(&npm_name(owner, name)),
+        literal(package_name),
         literal(version),
         literal(GENERATED_SOURCE_LICENSE)
     )

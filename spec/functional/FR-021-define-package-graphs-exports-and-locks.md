@@ -30,7 +30,7 @@ conflating these concerns. Cargo.lock is the repository's dependency lock.
 
 ## Behavior
 
-- Package identity SHALL be an opaque globally namespaced owner/name independent of registry URL or checkout path.
+- Package identity SHALL be an opaque globally namespaced owner/name-path independent of registry URL or checkout path. The owner and every slash-separated name path segment SHALL start with a lowercase ASCII letter or digit and contain only lowercase ASCII letters, digits, `.`, `_`, or `-`. A name path SHALL contain one or more segments; empty segments are invalid.
 - The manifest SHALL declare its own contract version, package semantic version, schema dialect, source roots, exports, imports, profiles, targets, and mapping references.
 - Imports SHALL identify package identity, compatible version constraint, and required export names or capabilities.
 - Exports SHALL reference stable semantic type identities.
@@ -51,6 +51,7 @@ conflating these concerns. Cargo.lock is the repository's dependency lock.
 | FR-021-AC-5 | Dynamic package loading and finite generated export selection derive from the same resolved identities. | Analysis |
 | FR-021-AC-6 | The shared package contract leaves Quoin registry transport and installation policy to `agent-ix/quoin#293` and #287. | Inspection |
 | FR-021-AC-7 | Equivalent package inputs with different file or object ordering resolve to the same graph; a semantic change that alters an import, export, selected package version, or declared profile changes that graph. | Property |
+| FR-021-AC-8 | A package identity with an owner and one or more valid name path segments, including the existing two-component form, is accepted; empty, uppercase, trailing, doubled, or otherwise malformed segments are refused by the schema and Rust reader. | Test (TC-2685, TC-2686, TC-2690, TC-2691, TC-2692, TC-2693, TC-2694) |
 
 ## PLAT-1205 retirement
 
