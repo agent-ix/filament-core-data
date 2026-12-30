@@ -3332,7 +3332,7 @@ fn the_json_schema_refuses_decimal_bounds_and_repeated_keywords_in_a_list_naming
 /// the member, is refused at generation by every target with one diagnostic at
 /// the default, and a default at the edge of what is admitted is accepted.
 #[trace("TC-2131", "FR-100-AC-27")]
-#[trace("TC-2686", "FR-032-AC-11")]
+#[trace("TC-2699", "FR-032-AC-11")]
 #[test]
 fn a_default_that_breaks_its_member_is_refused_by_every_target() {
     let code = "agent-ix.rust-backend.UNREPRESENTABLE_DEFAULT_VALUE";
@@ -3810,7 +3810,7 @@ fn assert_day_operand(keyword: &str, operands: Value, code: Option<&str>) -> Val
 /// references, and hold a constructor to the bounds of a member. They hold it
 /// in every mapping and collection a model reads, and refuse one that yields
 /// its days only once.
-#[trace("TC-2686", "FR-032-AC-11", "FR-156-AC-51")]
+#[trace("TC-2699", "FR-032-AC-11", "FR-156-AC-51")]
 #[trace("TC-2688", "FR-032-AC-12", "FR-156-AC-52")]
 #[trace("TC-2697", "FR-156-AC-53")]
 #[test]

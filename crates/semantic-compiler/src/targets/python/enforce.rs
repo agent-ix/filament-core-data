@@ -2568,7 +2568,7 @@ mod tests {
 
     /// The module of an alias of an untagged union either writes the branches of
     /// the union, whose day is then checked there, or writes none of them.
-    #[trace("TC-2686", "FR-156-AC-51")]
+    #[trace("TC-2699", "FR-156-AC-51")]
     #[test]
     fn an_alias_of_a_union_is_checked_where_its_module_reads_the_day() {
         let types = r#"{"identity":"ix://t/Either","kind":"union","representation":"untagged","variants":[{"name":"day","payloadType":"ix://filament/native/Date"},{"name":"flag","payloadType":"ix://filament/native/Boolean"}]},{"identity":"ix://t/Plain","kind":"alias","target":"ix://t/Either"}"#;

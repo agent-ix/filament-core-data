@@ -182,7 +182,7 @@ fn fr154_map_a_key_that_reaches_a_clock_or_rational_through_an_alias_is_refused(
     );
 }
 
-/// Tracing: TC-2687
+/// Tracing: TC-2700
 /// ACs: FR-032-AC-13
 #[test]
 fn fr032_a_map_keyed_by_a_date_is_refused_directly_and_through_an_alias() {

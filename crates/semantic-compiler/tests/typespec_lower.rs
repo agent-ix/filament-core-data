@@ -296,7 +296,7 @@ fn native_typespec_retains_exact_union_and_indexer_width_aliases() {
     assert_eq!(declaration("Weights")["values"], mint("WeightsValues"));
 }
 
-#[trace("TC-2686", "FR-046-AC-3", "FR-046-AC-10")]
+#[trace("TC-2699", "FR-046-AC-3", "FR-046-AC-10")]
 #[test]
 fn native_typespec_lowers_a_plain_date_to_the_native_date() {
     let fixture = tempfile::tempdir().unwrap();
