@@ -212,12 +212,13 @@ jobs:
           sha256sum -c "$GITHUB_WORKSPACE/docs/semantic-data-system/evidence/plat-254-293-1dcb/semantic-core-0.4.6.sha256"
           test "$(sha256sum agent-ix-semantic-core-0.4.6.tgz | cut -d ' ' -f 1)" = "$EXPECTED_SHA256"
 
-      # semantic-core ships the checked tarball byte for byte; semantic-schema
-      # is packed from schema/ at the given version.
+      # semantic-core ships the checked tarball, with only its scope changed;
+      # semantic-schema is packed from schema/ at the given version.
       - uses: agent-ix/nodejs-actions/internal-npm/publish@main
         with:
           gcp-key: ${{ secrets.GCP_PYPI_KEY }}
-          registry: https://us-west1-npm.pkg.dev/agent-ix/internal-npm/
+          registry: ${{ vars.INTERNAL_NPM_REGISTRY }}
+          scope: ${{ vars.INTERNAL_NPM_SCOPE }}
           version: ${{ inputs.version }}
           directory: ${{ inputs.package == 'semantic-schema' && 'schema' || '.' }}
           tarball: ${{ inputs.package == 'semantic-core' && format('{0}/semantic-core-release/agent-ix-semantic-core-{1}.tgz', runner.temp, inputs.version) || '' }}
