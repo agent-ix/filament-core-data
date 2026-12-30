@@ -527,6 +527,8 @@ pub enum Keyword {
     Pattern,
     /// Membership in an explicit set of permitted values.
     EnumValues,
+    /// Exclusion of an explicit set of values.
+    NotEnumValues,
     /// A value must contain at least one unit, item, or entry.
     NonEmpty,
     /// A collection must have distinct members according to its IR kind.
@@ -547,6 +549,7 @@ impl Keyword {
             Constraint::MaxLength { .. } => Keyword::MaxLength,
             Constraint::Pattern { .. } => Keyword::Pattern,
             Constraint::EnumValues { .. } => Keyword::EnumValues,
+            Constraint::NotEnumValues { .. } => Keyword::NotEnumValues,
             Constraint::NonEmpty { .. } => Keyword::NonEmpty,
             Constraint::Unique { .. } => Keyword::Unique,
             Constraint::Format { .. } => Keyword::Format,
@@ -564,7 +567,7 @@ impl Keyword {
     }
 
     /// Every keyword, in [`KEYWORDS`] order.
-    pub const ALL: [Keyword; 11] = [
+    pub const ALL: [Keyword; 12] = [
         Keyword::Min,
         Keyword::Max,
         Keyword::ExclusiveMin,
@@ -573,6 +576,7 @@ impl Keyword {
         Keyword::MaxLength,
         Keyword::Pattern,
         Keyword::EnumValues,
+        Keyword::NotEnumValues,
         Keyword::NonEmpty,
         Keyword::Unique,
         Keyword::Format,
@@ -643,7 +647,7 @@ pub fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
         ) => ordered,
         (Keyword::MinLength | Keyword::MaxLength, IrKind::Scalar) => sized,
         (Keyword::Pattern | Keyword::Format, IrKind::Scalar) => scalar == "string",
-        (Keyword::EnumValues, IrKind::Scalar) => scalar != "any",
+        (Keyword::EnumValues | Keyword::NotEnumValues, IrKind::Scalar) => scalar != "any",
         (Keyword::NonEmpty, IrKind::Scalar) => sized,
         (Keyword::NonEmpty, IrKind::Sequence | IrKind::Map)
         | (Keyword::Unique, IrKind::Sequence) => true,
@@ -657,6 +661,7 @@ pub fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
             | Keyword::Pattern
             | Keyword::Format
             | Keyword::EnumValues
+            | Keyword::NotEnumValues
             | Keyword::NonEmpty
             | Keyword::Unique,
             _,
@@ -665,7 +670,7 @@ pub fn applies_to(keyword: &str, kind: &str, scalar: &str) -> bool {
 }
 
 /// The FR-029 keyword vocabulary, as the engine's `Constraint` spells it.
-pub const KEYWORDS: [&str; 11] = [
+pub const KEYWORDS: [&str; 12] = [
     "min",
     "max",
     "exclusiveMin",
@@ -674,6 +679,7 @@ pub const KEYWORDS: [&str; 11] = [
     "maxLength",
     "pattern",
     "enumValues",
+    "notEnumValues",
     "nonEmpty",
     "unique",
     "format",
@@ -704,6 +710,13 @@ fn keyword_and_operands(constraint: &Constraint) -> (String, serde_json::Map<Str
         ),
         Constraint::EnumValues { values, .. } => (
             "enumValues",
+            one(
+                "values",
+                Value::Array(values.iter().map(|value| value.to_json_value()).collect()),
+            ),
+        ),
+        Constraint::NotEnumValues { values, .. } => (
+            "notEnumValues",
             one(
                 "values",
                 Value::Array(values.iter().map(|value| value.to_json_value()).collect()),

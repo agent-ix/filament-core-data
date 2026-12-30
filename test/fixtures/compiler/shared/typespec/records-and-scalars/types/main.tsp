@@ -1,6 +1,6 @@
 // The two-dialect shared case (FR-098 "Cross-frontend parity"): one record
 // over kernel scalars only, so every scalar this frontend mints
-// (`type/String`, `type/Integer`, `type/Boolean`, `type/Timestamp`) is one
+// (`String`, `Integer`, `Boolean`, `Timestamp`, `Date`) is one
 // the spec-bundle frontend mints from its typed table too. No package-local
 // `scalar` is declared: the typed table cannot author one. The five roles
 // are the ones the fixture-domain `entity` object type confers, so
@@ -25,6 +25,8 @@ model Note {
   revision: integer;
 
   createdAt: utcDateTime;
+
+  dueOn: plainDate;
 
   active: boolean;
 }

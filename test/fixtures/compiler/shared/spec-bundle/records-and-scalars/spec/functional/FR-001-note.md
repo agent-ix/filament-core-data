@@ -9,8 +9,8 @@ type: entity
 
 ## Description
 
-The one record of the shared case: five fields over the kernel scalars String,
-Integer, Timestamp and Boolean, one optional field, and one constrained field
+The one record of the shared case: six fields over the kernel scalars String,
+Integer, Timestamp, Date and Boolean, one optional field, and one constrained field
 (`revision`, `min: 1`) so the alias path is exercised on both sides.
 
 ## Properties
@@ -21,4 +21,5 @@ Integer, Timestamp and Boolean, one optional field, and one constrained field
 | body | String | 0..1 | |
 | revision | Integer | 1 | min: 1 |
 | createdAt | Timestamp | 1 | |
+| dueOn | Date | 1 | |
 | active | Boolean | 1 | |

@@ -700,7 +700,7 @@ fn applicability_doc(kind: &str, scalar: &str, keyword: &str) -> Value {
         },
         "minLength" | "maxLength" => json!({"value": 1}),
         "pattern" => json!({"regex": "^a$", "dialect": "ecma-262"}),
-        "enumValues" => {
+        "enumValues" | "notEnumValues" => {
             if matches!(scalar, "integer" | "decimal") {
                 json!({"values": ["1"]})
             } else if scalar == "boolean" {
@@ -853,6 +853,8 @@ fn tc_1225_min_on_string_is_blocking_constraint_not_applicable_and_the_reader_ag
     // (FR-029-AC-10, AC-11).
     assert!(!applies_to("enumValues", "enumeration", ""));
     assert!(!applies_to("enumValues", "scalar", "any"));
+    assert!(!applies_to("notEnumValues", "enumeration", ""));
+    assert!(!applies_to("notEnumValues", "scalar", "any"));
     // An alias resolves through to its target: the reader decides on the
     // string scalar behind it, and so does the table on the resolved kind.
     let doc = applicability_doc("alias", "", "min");
