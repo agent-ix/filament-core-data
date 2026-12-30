@@ -9,6 +9,10 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
