@@ -96,6 +96,15 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
   or a declared `date` scalar to the wire form and the bounds of its type, with a
   validator on the record member, the union case, the named type, the named
   sequence or the named map that holds it.
+- That validator SHALL read every mapping and every collection the producer's
+  model reads there.
+- That validator SHALL refuse an iterable that is no collection in the place of
+  a sequence of days.
+- The Python targets SHALL add the checks of a type to the model the producer
+  declares for it, which is in a module the package keeps for a cycle of
+  references (`_internal`, then `_internal_1`), and not in the module of the
+  type's own document, when the type takes part in a cycle that
+  spans several documents.
 
 ## Acceptance Criteria
 
@@ -151,8 +160,9 @@ Instance refusals are registered in `conformance/instance-codes.json`, under the
 | FR-156-AC-48 | A generated Rust consumer cannot write the state field directly or borrow it mutably through the accessor. Two valid receivers with the same source state attempt the same declared inherited edge with a true guard. The receiver whose proposed state satisfies its ordinary subset rule commits the change and a retry returns `TRANSITION_NOT_DECLARED` from the new state. The receiver whose proposed state violates its subset rule returns `SUBSET_VIOLATION` and retains its value. Separate undeclared-trigger, undeclared-target and false-guard probes return their respective refusals and retain the receiver's value. | Test (TC-2395) |
 | FR-156-AC-49 | A Rust fixture with all transition occurrences covered by checked mutation produces no transitions advisory and retains the guard advisory. Adding an unbound inheritor restores the transitions advisory for the shared transition. Among uncovered occurrences the advisory points to the first one with no generated check, including an abstract transition with no concrete receiver. It points to the first callable-only occurrence and names the helper if every uncovered occurrence has one, following FR-142-AC-8. On the fully bound fixture, TypeScript, JSON Schema and both Python profiles retain the transitions advisory. | Test (TC-2396) |
 | FR-156-AC-50 | A document with transitions and without a state-field binding retains its existing generated package bytes and transition advisory in every target. | Test (TC-2396) |
-| FR-156-AC-51 | In the pydantic and dataclass targets, a native `Date` or a declared `date` scalar that is the payload of a union case, a branch of an untagged union, a document root of its own or through aliases, or a value of a map that is a document root refuses the number `86400`, the text `86400`, a date-time and a day that does not exist, with the pydantic error `wire_malformed` for the value, as a member of a record does; a constructor refuses a number, bytes or a `Decimal` in its place and takes a `datetime.date`. | Test (TC-2686) |
-| FR-156-AC-52 | In the pydantic and dataclass targets, a value of a native `Date` or a declared `date` scalar outside a `min`, `max`, `exclusiveMin` or `exclusiveMax` bound that its type's chain or its member states is refused, compared as days, with the pydantic error `bound_violated`, in a member that is required, optional, nullable or repeated, in a document root, a sequence item, a map value and the payload of a union case, whether read from a document or given to a constructor. A document root that lists its values refuses a listed day outside its bounds with `restated_constraint_violated`. | Test (TC-2688) |
+| FR-156-AC-51 | In the pydantic and dataclass targets, a native `Date` or a declared `date` scalar that is the payload of a union case, a branch of an untagged union, a document root of its own or through aliases, or a value of a map that is a document root refuses the number `86400`, the text `86400`, a date-time and a day that does not exist, with the pydantic error `wire_malformed` for the value, as a member of a record does; a constructor refuses a number, bytes or a `Decimal` in its place and takes a `datetime.date`. An alias of such a union generates: where its own module writes the case or the branch that holds the day, the check is there too. | Test (TC-2686) |
+| FR-156-AC-52 | In the pydantic and dataclass targets, a value of a native `Date` or a declared `date` scalar outside a `min`, `max`, `exclusiveMin` or `exclusiveMax` bound that its type's chain or its member states is refused, compared as days, with the pydantic error `bound_violated`, in a member that is required, optional, nullable or repeated, in a document root, a sequence item, a map value and the payload of a union case, whether read from a document or given to a constructor. A document root that lists its values refuses a listed day outside its bounds with `restated_constraint_violated`. A sequence of days is held to its form and its bounds in a list, a tuple, a set, a frozen set, a deque and a view of a `dict`, and a record or a map in any mapping its model reads; a generator or another iterator in the place of a sequence of days is refused with `wire_malformed`, whatever it yields. Not held are a record that pydantic reads from the attributes of an object (`from_attributes`), an instance built or changed without validation, and a union read through an alias whose generated class does not state its cases (see the limits below). | Test (TC-2688) |
+| FR-156-AC-53 | In the pydantic and dataclass targets, a record and a union, tagged or untagged, that refer to each other generate, and a native `Date` that is a member of the record or a payload of the union is held to its form and its bounds at every depth, also when another union of the cycle has a case of the same name whose payload is no day. | Test (TC-2697) |
 
 ## Constraints
 
@@ -172,4 +182,14 @@ for Python. [FR-141](./FR-141-carry-the-model-members-in-the-semantic-ir.md) and
 cross-target verdict fixture.
 
 Limits of the generated targets: the Python targets do not enforce two constructs that the other targets enforce, a valid leap second and the year 0000, because the date library their models read rejects them; a semantic default is not applied by the readers of every target.
+
+Limits on a `Date` in the Python targets: a record that a caller has pydantic
+read from the attributes of an object (`from_attributes`), and an instance built
+or changed without validation (`model_construct`, assignment), are not checked.
+For an alias of an untagged union the producer writes only the branches that are
+records, and for an alias of an alias of any union, or of an untagged union with
+no record among its branches, a class with no member, whatever the payloads. Such
+a model refuses the text of a day, and the class with no member takes any object
+and drops its content unread. The union's own model and a direct alias of a
+tagged union read and check the value.
 

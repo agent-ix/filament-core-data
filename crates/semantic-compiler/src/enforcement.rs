@@ -6,10 +6,12 @@
 //! owns the effective views the checks read (fields, states, transitions) and
 //! the occurrence pointers the advisories of [`crate::json_schema`] consult.
 
+use crate::rust_serde::constraints::instant;
 use crate::rust_serde::patterns::CodePointReading;
 use std::collections::{BTreeMap, BTreeSet};
 
 use agent_ix_semantic_ir::json::Json;
+use agent_ix_semantic_ir::rules::NATIVE_PREFIX;
 use agent_ix_semantic_ir::vocabulary::Shape;
 use ix_trace_rs::implements;
 
@@ -534,6 +536,82 @@ fn resolved<'a>(ir: &'a Json, identity: &'a str) -> (Option<&'a str>, Option<Str
     (None, None)
 }
 
+/// The constraints a type states, in its own list and in the lists of its
+/// members, each with its pointer and the type it constrains.
+fn sites(position: usize, node: &Json) -> Vec<(String, &Json, &str)> {
+    let own = text(node, "identity");
+    let mut sites: Vec<(String, &Json, &str)> = list(node, "constraints")
+        .iter()
+        .enumerate()
+        .map(|(at, entry)| {
+            let named = entry.get("appliesTo").and_then(Json::as_str).unwrap_or(own);
+            (
+                format!("/ir/types/{position}/constraints/{at}"),
+                entry,
+                named,
+            )
+        })
+        .collect();
+    for (member, field) in list(node, "fields").iter().enumerate() {
+        for (at, entry) in list(field, "constraints").iter().enumerate() {
+            sites.push((
+                format!("/ir/types/{position}/fields/{member}/constraints/{at}"),
+                entry,
+                text(field, "typeRef"),
+            ));
+        }
+    }
+    sites
+}
+
+/// The bounds and the listed values of a date that name no day, which every
+/// target that checks a day at run time refuses with one code at the pointer of
+/// the constraint.
+#[implements("FR-032-AC-12", "FR-032-AC-14")]
+pub(crate) fn nameless_days(ir: &Json) -> Vec<agent_ix_semantic_ir::diag::Located> {
+    use agent_ix_semantic_ir::diag::{Located, Severity};
+    let types = Types::new(ir);
+    let day = |value: &Json| {
+        value
+            .as_str()
+            .is_some_and(|day| instant(day, false).is_some())
+    };
+    let mut found = Vec::new();
+    for (position, node) in list(ir, "types").iter().enumerate() {
+        for (pointer, entry, subject) in sites(position, node) {
+            let keyword = text(entry, "keyword");
+            let operands = get(entry, "operands");
+            let named = match keyword {
+                "min" | "max" | "exclusiveMin" | "exclusiveMax" => day(get(operands, "value")),
+                "enumValues" => list(operands, "values").iter().all(day),
+                _ => true,
+            };
+            let date = || {
+                types.subject(subject).is_some_and(|subject| {
+                    text(subject.terminal, "scalar") == "date"
+                        || subject.reference.strip_prefix(NATIVE_PREFIX) == Some("Date")
+                })
+            };
+            if named || !date() {
+                continue;
+            }
+            found.push(Located {
+                message: format!(
+                    "{pointer}: the constraint {} carries an invalid operand for {keyword}",
+                    text(entry, "identity")
+                ),
+                pointer,
+                code: "agent-ix.semantic-ir.INVALID_OPERAND",
+                severity: Severity::Error,
+                owner: text(node, "identity").to_owned(),
+                blocking: true,
+                locus: None,
+            });
+        }
+    }
+    found
+}
+
 /// The constraints no target can enforce, found once for every target: a
 /// bound over a duration and a `format` outside the registry, each in a type's
 /// list or in a member's own list, at the constraint's pointer, a `pattern` the
@@ -548,27 +626,6 @@ fn unsupported(
     let mut found = Vec::new();
     for (position, node) in list(ir, "types").iter().enumerate() {
         let own = text(node, "identity");
-        let mut sites: Vec<(String, &Json, &str)> = list(node, "constraints")
-            .iter()
-            .enumerate()
-            .map(|(at, entry)| {
-                let named = entry.get("appliesTo").and_then(Json::as_str).unwrap_or(own);
-                (
-                    format!("/ir/types/{position}/constraints/{at}"),
-                    entry,
-                    named,
-                )
-            })
-            .collect();
-        for (member, field) in list(node, "fields").iter().enumerate() {
-            for (at, entry) in list(field, "constraints").iter().enumerate() {
-                sites.push((
-                    format!("/ir/types/{position}/fields/{member}/constraints/{at}"),
-                    entry,
-                    text(field, "typeRef"),
-                ));
-            }
-        }
         if text(node, "kind") == "map" {
             if let Some(key) = constrained_key(ir, constrained, text(node, "keys")) {
                 let pointer = format!("/ir/types/{position}/keys");
@@ -583,7 +640,7 @@ fn unsupported(
                 });
             }
         }
-        for (pointer, entry, subject) in sites {
+        for (pointer, entry, subject) in sites(position, node) {
             let keyword = text(entry, "keyword");
             let (_, scalar) = resolved(ir, subject);
             let identity = text(entry, "identity");

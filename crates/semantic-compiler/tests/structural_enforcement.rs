@@ -760,6 +760,54 @@ fn main() {
                 say("constructor-bytes", bounded(pyo3::types::PyBytes::new(py, b"86400").into_any()));
                 let decimal = py.import("decimal").unwrap().getattr("Decimal").unwrap().call1((86400,)).unwrap();
                 say("constructor-decimal", bounded(decimal));
+                let scope = PyDict::new(py);
+                for name in ["types", "collections"] {
+                    scope.set_item(name, py.import(name).unwrap()).unwrap();
+                }
+                let adapter = py.import("pydantic").unwrap().getattr("TypeAdapter").unwrap();
+                let depth = PyDict::new(py);
+                depth.set_item("_parent_depth", 0).unwrap();
+                let given = |class: &str, expression: &str| {
+                    let value = py.import("builtins").unwrap().call_method1("eval", (expression, &scope)).unwrap();
+                    let class = py.import(format!("generated_models.{class}")).unwrap().getattr(class).unwrap();
+                    show(adapter.call((class,), Some(&depth)).unwrap().call_method1("validate_python", (value,)), py)
+                };
+                for (label, day) in [("day", "'2024-05-06'"), ("seconds", "86400"), ("seconds-text", "'86400'"), ("early", "'2023-05-06'")] {
+                    for (shape, items) in [
+                        ("list", "[@]"),
+                        ("tuple", "(@,)"),
+                        ("set", "{@}"),
+                        ("frozenset", "frozenset({@})"),
+                        ("deque", "collections.deque([@])"),
+                        ("keys", "{@: 1}.keys()"),
+                        ("values", "{1: @}.values()"),
+                        ("generator", "(one for one in [@])"),
+                        ("iterator", "iter([@])"),
+                    ] {
+                        let items = items.replace('@', day);
+                        for member in ["days", "terms"] {
+                            say(&format!("{member}-{shape}-{label}"), given("Season", &format!("{{'opens': '2024-05-06', '{member}': {items}}}")));
+                        }
+                        say(&format!("root-{shape}-{label}"), given("Terms", &items));
+                    }
+                    for (shape, open, close) in [("proxy", "types.MappingProxyType(", ")"), ("userdict", "collections.UserDict(", ")")] {
+                        say(&format!("record-{shape}-{label}"), given("Season", &format!("{open}{{'opens': {day}}}{close}")));
+                        say(&format!("case-{shape}-{label}"), given("Due", &format!("{open}{{'kind': 'day', 'value': {day}}}{close}")));
+                        say(&format!("table-{shape}-{label}"), given("Season", &format!("{{'opens': '2024-05-06', 'table': {open}{{'k': {day}}}{close}}}")));
+                    }
+                    for class in ["Loop", "LoopAlias"] {
+                        say(&format!("{class}-{label}"), given(class, &format!("{{'kind': 'day', 'value': {day}}}")));
+                        say(&format!("{class}-nested-{label}"), given(class, &format!("{{'kind': 'node', 'value': {{'loop': {{'kind': 'day', 'value': {day}}}}}}}")));
+                    }
+                    say(&format!("chain-{label}"), given("Chain", &format!("{{'kind': 'node', 'value': {{'chain': {{'kind': 'day', 'value': {day}}}}}}}")));
+                    say(&format!("knot-{label}"), given("Knot", day));
+                    say(&format!("knot-nested-{label}"), given("Knot", &format!("{{'knot': {day}}}")));
+                    say(&format!("node-{label}"), given("Node", &format!("{{'on': {day}}}")));
+                    say(&format!("untagged-alias-{label}"), given("MixedAlias", day));
+                    say(&format!("untagged-alias-alias-{label}"), given("MixedAliasAlias", day));
+                }
+                say("coil", given("Coil", "{'kind': 'day', 'value': {'on': '2024-05-06'}}"));
+                say("alias-alias-module", if package.hasattr("DueAliasAlias").unwrap() { "ok" } else { "missing" }.to_owned());
             }
             "unique-constructor" => {
                 let class = py.import("generated_models.Collected").unwrap().getattr("Collected").unwrap();
@@ -3668,10 +3716,11 @@ fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python
     }
 }
 
-/// A bound that names no day is refused by the Python targets, as Rust does.
+/// A bound that names no day is refused by every target that checks a day,
+/// with one code, on a type and on a member.
 #[trace("TC-2688", "FR-032-AC-12")]
 #[test]
-fn a_bound_that_names_no_day_is_refused_by_the_python_targets() {
+fn a_bound_that_names_no_day_is_refused_by_every_target_that_checks_one() {
     for (operand, code) in [
         ("2024-02-29", None),
         ("2024-02-30", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
@@ -3680,28 +3729,90 @@ fn a_bound_that_names_no_day_is_refused_by_the_python_targets() {
             "2024-01-01T00:00:00Z",
             Some("agent-ix.semantic-ir.INVALID_OPERAND"),
         ),
+        ("2024-2-1", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
     ] {
+        assert_day_operand("min", json!({ "value": operand }), code);
+    }
+}
+
+/// A date that lists its values refuses a listed text that names no day, in
+/// every target that refuses such a bound; JSON Schema writes the list as it
+/// stands.
+#[trace("TC-2698", "FR-032-AC-14")]
+#[test]
+fn a_listed_value_that_names_no_day_is_refused_by_every_target_that_checks_one() {
+    for (listed, code) in [
+        ("2024-02-29", None),
+        ("2024-02-30", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        ("0000-01-01", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        ("2024-2-1", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+    ] {
+        let ir = assert_day_operand(
+            "enumValues",
+            json!({ "values": ["2024-05-06", listed] }),
+            code,
+        );
+        assert_eq!(blocking(&ir, "json-schema"), [], "{listed}");
+    }
+}
+
+/// Asserts the diagnostics for a constraint on an alias of a native `Date`, on
+/// a declared `date` scalar and on a member, and returns the document of the
+/// last.
+fn assert_day_operand(keyword: &str, operands: Value, code: Option<&str>) -> Value {
+    let mut documents = Vec::new();
+    for (owner, name) in [("Someday", "Fair"), ("Calendar", "Fortnight")] {
         let mut ir = verdict_fixture();
-        let operands = json!({ "value": operand });
-        constraint_entry(&mut ir, "Someday", "Someday", "min", operands);
-        for target in ["rust", "python-pydantic-v2", "python-dataclass"] {
-            let found = blocking(&ir, target);
+        let mut node = type_mut(&mut ir, owner).clone();
+        node["identity"] = json!(format!("ix://agent-ix/verdicts/{name}"));
+        node["displayName"] = json!(name);
+        ir["types"].as_array_mut().unwrap().push(node);
+        constraint_entry(&mut ir, name, name, keyword, operands.clone());
+        documents.push(ir);
+    }
+    let mut ir = verdict_fixture();
+    let field = &mut type_mut(&mut ir, "Dated")["fields"][0];
+    field["constraints"] = json!([{
+        "identity": "ix://agent-ix/verdicts/constraint/Dated/on/probe",
+        "keyword": keyword,
+        "operands": operands,
+        "appliesTo": field["identity"].clone(),
+        "diagnosticCode": "agent-ix.verdicts.PROBE",
+        "origin": field["origin"].clone()
+    }]);
+    documents.push(ir.clone());
+    for (site, ir) in documents.iter().enumerate() {
+        for target in [
+            "rust",
+            "typescript",
+            "c99",
+            "python-pydantic-v2",
+            "python-dataclass",
+        ] {
+            let mut found = blocking(ir, target);
+            // The fixture states no capacities, which C99 asks for once the
+            // operands are valid.
+            found.retain(|(code, _)| target != "c99" || code.ends_with("INVALID_OPERAND"));
             let codes: Vec<_> = found.iter().map(|(code, _)| code.as_str()).collect();
             assert_eq!(
                 codes,
                 code.into_iter().collect::<Vec<_>>(),
-                "{target} {operand}"
+                "{target} {site} {operands}: {found:#?}"
             );
         }
     }
+    ir
 }
 
 /// The Python profiles hold a day to its wire form where a union case, a map or
 /// a type of its own is reached through an alias, has a class header the
-/// producer wraps, or is a branch of an untagged union, and hold a constructor
-/// to the bounds of a member.
+/// producer wraps, is a branch of an untagged union or takes part in a cycle of
+/// references, and hold a constructor to the bounds of a member. They hold it
+/// in every mapping and collection a model reads, and refuse one that yields
+/// its days only once.
 #[trace("TC-2686", "FR-032-AC-11", "FR-156-AC-51")]
 #[trace("TC-2688", "FR-032-AC-12", "FR-156-AC-52")]
+#[trace("TC-2697", "FR-156-AC-53")]
 #[test]
 fn the_python_profiles_hold_a_day_at_every_root_and_in_a_constructor() {
     let mut ir = verdict_fixture();
@@ -3722,7 +3833,14 @@ fn the_python_profiles_hold_a_day_at_every_root_and_in_a_constructor() {
     for name in ["Closures", "Someday", "Due"] {
         copy(&mut ir, name, &format!("{name}{long}"));
     }
-    for (name, target) in [("DueAlias", "Due"), ("ClosuresAlias", "Closures")] {
+    for (name, target) in [
+        ("DueAlias", "Due"),
+        ("DueAliasAlias", "DueAlias"),
+        ("ClosuresAlias", "Closures"),
+        ("MixedAlias", "Mixed"),
+        ("MixedAliasAlias", "MixedAlias"),
+        ("LoopAlias", "Loop"),
+    ] {
         copy(&mut ir, "Someday", name);
         type_mut(&mut ir, name)["target"] = json!(format!("ix://agent-ix/verdicts/{target}"));
     }
@@ -3734,7 +3852,7 @@ fn the_python_profiles_hold_a_day_at_every_root_and_in_a_constructor() {
         "../../../fixtures/semantic/v1/day-bound-verdicts.json"
     ))
     .unwrap();
-    for name in ["Term", "Fiscal", "Season"] {
+    for name in ["Term", "Terms", "Fiscal", "Season"] {
         let node = bounded["ir"]["types"]
             .as_array()
             .unwrap()
@@ -3743,6 +3861,51 @@ fn the_python_profiles_hold_a_day_at_every_root_and_in_a_constructor() {
             .unwrap();
         ir["types"].as_array_mut().unwrap().push(node.clone());
     }
+    let member = |ir: &mut Value, owner: &str, name: &str, reference: &str| {
+        let mut field = type_mut(ir, "Season")["fields"][1].clone();
+        field["identity"] = json!(format!("ix://agent-ix/verdicts/{owner}/{name}"));
+        field["name"] = json!(name);
+        field["typeRef"] = json!(reference);
+        field["constraints"] = json!([]);
+        field
+    };
+    let verdicts = |name: &str| format!("ix://agent-ix/verdicts/{name}");
+    for (name, reference) in [("terms", "Terms"), ("table", "Closures")] {
+        let field = member(&mut ir, "Season", name, &verdicts(reference));
+        type_mut(&mut ir, "Season")["fields"]
+            .as_array_mut()
+            .unwrap()
+            .push(field);
+    }
+    // The producer moves these types, which refer to each other, to one module.
+    // `Coil` names a case `day` too, whose payload is no day.
+    copy(&mut ir, "Season", "Node");
+    let mut on = member(&mut ir, "Node", "on", "ix://filament/native/Date");
+    on["constraints"] = type_mut(&mut ir, "Season")["fields"][0]["constraints"].clone();
+    for entry in on["constraints"].as_array_mut().unwrap() {
+        let keyword = entry["keyword"].as_str().unwrap().to_owned();
+        entry["identity"] = json!(verdicts(&format!("constraint/Node/on/{keyword}")));
+        entry["appliesTo"] = json!(verdicts("Node/on"));
+    }
+    let mut fields = vec![on];
+    for (name, reference) in [("coil", "Coil"), ("loop", "Loop"), ("knot", "Knot")] {
+        fields.push(member(&mut ir, "Node", name, &verdicts(reference)));
+    }
+    type_mut(&mut ir, "Node")["fields"] = json!(fields);
+    for name in ["Coil", "Loop", "Knot"] {
+        copy(&mut ir, "Due", name);
+        let node = type_mut(&mut ir, name);
+        node["variants"][1]["name"] = json!("node");
+        node["variants"][1]["payloadType"] = json!(verdicts("Node"));
+    }
+    type_mut(&mut ir, "Coil")["variants"][0]["payloadType"] = json!(verdicts("Node"));
+    type_mut(&mut ir, "Knot")["representation"] = json!("untagged");
+    // A second cycle, which the producer moves to a module of its own.
+    copy(&mut ir, "Season", "Bead");
+    let chain = member(&mut ir, "Bead", "chain", &verdicts("Chain"));
+    type_mut(&mut ir, "Bead")["fields"] = json!([chain]);
+    copy(&mut ir, "Loop", "Chain");
+    type_mut(&mut ir, "Chain")["variants"][1]["payloadType"] = json!(verdicts("Bead"));
     for target in ["python-pydantic-v2", "python-dataclass"] {
         let scratch = tempfile::tempdir().unwrap();
         let got = run_python(&ir, target, "days", scratch.path());
@@ -3772,6 +3935,85 @@ fn the_python_profiles_hold_a_day_at_every_root_and_in_a_constructor() {
         ] {
             assert_eq!(answer(&got, case), expected, "{target} {case}");
         }
+        for shape in [
+            "list",
+            "tuple",
+            "set",
+            "frozenset",
+            "deque",
+            "keys",
+            "values",
+            "generator",
+            "iterator",
+        ] {
+            let once = matches!(shape, "generator" | "iterator");
+            for site in ["days", "terms", "root"] {
+                for (day, expected) in [
+                    ("day", "ok"),
+                    ("seconds", "wire_malformed"),
+                    ("seconds-text", "wire_malformed"),
+                    ("early", "bound_violated"),
+                ] {
+                    let case = format!("{site}-{shape}-{day}");
+                    let expected = if once { "wire_malformed" } else { expected };
+                    assert_eq!(answer(&got, &case), expected, "{target} {case}");
+                }
+            }
+        }
+        // The dataclass profile reads a record from no mapping but a `dict`.
+        let record = if target == "python-dataclass" {
+            "dataclass_type"
+        } else {
+            "ok"
+        };
+        for shape in ["proxy", "userdict"] {
+            for (site, day, expected) in [
+                ("record", "day", record),
+                ("record", "seconds", "wire_malformed"),
+                ("record", "seconds-text", "wire_malformed"),
+                ("record", "early", "bound_violated"),
+                ("case", "day", record),
+                ("case", "seconds", "wire_malformed"),
+                ("case", "seconds-text", "wire_malformed"),
+                ("table", "day", "ok"),
+                ("table", "seconds", "wire_malformed"),
+                ("table", "seconds-text", "wire_malformed"),
+            ] {
+                let case = format!("{site}-{shape}-{day}");
+                assert_eq!(answer(&got, &case), expected, "{target} {case}");
+            }
+        }
+        for site in [
+            "Loop",
+            "Loop-nested",
+            "LoopAlias",
+            "LoopAlias-nested",
+            "chain",
+            "knot",
+            "knot-nested",
+            "node",
+        ] {
+            assert_eq!(
+                answer(&got, &format!("{site}-day")),
+                "ok",
+                "{target} {site}"
+            );
+            for refused in ["seconds", "seconds-text"] {
+                let case = format!("{site}-{refused}");
+                assert_ne!(answer(&got, &case), "ok", "{target} {case}");
+            }
+        }
+        assert_eq!(answer(&got, "node-seconds"), "wire_malformed", "{target}");
+        assert_eq!(answer(&got, "node-early"), "bound_violated", "{target}");
+        assert_eq!(answer(&got, "coil"), "ok", "{target}");
+        // The producer writes these aliases as classes with no branch at all.
+        for site in ["untagged-alias", "untagged-alias-alias"] {
+            for refused in ["seconds", "seconds-text"] {
+                let case = format!("{site}-{refused}");
+                assert_ne!(answer(&got, &case), "ok", "{target} {case}");
+            }
+        }
+        assert_eq!(answer(&got, "alias-alias-module"), "ok", "{target}");
     }
 }
 
@@ -5295,13 +5537,13 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
             "python-pydantic-v2",
             "python-pydantic-v2",
             Some("check_order_lifecycle_transition"),
-            "db3bea915670b007a19e80251d8cc9411c7953d7d64db94644e200e116c2ca61",
+            "ab3efa52f1c236bf3dbc61fd89a3b5e583b527a16dcdd195386aa15bf244f62b",
         ),
         (
             "python-dataclass",
             "python-dataclass",
             Some("check_order_lifecycle_transition"),
-            "ba40ba9fb9bb8cd470f91c660984c680e2af2a82cb6bb3cc37e57d544dd9760b",
+            "c7a9c27bfee2bd616f14d986c3d3c890c0842522ecfa3622c6a5427b22576d85",
         ),
     ] {
         let (out, manifest) = generate(&ir, target, &scratch.path().join(target));

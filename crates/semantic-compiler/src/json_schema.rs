@@ -10,8 +10,7 @@ pub(crate) use keywords::{is_bound, unspellable_class};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
-use crate::enforcement::Generated;
-use crate::rust_serde::constraints::instant;
+use crate::enforcement::{nameless_days, Generated};
 use agent_ix_semantic_ir::diag::{Located, Severity};
 use agent_ix_semantic_ir::json::{write_string, Json};
 use agent_ix_semantic_ir::number::ecma_number_to_string;
@@ -64,8 +63,9 @@ pub fn project(ir: &Json) -> JsonSchemaProjection {
 }
 
 /// The same bundle for a target that adds its own check of a bound on a day,
-/// which the schema leaves out: only a bound that names no day is reported.
-#[implements("FR-032-AC-12")]
+/// which the schema leaves out: only a bound or a listed value that names no day
+/// is reported.
+#[implements("FR-032-AC-12", "FR-032-AC-14")]
 pub(crate) fn project_beside_day_bounds(ir: &Json) -> JsonSchemaProjection {
     projection(ir, Reader::DayBounds)
 }
@@ -106,6 +106,9 @@ fn projection(ir: &Json, reader: Reader) -> JsonSchemaProjection {
             ));
         } else {
             diagnostics = decimal_losses(&view, ir, reader);
+            if reader == Reader::DayBounds {
+                diagnostics.extend(nameless_days(ir));
+            }
             diagnostics.extend(repeated_losses(&view, ir));
             diagnostics.extend(restated_losses(&view, ir));
             if shapes_only {
@@ -399,17 +402,6 @@ fn decimal_bounds(
         }
         if reader != Reader::DayBounds || scalar != "date" {
             diagnostics.push(decimal_refusal(scalar, node, keyword));
-        } else if instant(text(get(entry, "operands"), "value"), false).is_none() {
-            diagnostics.push(Located {
-                code: "agent-ix.semantic-ir.INVALID_OPERAND",
-                ..loss(
-                    String::new(),
-                    format!(
-                        "the constraint {} carries an invalid operand for {keyword}",
-                        text(entry, "identity")
-                    ),
-                )
-            });
         }
     }
 }

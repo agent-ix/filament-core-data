@@ -29,6 +29,7 @@ const REFUSAL: &str = "InstanceRefusal";
 const VALIDATOR_IMPORT: &str = "from pydantic import model_validator as _semantic_model_validator";
 const ERROR_IMPORT: &str = "from pydantic_core import PydanticCustomError as _SemanticCustomError";
 const MAPPING_IMPORT: &str = "from collections.abc import Mapping as _SemanticMapping";
+const COLLECTION_IMPORT: &str = "from collections.abc import Collection as _SemanticCollection";
 const ARGS_KWARGS_IMPORT: &str = "from pydantic_core import ArgsKwargs as _SemanticArgsKwargs";
 const CALLABLE_IMPORT: &str = "from collections.abc import Callable";
 const ENUM_IMPORT: &str = "from enum import StrEnum";
@@ -135,6 +136,10 @@ struct Model {
 }
 
 impl Package<'_> {
+    /// The model of a type, in the module of its document, or in the module the
+    /// producer moves the types of a reference cycle to, which that module
+    /// re-exports it from.
+    #[implements("FR-156-AC-53")]
     fn model(&self, identity: &str) -> Result<Model, String> {
         let (path, document) = self
             .request
@@ -155,13 +160,23 @@ impl Package<'_> {
             .files
             .get(&module)
             .ok_or_else(|| format!("missing model module {module} for {identity}"))?;
-        let class = naming::model_name(source, &base)
-            .ok_or_else(|| format!("missing model class {base} for {identity}"))?;
-        Ok(Model {
-            module,
-            class,
-            base,
-        })
+        if let Some(class) = naming::model_name(source, &base) {
+            return Ok(Model {
+                module,
+                class,
+                base,
+            });
+        }
+        naming::moved(source, &base)
+            .and_then(|(module, name)| {
+                let class = naming::model_name(self.files.get(&module)?, &name)?;
+                Some(Model {
+                    module,
+                    class,
+                    base,
+                })
+            })
+            .ok_or_else(|| format!("missing model class for {identity}"))
     }
 }
 
@@ -258,12 +273,14 @@ pub(super) fn apply(
         for mode in [Mode::Unique, Mode::Wire] {
             if let Some(path) = unique_root(&types, node, mode) {
                 let model = package.model(identity)?;
-                unique_root_validator(&mut package, &model, &path, mode)?;
+                let days = mode == Mode::Wire && holds_days(&types, identity, 0);
+                unique_root_validator(&mut package, &model, &path, mode, days)?;
             }
         }
         if let Some(union) = union_of_days(&types, node) {
             let model = package.model(identity)?;
-            union_day_validator(&mut package, &model, union)?;
+            let alias = text(union, "identity") != identity;
+            union_day_validator(&mut package, &model, union, alias)?;
         }
         if let Some(literal) = enum_root_restrictions(&types, node, request) {
             let model = package.model(identity)?;
@@ -286,13 +303,20 @@ pub(super) fn apply(
             null_validator(&mut package, &model, &optional, module_dataclass)?;
         }
         if !unique.is_empty() {
-            unique_validator(&mut package, &model, &unique, Mode::Unique)?;
+            unique_validator(&mut package, &model, &unique, Mode::Unique, false)?;
         }
         if !wire.is_empty() {
-            unique_validator(&mut package, &model, &wire, Mode::Wire)?;
+            unique_validator(
+                &mut package,
+                &model,
+                &wire,
+                Mode::Wire,
+                any_day(&types, &wire),
+            )?;
         }
         if !restated.is_empty() {
-            unique_validator(&mut package, &model, &restated, Mode::Restated)?;
+            let days = any_day(&types, &restated);
+            unique_validator(&mut package, &model, &restated, Mode::Restated, days)?;
         }
         if !defaults.is_empty() {
             default_validator(&mut package, &model, &defaults)?;
@@ -1141,11 +1165,12 @@ fn wire_leaf(subject: &Subject<'_>, own: &[Json]) -> Option<&'static str> {
 /// Where a member's value holds what the walk of `mode` decides, as the Python
 /// expression the generated check walks: `('unique', inner)` for a sequence
 /// that states `unique`, `('items', inner)` for a sequence that only holds one
-/// deeper, `('values', inner)` for a map's values, `('uuid' | 'date' |
-/// 'datetime' | 'integer' | 'float' | 'boolean', None)` for a scalar whose wire
-/// form is decided, where a date holds its bounds in place of `None`, and `None`
-/// where nothing is decided. `own` is the member's own restrictions, which can
-/// give an integer its wide form and bound a date.
+/// deeper, `('days', inner)` for one that holds days, `('values', inner)` for a
+/// map's values, `('uuid' | 'date' | 'datetime' | 'integer' | 'float' |
+/// 'boolean', None)` for a scalar whose wire form is decided, where a date holds
+/// its bounds in place of `None`, and `None` where nothing is decided. `own` is
+/// the member's own restrictions, which can give an integer its wide form and
+/// bound a date.
 fn unique_path(
     types: &Types<'_>,
     identity: &str,
@@ -1166,7 +1191,12 @@ fn unique_path(
                     .constraints
                     .iter()
                     .any(|entry| text(entry, "keyword") == "unique");
-            let kind = if unique { "unique" } else { "items" };
+            let days = || holds_days(types, text(subject.terminal, "items"), depth + 1);
+            let kind = match mode {
+                _ if unique => "unique",
+                Mode::Wire if days() => "days",
+                _ => "items",
+            };
             (unique || inner.is_some())
                 .then(|| format!("('{kind}', {})", inner.unwrap_or_else(|| "None".to_owned())))
         }
@@ -1220,6 +1250,13 @@ fn holds_days(types: &Types<'_>, identity: &str, depth: usize) -> bool {
     }
 }
 
+/// Whether one of the members holds days.
+fn any_day(types: &Types<'_>, fields: &[(&Json, String)]) -> bool {
+    fields
+        .iter()
+        .any(|(field, _)| holds_days(types, text(field, "typeRef"), 0))
+}
+
 /// The effective fields of a record whose value the walk of `mode` decides,
 /// as the member, its elements, a map's values or a named sequence's items,
 /// with the path to it.
@@ -1245,7 +1282,10 @@ fn unique_members<'a>(types: &Types<'a>, node: &'a Json, mode: Mode) -> Vec<(&'a
                 (true, _, inner) => {
                     format!("('unique', {})", inner.unwrap_or_else(|| "None".to_owned()))
                 }
-                (false, true, Some(path)) => format!("('items', {path})"),
+                (false, true, Some(path)) => {
+                    let days = mode == Mode::Wire && holds_days(types, text(field, "typeRef"), 0);
+                    format!("('{}', {path})", if days { "days" } else { "items" })
+                }
                 (false, false, Some(path)) => path,
                 (false, _, None) => return None,
             };
@@ -1255,12 +1295,13 @@ fn unique_members<'a>(types: &Types<'a>, node: &'a Json, mode: Mode) -> Vec<(&'a
 }
 
 /// The Python that decides a value along `path`: the nested functions of the
-/// walk, written at `indent`.
+/// walk, written at `indent`. `days` says whether a path the walk takes holds
+/// days, whose part of the walk is written only then.
 ///
 /// Items are compared as the JSON a document wrote, so `1` and `1.0` are one
 /// number and an absent member differs from a null one. A built model
 /// instance is compared by the members it was given.
-fn walker(indent: &str, mode: Mode) -> Vec<String> {
+fn walker(indent: &str, mode: Mode, days: bool) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     if mode == Mode::Unique {
         for line in [
@@ -1333,16 +1374,20 @@ fn walker(indent: &str, mode: Mode) -> Vec<String> {
         lines.push(("            )").to_owned());
         lines.push(("        return").to_owned());
     }
+    let named = |line: &&str| {
+        line.replace("@WIRE@", WIRE_REFUSED)
+            .replace("@BOUND@", BOUND_REFUSED)
+    };
     if mode == Mode::Wire {
-        for line in DAY {
-            lines.push(
-                (*line)
-                    .replace("@WIRE@", WIRE_REFUSED)
-                    .replace("@BOUND@", BOUND_REFUSED),
-            );
+        if days {
+            lines.extend(DAY.iter().map(named));
         }
         for line in [
-            "    if kind in ('uuid', 'datetime'):",
+            if days {
+                "    if kind in ('uuid', 'datetime'):"
+            } else {
+                "    if kind in ('uuid', 'date', 'datetime'):"
+            },
             "        if isinstance(item, str) and not spelled(kind, item):",
             "            raise _SemanticCustomError(",
         ] {
@@ -1375,9 +1420,16 @@ fn walker(indent: &str, mode: Mode) -> Vec<String> {
         lines.push(("            )").to_owned());
         lines.push(("        return").to_owned());
     }
+    if days {
+        lines.extend(DAYS.iter().map(named));
+    }
     for line in [
         "    if kind == 'values':",
-        "        for one in item.values() if isinstance(item, _SemanticMapping) else ():",
+        if days {
+            "        for one in item.values() if isinstance(item, _SemanticMapping) else ():"
+        } else {
+            "        for one in item.values() if isinstance(item, dict) else ():"
+        },
         "            walk(one, inner, name)",
         "        return",
         "    if not isinstance(item, (list, tuple)):",
@@ -1439,6 +1491,26 @@ const DAY: &[&str] = &[
     "                    '@BOUND@',",
     "                    name + ' is outside the bounds of its type',",
     "                )",
+    "        return",
+];
+
+/// The part of the walk that takes a sequence of days. The producer's model
+/// reads one from any iterable but a text, bytes or a mapping, which it
+/// refuses, so the walk takes every collection and refuses what could yield its
+/// items only once, such as a generator, before the model reads them unchecked.
+#[implements("FR-156-AC-52")]
+const DAYS: &[&str] = &[
+    "    if kind == 'days':",
+    "        if isinstance(item, (str, bytes, bytearray, _SemanticMapping)):",
+    "            return",
+    "        if isinstance(item, _SemanticCollection):",
+    "            for one in item:",
+    "                walk(one, inner, name)",
+    "        elif hasattr(item, '__iter__') or hasattr(item, '__getitem__'):",
+    "            raise _SemanticCustomError(",
+    "                '@WIRE@',",
+    "                name + ' is not a collection, whose days can be read twice',",
+    "            )",
     "        return",
 ];
 
@@ -1674,7 +1746,7 @@ fn enum_root_validator(
         ],
     );
     let mut text = vec![format!("def {function}(value):")];
-    text.extend(walker("    ", Mode::Restated));
+    text.extend(walker("    ", Mode::Restated, false));
     text.push(format!(
         "    walk(value, ('schema', {literal}), {})",
         string(&model.base)
@@ -1684,7 +1756,7 @@ fn enum_root_validator(
     lines.splice(header..header, text);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
-    let mut needed = walk_imports(Mode::Restated);
+    let mut needed = walk_imports(Mode::Restated, false);
     needed.insert("from pydantic_core import core_schema as _SemanticCoreSchema".to_owned());
     add_imports(&mut rewritten, &needed)?;
     *source = rewritten;
@@ -1765,7 +1837,9 @@ fn restated_members<'a>(
             Some((
                 field,
                 if collection {
-                    format!("('items', ('schema', {literal}))")
+                    let days = holds_days(types, text(field, "typeRef"), 0);
+                    let kind = if days { "days" } else { "items" };
+                    format!("('{kind}', ('schema', {literal}))")
                 } else {
                     format!("('schema', {literal})")
                 },
@@ -1805,100 +1879,142 @@ fn is_native_day(variant: &Json) -> bool {
 
 /// Holds the native `Date` payloads of a union to the wire form: in the class
 /// of each tagged case, or, in an untagged union, in the branch of the root
-/// that reads the day.
+/// that reads the day. The module of an `alias` of the union may write none of
+/// them: it then names the union's own class, or reads no day at all.
 #[implements("FR-156-AC-51")]
 fn union_day_validator(
     package: &mut Package<'_>,
     model: &Model,
     node: &Json,
+    alias: bool,
 ) -> Result<(), String> {
     if text(node, "representation") == "untagged" {
-        return untagged_day_validator(package, model);
+        return untagged_day_validator(package, model, alias);
     }
     let source = package
         .files
         .get(&model.module)
         .ok_or_else(|| format!("missing model module {}", model.module))?;
+    let lines: Vec<String> = source.lines().map(str::to_owned).collect();
+    let classes = case_classes(&lines, model)?;
+    if alias && classes.is_empty() {
+        return Ok(());
+    }
     let payload = Json::Object(vec![("name".to_owned(), Json::Str("value".to_owned()))]);
-    let mut cases = Vec::new();
     for variant in list(node, "variants")
         .iter()
         .filter(|one| is_native_day(one))
     {
         let name = text(variant, "name");
-        cases.push(case_class(source, name).ok_or_else(|| {
-            format!(
-                "the model {} declares no class for the case {name}",
-                model.class
-            )
-        })?);
-    }
-    for class in cases {
+        let literal = string(name);
+        let double = format!("\"{}\"", literal[1..literal.len() - 1].replace("\\'", "'"));
+        let class = classes
+            .iter()
+            .find(|(_, kind)| *kind == literal || *kind == double)
+            .map(|(class, _)| class.clone())
+            .ok_or_else(|| {
+                format!(
+                    "the model {} declares no class for the case {name}",
+                    model.class
+                )
+            })?;
         let case = Model {
             module: model.module.clone(),
             base: class.clone(),
             class,
         };
         let path = "('date', None)".to_owned();
-        unique_validator(package, &case, &[(&payload, path)], Mode::Wire)?;
+        unique_validator(package, &case, &[(&payload, path)], Mode::Wire, true)?;
     }
     Ok(())
 }
 
-/// The class the producer wrote for the tagged case `name` of a union: the one
-/// whose `kind` is the literal of that name.
-fn case_class(source: &str, name: &str) -> Option<String> {
-    let single = string(name);
-    let double = format!("\"{}\"", single[1..single.len() - 1].replace("\\'", "'"));
-    let mut class = None;
-    for line in source.lines() {
-        if let Some(header) = line.strip_prefix("class ") {
-            class = header.split(['(', ':']).next();
-        } else if let Some(literal) = line
-            .strip_prefix("    kind: Literal[")
-            .and_then(|rest| rest.strip_suffix(']'))
-        {
-            if literal == single || literal == double {
-                return class.map(str::to_owned);
+/// The first and past-the-last line of the class or `type` statement that
+/// declares the model.
+fn declaration(lines: &[String], model: &Model) -> Result<(usize, usize), String> {
+    let alias = format!("type {} = ", model.class);
+    if let Some(at) = lines.iter().position(|line| line.starts_with(&alias)) {
+        let close = closing_line(lines, at)
+            .ok_or_else(|| format!("the alias {} has no closing bracket", model.class))?;
+        return Ok((at, close + 1));
+    }
+    let at = class_header(lines, &model.class)?;
+    Ok((at, body_end(lines, at)))
+}
+
+/// The classes the producer wrote for the tagged cases of a union, each with
+/// the Python literal its `kind` states: those the union's declaration names,
+/// and their bases. A module that holds a reference cycle can declare the cases
+/// of several unions, which may share their names.
+fn case_classes(lines: &[String], model: &Model) -> Result<Vec<(String, String)>, String> {
+    let names = |from: usize, to: usize| {
+        let mut quoted = None;
+        let mut code = String::new();
+        for line in &lines[from..to] {
+            for (character, plain) in code_characters(line, &mut quoted) {
+                code.push(if plain { character } else { ' ' });
             }
+            code.push(' ');
+        }
+        code.split(|one: char| !one.is_alphanumeric() && one != '_')
+            .filter(|word| !word.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let (from, to) = declaration(lines, model)?;
+    let mut pending = names(from, to);
+    let mut seen = BTreeSet::from([model.class.clone()]);
+    let mut classes = Vec::new();
+    while let Some(name) = pending.pop() {
+        if !seen.insert(name.clone()) {
+            continue;
+        }
+        let Ok(header) = class_header(lines, &name) else {
+            continue;
+        };
+        let end = body_end(lines, header);
+        let kind = lines[header..end].iter().find_map(|line| {
+            line.strip_prefix("    kind: Literal[")
+                .and_then(|rest| rest.strip_suffix(']'))
+        });
+        match kind {
+            Some(kind) => classes.push((name, kind.to_owned())),
+            None => pending.extend(names(header, header_end(lines, header) + 1)),
         }
     }
-    None
+    Ok(classes)
 }
 
 /// Rewrites the native day among the branches of an untagged union's root as a
 /// day that keeps the wire form, so that no other text or number reads as one.
-fn untagged_day_validator(package: &mut Package<'_>, model: &Model) -> Result<(), String> {
+fn untagged_day_validator(
+    package: &mut Package<'_>,
+    model: &Model,
+    alias: bool,
+) -> Result<(), String> {
     let source = package
         .files
         .get_mut(&model.module)
         .ok_or_else(|| format!("missing model module {}", model.module))?;
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
-    let alias = format!("type {} = ", model.class);
-    let (at, end) = match lines.iter().position(|line| line.starts_with(&alias)) {
-        Some(at) => {
-            let close = closing_line(&lines, at)
-                .ok_or_else(|| format!("the alias {} has no closing bracket", model.class))?;
-            (at, close + 1)
-        }
-        None => {
-            let at = class_header(&lines, &model.class)?;
-            (at, body_end(&lines, at))
-        }
-    };
+    let (at, end) = declaration(&lines, model)?;
+    let branch = format!("{DAY_BRANCH}{}", model.class);
     let mut quoted = None;
     let mut found = false;
     for line in &mut lines[at..end] {
-        let (rewritten, replaced) = with_day_branch(line, &mut quoted);
+        let (rewritten, replaced) = with_day_branch(line, &branch, &mut quoted);
         *line = rewritten;
         found |= replaced;
+    }
+    if !found && alias {
+        return Ok(());
     }
     if !found {
         return Err(format!("the model {} has no branch for a day", model.class));
     }
     let function = format!("_semantic_wire_{}", snake(&model.class));
     let mut text = vec![format!("def {function}(value):")];
-    text.extend(walker("    ", Mode::Wire));
+    text.extend(walker("    ", Mode::Wire, true));
     text.push(format!(
         "    walk(value, ('date', None), {})",
         string(&model.base)
@@ -1906,13 +2022,13 @@ fn untagged_day_validator(package: &mut Package<'_>, model: &Model) -> Result<()
     text.push("    return value".to_owned());
     text.extend([String::new(), String::new()]);
     text.push(format!(
-        "{DAY_BRANCH} = _SemanticAnnotated[date, _SemanticBefore({function})]"
+        "{branch} = _SemanticAnnotated[date, _SemanticBefore({function})]"
     ));
     text.extend([String::new(), String::new()]);
     lines.splice(at..at, text);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
-    let mut needed = walk_imports(Mode::Wire);
+    let mut needed = walk_imports(Mode::Wire, true);
     needed.insert(BEFORE_IMPORT.to_owned());
     needed.insert(ANNOTATED_IMPORT.to_owned());
     add_imports(&mut rewritten, &needed)?;
@@ -1921,15 +2037,15 @@ fn untagged_day_validator(package: &mut Package<'_>, model: &Model) -> Result<()
 }
 
 /// A line with every name `date` outside a string written as the checked
-/// branch, and whether one was. `quoted` is the quote a string is open with.
-fn with_day_branch(line: &str, quoted: &mut Option<char>) -> (String, bool) {
+/// `branch`, and whether one was. `quoted` is the quote a string is open with.
+fn with_day_branch(line: &str, branch: &str, quoted: &mut Option<char>) -> (String, bool) {
     let mut output = String::new();
     let mut word = String::new();
     let mut found = false;
     let mut flush = |word: &mut String, output: &mut String| {
         let day = word == "date";
         found |= day;
-        output.push_str(if day { DAY_BRANCH } else { word });
+        output.push_str(if day { branch } else { word });
         word.clear();
     };
     for (character, code) in code_characters(line, quoted) {
@@ -1965,13 +2081,15 @@ fn code_characters(line: &str, quoted: &mut Option<char>) -> Vec<(char, bool)> {
 
 /// Inserts the model validator of `mode` over the members that hold what it
 /// decides. It reads the mapping a document wrote, or the keywords and
-/// positional arguments of a constructor.
+/// positional arguments of a constructor. `days` says whether a member holds
+/// days, which a document may also write in a mapping that is no `dict`.
 #[implements("FR-156-AC-39", "FR-156-AC-40", "FR-156-AC-41")]
 fn unique_validator(
     package: &mut Package<'_>,
     model: &Model,
     fields: &[(&Json, String)],
     mode: Mode,
+    days: bool,
 ) -> Result<(), String> {
     let source = package
         .files
@@ -1996,18 +2114,19 @@ fn unique_validator(
         "    @classmethod".to_owned(),
         format!("    def {validator}(cls, value):"),
     ];
-    body.extend(walker("        ", mode));
+    body.extend(walker("        ", mode, days));
+    let mapping = if days { "_SemanticMapping" } else { "dict" };
     body.extend(
         [
             "",
             "        seen = value",
-            "        if not isinstance(seen, dict) and hasattr(seen, 'kwargs'):",
+            &format!("        if not isinstance(seen, {mapping}) and hasattr(seen, 'kwargs'):"),
             "            known = getattr(cls, '__pydantic_fields__', None) or {}",
             "            seen = {}",
             "            for (name, field), one in zip(known.items(), value.args or ()):",
             "                seen[getattr(field, 'alias', None) or name] = one",
             "            seen.update(value.kwargs or {})",
-            "        if isinstance(seen, dict):",
+            &format!("        if isinstance(seen, {mapping}):"),
         ]
         .map(str::to_owned),
     );
@@ -2025,18 +2144,18 @@ fn unique_validator(
     lines.splice(end..end, body);
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
-    add_imports(&mut rewritten, &walk_imports(mode))?;
+    add_imports(&mut rewritten, &walk_imports(mode, days))?;
     *source = rewritten;
     Ok(())
 }
 
-fn walk_imports(mode: Mode) -> BTreeSet<String> {
-    let mut imports = BTreeSet::from([
-        VALIDATOR_IMPORT.to_owned(),
-        ERROR_IMPORT.to_owned(),
-        MAPPING_IMPORT.to_owned(),
-    ]);
-    if mode == Mode::Wire {
+fn walk_imports(mode: Mode, days: bool) -> BTreeSet<String> {
+    let mut imports = BTreeSet::from([VALIDATOR_IMPORT.to_owned(), ERROR_IMPORT.to_owned()]);
+    if days {
+        imports.insert(MAPPING_IMPORT.to_owned());
+        imports.insert(COLLECTION_IMPORT.to_owned());
+    }
+    if days && mode == Mode::Wire {
         imports.insert("import enum as _semantic_enum".to_owned());
     }
     match mode {
@@ -2079,6 +2198,7 @@ fn unique_root_validator(
     model: &Model,
     path: &str,
     mode: Mode,
+    days: bool,
 ) -> Result<(), String> {
     let source = package
         .files
@@ -2112,7 +2232,7 @@ fn unique_root_validator(
             lines[close] = format!("{before}, _SemanticBefore({function})]");
         }
         let mut text = vec![format!("def {function}(value):")];
-        text.extend(walker("    ", mode));
+        text.extend(walker("    ", mode, days));
         text.push(format!("    walk(value, {path}, {name})"));
         text.push("    return value".to_owned());
         text.extend([String::new(), String::new()]);
@@ -2129,14 +2249,14 @@ fn unique_root_validator(
             "    @classmethod".to_owned(),
             format!("    def {}(cls, value):", mode.validator()),
         ];
-        body.extend(walker("        ", mode));
+        body.extend(walker("        ", mode, days));
         body.push(format!("        walk(value, {path}, {name})"));
         body.push("        return value".to_owned());
         lines.splice(end..end, body);
     }
     let mut rewritten = lines.join("\n");
     rewritten.push('\n');
-    let mut needed = walk_imports(mode);
+    let mut needed = walk_imports(mode, days);
     needed.insert(BEFORE_IMPORT.to_owned());
     if rewritten.contains("_SemanticAnnotated[") {
         needed.insert(ANNOTATED_IMPORT.to_owned());
@@ -2446,6 +2566,105 @@ mod tests {
         assert!(source.contains("'label' in supplied"));
     }
 
+    /// The module of an alias of an untagged union either writes the branches of
+    /// the union, whose day is then checked there, or writes none of them.
+    #[trace("TC-2686", "FR-156-AC-51")]
+    #[test]
+    fn an_alias_of_a_union_is_checked_where_its_module_reads_the_day() {
+        let types = r#"{"identity":"ix://t/Either","kind":"union","representation":"untagged","variants":[{"name":"day","payloadType":"ix://filament/native/Date"},{"name":"flag","payloadType":"ix://filament/native/Boolean"}]},{"identity":"ix://t/Plain","kind":"alias","target":"ix://t/Either"}"#;
+        let request = parse(
+            r#"{"documents":{"Either.json":{"title":"Either","x-agent-ix-semantic-id":"ix://t/Either"},"Plain.json":{"title":"Plain","x-agent-ix-semantic-id":"ix://t/Plain"}}}"#,
+        )
+        .expect("request");
+        let module = |body: &str| {
+            format!("from __future__ import annotations\n\nfrom datetime import date\n\n\n{body}")
+        };
+        let union = module("class Either(RootModel[date | bool]):\n    root: date | bool\n");
+        for (alias, checked) in [
+            (
+                "class Plain(RootModel[date | bool]):\n    root: date | bool\n",
+                true,
+            ),
+            (
+                "type Plain = Annotated[date | bool, Field(title='date')]\n",
+                true,
+            ),
+            ("class Plain(Either):\n    pass\n", false),
+        ] {
+            let alias = module(alias);
+            let mut files = BTreeMap::from([
+                ("Either.py".to_owned(), union.clone()),
+                ("Plain.py".to_owned(), alias.clone()),
+            ]);
+            apply(&ir(types), &request, &mut files).expect("both modules");
+            assert!(files["Either.py"].contains("RootModel[_SemanticDayEither | bool]"));
+            assert_eq!(files["Plain.py"] == alias, !checked);
+            assert_eq!(
+                files["Plain.py"].contains("_SemanticDayPlain | bool"),
+                checked
+            );
+        }
+        let mut files = BTreeMap::from([
+            (
+                "Either.py".to_owned(),
+                module("class Either(RootModel[bool]):\n    root: bool\n"),
+            ),
+            (
+                "Plain.py".to_owned(),
+                module("class Plain(Either):\n    pass\n"),
+            ),
+        ]);
+        let error = apply(&ir(types), &request, &mut files).expect_err("no branch");
+        assert!(
+            error.contains("the model Either has no branch for a day"),
+            "{error}"
+        );
+    }
+
+    #[trace("TC-2697", "FR-156-AC-53")]
+    #[test]
+    fn a_model_the_producer_moves_is_found_where_it_is_declared() {
+        for (module, import, declared) in [
+            (
+                "_internal.py",
+                "from ._internal import Other, Plain\n",
+                "Plain",
+            ),
+            (
+                "_internal_1.py",
+                "from ._internal_1 import (\n    Other,\n    Plain_1 as Plain,\n)\n",
+                "Plain_1",
+            ),
+            (
+                "_internal.py",
+                "from ._internal import PlainModel\n",
+                "PlainModel",
+            ),
+        ] {
+            let request = parse(
+                r#"{"documents":{"Plain.json":{"title":"Plain","x-agent-ix-semantic-id":"ix://t/Plain"}}}"#,
+            )
+            .expect("request");
+            let mut files = BTreeMap::from([
+                ("Plain.py".to_owned(), format!("# generated\n\n{import}")),
+                (
+                    module.to_owned(),
+                    format!("class Other(BaseModel):\n    pass\n\n\nclass {declared}(BaseModel):\n    pass\n"),
+                ),
+            ]);
+            let package = Package {
+                request: &request,
+                files: &mut files,
+            };
+            let model = package.model("ix://t/Plain").expect("model");
+            assert_eq!(model.module, module);
+            assert_eq!(
+                (model.class.as_str(), model.base.as_str()),
+                (declared, "Plain")
+            );
+        }
+    }
+
     #[trace("TC-2255", "FR-156-AC-42")]
     #[test]
     fn a_pattern_python_cannot_compile_refuses_the_value_in_the_emitted_validator() {
@@ -2457,7 +2676,7 @@ mod tests {
         assert_eq!(lines[search - 1].trim(), "try:");
         assert_eq!(lines[search + 1].trim(), "except _semantic_re.error:");
         assert_eq!(lines[search + 2].trim(), "return False");
-        let walk = walker("", Mode::Restated);
+        let walk = walker("", Mode::Restated, false);
         let check = walk
             .iter()
             .position(|line| line.trim() == "if not holds(inner, item):")

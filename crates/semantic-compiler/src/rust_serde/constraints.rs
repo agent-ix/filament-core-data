@@ -284,7 +284,11 @@ fn enumeration<'a>(scalar: Option<&str>, operands: &'a Json) -> Result<Check<'a>
         Some("number" | "float64") => |item| number(item, "float64").is_some(),
         Some("float32") => |item| number(item, "float32").is_some(),
         Some("decimal") => decimal,
-        Some("string" | "bytes" | "date" | "datetime" | "duration" | "uuid") => {
+        Some("date") => |item| {
+            item.as_str()
+                .is_some_and(|value| date(value.as_bytes()).is_some())
+        },
+        Some("string" | "bytes" | "datetime" | "duration" | "uuid") => {
             |item| item.as_str().is_some()
         }
         _ => return Err(Refusal::NotApplicable),
@@ -459,6 +463,15 @@ mod tests {
         ] {
             assert_eq!(
                 lower(&day(value), "scalar", Some("date")),
+                Err(Refusal::InvalidOperand),
+                "{value}"
+            );
+            let listed = parse(&format!(
+                r#"{{"keyword":"enumValues","operands":{{"values":["2024-02-29","{value}"]}}}}"#
+            ))
+            .unwrap();
+            assert_eq!(
+                lower(&listed, "scalar", Some("date")),
                 Err(Refusal::InvalidOperand),
                 "{value}"
             );
