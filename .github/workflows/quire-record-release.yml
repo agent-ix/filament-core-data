@@ -8,8 +8,19 @@ on:
         required: true
         type: string
       bootstrap:
-        description: "Use the organization npm token only for the first release of 0.1.0"
+        description: "npmjs only: use the organization npm token, for the first release of 0.1.0"
         required: true
+        type: boolean
+        default: false
+      registry:
+        description: "Where to publish. npmjs is public and can't be undone"
+        type: choice
+        options:
+          - internal
+          - npmjs
+        default: internal
+      dry_run:
+        description: "Internal only: check access and pack, but publish nothing. Works on any branch"
         type: boolean
         default: false
 
@@ -22,8 +33,8 @@ jobs:
   stage:
     if: >-
       github.repository == 'agent-ix/filament-core-data' &&
-      github.ref == 'refs/heads/main' &&
-      inputs.bootstrap == (inputs.version == '0.1.0')
+      (github.ref == 'refs/heads/main' || (inputs.registry == 'internal' && inputs.dry_run)) &&
+      inputs.bootstrap == (inputs.registry == 'npmjs' && inputs.version == '0.1.0')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,9 +63,29 @@ jobs:
           path: ${{ runner.temp }}/record/quire-record.tgz
           if-no-files-found: error
 
+  publish-internal:
+    needs: stage
+    if: inputs.registry == 'internal'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - uses: actions/download-artifact@v4
+        with:
+          name: quire-record
+      - name: Publish to the internal npm
+        uses: agent-ix/nodejs-actions/internal-npm/publish@main
+        with:
+          gcp-key: ${{ secrets.GCP_PYPI_KEY }}
+          registry: https://us-west1-npm.pkg.dev/agent-ix/internal-npm/
+          version: ${{ inputs.version }}
+          tarball: quire-record.tgz
+          dry-run: ${{ inputs.dry_run }}
+
   first-publish:
     needs: stage
-    if: inputs.bootstrap && inputs.version == '0.1.0'
+    if: inputs.registry == 'npmjs' && inputs.bootstrap && inputs.version == '0.1.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/setup-node@v4
@@ -71,7 +102,7 @@ jobs:
 
   trusted:
     needs: stage
-    if: ${{ !inputs.bootstrap && inputs.version != '0.1.0' }}
+    if: ${{ inputs.registry == 'npmjs' && !inputs.bootstrap && inputs.version != '0.1.0' }}
     permissions:
       contents: read
       id-token: write

@@ -79,6 +79,8 @@ profile ships as 1.0.0 and 2.0.0.
 The release owner dispatches **Quire Record Release** on main. This workflow
 publishes a checked subpackage archive like the sibling schema release.
 The shared module workflow expects a package at the repository root.
+It publishes to the internal npm unless `npmjs` is picked for that run. The steps
+below are for `npmjs`.
 
 1. For the first publication, grant the repository access to the organization
    `NPM_TOKEN` secret. Enter `0.1.0` and enable **bootstrap**. Confirm that
