@@ -20,7 +20,11 @@ name: Schema Release
 # (setup-npmrc, the version-resolve/publish steps) inline instead of
 # inventing new ones.
 #
-# Registry: public npmjs (https://registry.npmjs.org), tokenless via npm
+# Registry: the internal npm unless npmjs is picked for that run, because a
+# version on public npm stays public. The internal job signs in with a Google
+# key, and has no permission to sign in to npmjs.
+#
+# npmjs: public npm (https://registry.npmjs.org), tokenless via npm
 # Trusted Publishing (OIDC) -- the same mechanism as the spec-artifacts-* /
 # spec-objects-* repos (agent-ix/nodejs-actions release-npm-module.yml). Each
 # package needs a Trusted Publisher entry on npmjs.com naming repository
@@ -65,6 +69,17 @@ on:
       version:
         description: "Version to publish (e.g. X.Y.Z)"
         required: true
+      registry:
+        description: "Where to publish. npmjs is public and can't be undone"
+        type: choice
+        options:
+          - internal
+          - npmjs
+        default: internal
+      dry_run:
+        description: "Internal only: check access and pack, but publish nothing. Works on any branch"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -167,10 +182,51 @@ jobs:
           npm_registry_token: ${{ secrets.REGISTRY_TOKEN }}
       - run: make lint-node
 
+  publish-internal:
+    runs-on: ubuntu-latest
+    needs: [test, lint]
+    if: inputs.registry == 'internal' && (inputs.dry_run || github.ref == 'refs/heads/main') && (inputs.package != 'semantic-core' || inputs.version == '0.4.6')
+    permissions:
+      contents: read # no id-token: this job cannot sign in to public npm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - uses: actions/download-artifact@v4
+        if: inputs.package == 'semantic-core'
+        with:
+          artifact-ids: ${{ needs.test.outputs.semantic_core_artifact_id }}
+          path: ${{ runner.temp }}/semantic-core-release
+          merge-multiple: true
+
+      - name: Recheck the downloaded semantic-core package digest
+        if: inputs.package == 'semantic-core'
+        working-directory: ${{ runner.temp }}/semantic-core-release
+        env:
+          EXPECTED_SHA256: ${{ needs.test.outputs.semantic_core_sha256 }}
+        run: |
+          sha256sum -c "$GITHUB_WORKSPACE/docs/semantic-data-system/evidence/plat-254-293-1dcb/semantic-core-0.4.6.sha256"
+          test "$(sha256sum agent-ix-semantic-core-0.4.6.tgz | cut -d ' ' -f 1)" = "$EXPECTED_SHA256"
+
+      # semantic-core ships the checked tarball byte for byte; semantic-schema
+      # is packed from schema/ at the given version.
+      - uses: agent-ix/nodejs-actions/internal-npm/publish@main
+        with:
+          gcp-key: ${{ secrets.GCP_PYPI_KEY }}
+          registry: https://us-west1-npm.pkg.dev/agent-ix/internal-npm/
+          version: ${{ inputs.version }}
+          directory: ${{ inputs.package == 'semantic-schema' && 'schema' || '.' }}
+          tarball: ${{ inputs.package == 'semantic-core' && format('{0}/semantic-core-release/agent-ix-semantic-core-{1}.tgz', runner.temp, inputs.version) || '' }}
+          dry-run: ${{ inputs.dry_run }}
+
   publish-npm:
     runs-on: ubuntu-latest
     needs: [test, lint]
-    if: github.ref == 'refs/heads/main' && (inputs.package != 'semantic-core' || inputs.version == '0.4.6')
+    if: inputs.registry == 'npmjs' && github.ref == 'refs/heads/main' && (inputs.package != 'semantic-core' || inputs.version == '0.4.6')
     permissions:
       contents: read
       id-token: write
