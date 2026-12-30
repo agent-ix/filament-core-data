@@ -211,7 +211,7 @@ fn banner() -> String {
 }
 
 /// The reversible npm name of an owner and hierarchical package name.
-#[implements("FR-065-AC-1", "FR-065-AC-4")]
+#[implements("FR-065-AC-4")]
 pub(crate) fn npm_name(owner: &str, name: &str) -> Result<String, PackageError<'static>> {
     let package_name = if !name.contains('/') {
         format!("@agent-ix/semantic-{owner}__{name}")
@@ -234,7 +234,7 @@ mod package_name_tests {
     use ix_trace_rs::trace;
 
     #[test]
-    #[trace("TC-2687", "FR-065-AC-1", "FR-065-AC-4")]
+    #[trace("TC-2687", "FR-065-AC-4")]
     fn hierarchical_package_names_are_valid_and_unambiguous() {
         assert_eq!(
             npm_name("agent-ix", "semantic-core").expect("short legacy name"),
