@@ -112,8 +112,8 @@ class Semantic(Struct):
     package: Annotated[
         str,
         Meta(
-            description='IR packageIdentity (<org>/<repo>), never a URL or ix:// identity.',
-            pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$',
+            description='IR packageIdentity (<owner>/<name/path>), never a URL or ix:// identity.',
+            pattern='^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$',
         ),
     ]
     compatibility_posture: CompatibilityPosture | UnsetType = UNSET
@@ -130,7 +130,7 @@ class Semantic(Struct):
         Annotated[
             dict[str, ImportTypesAdditionalProperty],
             Meta(
-                description='Optional sibling of imports: for an imported package (<org>/<repo>), the names of the types of that package this module uses.'
+                description='Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses.'
             ),
         ]
         | UnsetType
@@ -139,7 +139,7 @@ class Semantic(Struct):
         Annotated[
             dict[str, ImportsAdditionalProperty],
             Meta(
-                description='Imported semantic packages (<org>/<repo>) at exact versions.'
+                description='Imported semantic packages (<owner>/<name/path>) at exact versions.'
             ),
         ]
         | UnsetType

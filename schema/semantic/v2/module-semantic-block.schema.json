@@ -27,7 +27,8 @@
 		"imports": {
 			"type": "object",
 			"propertyNames": {
-				"$ref": "common.schema.json#/$defs/packageIdentity"
+				"type": "string",
+				"pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
 			},
 			"additionalProperties": {
 				"$ref": "common.schema.json#/$defs/semver"
@@ -37,7 +38,8 @@
 		"import_types": {
 			"type": "object",
 			"propertyNames": {
-				"$ref": "common.schema.json#/$defs/packageIdentity"
+				"type": "string",
+				"pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$"
 			},
 			"additionalProperties": {
 				"type": "array",
@@ -48,7 +50,7 @@
 				"minItems": 1,
 				"uniqueItems": true
 			},
-			"description": "Optional sibling of imports: for an imported package (<org>/<repo>), the names of the types of that package this module uses."
+			"description": "Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses."
 		},
 		"targets": {
 			"type": "array",

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from pydantic import BaseModel, ConfigDict, Field, RootModel, StringConstraints
 from typing_extensions import TypeAliasType
 
 from . import common_schema
@@ -46,13 +46,13 @@ class FilamentModuleManifestSemanticBlockV1(BaseModel):
         ),
     ] = None
     import_types: Annotated[
-        dict[common_schema.PackageIdentity, ImportTypesAdditionalProperty] | None,
+        dict[Annotated[str, StringConstraints(pattern=r'^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$')], ImportTypesAdditionalProperty] | None,
         Field(
-            description='Optional sibling of imports: for an imported package (<org>/<repo>), the names of the types of that package this module uses.'
+            description='Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses.'
         ),
     ] = None
     imports: Annotated[
-        dict[common_schema.PackageIdentity, common_schema.Semver] | None,
+        dict[Annotated[str, StringConstraints(pattern=r'^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$')], common_schema.Semver] | None,
         Field(
             description='Imported semantic packages, keyed by package identity, pinned to the exact version this module compiles against.'
         ),

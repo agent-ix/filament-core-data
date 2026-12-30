@@ -67,7 +67,7 @@ same rule, because multiple independent generators consume the declared set.
 
 ### The kernel package identity
 
-- The bundle SHALL declare the kernel package identity `agent-ix/semantic-core`, which satisfies the `packageIdentity` pattern `^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$` of `common.schema.json`.
+- The bundle SHALL declare the kernel package identity `agent-ix/semantic-core`, which satisfies the `packageIdentity` pattern of `common.schema.json`.
 - Every kernel type identity SHALL be `ix://agent-ix/semantic-core/<TypeName>`, which satisfies the `semanticIdentity` pattern of `common.schema.json`; the bundle declares that form once and no generator restates it.
 
 ### The declared targets and their trees
