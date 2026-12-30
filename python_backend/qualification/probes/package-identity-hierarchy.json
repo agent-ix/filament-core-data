@@ -5,7 +5,7 @@
 	"note": "The owner and every name path segment use the package identity grammar.",
 	"detector": {
 		"kind": "regex",
-		"pattern": "a-z0-9._-"
+		"pattern": "\\*/\\[a-z0-9\\]"
 	},
 	"schema": {
 		"$defs": {

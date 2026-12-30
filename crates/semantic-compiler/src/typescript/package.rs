@@ -234,7 +234,7 @@ mod package_name_tests {
     use ix_trace_rs::trace;
 
     #[test]
-    #[trace("TC-2687", "FR-065-AC-4")]
+    #[trace("TC-2687", "FR-065-AC-1", "FR-065-AC-4")]
     fn hierarchical_package_names_are_valid_and_unambiguous() {
         assert_eq!(
             npm_name("agent-ix", "semantic-core").expect("short legacy name"),
