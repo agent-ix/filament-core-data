@@ -53,6 +53,7 @@ class Operands2:
 
 class Keyword3(Enum):
     enumValues = 'enumValues'
+    notEnumValues = 'notEnumValues'
 
 
 @dataclass(config=ConfigDict(extra='forbid'))
@@ -533,6 +534,11 @@ class Kind(Enum):
     option = 'option'
 
 
+class Representation(Enum):
+    tagged = 'tagged'
+    untagged = 'untagged'
+
+
 type Role = Annotated[
     str, Field(pattern='^[a-z0-9][a-z0-9.-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$')
 ]
@@ -848,6 +854,7 @@ class TypeDefinition:
     persists: IdentityList | None = None
     positions: Annotated[list[Position] | None, Field(min_length=1)] = None
     relationships: list[Relationship] | None = None
+    representation: Representation | None = None
     scalar: Scalar | None = None
     sourceElement: common_schema.SemanticIdentity | None = None
     sourceEnd: ConnectionEnd | None = None

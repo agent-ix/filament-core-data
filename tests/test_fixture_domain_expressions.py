@@ -14,6 +14,8 @@ from referencing import Registry, Resource
 REPO = pathlib.Path(__file__).resolve().parents[1]
 DOMAIN = REPO / "crates/extraction-frontend/fixtures/modules/fixture-domain/schemas"
 CORE = REPO / "packages/semantic-core/generated/json-schema"
+# The fixture module names the semantic-core release it was built with.
+LEGACY = REPO / "packages/semantic-core/legacy"
 DOMAIN_ID = "https://schemas.agent-ix.org/fixture/domain/0.1.0/"
 
 SPAN = {
@@ -27,7 +29,11 @@ EXPRESSION = {"kind": "expression", "text": "total > 0", "sourceSpan": SPAN}
 
 def _registry() -> Registry:
     registry = Registry()
-    for path in [*DOMAIN.glob("*.json"), *CORE.glob("*.json")]:
+    for path in [
+        *DOMAIN.glob("*.json"),
+        *LEGACY.glob("*/generated/json-schema/*.json"),
+        *CORE.glob("*.json"),
+    ]:
         document = json.loads(path.read_text(encoding="utf-8"))
         registry = registry.with_resource(
             document["$id"], Resource.from_contents(document)

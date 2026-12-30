@@ -420,7 +420,7 @@ def test_provenance_type_checking_and_reproducibility(tmp_path: Any) -> None:
     errors = [line for line in completed.stdout.splitlines() if ": error:" in line]
     assert len(errors) == len(emit.demonstrated()), completed.stdout
     for line in errors:
-        assert "ConstraintKeyword.py:20" in line, line
+        assert "ConstraintKeyword.py:21" in line, line
         assert 'base class "str" defined the type as' in line, line
     for path in emit.PACKAGES.rglob("*.py"):
         assert "type: ignore" not in path.read_text(), path
