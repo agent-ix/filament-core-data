@@ -9,6 +9,7 @@ published predecessor of 0.10.0 is 0.6.0.
 
 ## 0.11.0
 
+- breaking: `module-manifest`: embedded `semantic.imports` and `semantic.import_types` now validate every property name as a package identity, rejecting malformed keys that v2 previously accepted.
 - additive: `common` and `module-manifest`: package identities accept one or more name-path segments after the owner; the existing two-component form remains valid.
 
 ## 0.10.0

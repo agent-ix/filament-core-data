@@ -8,8 +8,6 @@ from typing import Annotated, Any
 
 from msgspec import UNSET, Meta, Struct, UnsetType, field
 
-from . import common_schema
-
 type ClauseSet = Annotated[str, Meta(min_length=1)]
 
 
@@ -130,7 +128,7 @@ class Semantic(Struct):
     ) = UNSET
     import_types: (
         Annotated[
-            dict[common_schema.PackageIdentity, ImportTypesAdditionalProperty],
+            dict[str, ImportTypesAdditionalProperty],
             Meta(
                 description='Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses.'
             ),
@@ -139,7 +137,7 @@ class Semantic(Struct):
     ) = UNSET
     imports: (
         Annotated[
-            dict[common_schema.PackageIdentity, ImportsAdditionalProperty],
+            dict[str, ImportsAdditionalProperty],
             Meta(
                 description='Imported semantic packages (<owner>/<name/path>) at exact versions.'
             ),

@@ -68,7 +68,8 @@ type without acquiring the rest and no framework enters the dependency closure.
 - The generated `package.json` SHALL declare no `dependencies` member.
 - The generated `package.json` SHALL declare no `peerDependencies` member.
 - The generated `package.json` SHALL declare no `optionalDependencies` member.
-- `renderPackage` SHALL derive the generated package name from the IR document's `package.identity` by replacing each literal `_` in each segment with `_u`, joining the owner and name-path segments with `__`, and prefixing the result with `@agent-ix/semantic-`. Splitting on `__` and replacing each `_u` with `_` SHALL recover the original identity; this encoding SHALL accept every package identity admitted by FR-021.
+- `renderPackage` SHALL preserve the existing two-component package name exactly as `@agent-ix/semantic-<owner>__<name>`, including literal underscores. For hierarchical identities, it SHALL encode the UTF-8 bytes of the complete identity as lowercase hexadecimal under the distinct `@agent-ix-hierarchical/semantic-` scope. Decoding that suffix SHALL recover the identity; the separate scope SHALL prevent collisions with every legacy two-component package name.
+- If the resulting npm package name exceeds npm's 214-character limit, `renderPackage` SHALL refuse with a typed package-name-too-long error.
 - This requirement SHALL NOT publish the generated package to any registry; publication remains blocked pending a separate owner decision.
 
 ### The export surface

@@ -9,8 +9,6 @@ from typing import Annotated, Any
 from pydantic import ConfigDict, Field, StringConstraints
 from pydantic.dataclasses import dataclass
 
-from . import common_schema
-
 type ClauseSet = Annotated[str, Field(min_length=1)]
 
 
@@ -128,13 +126,13 @@ class Semantic:
         ),
     ] = None
     import_types: Annotated[
-        dict[common_schema.PackageIdentity, ImportTypesAdditionalProperty] | None,
+        dict[Annotated[str, StringConstraints(pattern=r'^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$')], ImportTypesAdditionalProperty] | None,
         Field(
             description='Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses.'
         ),
     ] = None
     imports: Annotated[
-        dict[common_schema.PackageIdentity, ImportsAdditionalProperty] | None,
+        dict[Annotated[str, StringConstraints(pattern=r'^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$')], ImportsAdditionalProperty] | None,
         Field(
             description='Imported semantic packages (<owner>/<name/path>) at exact versions.'
         ),

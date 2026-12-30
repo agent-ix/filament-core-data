@@ -47,7 +47,7 @@ class FilamentModuleManifestSemanticBlockV1(Struct):
     ) = UNSET
     import_types: (
         Annotated[
-            dict[common_schema.PackageIdentity, ImportTypesAdditionalProperty],
+            dict[str, ImportTypesAdditionalProperty],
             Meta(
                 description='Optional sibling of imports: for an imported package (<owner>/<name/path>), the names of the types of that package this module uses.'
             ),
@@ -56,7 +56,7 @@ class FilamentModuleManifestSemanticBlockV1(Struct):
     ) = UNSET
     imports: (
         Annotated[
-            dict[common_schema.PackageIdentity, common_schema.Semver],
+            dict[str, common_schema.Semver],
             Meta(
                 description='Imported semantic packages, keyed by package identity, pinned to the exact version this module compiles against.'
             ),
