@@ -42,7 +42,7 @@ impl Names {
             )
         })?;
         Ok(Self {
-            typescript: npm_name(owner, name),
+            typescript: npm_name(owner, name).map_err(refuse(Check::Identity, package))?,
             import: normalized(&rust),
             rust,
         })

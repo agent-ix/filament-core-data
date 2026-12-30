@@ -49,6 +49,7 @@ class Operands2(Struct):
 
 class Keyword3(Enum):
     enumValues = 'enumValues'
+    notEnumValues = 'notEnumValues'
 
 
 class Operands3(Struct):
@@ -440,6 +441,11 @@ class Kind(Enum):
     option = 'option'
 
 
+class Representation(Enum):
+    tagged = 'tagged'
+    untagged = 'untagged'
+
+
 type Role = Annotated[
     str, Meta(pattern='^[a-z0-9][a-z0-9.-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$')
 ]
@@ -729,6 +735,7 @@ class TypeDefinition(Struct):
     persists: IdentityList | UnsetType = UNSET
     positions: Annotated[list[Position], Meta(min_length=1)] | UnsetType = UNSET
     relationships: list[Relationship] | UnsetType = UNSET
+    representation: Representation | UnsetType = UNSET
     scalar: Scalar | UnsetType = UNSET
     sourceElement: common_schema.SemanticIdentity | UnsetType = UNSET
     sourceEnd: ConnectionEnd | UnsetType = UNSET

@@ -82,7 +82,7 @@ is not the observation set it summarizes.
 
 | Identity | Uniqueness and version rule | Must not depend on |
 |---|---|---|
-| Package identity | Globally namespaced owner/name plus independently evolving semantic version | Registry URL or checkout path |
+| Package identity | Globally namespaced owner/name-path plus independently evolving semantic version | Registry URL or checkout path |
 | Semantic type identity | Package identity plus stable type key; version follows package compatibility policy | Rust/TS/Python identifier, file path, display label |
 | Definition identity | Stable authored identifier or UUID within its owning domain plus definition version | Heading position, rendered text, database surrogate key |
 | Occurrence identity | Owning runtime/domain key plus occurrence/event version where applicable | Report row number, export filename, current projection location |

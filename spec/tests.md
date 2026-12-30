@@ -179,6 +179,15 @@ active test cases for those criteria.
 | TC-144 | Unknown manifest keys fail while namespaced extension keys preserve | Unit | P0 | FR-021-AC-4 |
 | TC-145 | Dynamic and static consumption share one resolved identity graph | Analysis | P0 | FR-021-AC-5 |
 | TC-146 | Shared package contract excludes Quoin registry transport and install policy | Static | P0 | FR-021-AC-6 |
+| TC-2685 | The schema and Rust semantic-IR reader accept the existing owner/name package identity and hierarchical owner/name/path identities with valid lowercase segments. | Unit | P0 | FR-021-AC-8 |
+| TC-2686 | The schema and Rust semantic-IR reader refuse empty, uppercase, trailing, doubled, and invalid-character package identity segments. | Unit | P0 | FR-021-AC-8 |
+| TC-2687 | The generated npm package name preserves all legacy two-component names exactly, including underscores, and encodes hierarchical names in a collision-free distinct scope. | Unit | P0 | FR-065-AC-4 |
+| TC-2690 | The semantic-IR reader admits hierarchical package, construct-module, population-module and type identities and reports exact malformed package/module sites. | Unit | P0 | FR-021-AC-8 |
+| TC-2691 | A package manifest and dependency graph with hierarchical root, package and import identities is accepted. | Unit | P0 | FR-021-AC-8 |
+| TC-2692 | Malformed package manifest and dependency graph identities are refused at their exact schema paths. | Unit | P0 | FR-021-AC-8 |
+| TC-2693 | The embedded v2 module manifest schema accepts hierarchical imports and import_types keys. | Unit | P0 | FR-021-AC-8 |
+| TC-2694 | The embedded v2 module manifest schema rejects malformed imports and import_types keys at the propertyNames locus. | Unit | P0 | FR-021-AC-8 |
+| TC-2695 | The hierarchical npm mapping is collision-free and a valid identity whose mapping exceeds npm's 214-character package-name limit is refused with the typed package-name error. | Unit | P0 | FR-065-AC-4 |
 | TC-147 | Exports, targets, mappings, and profile options validate independently | Unit | P0 | FR-022-AC-1 |
 | TC-148 | Every transformation kind has distinct required fields and semantics | Static | P0 | FR-022-AC-2 |
 | TC-149 | Lossy output requires profile permission and complete omission identities | Unit | P0 | FR-022-AC-3 |
@@ -639,7 +648,7 @@ active test cases for those criteria.
 | TC-765 | Rendering and model building are order-independent, pure, and argument-preserving, read no prototype-IR module, decide no value from a name heuristic, name no decorator, write no file, and `buildModel` is the only module that walks the raw document | Property | P0 | FR-064-AC-15, FR-064-AC-16, FR-064-AC-19, FR-064-CON-1, FR-064-CON-2, FR-064-CON-4, FR-064-CON-5, FR-064-CON-6 |
 | TC-766 | Generating the fixture package emits exactly the seven declared files — `package.json`, `index.ts`, `types.ts`, `validators.ts`, `errors.ts`, `identity.ts`, and `LICENSE` — and no other path | Integration | P0 | FR-065-AC-1 |
 | TC-767 | The generated `package.json` declares the five required members with their declared values and carries no dependency block, no `overrides`, no `file:` or `link:` specifier, and no upper bound | Unit | P0 | FR-065-AC-2, FR-065-CON-2 |
-| TC-768 | Every `exports` entry lists `types` before `default` in parsed key order, and the generated package name round-trips to the IR's `package.identity` | Property | P0 | FR-065-AC-3, FR-065-AC-4 |
+| TC-768 | Every `exports` entry lists `types` before `default` in parsed key order, and hierarchical package names round-trip while legacy two-component names retain their exact spelling | Property | P0 | FR-065-AC-3, FR-065-AC-4 |
 | TC-769 | `index.ts` carries no `export *`, its re-exported names equal the union of the five source modules' public names, and the exported set equals the identity-derived exports plus the declared fixed API surface, with an export outside both failing the check | Unit | P0 | FR-065-AC-5, FR-065-AC-20, FR-065-CON-5 |
 | TC-770 | Every generated import specifier is relative, no generated module names a package in the seven prohibited categories, and the check is static rather than a runtime probe | Static | P0 | FR-065-AC-6, FR-065-AC-7, FR-065-CON-3 |
 | TC-771 | Every corpus model FR-068 admits typechecks as one compiler-API program under the fixture `tsconfig.json` with `strict` and `exactOptionalPropertyTypes`, assigning `undefined` to an optional non-nullable property fails that typecheck, and the root `tsconfig.json` excludes that fixture directory | Compile | P0 | FR-065-AC-8, FR-065-AC-9, FR-065-AC-21, FR-065-AC-22 |

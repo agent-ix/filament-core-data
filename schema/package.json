@@ -1,6 +1,6 @@
 {
 	"name": "@agent-ix/semantic-schema",
-	"version": "0.10.0",
+	"version": "0.11.0",
 	"description": "Published JSON Schema (draft 2020-12) bundles for the Filament semantic package contracts, including the module manifest and its optional semantic block.",
 	"license": "AGPL-3.0-or-later",
 	"files": [

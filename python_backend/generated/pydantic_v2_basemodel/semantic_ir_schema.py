@@ -60,6 +60,7 @@ class Operands2(BaseModel):
 
 class Keyword3(Enum):
     enumValues = 'enumValues'
+    notEnumValues = 'notEnumValues'
 
 
 class Operands3(BaseModel):
@@ -693,6 +694,11 @@ class Kind(Enum):
     option = 'option'
 
 
+class Representation(Enum):
+    tagged = 'tagged'
+    untagged = 'untagged'
+
+
 class Role(RootModel[str]):
     root: Annotated[
         str, Field(pattern='^[a-z0-9][a-z0-9.-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$')
@@ -1070,6 +1076,7 @@ class TypeDefinition(BaseModel):
     persists: IdentityList | None = None
     positions: Annotated[list[Position] | None, Field(min_length=1)] = None
     relationships: list[Relationship] | None = None
+    representation: Representation | None = None
     roles: list[Role]
     scalar: Scalar | None = None
     sourceElement: common_schema.SemanticIdentity | None = None
