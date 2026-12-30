@@ -49,8 +49,10 @@ Settings settings = mapper.readValue(json, Settings.class);
 | decimal, date, date-time, uuid, bytes | `String`, as written |
 | any value | `JsonNode` |
 
-The types carry no validators: check a value against the model's JSON Schema
-(`--target json-schema`) when you need constraints enforced.
+The types carry no validators: a `Date` of `2026-02-30` is read without an
+error. Check a value against the model's JSON Schema (`--target json-schema`)
+when you need constraints or the form of a date, date-time, uuid, decimal or
+bytes text enforced.
 
 ## Generate C#
 

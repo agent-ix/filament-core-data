@@ -159,7 +159,7 @@ fn float_constraint(schema: &mut Object, keyword: &str, value: f64) {
     );
 }
 
-pub(super) fn is_bound(keyword: &str) -> bool {
+pub(crate) fn is_bound(keyword: &str) -> bool {
     matches!(keyword, "min" | "max" | "exclusiveMin" | "exclusiveMax")
 }
 

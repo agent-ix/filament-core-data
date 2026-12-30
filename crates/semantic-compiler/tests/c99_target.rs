@@ -13,6 +13,7 @@ use tempfile::TempDir;
 
 const VERDICTS: &str = include_str!("../../../fixtures/semantic/v1/target-verdicts.json");
 const SHARED: &str = include_str!("../../../fixtures/semantic/v1/rust-typescript-verdicts.json");
+const DAY_BOUNDS: &str = include_str!("../../../fixtures/semantic/v1/day-bound-verdicts.json");
 const STRICT: [&str; 5] = ["-std=c99", "-pedantic", "-Wall", "-Wextra", "-Werror"];
 
 fn bounds() -> Value {
@@ -197,6 +198,12 @@ fn the_generated_c_decides_every_row_of_the_target_verdicts() {
 #[test]
 fn the_generated_c_decides_the_rows_of_rust_and_typescript() {
     decide(SHARED);
+}
+
+#[trace("TC-2688", "FR-032-AC-12", "FR-198-AC-1")]
+#[test]
+fn the_generated_c_decides_the_bounds_on_a_day() {
+    decide(DAY_BOUNDS);
 }
 
 const CORE: &str = include_str!("../../../conformance/bases/core-2-0.json");
@@ -518,7 +525,7 @@ fn fixture_rows(fixture: &Value) -> Vec<(String, String)> {
 #[trace("TC-2680", "FR-197-AC-2", "FR-198-AC-1")]
 #[test]
 fn the_generated_c_reads_and_writes_the_verdict_rows_as_generated_rust_does() {
-    for fixture in [VERDICTS, SHARED] {
+    for fixture in [VERDICTS, SHARED, DAY_BOUNDS] {
         let fixture: Value = serde_json::from_str(fixture).unwrap();
         let rust = assert_no_differences(&fixture["ir"], &bounds(), &fixture_rows(&fixture));
         assert!(rust.iter().any(|answer| answer["verdict"] == "accept"));

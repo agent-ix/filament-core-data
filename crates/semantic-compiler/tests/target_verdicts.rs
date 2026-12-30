@@ -19,6 +19,7 @@ use std::{
 const FIXTURE: &str = include_str!("../../../fixtures/semantic/v1/target-verdicts.json");
 const ROWS_FOR_RUST_AND_TYPESCRIPT: &str =
     include_str!("../../../fixtures/semantic/v1/rust-typescript-verdicts.json");
+const DAY_BOUND_ROWS: &str = include_str!("../../../fixtures/semantic/v1/day-bound-verdicts.json");
 const REGISTRIES: [(&str, &str); 2] = [
     (
         "conformance/diagnostic-codes.json",
@@ -187,6 +188,11 @@ fn main() {
 
 fn fixture() -> Value {
     serde_json::from_str(FIXTURE).expect("the fixture is JSON")
+}
+
+/// The rows of the bounds on a day, which JSON Schema refuses at generation.
+fn day_bounds() -> Value {
+    serde_json::from_str(DAY_BOUND_ROWS).expect("the rows are JSON")
 }
 
 fn cases(fixture: &Value) -> &Vec<Value> {
@@ -414,7 +420,7 @@ fn the_generated_rust_crate_decides_every_row() {
 
 /// Rows only Rust and TypeScript decide: a bound over a date or timestamp and
 /// uniqueness over members that hold decimals and float32 numbers, which JSON
-/// Schema and the Python targets refuse at generation.
+/// Schema refuses at generation, as the Python targets do but for a date.
 #[trace("TC-2166", "FR-100-AC-28")]
 #[trace("TC-2167", "FR-100-AC-35")]
 #[trace("TC-2202", "FR-100-AC-39", "FR-054-AC-30")]
@@ -425,6 +431,12 @@ fn the_generated_rust_crate_decides_the_rows_only_rust_and_typescript_decide() {
     decide_with_rust(
         serde_json::from_str(ROWS_FOR_RUST_AND_TYPESCRIPT).expect("the rows are JSON"),
     );
+}
+
+#[trace("TC-2688", "FR-032-AC-12")]
+#[test]
+fn the_generated_rust_crate_decides_the_bounds_on_a_day() {
+    decide_with_rust(day_bounds());
 }
 
 fn decide_with_rust(fixture: Value) {
@@ -638,6 +650,12 @@ fn the_generated_typescript_validators_decide_the_rows_only_rust_and_typescript_
     );
 }
 
+#[trace("TC-2688", "FR-032-AC-12")]
+#[test]
+fn the_generated_typescript_validators_decide_the_bounds_on_a_day() {
+    decide_with_typescript(day_bounds());
+}
+
 fn decide_with_typescript(fixture: Value) {
     let scratch = tempfile::tempdir().unwrap();
     let package = generate(&fixture, "typescript", scratch.path());
@@ -810,10 +828,17 @@ fn python_site_packages(root: &Path) -> PathBuf {
         .expect("a site-packages directory")
 }
 
-fn decide_with_python(target: &str) {
-    let fixture = fixture();
+#[trace("TC-2688", "FR-032-AC-12", "FR-156-AC-52")]
+#[test]
+fn the_generated_python_models_decide_the_bounds_on_a_day() {
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        decide_with_python(&day_bounds(), target);
+    }
+}
+
+fn decide_with_python(fixture: &Value, target: &str) {
     let scratch = tempfile::tempdir().unwrap();
-    let generated = generate(&fixture, target, scratch.path());
+    let generated = generate(fixture, target, scratch.path());
     let package = "generated_models";
     let site_root = scratch.path().join("site");
     fs::create_dir(&site_root).unwrap();
@@ -832,7 +857,7 @@ fn decide_with_python(target: &str) {
     )
     .unwrap();
     let rows_path = scratch.path().join("rows.json");
-    fs::write(&rows_path, rows(&fixture).to_string()).unwrap();
+    fs::write(&rows_path, rows(fixture).to_string()).unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let site = python_site_packages(&root);
     let python = site.ancestors().nth(3).unwrap().join("bin/python");
@@ -856,8 +881,8 @@ fn decide_with_python(target: &str) {
         String::from_utf8_lossy(&run.stderr)
     );
     let answers: Value = serde_json::from_slice(&run.stdout).expect("driver answers");
-    assert_target(&fixture, target, &verdicts(&answers));
-    assert_codes(&fixture, target, &answers);
+    assert_target(fixture, target, &verdicts(&answers));
+    assert_codes(fixture, target, &answers);
 }
 
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
@@ -919,7 +944,7 @@ fn decide_with_python(target: &str) {
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_pydantic_models_decide_every_row() {
-    decide_with_python("python-pydantic-v2");
+    decide_with_python(&fixture(), "python-pydantic-v2");
 }
 
 #[trace("TC-1972", "FR-090-AC-23", "FR-100-AC-16", "FR-100-AC-17")]
@@ -981,7 +1006,7 @@ fn the_generated_pydantic_models_decide_every_row() {
 #[trace("TC-2254", "FR-156-AC-45")]
 #[test]
 fn the_generated_dataclass_models_decide_every_row() {
-    decide_with_python("python-dataclass");
+    decide_with_python(&fixture(), "python-dataclass");
 }
 
 /// Every target refuses each pattern once, where it is declared: on a type

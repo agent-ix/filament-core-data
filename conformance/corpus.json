@@ -2370,6 +2370,12 @@
 			"class": "positive"
 		},
 		{
+			"id": "SEQMAP-024",
+			"path": "conformance/cases/sequence-map/SEQMAP-024.json",
+			"family": "sequence-map",
+			"class": "negative"
+		},
+		{
 			"id": "UNION-001",
 			"path": "conformance/cases/union/UNION-001.json",
 			"family": "union",

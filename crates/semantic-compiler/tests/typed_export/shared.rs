@@ -19,6 +19,9 @@ pub type Rows = Vec<(String, String, String)>;
 pub const VERDICTS: &str = include_str!("../../../../fixtures/semantic/v1/target-verdicts.json");
 pub const SHARED_ROWS: &str =
     include_str!("../../../../fixtures/semantic/v1/rust-typescript-verdicts.json");
+#[allow(dead_code)]
+pub const DAY_BOUND_ROWS: &str =
+    include_str!("../../../../fixtures/semantic/v1/day-bound-verdicts.json");
 pub const INSTANCES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../test/fixtures/backends/typescript/instances"

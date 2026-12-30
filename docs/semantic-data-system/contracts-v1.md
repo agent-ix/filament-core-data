@@ -517,10 +517,10 @@ or it is a `SCHEMA_VIOLATION`, as is a `bound` that is not an object of a
 `UNRESOLVED_MAP_KEY`; a `keys` naming a declared alias whose chain ends at nothing or closes a cycle raises neither map-key code, because the alias `target` at fault reports. A `keys` that is no scalar key type raises
 `INVALID_MAP_KEY`: the scalar key types are the native value types `Boolean`,
 `Integer`, `Float32`, `Float64`, `Text`, `String`, `UUID`, `Timestamp`,
-`Date`, `Bytes`, `Duration` and `JsonObject`, a unit, a scalar type definition of
+`Bytes`, `Duration` and `JsonObject`, a unit, a scalar type definition of
 scalar `integer` or `string`, an enumeration, a union none of whose cases
 carries a payload, and an alias whose `target` chain reaches one of those; a
-clock, `Rational`, `Decimal`, a record, tuple, option, sequence, map or
+clock, `Rational`, `Decimal`, `Date`, a record, tuple, option, sequence, map or
 reference type, a union with a payload and a type that is no value type are
 not. A `bound` whose `lower` is above its `upper`, or above `0` with no
 `upper`, raises `INVALID_MAP_BOUND`. No generation backend renders a map key

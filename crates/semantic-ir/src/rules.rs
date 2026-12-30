@@ -2012,7 +2012,8 @@ fn option_inner(
 }
 
 /// The native value types a map key may be (FSpec FR-154 "Map types"): each
-/// has a total canonical key. `Rational`, `Decimal` and `Clock` have none.
+/// has a total canonical key. `Rational`, `Decimal` and `Clock` have none, and
+/// no target checks the days a `Date` key would name.
 const KEY_NATIVES: &[&str] = &[
     "Boolean",
     "Integer",
@@ -2022,7 +2023,6 @@ const KEY_NATIVES: &[&str] = &[
     "String",
     "UUID",
     "Timestamp",
-    "Date",
     "Bytes",
     "Duration",
     "JsonObject",

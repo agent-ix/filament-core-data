@@ -1,0 +1,1370 @@
+{
+	"$comment": "Rows for the bounds a target enforces on a day. JSON Schema has no keyword for such a bound and refuses it at generation, and the C# types read their verdict from the schema, so these rows cannot sit in the fixture of every target. The generated Java holds the text of a day and decides neither a day nor a bound.",
+	"contractVersion": "2.0.0",
+	"diagnosticRegistries": [
+		"conformance/diagnostic-codes.json",
+		"conformance/instance-codes.json"
+	],
+	"targets": [
+		"rust",
+		"typescript",
+		"python-pydantic-v2",
+		"python-dataclass",
+		"java",
+		"c99"
+	],
+	"ir": {
+		"contractVersion": "2.0.0",
+		"canonicalization": {
+			"algorithm": "rfc8785-v1"
+		},
+		"constructs": [],
+		"source": {
+			"identity": "ix://agent-ix/filament-core-data/source/typespec",
+			"version": "1.0.0",
+			"dialect": "typespec"
+		},
+		"package": {
+			"identity": "agent-ix/verdicts",
+			"version": "1.0.0",
+			"mappingVersions": ["1.0.0"],
+			"profileVersions": ["1.0.0"]
+		},
+		"types": [
+			{
+				"identity": "ix://agent-ix/verdicts/Label",
+				"displayName": "Label",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 1,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "string"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Term",
+				"displayName": "Term",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 2,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Term/min",
+						"keyword": "min",
+						"operands": {
+							"value": "2024-02-29"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Term",
+						"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Term/max",
+						"keyword": "max",
+						"operands": {
+							"value": "2024-06-30"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Term",
+						"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 2,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Exam",
+				"displayName": "Exam",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 3,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Exam/exclusiveMin",
+						"keyword": "exclusiveMin",
+						"operands": {
+							"value": "2024-05-31"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Exam",
+						"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Exam/exclusiveMax",
+						"keyword": "exclusiveMax",
+						"operands": {
+							"value": "2024-06-30"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Exam",
+						"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 3,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://agent-ix/verdicts/Term"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Fiscal",
+				"displayName": "Fiscal",
+				"kind": "scalar",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 4,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Fiscal/min",
+						"keyword": "min",
+						"operands": {
+							"value": "2024-04-01"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Fiscal",
+						"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 4,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"scalar": "date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Break",
+				"displayName": "Break",
+				"kind": "alias",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 5,
+						"startColumn": 1
+					}
+				},
+				"constraints": [
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Break/enumValues",
+						"keyword": "enumValues",
+						"operands": {
+							"values": ["2024-01-01", "2024-05-01"]
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Break",
+						"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 9,
+								"startColumn": 1
+							}
+						}
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/constraint/Break/min",
+						"keyword": "min",
+						"operands": {
+							"value": "2024-02-01"
+						},
+						"appliesTo": "ix://agent-ix/verdicts/Break",
+						"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 5,
+								"startColumn": 1
+							}
+						}
+					}
+				],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"target": "ix://filament/native/Date"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Terms",
+				"displayName": "Terms",
+				"kind": "sequence",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 6,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"items": "ix://agent-ix/verdicts/Term"
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Planned",
+				"displayName": "Planned",
+				"kind": "map",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 7,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"keys": "ix://agent-ix/verdicts/Label",
+				"values": "ix://agent-ix/verdicts/Term",
+				"bound": {
+					"lower": 0
+				}
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Session",
+				"displayName": "Session",
+				"kind": "union",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 8,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"variants": [
+					{
+						"identity": "ix://agent-ix/verdicts/variant/session-term",
+						"name": "term",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 9,
+								"startColumn": 1
+							}
+						},
+						"payloadType": "ix://agent-ix/verdicts/Term"
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/variant/session-none",
+						"name": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 10,
+								"startColumn": 1
+							}
+						}
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Season",
+				"displayName": "Season",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 12,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Season/opens",
+						"name": "opens",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 13,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/opens/min",
+								"keyword": "min",
+								"operands": {
+									"value": "2024-01-01"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/opens",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 13,
+										"startColumn": 1
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/opens/max",
+								"keyword": "max",
+								"operands": {
+									"value": "2024-12-31"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/opens",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 13,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Season/within",
+						"name": "within",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 14,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/within/exclusiveMin",
+								"keyword": "exclusiveMin",
+								"operands": {
+									"value": "2024-01-01"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/within",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 14,
+										"startColumn": 1
+									}
+								}
+							},
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/within/exclusiveMax",
+								"keyword": "exclusiveMax",
+								"operands": {
+									"value": "2024-12-31"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/within",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 14,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Season/days",
+						"name": "days",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 15,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/days/min",
+								"keyword": "min",
+								"operands": {
+									"value": "2024-01-01"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/days",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 15,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Season/closes",
+						"name": "closes",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "optional",
+						"nullable": true,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 16,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/closes/max",
+								"keyword": "max",
+								"operands": {
+									"value": "2024-12-31"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/closes",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 16,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Season/term",
+						"name": "term",
+						"typeRef": "ix://agent-ix/verdicts/Term",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 17,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/term/min",
+								"keyword": "min",
+								"operands": {
+									"value": "2024-04-01"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/term",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 17,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					},
+					{
+						"identity": "ix://agent-ix/verdicts/Season/fiscal",
+						"name": "fiscal",
+						"typeRef": "ix://agent-ix/verdicts/Fiscal",
+						"presence": "optional",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 18,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 0,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						},
+						"constraints": [
+							{
+								"identity": "ix://agent-ix/verdicts/constraint/Season/fiscal/max",
+								"keyword": "max",
+								"operands": {
+									"value": "2025-03-31"
+								},
+								"appliesTo": "ix://agent-ix/verdicts/Season/fiscal",
+								"diagnosticCode": "agent-ix.verdicts.DAY_BOUND",
+								"origin": {
+									"source": {
+										"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+										"path": "model/season.tsp",
+										"startLine": 18,
+										"startColumn": 1
+									}
+								}
+							}
+						]
+					}
+				]
+			},
+			{
+				"identity": "ix://agent-ix/verdicts/Dated",
+				"displayName": "Dated",
+				"kind": "record",
+				"roles": [],
+				"origin": {
+					"source": {
+						"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+						"path": "model/season.tsp",
+						"startLine": 20,
+						"startColumn": 1
+					}
+				},
+				"constraints": [],
+				"extensions": [],
+				"unknownPolicy": "reject",
+				"fields": [
+					{
+						"identity": "ix://agent-ix/verdicts/Dated/on",
+						"name": "on",
+						"typeRef": "ix://filament/native/Date",
+						"presence": "required",
+						"nullable": false,
+						"defaultKind": "none",
+						"origin": {
+							"source": {
+								"sourceIdentity": "ix://agent-ix/filament-core-data/source/typespec",
+								"path": "model/season.tsp",
+								"startLine": 21,
+								"startColumn": 1
+							}
+						},
+						"multiplicity": {
+							"lower": 1,
+							"upper": 1,
+							"ordered": false,
+							"unique": false
+						}
+					}
+				]
+			}
+		],
+		"occurrences": [],
+		"extensions": []
+	},
+	"cases": [
+		{
+			"id": "season-valid",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"within": "2024-05-06",
+				"days": ["2024-01-01", "2024-05-07"],
+				"closes": "2024-12-31",
+				"term": "2024-04-01",
+				"fiscal": "2025-03-31"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "Days within every bound are accepted, an inclusive bound's own day included.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"opens": "2024-05-06",
+				"within": "2024-05-06",
+				"days": ["2024-01-01", "2024-05-07"],
+				"closes": "2024-12-31",
+				"term": "2024-04-01",
+				"fiscal": "2025-03-31"
+			}
+		},
+		{
+			"id": "season-equal-min",
+			"type": "Season",
+			"value": {
+				"opens": "2024-01-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A lowest value accepts its own day.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"opens": "2024-01-01"
+			}
+		},
+		{
+			"id": "season-equal-max",
+			"type": "Season",
+			"value": {
+				"opens": "2024-12-31"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A highest value accepts its own day.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"opens": "2024-12-31"
+			}
+		},
+		{
+			"id": "season-below-min",
+			"type": "Season",
+			"value": {
+				"opens": "2023-12-31"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day before the lowest value is refused.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-above-max",
+			"type": "Season",
+			"value": {
+				"opens": "2025-01-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day after the highest value is refused.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-first-day",
+			"type": "Season",
+			"value": {
+				"opens": "0001-01-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The first day of the instance domain is below the lowest value.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-last-day",
+			"type": "Season",
+			"value": {
+				"opens": "9999-12-31"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The last day of the instance domain is above the highest value.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-equal-exclusive-min",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"within": "2024-01-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "An exclusive lowest value refuses its own day.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-after-exclusive-min",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"within": "2024-01-02"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day after an exclusive lowest value is accepted.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"opens": "2024-05-06",
+				"within": "2024-01-02"
+			}
+		},
+		{
+			"id": "season-equal-exclusive-max",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"within": "2024-12-31"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "An exclusive highest value refuses its own day.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-before-exclusive-max",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"within": "2024-12-30"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day before an exclusive highest value is accepted.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"opens": "2024-05-06",
+				"within": "2024-12-30"
+			}
+		},
+		{
+			"id": "season-element-below-min",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"days": ["2024-01-01", "2023-12-31"]
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "Every element of a repeated Date lies within its bounds.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-null",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"closes": null
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A nullable Date with a highest value accepts null.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"opens": "2024-05-06",
+				"closes": null
+			}
+		},
+		{
+			"id": "season-nullable-above-max",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"closes": "2025-01-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A nullable Date that is present lies within its bounds.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-member-over-type",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"term": "2024-03-31"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A member's own lowest value holds beside its type's.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-type-under-member",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"term": "2024-07-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A type's highest value holds beside its member's own.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-scalar-below-min",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"fiscal": "2024-03-31"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The lowest value of a declared date scalar holds in a member.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-scalar-above-member-max",
+			"type": "Season",
+			"value": {
+				"opens": "2024-05-06",
+				"fiscal": "2025-04-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A member's own highest value holds over a declared date scalar.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "season-impossible-within-bounds",
+			"type": "Season",
+			"value": {
+				"opens": "2024-02-30"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A day that does not exist is refused though its text sorts within the bounds.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "term-equal-min",
+			"type": "Term",
+			"value": "2024-02-29",
+			"rule": "FR-032 Date bounds",
+			"rationale": "A lowest value accepts its own day in an alias read as a document.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": "2024-02-29"
+		},
+		{
+			"id": "term-below-min",
+			"type": "Term",
+			"value": "2024-02-28",
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day before the lowest value is refused in an alias read as a document.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "term-above-max",
+			"type": "Term",
+			"value": "2024-07-01",
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day after the highest value is refused in an alias read as a document.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "terms-equal-min",
+			"type": "Terms",
+			"value": ["2024-03-01", "2024-02-29"],
+			"rule": "FR-032 Date bounds",
+			"rationale": "A lowest value accepts its own day in an item of a sequence.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": ["2024-03-01", "2024-02-29"]
+		},
+		{
+			"id": "terms-below-min",
+			"type": "Terms",
+			"value": ["2024-03-01", "2024-02-28"],
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day before the lowest value is refused in an item of a sequence.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "terms-above-max",
+			"type": "Terms",
+			"value": ["2024-03-01", "2024-07-01"],
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day after the highest value is refused in an item of a sequence.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "planned-equal-min",
+			"type": "Planned",
+			"value": {
+				"a": "2024-02-29"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A lowest value accepts its own day in a value of a map.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"a": "2024-02-29"
+			}
+		},
+		{
+			"id": "planned-below-min",
+			"type": "Planned",
+			"value": {
+				"a": "2024-02-28"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day before the lowest value is refused in a value of a map.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "planned-above-max",
+			"type": "Planned",
+			"value": {
+				"a": "2024-07-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day after the highest value is refused in a value of a map.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "session-equal-min",
+			"type": "Session",
+			"value": {
+				"kind": "term",
+				"value": "2024-02-29"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "A lowest value accepts its own day in the payload of a union case.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": {
+				"kind": "term",
+				"value": "2024-02-29"
+			}
+		},
+		{
+			"id": "session-below-min",
+			"type": "Session",
+			"value": {
+				"kind": "term",
+				"value": "2024-02-28"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day before the lowest value is refused in the payload of a union case.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "session-above-max",
+			"type": "Session",
+			"value": {
+				"kind": "term",
+				"value": "2024-07-01"
+			},
+			"rule": "FR-032 Date bounds",
+			"rationale": "The day after the highest value is refused in the payload of a union case.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "exam-within",
+			"type": "Exam",
+			"value": "2024-06-01",
+			"rule": "FR-032 Date bounds",
+			"rationale": "An alias of an alias accepts a day within both sets of bounds.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": "2024-06-01"
+		},
+		{
+			"id": "exam-equal-exclusive-min",
+			"type": "Exam",
+			"value": "2024-05-31",
+			"rule": "FR-032 Date bounds",
+			"rationale": "An alias of an alias keeps its own exclusive lowest value.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "exam-equal-exclusive-max",
+			"type": "Exam",
+			"value": "2024-06-30",
+			"rule": "FR-032 Date bounds",
+			"rationale": "An exclusive highest value over an inclusive one of the same day refuses it.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "fiscal-equal-min",
+			"type": "Fiscal",
+			"value": "2024-04-01",
+			"rule": "FR-032 Date bounds",
+			"rationale": "A declared date scalar accepts the day of its lowest value.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": "2024-04-01"
+		},
+		{
+			"id": "fiscal-below-min",
+			"type": "Fiscal",
+			"value": "2024-03-31",
+			"rule": "FR-032 Date bounds",
+			"rationale": "A declared date scalar refuses the day before its lowest value.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "break-within",
+			"type": "Break",
+			"value": "2024-05-01",
+			"rule": "FR-032 Date bounds",
+			"rationale": "A listed day within the bounds is accepted.",
+			"verdicts": {
+				"rust": "accept",
+				"typescript": "accept",
+				"python-pydantic-v2": "accept",
+				"python-dataclass": "accept",
+				"java": "accept",
+				"c99": "accept"
+			},
+			"canonicalSemanticValue": "2024-05-01"
+		},
+		{
+			"id": "break-listed-below-min",
+			"type": "Break",
+			"value": "2024-01-01",
+			"rule": "FR-032 Date bounds",
+			"rationale": "A listed day below the lowest value is refused.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		},
+		{
+			"id": "dated-year-zero",
+			"type": "Dated",
+			"value": {
+				"on": "0000-12-31"
+			},
+			"rule": "FR-032 Date wire form",
+			"rationale": "The day before the first day of the instance domain is refused.",
+			"verdicts": {
+				"rust": "reject",
+				"typescript": "reject",
+				"python-pydantic-v2": "reject",
+				"python-dataclass": "reject",
+				"java": "not-decided",
+				"c99": "reject"
+			}
+		}
+	]
+}

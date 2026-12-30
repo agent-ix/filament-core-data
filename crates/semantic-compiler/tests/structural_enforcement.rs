@@ -727,6 +727,40 @@ fn main() {
                 };
                 say("built", built);
             }
+            "days" => {
+                let long = "X".repeat(80);
+                let root = |name: &str, document: &str| show(validate(py, name, name, document), py);
+                for (label, value) in [
+                    ("day", r#""2024-05-06""#),
+                    ("seconds", "86400"),
+                    ("seconds-text", r#""86400""#),
+                    ("with-time", r#""2024-05-06T00:00:00""#),
+                ] {
+                    say(&format!("alias-of-union-{label}"), root("DueAlias", &format!(r#"{{"kind": "day", "value": {value}}}"#)));
+                    say(&format!("alias-of-map-{label}"), root("ClosuresAlias", &format!(r#"{{"k": {value}}}"#)));
+                    say(&format!("long-map-{label}"), root(&format!("Closures{long}"), &format!(r#"{{"k": {value}}}"#)));
+                    say(&format!("long-day-{label}"), root(&format!("Someday{long}"), value));
+                    say(&format!("long-union-{label}"), root(&format!("Due{long}"), &format!(r#"{{"kind": "day", "value": {value}}}"#)));
+                    say(&format!("untagged-{label}"), root("Mixed", value));
+                }
+                say("untagged-other", root("Mixed", r#""123e4567-e89b-42d3-a456-426614174000""#));
+                let datetime = py.import("datetime").unwrap();
+                let day = |year: i32| datetime.getattr("date").unwrap().call1((year, 5, 6)).unwrap();
+                let instant = |hour: i32| datetime.getattr("datetime").unwrap().call1((2024, 5, 6, hour)).unwrap();
+                let bounded = |value: Bound<'_, PyAny>| {
+                    let dict = PyDict::new(py);
+                    dict.set_item("opens", value).unwrap();
+                    show(package.getattr("Season").unwrap().call((), Some(&dict)), py)
+                };
+                say("constructor-within", bounded(day(2024)));
+                say("constructor-below", bounded(day(2023)));
+                say("constructor-above", bounded(day(2025)));
+                say("constructor-midnight", bounded(instant(0)));
+                say("constructor-with-time", bounded(instant(5)));
+                say("constructor-bytes", bounded(pyo3::types::PyBytes::new(py, b"86400").into_any()));
+                let decimal = py.import("decimal").unwrap().getattr("Decimal").unwrap().call1((86400,)).unwrap();
+                say("constructor-decimal", bounded(decimal));
+            }
             "unique-constructor" => {
                 let class = py.import("generated_models.Collected").unwrap().getattr("Collected").unwrap();
                 let built = |keywords: &[(&str, Vec<&str>)]| {
@@ -3462,8 +3496,9 @@ fn constraint_entry(ir: &mut Value, owner: &str, subject: &str, keyword: &str, o
 }
 
 /// A bound on a duration is refused by every target with one diagnostic; a
-/// bound on a date or a timestamp, which Rust and TypeScript enforce, is a
-/// declared loss in JSON Schema and so in both Python targets.
+/// bound on a timestamp, which Rust and TypeScript enforce, is a declared loss
+/// in JSON Schema and so in both Python targets; a bound on a date, which the
+/// Python targets enforce too, is a declared loss in JSON Schema alone.
 #[trace("TC-2160", "FR-100-AC-28", "FR-100-AC-31")]
 #[test]
 fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
@@ -3498,7 +3533,9 @@ fn a_bound_on_a_temporal_member_is_decided_alike_by_every_target() {
             let found = blocking(&ir, target);
             let expected = if refused_everywhere {
                 Some("agent-ix.rust-backend.UNORDERED_SUBJECT")
-            } else if matches!(target, "rust" | "typescript") {
+            } else if matches!(target, "rust" | "typescript")
+                || (scalar == "date" && target != "json-schema")
+            {
                 None
             } else {
                 Some("agent-ix.compiler.UNDECLARED_LOSS")
@@ -3628,6 +3665,113 @@ fn a_unique_named_sequence_validated_as_a_root_refuses_a_repeated_item_in_python
         assert_eq!(answer(&got, "built"), "refused", "{target}");
         assert_eq!(answer(&got, "aliased"), "refused", "{target}");
         assert_eq!(answer(&got, "aliased_distinct"), "accepted", "{target}");
+    }
+}
+
+/// A bound that names no day is refused by the Python targets, as Rust does.
+#[trace("TC-2688", "FR-032-AC-12")]
+#[test]
+fn a_bound_that_names_no_day_is_refused_by_the_python_targets() {
+    for (operand, code) in [
+        ("2024-02-29", None),
+        ("2024-02-30", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        ("0000-01-01", Some("agent-ix.semantic-ir.INVALID_OPERAND")),
+        (
+            "2024-01-01T00:00:00Z",
+            Some("agent-ix.semantic-ir.INVALID_OPERAND"),
+        ),
+    ] {
+        let mut ir = verdict_fixture();
+        let operands = json!({ "value": operand });
+        constraint_entry(&mut ir, "Someday", "Someday", "min", operands);
+        for target in ["rust", "python-pydantic-v2", "python-dataclass"] {
+            let found = blocking(&ir, target);
+            let codes: Vec<_> = found.iter().map(|(code, _)| code.as_str()).collect();
+            assert_eq!(
+                codes,
+                code.into_iter().collect::<Vec<_>>(),
+                "{target} {operand}"
+            );
+        }
+    }
+}
+
+/// The Python profiles hold a day to its wire form where a union case, a map or
+/// a type of its own is reached through an alias, has a class header the
+/// producer wraps, or is a branch of an untagged union, and hold a constructor
+/// to the bounds of a member.
+#[trace("TC-2686", "FR-032-AC-11", "FR-156-AC-51")]
+#[trace("TC-2688", "FR-032-AC-12", "FR-156-AC-52")]
+#[test]
+fn the_python_profiles_hold_a_day_at_every_root_and_in_a_constructor() {
+    let mut ir = verdict_fixture();
+    let long = "X".repeat(80);
+    let copy = |ir: &mut Value, from: &str, name: &str| {
+        let text = type_mut(ir, from).to_string().replace(
+            &format!("ix://agent-ix/verdicts/{from}\""),
+            &format!("ix://agent-ix/verdicts/{name}\""),
+        );
+        let mut node: Value = serde_json::from_str(&text).unwrap();
+        node["displayName"] = json!(name);
+        let variants = node.get_mut("variants").and_then(Value::as_array_mut);
+        for (at, variant) in variants.into_iter().flatten().enumerate() {
+            variant["identity"] = json!(format!("ix://agent-ix/verdicts/{name}/case{at}"));
+        }
+        ir["types"].as_array_mut().unwrap().push(node);
+    };
+    for name in ["Closures", "Someday", "Due"] {
+        copy(&mut ir, name, &format!("{name}{long}"));
+    }
+    for (name, target) in [("DueAlias", "Due"), ("ClosuresAlias", "Closures")] {
+        copy(&mut ir, "Someday", name);
+        type_mut(&mut ir, name)["target"] = json!(format!("ix://agent-ix/verdicts/{target}"));
+    }
+    copy(&mut ir, "Due", "Mixed");
+    let mixed = type_mut(&mut ir, "Mixed");
+    mixed["representation"] = json!("untagged");
+    mixed["variants"][1]["payloadType"] = json!("ix://filament/native/UUID");
+    let bounded: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/semantic/v1/day-bound-verdicts.json"
+    ))
+    .unwrap();
+    for name in ["Term", "Fiscal", "Season"] {
+        let node = bounded["ir"]["types"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|node| node["displayName"] == name)
+            .unwrap();
+        ir["types"].as_array_mut().unwrap().push(node.clone());
+    }
+    for target in ["python-pydantic-v2", "python-dataclass"] {
+        let scratch = tempfile::tempdir().unwrap();
+        let got = run_python(&ir, target, "days", scratch.path());
+        for site in [
+            "alias-of-union",
+            "alias-of-map",
+            "long-map",
+            "long-day",
+            "long-union",
+            "untagged",
+        ] {
+            assert_eq!(answer(&got, &format!("{site}-day")), "ok", "{target}");
+            for refused in ["seconds", "seconds-text", "with-time"] {
+                let case = format!("{site}-{refused}");
+                assert_ne!(answer(&got, &case), "ok", "{target} {case}");
+            }
+        }
+        assert_eq!(answer(&got, "untagged-other"), "ok", "{target}");
+        for (case, expected) in [
+            ("constructor-within", "ok"),
+            ("constructor-below", "bound_violated"),
+            ("constructor-above", "bound_violated"),
+            ("constructor-midnight", "ok"),
+            ("constructor-with-time", "date_from_datetime_inexact"),
+            ("constructor-bytes", "wire_malformed"),
+            ("constructor-decimal", "wire_malformed"),
+        ] {
+            assert_eq!(answer(&got, case), expected, "{target} {case}");
+        }
     }
 }
 
@@ -4449,7 +4593,7 @@ fn a_map_whose_key_type_carries_a_constraint_is_refused_alike_by_every_target() 
 /// beside the values and not the values, which the profile's own enumeration
 /// check refuses with its own error, and an enumeration with only the implied
 /// safe-integer range gets none.
-#[trace("TC-2258", "FR-156-AC-46")]
+#[trace("TC-2258", "FR-156-AC-51")]
 #[test]
 fn an_enumeration_root_validator_holds_only_the_restrictions_beside_the_values() {
     let ir = verdict_fixture();
@@ -4693,7 +4837,7 @@ fn assert_snapshot_answers(answers: &[String]) {
     }
 }
 
-#[trace("TC-2394", "FR-156-AC-47")]
+#[trace("TC-2394", "FR-156-AC-52")]
 #[test]
 fn state_field_snapshot_admission_in_every_target() {
     let scratch = tempfile::tempdir().unwrap();
@@ -5145,19 +5289,19 @@ fn state_field_unbound_package_matches_the_pre_binding_generation() {
             "json-schema",
             "JSON Schema",
             None,
-            "e471a41eefb33b34015a8f5ff8395e3b1eb47edda43631a4ac67be5f114a3955",
+            "003290d7f6706a4fa37882684585e13faea56732cc7555c3d393cb720ea4766d",
         ),
         (
             "python-pydantic-v2",
             "python-pydantic-v2",
             Some("check_order_lifecycle_transition"),
-            "ab3efa52f1c236bf3dbc61fd89a3b5e583b527a16dcdd195386aa15bf244f62b",
+            "db3bea915670b007a19e80251d8cc9411c7953d7d64db94644e200e116c2ca61",
         ),
         (
             "python-dataclass",
             "python-dataclass",
             Some("check_order_lifecycle_transition"),
-            "c7a9c27bfee2bd616f14d986c3d3c890c0842522ecfa3622c6a5427b22576d85",
+            "ba40ba9fb9bb8cd470f91c660984c680e2af2a82cb6bb3cc37e57d544dd9760b",
         ),
     ] {
         let (out, manifest) = generate(&ir, target, &scratch.path().join(target));

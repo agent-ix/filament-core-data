@@ -712,7 +712,7 @@ function checkConstraint(constraint, at, types, out, field = undefined) {
 
 /**
  * The native value types a map key may be, as the contracts-v1 map-type rule
- * lists them; `Decimal`, `Rational` and the clock are not among them.
+ * lists them; `Decimal`, `Rational`, `Date` and the clock are not among them.
  */
 const MAP_KEY_NATIVES = new Set([
 	"Boolean",
@@ -723,7 +723,6 @@ const MAP_KEY_NATIVES = new Set([
 	"String",
 	"UUID",
 	"Timestamp",
-	"Date",
 	"Bytes",
 	"Duration",
 	"JsonObject",
